@@ -558,8 +558,8 @@ const MixedLayers = () => {
 					style={{
 						position: 'absolute',
 						isolation: 'isolate',
-						top: 10 + 130 * Math.floor(i / 6),
-						left: 10 + 140 * (i % 6),
+						top: 2 + 114 * Math.floor(i / 6),
+						left: 2 + 132 * (i % 6),
 						width: 130,
 						height: 110,
 						display:
@@ -586,8 +586,401 @@ const MixedLayers = () => {
 export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
-	width: 840,
-	height: 390,
+	width: 792,
+	height: 342,
 	fps: 30,
 	durationInFrames: 4,
+} as const;
+
+const tileSize = {width: 60, height: 60};
+
+const PositiveLayers: React.FC = () => {
+	const frame = useCurrentFrame();
+	if (frame === 20) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 16,
+						font: 'bold 24px/40px Arial',
+						textDecoration: 'underline',
+					}}
+				>
+					<span style={{backgroundColor: 'rgba(255,170,0,0.5)'}}>Playing</span>
+				</div>
+				<div style={{position: 'absolute', top: 80}}>
+					<div
+						style={{
+							position: 'absolute',
+							zIndex: 2,
+							width: 120,
+							height: 30,
+							backgroundColor: '#176bdd',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 24) {
+		const overlay = (
+			<div style={{...box('#dd4957', frame === 24 ? -1 : 1), ...tileSize}} />
+		);
+		const layer = (
+			<div style={{display: 'contents'}}>
+				<div style={{display: 'contents'}}>{overlay}</div>
+			</div>
+		);
+		const gradient = (
+			<div
+				style={{
+					...box('blue', 'auto', true),
+					...tileSize,
+					background: 'linear-gradient(blue, blue)',
+				}}
+			>
+				<span />
+			</div>
+		);
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				{frame === 24 ? gradient : layer}
+				{frame === 24 ? layer : gradient}
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 21) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 14,
+						top: 8,
+						width: 64,
+						height: 86,
+						backgroundColor: '#dd4957',
+						zIndex: 1,
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						width: 156,
+						height: 116,
+						background: 'linear-gradient(blue, blue)',
+						display: frame === 21 ? 'block' : frame === 22 ? 'flex' : 'grid',
+					}}
+				>
+					<div
+						style={{
+							zIndex: 1,
+							display: frame === 21 ? 'block' : 'contents',
+							width: 90,
+							height: 100,
+							backgroundColor: 'orange',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 16) {
+		const stripe = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 14,
+					top: 8,
+					width: 64,
+					height: 86,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const badge = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 36,
+					top: 15,
+					width: 78,
+					height: 24,
+					backgroundColor: 'orange',
+					zIndex: frame === 18 ? -1 : 2,
+				}}
+			/>
+		);
+		const title =
+			frame === 16 ? (
+				<>Hello{badge}</>
+			) : (
+				<div
+					style={{
+						position: 'absolute',
+						width: 156,
+						height: 116,
+						backgroundColor: '#176bdd',
+						color: 'white',
+					}}
+				>
+					Caption{badge} Two
+				</div>
+			);
+		return (
+			<AbsoluteFill
+				style={{
+					display: 'block',
+					backgroundColor: 'white',
+					font: 'bold 24px/44px Arial',
+				}}
+			>
+				{frame === 19 ? title : stripe}
+				{frame === 19 ? stripe : title}
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 10) {
+		const overlay = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 20,
+					width: 100,
+					height: 70,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const wrapper = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 10,
+					width: 80,
+					height: 70,
+					backgroundColor: '#176bdd',
+					opacity: frame === 14 ? 0.5 : 1,
+					overflow: frame === 15 ? 'hidden' : 'visible',
+					isolation: frame === 15 ? 'isolate' : 'auto',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 15,
+						top: 30,
+						width: 90,
+						height: 30,
+						backgroundColor: 'orange',
+						zIndex: frame === 12 || frame === 13 ? -1 : 2,
+					}}
+				/>
+			</div>
+		);
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					isolation: frame === 13 ? 'isolate' : 'auto',
+				}}
+			>
+				{frame === 11 ? wrapper : overlay}
+				{frame === 11 ? overlay : wrapper}
+			</AbsoluteFill>
+		);
+	}
+
+	const front = frame === 2 ? 2 : frame === 4 ? 0 : 1;
+	const back = (['auto', 0, 1, 1, 1] as const)[frame] ?? 'auto';
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 15,
+					width: 90,
+					height: 60,
+					backgroundColor: '#dd4957',
+					zIndex: front,
+				}}
+			/>
+			<div
+				style={{
+					position: frame === 8 ? 'static' : 'absolute',
+					marginLeft: frame === 8 ? 60 : 0,
+					marginTop: frame === 8 ? 30 : 0,
+					left: 60,
+					top: 30,
+					width: 90,
+					height: 60,
+					backgroundColor: '#176bdd',
+					zIndex: back,
+					isolation: frame === 5 ? 'isolate' : 'auto',
+				}}
+			>
+				{frame >= 5 ? (
+					<div
+						style={{
+							position: 'absolute',
+							width: 50,
+							height: 40,
+							backgroundColor: 'orange',
+							opacity: frame === 6 ? 0.5 : 1,
+							zIndex: frame === 5 || frame === 9 ? 3 : frame === 7 ? 0 : 'auto',
+						}}
+					/>
+				) : null}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const positiveLayers = {
+	component: PositiveLayers,
+	id: 'positive-layers',
+	width: 160,
+	height: 120,
+	fps: 30,
+	durationInFrames: 26,
+} as const;
+
+const NestedOrder = () => {
+	const frame = useCurrentFrame();
+	const layout = frame % 3;
+	const item = frame >= 3;
+	const display = layout === 0 ? 'block' : layout === 1 ? 'flex' : 'grid';
+	const tile = (first: boolean) => (
+		<div
+			style={{
+				...box(
+					first ? '#ff6347' : '#2a5bd7',
+					frame >= 9 ? 'auto' : item ? 2 : first ? 2 : 1,
+					!first,
+				),
+				...tileSize,
+				position: frame >= 6 ? 'static' : item ? 'relative' : 'absolute',
+				order: first ? 1 : 0,
+				...(item
+					? {
+							flexShrink: 0,
+							gridArea: '1 / 1',
+							marginTop: layout === 0 && !first ? -tileSize.height : 0,
+							marginRight: layout === 1 ? -tileSize.width : 0,
+						}
+					: {}),
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill
+			style={{display: 'block', background: 'white', isolation: 'isolate'}}
+		>
+			<div style={{display}}>
+				{tile(true)}
+				{item ? tile(false) : null}
+			</div>
+			{item ? (
+				<div style={{...box('gold', 1), ...tileSize, left: 45, top: 40}} />
+			) : (
+				tile(false)
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const nestedOrder = {
+	component: NestedOrder,
+	id: 'nested-order',
+	width: 160,
+	height: 120,
+	fps: 30,
+	durationInFrames: 12,
+} as const;
+
+const clipModes = [
+	'hidden',
+	'clip',
+	'hidden',
+	'hidden',
+	'auto',
+	'hidden scroll',
+	'clip visible',
+	'visible clip',
+] as const;
+
+const ClippedLayer = () => {
+	const frame = useCurrentFrame();
+	const behind = frame === 2;
+	const panel = (
+		<div
+			style={{
+				position: 'absolute',
+				left: 45,
+				top: 15,
+				width: 96,
+				height: 65,
+				backgroundColor: '#ef476f',
+				zIndex: behind ? 0 : 1,
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill style={{isolation: 'isolate', backgroundColor: '#152344'}}>
+			{behind ? panel : null}
+			<div
+				style={{
+					position: 'relative',
+					width: 114,
+					height: 63,
+					overflow: clipModes[frame],
+					scrollbarWidth: 'none',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 33,
+						width: 123,
+						height: 40,
+						zIndex: behind ? -1 : 2,
+						backgroundColor: frame === 3 ? 'transparent' : '#ffcc48',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 32,
+							top: 10,
+							width: 64,
+							height: 8,
+							backgroundColor: '#152344',
+						}}
+					/>
+				</div>
+			</div>
+			{behind ? null : panel}
+		</AbsoluteFill>
+	);
+};
+
+export const clippedLayer = {
+	component: ClippedLayer,
+	id: 'clipped-layer',
+	width: 144,
+	height: 81,
+	fps: 30,
+	durationInFrames: clipModes.length,
 } as const;

@@ -1,0 +1,113 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-deletion.png
+title: getTimelineDeletion()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineDeletion()
+
+Returns what the Delete key deletes: the selected keyframes, [layers](/docs/sdk/layers), markers or [effects](/docs/sdk/effects). Each kind is deleted only if the selection contains nothing else.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="delete-selection.ts"
+// @moduleResolution: bundler
+import {deleteNodes, type CodemodProject} from '@remotion/codemods';
+import {getTimelineDeletion, type EditorSelectionItem} from '@remotion/sdk';
+
+export const deleteSelectedLayers = ({
+  project,
+  selectedItems,
+  confirm,
+}: {
+  project: CodemodProject;
+  selectedItems: readonly EditorSelectionItem[];
+  // Your function: asks the user, for example with a dialog
+  confirm: (message: string) => boolean;
+}) => {
+  const deletion = getTimelineDeletion({selectedItems});
+  if (!deletion.canDelete || deletion.type !== 'layers') {
+    return null;
+  }
+
+  if (deletion.needsConfirmation.length > 0 && !confirm(`${deletion.needsConfirmation.length} selected layers are rendered more than once by the code. Deleting removes every instance. Continue?`)) {
+    return null;
+  }
+
+  return deleteNodes({
+    project,
+    nodes: deletion.layers.map(({sequenceSubscriptionKey}) => ({
+      filePath: sequenceSubscriptionKey.absolutePath,
+      nodePath: sequenceSubscriptionKey.nodePath,
+    })),
+  });
+};
+```
+
+Delete the layers with [`deleteNodes()`](/docs/codemods/delete-nodes), keyframes with [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) and effects with [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion). To set the selection afterwards, use [`getTimelineSelectionAfterDeletion()`](/docs/sdk/get-timeline-selection-after-deletion).
+
+A selected marker deletes the layer that it belongs to.
+
+`getTimelineDeletion()` does not change the source code.
+
+## Parameters
+
+An object with the following property:
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`.
+
+## Return value
+
+A `TimelineDeletion` object with the following properties:
+
+### canDelete
+
+Whether something is deleted.
+
+### type
+
+Only set if `canDelete` is `true`. What is deleted:
+
+- `keyframes`: The selected keyframes. The selection contains only keyframes and easings. Easings are not deleted.
+- `layers`: The selected layers, or the layers of the selected markers.
+- `effects`: The selected effects. Pass the selection to [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion), which finds the effects that can be deleted.
+
+### keyframes
+
+Only set if `type` is `keyframes`. Each entry has the `nodePathInfo` and the `frame` of a selected keyframe.
+
+### layers
+
+Only set if `type` is `layers`. The `SequenceNodePathInfo` of each layer, in the order of the selection.
+
+### needsConfirmation
+
+Only set if `type` is `layers`. The layers of `layers` that the code renders more than once, for example an element inside a `.map()`. Deleting the element removes every instance. Ask the user before deleting, and delete nothing if they decline.
+
+### reason
+
+Only set if `canDelete` is `false`. A code that says why nothing is deleted. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineDeletionReason`.
+
+| Code               | Nothing is deleted because                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `nothing-selected` | The selection is empty.                                                                           |
+| `mixed-selection`  | The selection contains different kinds of items, for example a layer and an effect.               |
+| `not-deletable`    | The selected items cannot be deleted with the Delete key, for example only easings or only props. |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/timeline-deletion.ts)
+- [Layers](/docs/sdk/layers)
+- [`deleteNodes()`](/docs/codemods/delete-nodes)
+- [`getTimelineSelectionAfterDeletion()`](/docs/sdk/get-timeline-selection-after-deletion)
+- [Selectable items](/docs/sdk/selectable-items)

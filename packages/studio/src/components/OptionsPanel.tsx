@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
+import {rememberSavedDefaultProps} from '../api/helpers/calc-new-props';
 import {BACKGROUND} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
@@ -27,12 +28,14 @@ import {useTrackForSelection} from './InspectorPanel/use-track-for-selection';
 import {showNotification} from './Notifications/NotificationCenter';
 import {optionsSidebarTabs} from './options-sidebar-tabs';
 import {deepEqual} from './RenderModal/SchemaEditor/deep-equal';
-import {extractEnumJsonPaths} from './RenderModal/SchemaEditor/extract-enum-json-paths';
 import {resolveCompositionSchema} from './RenderModal/SchemaEditor/infer-zod-schema-from-value';
 import {SchemaResetButton} from './RenderModal/SchemaEditor/SchemaResetButton';
 import type {UpdaterFunction} from './RenderModal/SchemaEditor/ZodSwitch';
 import {RenderQueue} from './RenderQueue';
-import {callUpdateDefaultPropsApi} from './RenderQueue/actions';
+import {
+	callUpdateDefaultPropsApi,
+	serializeDefaultProps,
+} from './RenderQueue/actions';
 import {RendersTab} from './RendersTab';
 import {Tab, Tabs} from './Tabs';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
@@ -342,17 +345,17 @@ export const OptionsPanel: React.FC<{
 			);
 			callUpdateDefaultPropsApi(
 				composition.id,
-				newDefaultProps,
-				extractEnumJsonPaths({
+				serializeDefaultProps({
+					defaultProps: newDefaultProps,
 					schema,
-					zodRuntime: z,
-					currentPath: [],
 					zodTypes,
 				}),
 				symbolicatedStack,
 			)
 				.then((response) => {
-					if (!response.success) {
+					if (response.success) {
+						rememberSavedDefaultProps(composition, newDefaultProps);
+					} else {
 						// eslint-disable-next-line no-console
 						console.log(response.stack);
 						showNotification(

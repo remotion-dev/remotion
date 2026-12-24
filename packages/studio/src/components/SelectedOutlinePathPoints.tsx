@@ -512,6 +512,7 @@ export const SelectedOutlinePathPoints: React.FC<{
 						pathDrag.propStatus.status === 'keyframed'
 							? []
 							: [{...change, defaultValue: null}],
+					effectChanges: null,
 					addedKeyframes:
 						pathDrag.propStatus.status === 'keyframed'
 							? [{...change, sourceFrame}]
@@ -519,8 +520,7 @@ export const SelectedOutlinePathPoints: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: pathDrag.clientId,
-					undoLabel: 'Edit path point',
-					redoLabel: 'Edit path point back',
+					actionLabel: 'Edit path point',
 				});
 
 				promise

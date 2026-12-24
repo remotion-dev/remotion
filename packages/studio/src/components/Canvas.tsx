@@ -737,7 +737,10 @@ export const Canvas: React.FC<{
 
 	const loadMetadata = useCallback(async () => {
 		const request = ++metadataRequestRef.current;
-		if (canvasContent.type === 'composition') {
+		if (
+			canvasContent.type === 'composition' ||
+			canvasContent.type === 'settings'
+		) {
 			setCurrentAssetMetadata(null);
 			return;
 		}

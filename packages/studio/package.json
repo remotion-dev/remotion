@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/studio"
 	},
 	"name": "@remotion/studio",
-	"version": "4.0.550",
+	"version": "4.0.551",
 	"description": "APIs for interacting with the Remotion Studio",
 	"main": "dist",
 	"scripts": {
@@ -66,6 +66,7 @@
 		"@remotion/eslint-config-internal": "workspace:*",
 		"@remotion/video-matting": "workspace:*",
 		"@remotion/whisper-webgpu": "workspace:*",
+		"@remotion/transitions": "workspace:*",
 		"@testing-library/react": "16.1.0",
 		"@types/prismjs": "1.26.4",
 		"@types/semver": "7.5.3",

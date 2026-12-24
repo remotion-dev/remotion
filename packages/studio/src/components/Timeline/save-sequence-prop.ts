@@ -1,5 +1,6 @@
 import {
 	optimisticAddSequenceKeyframe,
+	optimisticUpdateForEffectPropStatuses,
 	optimisticUpdateForPropStatuses,
 	type CaptionPatch,
 	type SaveSequencePropSourceEdit,
@@ -10,7 +11,11 @@ import type {
 	SequencePropsSubscriptionKey,
 	InteractivitySchema,
 } from 'remotion';
-import {attachOptimisticEffectPropHistory} from '../../helpers/optimistic-effect-props';
+import {
+	attachOptimisticEffectPropHistory,
+	createOptimisticEffectPropUpdate,
+} from '../../helpers/optimistic-effect-props';
+import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSequenceProps as saveSequencePropsApi} from '../sequence-props-api';
 import type {AddSequenceKeyframeChange} from './call-add-keyframe';
 import {
@@ -21,6 +26,9 @@ import {
 import {
 	enqueueSavePropChange,
 	enqueueSavePropChangeWithResult,
+	settleUnsavedStatus,
+	trackUnsavedStatus,
+	type UnsavedEdit,
 } from './save-prop-queue';
 
 export type SetPropStatuses = (
@@ -42,6 +50,17 @@ export type SaveSequencePropChange = {
 
 type SaveSequencePropsOptions = {
 	changes: SaveSequencePropChange[];
+	effectChanges:
+		| {
+				fileName: string;
+				nodePath: SequencePropsSubscriptionKey;
+				effectIndex: number;
+				fieldKey: string;
+				value: unknown;
+				defaultValue: string | null;
+				schema: InteractivitySchema;
+		  }[]
+		| null;
 	addedKeyframes: AddSequenceKeyframeChange[] | null;
 	movedKeyframes: {
 		sequenceKeyframes: MoveSequenceKeyframeChange[];
@@ -49,8 +68,7 @@ type SaveSequencePropsOptions = {
 	} | null;
 	setPropStatuses: SetPropStatuses;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 const serializeSequencePropValue = (value: unknown) => {
@@ -69,8 +87,7 @@ export const saveInlineCaptionPatches = ({
 	nextCaptions,
 	setPropStatuses,
 	clientId,
-	undoLabel,
-	redoLabel,
+	actionLabel,
 }: {
 	fileName: string;
 	nodePath: SequencePropsSubscriptionKey;
@@ -79,8 +96,7 @@ export const saveInlineCaptionPatches = ({
 	nextCaptions: unknown;
 	setPropStatuses: SetPropStatuses;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 }): Promise<void> => {
 	return enqueueSavePropChange({
 		nodePath,
@@ -97,11 +113,11 @@ export const saveInlineCaptionPatches = ({
 			saveSequencePropsApi({
 				edits: [],
 				captionPatches: [{fileName, nodePath, schema, patches}],
+				effectEdits: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId,
-				undoLabel,
-				redoLabel,
+				actionLabel,
 			}),
 		errorLabel: 'Could not save captions',
 	});
@@ -110,15 +126,16 @@ export const saveInlineCaptionPatches = ({
 const saveSequencePropsInternal = (
 	{
 		changes,
+		effectChanges,
 		addedKeyframes,
 		movedKeyframes,
 		setPropStatuses,
 		clientId,
-		undoLabel,
-		redoLabel,
+		actionLabel,
 	}: SaveSequencePropsOptions,
 	reportResult: boolean,
 ): Promise<SaveSequencePropsResponse | void> => {
+	const effectChangesToSave = effectChanges ?? [];
 	const keyframesToAdd = addedKeyframes === null ? [] : addedKeyframes;
 	const sequenceKeyframes =
 		movedKeyframes === null ? [] : movedKeyframes.sequenceKeyframes;
@@ -126,6 +143,7 @@ const saveSequencePropsInternal = (
 		movedKeyframes === null ? [] : movedKeyframes.effectKeyframes;
 	if (
 		changes.length === 0 &&
+		effectChangesToSave.length === 0 &&
 		keyframesToAdd.length === 0 &&
 		sequenceKeyframes.length === 0 &&
 		effectKeyframes.length === 0
@@ -135,6 +153,7 @@ const saveSequencePropsInternal = (
 
 	if (
 		changes.length === 1 &&
+		effectChangesToSave.length === 0 &&
 		keyframesToAdd.length === 0 &&
 		sequenceKeyframes.length === 0 &&
 		effectKeyframes.length === 0
@@ -176,24 +195,58 @@ const saveSequencePropsInternal = (
 							sourceEdit: change.sourceEdit ?? null,
 						},
 					],
+					effectEdits: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					clientId,
-					undoLabel,
-					redoLabel,
+					actionLabel,
 				}),
 			errorLabel: 'Could not save sequence prop',
 		});
 	}
 
+	const tracked: {
+		nodePath: SequencePropsSubscriptionKey;
+		edit: UnsavedEdit;
+	}[] = [];
+	const setOptimisticPropStatuses: SetPropStatuses = reportResult
+		? setPropStatuses
+		: (nodePath, update) =>
+				setPropStatuses(nodePath, (prev) => {
+					const optimistic = update(prev);
+					tracked.push({
+						nodePath,
+						edit: trackUnsavedStatus(nodePath, prev, optimistic),
+					});
+					return optimistic;
+				});
+
 	const effectUpdates = applyOptimisticKeyframeMoves({
 		sequenceKeyframes,
 		effectKeyframes,
-		setPropStatuses,
+		setPropStatuses: setOptimisticPropStatuses,
 	});
+	for (const change of effectChangesToSave) {
+		const update = createOptimisticEffectPropUpdate({
+			nodePath: change.nodePath,
+			effectIndex: change.effectIndex,
+			fieldKey: change.fieldKey,
+			schema: change.schema,
+			applyOptimistic: (previous) =>
+				optimisticUpdateForEffectPropStatuses({
+					previous,
+					effectIndex: change.effectIndex,
+					fieldKey: change.fieldKey,
+					value: change.value,
+					schema: change.schema,
+				}),
+		});
+		setOptimisticPropStatuses(change.nodePath, update.applyOptimistic);
+		effectUpdates.push(update);
+	}
 
 	for (const keyframe of keyframesToAdd) {
-		setPropStatuses(keyframe.nodePath, (prev) =>
+		setOptimisticPropStatuses(keyframe.nodePath, (prev) =>
 			optimisticAddSequenceKeyframe({
 				videoConfigValues: keyframe.nodePath.videoConfigValues,
 				previous: prev,
@@ -213,7 +266,7 @@ const saveSequencePropsInternal = (
 			continue;
 		}
 
-		setPropStatuses(change.nodePath, (prev) =>
+		setOptimisticPropStatuses(change.nodePath, (prev) =>
 			optimisticUpdateForPropStatuses({
 				previous: prev,
 				fieldKey: change.fieldKey,
@@ -238,6 +291,22 @@ const saveSequencePropsInternal = (
 						sourceEdit: change.sourceEdit ?? null,
 					};
 				}),
+				effectEdits:
+					effectChanges === null
+						? null
+						: effectChanges.map((change) => ({
+								type: 'value' as const,
+								fileName: change.fileName,
+								sequenceNodePath: change.nodePath,
+								effectIndex: change.effectIndex,
+								key: change.fieldKey,
+								value:
+									change.value === undefined
+										? null
+										: JSON.stringify(change.value),
+								defaultValue: change.defaultValue,
+								schema: change.schema,
+							})),
 				addedKeyframes:
 					addedKeyframes === null
 						? null
@@ -272,19 +341,43 @@ const saveSequencePropsInternal = (
 								})),
 							},
 				clientId,
-				undoLabel,
-				redoLabel,
+				actionLabel,
 			},
 			effectUpdates,
 		),
 	)
 		.then((response) => {
 			for (const update of effectUpdates) update.acknowledge();
+			for (const {nodePath, edit} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					edit,
+					setPropStatuses,
+					failed: false,
+				});
+			}
+
 			return response;
 		})
 		.catch((error) => {
 			for (const update of effectUpdates) update.rollback();
-			throw error;
+			if (reportResult) {
+				throw error;
+			}
+
+			for (const {nodePath, edit} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					edit,
+					setPropStatuses,
+					failed: true,
+				});
+			}
+
+			showNotification(
+				`Could not save sequence props: ${error instanceof Error ? error.message : String(error)}`,
+				4000,
+			);
 		});
 };
 

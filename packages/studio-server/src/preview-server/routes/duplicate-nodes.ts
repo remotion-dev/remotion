@@ -107,10 +107,7 @@ export const duplicateNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Duplication of ${duplicatedNodeDescription}`,
-					redoMessage: `↪️  Duplication of ${duplicatedNodeDescription}`,
-				},
+				actionLabel: `Duplicate ${duplicatedNodeDescription}`,
 				entryType: 'duplicate-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

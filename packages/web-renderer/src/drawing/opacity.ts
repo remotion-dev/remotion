@@ -1,5 +1,7 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {hasGeneratedBoxes} from './generated-boxes';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
 // for CSS groups and pattern fills, but to 127 for drawImage. Software
@@ -28,15 +30,53 @@ const preferPattern = () => {
 export const drawOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
-	left: number,
-	top: number,
+	{
+		left,
+		top,
+		scale,
+		generated,
+		projection,
+	}: {
+		left: number;
+		top: number;
+		scale: number;
+		generated: boolean;
+		projection: DOMMatrix | null;
+	},
 ) => {
-	if (!Number.isInteger(left) || !Number.isInteger(top) || !preferPattern())
-		return false;
+	if (!generated && !projection && !preferPattern()) return false;
+	if (!Number.isInteger(left * scale) || !Number.isInteger(top * scale)) {
+		// The fractional cutout can cancel a translation on the parent
+		// canvas. Test the final device origin before rejecting the pattern.
+		const m = context.getTransform();
+		if (
+			m.a !== scale ||
+			m.d !== scale ||
+			m.b !== 0 ||
+			m.c !== 0 ||
+			!Number.isInteger(left * scale + m.e) ||
+			!Number.isInteger(top * scale + m.f)
+		)
+			return false;
+	}
+
 	const pattern = context.createPattern(drawable, 'no-repeat');
 	if (!pattern) return false;
 	context.save();
+	// Software Chromium truncates the alpha of a transformed render pass
+	// to a byte. A pure translation instead uses ordinary layer opacity.
+	if (
+		projection &&
+		hasHardImageEdges() &&
+		!projection.translate(-projection.m41, -projection.m42, -projection.m43)
+			.isIdentity
+	) {
+		context.globalAlpha = Math.floor(context.globalAlpha * 255) / 255;
+	}
+
 	context.translate(left, top);
+	// The pattern already contains device pixels at the export scale.
+	if (scale !== 1) context.scale(1 / scale, 1 / scale);
 	context.fillStyle = pattern;
 	context.fillRect(0, 0, drawable.width, drawable.height);
 	context.restore();
@@ -58,11 +98,13 @@ export const setOpacity = ({
 	};
 };
 
-export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
-	style.borderRadius === '0px' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
 	style.outlineStyle === 'none' &&
@@ -70,10 +112,16 @@ export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
 
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);
+
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) => !element.hasChildNodes() && isPlainBox(element, style);
+) =>
+	!element.hasChildNodes() &&
+	isPlainBox(element, style) &&
+	!hasGeneratedBoxes(element);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.

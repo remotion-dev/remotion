@@ -7,6 +7,8 @@ import {
   Canvas,
   connectEditorController,
   createEditorController,
+  findEditorLayers,
+  getCanvasLayerMove,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
@@ -19,18 +21,22 @@ import {
 import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
+import { readClipboardEvent } from "../shortcuts/clipboard-events";
 import { isEditorShortcut } from "../shortcuts/shortcuts";
-import type {
-  EditorMessage,
-  MessageHub,
-  PreviewComposition,
-  PreviewCompositionSelection,
-  PreviewKeyEvent,
-  PreviewMessage,
-  PreviewOptions,
-  PreviewPropStatuses,
-  PreviewRequest,
+import {
+  getPreviewPropStatusesKey,
+  type EditorMessage,
+  type MessageHub,
+  type PreviewComposition,
+  type PreviewCompositionSelection,
+  type PreviewKeyEvent,
+  type PreviewMessage,
+  type PreviewOptions,
+  type PreviewPropStatuses,
+  type PreviewRequest,
 } from "./bridge";
+import { observeGestures } from "./gestures";
+import { ScaleEdges } from "./scale-edges";
 import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
@@ -91,12 +97,14 @@ const checkerboard =
 const PreviewApp: React.FC<{
   readonly store: PreviewStore;
   readonly controller: ReturnType<typeof createEditorController>;
+  readonly sourceVersions: ReturnType<typeof createSourceVersionTracker>;
   readonly onReady: (revision: number) => void;
   readonly onChangeCommitted: EditorSequencePropsChangeHandler;
   readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
 }> = ({
   store,
   controller,
+  sourceVersions,
   onReady,
   onChangeCommitted,
   getSequencePropStatuses,
@@ -145,6 +153,7 @@ const PreviewApp: React.FC<{
 
   const fit = options.zoom === "fit";
   const zoom = typeof options.zoom === "number" ? options.zoom : 1;
+  const container = state.player?.getContainerNode() ?? null;
 
   return (
     <div
@@ -175,61 +184,78 @@ const PreviewApp: React.FC<{
               }
         }
       >
-        <Canvas
-          key={composition.id}
-          controller={controller}
-          interaction={options.showOutlines ? "select" : "interact"}
-          onChangeCommitted={onChangeCommitted}
-          getSequencePropStatuses={getSequencePropStatuses}
+        <div
+          style={
+            fit
+              ? { position: "absolute", inset: 0 }
+              : {
+                  position: "relative",
+                  width: composition.width * zoom,
+                  height: composition.height * zoom,
+                  flexShrink: 0,
+                }
+          }
         >
-          <Player
-            ref={setPlayer}
-            component={composition.component}
-            inputProps={composition.props}
-            compositionWidth={composition.width}
-            compositionHeight={composition.height}
-            fps={composition.fps}
-            durationInFrames={composition.durationInFrames}
-            controls={false}
-            loop={options.loop}
-            playbackRate={options.playbackRate}
-            inFrame={options.inFrame}
-            outFrame={options.outFrame}
-            spaceKeyToPlayOrPause={false}
-            clickToPlay={false}
-            doubleClickToFullscreen={false}
-            acknowledgeRemotionLicense
-            errorFallback={({ error }) => (
-              <div
-                role="alert"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 32,
-                  color: "#fca5a5",
-                  backgroundColor: "#1a0f12",
-                  fontFamily: "monospace",
-                  fontSize: 14,
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {error.message}
-              </div>
-            )}
-            style={
-              fit
-                ? { width: "100%", height: "100%" }
-                : {
-                    width: composition.width * zoom,
-                    height: composition.height * zoom,
-                    flexShrink: 0,
-                  }
-            }
-          />
-        </Canvas>
+          <Canvas
+            key={composition.id}
+            controller={controller}
+            interaction={options.showOutlines ? "select" : "interact"}
+            onChangeCommitted={onChangeCommitted}
+            getSequencePropStatuses={getSequencePropStatuses}
+          >
+            <Player
+              ref={setPlayer}
+              component={composition.component}
+              inputProps={composition.props}
+              compositionWidth={composition.width}
+              compositionHeight={composition.height}
+              fps={composition.fps}
+              durationInFrames={composition.durationInFrames}
+              controls={false}
+              loop={options.loop}
+              playbackRate={options.playbackRate}
+              inFrame={options.inFrame}
+              outFrame={options.outFrame}
+              spaceKeyToPlayOrPause={false}
+              clickToPlay={false}
+              doubleClickToFullscreen={false}
+              acknowledgeRemotionLicense
+              errorFallback={({ error }) => (
+                <div
+                  role="alert"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 32,
+                    color: "#fca5a5",
+                    backgroundColor: "#1a0f12",
+                    fontFamily: "monospace",
+                    fontSize: 14,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {error.message}
+                </div>
+              )}
+              style={{ width: "100%", height: "100%" }}
+            />
+          </Canvas>
+          {options.showOutlines && state.player && container ? (
+            <ScaleEdges
+              key={`scale-edges-${composition.id}`}
+              controller={controller}
+              player={state.player}
+              container={container}
+              getSequencePropStatuses={getSequencePropStatuses}
+              optimisticValues={sourceVersions.optimisticValues}
+              getOptimisticValues={sourceVersions.getOptimisticValues}
+              onChangeCommitted={onChangeCommitted}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -250,6 +276,13 @@ const toPreviewComposition = (
   height: composition.height,
   fps: composition.fps,
   durationInFrames: composition.durationInFrames,
+  computedByCalculateMetadata: {
+    width: composition.metadataSource.width === "calculate-metadata",
+    height: composition.metadataSource.height === "calculate-metadata",
+    fps: composition.metadataSource.fps === "calculate-metadata",
+    durationInFrames:
+      composition.metadataSource.durationInFrames === "calculate-metadata",
+  },
 });
 
 const playerEvents = [
@@ -330,6 +363,10 @@ export const startPreview = (hub: MessageHub) => {
     }
   };
 
+  const getSequencePropStatuses: EditorSequencePropStatusResolver = (
+    nodePathInfo,
+  ) => propStatuses[getPreviewPropStatusesKey(nodePathInfo)] ?? null;
+
   const root = createRoot(container, {
     onCaughtError: reportError,
     onUncaughtError: reportError,
@@ -338,17 +375,12 @@ export const startPreview = (hub: MessageHub) => {
     <PreviewApp
       store={store}
       controller={controller}
+      sourceVersions={sourceVersions}
       onReady={onReady}
-      onChangeCommitted={(changes) =>
-        send({ type: "change-committed", changes: [...changes] })
-      }
-      getSequencePropStatuses={(nodePathInfo) =>
-        propStatuses[
-          Internals.makeSequencePropsSubscriptionKey(
-            nodePathInfo.sequenceSubscriptionKey,
-          )
-        ] ?? null
-      }
+      onChangeCommitted={(changes) => {
+        send({ type: "change-committed", changes: [...changes] });
+      }}
+      getSequencePropStatuses={getSequencePropStatuses}
     />,
   );
 
@@ -447,6 +479,42 @@ export const startPreview = (hub: MessageHub) => {
     }
   });
 
+  const selectionUsesArrowKeys = () => {
+    const { options, player } = store.getState();
+    if (!options.showOutlines) {
+      return false;
+    }
+
+    const layers = findEditorLayers({
+      layers: controller.layers.getSnapshot(),
+      nodePathInfos: controller.selection
+        .getSnapshot()
+        .selectedItems.flatMap((item) =>
+          item.type === "guide" || item.type === "marker"
+            ? []
+            : [item.nodePathInfo],
+        ),
+    });
+    const { reasons } = getCanvasLayerMove({
+      layers: layers.filter((layer) => layer !== null),
+      frame: player?.getCurrentFrame() ?? 0,
+      getSequencePropStatuses,
+      getOptimisticValues: null,
+    });
+    // Right after an edit, this document can lack a layer or a status that the
+    // editor already has. The editor then decides.
+    return (
+      layers.includes(null) ||
+      reasons.some(
+        (reason) =>
+          reason === null ||
+          reason === "computed" ||
+          reason === "not-in-pixels" ||
+          reason === "status-unknown",
+      )
+    );
+  };
+
   const keyListener = (event: KeyboardEvent) => {
     const normalized: PreviewKeyEvent = {
       key: event.key,
@@ -460,42 +528,25 @@ export const startPreview = (hub: MessageHub) => {
     };
     // The editor answers too late to prevent the default of the browser, so
     // the preview decides which keys belong to the editor.
-    if (isEditorShortcut(normalized)) {
+    if (isEditorShortcut(normalized, selectionUsesArrowKeys)) {
       event.preventDefault();
       event.stopPropagation();
       send({ type: "key-down", event: normalized });
     }
   };
   window.addEventListener("keydown", keyListener);
-
-  let pointerDown = false;
-  let releaseWaiters: (() => void)[] = [];
-  const onPointerDown = () => {
-    pointerDown = true;
-  };
-  const onPointerUpdate = (event: PointerEvent) => {
-    // Also a move without buttons: the release may have happened outside.
-    if (!pointerDown || event.buttons !== 0) {
-      return;
+  const clipboardListener = (event: ClipboardEvent) => {
+    const clipboardEvent = readClipboardEvent(event);
+    if (clipboardEvent !== null) {
+      send({ type: "clipboard", event: clipboardEvent });
     }
-
-    pointerDown = false;
-    window.setTimeout(() => {
-      if (pointerDown) {
-        return;
-      }
-
-      const pending = releaseWaiters;
-      releaseWaiters = [];
-      for (const resolve of pending) {
-        resolve();
-      }
-    });
   };
-  window.addEventListener("pointerdown", onPointerDown, true);
-  window.addEventListener("pointerup", onPointerUpdate, true);
-  window.addEventListener("pointercancel", onPointerUpdate, true);
-  window.addEventListener("pointermove", onPointerUpdate, true);
+  window.addEventListener("copy", clipboardListener);
+  window.addEventListener("cut", clipboardListener);
+  window.addEventListener("paste", clipboardListener);
+  const gestures = observeGestures({
+    onArrowKeyReleased: () => send({ type: "arrow-key-released" }),
+  });
 
   const getComposition = () => {
     const { composition } = store.getState();
@@ -511,12 +562,8 @@ export const startPreview = (hub: MessageHub) => {
     request: PreviewRequest,
   ): Promise<unknown> => {
     if (request.method === "apply-bundle") {
-      if (pointerDown) {
-        await new Promise<void>((resolve) => {
-          releaseWaiters.push(resolve);
-        });
-        if (disposed) throw new Error("The preview was disposed.");
-      }
+      await gestures.waitForRelease();
+      if (disposed) throw new Error("The preview was disposed.");
 
       let transitionApplied = false;
       const applyTransition = () => {
@@ -690,6 +737,7 @@ export const startPreview = (hub: MessageHub) => {
       case "set-optimistic-value":
         sourceVersions.optimisticValues.set({
           nodePathInfo: message.nodePathInfo,
+          effectIndex: message.effectIndex,
           key: message.key,
           value: message.value,
         });
@@ -719,14 +767,10 @@ export const startPreview = (hub: MessageHub) => {
     port.removeEventListener("message", onMessage);
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
-    window.removeEventListener("pointerdown", onPointerDown, true);
-    window.removeEventListener("pointerup", onPointerUpdate, true);
-    window.removeEventListener("pointercancel", onPointerUpdate, true);
-    window.removeEventListener("pointermove", onPointerUpdate, true);
-    for (const resolve of releaseWaiters) {
-      resolve();
-    }
-
+    window.removeEventListener("copy", clipboardListener);
+    window.removeEventListener("cut", clipboardListener);
+    window.removeEventListener("paste", clipboardListener);
+    gestures.dispose();
     for (const render of renders.values()) {
       render.abort();
     }

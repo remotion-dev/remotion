@@ -1,8 +1,10 @@
 import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
+import {hasClampedLines} from './has-clamped-lines';
 import {parseTextShadow} from './parse-text-shadow';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -104,7 +106,12 @@ const copyRuns = (
 		if (style.display === 'none') continue;
 		if (
 			!(child instanceof HTMLElement) ||
-			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
+			(!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark') &&
+				!(
+					horizontal &&
+					child.localName === 'a' &&
+					getComputedStyle(source).textOverflow === 'ellipsis'
+				))
 		)
 			return false;
 		if (
@@ -112,6 +119,14 @@ const copyRuns = (
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
+			// Vertical runs rely on this capture even when an inline effect
+			// cannot be reproduced. The word painter only handles horizontal text.
+			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
+			// The SVG clone drops view-transition names and their stacking contexts.
+			(horizontal &&
+				style.viewTransitionName &&
+				style.viewTransitionName !== 'none') ||
+			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||
@@ -126,11 +141,14 @@ const copyRuns = (
 			'vertical-align',
 			'background-color',
 			'background-clip',
+			'box-decoration-break',
 			'border-top',
 			'border-right',
 			'border-bottom',
 			'border-left',
 			'border-radius',
+			'corner-shape',
+			'isolation',
 			'outline',
 			'outline-offset',
 			'margin',
@@ -279,12 +297,22 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	layerOrigin = null,
 	precedingFloats,
 	rootElement,
 	block,
 	parentRect,
 	contextToDraw,
+	overflow,
+	snapTranslation,
 }: {
+	layerOrigin?: {x: number; y: number} | null;
+	snapTranslation: {dx: number; dy: number} | null;
+	overflow: {
+		context: OffscreenCanvasRenderingContext2D;
+		left: number;
+		top: number;
+	} | null;
 	block: HTMLElement;
 	precedingFloats: WeakMap<Element, boolean>;
 	rootElement: Element;
@@ -333,6 +361,12 @@ export const drawTextWithSvg = async ({
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
 	textBlock.style.alignContent = style.alignContent;
+	if (hasClampedLines(block, style)) {
+		textBlock.style.display = '-webkit-box';
+		textBlock.style.webkitBoxOrient = 'vertical';
+		textBlock.style.webkitLineClamp = style.webkitLineClamp;
+	}
+
 	// Direct text forms a single anonymous flex item. Let the browser place
 	// it along the writing mode's axes within the measured content box.
 	if (style.display === 'flex' || style.display === 'inline-flex') {
@@ -390,22 +424,79 @@ export const drawTextWithSvg = async ({
 		outer = wrapper;
 	}
 
-	const left = Math.floor(bounds.left - parentRect.left) - pad;
-	const top = Math.floor(bounds.top - parentRect.top) - pad;
+	// Gecko snaps the layer origin before applying the CSS translation.
+	// Keep its fractional remainder inside the SVG so the canvas doesn't
+	// interpolate an already rasterized glyph a second time.
+	const translation = snapTranslation ? contextToDraw.getTransform() : null;
+	const dx = translation ? translation.e - Math.round(translation.e) : 0;
+	const dy = translation ? translation.f - Math.round(translation.f) : 0;
+	// Place the SVG on the layer's layout grid before subtracting the
+	// fractional bitmap cutout. Export scaling alone keeps the page grid.
+	const matrix =
+		layerOrigin && horizontal ? contextToDraw.getTransform() : null;
+	const grid =
+		matrix &&
+		matrix.a === matrix.d &&
+		matrix.a > 1 &&
+		matrix.b === 0 &&
+		matrix.c === 0 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent)
+			? layerOrigin
+			: null;
+	const localLeft = grid
+		? Math.floor(bounds.left - grid.x) + grid.x - parentRect.left - pad
+		: Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const top = grid
+		? Math.floor(bounds.top - grid.y) + grid.y - parentRect.top - pad
+		: Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
-	svg.setAttribute('width', String(width));
+	// Gecko positions sideways glyphs relative to the opacity group's
+	// horizontal origin. Preserve that coordinate in the SVG and crop the
+	// transparent prefix when drawing it back into the layer.
+	const grouped = snapTranslation !== null && Number(style.opacity) < 1;
+	const prefix = grouped
+		? Math.max(0, Math.round(parentRect.x + localLeft))
+		: 0;
+	const inset =
+		width + prefix <= 16384 && (width + prefix) * height <= 16_777_216
+			? prefix
+			: 0;
+	const left = localLeft - inset;
+	if (grouped) {
+		// Blending against transparent black isolates the text without
+		// applying the composer's group opacity twice.
+		outer.style.mixBlendMode = 'multiply';
+	}
+
+	svg.setAttribute('width', String(width + inset));
 	svg.setAttribute('height', String(height));
 	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
 	carrier.setAttribute('width', '100%');
 	carrier.setAttribute('height', '100%');
+	// Recover Gecko's 1/60px layout units after subtracting percentage
+	// translations from floating-point client rect coordinates.
+	const origin = (position: number, offset: number | undefined) =>
+		offset === undefined
+			? position
+			: Math.round(Math.round((position - offset) * 60) / 60) + offset;
+	// CSSOM can serialize 32.390625px as 32.3906px, losing a layout unit
+	// when the SVG is parsed again. Custom properties keep the original
+	// number tokens through serialization, including at a soft wrap.
+	const size = (axis: 'width' | 'height') => {
+		const value = rect[axis] + 'px';
+		if (Number.isInteger(rect[axis])) return value;
+		carrier.style.setProperty('--remotion-text-' + axis, value);
+		return 'var(--remotion-text-' + axis + ')';
+	};
+
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: rect.left - parentRect.x - left + 'px',
-		top: rect.top - parentRect.y - top + 'px',
-		width: rect.width + 'px',
-		height: rect.height + 'px',
+		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
+		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
+		width: size('width'),
+		height: size('height'),
 	});
 	if (outer !== textBlock) {
 		textBlock.style.width = outer.style.width;
@@ -489,6 +580,31 @@ export const drawTextWithSvg = async ({
 		}
 
 		images.set(block, {markup, fontStyleKey, image});
+	}
+
+	// The tint surface only covers the panel. Paint the rest of the
+	// same text image outside its bounds so overhanging glyphs survive.
+	if (overflow) {
+		const {context} = overflow;
+		// Shadow padding moves the foreground surface, but the text image
+		// remains relative to the original panel.
+		const {e, f} = contextToDraw.getTransform();
+		context.save();
+		try {
+			context.resetTransform();
+			const path = new Path2D();
+			path.rect(0, 0, context.canvas.width, context.canvas.height);
+			path.rect(
+				overflow.left - e,
+				overflow.top - f,
+				contextToDraw.canvas.width,
+				contextToDraw.canvas.height,
+			);
+			context.clip(path, 'evenodd');
+			context.drawImage(image, overflow.left + left, overflow.top + top);
+		} finally {
+			context.restore();
+		}
 	}
 
 	contextToDraw.drawImage(image, left, top);

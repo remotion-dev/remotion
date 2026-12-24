@@ -80,26 +80,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	return [...groups.values()];
 };
 
-const getBatchDescription = ({
-	totalKeyframes,
-	firstKeyframe,
-}: {
-	totalKeyframes: number;
-	firstKeyframe: {key: string; frame: number};
-}) => {
-	if (totalKeyframes === 1) {
-		return {
-			undoMessage: `↩️  ${firstKeyframe.key} keyframe restored at frame ${firstKeyframe.frame}`,
-			redoMessage: `↪️  ${firstKeyframe.key} keyframe deleted at frame ${firstKeyframe.frame}`,
-		};
-	}
-
-	return {
-		undoMessage: `↩️  ${totalKeyframes} keyframes restored`,
-		redoMessage: `↪️  ${totalKeyframes} keyframes deleted`,
-	};
-};
-
 export const deleteKeyframes = ({
 	sequenceKeyframes,
 	effectKeyframes,
@@ -287,7 +267,10 @@ export const deleteKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description: getBatchDescription({totalKeyframes, firstKeyframe}),
+		actionLabel:
+			totalKeyframes === 1
+				? `Delete ${firstKeyframe.key} keyframe at frame ${firstKeyframe.frame}`
+				: `Delete ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? 'keyframe-delete'

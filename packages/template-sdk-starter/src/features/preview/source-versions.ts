@@ -3,7 +3,9 @@ import {
   getEditorSelectionItemKey,
   remapEditorSelection,
   type EditorController,
+  type EditorOptimisticValue,
   type EditorOptimisticValuesController,
+  type EditorOptimisticValuesSetOptions,
   type EditorSelectionItem,
   type EditorSelectionSnapshot,
   type EditorSequenceNodePathRemapping,
@@ -72,13 +74,18 @@ export type SourceVersionTracker = {
    * among the registered ones.
    */
   readonly setSequenceNodePaths: EditorController["setSequenceNodePaths"];
-  /** `controller.optimisticValues`, plus a clear that waits for a version. */
+  /**
+   * `controller.optimisticValues`, plus a clear that waits for a version.
+   * `clear()` keeps the values that wait for a version, and values follow
+   * their node when a change that moved it is mounted.
+   */
   readonly optimisticValues: EditorOptimisticValuesController & {
     /**
-     * Remove every optimistic value of the sequence once the preview shows `version`
-     * or a later one, so the previewed value stays until the source that
-     * holds it is mounted. Clears right away when no change to `version` is
-     * queued. Setting or clearing an optimistic value of the sequence cancels this.
+     * Remove the optimistic values set until now on the sequence once the
+     * preview shows `version` or a later one, so the previewed value stays
+     * until the source that holds it is mounted. Values set afterwards stay.
+     * Clears right away when no change to `version` is queued. A newer call
+     * for the sequence replaces this one.
      */
     readonly clearAtSourceVersion: (
       nodePathInfo: SequenceNodePathInfo,
@@ -168,8 +175,14 @@ export const createRemoteSourceVersionTracker = (
     setSequenceNodePaths: (nodePaths) =>
       send({ type: "set-node-paths", nodePaths }),
     optimisticValues: {
-      set: ({ nodePathInfo, key, value }) =>
-        send({ type: "set-optimistic-value", nodePathInfo, key, value }),
+      set: ({ nodePathInfo, effectIndex, key, value }) =>
+        send({
+          type: "set-optimistic-value",
+          nodePathInfo,
+          effectIndex,
+          key,
+          value,
+        }),
       clear: (nodePathInfo) =>
         send({
           type: "clear-optimistic-values",
@@ -204,7 +217,11 @@ const itemsAreEqual = (
 
 export const createSourceVersionTracker = (
   controller: EditorController,
-): SourceVersionTracker => {
+): SourceVersionTracker & {
+  readonly getOptimisticValues: (
+    nodePathInfo: SequenceNodePathInfo,
+  ) => Record<string, EditorOptimisticValue>;
+} => {
   const { selection } = controller;
   let mountedVersion: SourceVersion | null = null;
   let changes: SourceChange[] = [];
@@ -221,6 +238,10 @@ export const createSourceVersionTracker = (
   let optimisticValueClears: {
     readonly nodePathInfo: SequenceNodePathInfo;
     readonly version: SourceVersion;
+  }[] = [];
+  let optimisticValues: {
+    readonly options: EditorOptimisticValuesSetOptions;
+    readonly pending: boolean;
   }[] = [];
   let settingSelection = false;
 
@@ -251,16 +272,37 @@ export const createSourceVersionTracker = (
     }
   };
 
-  const cancelOptimisticValueClear = (nodePathInfo: SequenceNodePathInfo) => {
-    const key = Internals.makeSequencePropsSubscriptionKey(
+  const getSequenceKey = (nodePathInfo: SequenceNodePathInfo) =>
+    Internals.makeSequencePropsSubscriptionKey(
       nodePathInfo.sequenceSubscriptionKey,
     );
+
+  const getValueKey = (options: EditorOptimisticValuesSetOptions) =>
+    `${getSequenceKey(options.nodePathInfo)}\0${options.effectIndex}\0${options.key}`;
+
+  const cancelOptimisticValueClear = (nodePathInfo: SequenceNodePathInfo) => {
+    const key = getSequenceKey(nodePathInfo);
     optimisticValueClears = optimisticValueClears.filter(
-      (entry) =>
-        Internals.makeSequencePropsSubscriptionKey(
-          entry.nodePathInfo.sequenceSubscriptionKey,
-        ) !== key,
+      (entry) => getSequenceKey(entry.nodePathInfo) !== key,
     );
+  };
+
+  const clearOptimisticValues = (
+    nodePathInfo: SequenceNodePathInfo,
+    keepPending: boolean,
+  ) => {
+    const key = getSequenceKey(nodePathInfo);
+    optimisticValues = optimisticValues.filter(
+      (value) =>
+        getSequenceKey(value.options.nodePathInfo) !== key ||
+        value.pending === keepPending,
+    );
+    controller.optimisticValues.clear(nodePathInfo);
+    for (const { options } of optimisticValues) {
+      if (getSequenceKey(options.nodePathInfo) === key) {
+        controller.optimisticValues.set(options);
+      }
+    }
   };
 
   return {
@@ -323,6 +365,39 @@ export const createSourceVersionTracker = (
           settingSelection = false;
         }
 
+        const remap = (
+          nodePathInfo: SequenceNodePathInfo,
+        ): SequenceNodePathInfo | null => {
+          const { sequenceSubscriptionKey } = nodePathInfo;
+          const remapping = nodePathRemappings.find(
+            (candidate) =>
+              candidate.filePath === sequenceSubscriptionKey.absolutePath &&
+              candidate.oldNodePath !== null &&
+              JSON.stringify(candidate.oldNodePath) ===
+                JSON.stringify(sequenceSubscriptionKey.nodePath),
+          );
+          if (!remapping) return nodePathInfo;
+          if (remapping.newNodePath === null) return null;
+          return {
+            ...nodePathInfo,
+            sequenceSubscriptionKey: {
+              ...sequenceSubscriptionKey,
+              nodePath: remapping.newNodePath,
+            },
+          };
+        };
+
+        optimisticValues = optimisticValues.flatMap((value) => {
+          const nodePathInfo = remap(value.options.nodePathInfo);
+          return nodePathInfo === null
+            ? []
+            : [{ ...value, options: { ...value.options, nodePathInfo } }];
+        });
+        optimisticValueClears = optimisticValueClears.flatMap((entry) => {
+          const nodePathInfo = remap(entry.nodePathInfo);
+          return nodePathInfo === null ? [] : [{ ...entry, nodePathInfo }];
+        });
+
         if (unconfirmedSelection !== null) {
           unconfirmedSelection = {
             snapshot: remapEditorSelection({
@@ -361,11 +436,23 @@ export const createSourceVersionTracker = (
       const queuedVersions = new Set(changes.map((change) => change.version));
       optimisticValueClears = optimisticValueClears.filter((entry) => {
         if (queuedVersions.has(entry.version)) return true;
-        controller.optimisticValues.clear(entry.nodePathInfo);
+        clearOptimisticValues(entry.nodePathInfo, false);
         return false;
       });
     },
     getCurrentNode: (node) => resolveCurrentNode(changes, node),
+    getOptimisticValues: (nodePathInfo) => {
+      const key = getSequenceKey(nodePathInfo);
+      return Object.fromEntries(
+        optimisticValues
+          .filter(
+            ({ options }) =>
+              options.effectIndex === null &&
+              getSequenceKey(options.nodePathInfo) === key,
+          )
+          .map(({ options }) => [options.key, options.value]),
+      );
+    },
     setSequenceNodePaths: (nodePaths) => {
       controller.setSequenceNodePaths(nodePaths);
       if (unconfirmedSelection === null) return;
@@ -392,20 +479,58 @@ export const createSourceVersionTracker = (
     },
     optimisticValues: {
       set: (options) => {
-        cancelOptimisticValueClear(options.nodePathInfo);
+        const key = getValueKey(options);
+        optimisticValues = [
+          ...optimisticValues.filter(
+            (value) => value.pending || getValueKey(value.options) !== key,
+          ),
+          { options, pending: false },
+        ];
         controller.optimisticValues.set(options);
       },
       clear: (nodePathInfo) => {
-        cancelOptimisticValueClear(nodePathInfo);
-        controller.optimisticValues.clear(nodePathInfo);
+        clearOptimisticValues(nodePathInfo, true);
+        const key = getSequenceKey(nodePathInfo);
+        if (
+          !optimisticValues.some(
+            (value) => getSequenceKey(value.options.nodePathInfo) === key,
+          )
+        ) {
+          cancelOptimisticValueClear(nodePathInfo);
+        }
       },
       clearAtSourceVersion: (nodePathInfo, version) => {
         cancelOptimisticValueClear(nodePathInfo);
-        if (changes.some((change) => change.version === version)) {
-          optimisticValueClears.push({ nodePathInfo, version });
-        } else {
+        const key = getSequenceKey(nodePathInfo);
+        if (!changes.some((change) => change.version === version)) {
+          optimisticValues = optimisticValues.filter(
+            (value) => getSequenceKey(value.options.nodePathInfo) !== key,
+          );
           controller.optimisticValues.clear(nodePathInfo);
+          return;
         }
+
+        const replaced = new Set(
+          optimisticValues
+            .filter(
+              (value) =>
+                !value.pending &&
+                getSequenceKey(value.options.nodePathInfo) === key,
+            )
+            .map((value) => getValueKey(value.options)),
+        );
+        optimisticValues = optimisticValues.flatMap((value) => {
+          if (getSequenceKey(value.options.nodePathInfo) !== key) {
+            return [value];
+          }
+
+          if (value.pending && replaced.has(getValueKey(value.options))) {
+            return [];
+          }
+
+          return [{ ...value, pending: true }];
+        });
+        optimisticValueClears.push({ nodePathInfo, version });
       },
     },
   };

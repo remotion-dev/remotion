@@ -24,6 +24,31 @@ export type EditorSequenceSplitReason =
 	| 'at-or-before-start'
 	| 'at-or-after-end';
 
+export type TimelineLayerMoveReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'inside-series'
+	| 'track-container'
+	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static';
+
+export type TimelineLayerTrimReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'track-container'
+	| 'inside-series'
+	| 'looped'
+	| 'unsupported-layer-type'
+	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static'
+	| 'no-duration-prop'
+	| 'duration-not-static'
+	| 'no-trim-before-prop'
+	| 'trim-before-not-static'
+	| 'unknown-media-duration';
+
 type EditorSequenceSplitEligibility =
 	| {
 			readonly canSplit: true;
@@ -202,6 +227,155 @@ export const getEditorSequenceSplitEligibility = ({
 	return {canSplit: true};
 };
 
+export const getTimelineLayerMoveReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerMoveReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.isInsideSeries) {
+		return 'inside-series';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.from) {
+		return 'no-from-prop';
+	}
+
+	return propStatuses.from.status === 'static' ? null : 'from-not-static';
+};
+
+export const getTimelineLayerTrimEndReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerTrimReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (sequence.isInsideSeries && !isCascadingSequence(sequence)) {
+		return 'inside-series';
+	}
+
+	if (sequence.loopDisplay) {
+		return 'looped';
+	}
+
+	if (
+		sequence.type !== 'sequence' &&
+		sequence.type !== 'image' &&
+		sequence.type !== 'audio' &&
+		sequence.type !== 'video'
+	) {
+		return 'unsupported-layer-type';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.durationInFrames) {
+		return 'no-duration-prop';
+	}
+
+	return propStatuses.durationInFrames.status === 'static'
+		? null
+		: 'duration-not-static';
+};
+
+export const getTimelineLayerTrimStartReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerTrimReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (sequence.isInsideSeries && !isCascadingSequence(sequence)) {
+		return 'inside-series';
+	}
+
+	if (
+		sequence.type !== 'sequence' &&
+		sequence.type !== 'image' &&
+		sequence.type !== 'audio' &&
+		sequence.type !== 'video'
+	) {
+		return 'unsupported-layer-type';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!isCascadingSequence(sequence)) {
+		if (!propStatuses.from) {
+			return 'no-from-prop';
+		}
+
+		if (propStatuses.from.status !== 'static') {
+			return 'from-not-static';
+		}
+	}
+
+	if (!propStatuses.durationInFrames) {
+		return 'no-duration-prop';
+	}
+
+	if (propStatuses.durationInFrames.status !== 'static') {
+		return 'duration-not-static';
+	}
+
+	if (!propStatuses.trimBefore) {
+		return 'no-trim-before-prop';
+	}
+
+	return propStatuses.trimBefore.status === 'static'
+		? null
+		: 'trim-before-not-static';
+};
+
 /** The actions that the source code of a layer allows. */
 export const getEditorSequenceActions = ({
 	track,
@@ -216,28 +390,13 @@ export const getEditorSequenceActions = ({
 	> | null;
 }): EditorSequenceActions => {
 	const {sequence, nodePathInfo} = track;
-	const fromCanUpdate = propStatuses?.from?.status === 'static';
-	const durationCanUpdate = propStatuses?.durationInFrames?.status === 'static';
-	const trimBeforeCanUpdate = propStatuses?.trimBefore?.status === 'static';
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
-		canMove:
-			nodePathInfo !== null &&
-			!sequence.isInsideSeries &&
-			sequence.timelineTrack?.role !== 'track' &&
-			Boolean(sequence.controls) &&
-			fromCanUpdate,
+		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
-			nodePathInfo !== null &&
-			isTimelineSequenceLeftEdgeDraggable(sequence) &&
-			(isCascadingSequence(sequence) || fromCanUpdate) &&
-			durationCanUpdate &&
-			trimBeforeCanUpdate,
-		canTrimEnd:
-			nodePathInfo !== null &&
-			isTimelineSequenceDurationDraggable(sequence) &&
-			durationCanUpdate,
+			getTimelineLayerTrimStartReason({track, propStatuses}) === null,
+		canTrimEnd: getTimelineLayerTrimEndReason({track, propStatuses}) === null,
 		canDuplicate:
 			canDelete && nodePathInfo.numberOfSequencesWithThisNodePath <= 1,
 		canDelete,

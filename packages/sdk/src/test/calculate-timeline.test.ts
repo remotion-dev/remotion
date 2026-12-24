@@ -12,21 +12,18 @@ import {
 	getEditorControllerInternals,
 } from '../editor-controller';
 import {getTimelineSequenceTimingLimits} from '../get-timeline-sequence-timing-limits';
-import {
-	startEditorKeyframeDrag,
-	type EditorKeyframeDragEnd,
-} from '../keyframe-drag';
 import {getEditorKeyframeEasingSegments} from '../keyframe-easing';
 import {getLayerKeyframeTiming} from '../keyframe-ranges';
 import {
+	type EditorKeyframeChange,
 	getEditorKeyframes,
 	getEditorKeyframeToggle,
 	getEditorPropValueAtFrame,
-	getEditorKeyframeDisplayFrame,
 	getEditorKeyframeSourceFrame,
 } from '../keyframes';
 import {getEditorMarkers} from '../markers';
 import {getEditorSequenceTimingLimits} from '../sequence-timing-limits';
+import {startTimelineKeyframeDrag} from '../timeline-keyframe-drag';
 
 const makeSequence = ({
 	id,
@@ -411,20 +408,15 @@ test('a child expression uses the parent frame while its speed callback starts a
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const frames = (status: CanUpdateSequencePropStatusKeyframed) =>
 		getEditorKeyframes({track, propStatus: status}).map((point) => point.frame);
 	expect(frames(propStatus)).toEqual([30, 60]);
 	expect(getEditorKeyframeSourceFrame({track, propStatus, frame: 40})).toBe(40);
 	expect(
-		getEditorKeyframeDisplayFrame({track, propStatus, sourceFrame: 40}),
-	).toBe(40);
-	expect(
 		getEditorKeyframeSourceFrame({track, propStatus: null, frame: 35}),
 	).toBe(30);
-	expect(
-		getEditorKeyframeDisplayFrame({track, propStatus: null, sourceFrame: 30}),
-	).toBe(35);
 	const adjusted = {
 		...propStatus,
 		keyframeDisplayOffsetAdjustment: 2,
@@ -481,6 +473,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const field = {
 		track: loopedTrack,
@@ -493,7 +486,6 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 	expect(
 		frames.map(({frame}) => getEditorKeyframeSourceFrame({...field, frame})),
 	).toEqual([0, 2, 5, 0, 2]);
-	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 5})).toBe(14.5);
 	expect(getEditorPropValueAtFrame({...field, frame: 14})).toBeCloseTo(1);
 	// The parent speeds up at frame 14. Only the loop at 15 interrupts the curve.
 	expect(
@@ -528,6 +520,9 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 			frame,
 			durationInFrames: 100,
 			nodePathInfo,
+			effectIndex: null,
+			optimisticValue: null,
+			defaultValue: null,
 		});
 	expect(toggle(16).change?.operation).toMatchObject({
 		type: 'remove',
@@ -538,42 +533,54 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		frame: 4,
 		value: 1,
 	});
+	const staticField = {
+		...field,
+		propStatus: {
+			status: 'static',
+			codeValue: 1,
+			canKeyframe: false,
+			keyframeDisplayOffsetAdjustment: null,
+		} as const,
+	};
 	const staticToggle = (frame: number) =>
 		getEditorKeyframeToggle({
-			...field,
+			...staticField,
 			frame,
 			durationInFrames: 100,
 			nodePathInfo,
-			propStatus: {
-				status: 'static',
-				codeValue: 1,
-				canKeyframe: false,
-				keyframeDisplayOffsetAdjustment: null,
-			},
+			effectIndex: null,
+			optimisticValue: null,
+			defaultValue: null,
 		});
 	expect(staticToggle(16).change?.operation).toEqual({
 		type: 'add',
 		frame: 2,
 		value: 1,
 	});
+	expect(getEditorKeyframeSourceFrame({...staticField, frame: 16})).toBe(2);
 	expect(staticToggle(17).change).toBeNull();
+	expect(getEditorKeyframeSourceFrame({...staticField, frame: 17})).toBeNaN();
 	expect(getEditorKeyframeSourceFrame({...field, frame: 17})).toBeNaN();
 	expect(toggle(17).change).toBeNull();
 	expect(getEditorPropValueAtFrame({...field, frame: 17})).toBeNull();
-	expect(getEditorKeyframeDisplayFrame({...field, sourceFrame: 6})).toBeNaN();
 
-	const drags: EditorKeyframeDragEnd[] = [];
+	const changes: EditorKeyframeChange[] = [];
 	const controller = createEditorController();
-	const drag = startEditorKeyframeDrag({
-		event: {button: 0, pointerId: 1, clientX: 160},
+	const drag = startTimelineKeyframeDrag({
+		event: Object.assign(new MouseEvent('pointerdown', {clientX: 160}), {
+			pointerId: 1,
+		}),
 		captureTarget: document.createElement('div'),
-		targets: [{...field, nodePathInfo, frame: 16}],
-		pixelsPerFrame: 10,
+		item: {type: 'keyframe', nodePathInfo, frame: 16},
+		getSelectedItems: () => [],
+		onSelect: () => undefined,
+		getKeyframeProp: () => ({...field, nodePathInfo, effectIndex: null}),
+		timelineWidth: 1000,
 		durationInFrames: 100,
 		optimisticValues: controller.optimisticValues,
 		onDragStart: null,
 		onDragMove: null,
-		onDragEnd: (change) => drags.push(change),
+		onDragEnd: (end) => changes.push(...end.changes),
 	});
 	try {
 		window.dispatchEvent(
@@ -582,12 +589,12 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		window.dispatchEvent(
 			new PointerEvent('pointerup', {pointerId: 1, buttons: 0, clientX: 140}),
 		);
-		expect(drags[0].changes[0].operation).toEqual({
+		expect(changes[0].operation).toEqual({
 			type: 'move',
 			moves: [{fromFrame: 2, toFrame: 4}],
 		});
 	} finally {
-		drag();
+		drag?.();
 	}
 
 	// A keyframe exactly where a slow frame ends belongs to the next span.
@@ -669,7 +676,6 @@ test('an editable ramp uses its full source distance and parent clock for resize
 		tracks,
 		sequences,
 		compositionDurationInFrames: 100,
-		movingSequenceIds: null,
 		getMediaDurationInSeconds: () => null,
 		getSequencePropStatuses: () => null,
 	})!;

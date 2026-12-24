@@ -167,9 +167,6 @@ const Case = ({
 	);
 };
 
-const cellWidth = 220;
-const cellHeight = 190;
-
 export const textDecorationLengths = cases.map((entry) => {
 	const makeFixture = (absolute: boolean) => {
 		const Component = () => (
@@ -181,8 +178,8 @@ export const textDecorationLengths = cases.map((entry) => {
 		return {
 			id: `decoration-length-${entry.id}${absolute ? '-px' : ''}`,
 			component: Component,
-			width: cellWidth,
-			height: cellHeight,
+			width: 176,
+			height: 168,
 			fps: 30,
 			durationInFrames: 2,
 		} as const;
@@ -195,24 +192,30 @@ export const textDecorationLengths = cases.map((entry) => {
 	};
 });
 
-// All cases in one composition. Each cell has the size of a standalone case
-// composition, which already contains the scaled glyphs and decorations, so
-// cells never paint into each other.
-const gridColumns = 4;
-const gridRows = Math.ceil(cases.length / gridColumns);
+// Keep both frames on the same grid. The short Ag sample only needs
+// a full 140px column at the largest font size.
+const cellHeight = 136;
 const frames = [0, 1];
-
-export const textDecorationLengthGridCells = frames.flatMap(
-	(frame, frameIndex) =>
-		cases.map((entry, index) => ({
-			id: `frame ${frame}, ${entry.id}`,
-			left: (index % gridColumns) * cellWidth,
-			top:
-				(frameIndex * gridRows + Math.floor(index / gridColumns)) * cellHeight,
-			width: cellWidth,
-			height: cellHeight,
-		})),
+const columnWidth = (size: number) => 20 + Math.ceil(size * 1.5);
+const gridWidth = cases.reduce(
+	(sum, entry) => sum + columnWidth(entry.fontSize),
+	0,
 );
+export const textDecorationLengthGridCells = frames.flatMap((frame, row) => {
+	let left = 0;
+	return cases.map((entry) => {
+		const width = columnWidth(entry.fontSize);
+		const cell = {
+			id: `frame ${frame}, ${entry.id}`,
+			left,
+			top: row * cellHeight,
+			width,
+			height: cellHeight,
+		};
+		left += width;
+		return cell;
+	});
+});
 
 const makeGrid = (absolute: boolean) => {
 	const Component = () => (
@@ -228,8 +231,8 @@ const makeGrid = (absolute: boolean) => {
 								position: 'absolute',
 								left: cell.left,
 								top: cell.top,
-								width: cellWidth,
-								height: cellHeight,
+								width: cell.width,
+								height: cell.height,
 							}}
 						>
 							<Case entry={entry} absolute={absolute} frameOverride={frame} />
@@ -243,8 +246,8 @@ const makeGrid = (absolute: boolean) => {
 	return {
 		id: `decoration-length-grid${absolute ? '-px' : ''}`,
 		component: Component,
-		width: gridColumns * cellWidth,
-		height: frames.length * gridRows * cellHeight,
+		width: gridWidth,
+		height: frames.length * cellHeight,
 		fps: 30,
 		durationInFrames: 1,
 	} as const;

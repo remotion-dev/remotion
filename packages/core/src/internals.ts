@@ -58,6 +58,7 @@ import * as CSSUtils from './default-css.js';
 import {OBJECTFIT_CONTAIN_CLASS_NAME} from './default-css.js';
 import {DefaultPremountContext} from './DefaultPremountContext.js';
 import {
+	disposeDelayRenderScope,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 } from './delay-render.js';
@@ -252,7 +253,10 @@ import type {ResolvedStackLocation} from './sequence-stack-traces.js';
 import {SequenceStackTracesUpdateContext} from './sequence-stack-traces.js';
 import {SequenceWithoutSchema} from './Sequence.js';
 import {SequenceContext} from './SequenceContext.js';
-import type {CannotUpdateSequenceReason} from './SequenceManager.js';
+import type {
+	CannotUpdateSequenceReason,
+	EffectsSource,
+} from './SequenceManager.js';
 import {
 	DisableSequenceRegistrationProvider,
 	makeSequencePropsSubscriptionKey,
@@ -409,6 +413,7 @@ export const Internals = {
 	MotionBlurContext,
 	useMotionBlurCanvas,
 	useReleaseCanvas,
+	disposeDelayRenderScope,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 	bufferingDiagnostics,
@@ -667,6 +672,7 @@ export type {
 	ArrayItemFieldSchema,
 	AssetFieldSchema,
 	CannotUpdateSequenceReason,
+	EffectsSource,
 	CanUpdateEffectPropsResponse,
 	CanUpdateEffectPropsResponseFalse,
 	CanUpdateEffectPropsResponseTrue,

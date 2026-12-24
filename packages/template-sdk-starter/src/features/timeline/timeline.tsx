@@ -1,25 +1,18 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
-  areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
   findEditorLayers,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
-  getEditorSequenceReorderInsertionIndex,
-  getEditorSequenceReorderSelection,
-  getEditorSequenceTimingLimits,
-  startEditorKeyframeDrag,
+  startTimelineKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
-  type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
+  type TimelineLayerMoveResult,
+  type TimelineLayerTrimResult,
 } from "@remotion/sdk";
-import { getNodeProps } from "@remotion/codemods";
-import type { NodeReference } from "@remotion/codemods";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -46,27 +39,32 @@ import {
 } from "../../components/ui/context-menu";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
-import { getErrorMessage } from "../preview/use-preview-host";
 import {
   findKeyframedProp,
   getEasingSelectionItem,
   getKeyframeSelectionItem,
   getSelectedEasings,
-  getSelectedKeyframes,
+  type EasingSelectionItem,
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
+import { getLayerLabel, type ResolvedLayer } from "../layers/layers";
+import { getMoveReasonText } from "../layers/move-reason";
+import { getTrimReasonText } from "../layers/trim-reason";
+import { getReorderReasonText } from "../layers/layer-action-texts";
 import {
-  getFieldLabel,
-  getLayerSchema,
-  hasTimingProps,
-} from "../inspector/schemas";
+  getLayerReorder,
+  getLayerReorderSources,
+  type LayerReorder,
+  type LayerReorderSources,
+} from "../layers/layer-reorder";
+import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
 import { clamp, formatTimecode } from "../inspector/values";
 import { useEditor } from "../editor/editor-context";
 import { fallbackSelectionController } from "../layers/fallback-selection";
 import { EasingCurve } from "./easing-curve";
 import { LayerContextMenu } from "../layers/layer-actions";
+import { KeyframeControls } from "./keyframe-controls";
 import { KeyframeDiamond } from "./keyframe-diamond";
 import { ToolbarButton } from "../editor/top-bar";
 
@@ -100,16 +98,21 @@ type DragState = {
 };
 
 type ReorderDragState = {
-  nodes: NodeReference[];
-  sourceKeys: string[];
+  sources: LayerReorderSources;
   targetId: string | null;
   position: "before" | "after" | null;
+  reorder: LayerReorder | null;
 };
 
 type KeyframeDragState = {
   keys: ReadonlySet<string>;
   delta: number;
 };
+
+type KeyframePointerDownHandler = (
+  event: React.PointerEvent<HTMLButtonElement>,
+  item: KeyframeSelectionItem | EasingSelectionItem,
+) => void;
 
 const getTickInterval = (pxPerFrame: number, fps: number) => {
   const candidates = [
@@ -149,6 +152,7 @@ const FrameInput: React.FC = () => {
   const { playback, actions, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
   const [draft, setDraft] = useState<string | null>(null);
+  const cancelledRef = useRef(false);
   const fps = composition?.fps ?? 30;
   const duration = composition?.durationInFrames ?? 1;
 
@@ -165,17 +169,24 @@ const FrameInput: React.FC = () => {
         }}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
-          if (draft !== null && draft.trim() !== "") {
-            actions.seek(Number(draft));
+          const typedFrame = Number(draft);
+          if (
+            !cancelledRef.current &&
+            draft?.trim() &&
+            Number.isFinite(typedFrame)
+          ) {
+            actions.seek(typedFrame);
           }
 
+          cancelledRef.current = false;
           setDraft(null);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.currentTarget.blur();
           } else if (event.key === "Escape") {
-            setDraft(null);
+            // The blur handler still sees the draft of this render.
+            cancelledRef.current = true;
             event.currentTarget.blur();
           }
         }}
@@ -429,11 +440,18 @@ const TrackRow = memo(function TrackRow({
 const EasingSegment: React.FC<{
   readonly prop: KeyframedProp;
   readonly segment: EditorKeyframeEasingSegment;
-  readonly label: string;
   readonly pxPerFrame: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-}> = ({ prop, segment, label, pxPerFrame, selectedKeys, keyframeDrag }) => {
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
+}> = ({
+  prop,
+  segment,
+  pxPerFrame,
+  selectedKeys,
+  keyframeDrag,
+  onPointerDownKeyframe,
+}) => {
   const { host, actions } = useEditor();
   const item = getEasingSelectionItem(prop, segment);
   const selected = selectedKeys.has(getEditorSelectionItemKey(item));
@@ -451,22 +469,14 @@ const EasingSegment: React.FC<{
       <ContextMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`${label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
+          aria-label={`${prop.label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
           aria-pressed={selected}
           className="group/easing absolute top-1/2 flex h-3 -translate-y-1/2 items-center px-1"
           style={{
             left: Math.min(from, to) * pxPerFrame,
             width: Math.abs(to - from) * pxPerFrame,
           }}
-          onPointerDown={(event) => {
-            if (event.button !== 0) {
-              return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-            actions.selectKeyframes([item], getSelectionInteraction(event));
-          }}
+          onPointerDown={(event) => onPointerDownKeyframe(event, item)}
         >
           <div
             className={cn(
@@ -519,14 +529,10 @@ const KeyframeRow = memo(function KeyframeRow({
   readonly durationInFrames: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-  readonly onPointerDownKeyframe: (
-    event: React.PointerEvent<HTMLButtonElement>,
-    prop: KeyframedProp,
-    frame: number,
-  ) => void;
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
 }) {
   const { actions } = useEditor();
-  const label = getFieldLabel(prop.key, prop.field);
+  const { label } = prop;
   const layerSelected = selectedKeys.has(
     getEditorSelectionItemKey(prop.layer.selectionItem),
   );
@@ -544,7 +550,7 @@ const KeyframeRow = memo(function KeyframeRow({
           paddingLeft: 24 + (prop.layer.track.depth + 1) * 14,
         }}
       >
-        <KeyframeDiamond filled size={7} />
+        <KeyframeControls prop={prop} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </div>
       <div
@@ -554,13 +560,13 @@ const KeyframeRow = memo(function KeyframeRow({
       >
         {prop.easingSegments.map((segment) => (
           <EasingSegment
-            key={segment.segmentIndex}
+            key={`${segment.fromFrame}-${segment.toFrame}`}
             prop={prop}
             segment={segment}
-            label={label}
             pxPerFrame={pxPerFrame}
             selectedKeys={selectedKeys}
             keyframeDrag={keyframeDrag}
+            onPointerDownKeyframe={onPointerDownKeyframe}
           />
         ))}
         {prop.keyframes.map((keyframe) => {
@@ -568,9 +574,8 @@ const KeyframeRow = memo(function KeyframeRow({
             return null;
           }
 
-          const itemKey = getEditorSelectionItemKey(
-            getKeyframeSelectionItem(prop, keyframe.frame),
-          );
+          const item = getKeyframeSelectionItem(prop, keyframe.frame);
+          const itemKey = getEditorSelectionItemKey(item);
           const dragging = keyframeDrag?.keys.has(itemKey) === true;
           const frame = keyframe.frame + (dragging ? keyframeDrag.delta : 0);
           const selected = selectedKeys.has(itemKey);
@@ -587,9 +592,7 @@ const KeyframeRow = memo(function KeyframeRow({
                   : "text-muted-foreground hover:text-foreground",
               )}
               style={{ left: frame * pxPerFrame }}
-              onPointerDown={(event) =>
-                onPointerDownKeyframe(event, prop, keyframe.frame)
-              }
+              onPointerDown={(event) => onPointerDownKeyframe(event, item)}
               onDoubleClick={() => actions.seek(keyframe.frame)}
             >
               <KeyframeDiamond filled size={10} />
@@ -610,14 +613,14 @@ export const Timeline: React.FC = () => {
     playback,
     actions,
     state,
-    project,
     dispatch,
   } = useEditor();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(800);
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<DragState | null>(null);
-  const dragRef = useRef<DragState | null>(null);
+  const [snapFrame, setSnapFrame] = useState<number | null>(null);
+  const layersDraggedRef = useRef(false);
   const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
   const [keyframeDrag, setKeyframeDrag] = useState<KeyframeDragState | null>(
     null,
@@ -691,44 +694,19 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      const selected = getEditorSequenceReorderSelection({
-        draggedItem: layer.selectionItem,
+      const result = getLayerReorderSources({
+        layers,
+        layer,
         selectedItems: host.controller.selection.getSnapshot().selectedItems,
       });
-      const sourceLayers = findEditorLayers({
-        layers,
-        nodePathInfos: selected,
-      });
-      if (
-        sourceLayers.some(
-          (sourceLayer) =>
-            !sourceLayer?.source ||
-            sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areEditorSequenceNodesJsxSiblings({
-              source: sourceLayer.nodePathInfo.sequenceSubscriptionKey,
-              target: layer.nodePathInfo.sequenceSubscriptionKey,
-            }),
-        )
-      ) {
+      if (!result.canReorder) {
         event.preventDefault();
-        actions.notifyError(
-          new Error("Selected clips must be unique JSX siblings to reorder."),
-        );
+        actions.notifyError(new Error(getReorderReasonText(result.reason)));
         return;
       }
 
-      const nodes = sourceLayers.map((sourceLayer) =>
-        getNodeReference(sourceLayer!.selectionItem),
-      );
-      if (nodes.some((node) => node === null)) {
-        event.preventDefault();
-        return;
-      }
-
-      if (sourceLayers.length > 1) {
-        const orderedLayers = sourceLayers
-          .map((sourceLayer) => sourceLayer!)
-          .sort((left, right) => layers.indexOf(left) - layers.indexOf(right));
+      const orderedLayers = result.movedLayers;
+      if (orderedLayers.length > 1) {
         const dragImage = document.createElement("div");
         Object.assign(dragImage.style, {
           backgroundColor: "#141a2a",
@@ -778,12 +756,10 @@ export const Timeline: React.FC = () => {
         "move",
       );
       setReorderDrag({
-        nodes: nodes as NodeReference[],
-        sourceKeys: sourceLayers.map((sourceLayer) =>
-          getEditorSelectionItemKey(sourceLayer!.selectionItem),
-        ),
+        sources: result.sources,
         targetId: null,
         position: null,
+        reorder: null,
       });
     },
     [actions, host, layers],
@@ -795,38 +771,26 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      const siblings = layers.filter(
-        (candidate) =>
-          candidate.source &&
-          areEditorSequenceNodesJsxSiblings({
-            source: candidate.nodePathInfo.sequenceSubscriptionKey,
-            target: layer.nodePathInfo.sequenceSubscriptionKey,
-          }),
-      );
-      const sourceIndexes = reorderDrag.nodes.map((node) =>
-        siblings.findIndex(
-          (candidate) =>
-            JSON.stringify(candidate.source?.nodePath) ===
-            JSON.stringify(node.nodePath),
-        ),
-      );
-      const targetIndex = siblings.indexOf(layer);
       const position =
         event.clientY < event.currentTarget.getBoundingClientRect().top + 15
           ? "before"
           : "after";
-      if (
-        sourceIndexes.some((index) => index === -1) ||
-        getEditorSequenceReorderInsertionIndex({
-          sourceIndexes,
-          targetIndex,
-          position,
-        }) === null
-      ) {
+      const drop = getLayerReorder({
+        layers,
+        sources: reorderDrag.sources,
+        target: layer,
+        position,
+      });
+      if (!drop.canDrop) {
         setReorderDrag((current) =>
           current?.targetId === null
             ? current
-            : current && { ...current, targetId: null, position: null },
+            : current && {
+                ...current,
+                targetId: null,
+                position: null,
+                reorder: null,
+              },
         );
         return;
       }
@@ -841,6 +805,7 @@ export const Timeline: React.FC = () => {
               ...current,
               targetId: layer.track.sequence.id,
               position,
+              reorder: drop.reorder,
             },
       );
     },
@@ -850,20 +815,15 @@ export const Timeline: React.FC = () => {
   const onDropLabel = useCallback(
     (event: React.DragEvent, layer: ResolvedLayer) => {
       if (
-        !reorderDrag ||
-        !layer.source ||
-        reorderDrag.targetId !== layer.track.sequence.id ||
-        reorderDrag.position === null
+        !reorderDrag?.reorder ||
+        reorderDrag.targetId !== layer.track.sequence.id
       ) {
         return;
       }
 
       event.preventDefault();
-      void actions.reorderNodes(
-        reorderDrag.nodes,
-        layer.source,
-        reorderDrag.position,
-      );
+      const { nodes, target, position } = reorderDrag.reorder;
+      void actions.reorderNodes(nodes, target, position);
       setReorderDrag(null);
     },
     [actions, reorderDrag],
@@ -891,342 +851,312 @@ export const Timeline: React.FC = () => {
     [actions, frameFromClientX, playback],
   );
 
-  const onPointerDownBar = useCallback(
-    (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
-      const node = getNodeReference(layer.selectionItem);
-      const limits = host
-        ? getEditorSequenceTimingLimits({
-            track: layer.track,
-            tracks: host.controller.layers.getSnapshot(),
-            sequences: host.controller.layers.getSequences(),
-            compositionDurationInFrames:
-              mode === "move" ? Infinity : durationInFrames,
-            movingSequenceIds: null,
-            getSequencePropStatuses: (_, keys) => {
-              if (!node) {
-                return null;
-              }
-
-              try {
-                return getNodeProps({ project, node, keys: [...keys] }).props;
-              } catch {
-                return null;
-              }
-            },
-            getMediaDurationInSeconds: () => null,
-          })
-        : null;
-      if (!limits) {
+  const moveLayers = useCallback(
+    (event: React.PointerEvent, layer: ResolvedLayer) => {
+      const move = actions.getLayerMove(layer);
+      if (!move) {
         return;
       }
 
-      const start: DragState = {
-        layerId: layer.track.sequence.id,
-        mode,
-        startX: event.clientX,
-        deltaFrames: 0,
-      };
-      dragRef.current = start;
-      const target = event.currentTarget as HTMLElement;
       try {
-        target.setPointerCapture(event.pointerId);
+        event.currentTarget.setPointerCapture(event.pointerId);
       } catch {
         // Capture is an optimization; the window listeners below track the
         // pointer either way.
       }
 
-      const { sequence } = layer.track;
-      const runtimeValues =
-        sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const parentOffset = (frame: number) =>
-        limits.getParentFrame(frame) - layer.track.localStart;
-      const end = sequence.from + sequence.duration;
-      const visibleDuration = parentOffset(end);
-      let sourceFrom = 0;
-      let sourceTrimBefore =
-        typeof runtimeValues.trimBefore === "number"
-          ? runtimeValues.trimBefore
-          : 0;
-      let blocked: string | null = null;
-      if (node) {
-        try {
-          const props = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
-              project,
-              node,
-              keys: ["from", "durationInFrames", "trimBefore"],
-            }).props,
-            sequence.controls?.videoConfigValues ?? null,
-          );
-          const fromStatus = props.from;
-          const trimBeforeStatus = props.trimBefore;
-          const allowed = getEditorSequenceActions({
-            track: layer.track,
-            propStatuses: props,
-          });
-          if (
-            !(mode === "move"
-              ? allowed.canMove
-              : mode === "start"
-                ? allowed.canTrimStart
-                : allowed.canTrimEnd)
-          ) {
-            const computedKey = (
-              mode === "move"
-                ? ["from"]
-                : mode === "end"
-                  ? ["durationInFrames"]
-                  : ["from", "durationInFrames", "trimBefore"]
-            ).find((key) => props[key]?.status === "computed");
-            blocked = computedKey
-              ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
-              : `${getLayerLabel(layer)} cannot be ${mode === "move" ? "moved" : "trimmed"} on the timeline.`;
-          }
+      const startX = event.clientX;
+      const listeners = new AbortController();
+      let deltaFrames = 0;
+      let result: TimelineLayerMoveResult | null = null;
 
-          if (
-            fromStatus?.status === "static" &&
-            typeof fromStatus.codeValue === "number"
-          ) {
-            sourceFrom = fromStatus.codeValue;
-          }
-
-          if (
-            trimBeforeStatus?.status === "static" &&
-            typeof trimBeforeStatus.codeValue === "number"
-          ) {
-            sourceTrimBefore = trimBeforeStatus.codeValue;
-          }
-        } catch (error) {
-          blocked = getErrorMessage(error);
+      const onMove = (moveEvent: PointerEvent) => {
+        const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);
+        if (nextDelta === deltaFrames) {
+          return;
         }
-      }
 
-      const normalizeSourceFrame = (value: number) => {
-        const rounded = Math.round(value);
-        const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
-        return Math.abs(value - rounded) <= tolerance ? rounded : value;
+        deltaFrames = nextDelta;
+        if (!layersDraggedRef.current) {
+          layersDraggedRef.current = true;
+          if (
+            !selectedKeys.has(getEditorSelectionItemKey(layer.selectionItem))
+          ) {
+            actions.selectLayer(layer, { mode: "replace" });
+          }
+        }
+
+        setDrag({
+          layerId: layer.track.sequence.id,
+          mode: "move",
+          startX,
+          deltaFrames,
+        });
+        if (move.canMove) {
+          result = move.getResult({
+            delta: deltaFrames,
+            snapping: { pixelsPerFrame: pxPerFrame },
+          });
+          setSnapFrame(result.snapFrame);
+          actions.previewLayerMove(result);
+        }
       };
 
-      const getUpdates = (deltaFrames: number) => {
-        if (mode === "move") {
-          return [
-            {
-              key: "from",
-              value: normalizeSourceFrame(
-                sourceFrom +
-                  clamp(
-                    parentOffset(layer.track.cascadedStart + deltaFrames),
-                    limits.minimumFrom - layer.track.localStart,
-                    limits.maximumFrom - layer.track.localStart,
-                  ),
-              ),
-              defaultValue: 0,
-            },
-          ];
-        }
-
-        if (mode === "end") {
-          return [
-            {
-              key: "durationInFrames",
-              value: normalizeSourceFrame(
-                limits.getSourceDuration(
-                  clamp(
-                    parentOffset(end + deltaFrames),
-                    Math.min(visibleDuration, limits.minimumDuration),
-                    Math.max(visibleDuration, limits.maximumDuration),
-                  ),
+      const end = (released: boolean) => {
+        listeners.abort();
+        setDrag(null);
+        setSnapFrame(null);
+        if (!move.canMove) {
+          if (released && deltaFrames !== 0) {
+            const [blockingLayer] = findEditorLayers({
+              layers,
+              nodePathInfos: [move.nodePathInfo],
+            });
+            actions.notifyError(
+              new Error(
+                getMoveReasonText(
+                  move.reason,
+                  getLayerLabel(blockingLayer ?? layer),
                 ),
               ),
-              defaultValue: null,
-            },
-          ];
+            );
+          }
+        } else if (result && released && result.delta !== 0) {
+          void actions.commitLayerMove(result);
+        } else if (result) {
+          actions.cancelLayerMove(result);
         }
-
-        const hiddenStart = parentOffset(sequence.from);
-        const parentDeltaFrames = clamp(
-          parentOffset(sequence.from + deltaFrames),
-          Math.max(
-            limits.minimumFrom - layer.track.localStart,
-            parentOffset(layer.track.parentVisibleStart),
-          ),
-          Math.max(
-            hiddenStart,
-            Math.min(limits.initialDuration, visibleDuration) -
-              limits.minimumDuration,
-          ),
-        );
-        // The ramp starts over at the new left edge. The skipped prefix and
-        // the remaining duration can cover different parts of the curve.
-        const childDeltaFrames = limits.getSourceDuration(parentDeltaFrames);
-        return [
-          {
-            key: "from",
-            value: normalizeSourceFrame(sourceFrom + parentDeltaFrames),
-            defaultValue: 0,
-          },
-          {
-            key: "durationInFrames",
-            value: normalizeSourceFrame(
-              limits.getSourceDuration(
-                limits.initialDuration - parentDeltaFrames,
-              ),
-            ),
-            defaultValue: null,
-          },
-          {
-            key: "trimBefore",
-            value: normalizeSourceFrame(
-              Math.max(0, sourceTrimBefore + childDeltaFrames),
-            ),
-            defaultValue: 0,
-          },
-        ];
       };
 
-      const onMove = (move: PointerEvent) => {
-        const current = dragRef.current;
-        if (!current) {
+      const { signal } = listeners;
+      window.addEventListener("pointermove", onMove, { signal });
+      window.addEventListener("pointerup", () => end(true), { signal });
+      window.addEventListener("pointercancel", () => end(false), { signal });
+      window.addEventListener(
+        "keydown",
+        (keyEvent) => {
+          if (keyEvent.key === "Escape") {
+            // Otherwise the shortcut of the editor clears the selection.
+            keyEvent.stopImmediatePropagation();
+            keyEvent.preventDefault();
+            end(false);
+          }
+        },
+        { capture: true, signal },
+      );
+
+      // Escape ends the move before the pointer is released.
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
+      };
+
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
+    },
+    [actions, layers, pxPerFrame, selectedKeys],
+  );
+
+  const trimLayers = useCallback(
+    (
+      event: React.PointerEvent,
+      layer: ResolvedLayer,
+      edge: "start" | "end",
+    ) => {
+      const trim = actions.getLayerTrim(layer, edge);
+      if (!trim) {
+        return;
+      }
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture is an optimization; the window listeners below track the
+        // pointer either way.
+      }
+
+      const startX = event.clientX;
+      const listeners = new AbortController();
+      let deltaFrames = 0;
+      let result: TimelineLayerTrimResult | null = null;
+
+      const onMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== event.pointerId) {
           return;
         }
 
-        const deltaFrames = Math.round(
-          (move.clientX - current.startX) / pxPerFrame,
-        );
-        if (deltaFrames === current.deltaFrames) {
+        const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);
+        if (nextDelta === deltaFrames) {
           return;
         }
 
-        const next = { ...current, deltaFrames };
-        dragRef.current = next;
-        setDrag(deltaFrames === 0 ? null : next);
-        if (node && blocked === null) {
-          actions.previewLayerProps(
-            layer,
-            Object.fromEntries(
-              getUpdates(deltaFrames).map(({ key, value }) => [key, value]),
+        deltaFrames = nextDelta;
+        layersDraggedRef.current = true;
+        setDrag({
+          layerId: layer.track.sequence.id,
+          mode: edge,
+          startX,
+          deltaFrames,
+        });
+        if (trim.canTrim) {
+          result = trim.getResult({ delta: deltaFrames });
+          actions.previewLayerTrim(result);
+        }
+      };
+
+      const end = (released: boolean) => {
+        listeners.abort();
+        setDrag(null);
+        if (!trim.canTrim) {
+          if (released && deltaFrames !== 0) {
+            const [blockingLayer] = findEditorLayers({
+              layers,
+              nodePathInfos: [trim.nodePathInfo],
+            });
+            actions.notifyError(
+              new Error(
+                getTrimReasonText(
+                  trim.reason,
+                  getLayerLabel(blockingLayer ?? layer),
+                ),
+              ),
+            );
+          }
+        } else if (result && released && result.propChanges.length > 0) {
+          const changed = result.propChanges.map(
+            ({ nodePathInfo }) => nodePathInfo,
+          );
+          actions.cancelLayerTrim(
+            trim.nodePathInfos.filter(
+              (nodePathInfo) => !changed.includes(nodePathInfo),
             ),
           );
+          void actions.commitLayerTrim(result);
+        } else {
+          actions.cancelLayerTrim(trim.nodePathInfos);
         }
       };
 
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        const current = dragRef.current;
-        dragRef.current = null;
-        setDrag(null);
-        if (!current || current.deltaFrames === 0 || !node || !layer.source) {
-          actions.cancelLayerPreview(layer);
-          return;
-        }
-
-        if (blocked !== null) {
-          actions.notifyError(new Error(blocked));
-          return;
-        }
-
-        void actions.commitLayerProps(
-          layer,
-          getUpdates(current.deltaFrames),
-          getLayerSchema(layer),
+      const { signal } = listeners;
+      window.addEventListener("pointermove", onMove, { signal });
+      for (const type of ["pointerup", "pointercancel"] as const) {
+        window.addEventListener(
+          type,
+          (endEvent) => {
+            if (endEvent.pointerId === event.pointerId) {
+              end(type === "pointerup");
+            }
+          },
+          { signal },
         );
+      }
+
+      window.addEventListener(
+        "keydown",
+        (keyEvent) => {
+          if (keyEvent.key === "Escape") {
+            keyEvent.stopImmediatePropagation();
+            keyEvent.preventDefault();
+            end(false);
+          }
+        },
+        { capture: true, signal },
+      );
+
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
       };
 
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
     },
-    [actions, durationInFrames, host, project, pxPerFrame],
+    [actions, layers, pxPerFrame],
+  );
+
+  const onPointerDownBar = useCallback(
+    (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
+      if (mode === "move") {
+        moveLayers(event, layer);
+        return;
+      }
+
+      trimLayers(event, layer, mode);
+    },
+    [moveLayers, trimLayers],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
   keyframedPropsRef.current = keyframedProps;
+  const cancelKeyframeDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelKeyframeDragRef.current?.(), []);
   const onPointerDownKeyframe = useCallback(
     (
       event: React.PointerEvent<HTMLButtonElement>,
-      prop: KeyframedProp,
-      frame: number,
+      item: KeyframeSelectionItem | EasingSelectionItem,
     ) => {
-      if (event.button !== 0 || !host) {
+      if (!host) {
         return;
       }
 
-      event.preventDefault();
-      event.stopPropagation();
-      const interaction = getSelectionInteraction(event);
-      const item = getKeyframeSelectionItem(prop, frame);
-      const itemKey = getEditorSelectionItemKey(item);
-      const selectionBefore = host.controller.selection.getSnapshot();
-      const selectedKeyframes = getSelectedKeyframes(
-        selectionBefore.selectedItems,
-      );
-      const selected = selectedKeyframes.some(
-        (keyframe) => getEditorSelectionItemKey(keyframe) === itemKey,
-      );
-      const modifier = interaction.mode !== "replace";
-      const dragExistingSelection = selected && !modifier;
-      const selectOnRelease = !selected && !modifier;
-      if (modifier) {
-        actions.selectKeyframes([item], interaction);
+      // The press does not move the focus. The preview would receive Escape
+      // instead of the drag, and a text field the shortcuts.
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
       }
 
-      const keyframesToDrag: KeyframeSelectionItem[] =
-        dragExistingSelection && selectedKeyframes.length > 0
-          ? selectedKeyframes
-          : [item];
-      const targets = keyframesToDrag.flatMap(
-        (keyframe): EditorKeyframeDragTarget[] => {
-          const target = findKeyframedProp(keyframedPropsRef.current, keyframe);
-          return target
-            ? [
-                {
-                  nodePathInfo: target.layer.nodePathInfo,
-                  track: target.layer.track,
-                  schema: target.schema,
-                  key: target.key,
-                  propStatus: target.propStatus,
-                  frame: keyframe.frame,
-                },
-              ]
-            : [];
-        },
-      );
-      const dragKeys = new Set(keyframesToDrag.map(getEditorSelectionItemKey));
+      // Otherwise Copy takes text that is still selected.
+      window.getSelection()?.removeAllRanges();
 
-      startEditorKeyframeDrag({
+      const { selection } = host.controller;
+      cancelKeyframeDragRef.current = startTimelineKeyframeDrag({
         event,
         captureTarget: event.currentTarget,
-        targets,
-        pixelsPerFrame: pxPerFrame,
+        item,
+        getSelectedItems: () => selection.getSnapshot().selectedItems,
+        onSelect: (interaction) => actions.selectKeyframe(item, interaction),
+        getKeyframeProp: (keyframe) =>
+          findKeyframedProp(keyframedPropsRef.current, keyframe),
+        timelineWidth,
         durationInFrames,
         optimisticValues: host.sourceVersions.optimisticValues,
-        onDragStart: null,
-        onDragMove: (delta) => setKeyframeDrag({ keys: dragKeys, delta }),
-        onDragEnd: ({ changes, delta, dragged, released }) => {
+        onDragStart: (keyframes) =>
+          setKeyframeDrag({
+            keys: new Set(keyframes.map(getEditorSelectionItemKey)),
+            delta: 0,
+          }),
+        onDragMove: (delta) =>
+          setKeyframeDrag((current) => current && { ...current, delta }),
+        onDragEnd: ({ changes, selectedItems }) => {
+          cancelKeyframeDragRef.current = null;
           setKeyframeDrag(null);
-          if (changes.length === 0) {
-            if (!dragged && released && selectOnRelease) {
-              actions.selectKeyframes([item], interaction);
-            }
-
-            return;
-          }
-
-          if (actions.commitKeyframeChanges(changes)) {
-            actions.selectKeyframes(
-              keyframesToDrag.map((keyframe) => ({
-                ...keyframe,
-                frame: keyframe.frame + delta,
-              })),
-              null,
-            );
+          if (
+            changes.length > 0 &&
+            actions.commitKeyframeChanges(changes) &&
+            selectedItems !== null
+          ) {
+            selection.setSelectedItems(selectedItems);
           }
         },
       });
     },
-    [actions, durationInFrames, host, pxPerFrame],
+    [actions, durationInFrames, host, timelineWidth],
   );
 
   const ticks = useMemo(() => {
@@ -1261,6 +1191,15 @@ export const Timeline: React.FC = () => {
       <div
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
+        onPointerDownCapture={() => {
+          layersDraggedRef.current = false;
+        }}
+        onClickCapture={(event) => {
+          // The click at the end of a move would select only one layer.
+          if (layersDraggedRef.current) {
+            event.stopPropagation();
+          }
+        }}
         onWheel={(event) => {
           if (event.altKey || event.ctrlKey) {
             event.preventDefault();
@@ -1427,7 +1366,7 @@ export const Timeline: React.FC = () => {
                 />
                 {getVisibleKeyframeRows(layer).map((prop) => (
                   <KeyframeRow
-                    key={prop.key}
+                    key={prop.rowNodePathInfo.auxiliaryKeys.join(".")}
                     prop={prop}
                     pxPerFrame={pxPerFrame}
                     durationInFrames={durationInFrames}
@@ -1460,6 +1399,15 @@ export const Timeline: React.FC = () => {
             />
           ) : null}
           <Playhead pxPerFrame={pxPerFrame} height={contentHeight} />
+          {snapFrame === null ? null : (
+            <div
+              className="bg-primary pointer-events-none absolute top-0 z-[45] w-px"
+              style={{
+                left: LABEL_WIDTH + snapFrame * pxPerFrame,
+                height: contentHeight,
+              }}
+            />
+          )}
         </div>
       </div>
       {state.layout.showTimeline && layers.some((layer) => !layer.source) ? (

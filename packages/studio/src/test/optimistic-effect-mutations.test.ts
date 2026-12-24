@@ -4,16 +4,21 @@ import type {
 	DeleteEffectRequest,
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
+	SaveEffectPropsResponse,
+	SaveSequencePropsRequest,
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
+import {act, cleanup, render, screen} from '@testing-library/react';
+import {createElement} from 'react';
 import type {
-	CanUpdateEffectPropsResponse,
 	CanUpdateSequencePropsResponse,
 	EffectDefinition,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {portals} from '../components/Menu/portals';
+import {NotificationCenter} from '../components/Notifications/NotificationCenter';
 import {enqueueStudioSourceMutation as enqueueSourceMutation} from '../helpers/enqueue-studio-source-mutation';
 import {clearOptimisticEffectHistory} from '../helpers/optimistic-effect-mutations';
 import {
@@ -185,9 +190,19 @@ test('serializes effect identities through deletion, duplication, property edits
 			schema: {},
 			clientId: 'test',
 		} satisfies SaveEffectPropsRequest,
-		async (body) => {
-			calls.push(`save:${(body as SaveEffectPropsRequest).effectIndex}`);
-			return {canUpdate: true};
+		async (body): Promise<SaveEffectPropsResponse> => {
+			const {effectIndex, sequenceNodePath} = body as SaveEffectPropsRequest;
+			calls.push(`save:${effectIndex}`);
+			return {
+				canUpdate: true,
+				callee: 'duotone',
+				importPath: null,
+				effectIndex,
+				props: {},
+				hasUnlistedParams: false,
+				sequenceNodePath,
+				nodePathMutation: null,
+			};
 		},
 	);
 	const undoProperty = replay('undo', async () => {
@@ -382,6 +397,51 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 	}
 });
 
+test('a reset of a layer prop and an effect param follows the effect when an earlier insert fails', async () => {
+	Internals.OptimisticEffects.getItems(nodePath, [
+		definition('exposure'),
+		definition('duotone'),
+	]);
+	let reject = (_error: Error) => {};
+	const held = new Promise<never>((_resolve, rejectPromise) => {
+		reject = rejectPromise;
+	});
+	const failed = enqueueStudioSourceMutation(
+		'/api/duplicate-effect',
+		duplicate(0),
+		() => held,
+	);
+	const reset = enqueueStudioSourceMutation(
+		'/api/save-sequence-props',
+		{
+			edits: [],
+			effectEdits: [
+				{
+					type: 'value',
+					fileName: nodePath.absolutePath,
+					sequenceNodePath: nodePath,
+					effectIndex: 2,
+					key: 'amount',
+					value: '0',
+					defaultValue: null,
+					schema: {},
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			clientId: 'test',
+			actionLabel: 'Reset selected props',
+		} satisfies SaveSequencePropsRequest,
+		async (body) =>
+			(body as SaveSequencePropsRequest).effectEdits?.map(
+				(edit) => edit.effectIndex,
+			),
+	);
+	reject(new Error('Injected write failure'));
+	await expect(failed).rejects.toThrow('Injected write failure');
+	expect(await reset).toEqual([1]);
+});
+
 test('queued property undo stays visible when the earlier save response arrives', async () => {
 	const [item] = Internals.OptimisticEffects.getItems(nodePath, [
 		definition('exposure'),
@@ -393,12 +453,14 @@ test('queued property undo stays visible when the earlier save response arrives'
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [
 			{
 				canUpdate: true,
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -445,13 +507,16 @@ test('queued property undo stays visible when the earlier save response arrives'
 	const saved = enqueueStudioSourceMutation(
 		'/api/save-effect-props',
 		request,
-		async (): Promise<CanUpdateEffectPropsResponse> => {
+		async (): Promise<SaveEffectPropsResponse> => {
 			await held;
 			return {
 				canUpdate: true,
+				sequenceNodePath: nodePath,
+				nodePathMutation: null,
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -690,6 +755,8 @@ test('external edits cancel only the affected file, including queued undo and la
 test('animated paste and duplication preserve keyframes through settlement', async () => {
 	const {captureOptimisticEffectMutation} =
 		await import('../helpers/optimistic-effect-mutations');
+	const originalInstalledPackages = window.remotion_installedPackages;
+	window.remotion_installedPackages = ['@remotion/effects'];
 	Internals.OptimisticEffects.getItems(nodePath, []);
 	const param = {
 		type: 'keyframed' as const,
@@ -724,7 +791,12 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		duplicate(0),
 		'duplicate',
 	);
-	await pasted.prepare();
+	try {
+		await pasted.prepare();
+	} finally {
+		window.remotion_installedPackages = originalInstalledPackages;
+	}
+
 	const expected = {
 		status: 'keyframed' as const,
 		keyframeSyntax: 'expression' as const,
@@ -733,6 +805,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		easing: param.easing,
 		clamping: param.clamping,
 		output: param.output,
+		outputType: null,
 		posterize: param.posterize,
 		keyframeDisplayOffsetAdjustment: null,
 	};
@@ -742,17 +815,19 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 
 	const {reconcileOptimisticEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-props');
-	const {getProjectedEffectPropStatuses} =
+	const {getProjectedEffectPropStatuses, projectEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-projection');
 	let source: CanUpdateSequencePropsResponse = {
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [0, 1].map((effectIndex) => ({
 			canUpdate: true,
 			effectIndex,
 			callee: 'brightness',
 			importPath: '@remotion/effects/brightness',
+			hasUnlistedParams: false,
 			props: {amount: expected},
 		})),
 	};
@@ -766,6 +841,11 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		});
 	for (const index of [0, 1])
 		expect(read(index)).toMatchObject({props: {amount: expected}});
+	// The effects can be copied before they are saved, like after it.
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	expect(
+		projectEffectPropStatuses({[key]: {...source, effects: []}}, nodePath)[key],
+	).toMatchObject({effects: source.effects});
 	expect(
 		Internals.interpolateKeyframedStatus({
 			status: expected,
@@ -782,6 +862,69 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		expect(read(index)).toMatchObject({props: {amount: expected}});
 	for (const item of Internals.OptimisticEffects.getItems(nodePath, null))
 		expect(item.propStatuses?.amount).toBeUndefined();
+});
+
+test('pasting an effect installs its package before the paste is saved', async () => {
+	const originalFetch = globalThis.fetch;
+	const originalInstalledPackages = window.remotion_installedPackages;
+	const originalIsStudio = window.remotion_isStudio;
+	const requests: string[] = [];
+	window.remotion_installedPackages = [];
+	window.remotion_isStudio = true;
+	const testPortals = Array.from({length: 6}, (_, index) => {
+		const element = document.createElement('div');
+		element.id = `menuportal-${index}`;
+		document.body.appendChild(element);
+		return element;
+	});
+	const originalPortals = [...portals];
+	portals.splice(0, portals.length, ...testPortals);
+	render(createElement(NotificationCenter));
+	globalThis.fetch = ((endpoint: string, init: RequestInit) => {
+		requests.push(`${endpoint} ${init.body}`);
+		return Promise.resolve(Response.json({success: true, data: {}}));
+	}) as typeof fetch;
+	try {
+		Internals.OptimisticEffects.getItems(nodePath, []);
+		await act(() =>
+			enqueueStudioSourceMutation(
+				'/api/paste-effects',
+				{
+					targetFileName: nodePath.absolutePath,
+					targetSequenceNodePath: nodePath,
+					type: 'effects-additive',
+					effects: [
+						{
+							callee: 'brightness',
+							importPath: '@remotion/effects/brightness',
+							params: {},
+						},
+					],
+					clientId: 'client',
+					insertAtIndices: null,
+				},
+				() => {
+					requests.push('/api/paste-effects');
+					return Promise.resolve(success('paste'));
+				},
+			),
+		);
+		expect(requests).toEqual([
+			expect.stringMatching(
+				/^\/api\/install-package .*"name":"@remotion\/effects"/,
+			),
+			'/api/paste-effects',
+		]);
+		expect(window.remotion_installedPackages).toContain('@remotion/effects');
+		expect(screen.getByText('Installed @remotion/effects')).toBeDefined();
+	} finally {
+		cleanup();
+		for (const portal of testPortals) portal.remove();
+		portals.splice(0, portals.length, ...originalPortals);
+		globalThis.fetch = originalFetch;
+		window.remotion_installedPackages = originalInstalledPackages;
+		window.remotion_isStudio = originalIsStudio;
+	}
 });
 
 test('a pending pre-compose check keeps the redo stack available', async () => {

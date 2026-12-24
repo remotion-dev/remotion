@@ -1,9 +1,11 @@
+import {getEffectAddition} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect} from 'react';
 import type {ResolvedStackLocation} from 'remotion';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {formatContextForAgents} from '../helpers/format-file-location';
 import {getConnectedCompositions} from '../helpers/get-connected-compositions';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {
 	getDefaultOpenInTarget,
 	openGitSource,
@@ -24,12 +26,12 @@ import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
 import type {SelectedOutline} from './selected-outline-geometry';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
 	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineDragTarget,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
 } from './selected-outline-types';
@@ -52,23 +54,24 @@ import {
 } from './Timeline/TimelineSelection';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {useDeleteTimelineItems} from './Timeline/use-delete-timeline-items';
+import {useConfigureDefaultApps} from './use-configure-default-apps';
 import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
 } from './use-default-editor-info';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
 import {useSelectedOutlineControlTarget} from './use-selected-outline-control-target';
+
 type SelectedOutlineElementProps = {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -93,8 +96,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	compositionWidth,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLatestTargetByKey,
+	getOutlineMove,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -111,6 +114,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		editorInfo,
 	} = useEditorOpening(previewServerState.type === 'connected');
 	const codingAgentInfo = useDefaultCodingAgentInfo(canConfigureApps);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {doubleClickAction} = useSettings();
 	const defaultOpenInTarget = getDefaultOpenInTarget({
 		canOpenInEditor: editorAvailable,
@@ -326,10 +330,10 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		const isProgrammaticallyDuplicated =
 			contextMenuTarget.nodePathInfo.numberOfSequencesWithThisNodePath > 1;
 		const canAddEffect =
-			canApplyEffects(
-				contextMenuTarget.sequence,
-				contextMenuTarget.nodePathInfo,
-			) &&
+			getEffectAddition({
+				...contextMenuTarget,
+				effectsSource: getEffectsSource(propStatusesRef.current, nodePath),
+			}).canAdd &&
 			!sourceEditDisabled &&
 			previewServerState.type === 'connected';
 		const canCrop = contextMenuTarget.canCrop && !sourceEditDisabled;
@@ -369,16 +373,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			editorInfo,
 			includeSourceEditItems: sourceEditingEnabled,
 			isProgrammaticallyDuplicated,
-			onConfigureApps: canConfigureApps
-				? () => {
-						setSelectedModal({
-							type: 'settings',
-							initialTab: 'apps',
-							initialPublicLicenseKey:
-								window.remotion_renderDefaults?.publicLicenseKey ?? null,
-						});
-					}
-				: null,
+			onConfigureApps,
 			onDeleteSequenceFromSource: () => {
 				if (sourceEditDisabled || previewServerState.type !== 'connected') {
 					return;
@@ -509,10 +504,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 								subMenu: null,
 								value: 'rotate',
 							},
-							...(canApplyEffects(
-								contextMenuTarget.sequence,
-								contextMenuTarget.nodePathInfo,
-							)
+							...(getEffectAddition({...contextMenuTarget, effectsSource: null})
+								.canAdd
 								? [
 										{
 											type: 'item' as const,
@@ -543,7 +536,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				: null,
 		});
 	}, [
-		canConfigureApps,
+		onConfigureApps,
 		compositionManagerRef,
 		codingAgentInfo,
 		confirm,
@@ -556,6 +549,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		defaultEditorId,
 		editorAvailable,
 		previewServerState,
+		propStatusesRef,
 		resolveOriginalLocation,
 		rotateShortcut,
 		setManuallyEnabled,
@@ -580,8 +574,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				directlySelected={layoutTarget?.selected === true}
 				dragging={dragging}
 				getAllDragOutlines={getAllDragOutlines}
-				getAllDragTargets={getAllDragTargets}
 				getLayoutTarget={getLayoutTarget}
+				getOutlineMove={getOutlineMove}
 				getTarget={getTarget}
 				hasTarget={layoutTarget !== undefined}
 				hovered={hovered}

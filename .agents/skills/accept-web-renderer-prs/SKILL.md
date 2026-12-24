@@ -1,26 +1,40 @@
 ---
 name: accept-web-renderer-prs
-description: Review and merge eligible web-renderer pull requests from alec-watts.
+description: Label web renderer issues and PRs, then review and merge eligible PRs from alec-watts.
 ---
 
-criteria:
+## Label first
 
-- must be from alec-watts
-- must be green
-- must not be draft
-- must not have pushes from alec-watts within last hour
-- must follow [$pr-name](/Users/jonathanburger/.codex/worktrees/6fba/remotion/.agents/skills/pr-name/SKILL.md) - you may update any PRs which are not
-- must not have outstanding pullfrog reviews - you may push fixes
-- changes to `limitations.mdx` must follow the guidance below - you may push fixes
-- you may resolve merge conflicts
-- PR looks reasonable, apply independent scrutiny
+Add the existing `web renderer` label to open web renderer issues and PRs that lack it. Check titles, descriptions and changed paths for work on `@remotion/web-renderer` or client-side rendering, including tests and docs. Ignore incidental mentions. Use `gh issue edit <number> --add-label "web renderer"` or `gh pr edit <number> --add-label "web renderer"` to preserve other labels.
 
+Label before filtering by author, draft status, recent pushes or merge eligibility. Only review non-draft web renderer PRs from `alec-watts`. Skip any PR that `alec-watts` pushed to within the last hour. Check push activity directly because adding a label changes the PR's `updatedAt`.
 
+## When to leave a PR for manual review
 
-merge PRs which satisfy criteria
+Before editing or merging, read the discussion, reviews and full diff from the merge base to the current PR head. Even with green CI, keep the label and leave the PR otherwise untouched if any of these apply.
 
-## `limitations.mdx` guidance
+- The diff touches a package other than `packages/web-renderer/`, including `packages/media/`, `packages/core/`, `packages/renderer/` or `packages/docs/`. Check deletions and both paths of renames. For `limitations.mdx`, report any issues using the guidance below.
+- CI time increased significantly or you cannot verify the web renderer timing. Use the comparison below.
+- A maintainer requested changes or questioned the approach and hasn't cleared the concern. A new push or a reply from the author alone doesn't clear it.
+- The diff changes more than 20 files overall, more than 8 production files, or more than 500 production lines (additions plus deletions). Count files under `packages/web-renderer/src/` outside `test/` as production. Include tests, snapshots and docs in the overall file count.
+- The implementation goes beyond one focused fix. Trace each affected subsystem back to the reported problem. For example, if fixing CSS backgrounds also requires rewriting SVG selector matching or filter handling, flag those changes for a separate review.
 
-In `packages/docs/docs/client-side-rendering/limitations.mdx`, keep recently added text to whether each property is supported and the exceptions for partial support. Preserve relevant support caveats, but omit implementation details and descriptions of testing methodology.
+Report the PR link, the reason for holding it and what could be split out, then continue with the other PRs.
 
-Only simplify recently introduced verbosity. Preserve the intro and longstanding explanations. Use the PR diff and Git history to distinguish recent additions from existing content.
+## Check CI time
+
+Use `gh run view <run-id> --json jobs` for the reviewed head and the base branch. For `Web renderer tests` and each affected job, compare its duration with the median of its last five successful base-branch runs on comparable runners and workloads. Measure from `startedAt` to `completedAt` to exclude queue time. Exclude skipped runs and cache hits that bypassed the tests. Assess the PR-only `Web renderer flake test` separately against similar PRs. See [Web renderer test time](../../../packages/web-renderer/TESTING.md).
+
+Hold if a job takes at least 20% and at least 60 seconds longer than its baseline. Report the job, baseline, head time and increase. If the full web renderer job or its baseline is missing, hold and report what you could not verify.
+
+## Merge criteria
+
+- Apply independent scrutiny. Verify that the change fixes the reported problem and that the tests exercise the affected behavior without weakening existing coverage.
+- Follow [`$pr-name`](../pr-name/SKILL.md). You may update the title.
+- Resolve any outstanding Pullfrog feedback. You may push fixes and resolve merge conflicts.
+
+Merge only when the label is present, all criteria pass and CI is green for the reviewed head. If the head changes, recheck the diff, CI time and other criteria before merging.
+
+## Manual review of `limitations.mdx`
+
+For `packages/docs/docs/client-side-rendering/limitations.mdx`, use the PR diff and Git history to identify recent additions. Recommend keeping support status and exceptions for partial support, and removing implementation details and testing methodology. Preserve the intro, longstanding explanations and relevant caveats.

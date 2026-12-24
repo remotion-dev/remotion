@@ -14,6 +14,10 @@ import type {
 import {Internals} from 'remotion';
 import {normalizeSourceFileName} from '../helpers/rebase-source-request';
 import {
+	getPendingSequenceNodePathMutations,
+	isSequenceNodePathMutationSettled,
+} from '../helpers/sequence-node-path-mutations';
+import {
 	acceptSequencePropsSourceVersion,
 	getSequencePropsSourceSession,
 } from '../helpers/sequence-props-source-version';
@@ -27,6 +31,7 @@ type Layer = {
 	savedStatus: CanUpdateSequencePropSource | null;
 	acknowledged: boolean;
 	allowEquivalentSource: boolean;
+	removedStatuses: Record<string, CanUpdateSequencePropSource>;
 };
 type Field = {
 	nodePath: SequencePropsSubscriptionKey;
@@ -178,7 +183,19 @@ export const reconcileCanvasDragPreviewStatuses = (
 	response: CanUpdateSequencePropsResponse,
 ): CanUpdateSequencePropsResponse => {
 	const store = stores.get(update);
-	if (!store || !response.canUpdate) return response;
+	if (!store) return response;
+	const subscriptionKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	for (const field of store.fields.values()) {
+		if (
+			field.effectIndex !== null ||
+			Internals.makeSequencePropsSubscriptionKey(field.nodePath) !==
+				subscriptionKey
+		)
+			continue;
+		for (const layer of field.layers) layer.removedStatuses = {};
+	}
+
+	if (!response.canUpdate) return response;
 	const reconcileProps = (
 		source: typeof response.props,
 		effectIndex: number | null,
@@ -292,6 +309,22 @@ export const createCanvasDragPreview = ({
 			if (!field.layers.includes(layer)) continue;
 			field.layers = field.layers.filter((candidate) => candidate !== layer);
 			restorations.push(getFieldStatusRestoration(field));
+			const {removedStatuses} = layer;
+			if (Object.keys(removedStatuses).length > 0)
+				restorations.push({
+					nodePath: field.nodePath,
+					update: (previous) => {
+						if (!previous?.canUpdate) return previous;
+						const missing = Object.entries(removedStatuses).filter(
+							([key]) => !(key in previous.props),
+						);
+						if (missing.length === 0) return previous;
+						return {
+							...previous,
+							props: {...Object.fromEntries(missing), ...previous.props},
+						};
+					},
+				});
 			publishField(field, false, null);
 			if (
 				field.layers.length === 0 &&
@@ -353,6 +386,7 @@ export const createCanvasDragPreview = ({
 				savedStatus: null,
 				acknowledged: false,
 				allowEquivalentSource: false,
+				removedStatuses: {},
 			};
 			owned.set(field, layer);
 			if (!originalNodes.has(originalNodeKey))
@@ -405,6 +439,20 @@ export const createCanvasDragPreview = ({
 				return previous;
 			const next = apply(previous);
 			if (next.canUpdate) {
+				const owner = matching.find(
+					([field, layer]) =>
+						field.effectIndex === null && field.layers.includes(layer),
+				);
+				if (owner && previous.canUpdate) {
+					for (const [propKey, status] of Object.entries(previous.props)) {
+						if (
+							!(propKey in next.props) &&
+							!(propKey in owner[1].removedStatuses)
+						)
+							owner[1].removedStatuses[propKey] = status;
+					}
+				}
+
 				for (const [field, layer] of matching) {
 					if (
 						!field.layers.includes(layer) ||
@@ -520,15 +568,56 @@ export const createCanvasDragPreview = ({
 		},
 		cancel: remove,
 		fail: remove,
-		acknowledgeKeyframes: (results: readonly KeyframeMutationResult[]) =>
+		acknowledgeKeyframes: (
+			results: readonly KeyframeMutationResult[],
+			nodePathMutation: SequenceNodePathMutation | null,
+		) =>
 			unstable_batchedUpdates(() => {
 				if (ended) return;
 				const saved = new Map<
 					string,
 					{status: CanUpdateSequencePropSource; current: boolean}
 				>();
+				// Results carry the node path after the edit. Until Fast Refresh applies
+				// the remappings, the preview is keyed by the path before this edit and
+				// before earlier edits that the request was rebased over. Edits queued
+				// after this one use other coordinates, and once this edit settled,
+				// Fast Refresh already moved the preview to the result path.
+				const pending = getPendingSequenceNodePathMutations();
+				let mutations = pending;
+				let settled = false;
+				if (nodePathMutation !== null) {
+					const ownIndex = pending.findIndex(
+						(mutation) => mutation.mutationId === nodePathMutation.mutationId,
+					);
+					if (ownIndex !== -1) mutations = pending.slice(0, ownIndex + 1);
+					else if (
+						isSequenceNodePathMutationSettled(nodePathMutation.mutationId)
+					) {
+						mutations = [];
+						settled = true;
+					} else mutations = [...pending, nodePathMutation];
+				}
+
 				for (const result of results) {
-					const nodePath = getNodePath(result.nodePath);
+					let path = result.nodePath.nodePath;
+					for (let i = mutations.length - 1; i >= 0; i--) {
+						const oldNodePath = mutations[i].files
+							.find(
+								(file) => file.absolutePath === result.nodePath.absolutePath,
+							)
+							?.remappings.find(
+								(item) =>
+									JSON.stringify(item.newNodePath) === JSON.stringify(path),
+							)?.oldNodePath;
+						if (oldNodePath) path = oldNodePath;
+					}
+
+					// A settled result path is current. Translating it from the paths
+					// the preview started at could pick a layer that moved onto it.
+					const nodePath = settled
+						? result.nodePath
+						: getNodePath({...result.nodePath, nodePath: path});
 					if (nodePath === null) continue;
 					const current = acceptSequencePropsSourceVersion(
 						updateDragOverrides,

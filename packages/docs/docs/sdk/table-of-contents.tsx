@@ -70,25 +70,121 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorSequenceSplit()</strong>
 					<div>Check if and where a layer can be split at a frame</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
-					<strong>getEditorSequenceReorderSelection()</strong>
-					<div>Choose the sequence group when a drag starts</div>
+				<TOCItem link="/docs/sdk/get-timeline-layer-move">
+					<strong>getTimelineLayerMove()</strong>
+					<div>Move layers and their keyframes to another time</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-trim">
+					<strong>getTimelineLayerTrim()</strong>
+					<div>Trim the end of layers in the timeline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-move">
+					<strong>getCanvasLayerMove()</strong>
+					<div>Check which layers can be moved on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-move-changes">
+					<strong>getCanvasLayerMoveChanges()</strong>
+					<div>Move layers on the canvas by a distance</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-nudge-delta">
+					<strong>getCanvasNudgeDelta()</strong>
+					<div>Get the distance that an arrow key moves layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-drag">
+					<strong>startCanvasLayerDrag()</strong>
+					<div>Select and drag layers with your own outlines</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale">
+					<strong>getCanvasLayerScale()</strong>
+					<div>Check which layers can be scaled on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale-edge">
+					<strong>getCanvasLayerScaleEdge()</strong>
+					<div>Get where an edge of an outline is and how it scales</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-scale-drag">
+					<strong>startCanvasLayerScaleDrag()</strong>
+					<div>Scale layers by dragging an edge of their outline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/use-canvas-outlines">
+					<strong>useCanvasOutlines()</strong>
+					<div>Measure the outlines of the selected and hovered layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-selectable-outlines">
+					<strong>getCanvasSelectableOutlines()</strong>
+					<div>Get the layers that can get an outline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
+					<strong>getTimelineLayerDuplication()</strong>
+					<div>Duplicate the selected layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-duplicated-selection">
+					<strong>getTimelineDuplicatedSelection()</strong>
+					<div>Select the copies after duplicating</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-deletion">
+					<strong>getTimelineDeletion()</strong>
+					<div>Find what the Delete key deletes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-selection-after-deletion">
+					<strong>getTimelineSelectionAfterDeletion()</strong>
+					<div>Set the selection after deleting</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-copy">
+					<strong>getTimelineCopy()</strong>
+					<div>Copy the selected effects or prop</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-cut">
+					<strong>getTimelineCut()</strong>
+					<div>Cut the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-paste">
+					<strong>getTimelinePaste()</strong>
+					<div>Find what pasting changes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-reorder-sources">
+					<strong>getTimelineLayerReorderSources()</strong>
+					<div>Start dragging layer rows</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-reorder-target">
+					<strong>getTimelineLayerReorderTarget()</strong>
+					<div>Check where dragged layer rows can be dropped</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-sibling-indexes">
+					<strong>getTimelineLayerSiblingIndexes()</strong>
+					<div>Number the layer rows of each parent</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-series-reorder-sources">
+					<strong>getTimelineSeriesReorderSources()</strong>
+					<div>Start dragging clips of a series</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-series-reorder-target">
+					<strong>getTimelineSeriesReorderTarget()</strong>
+					<div>Check where dragged clips of a series can be dropped</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-insertion-index">
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/are-editor-sequence-nodes-jsx-siblings">
-					<strong>areEditorSequenceNodesJsxSiblings()</strong>
-					<div>Check whether two sequences are JSX siblings</div>
-				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
 					<strong>getEditorSequenceTimingLimits()</strong>
-					<div>Get how far a layer can be moved and trimmed</div>
+					<div>Get how far a layer can be trimmed</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-markers">
 					<strong>getEditorMarkers()</strong>
 					<div>List the markers of the mounted composition</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-statuses">
+					<strong>getEditorPropStatuses()</strong>
+					<div>Evaluate the prop statuses read from the source</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-edit">
+					<strong>getEditorPropEdit()</strong>
+					<div>Get the source change of a new prop value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-reset">
+					<strong>getEditorPropReset()</strong>
+					<div>Check if and how a prop resets to its default</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
@@ -102,9 +198,33 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorKeyframeValueChange()</strong>
 					<div>Replace the value of a selected keyframe</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/start-editor-keyframe-drag">
-					<strong>startEditorKeyframeDrag()</strong>
-					<div>Move keyframes along the timeline with the pointer</div>
+				<TOCItem link="/docs/sdk/start-timeline-keyframe-drag">
+					<strong>startTimelineKeyframeDrag()</strong>
+					<div>Select and drag keyframes of a timeline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-deletions">
+					<strong>getTimelineKeyframeDeletions()</strong>
+					<div>Delete the selected keyframes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-catalog">
+					<strong>getEffectCatalog()</strong>
+					<div>List the effects that can be added</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-addition">
+					<strong>getEffectAddition()</strong>
+					<div>Check whether a layer can get an effect</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-deletion">
+					<strong>getTimelineEffectDeletion()</strong>
+					<div>Delete the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-duplication">
+					<strong>getTimelineEffectDuplication()</strong>
+					<div>Duplicate the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-reorder-selection">
+					<strong>getTimelineEffectReorderSelection()</strong>
+					<div>Find the effects that move together</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-segments">
 					<strong>getEditorKeyframeEasingSegments()</strong>
@@ -113,6 +233,30 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-change">
 					<strong>getEditorKeyframeEasingChange()</strong>
 					<div>Set the easing between two keyframes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing">
+					<strong>getTimelineKeyframeEasing()</strong>
+					<div>Read the easing of a selected segment</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-fields">
+					<strong>getTimelineKeyframeEasingFields()</strong>
+					<div>Split an easing into the values of an editor</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/timeline-keyframe-easing-limits">
+					<strong>timelineKeyframeEasingLimits</strong>
+					<div>The ranges of the bezier and spring fields</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-to-write">
+					<strong>getTimelineKeyframeEasingToWrite()</strong>
+					<div>Prepare an edited easing for the source</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/are-timeline-keyframe-easings-equal">
+					<strong>areTimelineKeyframeEasingsEqual()</strong>
+					<div>Compare two easings</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-function">
+					<strong>getTimelineKeyframeEasingFunction()</strong>
+					<div>Get the function of an easing to draw its curve</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-settings">
 					<strong>getEditorKeyframeSettings()</strong>
@@ -133,10 +277,6 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-keyframe-source-frame">
 					<strong>getEditorKeyframeSourceFrame()</strong>
 					<div>Convert a composition frame to the interpolation clock</div>
-				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-keyframe-display-frame">
-					<strong>getEditorKeyframeDisplayFrame()</strong>
-					<div>Convert an interpolation frame to the composition</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/parse-editor-translate">
 					<strong>parseEditorTranslate()</strong>

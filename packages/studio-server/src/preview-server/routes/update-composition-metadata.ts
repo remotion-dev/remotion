@@ -1,4 +1,4 @@
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {updateCompositionMetadata} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
@@ -6,16 +6,12 @@ import type {
 	CompositionEditResponse,
 	UpdateCompositionMetadataRequest,
 } from '@remotion/studio-shared';
-import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
+import {commitRegistrationEdit} from '../commit-registration-edit';
 import {formatLogFileLocation} from '../format-log-file-location';
 import {getProjectInfo} from '../project-info';
-import {
-	printUndoHint,
-	pushTransactionToUndoStack,
-	suppressUndoStackInvalidation,
-} from '../undo-stack';
+import {printUndoHint} from '../undo-stack';
 import {checkIfTypeScriptFile} from './can-update-default-props';
 import {
 	getCodemodTimingPrefix,
@@ -59,53 +55,18 @@ export const updateCompositionMetadataHandler: ApiHandler<
 					durationInFrames: request.newDurationInFrames ?? undefined,
 				},
 			});
-			for (const change of result.changes) {
-				const currentContents = existsSync(change.filePath)
-					? readFileSync(change.filePath, 'utf-8')
-					: null;
-				if (currentContents !== change.previousContents) {
-					throw new Error(
-						`Source changed before updating composition metadata: ${change.filePath}`,
-					);
-				}
-			}
-
 			if (result.changes.length > 0) {
 				const logLine = request.symbolicatedStack?.originalLineNumber ?? 1;
-				pushTransactionToUndoStack({
-					snapshots: result.changes.map((change) => ({
-						filePath: change.filePath,
-						oldContents: change.previousContents,
-						newContents: change.nextContents,
-						logLine: change.filePath === filePath ? logLine : 1,
-						nodePathRemappings: null,
-					})),
+				const nodePathMutation = commitRegistrationEdit({
+					result,
+					filePath,
+					logLine,
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Update of metadata of composition "${request.idToUpdate}"`,
-						redoMessage: `↪️  Update of metadata of composition "${request.idToUpdate}"`,
-					},
+					actionLabel: `Update metadata for composition "${request.idToUpdate}"`,
 					entryType: 'update-composition-metadata',
-					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,
 				});
-
-				for (const change of result.changes) {
-					if (change.nextContents === null) {
-						throw new Error(
-							'Updating composition metadata cannot remove source files',
-						);
-					}
-
-					suppressUndoStackInvalidation(change.filePath);
-					writeFileAndNotifyFileWatchers({
-						file: change.filePath,
-						content: change.nextContents,
-						originatorClientId: undefined,
-						metadata: null,
-					});
-				}
 
 				const locationLabel = formatLogFileLocation({
 					remotionRoot,
@@ -117,6 +78,7 @@ export const updateCompositionMetadataHandler: ApiHandler<
 					`${getCodemodTimingPrefix(logLevel)}${RenderInternals.chalk.blueBright(locationLabel)} Updated metadata of composition "${request.idToUpdate}"`,
 				);
 				printUndoHint(logLevel);
+				return {success: true, nodePathMutation};
 			}
 
 			return {success: true, nodePathMutation: null};

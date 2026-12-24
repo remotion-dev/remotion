@@ -23,7 +23,6 @@ import {
 	detailValue,
 	inspectorQuickActionsSection,
 	inspectorSectionBody,
-	resolveLinkStyle,
 	sectionHeader,
 } from './styles';
 
@@ -222,7 +221,11 @@ export const InspectorBackAction: React.FC<{
 
 export const InspectorMessage: React.FC<{
 	readonly children: React.ReactNode;
-}> = ({children}) => <div style={centeredMessage}>{children}</div>;
+}> = ({children}) => (
+	<div style={centeredMessage}>
+		<span>{children}</span>
+	</div>
+);
 
 export const InspectorDetailRow: React.FC<{
 	readonly label: React.ReactNode | ((hovered: boolean) => React.ReactNode);
@@ -413,18 +416,6 @@ export const InspectorDefaultPropsWarnings: React.FC<{
 					align="flex-start"
 					type="warning"
 					size="compact"
-					action={
-						warning.resolveLink ? (
-							<a
-								href={warning.resolveLink}
-								target="_blank"
-								rel="noopener noreferrer"
-								style={resolveLinkStyle}
-							>
-								Resolve
-							</a>
-						) : null
-					}
 				/>
 			))}
 		</div>

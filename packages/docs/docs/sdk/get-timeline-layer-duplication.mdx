@@ -1,0 +1,104 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-duplication.png
+title: getTimelineLayerDuplication()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineLayerDuplication()
+
+Returns the selected [layers](/docs/sdk/layers) that the Duplicate action copies, split into the layers that are copied right away and the layers that need a confirmation first.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="duplicate-selected-layers.ts"
+// @moduleResolution: bundler
+import {duplicateNodes, type CodemodProject} from '@remotion/codemods';
+import {getTimelineLayerDuplication, type EditorSelectionItem} from '@remotion/sdk';
+
+export const duplicateSelectedLayers = ({
+  project,
+  selectedItems,
+  confirm,
+}: {
+  project: CodemodProject;
+  selectedItems: readonly EditorSelectionItem[];
+  // Your function: asks the user, for example with a dialog
+  confirm: (message: string) => boolean;
+}) => {
+  const duplication = getTimelineLayerDuplication({selectedItems});
+  if (!duplication.canDuplicate) {
+    return null;
+  }
+
+  const {duplicate, needsConfirmation} = duplication;
+  const layers =
+    needsConfirmation.length > 0 && confirm(`${needsConfirmation.length} selected layers are rendered more than once by the code. Duplicating inserts another copy of each. Continue?`)
+      ? [...duplicate, ...needsConfirmation]
+      : duplicate;
+  if (layers.length === 0) {
+    return null;
+  }
+
+  return duplicateNodes({
+    project,
+    nodes: layers.map(({sequenceSubscriptionKey}) => ({
+      filePath: sequenceSubscriptionKey.absolutePath,
+      nodePath: sequenceSubscriptionKey.nodePath,
+    })),
+  });
+};
+```
+
+[`duplicateNodes()`](/docs/codemods/duplicate-nodes) inserts each copy after its original. To select the copies afterwards, use [`getTimelineDuplicatedSelection()`](/docs/sdk/get-timeline-duplicated-selection).
+
+If no layer is selected, duplicate the selected effects with [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication). If a layer is selected, selected effects are not duplicated.
+
+`getTimelineLayerDuplication()` does not change the source code.
+
+## Parameters
+
+An object with the following property:
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`. Items of the type `sequence` are duplicated, other items are ignored.
+
+## Return value
+
+A `TimelineLayerDuplication` object with the following properties:
+
+### canDuplicate
+
+Whether at least one layer is selected.
+
+### duplicate
+
+Only set if `canDuplicate` is `true`. The selected layers that are written once in the code, in the order of the selection.
+
+### needsConfirmation
+
+Only set if `canDuplicate` is `true`. The selected layers that the code renders more than once, for example an element inside a `.map()`. Duplicating such an element inserts one more element, which adds a copy to every instance. Ask the user before duplicating them. [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports `canDuplicate: false` for them, for a button that duplicates only one layer.
+
+### reason
+
+Only set if `canDuplicate` is `false`. A code that says why nothing is duplicated. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerDuplicationReason`.
+
+| Code               | Nothing is duplicated because |
+| ------------------ | ----------------------------- |
+| `nothing-selected` | No layer is selected.         |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/timeline-layer-duplication.ts)
+- [Layers](/docs/sdk/layers)
+- [`duplicateNodes()`](/docs/codemods/duplicate-nodes)
+- [`getTimelineDuplicatedSelection()`](/docs/sdk/get-timeline-duplicated-selection)
+- [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication)

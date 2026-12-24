@@ -1,0 +1,73 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-miscellaneous-checksums.png
+title: SHA-256 checksums
+crumb: 'Miscellaneous'
+hide_table_of_contents: true
+# Regenerate the Chrome and whisper.cpp sections with `bun run update-checksums`.
+---
+
+# SHA-256 checksums <AvailableFrom v="4.0.552" />
+
+On this page, we publish hashes for binaries that Remotion is distributing.
+You can use them to verify you have downloaded a genuine copy of these binaries.
+
+For versions older than 4.0.552, we don't publish hashes. If hashes change, we will update this page.
+
+## Chrome Headless Shell
+
+This is the [custom](/docs/shared-memory-capture) browser that Remotion downloads to render videos.
+The hashes below apply to `159.0.8154.112`.
+
+| ZIP download                                                                                                      | SHA-256                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [macOS (Apple silicon)](https://remotion.media/chromium-headless-shell-mac-arm64-159.0.8154.112.zip)              | `c0030e87b6a094117a971ecbc3af73deb9bd03eb7e68a0e80c3ba230212f1540` |
+| [Windows (x64)](https://remotion.media/chromium-headless-shell-win-x64-159.0.8154.112.zip)                        | `bbca835d51a9256c5a4cc233346f63210d54507de7505d1fc2aeb383d46ce350` |
+| [Linux (x64)](https://remotion.media/chromium-headless-shell-linux-x64-159.0.8154.112.zip)                        | `db9f31b448d047115decbabc2ad52a7511d7ae5c66c1076745402f5052925aaf` |
+| [Linux (arm64)](https://remotion.media/chromium-headless-shell-linux-arm64-159.0.8154.112.zip)                    | `911a1cc7899c10eb61ad497212ed0d327f12b1974a646f1c3eb272b426a13c74` |
+| [Amazon Linux 2023 (x64)](https://remotion.media/chromium-headless-shell-amazon-linux-x64-159.0.8154.112.zip)     | `ff9203bdf4edc3708c3693110858f165e0dbe4c74706f6242f2e00e1962b578f` |
+| [Amazon Linux 2023 (arm64)](https://remotion.media/chromium-headless-shell-amazon-linux-arm64-159.0.8154.112.zip) | `6fdfc53489e9e4304a13b130474f42a2424f0a10f20fb8a2394f418c714a402d` |
+
+## FFmpeg, FFprobe and `remotion` binary
+
+To calculate the SHA-256 hashes of `ffmpeg`, `ffprobe` and `remotion`, use the binaries from the Git tag that matches your installed Remotion version.
+
+- macOS ([Apple silicon](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-arm64), [Intel](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-x64))
+- [Windows x64 (signed ZIP)](https://github.com/remotion-dev/remotion/blob/main/packages/compositor/ffmpeg/windows-x64-signed.zip)
+- Linux with glibc ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-gnu), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-gnu))
+- Linux with musl ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-musl), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-musl))
+
+## Whisper.cpp
+
+### Windows
+
+For version 1.5.5, [`installWhisperCpp()`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP.
+
+| ZIP download                                                                                              | SHA-256                                                            |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Windows (x64)](https://remotion-ffmpeg-binaries.s3.eu-central-1.amazonaws.com/whisper-bin-x64-1-5-5.zip) | `f12a4ac0c70c5ce5b01930972324a6c30790d44726d3a2833ae8648b74adf471` |
+
+<details>
+<summary>Files inside the ZIP</summary>
+
+| File             | SHA-256                                                            |
+| ---------------- | ------------------------------------------------------------------ |
+| `SDL2.dll`       | `de23db1694a3c7a4a735e7ecd3d214b2023cc2267922c6c35d30c7fc7370d677` |
+| `bench.exe`      | `23a9dcb2b67fe295073c7432b63657c8df5a13ca1a52444d4fbd55b8779aaf50` |
+| `command.exe`    | `219fe2c8b06f32640b15e508fe9e827ad3187bd41574ae963efe7257d882de2c` |
+| `lsp.exe`        | `6674a448e683b1fbf5bb321b64a04cd191f643c7db0491f9a4930105dcc47ed9` |
+| `main.exe`       | `b1860354e61da085676401636922eec941407faf589688f17e97aa9c70cd33f8` |
+| `quantize.exe`   | `e09cdc04d0d612cf4fc44d37ff9f2607d713e1363d9556df91fc67fe9e964e45` |
+| `server.exe`     | `966b507c86d487b850dbff018373c35f4e8acce8cbd709aa17e6c14d8f45c9cb` |
+| `stream.exe`     | `9a1e603e50f795d96b37b7987f96091ece2c02033fc3df55b4a1d3548054a291` |
+| `talk-llama.exe` | `8cf619056137627fdc57124eec91c041b9e69abdba34f830b7d373fb644861aa` |
+| `talk.exe`       | `e82d4d17649d08c8283c40055412f72f97000e1a25d3e1125a483c592d8edf8c` |
+| `wchess.exe`     | `4d4cadb591277a63e7167c18a7d004401b96a2a3fa8008f1bebb8f79dd1754fa` |
+| `whisper.dll`    | `f564bc8b35310a0c3221f570c0264e04567380acc24c31510f44e1ddcf51ab65` |
+
+</details>
+
+For other versions, it downloads `whisper-bin-x64.zip` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases).
+
+### macOS and Linux
+
+The installer builds whisper.cpp from source.

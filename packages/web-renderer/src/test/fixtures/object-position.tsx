@@ -7,7 +7,7 @@ const svg =
 	encodeURIComponent(
 		'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><path fill="red" d="M0 0h40v20H0z"/><path fill="blue" d="M40 0h40v20H40z"/><path fill="lime" d="M0 20h40v20H0z"/><path fill="yellow" d="M40 20h40v20H40z"/></svg>',
 	);
-const png =
+export const objectPositionPng =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAYAAABpYH0BAAAAdElEQVR4nO3QsQ3AMADDsPz/dPpBOxXWQBjaDZ57zi0XuPDe/gFAgOUCFwACLLd/ABBgucAFgADL7R8ABFgucAEgwHL7BwABlgtcAPj3xfRuPIAAAQIEGN4aCCDAdgABAgQIMLw1EECA7QACBAgQYHhroK8eVPkFhWjpRZMAAAAASUVORK5CYII=';
 const cases = [
 	['contain', 'left top'],
@@ -38,9 +38,70 @@ const Canvas: React.FC<{
 };
 
 const Component: React.FC<{
+	readonly padded: boolean;
 	readonly positionCases: readonly (readonly [ObjectFit, string])[];
-}> = ({positionCases}) => {
+}> = ({positionCases, padded}) => {
 	const frame = useCurrentFrame();
+	if (padded && frame >= 2) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					display: 'grid',
+					gridTemplateColumns: 'repeat(4,120px)',
+					gridTemplateRows: '240px',
+				}}
+			>
+				{(['fill', 'cover', 'none', 'contain'] as const).map((objectFit, i) => {
+					const style: React.CSSProperties = {
+						width: 20,
+						height: 20,
+						padding:
+							frame === 7 && i < 2
+								? '9.5px 10.5px 10.5px 9.5px'
+								: frame === 8 && i < 2
+									? '10.5px 9.5px 9.5px 10.5px'
+									: 10,
+						border: frame >= 5 ? '4px solid rebeccapurple' : undefined,
+						...(frame === 6 ? {borderWidth: '2px 4px 6px 8px'} : {}),
+						backgroundClip: frame === 3 ? 'content-box' : 'border-box',
+						...(frame === 4
+							? {
+									backgroundImage: 'url(' + objectPositionPng + ')',
+									backgroundSize: '100% 100%',
+									imageRendering: 'pixelated',
+									backgroundRepeat: 'no-repeat',
+									backgroundOrigin: 'content-box',
+								}
+							: {}),
+						boxSizing: 'content-box',
+						objectFit,
+						objectPosition: i < 2 ? 'right bottom' : 'left 4px top 2px',
+						zoom: [0.5, 1, 2, 4][i],
+						backgroundColor: '#ddd',
+					};
+					return (
+						<div
+							key={objectFit}
+							style={{
+								zoom: i % 2 === 1 ? 0.5 : 1,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'flex-start',
+							}}
+						>
+							<Img
+								src={objectFit === 'fill' ? svg : objectPositionPng}
+								style={style}
+							/>
+							<Canvas style={style} alpha={1} />
+						</div>
+					);
+				})}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -54,6 +115,13 @@ const Component: React.FC<{
 				positionCases.map(([objectFit, position]) => {
 					const style: React.CSSProperties = {
 						display: 'block',
+						...(padded
+							? {
+									boxSizing: 'border-box' as const,
+									border: '2px solid #222',
+									padding: '16px 6px 20px 10px',
+								}
+							: {}),
 						width: 60,
 						height: 80,
 						objectFit,
@@ -66,7 +134,7 @@ const Component: React.FC<{
 					) : (
 						<Img
 							key={kind + objectFit + position}
-							src={kind === 'svg' ? svg : png}
+							src={kind === 'svg' ? svg : objectPositionPng}
 							style={style}
 						/>
 					);
@@ -77,13 +145,20 @@ const Component: React.FC<{
 };
 
 export const objectPosition = {
-	component: () => <Component positionCases={cases} />,
+	component: () => <Component positionCases={cases} padded={false} />,
 	id: 'object-position',
 	width: 480,
 	height: 240,
 	fps: 25,
 	durationInFrames: 2,
 } as const;
+
+export const objectPositionPadded = {
+	...objectPosition,
+	component: () => <Component positionCases={cases} padded />,
+	id: 'object-position-padded',
+	durationInFrames: 9,
+};
 
 const mathCases = [
 	['contain', '50% calc(50% + min(10px, 10%))'],
@@ -98,7 +173,7 @@ const mathCases = [
 export const objectPositionMath = {
 	...objectPosition,
 	id: 'object-position-math',
-	component: () => <Component positionCases={mathCases} />,
+	component: () => <Component positionCases={mathCases} padded={false} />,
 } as const;
 
 const PortraitCanvas = ({
@@ -372,3 +447,95 @@ export const reducedVideoCanvas = {
 	durationInFrames: 5,
 	component: ReducedVideoCanvas,
 } as const;
+
+const OffsetCanvas = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<canvas
+				ref={(canvas) => {
+					const context = canvas?.getContext('2d');
+					if (!context) return;
+					context.fillStyle = '#3267ac';
+					context.fillRect(0, 0, 160, 80);
+					context.fillStyle = '#b91d75';
+					for (let x = 0; x < 160; x += 18) context.fillRect(x, 0, 9, 80);
+				}}
+				width={frame === 1 || frame === 3 ? 80 : 160}
+				height={frame === 1 || frame === 3 ? 40 : 80}
+				className={
+					frame === 2 ? Internals.OBJECTFIT_CONTAIN_CLASS_NAME : undefined
+				}
+				style={{
+					position: 'absolute',
+					left: frame === 2 ? -17 : 17,
+					objectFit: frame === 3 ? 'none' : frame === 2 ? 'fill' : undefined,
+					top: 17,
+					width: frame === 4 ? 254.25 : frame === 5 ? 254.75 : 160,
+					height: frame === 4 ? 136.75 : frame === 5 ? 136.25 : 80,
+					display: 'block',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const offsetCanvas = {
+	id: 'offset-canvas',
+	component: OffsetCanvas,
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 6,
+};
+
+const ObjectOverflow = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		{['visible', 'visible clip', 'clip visible', 'clip'].map((overflow, i) => {
+			const style: React.CSSProperties = {
+				position: 'absolute',
+				left: 0,
+				opacity: i === 1 ? 0.8 : 1,
+				width: 40,
+				height: i === 0 ? 40 : 20,
+				objectFit: i === 0 ? 'cover' : 'none',
+				overflow,
+			};
+			return (
+				<div
+					key={overflow}
+					style={{
+						position: 'absolute',
+						left: i * 88 + 24,
+						top: i === 0 ? 0 : 10,
+						width: 40,
+						height: i === 0 ? 80 : 60,
+						opacity: i === 2 ? 0.8 : 1,
+					}}
+				>
+					<Img src={objectPositionPng} style={{...style, top: 0}} />
+					<canvas
+						ref={(node) => {
+							const ctx = node?.getContext('2d');
+							if (!ctx) return;
+							ctx.fillStyle = '#1277cc';
+							ctx.fillRect(0, 0, 80, 40);
+						}}
+						width={80}
+						height={40}
+						style={{...style, top: 40}}
+					/>
+				</div>
+			);
+		})}
+	</AbsoluteFill>
+);
+
+export const objectOverflow = {
+	id: 'object-overflow',
+	component: ObjectOverflow,
+	width: 352,
+	height: 80,
+	fps: 30,
+	durationInFrames: 1,
+};

@@ -1,4 +1,4 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {findEditorLayers, getEffectAddition} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type EffectDefinition,
@@ -26,15 +26,6 @@ const htmlInCanvasComponentIdentities = new Set([
 	'dev.remotion.remotion.HtmlInCanvas',
 	'dev.remotion.motionBlur.HtmlInCanvasMotionBlur',
 ]);
-
-export const canApplyEffects = (
-	sequence: TSequence,
-	nodePathInfo: SequenceNodePathInfo | null,
-) =>
-	nodePathInfo !== null &&
-	sequence.type !== 'audio' &&
-	!sequence.marker &&
-	sequence.timelineTrack?.role !== 'transition';
 
 const occupiesOwnLines = (element: HTMLElement) => {
 	const fragments = Array.from(element.getClientRects()).filter(
@@ -172,7 +163,14 @@ export const usePrepareHtmlInCanvasWrap = () => {
 				layers: tracks,
 				nodePathInfos: [nodePathInfo],
 			});
-			if (!track || !canApplyEffects(track.sequence, nodePathInfo)) {
+			if (
+				!track ||
+				!getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: null,
+				}).canAdd
+			) {
 				return null;
 			}
 

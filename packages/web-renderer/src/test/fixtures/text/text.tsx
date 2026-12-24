@@ -54,6 +54,29 @@ const RtlPunctuation = () => (
 			color: '#213345',
 		}}
 	>
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 4,
+				width: '11ch',
+				font: '18px/24px monospace',
+			}}
+		>
+			Hello world now
+		</div>
+		<div
+			dir="rtl"
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 64,
+				width: '3ch',
+				font: '18px/24px monospace',
+			}}
+		>
+			א a 1 b
+		</div>
 		<div dir="rtl">שלום (עולם)</div>
 		<div dir="rtl">مرحبا (2026)</div>
 		<div dir="rtl">Hello (world)</div>

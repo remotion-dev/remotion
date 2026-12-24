@@ -1,6 +1,6 @@
 {
 	"name": "@remotion/vercel",
-	"version": "4.0.550",
+	"version": "4.0.551",
 	"description": "Render Remotion videos on Vercel Sandbox",
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
@@ -41,7 +41,7 @@
 	"devDependencies": {
 		"@remotion/eslint-config-internal": "workspace:*",
 		"@vercel/blob": "2.3.0",
-		"@vercel/sandbox": "1.6.0",
+		"@vercel/sandbox": "5.4.1",
 		"eslint": "catalog:",
 		"typescript": "catalog:"
 	},

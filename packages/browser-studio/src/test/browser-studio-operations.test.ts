@@ -737,13 +737,13 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Update from',
-		redoLabel: 'Update from again',
+		actionLabel: 'Update from',
 	});
-	expect(saveResult.canUpdate).toBe(true);
+	expect(saveResult).toMatchObject({canUpdate: true, nodePathMutation: null});
 	expect(currentProject.files[fileName]).toContain('from={15}');
 	const update = events.findLast(
 		(
@@ -801,18 +801,29 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				},
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Paste property',
-		redoLabel: 'Reapply property paste',
+		actionLabel: 'Paste property',
 	});
 	expect(currentProject.files[fileName]).toContain(
 		"rotate: interpolate(frame, [0, 30], ['0deg', '90deg'])",
 	);
 	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
-		nodePathMutation: null,
+		nodePathMutation: expect.objectContaining({
+			files: expect.arrayContaining([
+				{
+					absolutePath: fileName,
+					remappings: expect.arrayContaining([
+						expect.objectContaining({
+							newNodePath: subscription.nodePath.nodePath,
+						}),
+					]),
+				},
+			]),
+		}),
 		route: null,
 	});
 	expect(currentProject.files[fileName]).not.toContain('style={{rotate:');
@@ -1346,6 +1357,7 @@ export const Comp = () => {
 	await operations.saveSequenceProps({
 		edits: [],
 		captionPatches: [],
+		effectEdits: null,
 		addedKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',
@@ -1358,8 +1370,7 @@ export const Comp = () => {
 		],
 		movedKeyframes: null,
 		clientId: 'browser-studio',
-		undoLabel: 'Remove opacity keyframe',
-		redoLabel: 'Add opacity keyframe',
+		actionLabel: 'Add opacity keyframe',
 	});
 	expect(getProject().files[fileName]).toContain(
 		'opacity: interpolate(frame, [0, 5, 8, 20], [0, 0.25, 0.4, 1])',
@@ -1987,7 +1998,7 @@ export const Root = () => {
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(
 		`defaultProps={{title: 'Updated', count: 2}}`,
 	);
@@ -2012,6 +2023,74 @@ export const Root = () => {
 		reason: 'Could not find composition "Unknown"',
 		stack: expect.any(String),
 	});
+});
+
+test('edits default props in the file that registered the composition, not in an unused file with the same ID', async () => {
+	const makeComposition = (
+		title: string,
+	) => `import {Composition} from 'remotion';
+
+const Title = (props: {title: string}) => null;
+
+export const Main = () => (
+	<Composition
+		id="Main"
+		component={Title}
+		defaultProps={{title: '${title}'}}
+		durationInFrames={60}
+		fps={30}
+		width={1280}
+		height={720}
+	/>
+);
+`;
+	const {operations, getProject} = makeOperationsForProject({
+		rootDir: '/project',
+		entryPoint: '/project/src/index.ts',
+		files: {
+			'/project/src/index.ts': `import {registerRoot} from 'remotion';
+import {Root} from './Root';
+registerRoot(Root);
+`,
+			'/project/src/Root.tsx': `import {Main} from './Video';
+
+export const Root = () => <Main />;
+`,
+			'/project/src/Archive.tsx': makeComposition('Old'),
+			'/project/src/Video.tsx': makeComposition('Hello'),
+		},
+	});
+	const symbolicatedStack = {
+		originalFileName: '/project/src/Video.tsx',
+		originalLineNumber: 6,
+		originalColumnNumber: 1,
+		originalFunctionName: 'Main',
+		originalScriptCode: null,
+	};
+
+	const subscription = await operations.subscribeToDefaultProps({
+		clientId: 'browser-studio',
+		compositionId: 'Main',
+		symbolicatedStack,
+	});
+	expect(subscription).toEqual({
+		canUpdate: true,
+		currentDefaultProps: {title: 'Hello'},
+	});
+
+	const result = await operations.updateDefaultProps({
+		compositionId: 'Main',
+		defaultProps: JSON.stringify({title: 'World'}),
+		enumPaths: [],
+		symbolicatedStack,
+	});
+	expect(result).toEqual({success: true, nodePathMutation: null});
+	expect(getProject().files['/project/src/Video.tsx']).toContain(
+		`defaultProps={{title: 'World'}}`,
+	);
+	expect(getProject().files['/project/src/Archive.tsx']).toBe(
+		makeComposition('Old'),
+	);
 });
 
 test('formats wrapped default props with spaces', async () => {
@@ -2053,7 +2132,7 @@ export const Root = () => (
 		symbolicatedStack: null,
 	});
 
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(`defaultProps={{
       title: 'A sufficiently long title to wrap the default props object',
       count: 2,
@@ -2073,7 +2152,7 @@ test('adds missing composition defaultProps and restores them through undo and r
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	const updatedFiles = getProject().files;
 	expect(updatedFiles['/project/src/Composition.tsx']).toContain(
 		'title: "Hello"',
@@ -2327,6 +2406,8 @@ export const Comp = () => (
 	});
 	expect(editResult).toMatchObject({
 		canUpdate: true,
+		sequenceNodePath,
+		nodePathMutation: null,
 		effectIndex: 1,
 		props: {amount: {status: 'static', codeValue: 0.5}},
 	});
@@ -2361,13 +2442,58 @@ export const Comp = () => (
 			},
 		],
 		clientId: 'browser-studio',
-		undoLabel: 'Undo effect edits',
-		redoLabel: 'Redo effect edits',
+		actionLabel: 'Update effect props',
 	});
+	expect(multipleEditResult.nodePathMutation).toBeNull();
 	expect(multipleEditResult.results[0]?.status).toMatchObject({
 		canUpdate: true,
 		props: {amount: {status: 'static', codeValue: 0.25}},
 	});
+
+	const amountEdit = {
+		type: 'value' as const,
+		fileName: 'src/Comp.tsx',
+		sequenceNodePath,
+		effectIndex: 2,
+		key: 'amount',
+	};
+	const resetToNullDefault = {
+		...amountEdit,
+		value: null,
+		defaultValue: null,
+		schema: {
+			amount: {type: 'number', default: null, hiddenFromList: false},
+		} satisfies InteractivitySchema,
+	};
+	const setAmount = {
+		...amountEdit,
+		value: '0.25',
+		defaultValue: '1',
+		schema: effectSchema,
+	};
+	await effects.saveEffectProps({
+		...resetToNullDefault,
+		clientId: 'browser-studio',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveMultipleEffectProps({
+		edits: [setAmount],
+		clientId: 'browser-studio',
+		actionLabel: 'Update effect props',
+	});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
+	await effects.saveMultipleEffectProps({
+		edits: [resetToNullDefault],
+		clientId: 'browser-studio',
+		actionLabel: 'Reset effect props',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveEffectProps({...setAmount, clientId: 'browser-studio'});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
 
 	events.length = 0;
 	const beforePaste = currentProject.files[fileName];

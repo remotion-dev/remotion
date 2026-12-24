@@ -1,18 +1,56 @@
+import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import {useCallback, useContext} from 'react';
-import type {SequencePropsSubscriptionKey} from 'remotion';
+import type {
+	CanUpdateSequencePropsResponse,
+	SequencePropsSubscriptionKey,
+} from 'remotion';
 import {Internals} from 'remotion';
-import type {SchemaFieldInfo} from '../../helpers/timeline-layout';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getPlaybackRateKeyframeChanges} from './get-playback-rate-keyframe-changes';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
-export const usePlaybackRatePreview = ({
-	field,
-	nodePath,
-}: {
-	readonly field: SchemaFieldInfo;
+type PropChange = {
 	readonly nodePath: SequencePropsSubscriptionKey;
-}) => {
+	readonly fieldKey: string;
+	readonly value: unknown;
+	readonly defaultValue: unknown;
+};
+
+type KeyframePreviews = ReturnType<
+	typeof getPlaybackRateKeyframeChanges
+>['previews'];
+
+const applyKeyframePreviews = (
+	previous: CanUpdateSequencePropsResponse,
+	keyframes: KeyframePreviews,
+): CanUpdateSequencePropsResponse => {
+	if (!previous.canUpdate) return previous;
+	let {props} = previous;
+	let {effects} = previous;
+	for (const keyframe of keyframes) {
+		if (keyframe.effectIndex === null) {
+			if (props === previous.props) props = {...props};
+			props[keyframe.fieldKey] = keyframe.status;
+		} else {
+			const effect = effects[keyframe.effectIndex];
+			if (!effect?.canUpdate) continue;
+			if (effects === previous.effects) effects = [...effects];
+			effects[keyframe.effectIndex] = {
+				...effect,
+				props: {
+					...effect.props,
+					[keyframe.fieldKey]: keyframe.status,
+				},
+			};
+		}
+	}
+
+	return props === previous.props && effects === previous.effects
+		? previous
+		: {...previous, props, effects};
+};
+
+export const usePlaybackRatePreview = () => {
 	const {
 		getPreview: getRetimingPreview,
 		takePreview: takeRetimingPreview,
@@ -25,58 +63,104 @@ export const usePlaybackRatePreview = ({
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
 	);
-	const getPlaybackRateChanges = useCallback(
-		(value: unknown) => {
-			if (
-				field.key !== 'playbackRate' ||
-				nodePath === null ||
-				typeof value !== 'number'
-			) {
-				return null;
-			}
+	const getKeyframePreviews = useCallback(
+		(changes: readonly PropChange[]): KeyframePreviews => {
+			const rateChanges = changes.flatMap((change) => {
+				if (
+					change.fieldKey !== 'playbackRate' ||
+					typeof change.value !== 'number'
+				) {
+					return [];
+				}
 
-			const currentStatus = Internals.getPropStatusesCtx(
-				propStatusesRef.current,
-				nodePath,
-			)?.playbackRate;
-			// Editing a point on a speed curve does not retime the other props.
-			if (currentStatus && currentStatus.status !== 'static') return null;
-			const previousPlaybackRate =
-				currentStatus?.status === 'static' &&
-				typeof currentStatus.codeValue === 'number'
-					? currentStatus.codeValue
-					: field.fieldSchema.default;
-			if (typeof previousPlaybackRate !== 'number') {
-				return null;
-			}
-
-			return getPlaybackRateKeyframeChanges({
-				nodePath,
-				sequences: sequencesRef.current,
-				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-				propStatuses: propStatusesRef.current,
-				previousPlaybackRate,
-				playbackRate: value,
+				const currentStatus = Internals.getPropStatusesCtx(
+					propStatusesRef.current,
+					change.nodePath,
+				)?.playbackRate;
+				// Editing a point on a speed curve does not retime the other props.
+				if (currentStatus && currentStatus.status !== 'static') return [];
+				const previousPlaybackRate =
+					currentStatus?.status === 'static' &&
+					typeof currentStatus.codeValue === 'number'
+						? currentStatus.codeValue
+						: change.defaultValue;
+				return typeof previousPlaybackRate === 'number'
+					? [
+							{
+								nodePath: change.nodePath,
+								key: stringifySequenceSubscriptionKey(change.nodePath),
+								previousPlaybackRate,
+								playbackRate: change.value,
+							},
+						]
+					: [];
 			});
+			const keyframePreviews: KeyframePreviews[number][] = [];
+			const appliedRates = new Map(
+				rateChanges.map((change) => [change.key, change.previousPlaybackRate]),
+			);
+			const innerFirst = [...rateChanges].sort(
+				(first, second) =>
+					second.nodePath.nodePath.length - first.nodePath.nodePath.length,
+			);
+			let propStatuses = propStatusesRef.current;
+			for (const change of innerFirst) {
+				const previews = getPlaybackRateKeyframeChanges({
+					nodePath: change.nodePath,
+					sequences: sequencesRef.current.map((sequence) => {
+						const overrideId = sequence.controls?.overrideId;
+						const path = overrideId
+							? overrideIdToNodePathMappingsRef.current[overrideId]
+							: undefined;
+						const rate = path
+							? appliedRates.get(stringifySequenceSubscriptionKey(path))
+							: undefined;
+						return rate === undefined
+							? sequence
+							: {...sequence, sequencePlaybackRate: rate};
+					}),
+					overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					propStatuses,
+					previousPlaybackRate: change.previousPlaybackRate,
+					playbackRate: change.playbackRate,
+				}).previews.map((keyframe) => {
+					if (keyframe.status.keyframePlaybackRateAdjustment !== 1) {
+						return keyframe;
+					}
+
+					const {keyframePlaybackRateAdjustment: _, ...status} =
+						keyframe.status;
+					return {...keyframe, status};
+				});
+				keyframePreviews.push(...previews);
+				appliedRates.set(change.key, change.playbackRate);
+
+				const nextStatuses = {...propStatuses};
+				for (const keyframe of previews) {
+					const key = Internals.makeSequencePropsSubscriptionKey(
+						keyframe.nodePath,
+					);
+					const status = nextStatuses[key];
+					if (status)
+						nextStatuses[key] = applyKeyframePreviews(status, [keyframe]);
+				}
+
+				propStatuses = nextStatuses;
+			}
+
+			return keyframePreviews;
 		},
-		[
-			field.fieldSchema.default,
-			field.key,
-			nodePath,
-			overrideIdToNodePathMappingsRef,
-			propStatusesRef,
-			sequencesRef,
-		],
+		[overrideIdToNodePathMappingsRef, propStatusesRef, sequencesRef],
 	);
 	const {updateDragOverridesBatch, updateEffectDragOverridesBatch} = useContext(
 		Internals.VisualModeSettersContext,
 	);
 	const applyRetimingPreview = useCallback(
 		(
-			preview: ReturnType<typeof getRetimingPreview>,
-			keyframes: ReturnType<typeof getPlaybackRateKeyframeChanges>['previews'],
+			retimingPreview: ReturnType<typeof getRetimingPreview>,
+			keyframes: KeyframePreviews,
 		) => {
-			preview.setDragOverridesBatch(
+			retimingPreview.setDragOverridesBatch(
 				keyframes.flatMap((item) =>
 					item.effectIndex === null
 						? [
@@ -90,7 +174,7 @@ export const usePlaybackRatePreview = ({
 				),
 				updateDragOverridesBatch,
 			);
-			preview.setEffectDragOverridesBatch(
+			retimingPreview.setEffectDragOverridesBatch(
 				keyframes.flatMap((item) =>
 					item.effectIndex === null
 						? []
@@ -108,29 +192,34 @@ export const usePlaybackRatePreview = ({
 		},
 		[updateDragOverridesBatch, updateEffectDragOverridesBatch],
 	);
-	const previewValue = useCallback(
-		(value: unknown) => {
-			const keyframes = getPlaybackRateChanges(value)?.previews ?? [];
+	const preview = useCallback(
+		(changes: readonly PropChange[]) => {
+			const keyframes = getKeyframePreviews(changes);
 			cancelPreview();
 			applyRetimingPreview(getRetimingPreview(), keyframes);
 		},
 		[
-			getPlaybackRateChanges,
+			getKeyframePreviews,
 			cancelPreview,
 			applyRetimingPreview,
 			getRetimingPreview,
 		],
 	);
 	const take = useCallback(
-		(value: unknown) => {
-			const keyframePreviews = getPlaybackRateChanges(value)?.previews ?? [];
+		(
+			changes: readonly PropChange[],
+			isReplaced: ((keyframe: KeyframePreviews[number]) => boolean) | null,
+		) => {
+			const keyframePreviews = getKeyframePreviews(changes).filter(
+				(keyframe) => !isReplaced?.(keyframe),
+			);
 			const retimingPreview = takeRetimingPreview();
 			applyRetimingPreview(retimingPreview, keyframePreviews);
 			const retimedNodes = new Map<
 				string,
 				{
 					nodePath: SequencePropsSubscriptionKey;
-					keyframes: typeof keyframePreviews;
+					keyframes: KeyframePreviews[number][];
 				}
 			>();
 			for (const keyframe of keyframePreviews) {
@@ -155,38 +244,13 @@ export const usePlaybackRatePreview = ({
 					retimingPreview.setPropStatusesBatch(
 						[...retimedNodes.values()].map(({nodePath: path, keyframes}) => ({
 							nodePath: path,
-							update: (previous) => {
-								if (!previous.canUpdate) return previous;
-								let {props} = previous;
-								let {effects} = previous;
-								for (const keyframe of keyframes) {
-									if (keyframe.effectIndex === null) {
-										if (props === previous.props) props = {...props};
-										props[keyframe.fieldKey] = keyframe.status;
-									} else {
-										const effect = effects[keyframe.effectIndex];
-										if (!effect?.canUpdate) continue;
-										if (effects === previous.effects) effects = [...effects];
-										effects[keyframe.effectIndex] = {
-											...effect,
-											props: {
-												...effect.props,
-												[keyframe.fieldKey]: keyframe.status,
-											},
-										};
-									}
-								}
-
-								return props === previous.props && effects === previous.effects
-									? previous
-									: {...previous, props, effects};
-							},
+							update: (previous) => applyKeyframePreviews(previous, keyframes),
 						})),
 					);
 				},
 			};
 		},
-		[getPlaybackRateChanges, takeRetimingPreview, applyRetimingPreview],
+		[getKeyframePreviews, takeRetimingPreview, applyRetimingPreview],
 	);
-	return {preview: previewValue, take, cancel: cancelPreview};
+	return {preview, take, cancel: cancelPreview};
 };

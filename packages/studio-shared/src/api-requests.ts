@@ -322,15 +322,7 @@ export type UpdateDefaultPropsRequest = {
 	symbolicatedStack: SymbolicatedStackFrame | null;
 };
 
-export type UpdateDefaultPropsResponse =
-	| {
-			success: true;
-	  }
-	| {
-			success: false;
-			reason: string;
-			stack: string;
-	  };
+export type UpdateDefaultPropsResponse = CompositionEditResponse;
 
 export type UndoRedoNavigation = {
 	undoRoute: string;
@@ -652,14 +644,14 @@ export type SaveInlineCaptionPatchesRequest = {
 export type SaveSequencePropsRequest = {
 	edits: SaveSequencePropEdit[];
 	captionPatches?: SaveInlineCaptionPatchesRequest[];
+	effectEdits: SaveMultipleEffectPropsEdit[] | null;
 	addedKeyframes: AddSequenceKeyframe[] | null;
 	movedKeyframes: {
 		sequenceKeyframes: MoveSequenceKeyframe[];
 		effectKeyframes: MoveEffectKeyframe[];
 	} | null;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 export type SaveSequencePropsResult = {
@@ -672,6 +664,7 @@ export type SaveSequencePropsResponse =
 	| {
 			canUpdate: true;
 			results: SaveSequencePropsResult[];
+			nodePathMutation: SequenceNodePathMutation | null;
 	  }
 	| {
 			canUpdate: false;
@@ -691,14 +684,17 @@ type SaveEffectPropsRequestBase = {
 export type SaveEffectPropsRequest =
 	| (SaveEffectPropsRequestBase & {
 			type: 'value';
-			value: string;
+			value: string | null;
 	  })
 	| (SaveEffectPropsRequestBase & {
 			type: 'effect-param';
 			effectParam: EffectClipboardParam;
 	  });
 
-export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse;
+export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse & {
+	sequenceNodePath: SequencePropsSubscriptionKey;
+	nodePathMutation: SequenceNodePathMutation | null;
+};
 
 type WithoutClientId<T> = T extends unknown ? Omit<T, 'clientId'> : never;
 
@@ -708,8 +704,7 @@ export type SaveMultipleEffectPropsEdit =
 export type SaveMultipleEffectPropsRequest = {
 	edits: SaveMultipleEffectPropsEdit[];
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 export type SaveMultipleEffectPropsResult = {
@@ -720,6 +715,7 @@ export type SaveMultipleEffectPropsResult = {
 
 export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
+	nodePathMutation: SequenceNodePathMutation | null;
 };
 
 export type MeasuredCanvasSize = {
@@ -927,7 +923,7 @@ export type AddEffectKeyframeRequest = {
 	clientId: string;
 };
 
-export type AddEffectKeyframeResponse = SaveEffectPropsResponse;
+export type AddEffectKeyframeResponse = CanUpdateEffectPropsResponse;
 
 export type AddEffectKeyframe = Omit<AddEffectKeyframeRequest, 'clientId'>;
 
@@ -935,6 +931,9 @@ export type AddKeyframesRequest = {
 	sequenceKeyframes: AddSequenceKeyframe[];
 	effectKeyframes: AddEffectKeyframe[];
 	paste: {
+		/** Whether the prop takes a frame callback. The write is refused if the source does not match. */
+		isCallback: boolean;
+		/** The frames in the clock of the prop, `null` if the codemod has to convert them. */
 		callbackRanges:
 			| readonly {
 					readonly startIndex: number;

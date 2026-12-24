@@ -1,8 +1,8 @@
-import {useMemo, useRef} from 'react';
+import {useContext, useMemo, useRef} from 'react';
 import React, {useCallback} from 'react';
 import {useZodIfPossible} from '../../get-zod-if-possible';
 import {RemotionInput} from '../../NewComposition/RemInput';
-import {Fieldset} from './Fieldset';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	zodSafeParse,
@@ -25,6 +25,7 @@ export const ZodStringEditor: React.FC<{
 	readonly onRemove: null | (() => void);
 	readonly mayPad: boolean;
 }> = ({jsonPath, value, setValue, schema, onRemove, mayPad}) => {
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const valueOnFocus = useRef(value);
 	const z = useZodIfPossible();
 	if (!z) {
@@ -67,6 +68,7 @@ export const ZodStringEditor: React.FC<{
 			/>
 			<div style={fullWidth}>
 				<RemotionInput
+					readOnly={readOnly}
 					aria-label={jsonPath.join('.')}
 					value={value}
 					status={zodValidation.success ? 'ok' : 'error'}

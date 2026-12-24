@@ -19,22 +19,51 @@ export type ObjectFitResult = {
 };
 
 type ObjectFitParams = {
+	zoom: number;
+	contentOffset: {left: number; top: number} | null;
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
 };
 
+// Percentages depend on the remaining space. Resolve fixed lengths and
+// mixed calc() expressions in CSS pixels before snapping layout coordinates.
+const resolveObjectPosition = ({
+	zoom,
+	containerSize,
+	imageSize,
+	value,
+}: {
+	zoom: number;
+	containerSize: number;
+	imageSize: number;
+	value: string;
+}) =>
+	zoom *
+	resolvePosition({
+		containerSize: containerSize / zoom,
+		imageSize: imageSize / zoom,
+		value,
+	});
+
 export const calculateObjectFit = ({
+	visibleOverflow,
 	objectFit,
+	quantizePosition,
 	objectPosition,
 	snapOrigin,
 	containerSize,
+	contentOffset,
+	zoom,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
+	visibleOverflow: {x: boolean; y: boolean} | null;
+	quantizePosition: boolean | null;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
-	let {width, height} = intrinsicSize;
+	let width = intrinsicSize.width * zoom;
+	let height = intrinsicSize.height * zoom;
 	if (objectFit === 'fill') {
 		width = containerSize.width;
 		height = containerSize.height;
@@ -54,16 +83,25 @@ export const calculateObjectFit = ({
 	}
 
 	const position = parsePosition(objectPosition);
-	let left = resolvePosition({
+	let left = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.width,
 		imageSize: width,
 		value: position.x,
 	});
-	let top = resolvePosition({
+	let top = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.height,
 		imageSize: height,
 		value: position.y,
 	});
+	// Blink stores image offsets in 1/64 CSS pixel layout units before
+	// rounding the fitted rectangle to device pixels.
+	if (quantizePosition) {
+		left = Math.trunc(left * 64) / 64;
+		top = Math.trunc(top * 64) / 64;
+	}
+
 	let {left: x, top: y, width: boxWidth, height: boxHeight} = containerSize;
 	// Native paint can reuse the original canvas when neither the content
 	// box nor its unclipped fitted image needs subpixel snapping.
@@ -82,7 +120,10 @@ export const calculateObjectFit = ({
 		// clipping. Rounding the cropped source instead changes its sampling scale.
 		// The layer origin can be fractional at non-integer render scales.
 		// Snap in layout space and apply only the resulting delta to the local box.
-		const {left: layoutX, top: layoutY} = snapOrigin;
+		// The DOM rectangle starts at the border edge. Apply the same
+		// content inset in layout and layer coordinates before snapping.
+		const layoutX = snapOrigin.left + (contentOffset?.left ?? 0);
+		const layoutY = snapOrigin.top + (contentOffset?.top ?? 0);
 		const startX = Math.round(layoutX + left);
 		const startY = Math.round(layoutY + top);
 		width = Math.round(layoutX + left + width) - startX;
@@ -97,10 +138,14 @@ export const calculateObjectFit = ({
 		top = startY - boxY;
 	}
 
-	const clippedLeft = Math.max(0, left);
-	const clippedTop = Math.max(0, top);
-	const clippedRight = Math.min(boxWidth, left + width);
-	const clippedBottom = Math.min(boxHeight, top + height);
+	const clippedLeft = visibleOverflow?.x ? left : Math.max(0, left);
+	const clippedTop = visibleOverflow?.y ? top : Math.max(0, top);
+	const clippedRight = visibleOverflow?.x
+		? left + width
+		: Math.min(boxWidth, left + width);
+	const clippedBottom = visibleOverflow?.y
+		? top + height
+		: Math.min(boxHeight, top + height);
 	const destWidth = Math.max(0, clippedRight - clippedLeft);
 	const destHeight = Math.max(0, clippedBottom - clippedTop);
 
@@ -148,4 +193,16 @@ export const parseObjectFit = (value: string | null | undefined): ObjectFit => {
 		default:
 			return 'fill';
 	}
+};
+
+// WebKit reports visible overflow even when it clips replaced content.
+export const getVisibleOverflow = (
+	style: CSSStyleDeclaration,
+	userAgent: string,
+) => {
+	const x = style.overflowX === 'visible';
+	const y = style.overflowY === 'visible';
+	return (x || y) && /Chrome\/|Chromium\/|Firefox\//.test(userAgent)
+		? {x, y}
+		: null;
 };

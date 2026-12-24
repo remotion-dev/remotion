@@ -34,6 +34,7 @@ import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {VerticalTab} from '../Tabs/vertical';
+import {useOpenSettings} from '../use-open-settings';
 import {DataEditor} from './DataEditor';
 import {getStringBeforeSuffix} from './get-string-before-suffix';
 import {hasInvalidOutputDotSegment} from './out-name-checker';
@@ -179,6 +180,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 }) => {
 	const context = useContext(ResolvedCompositionContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const openRenderQueue = useOpenRenderQueue();
 	const {addClientStillJob, addClientVideoJob} = useContext(RenderQueueContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -700,13 +702,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 							draggable={false}
 							style={horizontalTab}
 							selected={false}
-							onClick={() =>
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'license',
-									initialPublicLicenseKey: publicLicenseKey,
-								})
-							}
+							onClick={() => openSettings('license', publicLicenseKey)}
 							renderIcon={(color) => (
 								<div style={iconContainer}>
 									<CertificateIcon color={color} style={icon} />
@@ -747,11 +743,6 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 							setDefaultProps={setInputProps}
 							unresolvedComposition={unresolvedComposition}
 							propsEditType="input-props"
-							canSaveDefaultProps={{
-								canUpdate: false,
-								reason: 'render dialogue',
-								determined: false,
-							}}
 						/>
 					) : tab === 'picture' ? (
 						<WebRenderModalPicture

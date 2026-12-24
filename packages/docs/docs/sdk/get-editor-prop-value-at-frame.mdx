@@ -53,7 +53,7 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
 
 ### frame
 
@@ -71,5 +71,6 @@ The value reflects the source, not an active optimistic value from [`controller.
 
 ## See also
 
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframes.ts)
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
 - [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)

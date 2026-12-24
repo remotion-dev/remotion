@@ -1,5 +1,20 @@
+import {
+	splitAtTopLevel,
+	resolveLengthPercentage,
+} from './background-image-rect';
 import {drawRoundedRectPath} from './draw-rounded';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+
+// Outset shadows and overflow clip margins both preserve sharp corners
+// and reduce the expansion when the original radius is smaller than the spread.
+export const getOutsetRadius = (value: number, spread: number) =>
+	Math.max(
+		0,
+		value +
+			(spread > 0 && value < spread
+				? spread * (1 + (value / spread - 1) ** 3)
+				: spread),
+	);
 
 export type BorderRadiusCorners = {
 	topLeft: {horizontal: number; vertical: number};
@@ -16,6 +31,11 @@ function parseValue({
 	reference: number;
 }): number {
 	value = value.trim();
+	if (value.includes('('))
+		return Math.max(
+			0,
+			resolveLengthPercentage({value, percentageBasis: reference}),
+		);
 	if (value.endsWith('%')) {
 		const percentage = parseFloat(value);
 		return (percentage / 100) * reference;
@@ -106,15 +126,15 @@ export function parseBorderRadius({
 	height: number;
 }): BorderRadiusCorners {
 	// Split by '/' to separate horizontal and vertical radii
-	const parts = borderRadius.split('/').map((part) => part.trim());
+	const parts = splitAtTopLevel(borderRadius, '/');
 
 	const horizontalPart = parts[0];
 	const verticalPart = parts[1];
 
 	// Split each part into individual values
-	const horizontalValues = horizontalPart.split(/\s+/).filter((v) => v);
+	const horizontalValues = splitAtTopLevel(horizontalPart, ' ');
 	const verticalValues = verticalPart
-		? verticalPart.split(/\s+/).filter((v) => v)
+		? splitAtTopLevel(verticalPart, ' ')
 		: horizontalValues; // If no '/', use horizontal values for vertical
 
 	// Expand shorthand to 4 values
@@ -148,6 +168,7 @@ export function parseBorderRadius({
 }
 
 export function setBorderRadius({
+	zoom,
 	ctx,
 	rect,
 	borderRadius,
@@ -159,6 +180,7 @@ export function setBorderRadius({
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	forceClipEvenWhenZero: boolean;
+	zoom: number;
 	computedStyle: CSSStyleDeclaration;
 	backgroundClip: string;
 }) {
@@ -182,6 +204,7 @@ export function setBorderRadius({
 		rect,
 		computedStyle,
 		backgroundClip,
+		zoom,
 	);
 
 	// See background-clip tests for why this logic matters!

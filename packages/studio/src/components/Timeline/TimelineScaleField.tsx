@@ -1,4 +1,8 @@
-import {parseEditorScale, serializeEditorScale} from '@remotion/sdk';
+import {
+	EditorInternals,
+	parseEditorScale,
+	serializeEditorScale,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
@@ -14,29 +18,16 @@ import type {
 import {ScaleLockContext} from '../../state/scale-lock';
 import {ActionTooltip} from '../ActionTooltip';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstScaleAxisStyle,
+	nextScaleAxisStyle,
+} from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
-import {normalizeTimelineNumber} from './timeline-field-utils';
 import {timelineLayerIconContainer} from './TimelineLayerEye';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-	textAlign: 'left',
-	width: 40,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-	textAlign: 'left',
-	width: 40,
-};
-
-const containerStyle: React.CSSProperties = {
-	alignItems: 'center',
-	display: 'flex',
-	gap: 4,
-};
 
 const toggleStyle: React.CSSProperties = {
 	...timelineLayerIconContainer,
@@ -53,57 +44,7 @@ const linkIconStyle: React.CSSProperties = {
 	pointerEvents: 'none',
 };
 
-const gapStyle: React.CSSProperties = {
-	marginLeft: -6,
-	marginRight: -6,
-};
-
-const clamp = (value: number, min: number, max: number): number => {
-	return Math.min(max, Math.max(min, value));
-};
-
-export const getLinkedScale = ({
-	axis,
-	newValue,
-	baseX,
-	baseY,
-	min,
-	max,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly newValue: number;
-	readonly baseX: number;
-	readonly baseY: number;
-	readonly min: number;
-	readonly max: number;
-}): [number, number] => {
-	const drivingBase = axis === 'x' ? baseX : baseY;
-	const linkedBase = axis === 'x' ? baseY : baseX;
-
-	if (drivingBase === 0 || linkedBase === 0) {
-		const clamped = normalizeTimelineNumber(clamp(newValue, min, max));
-		return [clamped, clamped];
-	}
-
-	let factor = newValue / drivingBase;
-	let driving = newValue;
-	let linked = linkedBase * factor;
-	const clampedLinked = clamp(linked, min, max);
-
-	if (clampedLinked !== linked) {
-		factor = clampedLinked / linkedBase;
-		linked = clampedLinked;
-		driving = drivingBase * factor;
-	}
-
-	const clampedDriving = clamp(driving, min, max);
-	const normalizedDriving = normalizeTimelineNumber(clampedDriving);
-	const normalizedLinked = normalizeTimelineNumber(linked);
-
-	return axis === 'x'
-		? [normalizedDriving, normalizedLinked]
-		: [normalizedLinked, normalizedDriving];
-};
+export const {getLinkedScale}: typeof EditorInternals = EditorInternals;
 
 const valuesEqual = (left: unknown, right: unknown): boolean => {
 	return JSON.stringify(left) === JSON.stringify(right);
@@ -564,13 +505,13 @@ export const TimelineScaleField: React.FC<{
 	);
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? codeX}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstScaleAxisStyle}
+				style={firstScaleAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -584,13 +525,13 @@ export const TimelineScaleField: React.FC<{
 				allowStepMismatch
 				aria-label="Scale X"
 			/>
-			<div style={gapStyle} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? codeY}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextScaleAxisStyle}
+				style={nextScaleAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}
@@ -606,13 +547,13 @@ export const TimelineScaleField: React.FC<{
 			/>
 			{show3D ? (
 				<>
-					<div style={gapStyle} />
+					<span style={axisGapStyle} />
 					<InputDragger
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={dragZ ?? codeZ}
-						buttonStyle={rightDraggerStyle}
-						style={rightDraggerStyle}
+						buttonStyle={nextScaleAxisStyle}
+						style={nextScaleAxisStyle}
 						status="ok"
 						small
 						onValueChange={onZChange}

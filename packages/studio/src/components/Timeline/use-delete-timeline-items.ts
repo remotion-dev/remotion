@@ -1,3 +1,4 @@
+import {getTimelineSelectionAfterDeletion} from '@remotion/sdk';
 import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
@@ -7,10 +8,7 @@ import {useConfirmationDialog} from '../ConfirmationDialog';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
-import {
-	deleteSelectedTimelineItems,
-	getTimelineSelectionAfterDeletingItems,
-} from './delete-selected-timeline-item';
+import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {getCurrentFrame} from './imperative-state';
 import {resetSelectedTimelineProps} from './reset-selected-timeline-props';
 import {
@@ -22,6 +20,8 @@ import {
 	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
+import {usePlaybackRatePreview} from './use-playback-rate-preview';
+import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 export const useDeleteTimelineItems = () => {
 	const calculateTimeline = useTimelineCalculator();
@@ -39,6 +39,8 @@ export const useDeleteTimelineItems = () => {
 	);
 	const deleteKeyframes = useDeleteKeyframes({notifyOnError: true});
 	const removeGuide = useRemoveGuide();
+	const {takePreview} = useSequencePropPreview();
+	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const confirm = useConfirmationDialog();
 
@@ -96,8 +98,8 @@ export const useDeleteTimelineItems = () => {
 				}
 
 				const updateSelectionAfterDeletion = () => {
-					const nextSelection = getTimelineSelectionAfterDeletingItems({
-						selections: selectedItems,
+					const nextSelection = getTimelineSelectionAfterDeletion({
+						selectedItems,
 					});
 					if (nextSelection.length === 0) {
 						clearSelection();
@@ -150,6 +152,8 @@ export const useDeleteTimelineItems = () => {
 				propStatuses,
 				setPropStatuses: setters.setPropStatuses,
 				clientId,
+				takePreview,
+				takePlaybackRatePreview,
 			});
 
 			if (resetPromise !== null) {
@@ -168,6 +172,8 @@ export const useDeleteTimelineItems = () => {
 			removeGuide,
 			setters,
 			getSnapshot,
+			takePreview,
+			takePlaybackRatePreview,
 		],
 	);
 };

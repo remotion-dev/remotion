@@ -204,12 +204,32 @@ export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
 export type TimelineSelection = EditorSelectionItem;
 
+export type TimelineKeyframeSelection = Extract<
+	TimelineSelection,
+	{type: 'keyframe'}
+>;
+
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
 	{type: 'easing'}
 >;
 
 export type TimelineSelectionInteraction = EditorSelectionInteraction;
+
+// Selecting a timeline item ends a text highlight, so that copying copies the
+// item and not text that was highlighted before.
+const clearTextHighlight = () => {
+	const {activeElement} = document;
+	if (
+		activeElement instanceof HTMLInputElement ||
+		activeElement instanceof HTMLTextAreaElement ||
+		(activeElement instanceof HTMLElement && activeElement.isContentEditable)
+	) {
+		return;
+	}
+
+	window.getSelection()?.removeAllRanges();
+};
 
 export const getTimelineSelectionInteraction = ({
 	shiftKey,
@@ -601,57 +621,12 @@ type TimelineSelectionRevealRequest = {
 	readonly token: number;
 };
 
-const parseEffectIndex = (effectIndex: string): number | null => {
-	const parsed = Number(effectIndex);
-	if (!Number.isInteger(parsed) || parsed < 0) {
-		return null;
-	}
+const {getTimelineSelectionFromNodePathInfo: getSelectionFromNodePathInfo} =
+	EditorInternals;
 
-	return parsed;
-};
-
-export const getTimelineSelectionFromNodePathInfo = (
+export const getTimelineSelectionFromNodePathInfo: (
 	nodePathInfo: SequenceNodePathInfo | null,
-): TimelineSelection | null => {
-	if (nodePathInfo === null) {
-		return null;
-	}
-
-	const {auxiliaryKeys} = nodePathInfo;
-	if (auxiliaryKeys.length === 0) {
-		return {type: 'sequence', nodePathInfo};
-	}
-
-	if (auxiliaryKeys.length === 2 && auxiliaryKeys[0] === 'controls') {
-		return {type: 'sequence-prop', nodePathInfo, key: auxiliaryKeys[1]};
-	}
-
-	if (auxiliaryKeys.length === 1 && auxiliaryKeys[0] === 'effects') {
-		return {type: 'sequence-all-effects', nodePathInfo};
-	}
-
-	if (auxiliaryKeys[0] === 'effects') {
-		const effectIndex = parseEffectIndex(auxiliaryKeys[1]);
-		if (effectIndex === null) {
-			return null;
-		}
-
-		if (auxiliaryKeys.length === 2) {
-			return {type: 'sequence-effect', nodePathInfo, i: effectIndex};
-		}
-
-		if (auxiliaryKeys.length === 3) {
-			return {
-				type: 'sequence-effect-prop',
-				nodePathInfo,
-				i: effectIndex,
-				key: auxiliaryKeys[2],
-			};
-		}
-	}
-
-	return null;
-};
+) => TimelineSelection | null = getSelectionFromNodePathInfo;
 
 export const getTimelineSelectionKey = getEditorSelectionItemKey;
 
@@ -1253,10 +1228,13 @@ export const TimelineSelectionProvider: React.FC<{
 					return item;
 				const key = nodeKey(item.nodePathInfo.sequenceSubscriptionKey);
 				const next = current.find((entry) => nodeKey(entry.nodePath) === key);
-				const old = from.find((entry) => nodeKey(entry.nodePath) === key);
 				if (!next) return item;
+				// A node without an earlier entry had the effects of its source until now
+				const oldItems =
+					from.find((entry) => nodeKey(entry.nodePath) === key)?.items ??
+					next.compiledItems;
 				if (item.nodePathInfo.auxiliaryKeys.length < 2) {
-					if (next.items.length > 0 || !old?.items.length) return item;
+					if (next.items.length > 0 || !oldItems.length) return item;
 					removed = true;
 					return {
 						type: 'sequence',
@@ -1265,7 +1243,6 @@ export const TimelineSelectionProvider: React.FC<{
 				}
 
 				const index = Number(item.nodePathInfo.auxiliaryKeys[1]);
-				const oldItems = old?.items ?? next.compiledItems;
 				const id = oldItems[index]?.id;
 				if (!id) return item;
 				let nextIndex = next.items.findIndex((effect) => effect.id === id);
@@ -1341,7 +1318,19 @@ export const TimelineSelectionProvider: React.FC<{
 			if (removed && !restore)
 				restore = {
 					snapshot,
-					effects: previous,
+					// Keep the source effects, as compiledItems changes after a save
+					effects: [
+						...previous,
+						...current
+							.filter(
+								(entry) =>
+									!previous.some(
+										(candidate) =>
+											nodeKey(candidate.nodePath) === nodeKey(entry.nodePath),
+									),
+							)
+							.map((entry) => ({...entry, items: entry.compiledItems})),
+					],
 					revision: getTimelineSelectionRevision(),
 				};
 			if (restore) {
@@ -1544,6 +1533,7 @@ export const TimelineSelectionProvider: React.FC<{
 
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
+			clearTextHighlight();
 
 			if (!getStudioExperimentalNewLayout()) {
 				selectOptionsSidebarInspectorPanel();
@@ -1594,9 +1584,11 @@ export const TimelineSelectionProvider: React.FC<{
 
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
-
-			if (items.length > 0 && !getStudioExperimentalNewLayout()) {
-				selectOptionsSidebarInspectorPanel();
+			if (items.length > 0) {
+				clearTextHighlight();
+				if (!getStudioExperimentalNewLayout()) {
+					selectOptionsSidebarInspectorPanel();
+				}
 			}
 
 			selectionScope.current = timelineSelectionScope;
@@ -2312,7 +2304,7 @@ export const useTimelineKeyframeSelection = (
 	frame: number,
 ) => {
 	const selectionItem = useMemo(
-		(): TimelineSelection => ({
+		(): TimelineKeyframeSelection => ({
 			type: 'keyframe',
 			nodePathInfo,
 			frame,

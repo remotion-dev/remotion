@@ -76,15 +76,18 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 			calls.push(`save:${request.key}`);
 			return Promise.resolve({
 				canUpdate: true,
+				sequenceNodePath: request.sequenceNodePath,
+				nodePathMutation: null,
 				callee: 'brightness',
 				importPath: '@remotion/effects/brightness',
+				hasUnlistedParams: false,
 				effectIndex: request.effectIndex,
 				props: {},
 			});
 		},
 		saveMultipleEffectProps: (request) => {
 			calls.push(`save-multiple:${request.edits.length}`);
-			return Promise.resolve({results: []});
+			return Promise.resolve({results: [], nodePathMutation: null});
 		},
 	};
 	Object.defineProperty(globalThis, 'window', {
@@ -143,8 +146,7 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 	await saveMultipleEffectProps({
 		edits: [],
 		clientId: 'browser-studio',
-		undoLabel: 'Undo effect edit',
-		redoLabel: 'Redo effect edit',
+		actionLabel: 'Update effect props',
 	});
 	await pasteEffects({
 		targetFileName: 'src/Comp.tsx',

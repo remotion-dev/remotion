@@ -61,14 +61,14 @@ export const useLayerCommands = (layer: ResolvedLayer) => {
         );
       }
     },
-    remove: () => node && void actions.deleteNodes([node]),
-    duplicate: () => node && void actions.duplicateNodes([node]),
+    remove: () => actions.deleteLayers([layer.selectionItem], false),
+    duplicate: () => actions.duplicateLayers([layer.selectionItem]),
     split: () => node && void actions.splitLayersAtPlayhead([layer]),
     wrapInSequence: () => node && void actions.wrapNode(node, "Sequence"),
     wrapInAbsoluteFill: () =>
       node && void actions.wrapNode(node, "AbsoluteFill"),
-    moveUp: () => node && void actions.moveSelectedNodesOneStep(node, "up"),
-    moveDown: () => node && void actions.moveSelectedNodesOneStep(node, "down"),
+    moveUp: () => actions.moveSelectedLayersOneStep(layer, "up"),
+    moveDown: () => actions.moveSelectedLayersOneStep(layer, "down"),
   };
 };
 

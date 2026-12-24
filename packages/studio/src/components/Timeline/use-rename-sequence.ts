@@ -3,6 +3,7 @@ import type {TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {saveSequenceProps} from './save-sequence-prop';
 
 type SequenceNameSaveAction =
@@ -53,15 +54,32 @@ export const useRenameSequence = ({
 	readonly sequence: TSequence;
 	readonly validatedLocation: CodePosition | null;
 }) => {
-	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
+	const statusesStore = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const nodePath = nodePathInfo?.sequenceSubscriptionKey ?? null;
+	const key = nodePath
+		? Internals.makeSequencePropsSubscriptionKey(nodePath)
+		: null;
+
+	// Only this layer's status: reading the whole map would rerender every layer
+	// row whenever any status in the project changes.
+	const subscribe = useCallback(
+		(listener: () => void) => statusesStore.subscribe(key, listener),
+		[key, statusesStore],
+	);
+	const getSnapshot = useCallback(
+		() => statusesStore.getSnapshot(key),
+		[key, statusesStore],
+	);
+	const status = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
 	const propStatusesForOverride = useMemo(() => {
-		return nodePath
-			? Internals.getPropStatusesCtx(propStatuses, nodePath)
+		return nodePath && key
+			? Internals.getPropStatusesCtx(status ? {[key]: status} : {}, nodePath)
 			: undefined;
-	}, [propStatuses, nodePath]);
+	}, [key, nodePath, status]);
 
 	const codeNameStatus = propStatusesForOverride?.name;
 	const fallbackDisplayName = sequence.controls?.componentName ?? '<Sequence>';
@@ -123,6 +141,7 @@ export const useRenameSequence = ({
 			}
 
 			await saveSequenceProps({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes: [
@@ -137,8 +156,7 @@ export const useRenameSequence = ({
 				],
 				setPropStatuses,
 				clientId,
-				undoLabel: 'Rename sequence',
-				redoLabel: 'Rename sequence again',
+				actionLabel: 'Rename sequence',
 			});
 		},
 		[

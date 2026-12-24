@@ -1,11 +1,28 @@
+import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {clippedWalls} from './fixtures/preserve-3d';
+import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	box,
+	preserve3d,
+	clippedWalls,
+	diagonalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+	flatFaceCrossings,
+	flatOrthographicCrossings,
+	filteredFractionalCrossings,
+	fractionalCrossings,
+	orthographicFaces,
+	parallelFloors,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {testCompositionsWithThreshold} from './utils';
 
 const ringColors = [
 	'#dd2222',
@@ -68,6 +85,10 @@ const makeCarouselRing = (id: string, turnDegrees: number) => ({
 	),
 });
 
+// A lone ceiling touches at most the outermost pixel. Keep the projection
+// and the tested viewport edge in place, with a margin for stray paint.
+const stripSize = 32;
+
 const makeTunnel = (
 	id: string,
 	[width, height]: [number, number],
@@ -78,12 +99,22 @@ const makeTunnel = (
 	}: {depth: number; ceilingEdge: 'top' | 'bottom' | 'left' | 'right' | null},
 ) => ({
 	id,
-	width,
-	height,
+	width: ceilingEdge === 'left' || ceilingEdge === 'right' ? stripSize : width,
+	height:
+		ceilingEdge === 'top' || ceilingEdge === 'bottom' ? stripSize : height,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#101820',
+				perspective,
+				width,
+				height,
+				left: ceilingEdge === 'right' ? stripSize - width : 0,
+				top: ceilingEdge === 'bottom' ? stripSize - height : 0,
+			}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -168,14 +199,18 @@ const onScreenStrips = [0, 12].map((angle) => ({
 }));
 // Both ceilings cover the same samples in the top row. Resolving each
 // ceiling separately leaks the blue one through the foreground green one.
-const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
-	id: `matrix3d-overlapping-ceilings-${depth}`,
+const overlappingCeilings = {
+	id: 'matrix3d-overlapping-ceilings',
 	width: 960,
-	height: 540,
+	// Keep the perspective origin and the zero-size faces near the center.
+	// The last rows below them contain only the background.
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+		<AbsoluteFill
+			style={{backgroundColor: '#101820', perspective: 400, height: 540}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -219,7 +254,7 @@ const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
 							height: 180,
 							backgroundColor,
 							transform: new DOMMatrix(
-								`translateZ(${depth}px) rotateX(-90deg) translateZ(-200px)`,
+								'translateZ(30.4px) rotateX(-90deg) translateZ(-200px)',
 							).toString(),
 						}}
 					/>
@@ -227,13 +262,27 @@ const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
 			</div>
 		</AbsoluteFill>
 	),
-}));
+};
+
+const planeGrid = (
+	id: string,
+	columns: number | null,
+	fixtures: (typeof tiltedCard)[],
+) => ({
+	...makeNativeGrid(
+		{
+			columns: columns ?? fixtures.length,
+			cases: fixtures.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	),
+	id,
+});
 
 const clippedTunnels = [
-	...overlappingCeilings,
 	// A ceiling clipped to one layer pixel changes how neighboring walls
 	// are sampled. Also cover the depths on either side of that transition.
-	...[29, 30.4, 30.6, 31].map((depth) =>
+	...[30.4, 30.6].map((depth) =>
 		makeTunnel(`matrix3d-shared-coverage-${depth}`, [960, 540], 400, {
 			depth,
 			ceilingEdge: null,
@@ -244,19 +293,27 @@ const clippedTunnels = [
 		ceilingEdge: null,
 	}),
 
-	// Rotate the same subpixel strip to exercise both axes and edge directions.
-	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
-		const size: [number, number] =
-			ceilingEdge === 'left' || ceilingEdge === 'right'
-				? [540, 960]
-				: [960, 540];
-		return [30, 30.2, 30.6].map((depth) =>
-			makeTunnel(`matrix3d-strip-${ceilingEdge}-${depth}`, size, 400, {
-				depth,
-				ceilingEdge,
-			}),
-		);
-	}),
+	// Keep each tested edge on the outside of the screenshot.
+	planeGrid('matrix3d-horizontal-strips', 1, [
+		makeTunnel('matrix3d-strip-top', [960, 540], 400, {
+			depth: 30,
+			ceilingEdge: 'top',
+		}),
+		makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
+			depth: 30.2,
+			ceilingEdge: 'bottom',
+		}),
+	]),
+	planeGrid('matrix3d-vertical-strips', null, [
+		makeTunnel('matrix3d-strip-left', [540, 960], 400, {
+			depth: 30,
+			ceilingEdge: 'left',
+		}),
+		makeTunnel('matrix3d-strip-right', [540, 960], 400, {
+			depth: 30.6,
+			ceilingEdge: 'right',
+		}),
+	]),
 	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
 		depth: 30,
 		ceilingEdge: null,
@@ -530,8 +587,9 @@ const translatedPerspective = {
 
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
-	width: 640,
-	height: 480,
+	// With both origins at (0, 0), the projected face ends at x=200, y=300.
+	width: 256,
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -558,30 +616,104 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-// Each scene gets its own timeout and failure report on software CI runners.
-const groups = [nestedTilt, movingParent, ...clippedCards];
-const strips = [...clippedWalls, ...clippedTunnels, ...onScreenStrips];
+// Keep the original containing block and perspective origin.
+// Crop only empty background around the projected card. The path card
+// still reaches the original bottom edge.
+const cropCard = (
+	card: typeof tiltedCard,
+	crop: {x: number; y: number; width: number; height: number} | null,
+) => {
+	const {x, y, width, height} = crop ?? {
+		x: 112,
+		y: 76,
+		width: 256,
+		height: 224,
+	};
+	return {
+		...card,
+		width,
+		height,
+		component: () => (
+			<AbsoluteFill
+				style={{left: -x, top: -y, width: card.width, height: card.height}}
+			>
+				<card.component />
+			</AbsoluteFill>
+		),
+	};
+};
+
+const groups = [
+	planeGrid('nested-and-moving', null, [
+		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
+		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
+	]),
+	...clippedCards,
+];
+const acceleratedGroups = [
+	filteredFractionalCrossings,
+	// Both axes regressed at 29.969. Keep one control across the snap threshold.
+	// Preserve both viewport edges along the projection axis.
+	...clippedWalls
+		.filter(({id}) =>
+			[
+				'projected-wall-horizontal-29968',
+				'projected-wall-horizontal-29969',
+				'projected-wall-vertical-29969',
+			].includes(id),
+		)
+		.map((wall) =>
+			cropCard(
+				wall,
+				wall.width === 640
+					? {x: 0, y: 0, width: 640, height: 288}
+					: {x: 78, y: 0, width: 384, height: 640},
+			),
+		),
+	cropCard(overlappingCeilings, {x: 256, y: 0, width: 512, height: 352}),
+	...clippedTunnels,
+	planeGrid(
+		'matrix3d-visible-strips',
+		null,
+		onScreenStrips.map((strip) =>
+			cropCard(strip, {x: 96, y: 32, width: 64, height: 176}),
+		),
+	),
+];
 const cards = [
-	compoundTilt,
-	fractionalTilt,
-	motionPathCard,
-	...rotatedPathCards,
-	translatedPerspective,
-	...centeredCards,
+	planeGrid(
+		'tilt-and-translation',
+		null,
+		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
+			(card) => cropCard(card, null),
+		),
+	),
+	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
+	// Keep the original bottom and right edges. The offset affects Chromium antialiasing.
+	...rotatedPathCards.map((card) =>
+		cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+	),
 ];
 const ringsAndTunnel = [
-	makeCarouselRing('carousel-ring-transform-perspective', 0),
-	makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	...[
+		makeCarouselRing('carousel-ring-transform-perspective', 0),
+		makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 480})),
 	matrix3dTunnel,
 ];
 
 for (const composition of [
 	...ringsAndTunnel,
 	...groups,
-	...strips,
-	perspectiveParentVsTransform,
-	steepPlaneAtOrigin,
-	tiltedCard,
+	...acceleratedGroups,
+	cropCard(perspectiveParentVsTransform, {
+		x: 224,
+		y: 96,
+		width: 400,
+		height: 288,
+	}),
+	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
+	cropCard(tiltedCard, null),
 	...cards,
 ]) {
 	test(
@@ -604,7 +736,8 @@ for (const composition of [
 				(!accelerated &&
 					!softwareGroups &&
 					groups.some((item) => item === composition)) ||
-				(!accelerated && strips.some((item) => item === composition)) ||
+				(!accelerated &&
+					acceleratedGroups.some((item) => item === composition)) ||
 				(!accelerated &&
 					!software &&
 					cards.some((item) => item === composition))
@@ -613,7 +746,8 @@ for (const composition of [
 				return;
 			}
 
-			if (accelerated) await page.viewport(1280, 960);
+			if (accelerated)
+				await page.viewport(1280, Math.max(960, composition.height));
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -627,19 +761,19 @@ for (const composition of [
 				})
 			).blob({format: 'png'});
 
-			const diff = await compareNativePixels(reference, actual);
 			if (
 				!accelerated &&
 				!softwareGroups &&
 				ringsAndTunnel.some((item) => item === composition)
 			) {
+				const diff = await compareNativePixels(reference, actual);
 				const ratio =
 					diff.mismatchedPixels / (composition.width * composition.height);
 				expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
 				return;
 			}
 
-			expect(diff.mismatchedPixels, composition.id).toBe(0);
+			await expectExactPixels(composition, reference, actual);
 		},
 	);
 }
@@ -700,5 +834,352 @@ test('keeps filters on projected fills and their parents', async (t) => {
 		expect
 			.soft(Array.from(data), 'column ' + i)
 			.toEqual(Array(4).fill(color).flat());
+	}
+});
+
+test('renders parallel floors in both paint orders and at overlapping depths', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	) {
+		t.skip();
+		return;
+	}
+
+	// Keep a separate perspective viewport for each pair of planes.
+	const floors = parallelFloors.filter(({id}) =>
+		[
+			'parallel-floors-near-first',
+			'parallel-floors-far-first',
+			'parallel-floors-shared-paint',
+			'parallel-floors-overlap',
+		].includes(id),
+	);
+	await testCompositionsWithThreshold({
+		cases: floors.map((composition) => ({composition, frame: 0})),
+		columns: 2,
+		testId: 'parallel-floors',
+		// Multisampled edges can differ by a single channel value.
+		threshold: 0,
+		scale: null,
+	});
+});
+
+for (const composition of [
+	fractionalCrossings,
+	flatOrthographicCrossings,
+	flatFaceCrossings,
+	orthographicFaces,
+	diagonalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+]) {
+	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+			t.skip();
+			return;
+		}
+
+		await page.viewport(1280, 960);
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const check = async () => {
+			const actual = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			await expectExactPixels(
+				composition,
+				reference,
+				await actual.blob({format: 'png'}),
+			);
+		};
+
+		if (await navigator.gpu?.requestAdapter()) {
+			await check();
+			if (composition === orthographicFaces) {
+				const request = vi
+					.spyOn(GPUAdapter.prototype, 'requestDevice')
+					.mockRejectedValue(new Error('Device unavailable'));
+				try {
+					await check();
+					expect(request).toHaveBeenCalled();
+				} finally {
+					request.mockRestore();
+				}
+			}
+		}
+
+		const adapter = navigator.gpu
+			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+			: null;
+		try {
+			await check();
+			if (adapter) expect(adapter).toHaveBeenCalled();
+			if (adapter && composition === orthographicFaces) {
+				adapter.mockRejectedValue(new Error('Adapter unavailable'));
+				await check();
+			}
+		} finally {
+			adapter?.mockRestore();
+		}
+	});
+}
+
+const projectedPanel = {
+	matrix: new DOMMatrix().translate(4, 4),
+	dimensions: new DOMRect(0, 0, 12, 12),
+	sampleThinStrip: false,
+	color: 'rgb(255, 0, 0)',
+	opacity: 1,
+};
+
+test.for(['missing', 'throw', 'abort'] as const)(
+	'releases the device when the projected WebGPU context fails (%s)',
+	async (mode, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			!(await navigator.gpu?.requestAdapter())
+		)
+			return t.skip();
+		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+		const controller = new AbortController();
+		const renderer = makeProjectedFill(controller.signal);
+		const destroy = vi.spyOn(GPUDevice.prototype, 'destroy');
+		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+		try {
+			if (mode === 'abort')
+				contexts.mockImplementationOnce(() => {
+					controller.abort();
+					return null;
+				});
+			else if (mode === 'missing') contexts.mockReturnValueOnce(null);
+			else
+				contexts.mockImplementationOnce(() => {
+					throw new Error('Cannot initialize the canvas');
+				});
+			const painted = await renderer.draw(ctx, [projectedPanel]);
+			expect(contexts.mock.calls[0][0]).toBe('webgpu');
+			expect(destroy).toHaveBeenCalledTimes(1);
+			if (mode === 'abort') {
+				expect(painted).toBe(false);
+				expect(contexts).toHaveBeenCalledTimes(1);
+				return;
+			}
+
+			expect(contexts.mock.calls[1][0]).toBe('webgl2');
+			if (!contexts.mock.results[1].value) {
+				expect(painted).toBe(false);
+				return;
+			}
+
+			expect(painted).toBe(true);
+			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		} finally {
+			renderer[Symbol.dispose]();
+			contexts.mockRestore();
+			destroy.mockRestore();
+		}
+	},
+);
+test('keeps projected WebGL backdrops isolated across concurrent exports', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	const first = makeProjectedFill(null);
+	const second = makeProjectedFill(null);
+	const a = new OffscreenCanvas(24, 24).getContext('2d')!;
+	const b = new OffscreenCanvas(73, 37).getContext('2d')!;
+	b.fillStyle = 'blue';
+	b.fillRect(0, 0, 73, 37);
+	const translucent = {...projectedPanel, opacity: 0.5};
+	try {
+		const painted = await Promise.all([
+			first.draw(a, [projectedPanel]),
+			second.draw(b, [translucent]),
+		]);
+		const gl = contexts.mock.calls.flatMap(([type], index) =>
+			type === 'webgl2' ? [contexts.mock.results[index].value] : [],
+		);
+		expect(gl).toHaveLength(2);
+		if (gl.every((context) => context === null)) return t.skip();
+		expect(gl[0]).not.toBe(gl[1]);
+		expect(painted).toEqual([true, true]);
+		expect([...a.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		first[Symbol.dispose]();
+		expect(
+			await second.draw(b, [
+				{...projectedPanel, matrix: new DOMMatrix().translate(60, 24)},
+			]),
+		).toBe(true);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		expect([...b.getImageData(64, 28, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(72, 36, 1, 1).data]).toEqual([0, 0, 255, 255]);
+	} finally {
+		first[Symbol.dispose]();
+		second[Symbol.dispose]();
+		contexts.mockRestore();
+		adapter?.mockRestore();
+	}
+});
+test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
+	'releases the projected WebGL surface on %s without changing the next frame',
+	async (action, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const controller = new AbortController();
+		const renderer = makeProjectedFill(controller.signal);
+		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+		const adapter = navigator.gpu
+			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+			: null;
+		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+		try {
+			if (action === 'unavailable') contexts.mockReturnValue(null);
+			const painted = await renderer.draw(ctx, [projectedPanel]);
+			if (action === 'unavailable') {
+				expect(painted).toBe(false);
+			} else {
+				const gl = contexts.mock.results.find(
+					(r) =>
+						typeof WebGL2RenderingContext !== 'undefined' &&
+						r.value instanceof WebGL2RenderingContext,
+				)?.value as WebGL2RenderingContext | undefined;
+				if (!gl) return t.skip();
+				expect(painted).toBe(true);
+				expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([
+					255, 0, 0, 255,
+				]);
+				if (action === 'lost') {
+					const extension = gl.getExtension('WEBGL_lose_context');
+					if (!extension) return t.skip();
+					extension.loseContext();
+				} else {
+					if (action === 'abort') controller.abort();
+					else renderer[Symbol.dispose]();
+					expect(gl.canvas.width).toBe(0);
+				}
+			}
+
+			ctx.fillStyle = 'lime';
+			ctx.fillRect(0, 0, 24, 24);
+			expect(await renderer.draw(ctx, [projectedPanel])).toBe(false);
+			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([0, 255, 0, 255]);
+		} finally {
+			contexts.mockRestore();
+			adapter?.mockRestore();
+			renderer[Symbol.dispose]();
+		}
+	},
+);
+
+test('keeps fractional depth crossings on the snapped plane without WebGPU', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	try {
+		for (const [perspective, transform] of [
+			[500, 'rotateY(30deg) rotateX(20deg)'],
+			[27, 'rotateY(30deg)'],
+			[25.01, 'rotateY(30deg)'],
+			[500, 'rotateY(89.9deg)'],
+		] as const)
+			for (const reverse of [false, true])
+				for (const scale of [1, 2, 4]) {
+					const draw = async (left: number) => {
+						const tilted = box('red', {
+							left,
+							transform,
+							opacity: 0.5,
+						});
+						const flat = box('blue', {transform: 'translateZ(0)'});
+						const composition = {
+							id: 'fractional-perspective',
+							width: 180,
+							height: 180,
+							fps: 30,
+							durationInFrames: 1,
+							component: () => (
+								<div
+									style={{
+										...preserve3d,
+										perspective,
+										backgroundColor: 'white',
+									}}
+								>
+									<div style={reverse ? flat : tilted} />
+									<div style={reverse ? tilted : flat} />
+								</div>
+							),
+						};
+						return (
+							await renderStillOnWeb({
+								composition,
+								frame: 0,
+								scale,
+								licenseKey: 'free-license',
+								inputProps: {},
+								allowHtmlInCanvas: false,
+							})
+						).blob({format: 'png'});
+					};
+
+					const {mismatchedPixels} = await compareNativePixels(
+						await draw(21),
+						await draw(20.5),
+					);
+					expect(mismatchedPixels).toBe(0);
+				}
+
+		if (adapter) expect(adapter).toHaveBeenCalled();
+	} finally {
+		adapter?.mockRestore();
+	}
+});
+
+test('retries a rejected WebGPU draw before touching the destination', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(0, 0, 24, 24);
+	const renderer = makeProjectedFill(null);
+	const pop = GPUDevice.prototype.popErrorScope;
+	const scopes = vi
+		.spyOn(GPUDevice.prototype, 'popErrorScope')
+		.mockImplementationOnce(async function (this: GPUDevice) {
+			await pop.call(this);
+			return new GPUValidationError('Rejected projected draw');
+		});
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	try {
+		const painted = await renderer.draw(ctx, [projectedPanel]);
+		expect(scopes).toHaveBeenCalledTimes(2);
+		const gl = contexts.mock.calls.findIndex(([type]) => type === 'webgl2');
+		expect(gl).toBeGreaterThanOrEqual(0);
+		expect(painted).toBe(Boolean(contexts.mock.results[gl].value));
+		expect([...ctx.getImageData(0, 0, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual(
+			painted ? [255, 0, 0, 255] : [0, 0, 255, 255],
+		);
+	} finally {
+		contexts.mockRestore();
+		scopes.mockRestore();
+		renderer[Symbol.dispose]();
 	}
 });

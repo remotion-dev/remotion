@@ -1,13 +1,16 @@
 import {test, expect} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {createsStackingContext} from '../drawing/isolation';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {
+	clippedLayer,
 	mixedLayers,
+	nestedOrder,
+	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('orders atomic stacking-context siblings', async () => {
@@ -34,33 +37,33 @@ test('orders atomic stacking-context siblings', async () => {
 	}
 });
 
-test.for(
-	Array.from({length: mixedLayers.durationInFrames}, (_, frame) => frame),
-)(
-	'paints captions above in-flow images and respects negative and grid layers at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+test('orders stacked layers across wrappers and nested flex and grid items', async () => {
+	const positiveFrames =
+		server.browser === 'chromium'
+			? [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25]
+			: [];
+	await expectNativePixels({
+		columns: server.browser === 'chromium' ? 7 : 3,
+		cases: [
+			...positiveFrames.map((frame) => ({composition: positiveLayers, frame})),
+			...Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
+				composition: nestedOrder,
+				frame,
+			})),
+		],
+	});
+});
 
-		await page.viewport(mixedLayers.width, mixedLayers.height);
-
-		const reference = await captureNativeReference(mixedLayers, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
+test.runIf(server.browser === 'chromium')(
+	'paints captions above in-flow images and respects negative and grid layers',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: Array.from({length: mixedLayers.durationInFrames}, (_, frame) => ({
 				composition: mixedLayers,
 				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+			})),
+		});
 	},
 );
 
@@ -111,4 +114,14 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 		container.style.display = display;
 		expect(createsStackingContext(child)).toBe(true);
 	}
+});
+
+test('keeps the overflow clip when ordering a single positioned child', async () => {
+	await expectNativePixels({
+		columns: 4,
+		cases: Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
+			composition: clippedLayer,
+			frame,
+		})),
+	});
 });

@@ -22,6 +22,10 @@ import {
 	type KeyframeSourceFrame,
 } from './Timeline/get-timeline-keyframes';
 import {
+	getLayerKeyframeTiming,
+	withKeyframeTiming,
+} from './Timeline/sequence-keyframe-timing';
+import {
 	getTimelineDisplayDecimalPlaces,
 	roundToDecimalPlaces,
 } from './Timeline/timeline-field-utils';
@@ -730,14 +734,25 @@ export const getSelectedUvHandles = ({
 			continue;
 		}
 
-		const effectStatus = getProjectedEffectPropStatuses({
+		const projectedEffectStatus = getProjectedEffectPropStatuses({
 			propStatuses,
 			nodePath,
 			effectIndex,
 		});
-		if (effectStatus.type !== 'can-update-effect') {
+		if (projectedEffectStatus.type !== 'can-update-effect') {
 			continue;
 		}
+
+		const keyframeTiming = getLayerKeyframeTiming(sequence);
+		const effectStatus = {
+			...projectedEffectStatus,
+			props: Object.fromEntries(
+				Object.entries(projectedEffectStatus.props).map(([key, status]) => [
+					key,
+					withKeyframeTiming(status, keyframeTiming),
+				]),
+			),
+		};
 
 		const shouldShowUvHandles =
 			selectedFields.allFields || selectedFields.fieldKeys.size > 0;

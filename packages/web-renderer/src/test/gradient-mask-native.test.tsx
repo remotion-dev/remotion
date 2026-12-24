@@ -2,6 +2,7 @@ import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
 import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {captureNativeReference, countNativePixels} from './native-reference';
 
@@ -56,57 +57,64 @@ const cases: Record<string, React.CSSProperties> = {
 	),
 };
 
-test.for(Object.entries(cases))(
-	'matches native mask-image: %s',
-	async ([name, style], t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+test('matches native gradient, raster and composite mask layers', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
 
-		const fixture = {
-			component: () => (
-				<AbsoluteFill
-					style={{
-						backgroundColor: 'white',
-						justifyContent: 'center',
-						alignItems: 'center',
-					}}
-				>
-					<div
-						style={{
-							width: 120,
-							height: 90,
-							background: 'linear-gradient(90deg, #e11d48, #2563eb)',
-							...style,
-						}}
-					/>
-				</AbsoluteFill>
-			),
-			id: `mask-${name.replace(/[^a-z0-9]+/gi, '-')}`,
-			width: 140,
-			height: 100,
-			fps: 30,
-			durationInFrames: 1,
-		};
-		const reference = await captureNativeReference(fixture, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: fixture,
+	const fixture = makeNativeGrid(
+		{
+			// Keep the composite masks in two rows to match standalone rasterization.
+			columns: 8,
+			cases: Object.entries(cases).map(([name, style]) => ({
 				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-			})
-		).blob({format: 'png'});
+				composition: {
+					component: () => (
+						<AbsoluteFill
+							style={{
+								backgroundColor: 'white',
+								justifyContent: 'center',
+								alignItems: 'center',
+							}}
+						>
+							<div
+								style={{
+									width: 120,
+									height: 90,
+									background: 'linear-gradient(90deg, #e11d48, #2563eb)',
+									...style,
+								}}
+							/>
+						</AbsoluteFill>
+					),
+					id: `mask-${name.replace(/[^a-z0-9]+/gi, '-')}`,
+					width: 140,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+				},
+			})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(fixture, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+		})
+	).blob({format: 'png'});
 
-		// The browser may round a masked color channel differently by 1.
-		expect(
-			(await countNativePixels(reference, actual)).maxChannelDelta,
-		).toBeLessThanOrEqual(2);
-	},
-);
+	// The browser may round a masked color channel differently by 1.
+	expect(
+		(await countNativePixels(reference, actual)).maxChannelDelta,
+	).toBeLessThanOrEqual(2);
+});
 
 test.for([1.5, 2.5])(
 	'a hard gradient mask cuts at the same pixel as a narrower box at scale %s',
@@ -456,3 +464,40 @@ test.for([
 		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
 	},
 );
+
+test('matches native gradient mask sizes and repeat directions', async () => {
+	const tiles = [
+		['repeat-x', '53px 57px'],
+		['repeat-y', '100% 19px'],
+		['repeat', '50% 19px'],
+		['no-repeat', '53px 57px'],
+		['repeat-y', '53px 57px'],
+	] as const;
+	await expectNativePixels({
+		columns: 5,
+		cases: tiles.map(([maskRepeat, maskSize]) => {
+			const composition = {
+				id: `gradient-${maskRepeat}-${maskSize}`,
+				width: 106,
+				height: 57,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<AbsoluteFill style={{background: 'white'}}>
+						<AbsoluteFill
+							style={{
+								background: 'black',
+								maskImage: 'linear-gradient(30deg, black, transparent)',
+								maskRepeat,
+								maskSize,
+								maskPosition: 'center',
+							}}
+						/>
+					</AbsoluteFill>
+				),
+			};
+
+			return {composition, frame: 0};
+		}),
+	});
+});

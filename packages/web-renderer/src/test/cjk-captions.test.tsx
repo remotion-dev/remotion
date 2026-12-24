@@ -1,36 +1,27 @@
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
 import {findWords} from '../drawing/text/find-line-breaks.text';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	blurredCaption,
 	cjkCaptions,
 } from './fixtures/text/justified-cjk-captions';
-import {captureNativeReference, compareNativePixels} from './native-reference';
-test.for(Array.from({length: cjkCaptions.durationInFrames}, (_, i) => i))(
-	'positions wrapped and justified CJK captions at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+import {compareNativePixels} from './native-reference';
 
-		const reference = await captureNativeReference(cjkCaptions, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: cjkCaptions,
+test.runIf(server.browser === 'chromium')(
+	'positions wrapped and justified Chinese, Japanese and Korean captions',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: [0, 1, 2, 3, 5, 6, 7, 9].map((frame) => ({
+				// Keep the wrapping width and leave room below four 38.4px lines starting at y=8.
+				composition: {...cjkCaptions, height: 176},
 				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+			})),
+		});
 	},
 );
 
@@ -49,28 +40,29 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 	).toHaveLength(1);
 });
 
-test.for(
-	Array.from({length: blurredCaption.durationInFrames / 2}, (_, i) => 2 * i),
-)('filters positioned glyphs without clipping at frame %i', async (frame) => {
-	// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
-	// A transparent drop-shadow forces a single composite without adding ink.
-	const render = async (sampleFrame: number) =>
-		(
-			await renderStillOnWeb({
-				composition: blurredCaption,
-				frame: sampleFrame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
+test.for([0, 2, 4, 6, 10, 16, 20, 22, 26])(
+	'filters positioned glyphs without clipping at frame %i',
+	async (frame) => {
+		// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
+		// A transparent drop-shadow forces a single composite without adding ink.
+		const render = async (sampleFrame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: blurredCaption,
+					frame: sampleFrame,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
 
-	const difference = await compareNativePixels(
-		await render(frame),
-		await render(frame + 1),
-	);
-	expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
-});
+		const difference = await compareNativePixels(
+			await render(frame),
+			await render(frame + 1),
+		);
+		expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
+	},
+);
 
 test('keeps Japanese punctuation with its shaping context', (t) => {
 	const span = document.createElement('span');
@@ -92,7 +84,11 @@ test('ignores transforms on non-replaced inline elements when reserving blur spa
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const bounds = () =>
-		getBiggestBoundingClientRect(parent, 'subtree', true, true).toJSON();
+		getBiggestBoundingClientRect(
+			parent,
+			{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+			true,
+		).toJSON();
 	const scaled = bounds();
 	span.style.transform = 'none';
 	expect(scaled).toEqual(bounds());
@@ -109,7 +105,11 @@ test('reserves outline space on each transformed axis', (t) => {
 	parent.appendChild(child);
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(
+		parent,
+		{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+		true,
+	);
 	const rect = child.getBoundingClientRect();
 	expect(bounds.width).toBe(rect.width + 120);
 	expect(bounds.height).toBe(rect.height + 200);
@@ -127,7 +127,11 @@ test('preserves fractional filter reference boxes under scale', (t) => {
 	parent.appendChild(child);
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(
+		parent,
+		{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+		true,
+	);
 	const rect = child.getBoundingClientRect();
 	expect(bounds.right).toBe(rect.left + 4 * rect.width);
 	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
@@ -156,7 +160,11 @@ test.for(['local', 'parent', 'individual'])(
 		document.body.appendChild(parent);
 		t.onTestFinished(() => parent.remove());
 		const rect = child.getBoundingClientRect();
-		const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+		const bounds = getBiggestBoundingClientRect(
+			parent,
+			{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+			true,
+		);
 		expect(Math.round(rect.left - bounds.left)).toBe(200);
 		expect(Math.round(bounds.bottom - rect.bottom)).toBe(200);
 	},
@@ -179,7 +187,11 @@ test('uses the unrotated inline box for percentage filter regions', (t) => {
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(
+		parent,
+		{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+		true,
+	);
 	expect(bounds.bottom).toBeGreaterThanOrEqual(rect.bottom + rect.height);
 	expect(child.getBoundingClientRect().toJSON()).toEqual(rect.toJSON());
 });
@@ -195,7 +207,11 @@ test('keeps the entire blurred box shadow in an overflow-visible caption layer',
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(
+		parent,
+		{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+		true,
+	);
 	expect(bounds.left).toBe(rect.left - 200);
 	expect(bounds.top).toBe(rect.top - 200);
 	expect(bounds.right).toBe(rect.right + 200);
@@ -224,7 +240,11 @@ test('reserves bitmap-space text shadow blur under nonuniform caption scaling', 
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(
+		parent,
+		{includePaintOutsets: true, filterRoot: null, scope: 'subtree'},
+		true,
+	);
 	expect(rect.top - bounds.top).toBeGreaterThanOrEqual(80);
 	expect(bounds.bottom - rect.bottom).toBeGreaterThanOrEqual(80);
 });

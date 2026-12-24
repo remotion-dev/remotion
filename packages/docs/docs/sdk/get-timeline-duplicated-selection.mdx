@@ -1,0 +1,79 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-duplicated-selection.png
+title: getTimelineDuplicatedSelection()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineDuplicatedSelection()
+
+Returns the selection that selects the copies after [layers](/docs/sdk/layers) or [effects](/docs/sdk/effects) were duplicated. It returns `null` while one of the copies is not yet among the layers, for example before the preview has rendered the changed code.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="select-copies.ts"
+// @moduleResolution: bundler
+import type {DuplicateNodesResult} from '@remotion/codemods';
+import {getTimelineDuplicatedSelection, type EditorController, type EditorLayer} from '@remotion/sdk';
+
+// Call this whenever the layers change, until it returns `true`
+export const selectCopies = ({
+  controller,
+  layers,
+  result,
+}: {
+  controller: EditorController;
+  layers: readonly EditorLayer[];
+  result: DuplicateNodesResult;
+}) => {
+  const selectedItems = getTimelineDuplicatedSelection({
+    layers,
+    nodes: result.duplicatedNodes.map(({filePath, nodePath}) => ({absolutePath: filePath, nodePath})),
+    effectIndices: null,
+  });
+  if (selectedItems === null) {
+    return false;
+  }
+
+  controller.selection.setSelectedItems(selectedItems);
+  return true;
+};
+```
+
+The `duplicatedNodes` of [`duplicateNodes()`](/docs/codemods/duplicate-nodes) are the node paths of the copies in the changed code. Wait until the layers come from the changed code, then pass them.
+
+After [`duplicateEffects()`](/docs/codemods/duplicate-effects), pass the layer of each inserted effect as a node and its index in `effectIndices`.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers of the timeline, such as `controller.layers.getSnapshot()`.
+
+### nodes
+
+The copies, each an object with the `absolutePath` and `nodePath` of a JSX element.
+
+### effectIndices
+
+`null` to select the copied layers. To select copied effects, an array with the index of the effect for each entry of `nodes`.
+
+## Return value
+
+An array of [selectable items](/docs/sdk/selectable-items) to pass to `controller.selection.setSelectedItems()`, or `null` if a copy is not found among `layers`. A layer that the code renders more than once is selected once for each instance.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/timeline-layer-duplication.ts)
+- [`getTimelineLayerDuplication()`](/docs/sdk/get-timeline-layer-duplication)
+- [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication)
+- [`duplicateNodes()`](/docs/codemods/duplicate-nodes)

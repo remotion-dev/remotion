@@ -1,0 +1,112 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-reorder-target.png
+title: getTimelineLayerReorderTarget()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineLayerReorderTarget()
+
+Returns whether the dragged [layers](/docs/sdk/layers) can be dropped before or after a layer row, or why not.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="drop-indicator.ts"
+// @moduleResolution: bundler
+import {
+  getTimelineLayerReorderTarget,
+  type TimelineLayerReorderRow,
+  type TimelineLayerReorderSources,
+} from '@remotion/sdk';
+
+// Shows a line above or below the row under the pointer
+export const getDropIndicator = ({
+  sources,
+  row,
+  pointerInUpperHalf,
+}: {
+  sources: TimelineLayerReorderSources;
+  row: TimelineLayerReorderRow;
+  pointerInUpperHalf: boolean;
+}) => {
+  const drop = getTimelineLayerReorderTarget({
+    sources,
+    nodePathInfo: row.track.nodePathInfo,
+    parentId: row.track.sequence.parent,
+    fileName: row.track.nodePathInfo?.sequenceSubscriptionKey.absolutePath ?? null,
+    siblingIndex: row.siblingIndex,
+    position: pointerInUpperHalf ? 'before' : 'after',
+  });
+  return drop.canDrop ? drop.position : null;
+};
+```
+
+`sources` comes from [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources), which also shows how to move the layers with [`reorderNodes()`](/docs/codemods/reorder-nodes).
+
+`getTimelineLayerReorderTarget()` does not change the source code.
+
+## Parameters
+
+An object with the following properties:
+
+### sources
+
+The `sources` returned by [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources) when the drag started.
+
+### nodePathInfo
+
+The `SequenceNodePathInfo` of the layer under the pointer, or `null` if it is not linked to the source code.
+
+### parentId
+
+The `sequence.parent` of the layer under the pointer.
+
+### fileName
+
+The file of the layer under the pointer, of the same kind as the `fileName` passed to `getTimelineLayerReorderSources()`, or `null` if it is not known.
+
+### siblingIndex
+
+The index of the row under the pointer among the rows with the same parent, as [`getTimelineLayerSiblingIndexes()`](/docs/sdk/get-timeline-layer-sibling-indexes) returns it.
+
+### position
+
+`'before'` or `'after'` the layer under the pointer.
+
+## Return value
+
+A `TimelineLayerReorderTarget` object with the following properties:
+
+### canDrop
+
+Whether the layers can be dropped here.
+
+### position
+
+Only set if `canDrop` is `true`. The `position` that was passed, to pass to [`reorderNodes()`](/docs/codemods/reorder-nodes).
+
+### reason
+
+Only set if `canDrop` is `false`. A code that says why the layers cannot be dropped here. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerReorderReason`.
+
+| Code                   | The layers cannot be dropped because                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-linked-to-source` | `nodePathInfo` or `fileName` is `null`.                                                                                                           |
+| `is-source`            | The layer under the pointer is one of the dragged layers.                                                                                         |
+| `repeated`             | The layer under the pointer is rendered more than once by the code, for example inside a `.map()`.                                                |
+| `not-sibling`          | The layer under the pointer has another parent or file, or it is not a direct JSX sibling of every dragged layer.                                 |
+| `no-change`            | The layers are already in this position, see [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index). |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/timeline-layer-reorder.ts)
+- [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources)
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)

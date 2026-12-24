@@ -1,18 +1,22 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
+import '../symbol-dispose';
 import {
 	objectPositionMath,
+	objectOverflow,
+	objectPositionPng,
+	objectPositionPadded,
 	portraitCanvasFit,
 	layeredCanvasFit,
 	halfPixelCanvasFit,
 } from './fixtures/object-position';
-import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels, captureNativeReference} from './native-reference';
+import {compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -64,33 +68,39 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 	expect(result.mismatchedPixels).toBe(0);
 });
 
-test('matches fitted portrait canvas edges before cropping', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
-
-	for (let frame = 0; frame < portraitCanvasFit.durationInFrames; frame++) {
-		const reference = await captureNativeReference(portraitCanvasFit, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: portraitCanvasFit,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	}
+test('respects visible overflow per axis on fitted images and canvases', async () => {
+	// Firefox can retain the placeholder clip if the image loads after layout.
+	const img = new Image();
+	img.src = objectPositionPng;
+	await img.decode();
+	await expectNativePixels({composition: objectOverflow, frame: 0, scale: 1});
 });
 
+for (const composition of [objectPositionPadded, portraitCanvasFit]) {
+	test(`fits replaced elements into the content box (${composition.id})`, async (t) => {
+		if (
+			t.task.file.projectName !== 'chromium' &&
+			!(
+				composition === portraitCanvasFit &&
+				t.task.file.projectName === 'firefox'
+			)
+		) {
+			t.skip();
+			return;
+		}
+
+		await expectNativePixels({
+			columns: composition === portraitCanvasFit ? 1 : 3,
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
+		});
+	});
+}
+
 test('keeps the canvas crop unchanged when a translucent layer starts between output pixels', async (t) => {
-	// Only Chromium snaps fitted canvases in layout space.
+	// Chromium snaps fitted canvases even at fractional export scales.
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
@@ -156,3 +166,34 @@ for (const [scale, url, frame = 0] of [
 		).toBe(0);
 	});
 }
+
+test.for([1.5, 2])(
+	'aligns fractional padding before scaling the export by %ix',
+	async (scale, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		// At 0.5 CSS zoom the first two columns move by a quarter CSS pixel
+		// either way. Both content edges still snap to the same pixels as frame 5.
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: objectPositionPadded,
+					frame,
+					scale,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render(5);
+		for (const frame of [7, 8]) {
+			expect(
+				(await compareNativePixels(reference, await render(frame)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);

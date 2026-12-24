@@ -230,7 +230,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
+			],
+			[
 				'/docs/sdk/get-editor-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-easing-change',
@@ -279,7 +283,15 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/get-canvas-sequence-reorder-selection',
+				'/docs/sdk/get-timeline-layer-reorder-sources',
+			],
+			[
 				'/docs/sdk/get-editor-sequence-reorder-selection',
+				'/docs/sdk/get-timeline-layer-reorder-sources',
+			],
+			[
+				'/docs/sdk/are-editor-sequence-nodes-jsx-siblings',
+				'/docs/sdk/get-timeline-layer-reorder-target',
 			],
 			[
 				'/docs/sdk/get-canvas-sequence-source-location',
@@ -287,7 +299,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
+			],
+			[
 				'/docs/sdk/start-editor-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
 			],
 			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
 			[
@@ -465,7 +481,7 @@ const siteConfig: VercelConfig = {
 			{permanent: false},
 		),
 		...['/license', '/license/'].map((source) =>
-			routes.redirect(source, '/pricing', {permanent: false}),
+			routes.redirect(source, '/docs/license', {permanent: false}),
 		),
 		routes.redirect('/pricing/', '/pricing', {permanent: true}),
 		routes.redirect('/timeout', '/docs/timeout', {permanent: false}),

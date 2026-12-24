@@ -14,6 +14,7 @@ export const disableSequenceInteractivity = ({
 	readonly setPropStatuses: SetPropStatuses;
 }): Promise<void> => {
 	return saveSequenceProps({
+		effectChanges: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		changes: [
@@ -28,7 +29,6 @@ export const disableSequenceInteractivity = ({
 		],
 		setPropStatuses,
 		clientId,
-		undoLabel: 'Disable interactivity',
-		redoLabel: 'Disable interactivity again',
+		actionLabel: 'Disable interactivity',
 	});
 };

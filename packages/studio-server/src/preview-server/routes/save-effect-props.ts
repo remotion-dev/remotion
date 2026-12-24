@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	SaveEffectPropsRequest,
@@ -11,6 +12,7 @@ import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import {getVideoConfigIdentifierValues} from '../../helpers/video-config-values';
 import type {ApiHandler} from '../api-types';
+import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
 	pushToUndoStack,
@@ -19,9 +21,7 @@ import {
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
 import {computeEffectPropStatus} from './can-update-effect-props';
 import {findJsxElementAtNodePath} from './can-update-sequence-props';
-import {formatEffectPropChange} from './log-updates/format-effect-prop-change';
 import {logEffectUpdate} from './log-updates/log-effect-update';
-import {normalizeQuotes} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
 export const saveEffectPropsHandler: ApiHandler<
@@ -58,7 +58,7 @@ export const saveEffectPropsHandler: ApiHandler<
 				case 'value':
 					return {
 						key,
-						value: JSON.parse(input.value),
+						value: input.value === null ? undefined : JSON.parse(input.value),
 						defaultValue: parsedDefault,
 					};
 				case 'effect-param':
@@ -78,6 +78,8 @@ export const saveEffectPropsHandler: ApiHandler<
 
 		const {
 			output,
+			nodePathRemappings: remappings,
+			updatedNodePath,
 			oldValueString,
 			newValueString,
 			formatted,
@@ -95,34 +97,12 @@ export const saveEffectPropsHandler: ApiHandler<
 		const defaultValueString =
 			parsedDefault !== null ? JSON.stringify(parsedDefault) : null;
 
-		const normalizedOld = normalizeQuotes(oldValueString);
-		const normalizedNew = normalizeQuotes(newValueString);
-		const normalizedDefault =
-			defaultValueString !== null ? normalizeQuotes(defaultValueString) : null;
-		const normalizedRemovedProps = removedProps.map((prop) => ({
-			...prop,
-			valueString: normalizeQuotes(prop.valueString),
-		}));
-
-		const undoPropChange = formatEffectPropChange({
-			effectName: effectCallee,
-			key,
-			oldValueString: normalizedNew,
-			newValueString: normalizedOld,
-			defaultValueString: normalizedDefault,
-			removedProps: [],
-			addedProps: normalizedRemovedProps,
-		});
-		const redoPropChange = formatEffectPropChange({
-			effectName: effectCallee,
-			key,
-			oldValueString: normalizedOld,
-			newValueString: normalizedNew,
-			defaultValueString: normalizedDefault,
-			removedProps: normalizedRemovedProps,
-			addedProps: [],
-		});
-
+		const nodePathRemappings =
+			CodemodsInternals.getStructuralSourceLocationRemappings({
+				input: fileContents,
+				output,
+				remappings,
+			});
 		pushToUndoStack({
 			filePath: absolutePath,
 			oldContents: fileContents,
@@ -130,13 +110,13 @@ export const saveEffectPropsHandler: ApiHandler<
 			logLevel,
 			remotionRoot,
 			logLine,
-			description: {
-				undoMessage: `↩️  ${undoPropChange}`,
-				redoMessage: `↪️  ${redoPropChange}`,
-			},
+			actionLabel:
+				input.type === 'value' && newValueString === defaultValueString
+					? `Reset ${effectCallee}.${key}`
+					: `Update ${effectCallee}.${key}`,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
-			nodePathRemappings: null,
+			nodePathRemappings,
 		});
 		suppressUndoStackInvalidation(absolutePath);
 		suppressBundlerUpdateForFile(absolutePath);
@@ -144,9 +124,16 @@ export const saveEffectPropsHandler: ApiHandler<
 			file: absolutePath,
 			content: output,
 			originatorClientId: clientId,
-			metadata: null,
+			metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
 		});
 
+		const nodePathMutation = nodePathRemappings
+			? broadcastSequenceNodePathMutation(
+					[{absolutePath, remappings: nodePathRemappings}],
+					null,
+					true,
+				)
+			: null;
 		logEffectUpdate({
 			fileRelativeToRoot,
 			line: logLine,
@@ -163,17 +150,22 @@ export const saveEffectPropsHandler: ApiHandler<
 
 		printUndoHint(logLevel);
 
-		const ast = parseAst(readFileSync(absolutePath, 'utf-8'));
-		const jsx = findJsxElementAtNodePath(ast, sequenceNodePath.nodePath);
+		const ast = parseAst(output);
+		const jsx = findJsxElementAtNodePath(ast, updatedNodePath);
+		const target = {
+			sequenceNodePath: {...sequenceNodePath, nodePath: updatedNodePath},
+			nodePathMutation,
+		};
 		if (!jsx) {
 			return {
 				canUpdate: false,
 				effectIndex,
 				reason: 'not-found',
+				...target,
 			};
 		}
 
-		return computeEffectPropStatus({
+		const status = computeEffectPropStatus({
 			ast,
 			jsx,
 			effectIndex,
@@ -183,4 +175,5 @@ export const saveEffectPropsHandler: ApiHandler<
 				videoConfigValues: sequenceNodePath.videoConfigValues,
 			}),
 		});
+		return {...status, ...target};
 	});

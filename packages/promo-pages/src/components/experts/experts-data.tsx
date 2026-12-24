@@ -927,4 +927,66 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'shuvo-anirban-roy',
+		name: 'Shuvo Anirban Roy',
+		image: '/img/freelancers/shuvo.png',
+		website: 'https://www.shuvoanirbanroy.com',
+		x: 'anirban_shuvo',
+		github: 'neutral-Stage',
+		linkedin: 'in/shuvo-anirban-roy/',
+		email: 'anirbanroy691@gmail.com',
+		videocall: 'https://calendly.com/anirbanroy691/30min',
+		discord: null,
+		since: new Date('2026-12-22').getTime(),
+		description: (
+			<div>
+				Senior full-stack developer (10+ years in React, Next.js, TypeScript,
+				and Node.js) building programmatic video systems, AI workflows, and
+				CMS-backed web apps for founders and agencies. Creator of{' '}
+				<a
+					target={'_blank'}
+					href="https://github.com/neutral-Stage/remotion-captioneer"
+				>
+					remotion-captioneer
+				</a>
+				, an open-source drop-in animated captions library for Remotion with
+				word-level audio sync. Check out my{' '}
+				<a target={'_blank'} href="https://www.shuvoanirbanroy.com/">
+					2026 showreel (built in Remotion) and portfolio
+				</a>
+				. Available for freelance and contract work.
+			</div>
+		),
+	},
+	{
+		slug: 'david-adeyemi',
+		name: 'David Adeyemi',
+		image: '/img/freelancers/david.png',
+		website: 'https://www.davidade.xyz/',
+		x: '0xsaint_',
+		github: 'holy-cursor',
+		linkedin: null,
+		email: 'adeyemidavid1507@gmail.com',
+		videocall: null,
+		discord: null,
+		since: new Date('2026-12-22').getTime(),
+		description: (
+			<div>
+				I&apos;m David Adeyemi, a video editor and motion designer building with
+				Remotion and Claude Code. I turn creative briefs into launch videos, ads
+				and reusable motion systems, combining editorial judgment with code to
+				control pacing, captions and visual quality. I also build reusable video
+				workflows that teams can run and adapt. See my{' '}
+				<a target={'_blank'} href="https://www.davidade.xyz/">
+					portfolio
+				</a>{' '}
+				and open-source{' '}
+				<a target={'_blank'} href="https://effects.davidade.xyz">
+					Remotion Effects Library
+				</a>{' '}
+				for examples of my work.
+			</div>
+		),
+	},
 ];

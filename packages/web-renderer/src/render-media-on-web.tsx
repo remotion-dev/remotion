@@ -39,6 +39,7 @@ import {
 	isAudioOnlyContainer,
 	type WebRendererVideoCodec,
 } from './mediabunny-mappings';
+import {createMp4AacTrack} from './mp4-aac-track';
 import type {WebRendererOutputTarget} from './output-target';
 import {
 	createPageResponsivenessController,
@@ -59,6 +60,11 @@ import {validateScale} from './validate-scale';
 import {validateVideoFrame, type OnFrameCallback} from './validate-video-frame';
 import {waitForReady} from './wait-for-ready';
 import {cleanupStaleOpfsFiles, createWebFsTarget} from './web-fs-target';
+import {
+	attachWebRendererController,
+	type RenderControls,
+	type WebRendererController,
+} from './web-renderer-controller';
 
 export type InputPropsIfHasProps<
 	Schema extends $ZodObject,
@@ -122,7 +128,7 @@ export type WebRendererHardwareAcceleration =
 	| 'prefer-hardware'
 	| 'prefer-software';
 
-type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
+type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject, Controller> = {
 	delayRenderTimeoutInMilliseconds: number;
 	logLevel: LogLevel;
 	schema: Schema | undefined;
@@ -133,6 +139,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
+	controller: Controller | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
 	hardwareAcceleration: WebRendererHardwareAcceleration;
 	keyframeIntervalInSeconds: number;
@@ -157,14 +164,14 @@ export type RenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	Partial<OptionalRenderMediaOnWebOptions<Schema>> &
+	Partial<OptionalRenderMediaOnWebOptions<Schema, WebRendererController>> &
 	InputPropsIfHasProps<Schema, Props>;
 
 type InternalRenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	OptionalRenderMediaOnWebOptions<Schema> &
+	OptionalRenderMediaOnWebOptions<Schema, RenderControls> &
 	InputPropsIfHasProps<Schema, Props>;
 
 // TODO: Validating inputs
@@ -186,6 +193,7 @@ const internalRenderMediaOnWeb = async <
 	audioBitrate,
 	container,
 	signal,
+	controller,
 	onProgress,
 	hardwareAcceleration,
 	keyframeIntervalInSeconds,
@@ -470,7 +478,7 @@ const internalRenderMediaOnWeb = async <
 
 	const artifactsHandler = handleArtifacts();
 
-	const webFsTarget =
+	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
 
 	const target = outputWritable
@@ -561,24 +569,42 @@ const internalRenderMediaOnWeb = async <
 			});
 		}
 
-		const audioSampleSource = createAudioSampleSource({
-			muted,
-			codec: finalAudioCodec
-				? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
-				: null,
-			bitrate: resolvedAudioBitrate,
-		});
+		await using mp4Aac =
+			container === 'mp4' && finalAudioCodec === 'aac'
+				? createMp4AacTrack({
+						bitrate: resolvedAudioBitrate,
+						sampleRate,
+						// Match the mixer's absolute sample boundaries for partial ranges.
+						sampleCount:
+							Math.round(
+								((realFrameRange[1] + 1) * sampleRate) / resolved.fps,
+							) - Math.round((realFrameRange[0] * sampleRate) / resolved.fps),
+					})
+				: null;
+		if (mp4Aac) await mp4Aac.start();
+		const audioSampleSource =
+			mp4Aac?.source ??
+			createAudioSampleSource({
+				muted,
+				codec: finalAudioCodec
+					? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
+					: null,
+				bitrate: resolvedAudioBitrate,
+			});
 
 		if (audioSampleSource) {
-			outputWithCleanup.output.addAudioTrack(audioSampleSource, {
-				// ~1 packet per 10ms, + 33% buffer; short AAC renders
-				// need room for encoder flush packets beyond their duration.
-				// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
-				maximumPacketCount: Math.max(
-					8,
-					Math.ceil(durationInSeconds * 100 * 1.33),
-				),
-			});
+			outputWithCleanup.output.addAudioTrack(
+				mp4Aac?.packets ?? audioSampleSource,
+				{
+					// ~1 packet per 10ms, + 33% buffer; short AAC renders
+					// need room for encoder flush packets beyond their duration.
+					// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
+					maximumPacketCount: Math.max(
+						8,
+						Math.ceil(durationInSeconds * 100 * 1.33),
+					),
+				},
+			);
 		}
 
 		await outputWithCleanup.output.start();
@@ -601,6 +627,7 @@ const internalRenderMediaOnWeb = async <
 			while ((audio = audioMixer.getReadyAudio())) {
 				try {
 					await addAudioSample(audio, audioSampleSource);
+					if (mp4Aac) await mp4Aac.drain();
 				} finally {
 					audio.close();
 				}
@@ -631,6 +658,16 @@ const internalRenderMediaOnWeb = async <
 		};
 
 		for (let frame = realFrameRange[0]; frame <= realFrameRange[1]; frame++) {
+			if (controller?.isPauseRequested()) {
+				throttledProgress?.flush();
+				const pauseStart = Date.now();
+				while (controller.isPauseRequested()) {
+					await controller.waitForResume();
+				}
+
+				timeOfLastFrame += Date.now() - pauseStart;
+			}
+
 			if (signal?.aborted) {
 				throw new Error('renderMediaOnWeb() was cancelled');
 			}
@@ -654,6 +691,7 @@ const internalRenderMediaOnWeb = async <
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
 					const layer = await createLayer({
+						cssFilterSurface: false,
 						element: div,
 						transparent,
 						scale,
@@ -802,7 +840,12 @@ const internalRenderMediaOnWeb = async <
 
 		videoSampleSource?.close();
 		audioSampleSource?.close();
+		if (mp4Aac) await mp4Aac.finish();
 		await outputWithCleanup.output.finalize();
+
+		if (signal?.aborted) {
+			throw new Error('renderMediaOnWeb() was cancelled');
+		}
 
 		Internals.Log.verbose(
 			{logLevel, tag: 'web-renderer'},
@@ -827,6 +870,7 @@ const internalRenderMediaOnWeb = async <
 		}
 
 		if (webFsTarget) {
+			await webFsTarget.close();
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
@@ -834,7 +878,6 @@ const internalRenderMediaOnWeb = async <
 				isProduction: isProduction ?? true,
 			});
 
-			await webFsTarget.close();
 			return {
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();
@@ -881,7 +924,7 @@ const internalRenderMediaOnWeb = async <
 	}
 };
 
-export const renderMediaOnWeb = <
+export const renderMediaOnWeb = async <
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 >(
@@ -891,9 +934,14 @@ export const renderMediaOnWeb = <
 	const codec =
 		options.videoCodec ?? getDefaultVideoCodecForContainer(container) ?? null;
 
-	return runWithRenderQueue({
+	using controller = options.controller
+		? attachWebRendererController(options.controller, options.signal ?? null)
+		: null;
+	const signal = controller?.signal ?? options.signal ?? null;
+
+	const result = await runWithRenderQueue({
 		queue: onlyOneMediaRenderAtATimeQueue,
-		signal: options.signal ?? null,
+		signal,
 		createCancellationError: () =>
 			new Error('renderMediaOnWeb() was cancelled'),
 		render: () =>
@@ -909,7 +957,8 @@ export const renderMediaOnWeb = <
 				audioCodec: options.audioCodec ?? null,
 				audioBitrate: options.audioBitrate ?? 'medium',
 				container,
-				signal: options.signal ?? null,
+				signal,
+				controller,
 				onProgress: options.onProgress ?? null,
 				hardwareAcceleration: options.hardwareAcceleration ?? 'no-preference',
 				keyframeIntervalInSeconds: options.keyframeIntervalInSeconds ?? 5,
@@ -930,4 +979,6 @@ export const renderMediaOnWeb = <
 				metadata: options.metadata ?? null,
 			}),
 	});
+
+	return result;
 };

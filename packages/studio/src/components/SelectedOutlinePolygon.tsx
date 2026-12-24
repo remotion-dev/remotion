@@ -1,4 +1,8 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEffectAddition,
+	startCanvasLayerDrag,
+} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -9,6 +13,7 @@ import {
 } from '../helpers/colors';
 import {createDragAwareDoubleClickTracker} from '../helpers/drag-aware-double-click';
 import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {isMac} from '../helpers/is-mac';
 import {EditorShowGuidesContext} from '../state/editor-guides';
@@ -24,24 +29,18 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
-import {showNotification} from './Notifications/NotificationCenter';
-import {
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
-} from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
-	getSelectedOutlineSnapTargets,
-	type SelectedOutlineSnapPoint,
-} from './selected-outline-snap';
+	canStartSelectedOutlineMove,
+	saveSelectedOutlineMove,
+	type GetSelectedOutlineMove,
+} from './selected-outline-move';
+import type {SelectedOutlineSnapPoint} from './selected-outline-snap';
 import type {
-	SelectedOutlineDragTarget,
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
-import {getCurrentFrame} from './Timeline/imperative-state';
-import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from './Timeline/should-clear-selection-on-pointer-down';
 import type {
 	TimelineSelection,
@@ -49,14 +48,8 @@ import type {
 } from './Timeline/TimelineSelection';
 import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
-const {
-	CanvasOutlinePolygon,
-	getCanvasOutlineTranslateDragStates,
-	handleCanvasOutlinePointerDown,
-	startCanvasOutlineTranslateDrag,
-} = EditorInternals;
+const {isPointerInsideSelectedCanvasOutline} = EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';
@@ -68,8 +61,8 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	readonly directlySelected: boolean;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLayoutTarget: () => SelectedOutlineLayoutTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly getTarget: () => SelectedOutlineTarget | undefined;
 	readonly hasTarget: boolean;
 	readonly hovered: boolean;
@@ -98,8 +91,8 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	directlySelected,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLayoutTarget,
+	getOutlineMove,
 	getTarget,
 	hasTarget,
 	hovered,
@@ -119,9 +112,6 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		[],
 	);
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	const dragOverridesRef = useContext(
-		Internals.VisualModeDragOverridesRefContext,
-	);
 	const {setPropStatuses, updateDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
@@ -130,7 +120,6 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 	);
 	const {editorSnapping} = useContext(EditorSnappingContext);
 	const {editorShowGuides, guidesList} = useContext(EditorShowGuidesContext);
-	const polygonRef = useRef<SVGPolygonElement>(null);
 	const stopPointerSessionRef = useRef<(() => void) | null>(null);
 	useEffect(() => {
 		return () => {
@@ -167,7 +156,16 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		}
 
 		const target = getLayoutTarget();
-		if (!target || !canApplyEffects(target.sequence, target.nodePathInfo)) {
+		if (
+			!target ||
+			!getEffectAddition({
+				...target,
+				effectsSource: getEffectsSource(
+					propStatusesRef.current,
+					target.nodePathInfo.sequenceSubscriptionKey,
+				),
+			}).canAdd
+		) {
 			return null;
 		}
 
@@ -177,69 +175,16 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			fileName: nodePath.absolutePath,
 			nodePathInfo: target.nodePathInfo,
 		};
-	}, [getLayoutTarget, previewServerState]);
+	}, [getLayoutTarget, previewServerState, propStatusesRef]);
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGPolygonElement>) => {
 			const target = getTarget();
-			const decision = handleCanvasOutlinePointerDown({
-				event,
-				polygon: polygonRef.current,
-				hasTarget: target !== undefined,
-				selected: target?.selected ?? false,
-				containsSelection,
-				translateWithCommandKey,
-				isMac,
-			});
-			if (decision === null || target === undefined) {
+			if (target === undefined) {
 				return;
 			}
 
-			const drag =
-				target.translation.type === 'editable'
-					? target.translation.target
-					: null;
-			const {
-				interaction,
-				temporaryTranslate,
-				shouldUpdateSelection,
-				deferSelection,
-				dragExistingSelection,
-			} = decision;
-			if (!deferSelection && shouldUpdateSelection) {
-				onSelect(target.selection, interaction);
-			}
-
-			if (
-				interaction.mode !== 'replace' ||
-				(drag === null && !deferSelection)
-			) {
-				return;
-			}
-
-			if (commitPendingInspectorFields()) {
-				if (deferSelection) {
-					onSelect(target.selection, interaction);
-				}
-
-				return;
-			}
-
-			const dragTargets = dragExistingSelection
-				? getAllDragTargets()
-				: drag === null
-					? []
-					: [drag];
-			if (dragTargets.length === 0) {
-				if (deferSelection) {
-					onSelect(target.selection, interaction);
-				}
-
-				return;
-			}
-
-			const [{clientId}] = dragTargets;
-			stopPointerSessionRef.current?.();
+			const pressedMove = getOutlineMove(target.key);
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -249,120 +194,103 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			stopPointerSessionRef.current = startEscapeCancelableSession((onEnd) =>
-				startCanvasOutlineTranslateDrag({
-					event,
-					captureTarget: event.currentTarget,
-					dragStates: getCanvasOutlineTranslateDragStates({
-						dragTargets,
-						getDragOverrides: dragOverridesRef.current.getDragOverrides,
-						timelinePosition: getCurrentFrame(),
+			let clientId: string | null = null;
+			let onSessionEnd: (() => void) | null = null;
+			const cancelDrag = startCanvasLayerDrag({
+				event,
+				captureTarget: event.currentTarget,
+				scale,
+				selected: target.selected,
+				insideSelection:
+					containsSelection ||
+					isPointerInsideSelectedCanvasOutline({
+						event,
+						polygon: event.currentTarget,
 					}),
-					scale,
-					snapping: editorSnapping
-						? {
-								outlines: dragExistingSelection
-									? getAllDragOutlines()
-									: [outline],
-								getTargets: () =>
-									getSelectedOutlineSnapTargets({
-										compositionHeight,
-										compositionWidth,
-										guides:
-											editorShowGuides && canvasContent?.type === 'composition'
-												? guidesList.filter(
-														(guide) =>
-															guide.compositionId ===
-															canvasContent.compositionId,
-													)
-												: [],
-									}),
-								onSnapPointsChange,
-								// Command already means "translate" in rotation mode.
-								modifierDisablesSnapping: !temporaryTranslate,
-							}
-						: null,
-					setDragOverrides: preview.setDragOverrides,
-					clearDragOverrides: preview.cancel,
-					onDragStart: () => {
-						onDraggingChange(true);
-						forceSpecificCursor('default');
-					},
-					onDragEnd: ({changes, dragged, released}) => {
-						onEnd();
-						stopPointerSessionRef.current = null;
-						dragAwareDoubleClick.endPointerGesture(dragged);
-						if (dragged) {
-							stopForcingSpecificCursor();
-							onDraggingChange(false);
+				canMove:
+					pressedMove !== null && canStartSelectedOutlineMove(pressedMove.move),
+				modifierMoves:
+					translateWithCommandKey &&
+					(target.selected || containsSelection) &&
+					(isMac ? event.metaKey : event.ctrlKey),
+				onSelect: (interaction) => onSelect(target.selection, interaction),
+				getMove: (layers) => {
+					if (commitPendingInspectorFields()) {
+						return null;
+					}
+
+					// The start positions must not contain a movement that is still running.
+					stopPointerSessionRef.current?.();
+					const outlineMove = getOutlineMove(
+						layers === 'selected' ? null : target.key,
+					);
+					if (
+						outlineMove === null ||
+						!canStartSelectedOutlineMove(outlineMove.move)
+					) {
+						return null;
+					}
+
+					clientId = outlineMove.clientId;
+					return outlineMove.move;
+				},
+				snapping: editorSnapping
+					? {
+							compositionHeight,
+							compositionWidth,
+							guides:
+								editorShowGuides && canvasContent?.type === 'composition'
+									? guidesList.filter(
+											(guide) =>
+												guide.compositionId === canvasContent.compositionId,
+										)
+									: [],
+							getOutlines: (layers) =>
+								layers === 'selected' ? getAllDragOutlines() : [outline],
+							onSnapPointsChange,
 						}
+					: null,
+				optimisticValues: {
+					set: ({nodePathInfo, key, value}) =>
+						preview.setDragOverrides(
+							nodePathInfo.sequenceSubscriptionKey,
+							key,
+							value,
+						),
+					clear: preview.cancel,
+				},
+				onDragStart: () => {
+					onDraggingChange(true);
+					forceSpecificCursor('default');
+				},
+				onDragEnd: ({changes, dragged}) => {
+					onSessionEnd?.();
+					stopPointerSessionRef.current = null;
+					dragAwareDoubleClick.endPointerGesture(dragged);
+					if (dragged) {
+						stopForcingSpecificCursor();
+						onDraggingChange(false);
+					}
 
-						if (!released) {
-							preview.cancel();
-							return;
-						}
-
-						if (changes.length === 0) {
-							preview.cancel();
-							if (deferSelection && !dragged && released) {
-								onSelect(target.selection, interaction);
-							}
-
-							return;
-						}
-
-						const currentChanges = changes.flatMap((change) => {
-							const nodePath = preview.getNodePath(change.nodePath);
-							return nodePath === null ? [] : [{...change, nodePath}];
-						});
-						if (currentChanges.length !== changes.length) {
-							preview.cancel();
-							return;
-						}
-
-						const staticChanges = currentChanges.filter(
-							(change): change is SelectedOutlineStaticDragChange =>
-								change.type === 'static',
-						);
-						const keyframedChanges = currentChanges.filter(
-							(change): change is SelectedOutlineKeyframedDragChange =>
-								change.type === 'keyframed',
-						);
-
-						saveSequencePropsWithResult({
-							changes: staticChanges,
-							addedKeyframes: keyframedChanges,
-							movedKeyframes: null,
-							setPropStatuses: preview.setPropStatuses,
+					if (clientId !== null) {
+						saveSelectedOutlineMove({
+							changes,
 							clientId,
-							undoLabel:
-								changes.length > 1
-									? 'Move selected sequences'
-									: 'Move sequence',
-							redoLabel:
-								changes.length > 1
-									? 'Move selected sequences back'
-									: 'Move sequence back',
-						})
-							.then((response) => {
-								if (response && !response.canUpdate)
-									throw new Error(
-										'The layer could not be updated. Try the edit again.',
-									);
-								preview.acknowledge(response);
-							})
-							.catch((err) => {
-								preview.fail();
-								showNotification(
-									`Could not save sequence props: ${
-										err instanceof Error ? err.message : String(err)
-									}`,
-									4000,
-								);
-							});
+							preview,
+							actionLabel: null,
+						});
+					}
+				},
+			});
+			if (cancelDrag !== null) {
+				// An undo cancels the drag as well.
+				stopPointerSessionRef.current = startEscapeCancelableSession(
+					(onEnd) => {
+						onSessionEnd = onEnd;
+						return cancelDrag;
 					},
-				}),
-			);
+				);
+			}
 		},
 		[
 			canvasContent,
@@ -373,8 +301,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			editorShowGuides,
 			editorSnapping,
 			getAllDragOutlines,
-			getAllDragTargets,
-			dragOverridesRef,
+			getOutlineMove,
 			getTarget,
 			guidesList,
 			onDraggingChange,
@@ -483,30 +410,71 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		[addEffect, getEffectDropTarget],
 	);
 
+	const points = useMemo(
+		() => outline.points.map((point) => `${point.x},${point.y}`).join(' '),
+		[outline.points],
+	);
+	const matrixTransform = useMemo(
+		() =>
+			outline.path === null
+				? null
+				: `matrix(${outline.path.matrix.a} ${outline.path.matrix.b} ${outline.path.matrix.c} ${outline.path.matrix.d} ${outline.path.matrix.e} ${outline.path.matrix.f})`,
+		[outline.path],
+	);
+	const onPointerEnter = React.useCallback(() => {
+		if (!dragging) {
+			onHoverChange(outline.key);
+		}
+	}, [dragging, onHoverChange, outline.key]);
+	const onPointerLeave = React.useCallback(() => {
+		if (!dragging) {
+			onHoverChange(null);
+		}
+	}, [dragging, onHoverChange]);
+	const strokeOpacity = visible || effectDropHovered ? 1 : 0;
+
 	return (
-		<CanvasOutlinePolygon
-			ref={polygonRef}
-			{...{
-				[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',
-				[SELECTED_OUTLINE_KEY_ATTR]: outline.key,
-				[LUT_EFFECT_DROP_TARGET_ATTR]:
-					getEffectDropTarget() !== null ? 'true' : undefined,
-			}}
-			outline={outline}
-			directlySelected={directlySelected}
-			dragging={dragging}
-			fill={effectDropHovered ? TIMELINE_DROP_BLUE_ALPHA_12 : TRANSPARENT}
-			stroke={BLUE}
-			visible={visible || effectDropHovered}
-			interactive={hasTarget}
-			onHoverChange={onHoverChange}
-			onPointerDown={onPointerDown}
-			onPointerDownCapture={dragAwareDoubleClick.beginPointerGesture}
-			onClick={onClick}
-			onDragOver={onEffectDragOver}
-			onDragLeave={onEffectDragLeave}
-			onDrop={onEffectDrop}
-		/>
+		<g>
+			<polygon
+				{...{
+					[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',
+					[SELECTED_OUTLINE_KEY_ATTR]: outline.key,
+					[LUT_EFFECT_DROP_TARGET_ATTR]:
+						getEffectDropTarget() !== null ? 'true' : undefined,
+				}}
+				onPointerDown={onPointerDown}
+				onPointerDownCapture={dragAwareDoubleClick.beginPointerGesture}
+				onClick={onClick}
+				onDragOver={onEffectDragOver}
+				onDragLeave={onEffectDragLeave}
+				onDrop={onEffectDrop}
+				data-remotion-canvas-outline-key={outline.key}
+				data-remotion-directly-selected-outline={
+					directlySelected ? 'true' : undefined
+				}
+				points={points}
+				fill={effectDropHovered ? TIMELINE_DROP_BLUE_ALPHA_12 : TRANSPARENT}
+				stroke={matrixTransform === null ? BLUE : 'transparent'}
+				strokeOpacity={strokeOpacity}
+				strokeWidth={2}
+				vectorEffect="non-scaling-stroke"
+				pointerEvents={hasTarget ? 'all' : 'none'}
+				onPointerEnter={onPointerEnter}
+				onPointerLeave={onPointerLeave}
+			/>
+			{matrixTransform === null ? null : (
+				<path
+					d={outline.path?.d ?? ''}
+					transform={matrixTransform}
+					fill="none"
+					stroke={BLUE}
+					strokeOpacity={strokeOpacity}
+					strokeWidth={2}
+					vectorEffect="non-scaling-stroke"
+					pointerEvents="none"
+				/>
+			)}
+		</g>
 	);
 };
 

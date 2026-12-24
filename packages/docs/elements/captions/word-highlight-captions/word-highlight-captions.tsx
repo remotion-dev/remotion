@@ -127,6 +127,7 @@ const CaptionPage: React.FC<{
 			}}
 		>
 			<div
+				dir="auto"
 				style={{
 					color: textColor,
 					fontFamily,

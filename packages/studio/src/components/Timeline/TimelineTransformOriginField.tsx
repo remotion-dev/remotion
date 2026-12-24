@@ -7,6 +7,12 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstAxisStyle,
+	nextAxisStyle,
+} from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
 import {
 	getTimelineDisplayDecimalPlaces,
@@ -22,19 +28,6 @@ import {
 } from './transform-origin-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-};
-
-const containerStyle: React.CSSProperties = {
-	display: 'flex',
-	gap: 4,
-};
 
 export const TimelineTransformOriginField: React.FC<{
 	readonly field: SchemaFieldInfo;
@@ -73,6 +66,18 @@ export const TimelineTransformOriginField: React.FC<{
 		[parsed?.z],
 	);
 	const show3D = transform3DMode || (parsedZ !== null && parsedZ.value !== 0);
+
+	const saved = useMemo(
+		() => parseTransformOrigin(propStatus.codeValue ?? '50% 50%'),
+		[propStatus.codeValue],
+	);
+	const savedPercent = useMemo(
+		() => (saved === null ? null : parsedTransformOriginToPercent(saved)),
+		[saved],
+	);
+	const savedZ = saved?.z ?? null;
+	const savedZValue =
+		savedZ === null ? 0 : (parseTransformOriginZ(savedZ)?.value ?? 0);
 
 	const configuredStep =
 		field.fieldSchema.type === 'transform-origin'
@@ -146,9 +151,13 @@ export const TimelineTransformOriginField: React.FC<{
 			}
 
 			const currentY = dragY ?? percent[1];
-			const value = serialize(newVal, currentY);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
+			if (
+				savedPercent === null ||
+				newVal !== savedPercent[0] ||
+				currentY !== savedPercent[1] ||
+				(parsed?.z ?? null) !== savedZ
+			) {
+				finishEdit(onSave(serialize(newVal, currentY)), () => {
 					setDragX(null);
 					onDragEnd('commit');
 				});
@@ -161,8 +170,10 @@ export const TimelineTransformOriginField: React.FC<{
 			dragY,
 			onDragEnd,
 			onSave,
+			parsed?.z,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZ,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -221,9 +232,13 @@ export const TimelineTransformOriginField: React.FC<{
 			}
 
 			const currentX = dragX ?? percent[0];
-			const value = serialize(currentX, newVal);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
+			if (
+				savedPercent === null ||
+				currentX !== savedPercent[0] ||
+				newVal !== savedPercent[1] ||
+				(parsed?.z ?? null) !== savedZ
+			) {
+				finishEdit(onSave(serialize(currentX, newVal)), () => {
 					setDragY(null);
 					onDragEnd('commit');
 				});
@@ -236,8 +251,10 @@ export const TimelineTransformOriginField: React.FC<{
 			dragX,
 			onDragEnd,
 			onSave,
+			parsed?.z,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZ,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -296,16 +313,21 @@ export const TimelineTransformOriginField: React.FC<{
 				return;
 			}
 
-			const value = serialize(
-				dragX ?? percent[0],
-				dragY ?? percent[1],
-				serializeZ(newVal),
-			);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
-					setDragZ(null);
-					onDragEnd('commit');
-				});
+			const currentX = dragX ?? percent[0];
+			const currentY = dragY ?? percent[1];
+			if (
+				savedPercent === null ||
+				currentX !== savedPercent[0] ||
+				currentY !== savedPercent[1] ||
+				newVal !== savedZValue
+			) {
+				finishEdit(
+					onSave(serialize(currentX, currentY, serializeZ(newVal))),
+					() => {
+						setDragZ(null);
+						onDragEnd('commit');
+					},
+				);
 			} else {
 				setDragZ(null);
 				onDragEnd('cancel');
@@ -317,7 +339,8 @@ export const TimelineTransformOriginField: React.FC<{
 			onDragEnd,
 			onSave,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZValue,
 			serialize,
 			serializeZ,
 			markEdit,
@@ -365,13 +388,13 @@ export const TimelineTransformOriginField: React.FC<{
 	}
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? percent[0]}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstAxisStyle}
+				style={firstAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -386,13 +409,13 @@ export const TimelineTransformOriginField: React.FC<{
 				dragDecimalPlaces={decimalPlaces}
 				aria-label="Transform origin X"
 			/>
-			<div style={{marginLeft: -6, marginRight: -6}} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? percent[1]}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextAxisStyle}
+				style={nextAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}
@@ -409,13 +432,13 @@ export const TimelineTransformOriginField: React.FC<{
 			/>
 			{show3D ? (
 				<>
-					<div style={{marginLeft: -6, marginRight: -6}} />
+					<span style={axisGapStyle} />
 					<InputDragger
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={dragZ ?? parsedZ?.value ?? 0}
-						buttonStyle={rightDraggerStyle}
-						style={rightDraggerStyle}
+						buttonStyle={nextAxisStyle}
+						style={nextAxisStyle}
 						status="ok"
 						small
 						onValueChange={onZChange}

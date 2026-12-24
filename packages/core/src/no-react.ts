@@ -74,10 +74,12 @@ import {
 	startFontLoad,
 } from './font-face-registry';
 import {
+	DATE_TOKEN,
 	deserializeJSONWithSpecialTypes,
+	FILE_TOKEN,
 	serializeJSONWithSpecialTypes,
-} from './input-props-serialization';
-import {DATE_TOKEN, FILE_TOKEN} from './input-props-serialization.js';
+	UNDEFINED_TOKEN,
+} from './input-props-serialization.js';
 import {sequenceSchema} from './interactivity-schema';
 import {colorNames, processColor} from './interpolate-colors';
 import {proResProfileOptions} from './prores-profile';
@@ -140,6 +142,7 @@ export const NoReactInternals = {
 	colorNames,
 	DATE_TOKEN,
 	FILE_TOKEN,
+	UNDEFINED_TOKEN,
 	validateCodec,
 	proResProfileOptions,
 	findPropsToDelete,

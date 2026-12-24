@@ -468,7 +468,6 @@ export const internalBundle = async (
 			askAIEnabled: actualArgs.askAIEnabled,
 			elementLibraries: [],
 			bufferStateDelayInMilliseconds: actualArgs.bufferStateDelayInMilliseconds,
-			canvasTabsEnabled: true,
 			defaultCodingAgent: null,
 			defaultEditor: null,
 			interactivityEnabled: actualArgs.interactivityEnabled,

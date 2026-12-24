@@ -51,16 +51,49 @@ export type {
 	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
-export {
-	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
-} from './sequence-reorder';
+export {getEditorSequenceReorderInsertionIndex} from './sequence-reorder';
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplitReason} from './sequence-actions';
-export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
+export {getTimelineLayerMove} from './timeline-layer-move';
+export type {
+	TimelineLayerMove,
+	TimelineLayerMoveResult,
+} from './timeline-layer-move';
+export type {TimelineLayerMoveReason} from './sequence-actions';
+export {getTimelineLayerTrim} from './timeline-layer-trim';
+export type {
+	TimelineLayerTrim,
+	TimelineLayerTrimResult,
+} from './timeline-layer-trim';
+export type {TimelineLayerTrimReason} from './sequence-actions';
+export {
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
+} from './canvas-layer-move';
+export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
+export {startCanvasLayerDrag} from './canvas-layer-drag';
+export {
+	getCanvasLayerScale,
+	getCanvasLayerScaleEdge,
+	startCanvasLayerScaleDrag,
+} from './canvas-layer-scale';
+export type {
+	CanvasLayerScale,
+	CanvasLayerScaleEdge,
+	CanvasLayerScaleReason,
+	CanvasLayerScaledLayers,
+	CanvasOutlineEdge,
+} from './canvas-layer-scale';
+export {useCanvasOutlines} from './use-canvas-outlines';
+export type {
+	CanvasOutlines,
+	CanvasOutlineTargetsOptions,
+} from './use-canvas-outlines';
+export {getCanvasSelectableOutlines} from './outline-targets';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
@@ -72,8 +105,14 @@ export type {
 	EditorSequencePropsChangeHandler,
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
+export {getEditorPropStatuses} from './prop-statuses';
+export {getEditorPropEdit, getEditorPropReset} from './prop-edit';
+export type {
+	EditorPropEdit,
+	EditorPropReset,
+	EditorPropUpdate,
+} from './prop-edit';
 export {
-	getEditorKeyframeDisplayFrame,
 	getEditorKeyframes,
 	getEditorKeyframeSourceFrame,
 	getEditorKeyframeToggle,
@@ -94,22 +133,103 @@ export {
 	editorKeyframeEasingPresets,
 	getEditorKeyframeEasingChange,
 	getEditorKeyframeEasingSegments,
+	getTimelineKeyframeEasing,
 } from './keyframe-easing';
 export type {
+	EditorKeyframeEasingChangeResult,
 	EditorKeyframeEasingPreset,
 	EditorKeyframeEasingSegment,
+	TimelineKeyframeEasingReason,
+	TimelineKeyframeEasingResult,
 } from './keyframe-easing';
+export {
+	areTimelineKeyframeEasingsEqual,
+	getTimelineKeyframeEasingFields,
+	getTimelineKeyframeEasingFunction,
+	getTimelineKeyframeEasingToWrite,
+	timelineKeyframeEasingLimits,
+} from './keyframe-easing-value';
+export type {TimelineKeyframeEasingFields} from './keyframe-easing-value';
 export {
 	getEditorKeyframeSettings,
 	getEditorKeyframeSettingsChange,
 } from './keyframe-settings';
 export type {EditorKeyframeSettings} from './keyframe-settings';
 export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
-export {startEditorKeyframeDrag} from './keyframe-drag';
+export {getTimelineKeyframeDeletions} from './timeline-keyframe-deletion';
+export {
+	getEffectAddition,
+	getEffectCatalog,
+	getTimelineEffectDeletion,
+	getTimelineEffectDuplication,
+	getTimelineEffectReorderSelection,
+} from './effects';
 export type {
-	EditorKeyframeDragEnd,
-	EditorKeyframeDragTarget,
-} from './keyframe-drag';
+	EffectAddition,
+	EffectAdditionReason,
+	TimelineEffectDeletion,
+	TimelineEffectDeletionOptions,
+	TimelineEffectDeletionReason,
+	TimelineEffectDuplication,
+	TimelineEffectDuplicationOptions,
+	TimelineEffectDuplicationReason,
+} from './effects';
+export {
+	getTimelineDuplicatedSelection,
+	getTimelineLayerDuplication,
+} from './timeline-layer-duplication';
+export type {
+	TimelineLayerDuplication,
+	TimelineLayerDuplicationReason,
+} from './timeline-layer-duplication';
+export {
+	getTimelineDeletion,
+	getTimelineSelectionAfterDeletion,
+} from './timeline-deletion';
+export type {
+	TimelineDeletion,
+	TimelineDeletionReason,
+} from './timeline-deletion';
+export {
+	getTimelineCopy,
+	getTimelineCut,
+	getTimelinePaste,
+} from './timeline-clipboard';
+export type {
+	TimelineCopy,
+	TimelineCopyReason,
+	TimelineCut,
+	TimelineCutReason,
+	TimelinePaste,
+	TimelinePasteReason,
+} from './timeline-clipboard';
+export {
+	getTimelineLayerReorderSources,
+	getTimelineLayerReorderTarget,
+	getTimelineLayerSiblingIndexes,
+} from './timeline-layer-reorder';
+export type {
+	TimelineLayerReorderReason,
+	TimelineLayerReorderRow,
+	TimelineLayerReorderSources,
+	TimelineLayerReorderSourcesResult,
+	TimelineLayerReorderTarget,
+} from './timeline-layer-reorder';
+export {
+	getTimelineSeriesReorderSources,
+	getTimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
+export type {
+	TimelineSeriesReorderSources,
+	TimelineSeriesReorderSourcesResult,
+	TimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
+export type {EffectCatalogItem} from '@remotion/studio-shared';
+export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
+export type {
+	TimelineKeyframeDragEnd,
+	TimelineKeyframeProp,
+} from './timeline-keyframe-drag';
 export {
 	parseEditorTranslate,
 	parseEditorTranslateWithUnits,
@@ -142,30 +262,13 @@ export type {
 	CanvasOutlineSequenceParent,
 	CanvasOutlineRenderTarget,
 	CanvasOutlinePolygonProps,
-	CanvasOutlinePointerDownDecision,
 	CanvasSelectableOutline,
 	CanvasOutlineLayoutTarget,
 	TimelineLoopDisplay,
 	PointerSessionEndReason,
 	KeyframeSourceFrame,
-	CanvasOutlineSnapAxis,
-	CanvasOutlineSnapEdge,
-	CanvasOutlineSnapGuide,
 	CanvasOutlineSnapPoint,
-	CanvasOutlineSnapResult,
-	CanvasOutlineSnapTarget,
-	CanvasOutlineSnapTargetType,
-	CanvasOutlineDragChange,
-	CanvasOutlineKeyframedDragChange,
-	CanvasOutlineNudgeDirection,
-	CanvasOutlineStaticDragChange,
-	CanvasOutlineTranslateDragEnd,
-	CanvasOutlineTranslateDragSnapping,
-	CanvasOutlineTranslateDragState,
-	CanvasOutlineTranslatePropStatus,
-	CanvasOutlineTranslateSession,
-	CanvasOutlineTranslateTarget,
-	SetEditorOptimisticValues,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SelectedOutlineScaleDragState,
 } from './editor-internals';

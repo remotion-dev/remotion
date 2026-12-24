@@ -126,3 +126,75 @@ export const drawOutline = ({
 	ctx.lineWidth = originalLineWidth;
 	ctx.setLineDash(originalLineDash);
 };
+
+export const drawInlineOutline = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	lines: DOMRect[],
+	style: CSSStyleDeclaration,
+	bounds: DOMRect,
+) => {
+	const outlineWidth = parseOutlineWidth(style.outlineWidth);
+	const offset = parseOutlineOffset(style.outlineOffset);
+	const outset = outlineWidth + offset;
+	// Fill the union once so translucent outlines don't darken where lines meet.
+	// Clip interiors separately because overlapping holes would cancel under evenodd.
+	const path = new Path2D();
+	// Clamping can reduce a negative inset on either axis. Reserve the
+	// full stroke plus any positive offset and one pixel for snapping.
+	const pad = outlineWidth + Math.max(0, offset) + 1;
+	const exclude = (x: number, y: number, width: number, height: number) => {
+		if (width <= 0 || height <= 0) return;
+		const outside = new Path2D();
+		outside.rect(
+			bounds.left - pad,
+			bounds.top - pad,
+			bounds.width + 2 * pad,
+			bounds.height + 2 * pad,
+		);
+		outside.rect(x, y, width, height);
+		ctx.clip(outside, 'evenodd');
+	};
+
+	ctx.save();
+	try {
+		let previous: DOMRect | null = null;
+		for (const line of lines) {
+			// Clamp each inset at the center of its axis. Even a collapsed
+			// interior has a visible border around it.
+			const dx = Math.max(offset, -Math.floor(line.width / 2));
+			const dy = Math.max(offset, -Math.floor(line.height / 2));
+			const outerX = dx + outlineWidth;
+			const outerY = dy + outlineWidth;
+			path.rect(
+				line.x - outerX,
+				line.y - outerY,
+				line.width + 2 * outerX,
+				line.height + 2 * outerY,
+			);
+			exclude(
+				line.x - dx,
+				line.y - dy,
+				line.width + 2 * dx,
+				line.height + 2 * dy,
+			);
+			// Remove the seam between adjoining lines over their shared width.
+			if (previous && line.top - previous.bottom <= 2 * outset) {
+				const start = Math.max(line.left, previous.left) - offset;
+				const end = Math.min(line.right, previous.right) + offset;
+				exclude(
+					start,
+					previous.bottom + offset,
+					end - start,
+					line.top - previous.bottom - 2 * offset,
+				);
+			}
+
+			previous = line;
+		}
+
+		ctx.fillStyle = style.outlineColor;
+		ctx.fill(path);
+	} finally {
+		ctx.restore();
+	}
+};

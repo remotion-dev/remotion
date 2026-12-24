@@ -335,6 +335,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 
 				saveSequencePropsWithResult({
 					changes: staticChanges.map((change) => ({...change, nodePath})),
+					effectChanges: null,
 					addedKeyframes: keyframedChanges.map((change) => ({
 						...change,
 						nodePath,
@@ -342,8 +343,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: transformOriginDrag.clientId,
-					undoLabel: 'Move transform origin',
-					redoLabel: 'Move transform origin back',
+					actionLabel: 'Move transform origin',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

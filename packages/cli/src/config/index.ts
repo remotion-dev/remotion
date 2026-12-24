@@ -253,9 +253,7 @@ declare global {
 		 */
 		readonly setInteractivityEnabled: (enabled: boolean) => void;
 		/**
-		 * Enable the tabs above the Remotion Studio canvas.
-		 * @param enabled Boolean whether to show the canvas tabs
-		 * @default true
+		 * @deprecated Studio always shows canvas tabs. This method has no effect.
 		 */
 		readonly setCanvasTabsEnabled: (enabled: boolean) => void;
 		/**

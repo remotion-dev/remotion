@@ -1,6 +1,5 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
-import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
@@ -9,12 +8,33 @@ import {
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {mayHaveClampedLines} from './drawing/text/has-clamped-lines';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
+
+// Measuring shorter strings can shrink an ancestor flex item, and even
+// a fixed-width block can differ at the truncation point. Let the
+// browser lay out the full line and generate the ellipsis at its original width.
+const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) =>
+	style.textOverflow === 'ellipsis' &&
+	style.whiteSpace === 'nowrap' &&
+	['hidden', 'clip'].includes(style.overflowX) &&
+	style.writingMode === 'horizontal-tb' &&
+	['block', 'inline-block'].includes(style.display) &&
+	style.webkitLineClamp === 'none' &&
+	/Chrome\/|Chromium\//.test(
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	) &&
+	node.scrollLeft === 0 &&
+	node.scrollTop === 0 &&
+	node.scrollWidth > node.clientWidth;
 
 // Measuring and painting one word at a time loses the browser's fractional
 // glyph positions and justification across soft wraps. Keep the text in one
 // layout when there are no nested runs or generated siblings to reconstruct.
 const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
+	if (mayHaveClampedLines(node, style)) return true;
+
 	if (
 		style.display !== 'block' ||
 		style.webkitLineClamp !== 'none' ||
@@ -81,7 +101,7 @@ export const walkOverNode = async ({
 			element: node,
 			splitAcrossPaint,
 			context,
-			draw: drawDomElement(node, internalState.visibility),
+			draw: null,
 			logLevel,
 			parentRect,
 			internalState,
@@ -96,13 +116,41 @@ export const walkOverNode = async ({
 			!node.hasChildNodes() ||
 			onlyBackgroundClipText
 		) {
-			return processNode({...options, drawContent: null});
+			return processNode({
+				textMeasurement: null,
+				...options,
+				drawContent: null,
+			});
 		}
 
 		let paintedText = false;
 		const result = await processNode({
+			textMeasurement: null,
 			...options,
 			drawContent: async (args) => {
+				if (paintedText) return;
+				if (args.backdrop) {
+					if (
+						getComputedStyle(node, '::before').content !== 'none' ||
+						getComputedStyle(node, '::after').content !== 'none'
+					)
+						return;
+					const bounds = node.getBoundingClientRect();
+					bounds.x += args.backdrop.dx;
+					bounds.y += args.backdrop.dy;
+					paintedText = await drawTextWithSvg({
+						layerOrigin: null,
+						snapTranslation: null,
+						block: node,
+						precedingFloats,
+						rootElement: internalState.layoutRoot ?? rootElement,
+						parentRect: bounds,
+						contextToDraw: args.contextToDraw,
+						overflow: {...args.backdrop, context},
+					});
+					return;
+				}
+
 				if (
 					args.computedStyle.backgroundClip !== 'text' &&
 					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
@@ -114,15 +162,36 @@ export const walkOverNode = async ({
 								(child) => getComputedStyle(child).display === 'none',
 							))) &&
 					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						hasTruncatedLine(node, args.computedStyle) ||
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle))
 				) {
+					const transform =
+						args.computedStyle.writingMode === 'horizontal-tb'
+							? args.getTextMatrix()
+							: null;
+					const previous = transform ? context.getTransform() : null;
+					using _restore = previous
+						? {[Symbol.dispose]: () => context.setTransform(previous)}
+						: null;
+					if (transform)
+						setTransform({ctx: context, transform, parentRect, scale});
 					paintedText = await drawTextWithSvg({
 						block: node,
 						precedingFloats,
-						rootElement,
+						rootElement: internalState.layoutRoot ?? rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
+						layerOrigin: internalState.layoutRoot
+							? internalState.layoutTranslation
+							: null,
+						snapTranslation:
+							scale === 1 &&
+							args.computedStyle.writingMode !== 'horizontal-tb' &&
+							/Firefox\//.test(navigator.userAgent)
+								? args.getVerticalTextTranslation()
+								: null,
+						overflow: null,
 					});
 				}
 			},

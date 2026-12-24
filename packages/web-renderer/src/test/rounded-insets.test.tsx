@@ -5,6 +5,10 @@ import {calculateTransforms} from '../drawing/calculate-transforms';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
+	scaledInsetLabel,
+	scaledInsetBackground,
+} from './fixtures/clip-path-inset';
+import {
 	flattenedInset,
 	layeredInset,
 	roundedInsets,
@@ -17,6 +21,8 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
 	...projectedInsets,
+	scaledInsetLabel,
+	scaledInsetBackground,
 	roundedInsets,
 	flattenedInset,
 	layeredInset,
@@ -65,6 +71,9 @@ test('keeps an inset group flat during capture and restores authored priorities'
 		const clip = element.style.clipPath;
 		{
 			using transforms = calculateTransforms({
+				layoutTranslation: null,
+				filterHandled: null,
+				textMeasurement: null,
 				element,
 				rootElement: element,
 				transformStyleCache: new WeakMap(),

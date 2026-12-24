@@ -1,28 +1,37 @@
 "use client";
 
 import {
+  findEditorLayers,
+  getCanvasLayerMove,
+  getCanvasLayerMoveChanges,
+  getCanvasNudgeDelta,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceSplit,
+  getTimelineDeletion,
+  getTimelineLayerDuplication,
+  type EditorSelectionItem,
   type EditorSequenceActions,
 } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
-import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
+import type { CodemodProject } from "@remotion/codemods";
+import type {
+  PreviewClipboardEvent,
+  PreviewHost,
+  PreviewKeyEvent,
+} from "../preview/bridge";
+import { getLayerPropStatuses } from "../preview/prop-statuses";
+import { getSourceVersion } from "../project/project-files";
 import type { CompositionInfo } from "../compositions/compositions";
 import { getSelectedEasings } from "../timeline/keyframes";
 import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import type { EditorActions } from "../editor/use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
+import { isTextField, readClipboardEvent } from "./clipboard-events";
 
 const isEditableElement = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    // Monaco takes text input through the EditContext API where available.
-    ("editContext" in target && target.editContext !== null) ||
-    target.tagName === "INPUT" ||
-    target.tagName === "SELECT" ||
-    target.tagName === "TEXTAREA");
+  isTextField(target) || target instanceof HTMLSelectElement;
 
 export const useEditorShortcuts = ({
   actions,
@@ -35,6 +44,7 @@ export const useEditorShortcuts = ({
     state: EditorState;
     host: PreviewHost | null;
     layers: ResolvedLayer[];
+    project: CodemodProject;
     compositions: CompositionInfo[];
     fps: number;
   };
@@ -42,8 +52,106 @@ export const useEditorShortcuts = ({
   const ref = useRef(context);
   ref.current = context;
 
+  // The distance adds up while an arrow key is held, and is written as one
+  // edit when it is released.
+  const nudgeRef = useRef<
+    Parameters<typeof getCanvasLayerMoveChanges>[0] | null
+  >(null);
+
+  const nudge = useCallback(
+    (delta: NonNullable<ReturnType<typeof getCanvasNudgeDelta>>): boolean => {
+      const { state, host, layers, project } = ref.current;
+      if (
+        !host ||
+        !state.playback.showOutlines ||
+        playback.getPlayer()?.isFullscreen()
+      ) {
+        return false;
+      }
+
+      const previous = nudgeRef.current ?? {
+        move: getCanvasLayerMove({
+          layers: getLayersContainingSelection(host, layers),
+          frame: playback.getSnapshot().frame,
+          getSequencePropStatuses: (nodePathInfo) =>
+            getLayerPropStatuses({ host, project, nodePathInfo }),
+          getOptimisticValues: null,
+        }),
+        deltaX: 0,
+        deltaY: 0,
+      };
+      if (previous.move.layers.length === 0) {
+        // The layer has a position that cannot be changed. Do not seek
+        // instead, as in Remotion Studio.
+        return previous.move.reasons.some(
+          (reason) => reason === "computed" || reason === "not-in-pixels",
+        );
+      }
+
+      nudgeRef.current = {
+        move: previous.move,
+        deltaX: previous.deltaX + delta.deltaX,
+        deltaY: previous.deltaY + delta.deltaY,
+      };
+      for (const value of getCanvasLayerMoveChanges(nudgeRef.current)
+        .optimisticValues) {
+        host.sourceVersions.optimisticValues.set(value);
+      }
+
+      return true;
+    },
+    [playback],
+  );
+
+  const finishNudge = useCallback(() => {
+    const { state, host } = ref.current;
+    const finished = nudgeRef.current;
+    if (finished === null) {
+      return;
+    }
+
+    nudgeRef.current = null;
+    const { changes } = getCanvasLayerMoveChanges(finished);
+    for (const { nodePathInfo } of finished.move.layers) {
+      if (!changes.some((change) => change.nodePathInfo === nodePathInfo)) {
+        host?.sourceVersions.optimisticValues.clearAtSourceVersion(
+          nodePathInfo,
+          getSourceVersion(state.files),
+        );
+      }
+    }
+
+    if (changes.length > 0) {
+      actions.commitSequencePropChanges(changes);
+    }
+  }, [actions]);
+
+  const deleteItems = useCallback(
+    (selectedItems: readonly EditorSelectionItem[]) => {
+      const deletion = getTimelineDeletion({ selectedItems });
+      if (!deletion.canDelete) {
+        return;
+      }
+
+      switch (deletion.type) {
+        case "keyframes":
+          actions.deleteSelectedKeyframes();
+          break;
+        case "effects":
+          actions.deleteEffects(selectedItems);
+          break;
+        case "layers":
+          actions.deleteLayers(selectedItems, true);
+          break;
+        default:
+          throw new Error(`Unexpected deletion: ${deletion satisfies never}`);
+      }
+    },
+    [actions],
+  );
+
   const handleKey = useCallback(
-    (event: PreviewKeyEvent): boolean => {
+    (event: PreviewKeyEvent, canNudge: boolean): boolean => {
       const { state, host, layers, compositions, fps } = ref.current;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key;
@@ -98,13 +206,12 @@ export const useEditorShortcuts = ({
             return true;
           }
 
-          const duplicableNodes = getSelectedNodes(
-            host,
-            layers,
-            "canDuplicate",
-          );
-          if (duplicableNodes.length > 0) {
-            void actions.duplicateNodes(duplicableNodes);
+          const selectedItems =
+            host?.controller.selection.getSnapshot().selectedItems ?? [];
+          if (getTimelineLayerDuplication({ selectedItems }).canDuplicate) {
+            actions.duplicateLayers(selectedItems);
+          } else {
+            actions.duplicateEffects(selectedItems);
           }
 
           return true;
@@ -155,10 +262,10 @@ export const useEditorShortcuts = ({
 
       if (event.altKey) {
         if (key === "ArrowUp" || key === "ArrowDown") {
-          const [node] = getSelectedNodes(host, layers, null);
-          if (node) {
-            void actions.moveSelectedNodesOneStep(
-              node,
+          const [layer] = getSelectedLayers(host, layers);
+          if (layer) {
+            actions.moveSelectedLayersOneStep(
+              layer,
               key === "ArrowUp" ? "up" : "down",
             );
           }
@@ -167,6 +274,11 @@ export const useEditorShortcuts = ({
         }
 
         return false;
+      }
+
+      const nudgeDelta = canNudge ? getCanvasNudgeDelta(event) : null;
+      if (nudgeDelta !== null && nudge(nudgeDelta)) {
+        return true;
       }
 
       switch (key) {
@@ -197,22 +309,16 @@ export const useEditorShortcuts = ({
           if (event.repeat) return true;
           const selectedItems =
             host?.controller.selection.getSnapshot().selectedItems ?? [];
-          if (selectedItems.some((item) => item.type === "keyframe")) {
-            void actions.deleteSelectedKeyframes();
-            return true;
-          }
-
           const selectedEasings = getSelectedEasings(selectedItems);
-          if (selectedEasings.length > 0) {
+          if (
+            selectedEasings.length > 0 &&
+            !selectedItems.some((item) => item.type === "keyframe")
+          ) {
             void actions.applyEasing(selectedEasings, { type: "linear" });
             return true;
           }
 
-          const selectedNodes = getSelectedNodes(host, layers, "canDelete");
-          if (selectedNodes.length > 0) {
-            void actions.deleteNodes(selectedNodes);
-          }
-
+          deleteItems(selectedItems);
           return true;
         }
 
@@ -321,21 +427,78 @@ export const useEditorShortcuts = ({
           return false;
       }
     },
-    [actions, playback],
+    [actions, deleteItems, nudge, playback],
+  );
+
+  const handleClipboardEvent = useCallback(
+    (
+      event: PreviewClipboardEvent,
+      /** `null` if the event happened in the preview. */
+      browserEvent: ClipboardEvent | null,
+    ) => {
+      const { state, host } = ref.current;
+      if (state.dialog !== null || !host) {
+        return;
+      }
+
+      const { selectedItems } = host.controller.selection.getSnapshot();
+      switch (event.type) {
+        case "copy":
+          void actions.copyItems(selectedItems);
+          break;
+        case "cut":
+          void actions.cutItems(selectedItems, deleteItems, browserEvent);
+          break;
+        case "paste":
+          void actions.pasteOntoItems(selectedItems, event);
+          break;
+        default:
+          throw new Error(`Unexpected event: ${event satisfies never}`);
+      }
+    },
+    [actions, deleteItems],
   );
 
   useEffect(() => {
+    const onClipboardEvent = (event: ClipboardEvent) => {
+      const clipboardEvent = readClipboardEvent(event);
+      if (clipboardEvent !== null) {
+        handleClipboardEvent(clipboardEvent, event);
+      }
+    };
+
+    window.addEventListener("copy", onClipboardEvent);
+    window.addEventListener("cut", onClipboardEvent);
+    window.addEventListener("paste", onClipboardEvent);
+    return () => {
+      window.removeEventListener("copy", onClipboardEvent);
+      window.removeEventListener("cut", onClipboardEvent);
+      window.removeEventListener("paste", onClipboardEvent);
+    };
+  }, [handleClipboardEvent]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const handled = handleKey({
-        key: event.key,
-        code: event.code,
-        shiftKey: event.shiftKey,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        altKey: event.altKey,
-        repeat: event.repeat,
-        isEditable: isEditableElement(event.target),
-      });
+      const handled = handleKey(
+        {
+          key: event.key,
+          code: event.code,
+          shiftKey: event.shiftKey,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          repeat: event.repeat,
+          isEditable: isEditableElement(event.target),
+        },
+        // Tabs, menus and dialogs use the arrow keys themselves.
+        !event.defaultPrevented &&
+          !(
+            event.target instanceof Element &&
+            event.target.closest(
+              '[role="menu"], [role="listbox"], [role="dialog"]',
+            )
+          ),
+      );
       if (handled) {
         event.preventDefault();
       }
@@ -345,7 +508,29 @@ export const useEditorShortcuts = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKey]);
 
-  return handleKey;
+  return { handleKey, handleClipboardEvent, finishNudge };
+};
+
+/** Also a layer of which only a keyframe or an easing is selected. */
+const getLayersContainingSelection = (
+  host: PreviewHost,
+  layers: ResolvedLayer[],
+) => {
+  const selected = new Set(
+    findEditorLayers({
+      layers,
+      nodePathInfos: host.controller.selection
+        .getSnapshot()
+        .selectedItems.flatMap((item) =>
+          item.type === "guide" || item.type === "marker"
+            ? []
+            : [item.nodePathInfo],
+        ),
+    }),
+  );
+  return layers
+    .filter((layer) => selected.has(layer))
+    .map(({ track }) => track);
 };
 
 const getSelectedLayers = (
@@ -369,18 +554,17 @@ const getSelectedLayers = (
 export const getSelectedNodes = (
   host: PreviewHost | null,
   layers: ResolvedLayer[],
-  action: keyof EditorSequenceActions | null,
+  action: keyof EditorSequenceActions,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
     const node = getNodeReference(layer.selectionItem);
     if (
       node &&
-      (action === null ||
-        getEditorSequenceActions({
-          track: layer.track,
-          propStatuses: layer.timingPropStatuses,
-        })[action])
+      getEditorSequenceActions({
+        track: layer.track,
+        propStatuses: layer.timingPropStatuses,
+      })[action]
     ) {
       nodes.set(JSON.stringify(node), node);
     }

@@ -31,17 +31,24 @@ declare const playhead: number;
 // ---cut---
 export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
   nodePathInfo,
+  effectIndex: null,
   key: 'style.opacity',
   schema,
   operation: {
     type: 'add',
-    frame: getEditorKeyframeSourceFrame({track, propStatus, frame: playhead}),
+    frame: getEditorKeyframeSourceFrame({
+      track,
+      propStatus,
+      frame: playhead,
+      schema,
+      key: 'style.opacity',
+    }),
     value,
   },
 });
 ```
 
-The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startEditorKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
+The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startTimelineKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
 
 ## Parameters
 
@@ -53,11 +60,19 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
 
 ### frame
 
 The composition frame to convert.
+
+### schema?
+
+The interactivity schema of the element or of the effect, the same one passed to [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle). Pass it with `key` so that a prop written as a static number into a frame callback, such as `playbackRate={1}` of a `<Video>`, gets the frame of the callback. Without them, a static prop gets the frame of the enclosing component, which differs from the frame at which `getEditorKeyframeToggle()` adds the first keyframe inside a loop.
+
+### key?
+
+The interactivity schema key in dot notation, for example `playbackRate` or `style.opacity`.
 
 ## Return value
 
@@ -71,6 +86,6 @@ Check that the frame is finite before passing it as `frame` of an `add` or `remo
 
 ## See also
 
-- [`getEditorKeyframeDisplayFrame()`](/docs/sdk/get-editor-keyframe-display-frame)
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframes.ts)
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)

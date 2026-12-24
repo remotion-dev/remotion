@@ -19,7 +19,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
 
 - The whole box of an element can be clicked, including its transparent pixels.
-- A click on empty space clears the selection. So does Escape while the canvas has focus.
+- A click on empty space clears the selection. So does Escape while the canvas has focus and nothing is dragged.
 - Only the primary mouse button selects.
 
 If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
@@ -97,8 +97,9 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 | Action                              | API                                                                                                                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
-| Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
-| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Reordering in a timeline            | [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources) returns all selected sequences if the dragged one is among them.                        |
+| Moving keyframes                    | [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) moves all selected keyframes together.                                                             |
+| Deleting keyframes                  | [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) takes a list of keyframes.                                                                   |
 | Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
 
 [Splitting layers](/docs/sdk/layers#splitting-layers) shows how to leave out the selected layers that cannot be split at the playhead.

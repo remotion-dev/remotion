@@ -11,6 +11,7 @@ import {ContextMenuForTarget} from '../ContextMenu';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {EasingPresetPreview} from './EasingEditorModal';
+import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	TIMELINE_MARQUEE_ITEM_ATTR,
 	useCurrentTimelineSelectionStateAsRef,
@@ -25,7 +26,7 @@ import {
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
 import {useKeyframeCopyContextMenu} from './use-keyframe-copy-context-menu';
-import {useTimelineEasingKeyframeDrag} from './use-timeline-keyframe-drag';
+import {useTimelineKeyframeDrag} from './use-timeline-keyframe-drag';
 
 const hitTargetHeight = 12;
 const lineHeight = 2;
@@ -94,6 +95,9 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 		segmentIndex,
 	});
 	const {selected, onSelect, selectable, selectionItem} = selection;
+	const {isEasingDragging} = useTimelineKeyframeDragState();
+	const highlighted =
+		isEasingDragging({nodePathInfo, fromFrame, toFrame}) ?? selected;
 	const getCopyContextItems = useKeyframeCopyContextMenu(selection);
 	useTimelineMarqueeSelectableItem(selectionItem, buttonRef, null);
 	const interactiveStyle = useMemo(
@@ -197,11 +201,11 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 		[getCopyContextItems, previewServerState.type, updateEasing],
 	);
 
-	const onPointerDown = useTimelineEasingKeyframeDrag({
+	const onPointerDown = useTimelineKeyframeDrag({
+		item: selectionItem,
 		onSelect,
 		selectable,
 		selected,
-		selectionItem,
 	});
 
 	return (
@@ -214,7 +218,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 				aria-label={`Select easing from frame ${fromFrame} to ${toFrame}`}
 				onPointerDown={selectable ? onPointerDown : undefined}
 			>
-				<TimelineKeyframeEasingLineVisual selected={selected} />
+				<TimelineKeyframeEasingLineVisual selected={highlighted} />
 			</button>
 			<ContextMenuForTarget
 				triggerRef={buttonRef}

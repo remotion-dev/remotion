@@ -9,7 +9,6 @@ import {Internals, type PropStatuses} from 'remotion';
 import {getInspectorKeyframeSourceFrame} from '../components/InspectorPanel/keyframe-inspector-frame';
 import {getNodeKeyframes} from '../components/Timeline/get-node-keyframes';
 import {getKeyframeDisplayOffset} from '../components/Timeline/get-timeline-keyframes';
-import {getTimelineKeyframeDragKey} from '../components/Timeline/TimelineKeyframeDragState';
 import {
 	getSchemaFieldGroup,
 	type TimelineTreeNode,
@@ -97,6 +96,7 @@ const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
@@ -157,6 +157,7 @@ const makePropStatuses = (
 ): PropStatuses => ({
 	[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.scale': makeKeyframedStatus(),
@@ -167,6 +168,7 @@ const makePropStatuses = (
 				effectIndex: 0,
 				callee: 'blur',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: makeKeyframedStatus(),
 				},
@@ -262,6 +264,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual([
@@ -318,6 +321,7 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {'style.scale': status},
 			effects: [],
@@ -396,6 +400,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual([
@@ -555,20 +560,4 @@ test('getNodeKeyframes replaces existing keyframes from keyframed drag overrides
 		{frame: 30, value: 2},
 		{frame: 90, value: 5},
 	]);
-});
-
-test('timeline keyframe drag keys follow the current display frame', () => {
-	const {nodePathInfo} = makeSequenceFieldNode('style.scale');
-
-	expect(
-		getTimelineKeyframeDragKey({
-			nodePathInfo,
-			frame: 30,
-		}),
-	).not.toBe(
-		getTimelineKeyframeDragKey({
-			nodePathInfo,
-			frame: 60,
-		}),
-	);
 });

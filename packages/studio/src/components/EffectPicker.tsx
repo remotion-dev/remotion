@@ -1,8 +1,9 @@
 import {
-	EFFECT_CATALOG,
-	getEffectDocumentationLink,
+	getEffectAddition,
+	getEffectCatalog,
 	type EffectCatalogItem,
-} from '@remotion/studio-shared';
+} from '@remotion/sdk';
+import {getEffectDocumentationLink} from '@remotion/studio-shared';
 import {defaultRangeExtractor, useVirtualizer} from '@tanstack/react-virtual';
 import React, {
 	useCallback,
@@ -22,6 +23,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_06,
 } from '../helpers/colors';
+import {useEffectsSource} from '../helpers/get-effects-source';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -35,7 +37,6 @@ import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';
-import {getEffectPickerConfig} from './effect-picker-config';
 import {
 	filterEffectCatalog,
 	getCreateEffectResult,
@@ -64,7 +65,8 @@ import {
 } from './Timeline/TimelineSelection';
 import {getCachedResolvedStack} from './Timeline/use-resolved-stack';
 import {useAddEffect} from './use-add-effect';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
+
+const effectCatalog = getEffectCatalog();
 
 const content: React.CSSProperties = {
 	display: 'flex',
@@ -274,17 +276,26 @@ export const EffectPicker: React.FC<{
 		() => ({...selection.nodePathInfo, auxiliaryKeys: []}),
 		[selection.nodePathInfo],
 	);
+	const effectsSource = useEffectsSource(nodePathInfo.sequenceSubscriptionKey);
 	const onBack = useCallback(
 		() => selectItems([{type: 'sequence', nodePathInfo}]),
 		[nodePathInfo, selectItems],
 	);
 	const track = useTrackForSelection(selection);
+	const effectAddition =
+		track === null
+			? null
+			: getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource,
+				});
 	const canAddEffects =
 		previewServerState.type === 'connected' &&
 		isStudioSelectionEnabled() &&
 		canUseEffectOperations() &&
 		track !== null &&
-		canApplyEffects(track.sequence, nodePathInfo);
+		effectAddition?.canAdd === true;
 	const runtimeValues =
 		canAddEffects && nodePathInfo.supportsEffects
 			? (track?.sequence.controls?.runtimeValues ?? null)
@@ -333,7 +344,7 @@ export const EffectPicker: React.FC<{
 
 	const results = useMemo((): EffectPickerItem[] => {
 		return [
-			...filterEffectCatalog({items: EFFECT_CATALOG, query}),
+			...filterEffectCatalog({items: effectCatalog, query}),
 			getCreateEffectResult(query),
 		];
 	}, [query]);
@@ -376,7 +387,7 @@ export const EffectPicker: React.FC<{
 	const {isScrolling} = rowVirtualizer;
 
 	useEffect(() => {
-		const item = EFFECT_CATALOG.find((entry) => entry.id === previewId);
+		const item = effectCatalog.find((entry) => entry.id === previewId);
 		if (!item || !runtimeValues || !isHighestContext || isScrolling) {
 			return;
 		}
@@ -400,7 +411,7 @@ export const EffectPicker: React.FC<{
 
 				setPreview({
 					runtimeValues,
-					effect: factory(getEffectPickerConfig(item)),
+					effect: factory(item.effect.config),
 				});
 			})
 			.catch(() => {
@@ -462,10 +473,7 @@ export const EffectPicker: React.FC<{
 			}
 
 			if (nodePathInfo.supportsEffects) onBack();
-			addEffect({
-				effect: {...item.effect, config: getEffectPickerConfig(item)},
-				nodePathInfo,
-			});
+			addEffect({effect: item.effect, nodePathInfo});
 		},
 		[
 			addEffect,
@@ -583,7 +591,17 @@ export const EffectPicker: React.FC<{
 	}
 
 	if (!canAddEffects) {
-		return <InspectorMessage>Adding effects is unavailable</InspectorMessage>;
+		return (
+			<InspectorMessage>
+				{effectAddition?.canAdd === false &&
+				effectAddition.reason === 'effects-not-inline'
+					? 'Effects can only be added to an inline array in the code'
+					: effectAddition?.canAdd === false &&
+						  effectAddition.reason === 'overridden-by-spread'
+						? 'Effects cannot be added because a spread after them may override them'
+						: 'Adding effects is unavailable'}
+			</InspectorMessage>
+		);
 	}
 
 	return (

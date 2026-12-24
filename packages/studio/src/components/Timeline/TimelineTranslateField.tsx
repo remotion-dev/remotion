@@ -12,6 +12,12 @@ import type {
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {
+	axisGapStyle,
+	axisRowStyle,
+	firstAxisStyle,
+	nextAxisStyle,
+} from './timeline-axis-layout';
+import {
 	formatTimelineNumber,
 	getTimelineDisplayDecimalPlaces,
 	normalizeTimelineNumber,
@@ -19,19 +25,6 @@ import {
 import {UnsupportedStatus} from './TimelineSchemaField';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-};
-
-const containerStyle: React.CSSProperties = {
-	display: 'flex',
-	gap: 4,
-};
 
 const translateDragSensitivity = 3;
 
@@ -65,6 +58,15 @@ export const TimelineTranslateField: React.FC<{
 	const codeZ = parsedTranslate?.[2]?.value ?? null;
 	const show3D = transform3DMode || (codeZ !== null && codeZ !== 0);
 
+	const savedTranslate = useMemo(
+		() =>
+			parseEditorTranslateWithUnits(String(propStatus.codeValue ?? '0px 0px')),
+		[propStatus.codeValue],
+	);
+	const savedX = savedTranslate?.[0].value ?? 0;
+	const savedY = savedTranslate?.[1].value ?? 0;
+	const savedZ = savedTranslate?.[2]?.value ?? 0;
+
 	const configuredStep =
 		field.fieldSchema.type === 'translate' ? field.fieldSchema.step : undefined;
 	const step = configuredStep ?? 1;
@@ -96,7 +98,10 @@ export const TimelineTranslateField: React.FC<{
 					{value: y, unit: parsedTranslate?.[1].unit ?? 'px'},
 					z === null ? null : {value: z, unit: 'px'},
 				],
-				decimalPlaces,
+				decimalPlaces:
+					parsedTranslate?.[0].unit === '%' || parsedTranslate?.[1].unit === '%'
+						? 6
+						: decimalPlaces,
 			});
 		},
 		[codeZ, decimalPlaces, dragZ, parsedTranslate],
@@ -125,9 +130,12 @@ export const TimelineTranslateField: React.FC<{
 		(newVal: number) => {
 			markEdit();
 			const currentY = dragY ?? codeY;
-			const newStr = serialize(newVal, currentY);
-			if (newStr !== propStatus.codeValue) {
-				finishEdit(onSave(newStr), () => {
+			if (
+				newVal !== savedX ||
+				currentY !== savedY ||
+				(dragZ ?? codeZ ?? 0) !== savedZ
+			) {
+				finishEdit(onSave(serialize(newVal, currentY)), () => {
 					setDragX(null);
 					onDragEnd('commit');
 				});
@@ -138,10 +146,14 @@ export const TimelineTranslateField: React.FC<{
 		},
 		[
 			codeY,
+			codeZ,
 			dragY,
+			dragZ,
+			savedX,
+			savedY,
+			savedZ,
 			onDragEnd,
 			onSave,
-			propStatus,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -181,9 +193,12 @@ export const TimelineTranslateField: React.FC<{
 		(newVal: number) => {
 			markEdit();
 			const currentX = dragX ?? codeX;
-			const newStr = serialize(currentX, newVal);
-			if (newStr !== propStatus.codeValue) {
-				finishEdit(onSave(newStr), () => {
+			if (
+				currentX !== savedX ||
+				newVal !== savedY ||
+				(dragZ ?? codeZ ?? 0) !== savedZ
+			) {
+				finishEdit(onSave(serialize(currentX, newVal)), () => {
 					setDragY(null);
 					onDragEnd('commit');
 				});
@@ -194,10 +209,14 @@ export const TimelineTranslateField: React.FC<{
 		},
 		[
 			codeX,
+			codeZ,
 			dragX,
+			dragZ,
+			savedX,
+			savedY,
+			savedZ,
 			onDragEnd,
 			onSave,
-			propStatus,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -234,9 +253,10 @@ export const TimelineTranslateField: React.FC<{
 	const onZChangeEnd = useCallback(
 		(newVal: number) => {
 			markEdit();
-			const newStr = serialize(dragX ?? codeX, dragY ?? codeY, newVal);
-			if (newStr !== propStatus.codeValue) {
-				finishEdit(onSave(newStr), () => {
+			const currentX = dragX ?? codeX;
+			const currentY = dragY ?? codeY;
+			if (currentX !== savedX || currentY !== savedY || newVal !== savedZ) {
+				finishEdit(onSave(serialize(currentX, currentY, newVal)), () => {
 					setDragZ(null);
 					onDragEnd('commit');
 				});
@@ -250,9 +270,11 @@ export const TimelineTranslateField: React.FC<{
 			codeY,
 			dragX,
 			dragY,
+			savedX,
+			savedY,
+			savedZ,
 			onDragEnd,
 			onSave,
-			propStatus,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -291,13 +313,13 @@ export const TimelineTranslateField: React.FC<{
 	}
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? codeX}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstAxisStyle}
+				style={firstAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -313,13 +335,13 @@ export const TimelineTranslateField: React.FC<{
 				dragSensitivity={translateDragSensitivity}
 				aria-label="Offset X"
 			/>
-			<div style={{marginLeft: -6, marginRight: -6}} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? codeY}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextAxisStyle}
+				style={nextAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}
@@ -337,13 +359,13 @@ export const TimelineTranslateField: React.FC<{
 			/>
 			{show3D ? (
 				<>
-					<div style={{marginLeft: -6, marginRight: -6}} />
+					<span style={axisGapStyle} />
 					<InputDragger
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={dragZ ?? codeZ ?? 0}
-						buttonStyle={rightDraggerStyle}
-						style={rightDraggerStyle}
+						buttonStyle={nextAxisStyle}
+						style={nextAxisStyle}
 						status="ok"
 						small
 						onValueChange={onZChange}

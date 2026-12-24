@@ -1,5 +1,6 @@
 import { Internals } from "remotion";
 import {
+  getEditorPropStatuses,
   getEditorSequenceNodePathInfo,
   getEditorSequenceSourceLocation,
   type EditorSelectionItem,
@@ -195,10 +196,11 @@ export const getSequencePropStatuses = ({
   }
 
   try {
-    return Internals.evaluateSourcePropStatuses(
-      getNodeProps({ project, node, keys: [...keys] }).props,
+    return getEditorPropStatuses({
+      props: getNodeProps({ project, node, keys: [...keys] }).props,
       videoConfig,
-    );
+      includeCallbackKeyframes: false,
+    });
   } catch {
     return null;
   }

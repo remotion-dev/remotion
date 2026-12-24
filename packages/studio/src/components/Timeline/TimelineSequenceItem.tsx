@@ -1,9 +1,10 @@
 import {
 	type EditorLayer,
 	getEditorSequenceActions,
-	areEditorSequenceNodesJsxSiblings,
-	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
+	getEffectAddition,
+	getTimelineLayerReorderSources,
+	getTimelineLayerReorderTarget,
+	type TimelineLayerReorderSources,
 } from '@remotion/sdk';
 import {type ReorderSequencePosition} from '@remotion/studio-shared';
 import React, {
@@ -14,11 +15,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import type {
-	_InternalTypes,
-	SequencePropsSubscriptionKey,
-	TSequence,
-} from 'remotion';
+import type {_InternalTypes, TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
@@ -31,6 +28,7 @@ import {
 	WHITE,
 } from '../../helpers/colors';
 import {startEscapeCancelableDeferredPointerSession} from '../../helpers/escape-cancelable-pointer-session';
+import {useEffectsSource} from '../../helpers/get-effects-source';
 import {
 	getConnectedCompositionFrame,
 	getSequenceDoubleClickAction,
@@ -81,7 +79,7 @@ import {
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useAddEffect} from '../use-add-effect';
-import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
@@ -151,14 +149,6 @@ const effectDropHighlight: React.CSSProperties = {
 	backgroundColor: TIMELINE_DROP_BLUE_ALPHA_16,
 	outline: BORDER_TIMELINE_DROP_BLUE,
 	outlineOffset: -1,
-};
-
-type SequenceReorderDragData = {
-	readonly sourceNodePaths: readonly SequencePropsSubscriptionKey[];
-	readonly sourceNodePathKeys: readonly string[];
-	readonly siblingIndexes: readonly number[];
-	readonly parentId: string | null;
-	readonly fileName: string;
 };
 
 type TimelineSequenceLabelProps = {
@@ -308,27 +298,19 @@ const sequenceReorderAfterLine: React.CSSProperties = {
 	top: -1,
 };
 
-type SequenceDropTarget =
-	| {
-			readonly type: 'valid';
-			readonly dragData: SequenceReorderDragData;
-			readonly position: ReorderSequencePosition;
-	  }
-	| {
-			readonly type: 'invalid';
-			readonly reason: string;
-	  };
+type SequenceDrop = {
+	readonly sources: TimelineLayerReorderSources;
+	readonly position: ReorderSequencePosition;
+};
 
 type SequencePointerDropTarget = {
 	readonly nodePathKey: string | null;
 	readonly getDropTarget: (
 		clientY: number,
-		dragData: SequenceReorderDragData,
-	) => SequenceDropTarget | null;
+		sources: TimelineLayerReorderSources,
+	) => SequenceDrop | null;
 	readonly setDropIndicator: (position: ReorderSequencePosition | null) => void;
-	readonly reorder: (
-		dropTarget: Extract<SequenceDropTarget, {type: 'valid'}>,
-	) => void;
+	readonly reorder: (drop: SequenceDrop) => void;
 };
 
 const sequencePointerDropTargets = new Map<
@@ -456,8 +438,8 @@ const TimelineSequenceItemInner: React.FC<{
 	const sequenceReorderWrapperRef = useRef<HTMLDivElement>(null);
 	const stopPointerSession = useRef<(() => void) | null>(null);
 	const suppressNextClick = useRef(false);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
 		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
@@ -638,84 +620,29 @@ const TimelineSequenceItemInner: React.FC<{
 	const getSequenceDropTarget = useCallback(
 		(
 			clientY: number,
-			dragData: SequenceReorderDragData,
-		): SequenceDropTarget | null => {
-			if (!nodePath || !nodePathKey || !validatedLocation?.source) {
-				return {
-					type: 'invalid',
-					reason: 'This sequence cannot be reordered from source.',
-				};
-			}
-
-			if (dragData.sourceNodePathKeys.includes(nodePathKey)) {
-				return {
-					type: 'invalid',
-					reason: 'Drop onto another sequence to reorder.',
-				};
-			}
-
-			if (nodePathInfo?.numberOfSequencesWithThisNodePath !== 1) {
-				return {
-					type: 'invalid',
-					reason: 'Programmatically duplicated sequences cannot be reordered.',
-				};
-			}
-
-			if (
-				dragData.parentId !== parentId ||
-				dragData.fileName !== validatedLocation.source ||
-				dragData.sourceNodePaths.some(
-					(source) =>
-						!areEditorSequenceNodesJsxSiblings({
-							source,
-							target: nodePath,
-						}),
-				)
-			) {
-				return {
-					type: 'invalid',
-					reason: 'Sequences can only be reordered with direct JSX siblings.',
-				};
-			}
-
+			sources: TimelineLayerReorderSources,
+		): SequenceDrop | null => {
 			const element = sequenceReorderWrapperRef.current;
 			if (!element) {
 				return null;
 			}
 
 			const rect = element.getBoundingClientRect();
-			const before = clientY < rect.top + rect.height / 2;
-			const insertionIndex = getEditorSequenceReorderInsertionIndex({
-				sourceIndexes: dragData.siblingIndexes,
-				targetIndex: siblingIndex,
-				position: before ? 'before' : 'after',
+			const target = getTimelineLayerReorderTarget({
+				sources,
+				nodePathInfo,
+				parentId,
+				fileName: validatedLocation?.source ?? null,
+				siblingIndex,
+				position: clientY < rect.top + rect.height / 2 ? 'before' : 'after',
 			});
-
-			if (insertionIndex === null) {
-				return {
-					type: 'invalid',
-					reason: 'This sequence is already in that position.',
-				};
-			}
-
-			return {
-				type: 'valid',
-				dragData,
-				position: before ? ('before' as const) : ('after' as const),
-			};
+			return target.canDrop ? {sources, position: target.position} : null;
 		},
-		[
-			nodePath,
-			nodePathInfo?.numberOfSequencesWithThisNodePath,
-			nodePathKey,
-			parentId,
-			siblingIndex,
-			validatedLocation?.source,
-		],
+		[nodePathInfo, parentId, siblingIndex, validatedLocation?.source],
 	);
 
 	const reorderSequenceFromPointer = useCallback(
-		async (dropTarget: Extract<SequenceDropTarget, {type: 'valid'}>) => {
+		async (dropTarget: SequenceDrop) => {
 			if (
 				!canReorderSequence ||
 				previewServerState.type !== 'connected' ||
@@ -728,7 +655,7 @@ const TimelineSequenceItemInner: React.FC<{
 			try {
 				const result = await reorderSequence({
 					fileName: validatedLocation.source,
-					sourceNodePaths: [...dropTarget.dragData.sourceNodePaths],
+					sourceNodePaths: [...dropTarget.sources.sourceNodePaths],
 					targetNodePath: nodePath,
 					position: dropTarget.position,
 					clientId: previewServerState.clientId,
@@ -805,53 +732,18 @@ const TimelineSequenceItemInner: React.FC<{
 
 			stopPointerSession.current?.();
 
-			const selectedNodePathInfos = getEditorSequenceReorderSelection({
-				draggedItem: {type: 'sequence', nodePathInfo},
+			const reorderSources = getTimelineLayerReorderSources({
+				nodePathInfo,
+				parentId,
+				fileName: validatedLocation.source,
 				selectedItems,
+				rows: timelineRowsRef.current,
 			});
-			const sourceRows = selectedNodePathInfos.map((info) => {
-				const key = Internals.makeSequencePropsSubscriptionKey(
-					info.sequenceSubscriptionKey,
-				);
-				return timelineRowsRef.current.find(
-					(row) =>
-						row.track.nodePathInfo !== null &&
-						Internals.makeSequencePropsSubscriptionKey(
-							row.track.nodePathInfo.sequenceSubscriptionKey,
-						) === key,
-				);
-			});
-			if (
-				sourceRows.some(
-					(row, index) =>
-						!row ||
-						row.track.sequence.parent !== parentId ||
-						selectedNodePathInfos[index].numberOfSequencesWithThisNodePath !==
-							1 ||
-						selectedNodePathInfos[index].sequenceSubscriptionKey
-							.absolutePath !== nodePath.absolutePath,
-				)
-			) {
+			if (!reorderSources.canReorder) {
 				return;
 			}
 
-			const orderedSourceRows = sourceRows
-				.map((row) => row!)
-				.sort((left, right) => left.siblingIndex - right.siblingIndex);
-
-			const dragData: SequenceReorderDragData = {
-				fileName: validatedLocation.source,
-				sourceNodePaths: selectedNodePathInfos.map(
-					(info) => info.sequenceSubscriptionKey,
-				),
-				sourceNodePathKeys: selectedNodePathInfos.map((info) =>
-					Internals.makeSequencePropsSubscriptionKey(
-						info.sequenceSubscriptionKey,
-					),
-				),
-				parentId,
-				siblingIndexes: sourceRows.map((row) => row!.siblingIndex),
-			};
+			const {sources, rows: orderedSourceRows} = reorderSources;
 			const sourceElement = e.currentTarget;
 			const sourceRect = sourceElement.getBoundingClientRect();
 			const startX = e.clientX;
@@ -859,8 +751,7 @@ const TimelineSequenceItemInner: React.FC<{
 			let currentClientY = startY;
 			let dragPreview: HTMLDivElement | null = null;
 			let activeDropTarget: SequencePointerDropTarget | null = null;
-			let activeDrop: Extract<SequenceDropTarget, {type: 'valid'}> | null =
-				null;
+			let activeDrop: SequenceDrop | null = null;
 			let didDrag = false;
 			let previousUserSelect = '';
 			let previousWebkitUserSelect = '';
@@ -870,14 +761,14 @@ const TimelineSequenceItemInner: React.FC<{
 					clientX: startX,
 					clientY,
 				});
-				const dropTarget = pointerDropTarget?.getDropTarget(clientY, dragData);
+				const dropTarget = pointerDropTarget?.getDropTarget(clientY, sources);
 
 				if (activeDropTarget !== pointerDropTarget) {
 					activeDropTarget?.setDropIndicator(null);
 				}
 
 				activeDropTarget = pointerDropTarget;
-				activeDrop = dropTarget?.type === 'valid' ? dropTarget : null;
+				activeDrop = dropTarget ?? null;
 				activeDropTarget?.setDropIndicator(activeDrop?.position ?? null);
 			};
 
@@ -1111,6 +1002,7 @@ const TimelineSequenceItemInner: React.FC<{
 					: null;
 
 			saveSequenceProps({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes: [
@@ -1125,8 +1017,7 @@ const TimelineSequenceItemInner: React.FC<{
 				],
 				setPropStatuses,
 				clientId: previewServerState.clientId,
-				undoLabel: newValue ? 'Hide sequence' : 'Show sequence',
-				redoLabel: newValue ? 'Hide sequence again' : 'Show sequence again',
+				actionLabel: newValue ? 'Hide sequence' : 'Show sequence',
 			});
 		},
 		[
@@ -1330,8 +1221,9 @@ const TimelineSequenceItemInner: React.FC<{
 		setIsRenaming(true);
 	}, [canRenameThisSequence]);
 
+	const effectsSource = useEffectsSource(nodePath);
 	const canAddEffect =
-		canApplyEffects(sequence, nodePathInfo) &&
+		getEffectAddition({sequence, nodePathInfo, effectsSource}).canAdd &&
 		canMutateEffects &&
 		Boolean(validatedLocation?.source);
 	const canCrop = useRuntimeValueSelector({
@@ -1508,16 +1400,7 @@ const TimelineSequenceItemInner: React.FC<{
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
@@ -1585,7 +1468,11 @@ const TimelineSequenceItemInner: React.FC<{
 												},
 											]
 										: []),
-									...(canApplyEffects(sequence, nodePathInfo)
+									...(getEffectAddition({
+										sequence,
+										nodePathInfo,
+										effectsSource: null,
+									}).canAdd
 										? [
 												{
 													type: 'item' as const,
@@ -1615,7 +1502,7 @@ const TimelineSequenceItemInner: React.FC<{
 			canAddEffect,
 			canCrop,
 			canRotate,
-			canConfigureApps,
+			onConfigureApps,
 			canOpenInEditor,
 			canRenameThisSequence,
 			codingAgentInfo,
@@ -1668,7 +1555,7 @@ const TimelineSequenceItemInner: React.FC<{
 		canMutateEffects &&
 		nodePath !== null &&
 		validatedLocation !== null &&
-		canApplyEffects(sequence, nodePathInfo);
+		getEffectAddition({sequence, nodePathInfo, effectsSource}).canAdd;
 
 	const sequenceReorderLineStyle = useMemo((): React.CSSProperties | null => {
 		if (sequenceDropIndicator !== 'before') {

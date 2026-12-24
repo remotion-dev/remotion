@@ -33,6 +33,14 @@ Archives, codec build inputs and test videos are downloaded on demand and checke
 
 `sys/build.rs` extracts the selected archive into Cargo's output directory and uses the checked-in binding for the same target. Bindings are named after their canonical Rust target triples.
 
+## Windows releases
+
+Local builds leave the unsigned files in `packages/compositor-win32-x64-msvc`.
+Releases reuse matching binaries from [the signed ZIP](windows-x64-signed.zip).
+The ZIP includes six replacement runtime DLLs. The replacement zlib removes
+the dependency on `msvcr100.dll`. See the [Windows signing instructions](../../../scripts/windows-signing.md)
+when changing these files.
+
 ## Rebuild FFmpeg
 
 Run the existing build recipe from `packages/compositor/ffmpeg/build`:

@@ -1,5 +1,8 @@
 import React, {useContext, useLayoutEffect, useMemo, useRef} from 'react';
-import {evaluateSourcePropStatuses} from '../evaluate-source-expressions.js';
+import {
+	evaluateSourcePropStatuses,
+	getPropStatusesForSequenceStatus,
+} from '../evaluate-source-expressions.js';
 import {
 	getFrameInKeyframedStatusClock,
 	resolveDragOverrideValue,
@@ -295,21 +298,6 @@ export const getEffectPropStatusesCtx = ({
 	});
 };
 
-export const getPropStatusesForSequenceStatus = (
-	status: CanUpdateSequencePropsResponse | null,
-	videoConfigValues: VideoConfigValues | null,
-) => {
-	if (!status) {
-		return undefined;
-	}
-
-	if (!status.canUpdate) {
-		return undefined;
-	}
-
-	return evaluateSourcePropStatuses(status.props, videoConfigValues);
-};
-
 export const getPropStatusesCtx = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey,
@@ -317,6 +305,7 @@ export const getPropStatusesCtx = (
 	return getPropStatusesForSequenceStatus(
 		propStatuses[makeSequencePropsSubscriptionKey(nodePath)] ?? null,
 		nodePath.videoConfigValues,
+		false,
 	);
 };
 
@@ -374,13 +363,28 @@ export const useMemoizedEffects = ({
 		[optimistic, optimisticNodePath, sourceEffects],
 	);
 	const {effects} = projection;
+	const reconcileOwner = useRef({}).current;
+	// A string, so that a new but equal node path keeps the owner.
+	const reconcileKey =
+		optimisticNodePath === null
+			? null
+			: OptimisticEffects.keyForNode(optimisticNodePath);
+	useLayoutEffect(
+		() => () => {
+			if (reconcileKey !== null)
+				OptimisticEffects.releaseReconcileOwner(reconcileKey, reconcileOwner);
+		},
+		[reconcileKey, reconcileOwner],
+	);
 	useLayoutEffect(() => {
 		if (optimisticNodePath !== null)
 			OptimisticEffects.reconcile(
 				optimisticNodePath,
 				sourceEffects.map((effect) => effect.definition),
+				reconcileOwner,
+				optimistic,
 			);
-	}, [optimisticNodePath, optimistic, sourceEffects]);
+	}, [optimisticNodePath, optimistic, sourceEffects, reconcileOwner]);
 	const effectDragOverrides = useEffectDragOverridesForNodePath(nodePath);
 	const sequenceStatus = usePropStatusForNodePath(nodePath);
 

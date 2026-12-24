@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
@@ -6,16 +7,16 @@ import type {
 	SequencePropsSubscriptionKey,
 	TSequence,
 } from 'remotion';
+import {getProjectedEffects} from '../../helpers/optimistic-effect-projection';
 import type {
 	MoveEffectKeyframeChange,
 	MoveSequenceKeyframeChange,
 } from './call-move-keyframe';
-import {
-	getKeyframedSequenceDragTargets,
-	isKeyframeInSequenceSource,
-	type TimelineSequenceEffectKeyframeDragTarget,
-	type TimelineSequenceKeyframeDragTarget,
-} from './get-keyframed-sequence-drag-targets';
+
+const {getKeyframedSequenceDragTargets, isKeyframeInSequenceSource} =
+	EditorInternals;
+
+type KeyframeTargets = ReturnType<typeof getKeyframedSequenceDragTargets>;
 
 type KeyframePreview = {
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -125,14 +126,18 @@ export const getPlaybackRateKeyframeChanges = ({
 			nodePath: descendantNodePath,
 			sequence,
 			sequences,
-			propStatuses,
+			...getProjectedEffects({
+				nodePath: descendantNodePath,
+				sequence,
+				propStatuses,
+			}),
 			isDescendant: sequence.id !== root.id,
 		});
 
 		const addMoves = (
 			target:
-				| TimelineSequenceKeyframeDragTarget
-				| TimelineSequenceEffectKeyframeDragTarget,
+				| KeyframeTargets['sequenceKeyframes'][number]
+				| KeyframeTargets['effectKeyframes'][number],
 			effectIndex: number | null,
 		) => {
 			const adjustment = target.status.keyframeDisplayOffsetAdjustment ?? 0;

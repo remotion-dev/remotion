@@ -6,6 +6,7 @@ import { BASE_PATH } from "../../lib/base-path";
 import {
   CONNECT_MESSAGE,
   createMessageHub,
+  type PreviewClipboardEvent,
   type PreviewHost,
   type PreviewKeyEvent,
 } from "./bridge";
@@ -19,6 +20,8 @@ export const usePreviewHost = ({
   previewOrigin,
   onError,
   onKeyDown,
+  onClipboardEvent,
+  onArrowKeyReleased,
   onChangeCommitted,
 }: {
   iframeRef: React.RefObject<HTMLIFrameElement | null>;
@@ -30,6 +33,8 @@ export const usePreviewHost = ({
   previewOrigin: string | null;
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => void;
+  onClipboardEvent: (event: PreviewClipboardEvent) => void;
+  onArrowKeyReleased: () => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
 }) => {
   const [generation, reloadPreview] = useReducer((n: number) => n + 1, 0);
@@ -37,9 +42,13 @@ export const usePreviewHost = ({
   const [error, setError] = useState<string | null>(null);
   const onErrorRef = useRef(onError);
   const onKeyDownRef = useRef(onKeyDown);
+  const onClipboardEventRef = useRef(onClipboardEvent);
+  const onArrowKeyReleasedRef = useRef(onArrowKeyReleased);
   const onChangeCommittedRef = useRef(onChangeCommitted);
   onErrorRef.current = onError;
   onKeyDownRef.current = onKeyDown;
+  onClipboardEventRef.current = onClipboardEvent;
+  onArrowKeyReleasedRef.current = onArrowKeyReleased;
   onChangeCommittedRef.current = onChangeCommitted;
 
   useEffect(() => {
@@ -94,6 +103,8 @@ export const usePreviewHost = ({
         },
         onError: (message) => onErrorRef.current(message),
         onKeyDown: (event) => onKeyDownRef.current(event),
+        onClipboardEvent: (event) => onClipboardEventRef.current(event),
+        onArrowKeyReleased: () => onArrowKeyReleasedRef.current(),
         onChangeCommitted: (changes) => onChangeCommittedRef.current(changes),
       });
       pending = created;

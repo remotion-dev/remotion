@@ -1,4 +1,5 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {ScaledOpacityPanel} from './scaled-opacity';
 
 const colors = [
 	'blue',
@@ -248,7 +249,7 @@ const translatedBox = {
 export const translatedOpacity = {
 	id: 'translated-opacity',
 	width: 416,
-	height: 48,
+	height: 148,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -298,6 +299,17 @@ export const translatedOpacity = {
 					</div>
 				),
 			)}
+			<div
+				style={{
+					position: 'absolute',
+					left: 0,
+					top: 48,
+					width: 160,
+					height: 100,
+				}}
+			>
+				<ScaledOpacityPanel blur={false} />
+			</div>
 		</AbsoluteFill>
 	),
 } as const;
@@ -394,4 +406,48 @@ export const nestedFillOpacity = {
 	fps: 30,
 	durationInFrames: 2,
 	component: NestedFillOpacity,
+} as const;
+
+const CanvasTint = () => {
+	const frame = useCurrentFrame();
+	const canvas = frame === 0 || frame === 2 || frame === 4;
+	return (
+		<AbsoluteFill>
+			{[0.125, 0.33, 0.5, 0.75].map((alpha) => (
+				<div key={alpha} style={{position: 'relative', height: 40}}>
+					{canvas ? (
+						<canvas
+							ref={(node) => {
+								if (!node) return;
+								const ctx = node.getContext('2d')!;
+								ctx.fillStyle = '#3561b4';
+								ctx.fillRect(0, 0, 160, 40);
+								ctx.fillStyle = '#ffa';
+								for (let x = 0; x < 160; x += 4) ctx.fillRect(x, 0, 2, 40);
+							}}
+							width={160}
+							height={40}
+							style={{display: 'block'}}
+						/>
+					) : (
+						<AbsoluteFill style={{backgroundColor: '#3561b4'}} />
+					)}
+					{frame === 3 && <canvas style={{display: 'none'}} />}
+					<AbsoluteFill
+						style={{
+							opacity: frame === 2 ? 0.6 : frame === 4 ? 0.35 : 1,
+							backgroundColor: 'rgba(102,34,54,' + alpha + ')',
+						}}
+					/>
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const canvasTint = {
+	...solidOpacity,
+	id: 'canvas-tint',
+	durationInFrames: 5,
+	component: CanvasTint,
 } as const;

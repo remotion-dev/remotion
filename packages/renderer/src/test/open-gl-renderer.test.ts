@@ -1,8 +1,10 @@
 import {expect, test} from 'bun:test';
 import {getOpenGlRenderer} from '../open-browser';
 
-test('uses the Chrome default in v4', () => {
-	expect(getOpenGlRenderer(undefined, false)).toEqual([]);
+test('preserves automatic SwiftShader fallback with the default renderer in v4', () => {
+	expect(getOpenGlRenderer(undefined, false)).toEqual([
+		'--enable-unsafe-swiftshader',
+	]);
 });
 
 test('uses ANGLE with automatic SwiftShader fallback in v5', () => {

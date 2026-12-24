@@ -2,6 +2,7 @@ import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
 import {parseFontFamilies} from './parse-font-families';
+import {hasClampedLines} from './text/has-clamped-lines';
 
 type RegisteredFontFace = ReturnType<
 	typeof NoReactInternals.getRegisteredFontFaces
@@ -573,7 +574,21 @@ export const getEmbeddedFontStyleForSvg = (
 		// text nor innerText contains it, and the marker can use another subset.
 		if (textElement instanceof HTMLElement) {
 			const style = getComputedStyle(textElement);
-			if (style.textOverflow === 'ellipsis' && style.overflow !== 'visible')
+			// An empty inline box still depends on the host font for its line strut.
+			if (!textElement.hasChildNodes()) {
+				collectFonts(' ', style);
+				// An empty inline decoration can paint padding using its own font metrics.
+				for (const selector of ['::before', '::after']) {
+					const pseudo = getComputedStyle(textElement, selector);
+					if (pseudo.content === '""' && pseudo.display.startsWith('inline'))
+						collectFonts(' ', pseudo);
+				}
+			}
+
+			if (
+				(style.textOverflow === 'ellipsis' && style.overflow !== 'visible') ||
+				hasClampedLines(textElement, style)
+			)
 				collectFonts('…', style);
 		}
 
