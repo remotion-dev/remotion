@@ -4,6 +4,7 @@ import {hasHardImageEdges} from './has-hard-image-edges';
 
 type Crop = {
 	cached: {
+		inset: number;
 		image: HTMLImageElement;
 		src: string;
 		left: number;
@@ -218,6 +219,32 @@ export const drawRoundedCanvas = ({
 	return true;
 };
 
+// Copy the sides first so the top and bottom include the corners.
+const extendEdges = (
+	layer: OffscreenCanvasRenderingContext2D,
+	inset: number,
+) => {
+	const {canvas} = layer;
+	const span = canvas.width;
+	const right = span - inset;
+	const bottom = canvas.height - inset;
+	const height = bottom - inset;
+	layer.drawImage(canvas, inset, inset, 1, height, 0, inset, inset, height);
+	layer.drawImage(
+		canvas,
+		right - 1,
+		inset,
+		1,
+		height,
+		right,
+		inset,
+		inset,
+		height,
+	);
+	layer.drawImage(canvas, 0, inset, span, 1, 0, 0, span, inset);
+	layer.drawImage(canvas, 0, bottom - 1, span, 1, 0, bottom, span, inset);
+};
+
 // Chromium samples a clipped CSS image differently from a whole image
 // scaled to the same size. Canvas can reuse a downsampled decode even at
 // low quality. Copy the visible texels at 1:1 before scaling the crop.
@@ -246,7 +273,7 @@ export const drawCroppedImage = async ({
 	} = fit;
 	// Bilinear filtering can bleed adjacent pixels across a magnified crop.
 	// At whole texel boundaries, isolate just the crop so the edge clamps.
-	const {a, b, c, d} = ctx.getTransform();
+	const {a, b, c, d, e, f} = ctx.getTransform();
 	const magnified =
 		b === 0 &&
 		c === 0 &&
@@ -273,7 +300,41 @@ export const drawCroppedImage = async ({
 	if (!fitsCropBudget(width, height)) return false;
 	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
 	if (typeof ctx.isContextLost !== 'function') return false;
-	const scratch = acquireCrop(buffers, image, width, height);
+	// A cropped drawImage snaps fractional edges. A pattern keeps coverage
+	// at the rectangle boundary, but samples at the pixel center even if
+	// that center lies outside the image. Cover half a device pixel plus
+	// the bilinear footprint in source texels.
+	const scaledWidth = a * destWidth;
+	const scaledHeight = d * destHeight;
+	const x = a * destX + e;
+	const y = d * destY + f;
+	const padding =
+		a === d &&
+		a > 1 &&
+		!Number.isInteger(a) &&
+		b === 0 &&
+		c === 0 &&
+		scaledWidth < sourceWidth &&
+		scaledHeight < sourceHeight &&
+		[x, y, x + scaledWidth, y + scaledHeight].some(
+			(edge) => !Number.isInteger(edge),
+		) &&
+		!hasHardImageEdges()
+			? Math.ceil(
+					(Math.max(sourceWidth / scaledWidth, sourceHeight / scaledHeight) +
+						1) /
+						2,
+				)
+			: 0;
+	const inset = fitsCropBudget(width + 2 * padding, height + 2 * padding)
+		? padding
+		: 0;
+	const scratch = acquireCrop(
+		buffers,
+		image,
+		width + 2 * inset,
+		height + 2 * inset,
+	);
 	if (!scratch) return false;
 	const buffer = scratch.current;
 	const src = image.currentSrc;
@@ -282,6 +343,7 @@ export const drawCroppedImage = async ({
 		!cached ||
 		cached.image !== image ||
 		cached.src !== src ||
+		cached.inset !== inset ||
 		cached.left !== left ||
 		cached.top !== top ||
 		!image.complete ||
@@ -315,7 +377,22 @@ export const drawCroppedImage = async ({
 				image.currentSrc !== src
 			)
 				return false;
-			buffer.drawImage(bitmap, 0, 0);
+			buffer.drawImage(
+				bitmap,
+				0,
+				0,
+				width,
+				height,
+				inset,
+				inset,
+				width,
+				height,
+			);
+			if (inset) {
+				buffer.globalCompositeOperation = 'source-over';
+				extendEdges(buffer, inset);
+			}
+
 			if (
 				src &&
 				image.complete &&
@@ -334,17 +411,38 @@ export const drawCroppedImage = async ({
 				image.addEventListener('error', clear);
 				// Restoration clears the surface even when no frame saw the loss.
 				buffer.canvas.addEventListener('contextrestored', clear);
-				scratch.cached = {image, src, left, top, clear};
+				scratch.cached = {image, src, left, top, inset, clear};
 			}
 		} finally {
 			bitmap.close();
 		}
 	}
 
+	if (inset) {
+		const pattern = ctx.createPattern(buffer.canvas, 'no-repeat');
+		if (pattern) {
+			pattern.setTransform(
+				new DOMMatrix()
+					.translate(destX, destY)
+					.scale(destWidth / sourceWidth, destHeight / sourceHeight)
+					.translate(left - sourceX - inset, top - sourceY - inset),
+			);
+			ctx.save();
+			try {
+				ctx.fillStyle = pattern;
+				ctx.fillRect(destX, destY, destWidth, destHeight);
+			} finally {
+				ctx.restore();
+			}
+
+			return true;
+		}
+	}
+
 	ctx.drawImage(
 		buffer.canvas,
-		sourceX - left,
-		sourceY - top,
+		sourceX - left + inset,
+		sourceY - top + inset,
 		sourceWidth,
 		sourceHeight,
 		destX,
@@ -391,31 +489,7 @@ const drawZoomEdges = (
 		layer.restore();
 	}
 
-	// Copy the sides first so the top and bottom include the corners.
-	layer.drawImage(layer.canvas, 2, 2, 1, height, 0, 2, 2, height);
-	layer.drawImage(
-		layer.canvas,
-		width + 1,
-		2,
-		1,
-		height,
-		width + 2,
-		2,
-		2,
-		height,
-	);
-	layer.drawImage(layer.canvas, 0, 2, width + 4, 1, 0, 0, width + 4, 2);
-	layer.drawImage(
-		layer.canvas,
-		0,
-		height + 1,
-		width + 4,
-		1,
-		0,
-		height + 2,
-		width + 4,
-		2,
-	);
+	extendEdges(layer, 2);
 	const pattern = ctx.createPattern(layer.canvas, 'no-repeat');
 	if (!pattern) return false;
 	ctx.save();
