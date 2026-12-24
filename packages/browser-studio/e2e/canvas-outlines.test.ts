@@ -907,6 +907,7 @@ test('scale edges scale the pressed or the selected layers', async ({page}) => {
 		Loose: [`scale: ${keyframed}`],
 		Left: [],
 		Right: ['scale: 1.5'],
+		Small: ['scale: 0.1'],
 		Parent: [],
 		Child: [],
 		Twin: [`scale: ${keyframed}`],
@@ -951,6 +952,7 @@ ${div('Grow', 'left: 500, top: 100, width: 100, height: 60', 'Grow')}
 ${div('Loose', 'left: 800, top: 100, width: 100, height: 60', 'Loose')}
 ${div('Left', 'left: 100, top: 300, width: 100, height: 50', 'Left')}
 ${div('Right', 'left: 300, top: 300, width: 100, height: 50', 'Right')}
+${div('Small', 'left: 50, top: 400, width: 600, height: 500', 'Small')}
 ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParent\n${div('Child', 'left: 100, top: 70, width: 100, height: 60', 'Child', '\t\t\t\t')}\n\t\t\t`)}
 			<Twin label="Twin A" top={300} />
 			<Sequence name="Later" from={6}>
@@ -1130,6 +1132,22 @@ ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParen
 		await page.keyboard.press('ControlOrMeta+z');
 		styles.Left = [];
 		styles.Right = ['scale: 1.5'];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('a selected layer whose scale does not change keeps the change of the other layer', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.click('Left');
+		await canvas.click('Small', ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await dragEdge('right', [200, 325], [25, 0]);
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		await page.mouse.move(origin.x + 200.4 * scale, origin.y + 325 * scale);
+		await page.mouse.up();
+		styles.Left = ['scale: 1.004'];
+		await canvas.expectSource(getSource());
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Left = [];
 		await canvas.expectSource(getSource());
 	});
 

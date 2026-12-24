@@ -115,7 +115,8 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 							key,
 							value,
 						),
-					clear: preview.cancel,
+					// The preview ends in saveSelectedOutlineMove(), together for all layers.
+					clear: () => undefined,
 				},
 				onDragStart: () => {
 					onDraggingChange(true);
