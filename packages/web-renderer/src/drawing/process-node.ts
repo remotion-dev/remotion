@@ -1742,14 +1742,25 @@ export const processNode = async ({
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
 		const photoMask = precompositing.needsMaskImage;
+		// Chromium rasterizes a card with a clip or a solid image background
+		// differently from a standalone composited image.
+		const paintedPhoto =
+			is3DPrecomposition &&
+			defaultScale === 2 &&
+			(element instanceof HTMLImageElement
+				? computedStyle.backgroundColor.startsWith('rgb(')
+				: computedStyle.overflow === 'hidden' ||
+					computedStyle.overflow === 'clip');
 		const tiltedPhoto =
 			is3DPrecomposition &&
 			!hasBackdrop &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
-			// A gradient mask also needs the reverse correction when
+			// Masked and clipped photos need the reverse correction when
 			// the near edge pushes average magnification above 1.5.
-			(defaultScale === 1 || (photoMask && defaultScale === 2)) &&
+			(defaultScale === 1 ||
+				(photoMask && defaultScale === 2) ||
+				paintedPhoto) &&
 			!filter &&
 			!preserve3d &&
 			// Apply the fade after projection. Gradient masks paint into the same
@@ -1785,6 +1796,7 @@ export const processNode = async ({
 		if (
 			tiltedPhoto &&
 			layerScale > 1 &&
+			(!paintedPhoto || photoMask || layerScale !== defaultScale) &&
 			projectedCrop &&
 			initialRect === precomposeRect
 		) {

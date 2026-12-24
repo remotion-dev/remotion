@@ -1,4 +1,4 @@
-import {Img, useCurrentFrame} from 'remotion';
+import {Img, useCurrentFrame, useVideoConfig} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
@@ -43,6 +43,8 @@ type PhotoLayout =
 	| 'group'
 	| 'fade'
 	| 'masked'
+	| 'painted'
+	| 'clipped'
 	| 'wrapped'
 	| 'direct'
 	| 'nested'
@@ -54,6 +56,7 @@ type PhotoLayout =
 	| 'transparent';
 const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 	const frame = useCurrentFrame();
+	const {width, height} = useVideoConfig();
 	if (variant === 'group') {
 		return (
 			<div style={{position: 'absolute', inset: 0, opacity: 0.6}}>
@@ -104,12 +107,24 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 				? 'linear-gradient(90deg, transparent 50%, black 50%)'
 				: 'none',
 		position: 'absolute',
-		left: 64 - 82 * density,
-		top: 64 - 148 * density,
+		left: width / 2 - 82 * density,
+		top: height / 2 - 148 * density,
 		width: 164 * density,
 		height: 296 * density,
 		transform: `perspective(570px) ${turn} scale(${1.375 / density})`,
 	} as const;
+	if (variant === 'painted')
+		return (
+			<Img
+				src={reference ? low : full}
+				style={{
+					...layout,
+					backgroundColor: 'red',
+					objectFit: 'cover',
+					display: 'block',
+				}}
+			/>
+		);
 	if (variant === 'direct')
 		return (
 			<Img
@@ -129,8 +144,13 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 		/>
 	);
 	return (
-		<div style={{...layout, overflow: 'hidden'}}>
-			{variant === 'wrapped' || variant === 'fade' || variant === 'masked' ? (
+		<div
+			style={{...layout, overflow: variant === 'clipped' ? 'clip' : 'hidden'}}
+		>
+			{variant === 'clipped' ||
+			variant === 'wrapped' ||
+			variant === 'fade' ||
+			variant === 'masked' ? (
 				photo
 			) : variant === 'nested' ? (
 				<>
@@ -184,11 +204,17 @@ const composition = {
 test.runIf(server.browser === 'chromium')(
 	'preserves image detail on tilted planes',
 	async () => {
-		const render = async (frame: number, variant: PhotoLayout = 'wrapped') =>
+		const wide = {width: 640, height: 360};
+		const render = async (
+			frame: number,
+			variant: PhotoLayout = 'wrapped',
+			size = {width: composition.width, height: composition.height},
+		) =>
 			(
 				await renderStillOnWeb({
 					composition: {
 						...composition,
+						...size,
 						component: () => <TiltedPhoto variant={variant} />,
 					},
 					frame,
@@ -208,6 +234,16 @@ test.runIf(server.browser === 'chromium')(
 					reference,
 					await render(frame, variant),
 				);
+		}
+
+		// Include the near edge in the viewport. It can suggest 2x even
+		// when the far corner of a painted card is sampled at 1x.
+		for (const variant of ['wrapped', 'clipped', 'painted'] as const) {
+			await expectExactPixels(
+				{...composition, ...wide},
+				await render(9, variant, wide),
+				await render(8, variant, wide),
+			);
 		}
 
 		// At 60% opacity the alpha byte is exactly 153. A fade on the card
