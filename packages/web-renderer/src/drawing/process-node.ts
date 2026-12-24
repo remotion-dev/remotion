@@ -24,7 +24,7 @@ import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {
 	drawBackdropBlur,
-	drawColorFilteredBlur,
+	drawFilteredBlur,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
@@ -2070,7 +2070,9 @@ export const processNode = async ({
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
 		if (!strips && !svgFilteredLayer && filter && !finalOpacity) {
-			let painted = false;
+			let foregroundFiltered = false;
+			const shadowOnly =
+				backdropBlur && /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
 			if (
 				backdropBlur &&
 				!hidden &&
@@ -2089,7 +2091,7 @@ export const processNode = async ({
 				context.globalCompositeOperation === 'source-over' &&
 				context.filter === 'none' &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-				isBackdropColorFilter(filter)
+				(shadowOnly || isBackdropColorFilter(filter))
 			) {
 				const zoom = element.currentCSSZoom ?? 1;
 				const radius = parseFloat(computedStyle.borderRadius) * zoom;
@@ -2127,13 +2129,13 @@ export const processNode = async ({
 						sample.y -= parentRect.top;
 					}
 
-					painted = await drawColorFilteredBlur({
+					foregroundFiltered = await drawFilteredBlur({
 						sample,
 						context,
 						foreground: tempContext,
 						box,
 						ownerDocument: element.ownerDocument,
-						filter,
+						filter: shadowOnly ? null : filter,
 						blur: scalePixelLengths(computedStyle.backdropFilter, zoom),
 						radius,
 						internalState,
@@ -2141,7 +2143,7 @@ export const processNode = async ({
 				}
 			}
 
-			if (!painted) await applyCssFilter(tempContext);
+			if (!foregroundFiltered) await applyCssFilter(tempContext);
 		}
 
 		// A flat, percentage-based clip can use the destination canvas after

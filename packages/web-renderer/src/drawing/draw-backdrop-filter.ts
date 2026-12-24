@@ -868,7 +868,7 @@ export const drawRotatedBackdrop = async (
 	}
 };
 
-export const drawColorFilteredBlur = async ({
+export const drawFilteredBlur = async ({
 	context,
 	foreground,
 	box,
@@ -884,7 +884,7 @@ export const drawColorFilteredBlur = async ({
 	box: DOMRect;
 	sample: DOMRect;
 	ownerDocument: Document;
-	filter: string;
+	filter: string | null;
 	blur: string;
 	radius: number;
 	internalState: InternalState;
@@ -908,7 +908,7 @@ export const drawColorFilteredBlur = async ({
 	const blurred = await drawBackdropBlur({
 		...options,
 		context,
-		filter: blur + ' ' + filter,
+		filter: filter ? blur + ' ' + filter : blur,
 		radius,
 		roundedBox: radius > 0 ? box : null,
 		left,
@@ -916,7 +916,10 @@ export const drawColorFilteredBlur = async ({
 		width: Math.min(context.canvas.width, sample.right) - left,
 		height: Math.min(context.canvas.height, sample.bottom) - top,
 	});
-	if (!blurred) return false;
+	// The return value says whether the foreground filter was applied.
+	// A drop shadow belongs only to the foreground alpha, so leave it
+	// for the normal CSS filter pass after painting the backdrop.
+	if (!blurred || !filter) return false;
 	// Use the same sRGB matrix on the foreground. Canvas brightness
 	// truncates half-white to 127 instead of rounding to 128.
 	foreground.save();

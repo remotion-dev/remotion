@@ -256,7 +256,7 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
-const ColorOverBlur = ({contrast}: {readonly contrast: boolean}) => (
+const ColorOverBlur = ({filter}: {readonly filter: string}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -269,9 +269,9 @@ const ColorOverBlur = ({contrast}: {readonly contrast: boolean}) => (
 				position: 'absolute',
 				inset: 8,
 				backdropFilter: 'blur(4px)',
-				filter: contrast ? 'contrast(2)' : 'brightness(0.5)',
-				background: contrast ? '#eef3' : 'transparent',
-				borderRadius: contrast ? 0 : 8,
+				filter,
+				background: filter === 'contrast(2)' ? '#eef3' : 'transparent',
+				borderRadius: filter === 'contrast(2)' ? 0 : 8,
 			}}
 		>
 			<div
@@ -281,8 +281,11 @@ const ColorOverBlur = ({contrast}: {readonly contrast: boolean}) => (
 	</div>
 );
 
-const FilteredBlur = () => <ColorOverBlur contrast={false} />;
-const ContrastedBlur = () => <ColorOverBlur contrast />;
+const FilteredBlur = () => <ColorOverBlur filter="brightness(0.5)" />;
+const ContrastedBlur = () => <ColorOverBlur filter="contrast(2)" />;
+const DropShadowBlur = () => (
+	<ColorOverBlur filter="drop-shadow(4px 6px 0 blue)" />
+);
 
 const OverflowBlur = ({overflow}: {readonly overflow: 'hidden' | 'clip'}) => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
@@ -552,6 +555,7 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					FilteredBlur,
 					ContrastedBlur,
+					DropShadowBlur,
 					HiddenBlur,
 					ClipBlur,
 					TranslatedPanel,
