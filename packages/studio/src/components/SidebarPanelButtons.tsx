@@ -7,7 +7,7 @@ import {
 } from '../helpers/colors';
 import {SidebarContext} from '../state/sidebar';
 import {RenderQueueContext} from './RenderQueue/context';
-import {SegmentedControl} from './SegmentedControl';
+import {SidebarSegmentedControl} from './SegmentedControl';
 
 const header: React.CSSProperties = {
 	padding: '5px 32px 5px 6px',
@@ -41,9 +41,7 @@ export const SidebarPanelButtons: React.FC<{
 
 	return (
 		<div style={header}>
-			<SegmentedControl
-				size="compact"
-				needsWrapping={false}
+			<SidebarSegmentedControl
 				items={[
 					{
 						key: 'compositions',

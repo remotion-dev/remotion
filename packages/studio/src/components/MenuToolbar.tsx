@@ -1,7 +1,6 @@
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BACKGROUND,
@@ -19,16 +18,15 @@ import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
 import {SelectedModalContext} from '../state/modals';
-import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
-import {Row} from './layout';
+import {Row, Spacing} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
-import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
+import {ProjectBar} from './ProjectBar';
 import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
@@ -122,10 +120,8 @@ const DeclareLicenseButton: React.FC = () => {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-	readonly showUpdates: boolean;
-}> = ({readOnlyStudio, showUpdates}) => {
+}> = ({readOnlyStudio}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
-	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
@@ -164,11 +160,6 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<QuickSwitcherButton
-				variant="toolbar"
-				mode={selectedSidebarPanel === 'assets' ? 'assets' : 'compositions'}
-			/>
-			<SettingsButton showUpdates={showUpdates} />
 		</nav>
 	);
 };
@@ -300,11 +291,6 @@ export const MenuToolbar: React.FC<{
 	const sourceAvailable =
 		previewServerState.type === 'connected' &&
 		(!readOnlyStudio || browserStudioOperations !== null);
-	const showUpdates = canShowUpdates({
-		connectionStatus: previewServerState.type,
-		isBrowserStudio: browserStudioOperations !== null,
-		readOnlyStudio,
-	});
 	const showDeclareLicenseButton =
 		ENABLE_DECLARE_LICENSE_BUTTON &&
 		canEditStudioConfig({
@@ -351,17 +337,14 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation
-					readOnlyStudio={readOnlyStudio}
-					showUpdates={showUpdates}
-				/>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
 				<div style={{flex: 1, minWidth: 0}}>
 					<CanvasTabs />
 				</div>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-					<MenuBuildIndicator mobileLayout={mobileLayout} />
+					<MenuBuildIndicator reserveSpace={false} />
 					<SidebarCollapserControl side="right" />
 				</div>
 			</Row>
@@ -383,12 +366,15 @@ export const MenuToolbar: React.FC<{
 				/>
 			</div>
 			{mobileLayout ? null : <div style={flex} />}
-			<MenuBuildIndicator mobileLayout={mobileLayout} />
+			<Spacing x={mobileLayout ? 1 : 2} />
+			<ProjectBar>
+				<MenuBuildIndicator reserveSpace={!mobileLayout} />
+			</ProjectBar>
 			<div style={flex} />
 			<div style={fixedWidthRight}>
 				<UndoRedoButtons sourceAvailable={sourceAvailable} />
 				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-				<SettingsButton showUpdates={showUpdates} />
+				<SettingsButton />
 				<SidebarCollapserControl side="right" />
 			</div>
 		</Row>

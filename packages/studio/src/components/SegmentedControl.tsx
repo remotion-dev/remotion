@@ -12,6 +12,7 @@ import {
 	hoverableStyle,
 } from '../helpers/hoverable';
 import {useZIndex} from '../state/z-index';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
 
 const container: React.CSSProperties = {
 	display: 'flex',
@@ -51,6 +52,17 @@ const mediumItem: React.CSSProperties = {
 	padding: '3px 10px',
 };
 
+const sidebarContainer: React.CSSProperties = {
+	display: 'flex',
+};
+
+const sidebarItem: React.CSSProperties = {
+	...mediumItem,
+	flex: '1 1 auto',
+	padding: '2px 0',
+	borderRadius: WORKSPACE_CORNER_RADIUS,
+};
+
 export type SegmentedControlItem = Pick<
 	React.ButtonHTMLAttributes<HTMLButtonElement>,
 	'onDragEnter' | 'onDragLeave' | 'onDrop' | 'aria-description'
@@ -62,6 +74,16 @@ export type SegmentedControlItem = Pick<
 };
 
 type SegmentedControlSize = 'default' | 'medium' | 'compact';
+
+export const SidebarSegmentedControl: React.FC<{
+	readonly items: SegmentedControlItem[];
+}> = ({items}) => (
+	<SegmentedControlBase
+		items={items}
+		style={sidebarContainer}
+		itemStyle={sidebarItem}
+	/>
+);
 
 export const SegmentedControl: React.FC<{
 	readonly items: SegmentedControlItem[];
@@ -84,6 +106,22 @@ export const SegmentedControl: React.FC<{
 		};
 	}, [needsWrapping]);
 
+	return (
+		<SegmentedControlBase
+			items={items}
+			style={controlStyle}
+			itemStyle={
+				size === 'compact' ? compactItem : size === 'medium' ? mediumItem : item
+			}
+		/>
+	);
+};
+
+const SegmentedControlBase: React.FC<{
+	readonly items: SegmentedControlItem[];
+	readonly style: React.CSSProperties;
+	readonly itemStyle: React.CSSProperties;
+}> = ({items, style, itemStyle}) => {
 	const onKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLDivElement>) => {
 			if (
@@ -115,9 +153,9 @@ export const SegmentedControl: React.FC<{
 	);
 
 	return (
-		<div style={controlStyle} onKeyDown={onKeyDown}>
+		<div style={style} onKeyDown={onKeyDown}>
 			{items.map((segment) => (
-				<Item key={segment.key} segment={segment} size={size} />
+				<Item key={segment.key} segment={segment} style={itemStyle} />
 			))}
 		</div>
 	);
@@ -125,18 +163,14 @@ export const SegmentedControl: React.FC<{
 
 const Item: React.FC<{
 	readonly segment: SegmentedControlItem;
-	readonly size: SegmentedControlSize;
-}> = ({segment, size}) => {
+	readonly style: React.CSSProperties;
+}> = ({segment, style}) => {
 	const {selected, onClick} = segment;
 	const {tabIndex} = useZIndex();
 
 	const itemStyle: React.CSSProperties = useMemo(() => {
 		return {
-			...(size === 'compact'
-				? compactItem
-				: size === 'medium'
-					? mediumItem
-					: item),
+			...style,
 			opacity: onClick === null ? 0.5 : 1,
 			...hoverableStyle({
 				idleBackground: selected ? INPUT_BACKGROUND : TRANSPARENT,
@@ -145,7 +179,7 @@ const Item: React.FC<{
 				hoverColor: onClick === null ? LIGHT_TEXT : WHITE,
 			}),
 		};
-	}, [onClick, selected, size]);
+	}, [onClick, selected, style]);
 
 	return (
 		<button

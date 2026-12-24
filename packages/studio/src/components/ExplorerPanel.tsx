@@ -17,7 +17,10 @@ import {
 	explorerSidebarTabs,
 	type ExplorerSidebarPanel,
 } from './ExplorerPanelRef';
+import {ProjectBar} from './ProjectBar';
+import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
 import {RenderQueue} from './RenderQueue';
+import {SettingsButton} from './SettingsButton';
 import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {Tab, Tabs} from './Tabs';
 
@@ -32,11 +35,19 @@ const container: React.CSSProperties = {
 
 const activityPanel = {
 	...container,
-	position: 'relative',
+	gap: 4,
 	minHeight: 0,
 	'--remotion-studio-background': TIMELINE_BACKGROUND_COLOR,
 	backgroundColor: BACKGROUND,
 } as React.CSSProperties;
+
+const panelContent: React.CSSProperties = {
+	display: 'flex',
+	flexDirection: 'column',
+	position: 'relative',
+	flex: 1,
+	minHeight: 0,
+};
 
 const renderQueue: React.CSSProperties = {
 	display: 'flex',
@@ -114,6 +125,54 @@ export const ExplorerPanel: React.FC<{
 		}, 500);
 	};
 
+	const panels = (
+		<>
+			{experimentalLayout ? (
+				<SidebarPanelButtons
+					onAssetDragEnter={onAssetDragEnter}
+					cancelAssetHover={cancelAssetHover}
+				/>
+			) : (
+				<Tabs style={{backgroundColor: BACKGROUND}}>
+					<Tab
+						selected={panel === 'compositions'}
+						onClick={() => selectExplorerPanel('compositions')}
+					>
+						Compositions
+					</Tab>
+					<Tab
+						selected={panel === 'assets'}
+						onClick={() => selectExplorerPanel('assets')}
+						onDragEnter={onAssetDragEnter}
+						onDragLeave={cancelAssetHover}
+					>
+						Assets
+					</Tab>
+				</Tabs>
+			)}
+			{panel === 'compositions' ? (
+				<CompositionSelector onCompositionSelected={onCompositionSelected} />
+			) : null}
+			{panel === 'assets' ? (
+				<AssetSelector readOnlyStudio={readOnlyStudio} />
+			) : null}
+			{/* Keep the native drag source mounted when hovering Assets. */}
+			{showQueue || draggingOutput ? (
+				<div
+					style={showQueue ? renderQueue : draggingQueue}
+					aria-hidden={!showQueue}
+					inert={!showQueue}
+					onDragStart={(event) => {
+						if (!event.defaultPrevented) setDraggingOutput(true);
+					}}
+					onDragEnd={() => setDraggingOutput(false)}
+				>
+					<RenderQueue />
+				</div>
+			) : null}
+		</>
+	);
+
 	return (
 		<CompSelectorRef>
 			<div
@@ -125,48 +184,19 @@ export const ExplorerPanel: React.FC<{
 				onPointerDown={(event) => event.stopPropagation()}
 			>
 				{experimentalLayout ? (
-					<SidebarPanelButtons
-						onAssetDragEnter={onAssetDragEnter}
-						cancelAssetHover={cancelAssetHover}
-					/>
+					<>
+						<ProjectBar>
+							<QuickSwitcherButton
+								variant="toolbar"
+								mode={panel === 'assets' ? 'assets' : 'compositions'}
+							/>
+							<SettingsButton />
+						</ProjectBar>
+						<div style={panelContent}>{panels}</div>
+					</>
 				) : (
-					<Tabs style={{backgroundColor: BACKGROUND}}>
-						<Tab
-							selected={panel === 'compositions'}
-							onClick={() => selectExplorerPanel('compositions')}
-						>
-							Compositions
-						</Tab>
-						<Tab
-							selected={panel === 'assets'}
-							onClick={() => selectExplorerPanel('assets')}
-							onDragEnter={onAssetDragEnter}
-							onDragLeave={cancelAssetHover}
-						>
-							Assets
-						</Tab>
-					</Tabs>
+					panels
 				)}
-				{panel === 'compositions' ? (
-					<CompositionSelector onCompositionSelected={onCompositionSelected} />
-				) : null}
-				{panel === 'assets' ? (
-					<AssetSelector readOnlyStudio={readOnlyStudio} />
-				) : null}
-				{/* Keep the native drag source mounted when hovering Assets. */}
-				{showQueue || draggingOutput ? (
-					<div
-						style={showQueue ? renderQueue : draggingQueue}
-						aria-hidden={!showQueue}
-						inert={!showQueue}
-						onDragStart={(event) => {
-							if (!event.defaultPrevented) setDraggingOutput(true);
-						}}
-						onDragEnd={() => setDraggingOutput(false)}
-					>
-						<RenderQueue />
-					</div>
-				) : null}
 			</div>
 		</CompSelectorRef>
 	);
