@@ -22,6 +22,7 @@ import {getNodeEditResult, type NodeReference} from './node-references';
 import {printJsxOpeningElement} from './print-jsx';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {getImportedName} from './sequence-props/imports';
+import {getJsxComponentIdentity} from './sequence-props/jsx-component-identity';
 import {parseAst} from './sequence-props/parse-ast';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
 import {
@@ -218,6 +219,70 @@ const getCanvasWrapInfo = (
 	return {blocker: null, dimensions};
 };
 
+const seriesIdentities = new Set([
+	'dev.remotion.remotion.Series',
+	'dev.remotion.transitions.TransitionSeries',
+]);
+
+// <Series> and <TransitionSeries> only accept their own components as direct
+// children. A wrapper around one of their sequences goes around the
+// sequence's only child instead, so the series keeps its structure.
+const getWrapTarget = (
+	ast: File,
+	path: NonNullable<ReturnType<typeof findJsxElementPathForDeletion>>,
+):
+	| {path: typeof path; insideSeriesSequence: boolean}
+	| {path: null; insideSeriesSequence: true} => {
+	let {parent} = path;
+	while (
+		parent &&
+		[
+			'JSXFragment',
+			'JSXExpressionContainer',
+			'LogicalExpression',
+			'ConditionalExpression',
+		].includes((parent.node as Node).type)
+	) {
+		parent = parent.parent;
+	}
+
+	const parentNode = parent?.node as Node | undefined;
+	if (parentNode?.type !== 'JSXElement') {
+		return {path, insideSeriesSequence: false};
+	}
+
+	const seriesIdentity = getJsxComponentIdentity({
+		ast,
+		jsxElement: parentNode.openingElement,
+	});
+	if (seriesIdentity === null || !seriesIdentities.has(seriesIdentity)) {
+		return {path, insideSeriesSequence: false};
+	}
+
+	const element = path.node as JSXElement;
+	if (
+		getJsxComponentIdentity({ast, jsxElement: element.openingElement}) !==
+		`${seriesIdentity}.Sequence`
+	) {
+		return {path: null, insideSeriesSequence: true};
+	}
+
+	const childIndices = element.children
+		.map((child, index) => ({child, index}))
+		.filter(
+			({child}) => child.type !== 'JSXText' || child.value.trim().length > 0,
+		);
+	const onlyChild = childIndices[0];
+	if (childIndices.length !== 1 || onlyChild.child.type !== 'JSXElement') {
+		return {path: null, insideSeriesSequence: true};
+	}
+
+	return {
+		path: path.get('children', onlyChild.index),
+		insideSeriesSequence: true,
+	};
+};
+
 export const canWrapNode = ({
 	input,
 	nodePath,
@@ -226,7 +291,8 @@ export const canWrapNode = ({
 	nodePath: SequenceNodePath;
 }) => {
 	const ast = parseAst(input);
-	const path = findJsxElementPathForDeletion(ast, nodePath);
+	const selectedPath = findJsxElementPathForDeletion(ast, nodePath);
+	const path = selectedPath ? getWrapTarget(ast, selectedPath).path : null;
 	if (!path || !(path.node as JSXElement).loc) {
 		return {canWrap: false, canvasWrapBlocker: null};
 	}
@@ -258,9 +324,16 @@ export const wrapNode = <Project extends CodemodProject>({
 	const ast = parseAst(input);
 	const captured = captureJsxNodePaths(ast);
 	const importSnapshots = captureImportSnapshots(ast);
-	const path = findJsxElementPathForDeletion(ast, node.nodePath);
-	if (!path) {
+	const selectedPath = findJsxElementPathForDeletion(ast, node.nodePath);
+	if (!selectedPath) {
 		throw new Error('Could not find the JSX element to wrap');
+	}
+
+	const {path, insideSeriesSequence} = getWrapTarget(ast, selectedPath);
+	if (!path) {
+		throw new Error(
+			'A direct child of <Series> or <TransitionSeries> can only be wrapped if it is a sequence with exactly one JSX child',
+		);
 	}
 
 	const original = path.node as JSXElement;
@@ -420,6 +493,14 @@ export const wrapNode = <Project extends CodemodProject>({
 	if (canvas !== null) {
 		for (const prop of ['from', 'trimBefore']) {
 			if (wrapper.props[prop] === 0) {
+				wrapperToInsert = wrapperToInsert.withoutProp(prop);
+			}
+		}
+
+		// The timing describes the sequence on its parent timeline. Inside the
+		// sequence, a wrapper without timing props spans the whole sequence.
+		if (insideSeriesSequence) {
+			for (const prop of ['from', 'durationInFrames', 'trimBefore']) {
 				wrapperToInsert = wrapperToInsert.withoutProp(prop);
 			}
 		}
