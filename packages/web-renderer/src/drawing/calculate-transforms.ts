@@ -722,7 +722,7 @@ const composeTransforms = ({
 	inherited: offset,
 }: {
 	transforms: Transform[];
-	snapLayers: boolean;
+	snapLayers: boolean | 'edges';
 	text: TextMeasurement | null;
 	scrollBetween: ((child: Element, parent: Element | null) => number) | null;
 	inherited: {x: number; y: number} | ProjectedOrigin | null;
@@ -732,6 +732,8 @@ const composeTransforms = ({
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
+	let edgeWidth: number | null = null;
+	let edgeHeight: number | null = null;
 	let top = baseY;
 	let textParent: DOMRect | null = null;
 	let parentLayer: Element | null = null;
@@ -815,8 +817,17 @@ const composeTransforms = ({
 				precise || pendingY || !Number.isInteger(parentY * 64)
 					? snapTextOffset
 					: Math.round;
-			left += snapX(bounds.left - parentX - pendingX) + pendingX;
-			top += snapY(bounds.top - parentY - pendingY) + pendingY;
+			const startX = snapX(bounds.left - parentX - pendingX);
+			const startY = snapY(bounds.top - parentY - pendingY);
+			// Adjacent fills share a snapped edge even when each has a half-
+			// pixel remainder. Rounding widths separately leaves a seam.
+			if (i === 0 && snapLayers === 'edges') {
+				edgeWidth = snapX(bounds.right - parentX - pendingX) - startX;
+				edgeHeight = snapY(bounds.bottom - parentY - pendingY) - startY;
+			}
+
+			left += startX + pendingX;
+			top += startY + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -872,8 +883,8 @@ const composeTransforms = ({
 		? new DOMRect(
 				left,
 				top,
-				Math.round(sourceRect.width),
-				Math.round(sourceRect.height),
+				edgeWidth ?? Math.round(sourceRect.width),
+				edgeHeight ?? Math.round(sourceRect.height),
 			)
 		: sourceRect;
 	return {matrix, dimensions};
@@ -1914,7 +1925,10 @@ export const calculateTransforms = ({
 	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignSurface;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
-		snapLayers: Boolean(textLayers) || snapPaintBox,
+		snapLayers:
+			snapPaintBox && scaledClip
+				? 'edges'
+				: Boolean(textLayers) || snapPaintBox,
 		text: textLayers,
 		scrollBetween: null,
 		inherited: snapPaintBox ? inheritedTranslation : null,
@@ -1928,7 +1942,15 @@ export const calculateTransforms = ({
 		// A plain wrapper snaps its own box but has no transform
 		// entry in the child's walk. Include that box as the final layout
 		// origin without snapping the captured content inside its padding.
-		if (!insideZoom && !scrollInsideClip && scaledClipIndex > 0) {
+		// A fractional padding edge already keeps the inner wrappers
+		// on the clip's grid. Do not snap them a second time.
+		if (
+			!insideZoom &&
+			!scrollInsideClip &&
+			scaledClipIndex > 0 &&
+			!transformStyleCache.get(transforms[scaledClipIndex].element)
+				?.fractionalBorder
+		) {
 			const child = transforms[scaledClipIndex - 1].element;
 			for (
 				let node = child.parentElement;
@@ -1977,13 +1999,6 @@ export const calculateTransforms = ({
 		totalMatrix.preMultiplySelf(
 			new DOMMatrix().translateSelf(after.x - before.x, after.y - before.y),
 		);
-	}
-
-	// The clip sets the raster origin. A descendant can have fractional
-	// dimensions of its own, including a gradient extending past the clip.
-	if (snapPaintBox && scaledClip) {
-		paintBox.width = dimensions.width;
-		paintBox.height = dimensions.height;
 	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {

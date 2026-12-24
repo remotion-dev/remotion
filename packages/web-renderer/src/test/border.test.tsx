@@ -252,6 +252,7 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 			element: HTMLElement,
 			inset: number,
 			isolated = false,
+			rightEdge = false,
 		) => {
 			using plan = calculateTransforms({
 				element,
@@ -266,7 +267,10 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 				? plan.getSnappedLayer(null)!.matrix
 				: plan.totalMatrix;
 			const pt = matrix.transformPoint(
-				new DOMPoint(plan.dimensions.left + inset, plan.dimensions.top + inset),
+				new DOMPoint(
+					(rightEdge ? plan.dimensions.right : plan.dimensions.left) + inset,
+					plan.dimensions.top + inset,
+				),
 			);
 			return [pt.x, pt.y];
 		};
@@ -275,8 +279,33 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
 		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
 
+		const wrapper = document.createElement('div');
+		wrapper.style.cssText = 'position:absolute;inset:0;overflow:hidden';
+		panel.append(wrapper);
+		wrapper.append(fill);
+		fill.style.maskImage = 'linear-gradient(black,black)';
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0)).toEqual(position(wrapper, 0));
+		panel.append(fill);
+		wrapper.remove();
+		fill.style.maskImage = 'none';
+		transformStyleCache.delete(fill);
 		panel.style.borderWidth = '4px';
 		transformStyleCache.delete(panel);
+		panel.style.width = '161px';
+		fill.style.width = '50%';
+		const second = fill.cloneNode() as HTMLDivElement;
+		second.style.left = '50%';
+		panel.append(second);
+		expect.soft(position(fill, 0, false, true)).toEqual(position(second, 0));
+		expect
+			.soft(position(second, 0, false, true)[0])
+			.toBe(position(panel, -4, false, true)[0]);
+		second.remove();
+		fill.style.width = '';
+		panel.style.width = '160px';
+		transformStyleCache.delete(panel);
+		transformStyleCache.delete(fill);
 		// The inner scaled box preserves its padding edge even without clipping.
 		const inner = document.createElement('div');
 		inner.style.cssText =
