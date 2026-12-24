@@ -560,13 +560,15 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([2, 4])(
-	'samples a zoomed canvas with a caption on frame %i',
-	async (frame) => {
+test.runIf(server.browser === 'chromium')(
+	'samples a zoomed canvas with a caption on frames 2 and 4',
+	async () => {
 		await expectNativePixels({
-			composition: {...captionedCanvas, width: 200, height: 100},
-			frame,
-			scale: 1,
+			columns: 1,
+			cases: [2, 4].map((frame) => ({
+				composition: {...captionedCanvas, width: 200, height: 100},
+				frame,
+			})),
 		});
 	},
 );
