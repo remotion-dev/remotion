@@ -2,10 +2,10 @@ import React, {useMemo} from 'react';
 import {getSelectedOutlineControlLayout} from './selected-outline-control-layout';
 import type {SelectedOutline} from './selected-outline-geometry';
 import type {
+	GetSelectedOutlineScale,
 	SelectedOutlineContextMenuOpenHandler,
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineRotationDragTarget,
-	SelectedOutlineScaleDragTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {SelectedOutlineCropControls} from './SelectedOutlineCropControls';
@@ -20,10 +20,11 @@ import {useSelectedOutlineControlTarget} from './use-selected-outline-control-ta
 export const SelectedOutlineEditingHandles: React.FC<{
 	readonly dragging: boolean;
 	readonly getAllRotationDragTargets: () => readonly SelectedOutlineRotationDragTarget[];
-	readonly getAllScaleDragTargets: () => readonly SelectedOutlineScaleDragTarget[];
+	readonly getAllScaleDragKeys: () => readonly string[];
 	readonly getContextMenuOpenByKey: (
 		key: string,
 	) => SelectedOutlineContextMenuOpenHandler | undefined;
+	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly getLatestTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
@@ -38,8 +39,9 @@ export const SelectedOutlineEditingHandles: React.FC<{
 }> = ({
 	dragging,
 	getAllRotationDragTargets,
-	getAllScaleDragTargets,
+	getAllScaleDragKeys,
 	getContextMenuOpenByKey,
+	getOutlineScale,
 	getLatestTargetByKey,
 	layoutTarget,
 	onContextMenuOpenChange,
@@ -78,7 +80,8 @@ export const SelectedOutlineEditingHandles: React.FC<{
 				? controlLayout.scaleEdges.map((edge) => (
 						<SelectedOutlineScaleEdgeLine
 							key={edge}
-							getAllScaleDragTargets={getAllScaleDragTargets}
+							getAllScaleDragKeys={getAllScaleDragKeys}
+							getOutlineScale={getOutlineScale}
 							dragging={dragging}
 							edge={edge}
 							hitWidth={

@@ -3,8 +3,6 @@ import {
 	parseEditorTranslate,
 	serializeEditorTranslate,
 	serializeEditorRotation,
-	parseEditorScale,
-	serializeEditorScale,
 	type ParsedTranslate,
 	type ParsedRotation,
 } from '@remotion/sdk';
@@ -15,26 +13,18 @@ import {
 	type OutlinePoint,
 	type SelectedOutline,
 } from './selected-outline-geometry';
-import {
-	midpoint,
-	vectorBetween,
-	vectorLength,
-} from './selected-outline-measurement';
 import type {
 	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropFieldKey,
 	SelectedOutlineCropHandle,
 	SelectedOutlineRotationDragState,
 	SelectedOutlineRotationDragTarget,
-	SelectedOutlineScaleDragState,
-	SelectedOutlineScaleDragTarget,
 	SelectedOutlineTarget,
 	SelectedOutlineTransformOriginDragTarget,
 } from './selected-outline-types';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
-	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
 } from './selected-outline-types';
@@ -54,7 +44,6 @@ import {
 	parseCssRotationToDegrees,
 	parseCssRotationToEuler,
 } from './Timeline/timeline-rotation-utils';
-import {getLinkedScale} from './Timeline/TimelineScaleField';
 import {
 	parseTransformOrigin,
 	parsedTransformOriginToUv,
@@ -66,7 +55,33 @@ import {
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
 	getSelectedOutlineActiveSchema,
+	getSelectedOutlineScaleDragChanges,
+	getSelectedOutlineScaleDragStates,
+	getSelectedOutlineScaleDragValues,
 }: typeof EditorInternals = EditorInternals;
+
+export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
+export type {CanvasOutlineEdge as SelectedOutlineScaleEdge} from '@remotion/sdk';
+
+export const getScaleCursor = (normal: OutlinePoint): string => {
+	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
+	const normalizedDegrees = ((degrees % 180) + 180) % 180;
+	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
+
+	if (snappedDegrees === 0 || snappedDegrees === 180) {
+		return 'ew-resize';
+	}
+
+	if (snappedDegrees === 45) {
+		return 'nwse-resize';
+	}
+
+	if (snappedDegrees === 90) {
+		return 'ns-resize';
+	}
+
+	return 'nesw-resize';
+};
 
 export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
 	readonly type: 'static';
@@ -280,217 +295,6 @@ export const getSelectedOutlineCropDragChanges = ({
 			value: transformOrigin,
 			defaultValue: transformOriginDefaultValue,
 			schema: target.schema,
-		});
-	}
-
-	return changes;
-};
-
-export type SelectedOutlineScaleEdge = 'top' | 'right' | 'bottom' | 'left';
-
-type SelectedOutlineScaleEdgeInfo = {
-	readonly axis: 'x' | 'y';
-	readonly cursor: string;
-	readonly end: OutlinePoint;
-	readonly extent: number;
-	readonly normal: OutlinePoint;
-	readonly start: OutlinePoint;
-};
-
-const getScaleCursor = (normal: OutlinePoint): string => {
-	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
-	const normalizedDegrees = ((degrees % 180) + 180) % 180;
-	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
-
-	if (snappedDegrees === 0 || snappedDegrees === 180) {
-		return 'ew-resize';
-	}
-
-	if (snappedDegrees === 45) {
-		return 'nwse-resize';
-	}
-
-	if (snappedDegrees === 90) {
-		return 'ns-resize';
-	}
-
-	return 'nesw-resize';
-};
-
-export const getSelectedOutlineScaleEdgeInfo = (
-	points: SelectedOutline['points'],
-	edge: SelectedOutlineScaleEdge,
-): SelectedOutlineScaleEdgeInfo | null => {
-	const [tl, tr, br, bl] = points;
-	const edgePoints = {
-		top: {start: tl, end: tr, oppositeStart: bl, oppositeEnd: br},
-		right: {start: tr, end: br, oppositeStart: tl, oppositeEnd: bl},
-		bottom: {start: bl, end: br, oppositeStart: tl, oppositeEnd: tr},
-		left: {start: tl, end: bl, oppositeStart: tr, oppositeEnd: br},
-	}[edge];
-	const edgeMidpoint = midpoint(edgePoints.start, edgePoints.end);
-	const oppositeMidpoint = midpoint(
-		edgePoints.oppositeStart,
-		edgePoints.oppositeEnd,
-	);
-	const outward = vectorBetween(oppositeMidpoint, edgeMidpoint);
-	const length = vectorLength(outward);
-
-	if (length < 0.001) {
-		return null;
-	}
-
-	return {
-		axis: edge === 'left' || edge === 'right' ? 'x' : 'y',
-		cursor: getScaleCursor(outward),
-		end: edgePoints.end,
-		extent: length,
-		normal: {x: outward.x / length, y: outward.y / length},
-		start: edgePoints.start,
-	};
-};
-
-export const getSelectedOutlineScaleDragStates = ({
-	dragTargets,
-	getDragOverrides,
-	timelinePosition,
-}: {
-	readonly dragTargets: readonly SelectedOutlineScaleDragTarget[];
-	readonly getDragOverrides: GetDragOverrides;
-	readonly timelinePosition: number;
-}): SelectedOutlineScaleDragState[] => {
-	return dragTargets.map((target) => {
-		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			scaleFieldKey
-		];
-		const sourceFrame = getKeyframeSourceFrame({
-			displayFrame: timelinePosition,
-			keyframeDisplayOffset: target.keyframeDisplayOffset,
-			keyframePlaybackRate: target.keyframePlaybackRate,
-			propStatus: target.propStatus,
-		});
-		const effectiveValue = Internals.getEffectiveVisualModeValue({
-			propStatus: target.propStatus,
-			dragOverrideValue,
-			defaultValue: target.fieldDefault,
-			frame: getKeyframeLocalFrame(sourceFrame, target.propStatus),
-			shouldResortToDefaultValueIfUndefined: true,
-		});
-		const [startX, startY, startZ] = parseEditorScale(effectiveValue);
-
-		return {
-			defaultValue:
-				target.fieldDefault !== undefined
-					? JSON.stringify(target.fieldDefault)
-					: null,
-			key: Internals.makeSequencePropsSubscriptionKey(target.nodePath),
-			sourceFrame,
-			startX,
-			startY,
-			startZ,
-			target,
-		};
-	});
-};
-
-export const getSelectedOutlineScaleDragValues = ({
-	axis,
-	dragStates,
-	scaleFactor,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly dragStates: readonly SelectedOutlineScaleDragState[];
-	readonly scaleFactor: number;
-}): Map<string, number | string> => {
-	return new Map(
-		dragStates.map((dragState) => {
-			const min = dragState.target.fieldSchema.min ?? -Infinity;
-			const max = dragState.target.fieldSchema.max ?? Infinity;
-			const decimalPlaces = getTimelineDisplayDecimalPlaces({
-				defaultDecimalPlaces: 3,
-				step: dragState.target.fieldSchema.step,
-			});
-			const baseX = dragState.startX;
-			const baseY = dragState.startY;
-			const newValue = (axis === 'x' ? baseX : baseY) * scaleFactor;
-			const [rawX, rawY] = dragState.target.linked
-				? getLinkedScale({
-						axis,
-						newValue,
-						baseX,
-						baseY,
-						min,
-						max,
-					})
-				: axis === 'x'
-					? [clamp(newValue, min, max), baseY]
-					: [baseX, clamp(newValue, min, max)];
-			const x = roundToDecimalPlaces(rawX, decimalPlaces);
-			const y = roundToDecimalPlaces(rawY, decimalPlaces);
-
-			return [dragState.key, serializeEditorScale([x, y, dragState.startZ])];
-		}),
-	);
-};
-
-export const getSelectedOutlineScaleDragChanges = ({
-	dragStates,
-	lastValues,
-}: {
-	readonly dragStates: readonly SelectedOutlineScaleDragState[];
-	readonly lastValues: ReadonlyMap<string, number | string>;
-}): SelectedOutlineDragChange[] => {
-	const changes: SelectedOutlineDragChange[] = [];
-
-	for (const dragState of dragStates) {
-		const value = lastValues.get(dragState.key);
-		if (value === undefined) {
-			continue;
-		}
-
-		if (dragState.target.propStatus.status === 'keyframed') {
-			const startValue = serializeEditorScale([
-				dragState.startX,
-				dragState.startY,
-				dragState.startZ,
-			]);
-			if (value === startValue) {
-				continue;
-			}
-
-			changes.push({
-				type: 'keyframed',
-				fileName: dragState.target.nodePath.absolutePath,
-				nodePath: dragState.target.nodePath,
-				fieldKey: scaleFieldKey,
-				sourceFrame: dragState.sourceFrame,
-				value,
-				schema: dragState.target.schema,
-			});
-			continue;
-		}
-
-		const stringifiedValue = JSON.stringify(value);
-		const shouldSave =
-			stringifiedValue !==
-				JSON.stringify(dragState.target.propStatus.codeValue) &&
-			!(
-				dragState.defaultValue === stringifiedValue &&
-				dragState.target.propStatus.codeValue === undefined
-			);
-
-		if (!shouldSave) {
-			continue;
-		}
-
-		changes.push({
-			type: 'static',
-			fileName: dragState.target.nodePath.absolutePath,
-			nodePath: dragState.target.nodePath,
-			fieldKey: scaleFieldKey,
-			value,
-			defaultValue: dragState.defaultValue,
-			schema: dragState.target.schema,
 		});
 	}
 

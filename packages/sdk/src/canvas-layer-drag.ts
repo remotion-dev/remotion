@@ -2,6 +2,7 @@ import {
 	getCanvasLayerMoveChanges,
 	type CanvasLayerMove,
 } from './canvas-layer-move';
+import {startCanvasPointerDrag} from './canvas-pointer-drag';
 import type {EditorOptimisticValuesController} from './editor-controller';
 import type {CanvasOutline} from './outline-geometry';
 import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
@@ -11,14 +12,7 @@ import {
 	type CanvasOutlineSnapGuide,
 	type CanvasOutlineSnapPoint,
 } from './outline-snap';
-import {
-	applyCanvasOutlineDragAxisLock,
-	isCanvasOutlineDragPastThreshold,
-} from './outline-translate-drag';
-import {
-	isPointerSessionRelease,
-	startCapturedPointerSession,
-} from './pointer-session';
+import {applyCanvasOutlineDragAxisLock} from './outline-translate-drag';
 import type {EditorSelectionInteraction} from './selection';
 import type {EditorSequencePropChange} from './sequence-props-change';
 
@@ -136,32 +130,20 @@ export const startCanvasLayerDrag = ({
 		return null;
 	}
 
-	const {clientX, clientY} = event;
 	const snapOutlines = snapping?.getOutlines(draggedLayers) ?? [];
 	const snapTargets =
 		snapping === null ? [] : getCanvasOutlineSnapTargets(snapping);
-	let screenDeltaX = 0;
-	let screenDeltaY = 0;
 	let axisLocked = false;
 	let snappingDisabled = false;
-	let dragged = false;
 	let changes: readonly EditorSequencePropChange[] = [];
 
-	const update = () => {
-		if (!dragged) {
-			if (
-				!isCanvasOutlineDragPastThreshold({
-					deltaX: screenDeltaX,
-					deltaY: screenDeltaY,
-				})
-			) {
-				return;
-			}
-
-			dragged = true;
-			onDragStart?.();
-		}
-
+	const onUpdate = ({
+		deltaX: screenDeltaX,
+		deltaY: screenDeltaY,
+	}: {
+		readonly deltaX: number;
+		readonly deltaY: number;
+	}) => {
 		let {deltaX, deltaY} = applyCanvasOutlineDragAxisLock({
 			deltaX: screenDeltaX / scale,
 			deltaY: screenDeltaY / scale,
@@ -193,6 +175,7 @@ export const startCanvasLayerDrag = ({
 		}
 	};
 
+	let update: () => void = () => undefined;
 	const onShiftChange = (keyEvent: KeyboardEvent) => {
 		const nextAxisLocked = keyEvent.type === 'keydown';
 		if (keyEvent.key !== 'Shift' || nextAxisLocked === axisLocked) {
@@ -203,34 +186,19 @@ export const startCanvasLayerDrag = ({
 		update();
 	};
 
-	// Assigned once the listeners that it removes exist.
-	let cancel: () => void = () => undefined;
-	// Runs before Escape reaches the shortcuts of the application.
-	const onEscape = (keyEvent: KeyboardEvent) => {
-		if (keyEvent.key === 'Escape') {
-			keyEvent.preventDefault();
-			keyEvent.stopImmediatePropagation();
-			cancel();
-		}
-	};
-
-	cancel = startCapturedPointerSession({
+	const drag = startCanvasPointerDrag({
 		event,
 		captureTarget,
-		onMove: (moveEvent) => {
-			moveEvent.preventDefault();
-			screenDeltaX = moveEvent.clientX - clientX;
-			screenDeltaY = moveEvent.clientY - clientY;
+		onPointerMove: (moveEvent) => {
 			axisLocked = moveEvent.shiftKey;
 			snappingDisabled =
 				!modifierMoves && (moveEvent.metaKey || moveEvent.ctrlKey);
-			update();
 		},
-		onEnd: (reason, endEvent) => {
+		onUpdate,
+		onDragStart,
+		onDragEnd: ({released, dragged}) => {
 			window.removeEventListener('keydown', onShiftChange);
 			window.removeEventListener('keyup', onShiftChange);
-			window.removeEventListener('keydown', onEscape, true);
-			const released = isPointerSessionRelease(reason, endEvent);
 			if (!released) {
 				changes = [];
 			}
@@ -250,9 +218,9 @@ export const startCanvasLayerDrag = ({
 			}
 		},
 	});
+	update = drag.update;
 	window.addEventListener('keydown', onShiftChange);
 	window.addEventListener('keyup', onShiftChange);
-	window.addEventListener('keydown', onEscape, true);
 
-	return cancel;
+	return drag.cancel;
 };

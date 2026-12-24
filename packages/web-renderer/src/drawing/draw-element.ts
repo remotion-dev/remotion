@@ -292,6 +292,22 @@ export const drawElement = async ({
 		!hasCssTransform
 	)
 		rect = snapGradientBox(rect);
+	const layoutRect = rect;
+	const matchCanvas = encloseCanvas && !decorated;
+	// Snap in layout space before painting. The border, background and
+	// overflow clip need the same edges even when the border is dashed.
+	if (
+		computedStyle.overflow === 'hidden' &&
+		computedStyle.borderRadius !== '0px' &&
+		!hasCssTransform &&
+		scale === 1 &&
+		!matchCanvas &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		![rect.left, rect.top, rect.right, rect.bottom].every(Number.isInteger)
+	) {
+		rect = snapGradientBox(rect);
+	}
+
 	let borderBox = rect;
 	let blurred =
 		internalState.backdropRoot?.element === element &&
@@ -307,6 +323,10 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const plane =
+		chromiumBackdrop && internalState.projectedBackdrop?.element === element
+			? internalState.projectedBackdrop
+			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	// A rounded blur is sampled in panel coordinates, including when
 	// the animation combines rotation with a uniform scale.
@@ -329,7 +349,7 @@ export const drawElement = async ({
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
-		internalState.projectedBackdrop?.element !== element &&
+		!plane &&
 		totalMatrix.a > 0 &&
 		totalMatrix.a !== 1 &&
 		totalMatrix.a === totalMatrix.d &&
@@ -340,16 +360,18 @@ export const drawElement = async ({
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+
 	if (
 		!hidden &&
 		(colorFilter ||
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		computedStyle.opacity === '1' &&
+		(computedStyle.opacity === '1' || plane?.masked) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
+				(computedStyle.maskImage === 'none' || plane?.masked) &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
@@ -364,10 +386,6 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		const plane =
-			chromiumBackdrop && internalState.projectedBackdrop?.element === element
-				? internalState.projectedBackdrop
-				: null;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
 		const plainBackdrop =
@@ -551,8 +569,14 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
+		const scaledMask =
+			plane?.masked &&
+			plane.matrix.is2D &&
+			plane.matrix.a === scale &&
+			scale !== 1;
 		const alignEdges =
 			(rotated && roundedRotation && !bounds) ||
+			(plane?.masked && !plane.matrix.isIdentity) ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
@@ -619,7 +643,9 @@ export const drawElement = async ({
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
-			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			enlarged: Boolean(
+				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
@@ -804,7 +830,7 @@ export const drawElement = async ({
 				? 'none'
 				: computedStyle.clipPath,
 		element,
-		rect,
+		rect: layoutRect,
 	});
 
 	// Skip filters retained for inheritance. Keep the existing identity
@@ -895,7 +921,6 @@ export const drawElement = async ({
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const matchCanvas = encloseCanvas && !decorated;
 	const hardCanvas = matchCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
@@ -1021,7 +1046,12 @@ export const drawElement = async ({
 			computedStyle.objectPosition === '50% 50%' &&
 			isTranslation(context.getTransform());
 		await draw({
-			dimensions: rect,
+			// Images and canvases apply their own layout rounding in calculateObjectFit.
+			dimensions:
+				element instanceof HTMLCanvasElement ||
+				element instanceof HTMLImageElement
+					? layoutRect
+					: rect,
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
@@ -1077,6 +1107,7 @@ export const drawElement = async ({
 				context,
 				style: computedStyle,
 				rect,
+				layoutRect,
 				scale,
 			})) === true;
 	}

@@ -4,6 +4,7 @@ import {getFilterRects} from '../drawing/handle-filter';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import '../symbol-dispose';
 import {countNativePixels, compareNativePixels} from './native-reference';
 
@@ -1203,6 +1204,7 @@ test('filters overlapping colors, leaf paints, shadows and rounded cards togethe
 			...cards,
 			...(t.task.file.projectName === 'chromium'
 				? [
+						{composition: filteredBackdrop, frame: 1},
 						{
 							frame: 0,
 							composition: {

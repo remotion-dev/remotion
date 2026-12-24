@@ -38,17 +38,20 @@ import {
 } from '../helpers/url-state';
 import {watchRenderOutput} from '../helpers/watch-render-output';
 import {GearIcon} from '../icons/gear';
+import {ThinRenderIcon} from '../icons/render';
 import {CompositionListContext} from '../state/composition-list';
 import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
 import {useAssetContextMenuItems} from './asset-context-menu';
+import {AssetFileIcon} from './AssetFileIcon';
 import {canvasTabsRef} from './CanvasTabsRef';
 import {
 	getCompositionDragPreviewMetadata,
 	parseCompositionDragData,
 } from './composition-drag-data';
 import {getCompositionContextMenuItems} from './composition-menu-items';
+import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
 import {isSupportedDropEvent} from './drop-handler-data';
 import {useSelectComposition} from './InitialCompositionLoader';
@@ -185,6 +188,8 @@ const loadTabs = (): CanvasContent[] => {
 	}
 };
 
+const tabFadeWidth = 20;
+
 const titleBarContainer: React.CSSProperties = {
 	height: MENU_TOOLBAR_HEIGHT,
 	overflowX: 'auto',
@@ -247,6 +252,18 @@ const titleBarTabStyle: React.CSSProperties = {
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	height: MENU_TOOLBAR_HEIGHT - 6,
+};
+
+const tabIconContainer: React.CSSProperties = {
+	alignSelf: 'center',
+	display: 'flex',
+	flexShrink: 0,
+	marginRight: 5,
+};
+
+const tabIconStyle: React.CSSProperties = {
+	height: 14,
+	width: 14,
 };
 
 const labelStyle: React.CSSProperties = {
@@ -536,6 +553,7 @@ const CanvasTab: React.FC<{
 		}
 	}
 
+	const color = selected ? WHITE : LIGHT_TEXT;
 	const tabLabel = (
 		<ActionTooltip
 			label={
@@ -552,22 +570,14 @@ const CanvasTab: React.FC<{
 				experimentalNewLayout ? tooltipTriggerStyle : canvasTooltipTriggerStyle
 			}
 		>
-			{tab.type === 'settings' ? (
-				<GearIcon
-					aria-hidden
-					color={selected ? WHITE : LIGHT_TEXT}
-					width={14}
-					height={14}
-					style={{alignSelf: 'center', flexShrink: 0, marginRight: 5}}
-				/>
-			) : null}
 			<span
 				data-annotation-composition-id={
 					tab.type === 'composition' ? tab.compositionId : undefined
 				}
 				style={{
 					...labelStyle,
-					color: selected ? WHITE : LIGHT_TEXT,
+					color,
+					display: experimentalNewLayout ? 'flex' : undefined,
 					paddingRight: experimentalNewLayout ? 10 : undefined,
 				}}
 				onPointerEnter={() => {
@@ -593,6 +603,30 @@ const CanvasTab: React.FC<{
 				}}
 				onPointerLeave={() => setTooltipHovered(false)}
 			>
+				{experimentalNewLayout && (
+					<span aria-hidden style={tabIconContainer}>
+						{tab.type === 'composition' ? (
+							<CompositionOrStillIcon
+								composition={composition}
+								color={color}
+								style={tabIconStyle}
+							/>
+						) : null}
+						{tab.type === 'asset' ? (
+							<AssetFileIcon
+								fileType={getPreviewFileType(tab.asset)}
+								color={color}
+								style={tabIconStyle}
+							/>
+						) : null}
+						{tab.type === 'output' || tab.type === 'output-blob' ? (
+							<ThinRenderIcon fill={color} svgProps={{style: tabIconStyle}} />
+						) : null}
+						{tab.type === 'settings' ? (
+							<GearIcon color={color} style={tabIconStyle} />
+						) : null}
+					</span>
+				)}
 				{label}
 			</span>
 		</ActionTooltip>
@@ -721,10 +755,16 @@ export const CanvasTabs: React.FC = React.memo(() => {
 
 			const viewport = scrollable.getBoundingClientRect();
 			const bounds = tab.getBoundingClientRect();
-			if (bounds.left < viewport.left) {
-				scrollable.scrollLeft += bounds.left - viewport.left;
-			} else if (bounds.right > viewport.right) {
-				scrollable.scrollLeft += bounds.right - viewport.right;
+			const inset = experimentalNewLayout
+				? Math.min(
+						tabFadeWidth,
+						Math.max(0, (viewport.width - bounds.width) / 2),
+					)
+				: 0;
+			if (bounds.left < viewport.left + inset) {
+				scrollable.scrollLeft += bounds.left - viewport.left - inset;
+			} else if (bounds.right > viewport.right - inset) {
+				scrollable.scrollLeft += bounds.right - viewport.right + inset;
 			}
 		};
 
@@ -736,15 +776,39 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			return;
 		}
 
+		const updateMask = () => {
+			const {clientWidth, scrollLeft, scrollWidth} = scrollable;
+			const fadeWidth = (overflow: number) =>
+				Math.min(
+					tabFadeWidth,
+					clientWidth / 2,
+					Math.max(0, Math.floor(overflow)),
+				);
+			const left = fadeWidth(scrollLeft);
+			const right = fadeWidth(scrollWidth - clientWidth - scrollLeft);
+			const mask =
+				left === 0 && right === 0
+					? 'none'
+					: `linear-gradient(to right, transparent, black ${left}px, black calc(100% - ${right}px), transparent)`;
+			scrollable.style.maskImage = mask;
+			scrollable.style.webkitMaskImage = mask;
+		};
+
+		updateMask();
+		scrollable.addEventListener('scroll', updateMask, {passive: true});
 		let width = scrollable.clientWidth;
 		const observer = new ResizeObserver(() => {
 			if (width !== scrollable.clientWidth) {
 				width = scrollable.clientWidth;
 				revealTab(selectedIndex);
+				updateMask();
 			}
 		});
 		observer.observe(scrollable);
-		return () => observer.disconnect();
+		return () => {
+			scrollable.removeEventListener('scroll', updateMask);
+			observer.disconnect();
+		};
 	}, [activeTabKey, experimentalNewLayout, tabs]);
 
 	useEffect(() => {
