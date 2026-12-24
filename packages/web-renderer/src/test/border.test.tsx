@@ -401,10 +401,20 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 
 		inner.style.width = '76.5px';
 		inner.style.left = '6px';
-		transformStyleCache.delete(inner);
-		expect
-			.soft(position(fill, 0, false, true))
-			.toEqual(position(inner, 0, false, true));
+		for (const transform of [
+			'none',
+			'translateX(0)',
+			'translateX(0.375px)',
+			'scale(1.25)',
+		]) {
+			inner.style.transform = transform;
+			transformStyleCache.delete(inner);
+			expect
+				.soft(position(fill, 0, false, true))
+				.toEqual(position(inner, 0, false, true));
+		}
+
+		inner.style.transform = 'none';
 		inner.style.width = '96px';
 		inner.style.left = '16.375px';
 		inner.style.borderWidth = '3.5px';

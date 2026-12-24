@@ -2013,11 +2013,10 @@ export const calculateTransforms = ({
 		totalMatrix.preMultiplySelf(
 			new DOMMatrix().translateSelf(after.x - before.x, after.y - before.y),
 		);
-		// A captured fill which coincides with its plain wrapper must still
+		// A captured fill which coincides with its wrapper must still
 		// reach the same snapped far edge. Keep the mask in its local grid.
 		if (
 			scaledClipIndex === 1 &&
-			ancestors[0].element !== clipElement &&
 			!fractionalInset &&
 			!hasMotionPath &&
 			!zoomed &&
