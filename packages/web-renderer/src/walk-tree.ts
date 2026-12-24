@@ -339,7 +339,7 @@ export const createPaintOrderTraversal = ({
 					isolatedElements.has(node)
 				)
 					return false;
-				// A negative layer can paint before its wrapper's clip is measured.
+
 				const clip = layout.overflow !== 'visible';
 				if (clip) {
 					if (
@@ -379,8 +379,7 @@ export const createPaintOrderTraversal = ({
 						paint.position === 'static' && !createsStackingContext(child);
 					if (!ordinary) {
 						const level = getStackLevel(child, paint);
-						if ((outsideContext || insideClip || clip) && level < 0)
-							return false;
+						if (outsideContext && level < 0) return false;
 						levels.set(child, {level, order, inFlow: false});
 					}
 
@@ -398,7 +397,8 @@ export const createPaintOrderTraversal = ({
 					return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
-			for (const wrapper of clipped) splitClips.set(wrapper, {replay: null});
+			for (const wrapper of clipped)
+				splitClips.set(wrapper, {element: wrapper, replay: null});
 			// WebKit breaks ties between lifted layers in DOM order, even
 			// when a flex or grid item wrapping a layer has its own order.
 			const webKit = isWebKit(navigator.userAgent);
@@ -718,6 +718,7 @@ export const createPaintOrderTraversal = ({
 		restoreClips: (
 			node: Node,
 			addCleanup: (element: Node, fn: () => void) => void,
+			measureClip: (clip: SplitOverflow) => () => void,
 		) => {
 			const parent = paintParents.get(node);
 			if (!parent) return;
@@ -733,7 +734,7 @@ export const createPaintOrderTraversal = ({
 
 			// Apply outer clips first. Cleanup runs in reverse order.
 			for (const clip of clips.reverse()) {
-				const restore = clip.replay?.();
+				const restore = clip.replay ? clip.replay() : measureClip(clip);
 				if (restore) addCleanup(node, restore);
 			}
 		},

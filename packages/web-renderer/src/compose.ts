@@ -1,9 +1,15 @@
 import type {LogLevel} from 'remotion';
-import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {parseBorderRadius} from './drawing/border-radius';
+import {
+	calculateTransforms,
+	type TransformStyleCache,
+} from './drawing/calculate-transforms';
 import {drawProjectedGroup} from './drawing/draw-perspective-fill';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import {setOverflow, type SplitOverflow} from './drawing/overflow';
 import type {ClipLine} from './drawing/sort-planes';
+import {setTransform} from './drawing/transform';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
 import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
@@ -231,6 +237,48 @@ export const compose = async ({
 	const {checkCleanUpAtBeginningOfIteration, cleanUpWithin, addCleanup} =
 		treeWalkerClean;
 
+	// A negative layer can precede its wrapper's background. Measure the
+	// plain clipping box without painting it or advancing the traversal.
+	const measureClip = (splitOverflow: SplitOverflow) => {
+		const {element: wrapper} = splitOverflow;
+		using transforms = calculateTransforms({
+			layoutTranslation: null,
+			filterHandled: null,
+			textMeasurement: null,
+			element: wrapper,
+			rootElement: element,
+			transformStyleCache,
+			isolated: false,
+		});
+		const {dimensions, totalMatrix, computedStyle} = transforms;
+		const {width, height} = dimensions;
+		const previous = context.getTransform();
+		setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+		try {
+			return setOverflow({
+				splitOverflow,
+				fillClips: internalState.fillClips,
+				overflowClips: internalState.overflowClips,
+				ctx: context,
+				rect: new DOMRect(
+					dimensions.x - parentRect.x,
+					dimensions.y - parentRect.y,
+					width,
+					height,
+				),
+				borderRadius: parseBorderRadius({
+					borderRadius: computedStyle.borderRadius,
+					width,
+					height,
+				}),
+				element: wrapper,
+				computedStyle,
+			});
+		} finally {
+			context.setTransform(previous);
+		}
+	};
+
 	while (true) {
 		const plane = takeEnteredPlane();
 		if (plane) cleanUpWithin(plane.root);
@@ -247,7 +295,7 @@ export const compose = async ({
 			addCleanup(treeWalker.currentNode, () => context.restore());
 		}
 
-		restoreClips(treeWalker.currentNode, addCleanup);
+		restoreClips(treeWalker.currentNode, addCleanup, measureClip);
 		if (internalState.overflowClips.size) {
 			for (const clip of internalState.overflowClips) {
 				const restore = clip(context, treeWalker.currentNode, 'subtree');

@@ -117,6 +117,33 @@ test('restores painted overflow clips on either side of an intervening sibling',
 			);
 		}
 	}
+
+	// The negative layer paints before the background but still has to
+	// respect the clip. Neither its center nor its overhang should be visible.
+	const behind = (negative: boolean) => () => (
+		<div style={{...box, isolation: 'isolate', background: 'white'}}>
+			<div
+				style={{
+					...box,
+					left: 16,
+					width: 80,
+					background: '#246',
+					overflow: 'hidden',
+				}}
+			>
+				{negative ? (
+					<div style={{...box, left: -16, zIndex: -1, background: '#fc3'}} />
+				) : null}
+				<div style={{...box, width: 12, zIndex: 3, background: '#287'}} />
+			</div>
+			{panel}
+		</div>
+	);
+	await expectExactPixels(
+		{...base, component: behind(false)},
+		await render(behind(false)),
+		await render(behind(true)),
+	);
 });
 
 test('clips the in-flow bar but keeps an out-of-flow badge without z-index', async () => {

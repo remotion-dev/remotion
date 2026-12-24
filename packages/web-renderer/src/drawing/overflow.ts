@@ -105,7 +105,10 @@ const applyOverflow = ({
 
 // Scoped to a single paint traversal. A lifted child may be visited after
 // its original clip was unwound to paint an intervening sibling.
-export type SplitOverflow = {replay: (() => (() => void) | null) | null};
+export type SplitOverflow = {
+	element: HTMLElement;
+	replay: (() => (() => void) | null) | null;
+};
 
 export const setOverflow = ({
 	splitOverflow,
