@@ -315,9 +315,10 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 				filterHandled: null,
 				textMeasurement: null,
 			});
-			const matrix = isolated
-				? plan.getSnappedLayer(null)!.matrix
-				: plan.totalMatrix;
+			const matrix =
+				isolated || plan.precompositing.needsSvgClip
+					? plan.getSnappedLayer(null)!.matrix
+					: plan.totalMatrix;
 			const pt = matrix.transformPoint(
 				new DOMPoint(
 					(rightEdge ? plan.dimensions.right : plan.dimensions.left) + inset,
@@ -415,6 +416,11 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		}
 
 		inner.style.transform = 'none';
+		inner.style.borderWidth = '4px';
+		transformStyleCache.delete(inner);
+		expect
+			.soft(position(fill, 0, false, true)[0])
+			.toEqual(position(inner, 0, false, true)[0] - 4 * 1.25);
 		inner.style.width = '96px';
 		inner.style.left = '16.375px';
 		inner.style.borderWidth = '3.5px';
@@ -452,6 +458,12 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		expect.soft(position(fill, 0, true)).toEqual(position(inner, 4));
 
 		fill.style.opacity = '1';
+		fill.style.background = 'radial-gradient(white,black)';
+		fill.style.clipPath = 'inset(0 round 4px)';
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
+		fill.style.clipPath = '';
+		fill.style.background = 'linear-gradient(white,black)';
 		fill.style.maskImage = 'linear-gradient(black,black)';
 		inner.style.transform = 'scale(1.25)';
 		inner.style.left = '6.375px';

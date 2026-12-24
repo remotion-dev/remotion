@@ -2026,14 +2026,27 @@ export const calculateTransforms = ({
 		) {
 			const from = original.dimensions;
 			const to = projected.dimensions;
+			// Absolutely positioned fills can span the padding box instead.
+			// Only change an axis if both edges coincide before snapping.
+			const wrapper = getComputedStyle(ancestors[0].element);
+			const left = parseFloat(wrapper.borderLeftWidth);
+			const top = parseFloat(wrapper.borderTopWidth);
+			const horizontal = left + parseFloat(wrapper.borderRightWidth);
+			const vertical = top + parseFloat(wrapper.borderBottomWidth);
 			const width =
 				from.x === dimensions.x && from.width === dimensions.width
 					? to.width
-					: dimensions.width;
+					: from.x + left === dimensions.x &&
+						  from.width - horizontal === dimensions.width
+						? Math.max(0, to.width - horizontal)
+						: dimensions.width;
 			const height =
 				from.y === dimensions.y && from.height === dimensions.height
 					? to.height
-					: dimensions.height;
+					: from.y + top === dimensions.y &&
+						  from.height - vertical === dimensions.height
+						? Math.max(0, to.height - vertical)
+						: dimensions.height;
 			if (width !== dimensions.width || height !== dimensions.height)
 				capturedSize = {element, width, height};
 		}
@@ -2165,9 +2178,13 @@ export const calculateTransforms = ({
 		inherited: {x: number; y: number} | ProjectedOrigin | null,
 	) => {
 		if (!hasCssTransform || !canSnapText()) return null;
-		// An opacity capture must use the very same aligned origin as
+		// Opacity and inset captures must use the same aligned origin as
 		// its border, including wrappers omitted from the transform list.
-		if (surfaceOffset && isolated)
+		if (
+			surfaceOffset &&
+			(isolated ||
+				(typeof svgClip === 'string' && svgClip.startsWith('inset(')))
+		)
 			return {matrix: totalMatrix, dimensions, layerOffset: surfaceOffset};
 		const measurement = textOrigin(null);
 		return composeTransforms({
