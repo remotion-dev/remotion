@@ -43,17 +43,17 @@ export const createTreeWalkerCleanupAfterChildren = (
 		}
 	};
 
-	const addCleanup = (
+	const register = (
 		element: Node,
 		cleanupFn: () => void,
-		wholeGroup: boolean | null,
+		wholeGroup: boolean,
 	) => {
 		// Last registered must be cleaned up first
 
 		cleanupAfterChildren.unshift({
 			element,
 			cleanupFn,
-			wholeGroup: wholeGroup ?? false,
+			wholeGroup,
 		});
 	};
 
@@ -66,7 +66,10 @@ export const createTreeWalkerCleanupAfterChildren = (
 	return {
 		checkCleanUpAtBeginningOfIteration,
 		cleanUpWithin,
-		addCleanup,
+		addCleanup: (element: Node, cleanupFn: () => void) =>
+			register(element, cleanupFn, false),
+		addGroupCleanup: (element: Node, cleanupFn: () => void) =>
+			register(element, cleanupFn, true),
 		[Symbol.dispose]: cleanupInTheEndOfTheIteration,
 	};
 };

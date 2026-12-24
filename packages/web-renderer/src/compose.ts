@@ -255,23 +255,19 @@ export const compose = async ({
 			const previous = activeGroup;
 			activeGroup = plane.root;
 			target = surface;
-			addCleanup(
-				plane.root,
-				() => {
-					target = parent;
-					activeGroup = previous;
-					parent.save();
-					try {
-						parent.resetTransform();
-						parent.drawImage(canvas, 0, 0);
-					} finally {
-						parent.restore();
-						canvas.width = 0;
-						canvas.height = 0;
-					}
-				},
-				true,
-			);
+			treeWalkerClean.addGroupCleanup(plane.root, () => {
+				target = parent;
+				activeGroup = previous;
+				parent.save();
+				try {
+					parent.resetTransform();
+					parent.drawImage(canvas, 0, 0);
+				} finally {
+					parent.restore();
+					canvas.width = 0;
+					canvas.height = 0;
+				}
+			});
 		}
 
 		const context = target;
@@ -284,13 +280,13 @@ export const compose = async ({
 			}
 
 			context.setTransform(transform);
-			addCleanup(treeWalker.currentNode, () => context.restore(), false);
+			addCleanup(treeWalker.currentNode, () => context.restore());
 		}
 
 		if (internalState.overflowClips.size) {
 			for (const clip of internalState.overflowClips) {
 				const restore = clip(context, treeWalker.currentNode, 'subtree');
-				if (restore) addCleanup(treeWalker.currentNode, restore, false);
+				if (restore) addCleanup(treeWalker.currentNode, restore);
 			}
 		}
 
@@ -333,7 +329,7 @@ export const compose = async ({
 			}
 		} else {
 			if (val.cleanupAfterChildren) {
-				addCleanup(treeWalker.currentNode, val.cleanupAfterChildren, false);
+				addCleanup(treeWalker.currentNode, val.cleanupAfterChildren);
 			}
 
 			if (!nextNode()) {
