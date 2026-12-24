@@ -1781,6 +1781,27 @@ export const calculateTransforms = ({
 			(t, i) => i > index && getTranslation(t.matrices) !== null,
 		);
 	let rotationRoot: Element | null = null;
+	// A host without a transform is absent from the transform chain on
+	// descendant walks. Check the skipped wrappers below the last pivot.
+	const hasCanvasHost = (owner: Element, index: number) => {
+		if (groupsCanvasAt(owner, index)) return true;
+		if (!rotationRoot) return false;
+		const boundary = transforms[index + 1].element;
+		for (
+			let node = owner.parentElement;
+			node && node !== boundary;
+			node = node.parentElement
+		) {
+			if (
+				groupsCanvasAt(node, index) &&
+				transformStyleCache.get(node)?.display !== 'contents'
+			)
+				return true;
+		}
+
+		return false;
+	};
+
 	for (let index = transforms.length - 1; index > outermostPath; index--) {
 		const {
 			element: owner,
@@ -1834,7 +1855,7 @@ export const calculateTransforms = ({
 
 		// Descendants share the local pivot of the canvas host, even if
 		// only the enclosing panel rotates.
-		if (groupsCanvasAt(owner, index)) {
+		if (hasCanvasHost(owner, index)) {
 			localBoundary = index;
 			break;
 		}
