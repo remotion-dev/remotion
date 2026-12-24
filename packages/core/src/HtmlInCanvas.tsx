@@ -1344,52 +1344,82 @@ const HtmlInCanvasContent = forwardRef<
 			minHeight: '100%',
 			maxHeight: '100%',
 		};
+		const drawable = (
+			<canvas
+				key={paintTargetMode}
+				ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
+				data-remotion-preview-drawable={customPreview ? '' : undefined}
+				style={
+					customPreview
+						? {
+								...previewLayer,
+								// The drawable can still have its default 300 × 150 backing
+								// store before setup. Match the output's intrinsic ratio.
+								aspectRatio:
+									autoWidth || autoHeight
+										? `${canvasWidth} / ${canvasHeight}`
+										: undefined,
+								filter: 'opacity(0)',
+							}
+						: paintTargetMode === 'copied'
+							? {
+									...canvasStyle,
+									position: 'absolute',
+									// Hide the source canvas while keeping its drawable children
+									// visible to captureElementImage. opacity: 0 drops paint records.
+									visibility: 'hidden',
+									pointerEvents: 'none',
+								}
+							: canvasStyle
+				}
+			>
+				<DefaultPremountContext.Provider
+					value={canPremount ? inheritedPremountInSeconds : 0}
+				>
+					<div
+						ref={divRef}
+						style={
+							paintTargetMode === 'copied' && !customPreview
+								? {...innerStyle, visibility: 'visible'}
+								: innerStyle
+						}
+					>
+						{children}
+					</div>
+					{canvasSiblings}
+				</DefaultPremountContext.Provider>
+			</canvas>
+		);
 		const canvases = (
 			<>
-				<canvas
-					key={paintTargetMode}
-					ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
-					data-remotion-preview-drawable={customPreview ? '' : undefined}
-					style={
-						customPreview
-							? {
-									...previewLayer,
-									// The drawable can still have its default 300 × 150 backing
-									// store before setup. Match the output's intrinsic ratio.
-									aspectRatio:
-										autoWidth || autoHeight
-											? `${canvasWidth} / ${canvasHeight}`
-											: undefined,
-									filter: 'opacity(0)',
-								}
-							: paintTargetMode === 'copied'
-								? {
-										...canvasStyle,
-										position: 'absolute',
-										// Hide the source canvas while keeping its drawable children
-										// visible to captureElementImage. opacity: 0 drops paint records.
-										visibility: 'hidden',
-										pointerEvents: 'none',
-									}
-								: canvasStyle
-					}
-				>
-					<DefaultPremountContext.Provider
-						value={canPremount ? inheritedPremountInSeconds : 0}
+				{customPreview ? (
+					// A drawable forms a stacking context even when the canvas is hidden.
+					// Keep its native hit targets inside a single in-flow replaced element
+					// so earlier positioned siblings stay above both preview layers.
+					// The bitmap sizes the grid. Start the SVG at zero to avoid its
+					// default 300 × 150 size, then fill the resolved cell.
+					<svg
+						width={0}
+						height={0}
+						style={{
+							gridArea: '1 / 1',
+							minWidth: '100%',
+							minHeight: '100%',
+							objectFit: 'inherit',
+							objectPosition: 'inherit',
+						}}
 					>
-						<div
-							ref={divRef}
-							style={
-								paintTargetMode === 'copied' && !customPreview
-									? {...innerStyle, visibility: 'visible'}
-									: innerStyle
-							}
+						<foreignObject
+							width="100%"
+							height="100%"
+							style={{objectFit: 'inherit', objectPosition: 'inherit'}}
 						>
-							{children}
-						</div>
-						{canvasSiblings}
-					</DefaultPremountContext.Provider>
-				</canvas>
+							{drawable}
+						</foreignObject>
+					</svg>
+				) : (
+					drawable
+				)}
 				{paintTargetMode === 'copied' ? (
 					<canvas
 						key="output"

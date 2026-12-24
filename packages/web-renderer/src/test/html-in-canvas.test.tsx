@@ -232,6 +232,8 @@ const previewStyles = {
 } as const;
 test('paints an earlier positioned overlay above a static custom preview', async (t) => {
 	if (!supportsNativeHtmlInCanvas()) return t.skip();
+	const click = vi.fn();
+	const buttonClick = vi.fn();
 	const scene = (custom: boolean) => ({
 		id: 'CanvasOverlay',
 		width: 120,
@@ -240,7 +242,10 @@ test('paints an earlier positioned overlay above a static custom preview', async
 		durationInFrames: 1,
 		component: () => (
 			<div style={{position: 'relative', background: 'white'}}>
-				<div
+				<button
+					type="button"
+					aria-label="Overlay"
+					onClick={click}
 					style={{
 						position: 'absolute',
 						left: 24,
@@ -248,6 +253,8 @@ test('paints an earlier positioned overlay above a static custom preview', async
 						width: 52,
 						height: 32,
 						background: 'red',
+						border: 0,
+						padding: 0,
 					}}
 				/>
 				{custom ? (
@@ -255,13 +262,27 @@ test('paints an earlier positioned overlay above a static custom preview', async
 						width={100}
 						height={64}
 						style={{position: 'static', background: 'blue'}}
-						onPaint={({canvas}) => {
+						onPaint={({canvas, elementImage}) => {
 							const ctx = canvas.getContext('2d')!;
+							ctx.drawElementImage(elementImage, 0, 0);
 							ctx.fillStyle = 'blue';
 							ctx.fillRect(0, 0, canvas.width, canvas.height);
 						}}
 					>
-						<div />
+						<button
+							type="button"
+							aria-label="Behind overlay"
+							onClick={buttonClick}
+							style={{
+								position: 'absolute',
+								left: 0,
+								top: 0,
+								width: 100,
+								height: 64,
+							}}
+						>
+							Button
+						</button>
 					</HtmlInCanvas>
 				) : (
 					<canvas width={100} height={64} style={{background: 'blue'}} />
@@ -275,6 +296,48 @@ test('paints an earlier positioned overlay above a static custom preview', async
 		await captureNativeReference(scene(false)),
 		await captureNativeReference(preview),
 	);
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	try {
+		root.render(
+			<Player
+				acknowledgeRemotionLicense
+				component={preview.component}
+				compositionWidth={120}
+				compositionHeight={90}
+				fps={30}
+				durationInFrames={1}
+				style={{width: 120, height: 90}}
+			/>,
+		);
+		await vi.waitFor(() =>
+			expect(
+				container.querySelector('[data-remotion-preview-drawable]'),
+			).not.toBeNull(),
+		);
+		const overlay = container.querySelector('[aria-label="Overlay"]')!;
+		const bounds = overlay.getBoundingClientRect();
+		const button = container.querySelector('[aria-label="Behind overlay"]')!;
+		await vi.waitFor(() =>
+			expect(document.elementFromPoint(bounds.left - 10, bounds.top + 15)).toBe(
+				button,
+			),
+		);
+		expect(document.elementFromPoint(bounds.left + 20, bounds.top + 15)).toBe(
+			overlay,
+		);
+		await page.getByRole('button', {name: 'Overlay', exact: true}).click();
+		expect(click).toHaveBeenCalledTimes(1);
+		expect(buttonClick).not.toHaveBeenCalled();
+		await page
+			.getByRole('button', {name: 'Behind overlay'})
+			.click({position: {x: 12, y: 24}});
+		expect(buttonClick).toHaveBeenCalledTimes(1);
+	} finally {
+		root.unmount();
+		container.remove();
+	}
 });
 
 test('preserves authored alignment when an auto-sized grid preview updates', async (t) => {
@@ -308,10 +371,12 @@ test('preserves authored alignment when an auto-sized grid preview updates', asy
 		render({});
 		await vi.waitFor(() =>
 			expect(
-				onHost.current?.parentElement?.parentElement?.style.placeSelf,
+				onHost.current?.closest('svg')?.parentElement?.parentElement?.style
+					.placeSelf,
 			).toBe('start'),
 		);
-		const wrapper = onHost.current!.parentElement!.parentElement!;
+		const wrapper =
+			onHost.current!.closest('svg')!.parentElement!.parentElement!;
 		render({placeSelf: 'center'});
 		expect(wrapper.style.placeSelf).toBe('center');
 		render({});
