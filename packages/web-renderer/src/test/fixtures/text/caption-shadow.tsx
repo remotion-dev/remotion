@@ -2,6 +2,33 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Caption = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 6) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: '#162340',
+					justifyContent: 'center',
+					alignItems: 'center',
+				}}
+			>
+				<div
+					style={{
+						font: 'bold 48px/60px Arial',
+						color: frame === 8 ? 'transparent' : '#22e6ff',
+						WebkitTextStroke: '6px white',
+						paintOrder: 'stroke fill',
+						textShadow:
+							frame === 7
+								? '0 0 8px #ff2088, 4px 6px 0 #52144b'
+								: '5px 6px 0 #ec205b',
+					}}
+				>
+					Video
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
@@ -26,6 +53,6 @@ export const captionShadow = {
 	id: 'caption-shadow',
 	width: 160,
 	height: 120,
-	durationInFrames: 6,
+	durationInFrames: 9,
 	fps: 30,
 } as const;

@@ -376,6 +376,11 @@ export const drawText = ({
 				if (token.mirror) contextToDraw.direction = originalDirection;
 			};
 
+			// Chromium paints the shadow with the fill pass. With stroke first,
+			// the shadow can cover the outline but the fill still covers the shadow.
+			const earlyStroke =
+				isChromium && hasStroke && strokeFirst && textShadows.length > 0;
+			if (earlyStroke) for (const token of tokens) paint(token, true);
 			// Draw text shadows from last to first (so first shadow appears on top)
 			for (let i = textShadows.length - 1; i >= 0; i--) {
 				const shadow = textShadows[i];
@@ -417,7 +422,7 @@ export const drawText = ({
 			let start = 0;
 			for (let word = 0; start < tokens.length; word++) {
 				const end = wordEnds ? wordEnds[word] : start + 1;
-				if (hasStroke)
+				if (hasStroke && !earlyStroke)
 					for (let i = start; i < end; i++) paint(tokens[i], strokeFirst);
 				for (let i = start; i < end; i++)
 					paint(tokens[i], hasStroke && !strokeFirst);
