@@ -3,10 +3,8 @@
 import {
   editorKeyframeEasingPresets,
   findEditorLayers,
-  getEditorPropStatuses,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
-  getEditorSequenceTimingLimits,
   startTimelineKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
@@ -15,7 +13,6 @@ import {
   type TimelineLayerMoveResult,
   type TimelineLayerTrimResult,
 } from "@remotion/sdk";
-import { getNodeProps } from "@remotion/codemods";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -42,7 +39,6 @@ import {
 } from "../../components/ui/context-menu";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
-import { getErrorMessage } from "../preview/use-preview-host";
 import {
   findKeyframedProp,
   getEasingSelectionItem,
@@ -52,7 +48,7 @@ import {
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
+import { getLayerLabel, type ResolvedLayer } from "../layers/layers";
 import { getMoveReasonText } from "../layers/move-reason";
 import { getTrimReasonText } from "../layers/trim-reason";
 import { getReorderReasonText } from "../layers/layer-action-texts";
@@ -617,14 +613,12 @@ export const Timeline: React.FC = () => {
     playback,
     actions,
     state,
-    project,
     dispatch,
   } = useEditor();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(800);
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<DragState | null>(null);
-  const dragRef = useRef<DragState | null>(null);
   const [snapFrame, setSnapFrame] = useState<number | null>(null);
   const layersDraggedRef = useRef(false);
   const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
@@ -971,9 +965,13 @@ export const Timeline: React.FC = () => {
     [actions, layers, pxPerFrame, selectedKeys],
   );
 
-  const trimLayerEnds = useCallback(
-    (event: React.PointerEvent, layer: ResolvedLayer) => {
-      const trim = actions.getLayerTrim(layer);
+  const trimLayers = useCallback(
+    (
+      event: React.PointerEvent,
+      layer: ResolvedLayer,
+      edge: "start" | "end",
+    ) => {
+      const trim = actions.getLayerTrim(layer, edge);
       if (!trim) {
         return;
       }
@@ -1004,7 +1002,7 @@ export const Timeline: React.FC = () => {
         layersDraggedRef.current = true;
         setDrag({
           layerId: layer.track.sequence.id,
-          mode: "end",
+          mode: edge,
           startX,
           deltaFrames,
         });
@@ -1099,219 +1097,9 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      if (mode === "end") {
-        trimLayerEnds(event, layer);
-        return;
-      }
-
-      const node = getNodeReference(layer.selectionItem);
-      const limits = host
-        ? getEditorSequenceTimingLimits({
-            track: layer.track,
-            tracks: host.controller.layers.getSnapshot(),
-            sequences: host.controller.layers.getSequences(),
-            compositionDurationInFrames: durationInFrames,
-            getSequencePropStatuses: (_, keys) => {
-              if (!node) {
-                return null;
-              }
-
-              try {
-                return getNodeProps({ project, node, keys: [...keys] }).props;
-              } catch {
-                return null;
-              }
-            },
-            getMediaDurationInSeconds: () => null,
-          })
-        : null;
-      if (!limits) {
-        return;
-      }
-
-      const start: DragState = {
-        layerId: layer.track.sequence.id,
-        mode,
-        startX: event.clientX,
-        deltaFrames: 0,
-      };
-      dragRef.current = start;
-      const target = event.currentTarget as HTMLElement;
-      try {
-        target.setPointerCapture(event.pointerId);
-      } catch {
-        // Capture is an optimization; the window listeners below track the
-        // pointer either way.
-      }
-
-      const { sequence } = layer.track;
-      const runtimeValues =
-        sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const parentOffset = (frame: number) =>
-        limits.getParentFrame(frame) - layer.track.localStart;
-      const end = sequence.from + sequence.duration;
-      const visibleDuration = parentOffset(end);
-      let sourceFrom = 0;
-      let sourceTrimBefore =
-        typeof runtimeValues.trimBefore === "number"
-          ? runtimeValues.trimBefore
-          : 0;
-      let blocked: string | null = null;
-      if (node) {
-        try {
-          const props = getEditorPropStatuses({
-            props: getNodeProps({
-              project,
-              node,
-              keys: ["from", "durationInFrames", "trimBefore"],
-            }).props,
-            videoConfig: sequence.controls?.videoConfigValues ?? null,
-            includeCallbackKeyframes: false,
-          });
-          const fromStatus = props.from;
-          const trimBeforeStatus = props.trimBefore;
-          const allowed = getEditorSequenceActions({
-            track: layer.track,
-            propStatuses: props,
-          });
-          if (!allowed.canTrimStart) {
-            const computedKey = ["from", "durationInFrames", "trimBefore"].find(
-              (key) => props[key]?.status === "computed",
-            );
-            blocked = computedKey
-              ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
-              : `${getLayerLabel(layer)} cannot be trimmed on the timeline.`;
-          }
-
-          if (
-            fromStatus?.status === "static" &&
-            typeof fromStatus.codeValue === "number"
-          ) {
-            sourceFrom = fromStatus.codeValue;
-          }
-
-          if (
-            trimBeforeStatus?.status === "static" &&
-            typeof trimBeforeStatus.codeValue === "number"
-          ) {
-            sourceTrimBefore = trimBeforeStatus.codeValue;
-          }
-        } catch (error) {
-          blocked = getErrorMessage(error);
-        }
-      }
-
-      const normalizeSourceFrame = (value: number) => {
-        const rounded = Math.round(value);
-        const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
-        return Math.abs(value - rounded) <= tolerance ? rounded : value;
-      };
-
-      const getUpdates = (deltaFrames: number) => {
-        const hiddenStart = parentOffset(sequence.from);
-        const parentDeltaFrames = clamp(
-          parentOffset(sequence.from + deltaFrames),
-          Math.max(
-            limits.minimumFrom - layer.track.localStart,
-            parentOffset(layer.track.parentVisibleStart),
-          ),
-          Math.max(
-            hiddenStart,
-            Math.min(limits.initialDuration, visibleDuration) -
-              limits.minimumDuration,
-          ),
-        );
-        // The ramp starts over at the new left edge. The skipped prefix and
-        // the remaining duration can cover different parts of the curve.
-        const childDeltaFrames = limits.getSourceDuration(parentDeltaFrames);
-        return [
-          {
-            key: "from",
-            value: normalizeSourceFrame(sourceFrom + parentDeltaFrames),
-            defaultValue: 0,
-          },
-          {
-            key: "durationInFrames",
-            value: normalizeSourceFrame(
-              limits.getSourceDuration(
-                limits.initialDuration - parentDeltaFrames,
-              ),
-            ),
-            defaultValue: null,
-          },
-          {
-            key: "trimBefore",
-            value: normalizeSourceFrame(
-              Math.max(0, sourceTrimBefore + childDeltaFrames),
-            ),
-            defaultValue: 0,
-          },
-        ];
-      };
-
-      const onMove = (move: PointerEvent) => {
-        const current = dragRef.current;
-        if (!current) {
-          return;
-        }
-
-        const deltaFrames = Math.round(
-          (move.clientX - current.startX) / pxPerFrame,
-        );
-        if (deltaFrames === current.deltaFrames) {
-          return;
-        }
-
-        const next = { ...current, deltaFrames };
-        dragRef.current = next;
-        setDrag(deltaFrames === 0 ? null : next);
-        if (node && blocked === null) {
-          actions.previewLayerProps(
-            layer,
-            Object.fromEntries(
-              getUpdates(deltaFrames).map(({ key, value }) => [key, value]),
-            ),
-          );
-        }
-      };
-
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        const current = dragRef.current;
-        dragRef.current = null;
-        setDrag(null);
-        if (!current || current.deltaFrames === 0 || !node || !layer.source) {
-          actions.cancelLayerPreview(layer);
-          return;
-        }
-
-        if (blocked !== null) {
-          actions.notifyError(new Error(blocked));
-          return;
-        }
-
-        void actions.commitLayerProps(
-          layer,
-          getUpdates(current.deltaFrames),
-          getLayerSchema(layer),
-        );
-      };
-
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
+      trimLayers(event, layer, mode);
     },
-    [
-      actions,
-      durationInFrames,
-      host,
-      moveLayers,
-      project,
-      pxPerFrame,
-      trimLayerEnds,
-    ],
+    [moveLayers, trimLayers],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
