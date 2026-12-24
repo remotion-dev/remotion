@@ -39,7 +39,7 @@ import {
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
-import {getProjectedCanvas} from './get-projected-canvas';
+import {getProjectedCanvas, isClippedCanvasGroup} from './get-projected-canvas';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -1612,6 +1612,25 @@ export const processNode = async ({
 			perspectiveShadow,
 			is3DPrecomposition,
 		});
+
+		if (
+			is3DPrecomposition &&
+			scale === 1 &&
+			fullLayer.scale > 1 &&
+			fullLayer.rect === precomposeRect &&
+			(totalMatrix.m14 || totalMatrix.m24) &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			hasPlainBoxPaint(element, computedStyle) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			!hasHardImageEdges() &&
+			isClippedCanvasGroup(element, computedStyle, internalState.visibility)
+		) {
+			fullLayer.scale = 1;
+		}
 
 		// Keep only the viewport and filter halo for large layers. SVG
 		// filter graphs can sample outside this region and need their full input.
