@@ -865,7 +865,6 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 test('keeps a scaffold without HTML-in-canvas hidden', () => {
 	const scaffold = createScaffold({
 		frameRange: null,
-		captionFrameDuration: null,
 		isSparseFrameRender: false,
 		sampleRate: null,
 		Component: () => null,
@@ -905,7 +904,6 @@ test('keeps a scaffold without HTML-in-canvas hidden', () => {
 test('keeps the DOM composer scaffold paintable', () => {
 	const scaffold = createScaffold({
 		frameRange: null,
-		captionFrameDuration: null,
 		isSparseFrameRender: false,
 		sampleRate: null,
 		Component: () => (
@@ -982,7 +980,6 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 	try {
 		scaffold = createScaffold({
 			frameRange: null,
-			captionFrameDuration: null,
 			isSparseFrameRender: false,
 			sampleRate: null,
 			Component: () => null,

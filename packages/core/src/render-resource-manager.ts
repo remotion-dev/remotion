@@ -81,6 +81,4 @@ export const RenderResourceManagerContext = React.createContext<{
 	readonly manager: RenderResourceManager | null;
 	// Inclusive composition frames shared by all tabs, including audio-only padding.
 	readonly frameRange: readonly [number, number] | null;
-	// Composition frames covered by each output frame, or null outside a timed render.
-	readonly captionFrameDuration: number | null;
-}>({manager: null, frameRange: null, captionFrameDuration: null});
+}>({manager: null, frameRange: null});

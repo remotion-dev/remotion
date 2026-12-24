@@ -360,7 +360,6 @@ const innerRenderFrames = async ({
 			context: sourceMapGetter,
 			initialFrame: frame,
 			frameRange: renderFrameRange,
-			everyNthFrame,
 			attempt,
 			// A replacement tab may first render an audio-only padding frame.
 			videoEnabled: imageFormat !== 'none' && framesToRender.includes(frame),

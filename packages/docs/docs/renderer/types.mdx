@@ -230,6 +230,8 @@ A word with equal `startMs` and `endMs` appears once per playback pass. A word e
 
 The output frame rate. In the browser, this is the [composition](/docs/terminology#composition) frame rate.
 On the server, the output frame rate is the composition frame rate divided by [`everyNthFrame`](/docs/renderer/render-media#everynthframe).
+Captions that fall entirely within skipped frames are omitted.
+With `everyNthFrame: 2`, a caption starting 10 ms into a sampled frame starts 20 ms into the corresponding output frame.
 
 ### `durationInFrames`
 

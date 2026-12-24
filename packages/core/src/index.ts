@@ -135,7 +135,6 @@ declare global {
 export type BundleCompositionState = {
 	type: 'composition';
 	frameRange: readonly [number, number] | null;
-	captionFrameDuration: number | null;
 	compositionName: string;
 	serializedResolvedPropsWithSchema: string;
 	compositionHeight: number;

@@ -388,7 +388,6 @@ const internalRenderMediaOnWeb = async <
 	using scaffold = createScaffold({
 		isSparseFrameRender: false,
 		frameRange: muted ? null : realFrameRange,
-		captionFrameDuration: 1,
 		width: resolved.width,
 		height: resolved.height,
 		fps: resolved.fps,

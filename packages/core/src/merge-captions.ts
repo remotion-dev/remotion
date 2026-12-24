@@ -209,7 +209,7 @@ export const createCaptionCollector = (
 			const start: Boundary[] = [];
 			const end: Boundary[] = [];
 			const from = batch.frame;
-			const through = from + everyNthFrame;
+			const through = from + 1;
 			// Sorting each frame before assigning indices keeps the output in
 			// time order without having to reindex the boundaries afterwards.
 			batch.fragments.sort((a, b) => a.startFrame - b.startFrame);
@@ -256,12 +256,10 @@ export const createCaptionCollector = (
 
 				return {
 					caption,
-					startFrame: (startFrame - from) / everyNthFrame,
-					endFrame: (endFrame - from) / everyNthFrame,
+					startFrame: startFrame - from,
+					endFrame: endFrame - from,
 					timestampFrame:
-						timestampFrame === null
-							? null
-							: (timestampFrame - from) / everyNthFrame,
+						timestampFrame === null ? null : timestampFrame - from,
 				};
 			});
 			append(cues, start, end, 1);

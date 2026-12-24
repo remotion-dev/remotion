@@ -319,7 +319,6 @@ const innerRenderStill = async ({
 			window.remotion_setBundleMode({
 				type: 'composition',
 				frameRange: null,
-				captionFrameDuration: null,
 				compositionName: id,
 				serializedResolvedPropsWithSchema: props,
 				compositionDurationInFrames: durationInFrames,

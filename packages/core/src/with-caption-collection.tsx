@@ -7,7 +7,6 @@ import React, {
 	useState,
 } from 'react';
 import type {CaptionFragment} from './CompositionManager.js';
-import {RenderResourceManagerContext} from './render-resource-manager.js';
 import {RenderAssetManager} from './RenderAssetManager.js';
 import {SequenceContext} from './SequenceContext.js';
 import {
@@ -28,9 +27,8 @@ const ParentCaptions = createContext<{
 
 const CollectCaptions: React.FC<{
 	readonly captions: Captions;
-	readonly frameDuration: number;
 	readonly children: React.ReactNode;
-}> = ({captions, frameDuration, children}) => {
+}> = ({captions, children}) => {
 	const {registerRenderAsset, unregisterRenderAsset} =
 		useContext(RenderAssetManager);
 	const sequence = useContext(SequenceContext);
@@ -87,7 +85,7 @@ const CollectCaptions: React.FC<{
 			return;
 		}
 
-		const through = frame + frameDuration;
+		const through = frame + 1;
 		const fragments: CaptionFragment[] = [];
 		let cursor = frame;
 		while (cursor < through) {
@@ -192,7 +190,6 @@ const CollectCaptions: React.FC<{
 		cueIndex,
 		fps,
 		frame,
-		frameDuration,
 		frozen,
 		id,
 		localFrame,
@@ -215,19 +212,13 @@ export const withCaptionCollection = (
 ) => {
 	const Wrapped = forwardRef<unknown, object>((props, ref) => {
 		const componentProps = {...props, ref};
-		const content = React.createElement(Component, componentProps);
-		const {captionFrameDuration} = useContext(RenderResourceManagerContext);
-		if (!captionFrameDuration) {
-			return content;
-		}
-
 		const captions =
 			'captions' in props && Array.isArray(props.captions)
 				? props.captions
 				: emptyCaptions;
 		return (
-			<CollectCaptions captions={captions} frameDuration={captionFrameDuration}>
-				{content}
+			<CollectCaptions captions={captions}>
+				{React.createElement(Component, componentProps)}
 			</CollectCaptions>
 		);
 	});

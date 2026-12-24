@@ -174,7 +174,6 @@ async function internalRenderImagesOnWeb<
 			: null;
 	using scaffold = createScaffold({
 		frameRange: null,
-		captionFrameDuration: captions ? 1 : null,
 		isSparseFrameRender: frameSpan > 2 * frames.length,
 		sampleRate: null,
 		width: resolved.width,
