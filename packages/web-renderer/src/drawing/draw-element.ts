@@ -26,6 +26,7 @@ import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {needsGradientRaster} from './inset-paint';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
@@ -931,16 +932,17 @@ export const drawElement = async ({
 				continue;
 			}
 
-			// Paint a conic fill after the outer shadow, or a gradient on
+			// Paint a CSS-only fill after the outer shadow, or a gradient on
 			// its own when a raster URL needs the normal image loader.
 			if (
 				(layers || hasCssTransform || computedStyle.boxShadow !== 'none') &&
 				!decorated &&
 				!outlined &&
-				computedStyle.borderRadius === '0px' &&
 				computedStyle.borderWidth === '0px' &&
-				(layer.backgroundImage.startsWith('conic-gradient(') ||
-					(layers && layer.backgroundImage.startsWith('radial-gradient('))) &&
+				(needsGradientRaster(layer.backgroundImage) ||
+					(layers &&
+						computedStyle.borderRadius === '0px' &&
+						layer.backgroundImage.startsWith('radial-gradient('))) &&
 				(await drawRoundedFill({
 					background: {
 						index: i,

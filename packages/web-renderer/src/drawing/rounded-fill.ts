@@ -1,7 +1,7 @@
 import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
-import {hasLocalLayers} from './inset-paint';
+import {hasLocalLayers, needsGradientRaster} from './inset-paint';
 import type {Layer} from './linear-layers';
 import {isWebKit} from './opacity';
 
@@ -98,13 +98,13 @@ export const drawRoundedFill = async ({
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
 	const outlined = style.outlineStyle !== 'none';
-	// The canvas applies the transform after rasterization. A conic fill
+	// The canvas applies the transform after rasterization. A CSS-only fill
 	// has no canvas fallback if its destination is off the pixel grid.
-	const conic =
+	const rasterOnly =
 		!bordered &&
 		!outlined &&
 		!slices &&
-		fill.backgroundImage.startsWith('conic-gradient(');
+		needsGradientRaster(fill.backgroundImage);
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -130,21 +130,22 @@ export const drawRoundedFill = async ({
 		(!background && style.boxShadow !== 'none') ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
-		// A rectangular gradient is drawn through the caller's inset clip.
+		// The caller applies clipping and filters to the CSS gradient image.
 		(style.clipPath !== 'none' &&
+			!rasterOnly &&
 			!(
 				style.clipPath.startsWith('inset(') &&
 				!outlined &&
 				!bordered &&
 				style.borderRadius === '0px' &&
-				(conic || fill.backgroundImage.startsWith('linear-gradient('))
+				fill.backgroundImage.startsWith('linear-gradient(')
 			)) ||
-		(!filtered && style.filter !== 'none') ||
+		(!rasterOnly && !filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
-		(!conic && !/^rgba?\(/.test(fill.backgroundColor)) ||
-		(!conic && ![width, height, left, top].every(Number.isInteger)) ||
+		(!rasterOnly && !/^rgba?\(/.test(fill.backgroundColor)) ||
+		(!rasterOnly && ![width, height, left, top].every(Number.isInteger)) ||
 		(!background &&
 			!needsCssGradient(fill.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
@@ -167,13 +168,13 @@ export const drawRoundedFill = async ({
 		(slices ||
 			(Number.isInteger(left * matrix.a + matrix.e) &&
 				Number.isInteger(top * matrix.d + matrix.f)));
-	if (!aligned && !conic) return false;
+	if (!aligned && !rasterOnly) return false;
 	// Conic fills have no canvas fallback. Validate their raster dimensions
 	// after scaling, since fractional CSS sizes can land on whole pixels.
 	// If the requested density exceeds the budget, keep the CSS-size fill.
 	const rasterScale =
 		aligned &&
-		(!conic ||
+		(!rasterOnly ||
 			(Number.isInteger(width * matrix.a) &&
 				Number.isInteger(height * matrix.a) &&
 				fitsRaster(width * matrix.a, height * matrix.a)))
@@ -223,12 +224,12 @@ export const drawRoundedFill = async ({
 	// density. Map its full viewBox onto the enclosing bitmap.
 	const w = slices
 		? width
-		: conic
+		: rasterOnly
 			? Math.ceil(paintWidth * rasterScale)
 			: paintWidth * rasterScale;
 	const h = slices
 		? height
-		: conic
+		: rasterOnly
 			? Math.ceil(paintHeight * rasterScale)
 			: paintHeight * rasterScale;
 	if (
@@ -275,9 +276,12 @@ export const drawRoundedFill = async ({
 				boxSizing: 'border-box',
 			}
 		: null;
+	// A separately painted layer is already inside the caller's rounded
+	// clip. Include the effective radius in the cache key if the pass changes.
+	const radius = background ? '0px' : style.borderRadius;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
+		: `box:${zoom}:${width}:${height}:${color}:${radius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const entries = cache.get(element) ?? [];
 	const index = background?.index ?? 0;
 	const count = background?.count ?? 1;
@@ -298,7 +302,7 @@ export const drawRoundedFill = async ({
 				height: height / zoom + 'px',
 				...layers,
 				backgroundColor: color,
-				borderRadius: style.borderRadius,
+				borderRadius: radius,
 			});
 			// Explicit default corners serialize as a shorthand that loses the radius in WebKit.
 			if (!round) box.style.setProperty('corner-shape', shape);
@@ -349,7 +353,7 @@ export const drawRoundedFill = async ({
 
 		const viewBoxOrigin =
 			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${conic ? ' preserveAspectRatio="none"' : ''} viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${rasterOnly ? ' preserveAspectRatio="none"' : ''} viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {

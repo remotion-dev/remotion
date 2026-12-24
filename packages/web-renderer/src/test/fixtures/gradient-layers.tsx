@@ -220,6 +220,33 @@ const GradientLayers = () => {
 	if (frame === 2)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
+				{[
+					{
+						backgroundImage: 'conic-gradient(#ffba35 50%, #162651 0deg)',
+						filter: 'drop-shadow(3px 3px 0 #f24)',
+					},
+					{
+						backgroundImage:
+							'repeating-radial-gradient(circle, cyan 0 4px, #162651 4px 8px)',
+						boxShadow: '3px 3px 0 #f24',
+					},
+					{
+						backgroundImage: 'conic-gradient(#ffba35 50%, cyan 0deg)',
+						clipPath: 'polygon(0 0,100% 0,100% 50%,75% 50%,75% 100%,0 100%)',
+					},
+				].map((style, i) => (
+					<div
+						key={style.backgroundImage}
+						style={{
+							...style,
+							position: 'absolute',
+							left: 12 + 100 * i,
+							top: 4,
+							width: 80,
+							height: 20,
+						}}
+					/>
+				))}
 				<section
 					style={{
 						width: 120,

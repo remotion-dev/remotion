@@ -1,6 +1,7 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {scalePixelLengths} from './background-image-rect';
 import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
+import {hasLocalLayers, needsGradientRaster} from './inset-paint';
 import {isSingleBackgroundFill} from './opacity';
 
 const images = new WeakMap<
@@ -98,6 +99,13 @@ export const prepareShadowBox = async ({
 	const chromium = /Chrome\/|Chromium\//.test(
 		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 	);
+	// Paint the gradient and its shadow together to share corner coverage.
+	const gradient =
+		chromium &&
+		zoom === 1 &&
+		needsGradientRaster(style.backgroundImage) &&
+		hasLocalLayers(style.backgroundImage) &&
+		style.backgroundAttachment === 'scroll';
 	const customCorners =
 		shape && shape !== 'round' && shape !== 'superellipse(1)';
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
@@ -112,7 +120,7 @@ export const prepareShadowBox = async ({
 		(zoom !== 1 && !customCorners && !style.borderRadius.includes('(')) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
-		style.backgroundImage !== 'none' ||
+		(style.backgroundImage !== 'none' && !gradient) ||
 		style.borderWidth !== '0px' ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
@@ -138,6 +146,18 @@ export const prepareShadowBox = async ({
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
+		...(gradient
+			? {
+					backgroundImage: style.backgroundImage,
+					backgroundOrigin: style.backgroundOrigin,
+					backgroundSize: style.backgroundSize,
+					backgroundPosition: style.backgroundPosition,
+					backgroundRepeat: style.backgroundRepeat,
+					backgroundBlendMode: style.backgroundBlendMode,
+					boxSizing: 'border-box',
+					padding: style.padding,
+				}
+			: {}),
 		borderRadius: scalePixelLengths(style.borderRadius, zoom),
 		boxShadow: chromium ? boxShadow : 'none',
 		opacity: String(opacity),
