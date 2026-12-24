@@ -1,3 +1,4 @@
+import {Img} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateObjectFit} from '../drawing/calculate-object-fit';
 import {calculateTransforms} from '../drawing/calculate-transforms';
@@ -58,6 +59,57 @@ test('aligns fractional layout before scaling bordered panels', async (t) => {
 	});
 });
 
+test('joins adjacent PNG fills at a shared scaled edge', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const tile = document.createElement('canvas');
+	tile.width = 8;
+	tile.height = 8;
+	tile.getContext('2d')!.fillRect(0, 0, 8, 8);
+	const src = tile.toDataURL();
+	await expectNativePixels({
+		composition: {
+			id: 'SplitImages',
+			width: 322,
+			height: 64,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						left: 0,
+						top: 0,
+						width: 161,
+						height: 32,
+						boxSizing: 'border-box',
+						border: '4px solid blue',
+						transform: 'scale(2)',
+						transformOrigin: '0 0',
+						overflow: 'hidden',
+						background: 'red',
+					}}
+				>
+					{[0, 1].map((i) => (
+						<Img
+							key={i}
+							src={src}
+							style={{
+								position: 'absolute',
+								left: i ? '50%' : 0,
+								top: 0,
+								width: '50%',
+								height: '100%',
+								objectFit: 'fill',
+							}}
+						/>
+					))}
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
 for (const kind of ['plain', 'mask', 'blend', 'density', 'shifted']) {
 	test(
 		'uses a fitted image clip only on the original surface (' + kind + ')',
@@ -279,6 +331,14 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
 		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
 
+		panel.style.borderWidth = '4px 3.75px 3.75px 4px';
+		transformStyleCache.delete(panel);
+		const trailing = parseFloat(getComputedStyle(panel).borderRightWidth);
+		expect
+			.soft(position(fill, 0, false, true)[0])
+			.toBe(position(panel, -trailing, false, true)[0]);
+		panel.style.borderWidth = '3.5px';
+		transformStyleCache.delete(panel);
 		const wrapper = document.createElement('div');
 		wrapper.style.cssText = 'position:absolute;inset:0;overflow:hidden';
 		panel.append(wrapper);

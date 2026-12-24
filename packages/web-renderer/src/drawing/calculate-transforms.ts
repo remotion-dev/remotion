@@ -389,7 +389,10 @@ const snapshotTransformStyle = (
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		overflow: computedStyle.overflow,
 		fractionalBorder:
-			!Number.isInteger(leftBorder) || !Number.isInteger(topBorder),
+			!Number.isInteger(leftBorder) ||
+			!Number.isInteger(topBorder) ||
+			!Number.isInteger(parseFloat(computedStyle.borderRightWidth)) ||
+			!Number.isInteger(parseFloat(computedStyle.borderBottomWidth)),
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1921,8 +1924,7 @@ export const calculateTransforms = ({
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
-	// Fitted images resolve their crop later. Let that pass align the
-	// origin without replacing the original dimensions used by object-fit.
+	// Align both edges of the image box before resolving object-fit.
 	const snapImageClip =
 		snapLayoutOrigin && !alignSurface && element instanceof HTMLImageElement;
 	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignSurface;
@@ -2325,7 +2327,7 @@ export const calculateTransforms = ({
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
 						transforms,
-						snapLayers: true,
+						snapLayers: snapImageClip ? 'edges' : true,
 						text: null,
 						scrollBetween: null,
 						inherited: origin ?? (snapImageClip ? inheritedTranslation : null),

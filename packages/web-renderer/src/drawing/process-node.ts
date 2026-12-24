@@ -2765,6 +2765,10 @@ export const processNode = async ({
 	if (alignedGeometry) {
 		rect.x = alignedGeometry.dimensions.x - parentRect.x;
 		rect.y = alignedGeometry.dimensions.y - parentRect.y;
+		if (transforms.snapImageClip) {
+			rect.width = alignedGeometry.dimensions.width;
+			rect.height = alignedGeometry.dimensions.height;
+		}
 	}
 
 	const getBackdropState = (tinted: boolean) => {
