@@ -59,7 +59,7 @@ const CollectCaptions: React.FC<{
 			let high = sorted.length;
 			while (low < high) {
 				const mid = Math.floor((low + high) / 2);
-				if (sorted[mid].latestEnd <= startMs) {
+				if (sorted[mid].latestEnd < startMs) {
 					low = mid + 1;
 				} else {
 					high = mid;
@@ -113,14 +113,29 @@ const CollectCaptions: React.FC<{
 				toComposition(Math.min(localEnd, (ms * fps) / 1000));
 			const startMs = (localStart * 1000) / fps;
 			const endMs = (localEnd * 1000) / fps;
-			const first = cueIndex.firstOverlapping(startMs);
+			// A fractional playback rate can put an exact cut a few floating-point
+			// units past a word (e.g. frame 3 at 0.1x and 10 fps is 30 ms).
+			const tolerance =
+				Number.EPSILON * Math.max(1, Math.abs(startMs), Math.abs(endMs)) * 8;
+			const first = cueIndex.firstOverlapping(startMs - tolerance);
 			for (let i = first; i < cueIndex.cues.length; i++) {
 				const {caption, index} = cueIndex.cues[i];
-				if (frozen ? caption.startMs > startMs : caption.startMs >= endMs) {
+				if (
+					frozen
+						? caption.startMs > startMs + tolerance
+						: caption.startMs >= endMs - tolerance
+				) {
 					break;
 				}
 
-				if (caption.endMs <= startMs) {
+				// A point belongs to the frame starting here. A word ending
+				// here with positive duration belongs to the preceding frame.
+				const isPoint = caption.startMs === caption.endMs;
+				if (
+					isPoint
+						? caption.startMs < startMs - tolerance
+						: caption.endMs <= startMs + tolerance
+				) {
 					continue;
 				}
 
@@ -130,8 +145,10 @@ const CollectCaptions: React.FC<{
 				const endFrame =
 					frozen || caption.endMs >= endMs
 						? until
-						: Math.min(until, projectMs(caption.endMs));
-				if (endFrame <= startFrame) {
+						: isPoint
+							? startFrame
+							: Math.min(until, projectMs(caption.endMs));
+				if (!isPoint && endFrame <= startFrame) {
 					continue;
 				}
 
