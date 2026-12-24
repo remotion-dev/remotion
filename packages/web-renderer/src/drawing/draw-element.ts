@@ -307,6 +307,10 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const plane =
+		chromiumBackdrop && internalState.projectedBackdrop?.element === element
+			? internalState.projectedBackdrop
+			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
@@ -320,7 +324,7 @@ export const drawElement = async ({
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
-		internalState.projectedBackdrop?.element !== element &&
+		!plane &&
 		totalMatrix.a > 0 &&
 		totalMatrix.a !== 1 &&
 		totalMatrix.a === totalMatrix.d &&
@@ -331,16 +335,18 @@ export const drawElement = async ({
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+
 	if (
 		!hidden &&
 		(colorFilter ||
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		computedStyle.opacity === '1' &&
+		(computedStyle.opacity === '1' || plane?.masked) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
+				(computedStyle.maskImage === 'none' || plane?.masked) &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
@@ -355,10 +361,6 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		const plane =
-			chromiumBackdrop && internalState.projectedBackdrop?.element === element
-				? internalState.projectedBackdrop
-				: null;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
 		const plainBackdrop =
@@ -542,7 +544,13 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
+		const scaledMask =
+			plane?.masked &&
+			plane.matrix.is2D &&
+			plane.matrix.a === scale &&
+			scale !== 1;
 		const alignEdges =
+			(plane?.masked && !plane.matrix.isIdentity) ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
@@ -608,7 +616,9 @@ export const drawElement = async ({
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
-			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			enlarged: Boolean(
+				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
