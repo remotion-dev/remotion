@@ -382,7 +382,10 @@ export const drawElement = async ({
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
-		computedStyle.filter === 'none' &&
+		(computedStyle.filter === 'none' ||
+			(computedStyle.filter === 'opacity(1)' &&
+				internalState.filteredLayer !== element &&
+				chromiumBackdrop)) &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
 		(rotated ||

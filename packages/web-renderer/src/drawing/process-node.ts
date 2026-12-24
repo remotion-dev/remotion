@@ -2052,8 +2052,11 @@ export const processNode = async ({
 
 		// Chromium rounds filtered border and text coverage against the backdrop.
 		// An intermediate opacity surface rounds channel values twice.
+		const opacityFilter = filter?.startsWith('opacity(')
+			? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
+			: null;
 		const finalOpacity =
-			filter &&
+			opacityFilter &&
 			computedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
 			!strips &&
 			!svgFilteredLayer &&
@@ -2067,9 +2070,10 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode &&
 			/Chrome\/|Chromium\//.test(userAgent)
-				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
+				? opacityFilter
 				: null;
-		if (!strips && !svgFilteredLayer && filter && !finalOpacity) {
+		if (!strips && !svgFilteredLayer && filter) {
+			const blurOpacity = backdropBlur ? opacityFilter : null;
 			let foregroundFiltered = false;
 			const shadowOnly =
 				backdropBlur && /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
@@ -2091,7 +2095,7 @@ export const processNode = async ({
 				context.globalCompositeOperation === 'source-over' &&
 				context.filter === 'none' &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-				(shadowOnly || isBackdropColorFilter(filter)) &&
+				(shadowOnly || blurOpacity || isBackdropColorFilter(filter)) &&
 				computedStyle.clip === 'auto' &&
 				// A union rectangle would filter the gaps between fragments.
 				element.getClientRects().length === 1
@@ -2132,13 +2136,23 @@ export const processNode = async ({
 						sample.y -= parentRect.top;
 					}
 
+					// CSS filter opacity fades the blur and foreground separately.
+					// Leave the foreground to its existing filter or final opacity pass.
+					using _restoreBlurOpacity = blurOpacity
+						? {
+								[Symbol.dispose]: setOpacity({
+									ctx: context,
+									opacity: Number(blurOpacity[1]),
+								}),
+							}
+						: null;
 					foregroundFiltered = await drawFilteredBlur({
 						sample,
 						context,
 						foreground: tempContext,
 						box,
 						ownerDocument: element.ownerDocument,
-						filter: shadowOnly ? null : filter,
+						filter: shadowOnly || blurOpacity ? null : filter,
 						blur: scalePixelLengths(computedStyle.backdropFilter, zoom),
 						radius,
 						internalState,
@@ -2146,7 +2160,8 @@ export const processNode = async ({
 				}
 			}
 
-			if (!foregroundFiltered) await applyCssFilter(tempContext);
+			if (!foregroundFiltered && !finalOpacity)
+				await applyCssFilter(tempContext);
 		}
 
 		// A flat, percentage-based clip can use the destination canvas after

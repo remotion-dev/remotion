@@ -274,13 +274,17 @@ const ColorOverBlur = ({filter}: {readonly filter: string}) => (
 				borderRadius: filter === 'contrast(2)' ? 0 : 8,
 			}}
 		>
-			<div
-				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
-			/>
+			{filter === 'opacity(0.6666667)' ? null : (
+				<div
+					style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+				/>
+			)}
 		</div>
 	</div>
 );
 
+const FadedFilteredBlur = () => <ColorOverBlur filter="opacity(0.6666667)" />;
+const IdentityFilteredBlur = () => <ColorOverBlur filter="opacity(1)" />;
 const FilteredBlur = () => <ColorOverBlur filter="brightness(0.5)" />;
 const ContrastedBlur = () => <ColorOverBlur filter="contrast(2)" />;
 const DropShadowBlur = () => (
@@ -555,6 +559,9 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					FilteredBlur,
 					ContrastedBlur,
+					// Software Chrome rounds translucent samples differently.
+					...(hasHardImageEdges() ? [] : [FadedFilteredBlur]),
+					IdentityFilteredBlur,
 					DropShadowBlur,
 					HiddenBlur,
 					ClipBlur,
