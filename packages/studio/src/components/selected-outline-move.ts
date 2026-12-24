@@ -18,6 +18,11 @@ export type GetSelectedOutlineMove = (
 	key: string | null,
 ) => SelectedOutlineMove | null;
 
+export const getSelectedOutlineRotationActionLabel = (
+	changeCount: number,
+): string =>
+	changeCount > 1 ? 'Rotate selected sequences' : 'Rotate sequence';
+
 export const canStartSelectedOutlineMove = ({
 	reasons,
 }: SelectedOutlineMove['move']): boolean =>

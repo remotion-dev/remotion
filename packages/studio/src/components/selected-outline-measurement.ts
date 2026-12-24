@@ -1,22 +1,17 @@
 import {EditorInternals} from '@remotion/sdk';
 import {BLACK, WHITE} from '../helpers/colors';
 import {studioCssVariables} from '../helpers/studio-css-variables';
-import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
+import type {SelectedOutline} from './selected-outline-geometry';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
 	transformOriginFieldKey,
 } from './selected-outline-types';
-import {getUvHandlePosition} from './selected-outline-uv';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
 import {
 	getTimelineSequenceSelectionKey,
 	type TimelineSelection,
 } from './Timeline/TimelineSelection';
-import {
-	parsedTransformOriginToUv,
-	parseTransformOrigin,
-} from './Timeline/transform-origin-utils';
 
 export const {
 	getCanvasOutlineSelectionInteraction: getOutlineSelectionInteraction,
@@ -28,34 +23,11 @@ export const {
 	midpoint,
 	vectorBetween,
 	vectorLength,
+	getOutlineCenter,
+	getAngleDegrees,
+	getSelectedOutlineRotationDeltaDegrees,
+	getSelectedOutlineRotationPivot,
 }: typeof EditorInternals = EditorInternals;
-
-export const getOutlineCenter = (
-	points: SelectedOutline['points'],
-): OutlinePoint => {
-	const [tl, tr, br, bl] = points;
-	return {
-		x: (tl.x + tr.x + br.x + bl.x) / 4,
-		y: (tl.y + tr.y + br.y + bl.y) / 4,
-	};
-};
-
-export const getAngleDegrees = (
-	from: OutlinePoint,
-	to: OutlinePoint,
-): number => {
-	return Math.atan2(to.y - from.y, to.x - from.x) * (180 / Math.PI);
-};
-
-export const getSelectedOutlineRotationDeltaDegrees = ({
-	from,
-	to,
-}: {
-	readonly from: number;
-	readonly to: number;
-}) => {
-	return ((((to - from) % 360) + 540) % 360) - 180;
-};
 
 export type SelectedOutlineRotationCorner =
 	| 'top-left'
@@ -121,36 +93,6 @@ export const getSelectedOutlineRotationCornerInfo = (
 		cursorDegrees,
 		point,
 	};
-};
-
-export const getSelectedOutlineRotationPivot = ({
-	dimensions,
-	points,
-	transformOriginValue,
-}: {
-	readonly dimensions: SelectedOutline['dimensions'];
-	readonly points: SelectedOutline['points'];
-	readonly transformOriginValue: string;
-}): OutlinePoint => {
-	if (dimensions === null) {
-		return getOutlineCenter(points);
-	}
-
-	const parsed = parseTransformOrigin(transformOriginValue);
-	if (parsed === null) {
-		return getOutlineCenter(points);
-	}
-
-	const uv = parsedTransformOriginToUv({
-		parsed,
-		width: dimensions.width,
-		height: dimensions.height,
-	});
-	if (uv === null) {
-		return getOutlineCenter(points);
-	}
-
-	return getUvHandlePosition(points, uv);
 };
 
 type SelectedEffectFields = {

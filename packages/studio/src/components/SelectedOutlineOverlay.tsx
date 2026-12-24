@@ -85,12 +85,12 @@ import {
 	type TimelineSelection,
 	type TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
-import {propStatusHas3DTransformValue} from './Timeline/transform-3d-mode';
 
 const {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasVisibleOutlineTargets,
 	getCanvasOutlineActivity,
+	getSelectedOutlineRotationDragTarget,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -421,10 +421,6 @@ const calculateOutlineTargets = ({
 			cropValues,
 			propStatuses: nodePropStatuses,
 		});
-		const canRotationDragStatus =
-			rotationPropStatus?.status === 'static' ||
-			(rotationPropStatus?.status === 'keyframed' &&
-				rotationPropStatus.interpolationFunction === 'interpolate');
 		const canScale =
 			previewInteractive &&
 			getCanvasLayerScale({
@@ -434,25 +430,20 @@ const calculateOutlineTargets = ({
 				getOptimisticValues: () => dragOverrides,
 				getLinked: null,
 			}).reasons[0] === null;
-		const canRotationDrag =
-			previewInteractive &&
-			controls !== null &&
-			rotationFieldSchema?.type === 'rotation-css' &&
-			canRotationDragStatus;
-		const transform3DMode =
-			manuallyEnabled3DTransformSequenceKeys.has(key) ||
-			[
-				'style.translate',
-				'style.scale',
-				'style.rotate',
-				'style.transformOrigin',
-			].some((fieldKey) =>
-				propStatusHas3DTransformValue({
-					fieldKey,
-					propStatus: nodePropStatuses?.[fieldKey],
-					runtimeValue: runtimeValues[fieldKey],
-				}),
-			);
+		const rotationDragTarget = previewInteractive
+			? getSelectedOutlineRotationDragTarget({
+					schema: controls === null ? null : controls.schema,
+					rotationFieldSchema,
+					propStatuses: nodePropStatuses,
+					runtimeValues,
+					nodePath,
+					keyframeDisplayOffset,
+					keyframePlaybackRate,
+					transform3DModeEnabled:
+						manuallyEnabled3DTransformSequenceKeys.has(key),
+					transformOriginValue: transformOriginValueForRotation,
+				}).target
+			: null;
 		const transformOriginLocalFrame = getLocalFrame(
 			selectedTransformOriginInfo?.displayFrame ?? targetTimelinePosition,
 		);
@@ -535,24 +526,10 @@ const calculateOutlineTargets = ({
 						}
 					: null,
 				canScale,
-				rotationDrag: canRotationDrag
-					? {
-							propStatus: rotationPropStatus,
-							clientId: connectedClientId,
-							fieldDefault: rotationFieldSchema.default,
-							fieldSchema: rotationFieldSchema,
-							keyframePlaybackRate,
-							keyframeDisplayOffset: getKeyframeDisplayOffset({
-								propStatus: rotationPropStatus,
-								keyframeDisplayOffset,
-								keyframePlaybackRate,
-							}),
-							nodePath,
-							schema: controls.schema,
-							transform3DMode,
-							transformOriginValue: transformOriginValueForRotation,
-						}
-					: null,
+				rotationDrag:
+					previewInteractive && rotationDragTarget !== null
+						? {...rotationDragTarget, clientId: connectedClientId}
+						: null,
 				transformOriginDrag: canTransformOriginDrag
 					? {
 							clientId: connectedClientId,

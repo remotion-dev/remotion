@@ -7,6 +7,7 @@ import type {InteractivitySchema, SequencePropsSubscriptionKey} from 'remotion';
 import {
 	canStartSelectedOutlineMove,
 	getSelectedOutlineMoveSaveRequest,
+	getSelectedOutlineRotationActionLabel,
 } from '../components/selected-outline-move';
 
 const schema = {
@@ -93,4 +94,11 @@ test('a position that is not in pixels still starts a move', () => {
 	] as const) {
 		expect(canStartSelectedOutlineMove({layers: [], reasons})).toBe(canStart);
 	}
+});
+
+test('a rotation of several layers has its own undo label', () => {
+	expect(getSelectedOutlineRotationActionLabel(1)).toBe('Rotate sequence');
+	expect(getSelectedOutlineRotationActionLabel(2)).toBe(
+		'Rotate selected sequences',
+	);
 });

@@ -1,8 +1,8 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useContext, useMemo, useRef} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT} from '../helpers/colors';
-import {startEscapeCancelableCapturedPointerSession} from '../helpers/escape-cancelable-pointer-session';
-import {isPointerSessionRelease} from '../helpers/pointer-session';
+import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {createCanvasDragPreview} from './canvas-drag-preview';
 import {ContextMenuForTarget} from './ContextMenu';
@@ -11,30 +11,23 @@ import {
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
 import {showNotification} from './Notifications/NotificationCenter';
-import {
-	getSelectedOutlineRotationDragChanges,
-	getSelectedOutlineRotationDragStates,
-	getSelectedOutlineRotationDragValues,
-	isSelectedOutlineDragPastThreshold,
-	snapSelectedOutlineRotationDeltaDegrees,
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
+import type {
+	SelectedOutlineKeyframedDragChange,
+	SelectedOutlineStaticDragChange,
 } from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
-	getAngleDegrees,
 	getOutlineSelectionInteraction,
 	getRotationCursor,
 	getSelectedOutlineRotationCornerInfo,
-	getSelectedOutlineRotationDeltaDegrees,
 	getSelectedOutlineRotationPivot,
 	type SelectedOutlineRotationCorner,
 } from './selected-outline-measurement';
-import {
-	rotateFieldKey,
-	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineRotationDragTarget,
-	type SelectedOutlineTarget,
+import {getSelectedOutlineRotationActionLabel} from './selected-outline-move';
+import type {
+	SelectedOutlineContextMenuOpenHandler,
+	SelectedOutlineRotationDragTarget,
+	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {svgPointToClientPoint} from './svg-point-to-client-point';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
@@ -44,6 +37,8 @@ import type {
 	TimelineSelection,
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
+
+const {startSelectedOutlineRotationCornerDrag} = EditorInternals;
 
 export const SelectedOutlineRotationCornerHandle: React.FC<{
 	readonly getAllRotationDragTargets: () => readonly SelectedOutlineRotationDragTarget[];
@@ -126,7 +121,6 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 				return;
 			}
 
-			const startPointer = {x: event.clientX, y: event.clientY};
 			const svgRect = svg.getBoundingClientRect();
 			const center = svgPointToClientPoint(
 				getSelectedOutlineRotationPivot({
@@ -145,121 +139,25 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			const dragStates = getSelectedOutlineRotationDragStates({
-				dragTargets: selected ? getAllRotationDragTargets() : [rotationDrag],
-				getDragOverrides: dragOverridesRef.current.getDragOverrides,
-				timelinePosition: getCurrentFrame(),
-			});
-			let previousAngle = getAngleDegrees(center, {
-				x: event.clientX,
-				y: event.clientY,
-			});
-			let accumulatedDelta = 0;
-			let rotationLocked = event.shiftKey;
-			let lastValues = new Map<string, string>();
-			let dragStarted = false;
+			let onSessionEnd: (() => void) | null = null;
 
-			const updateRotationDragOverrides = () => {
-				const rotationDeltaDegrees =
-					rotationLocked && editorSnapping
-						? snapSelectedOutlineRotationDeltaDegrees({
-								dragStates,
-								rotationDeltaDegrees: accumulatedDelta,
-							})
-						: accumulatedDelta;
-				lastValues = getSelectedOutlineRotationDragValues({
-					dragStates,
-					rotationDeltaDegrees,
-				});
-				forceSpecificCursor(
-					getRotationCursor(cornerInfo.cursorDegrees + rotationDeltaDegrees),
-				);
-
-				for (const dragState of dragStates) {
-					const value = lastValues.get(dragState.key);
-					if (value === undefined) {
-						throw new Error('Expected rotation drag value to be available');
-					}
-
-					if (dragState.target.propStatus.status === 'keyframed') {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							rotateFieldKey,
-							Internals.makeKeyframedDragOverride({
-								status: dragState.target.propStatus,
-								frame: dragState.sourceFrame,
-								value,
-							}),
-						);
-					} else {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							rotateFieldKey,
-							Internals.makeStaticDragOverride(value),
-						);
-					}
-				}
-			};
-
-			const onPointerMove = (moveEvent: PointerEvent) => {
-				moveEvent.preventDefault();
-				const screenDeltaX = moveEvent.clientX - startPointer.x;
-				const screenDeltaY = moveEvent.clientY - startPointer.y;
-				if (!dragStarted) {
-					if (
-						!isSelectedOutlineDragPastThreshold({
-							deltaX: screenDeltaX,
-							deltaY: screenDeltaY,
-						})
-					) {
-						return;
-					}
-
-					dragStarted = true;
-					onDraggingChange(true);
-				}
-
-				const nextAngle = getAngleDegrees(center, {
-					x: moveEvent.clientX,
-					y: moveEvent.clientY,
-				});
-				accumulatedDelta += getSelectedOutlineRotationDeltaDegrees({
-					from: previousAngle,
-					to: nextAngle,
-				});
-				previousAngle = nextAngle;
-				rotationLocked = moveEvent.shiftKey;
-				updateRotationDragOverrides();
-			};
-
-			const onKeyChange = (keyEvent: KeyboardEvent) => {
-				if (keyEvent.key !== 'Shift') {
-					return;
-				}
-
-				const nextRotationLocked = keyEvent.type === 'keydown';
-				if (nextRotationLocked === rotationLocked) {
-					return;
-				}
-
-				rotationLocked = nextRotationLocked;
-				if (dragStarted) {
-					updateRotationDragOverrides();
-				}
-			};
-
-			const finishDrag = (commit: boolean) => {
-				window.removeEventListener('keydown', onKeyChange);
-				window.removeEventListener('keyup', onKeyChange);
+			const finishDrag = ({
+				commit,
+				dragStarted,
+				changes,
+			}: {
+				readonly commit: boolean;
+				readonly dragStarted: boolean;
+				readonly changes: (
+					| SelectedOutlineStaticDragChange
+					| SelectedOutlineKeyframedDragChange
+				)[];
+			}) => {
+				onSessionEnd?.();
 				if (dragStarted) {
 					stopForcingSpecificCursor();
 					onDraggingChange(false);
 				}
-
-				const changes = getSelectedOutlineRotationDragChanges({
-					dragStates,
-					lastValues,
-				});
 
 				if (!commit || changes.length === 0) {
 					preview.cancel();
@@ -296,10 +194,7 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: rotationDrag.clientId,
-					actionLabel:
-						changes.length > 1
-							? 'Rotate selected sequences'
-							: 'Rotate sequence',
+					actionLabel: getSelectedOutlineRotationActionLabel(changes.length),
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {
@@ -321,16 +216,26 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 					});
 			};
 
-			startEscapeCancelableCapturedPointerSession({
+			const cancelDrag = startSelectedOutlineRotationCornerDrag({
 				event,
 				captureTarget: event.currentTarget,
-				onMove: onPointerMove,
-				onEnd: (reason, endEvent) => {
-					finishDrag(isPointerSessionRelease(reason, endEvent));
-				},
+				center,
+				dragTargets: selected ? getAllRotationDragTargets() : [rotationDrag],
+				getDragOverrides: dragOverridesRef.current.getDragOverrides,
+				timelinePosition: getCurrentFrame(),
+				snapping: editorSnapping,
+				setDragOverrides: preview.setDragOverrides,
+				onDragStart: () => onDraggingChange(true),
+				onRotationChange: (rotationDeltaDegrees) =>
+					forceSpecificCursor(
+						getRotationCursor(cornerInfo.cursorDegrees + rotationDeltaDegrees),
+					),
+				onDragEnd: finishDrag,
 			});
-			window.addEventListener('keydown', onKeyChange);
-			window.addEventListener('keyup', onKeyChange);
+			startEscapeCancelableSession((onEnd) => {
+				onSessionEnd = onEnd;
+				return cancelDrag;
+			});
 		},
 		[
 			containsSelection,

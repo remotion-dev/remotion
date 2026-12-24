@@ -271,4 +271,6 @@ export type {
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
+	SelectedOutlineRotationDragState,
+	SelectedOutlineRotationDragTarget,
 } from './editor-internals';

@@ -1,9 +1,9 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useContext} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT} from '../helpers/colors';
-import {startEscapeCancelableCapturedPointerSession} from '../helpers/escape-cancelable-pointer-session';
+import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
 import {isMac} from '../helpers/is-mac';
-import {isPointerSessionRelease} from '../helpers/pointer-session';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {createCanvasDragPreview} from './canvas-drag-preview';
 import {canvasRotationCursor} from './canvas-rotation-cursor';
@@ -12,34 +12,26 @@ import {
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
 import {showNotification} from './Notifications/NotificationCenter';
-import {
-	getSelectedOutline3DRotationDragValues,
-	getSelectedOutlineRotationDragChanges,
-	getSelectedOutlineRotationDragStates,
-	getSelectedOutlineRotationDragValues,
-	isSelectedOutlineDragPastThreshold,
-	snapSelectedOutlineRotationDeltaDegrees,
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
+import type {
+	SelectedOutlineKeyframedDragChange,
+	SelectedOutlineStaticDragChange,
 } from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
-	getAngleDegrees,
 	getRotationCursor,
-	getSelectedOutlineRotationDeltaDegrees,
 	getSelectedOutlineRotationPivot,
 } from './selected-outline-measurement';
-import {
-	rotateFieldKey,
-	type SelectedOutlineLayoutTarget,
-	type SelectedOutlineTarget,
+import {getSelectedOutlineRotationActionLabel} from './selected-outline-move';
+import type {
+	SelectedOutlineLayoutTarget,
+	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {svgPointToClientPoint} from './svg-point-to-client-point';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 
-const rotationDegreesPerPixel = 0.5;
+const {startSelectedOutlineRotationSurfaceDrag} = EditorInternals;
 const canvas2DRotationCursor = getRotationCursor(0);
 
 export const SelectedOutlineCanvasRotation: React.FC<{
@@ -130,7 +122,6 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 				: canvas2DRotationCursor;
 			svg.style.cursor = dragCursor;
 
-			const startPointer = {x: event.clientX, y: event.clientY};
 			const center = svgPointToClientPoint(
 				getSelectedOutlineRotationPivot({
 					dimensions: outline.dimensions,
@@ -148,113 +139,27 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			const dragStates = getSelectedOutlineRotationDragStates({
-				dragTargets: [rotationDrag],
-				getDragOverrides: dragOverridesRef.current.getDragOverrides,
-				timelinePosition: getCurrentFrame(),
-			});
-			let previousAngle = getAngleDegrees(center, startPointer);
-			let accumulatedDelta = 0;
-			let lastValues = new Map<string, string>();
-			let dragStarted = false;
+			let onSessionEnd: (() => void) | null = null;
 
-			const onPointerMove = (moveEvent: PointerEvent) => {
-				moveEvent.preventDefault();
-				const screenDeltaX = moveEvent.clientX - startPointer.x;
-				const screenDeltaY = moveEvent.clientY - startPointer.y;
-				if (!dragStarted) {
-					if (
-						!isSelectedOutlineDragPastThreshold({
-							deltaX: screenDeltaX,
-							deltaY: screenDeltaY,
-						})
-					) {
-						return;
-					}
-
-					dragStarted = true;
-					forceSpecificCursor(dragCursor);
-					onDraggingChange(true);
-				}
-
-				if (rotationDrag.transform3DMode) {
-					const startRotation = dragStates[0]?.startRotation ?? [0, 0, 0];
-					let rotationXDeltaDegrees = -screenDeltaY * rotationDegreesPerPixel;
-					let rotationYDeltaDegrees = screenDeltaX * rotationDegreesPerPixel;
-					if (moveEvent.shiftKey && editorSnapping) {
-						rotationXDeltaDegrees =
-							Math.round((startRotation[0] + rotationXDeltaDegrees) / 15) * 15 -
-							startRotation[0];
-						rotationYDeltaDegrees =
-							Math.round((startRotation[1] + rotationYDeltaDegrees) / 15) * 15 -
-							startRotation[1];
-					}
-
-					lastValues = getSelectedOutline3DRotationDragValues({
-						dragStates,
-						rotationXDeltaDegrees,
-						rotationYDeltaDegrees,
-					});
-				} else {
-					const nextAngle = getAngleDegrees(center, {
-						x: moveEvent.clientX,
-						y: moveEvent.clientY,
-					});
-					accumulatedDelta += getSelectedOutlineRotationDeltaDegrees({
-						from: previousAngle,
-						to: nextAngle,
-					});
-					previousAngle = nextAngle;
-					const rotationDeltaDegrees =
-						moveEvent.shiftKey && editorSnapping
-							? snapSelectedOutlineRotationDeltaDegrees({
-									dragStates,
-									rotationDeltaDegrees: accumulatedDelta,
-								})
-							: accumulatedDelta;
-					lastValues = getSelectedOutlineRotationDragValues({
-						dragStates,
-						rotationDeltaDegrees,
-					});
-				}
-
-				for (const dragState of dragStates) {
-					const value = lastValues.get(dragState.key);
-					if (value === undefined) {
-						throw new Error('Expected rotation drag value to be available');
-					}
-
-					if (dragState.target.propStatus.status === 'keyframed') {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							rotateFieldKey,
-							Internals.makeKeyframedDragOverride({
-								status: dragState.target.propStatus,
-								frame: dragState.sourceFrame,
-								value,
-							}),
-						);
-					} else {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							rotateFieldKey,
-							Internals.makeStaticDragOverride(value),
-						);
-					}
-				}
-			};
-
-			const finishDrag = (commit: boolean) => {
+			const finishDrag = ({
+				commit,
+				dragStarted,
+				changes,
+			}: {
+				readonly commit: boolean;
+				readonly dragStarted: boolean;
+				readonly changes: (
+					| SelectedOutlineStaticDragChange
+					| SelectedOutlineKeyframedDragChange
+				)[];
+			}) => {
+				onSessionEnd?.();
 				svg.style.cursor = previousSvgCursor;
 				if (dragStarted) {
 					stopForcingSpecificCursor();
 					onDraggingChange(false);
 				}
 
-				const changes = getSelectedOutlineRotationDragChanges({
-					dragStates,
-					lastValues,
-				});
 				if (!commit || changes.length === 0) {
 					preview.cancel();
 					return;
@@ -290,7 +195,7 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: rotationDrag.clientId,
-					actionLabel: 'Rotate sequence',
+					actionLabel: getSelectedOutlineRotationActionLabel(changes.length),
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {
@@ -314,13 +219,25 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 
 			// The polygon gates pointer-down, while the stable overlay keeps the
 			// session alive after the pointer leaves the selected item.
-			startEscapeCancelableCapturedPointerSession({
+			const cancelDrag = startSelectedOutlineRotationSurfaceDrag({
 				event,
 				captureTarget: svg,
-				onMove: onPointerMove,
-				onEnd: (reason, endEvent) => {
-					finishDrag(isPointerSessionRelease(reason, endEvent));
+				center,
+				dragTargets: [rotationDrag],
+				getDragOverrides: dragOverridesRef.current.getDragOverrides,
+				timelinePosition: getCurrentFrame(),
+				transform3DMode: rotationDrag.transform3DMode,
+				snapping: editorSnapping,
+				setDragOverrides: preview.setDragOverrides,
+				onDragStart: () => {
+					forceSpecificCursor(dragCursor);
+					onDraggingChange(true);
 				},
+				onDragEnd: finishDrag,
+			});
+			startEscapeCancelableSession((onEnd) => {
+				onSessionEnd = onEnd;
+				return cancelDrag;
 			});
 		},
 		[
