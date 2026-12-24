@@ -310,7 +310,6 @@ export const drawElement = async ({
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
-		computedStyle.borderRadius === '0px' &&
 		totalMatrix.is2D &&
 		// A rotation with uniform zoom still maps into the panel's local
 		// coordinates. Keep positive axis-aligned zoom on the device-pixel path.
@@ -330,7 +329,10 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
-	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+	const panelRadius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+	// Rotated panels clip the filtered pixels in local coordinates. Paint the
+	// foreground separately so shadows can extend past the sampled rectangle.
+	const radius = rotated ? 0 : panelRadius;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -341,7 +343,7 @@ export const drawElement = async ({
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
-				canRoundBackdrop(computedStyle, radius, paintScale))) &&
+				canRoundBackdrop(computedStyle, panelRadius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -684,12 +686,10 @@ export const drawElement = async ({
 			scale: backdropScale,
 		};
 		blurred = rotated
-			? await drawRotatedBackdrop(
-					options,
-					totalMatrix,
-					parentRect,
-					Boolean(colorFilter),
-				)
+			? await drawRotatedBackdrop(options, totalMatrix, parentRect, {
+					colorFilter: Boolean(colorFilter),
+					radius: panelRadius,
+				})
 			: await drawBackdrop(options);
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;

@@ -1,10 +1,12 @@
 import type {InternalState} from '../internal-state';
+import {maxBackdropRadius} from './backdrop-gradients';
 import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
+import {transformDOMRect} from './transform-rect-with-matrix';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -788,7 +790,7 @@ export const drawRotatedBackdrop = async (
 	options: BackdropOptions,
 	matrix: DOMMatrix,
 	parent: DOMRect,
-	colorFilter: boolean,
+	{colorFilter, radius}: {colorFilter: boolean; radius: number},
 ) => {
 	const {context, width, height, scale, left, top} = options;
 	if (
@@ -807,6 +809,48 @@ export const drawRotatedBackdrop = async (
 		.multiply(matrix)
 		.translate(parent.x + left / scale, parent.y + top / scale)
 		.scale(1 / scale);
+	// Quarter turns keep the panel axis aligned. Use device-space corner
+	// coverage rather than clipping an already resampled blur a second time.
+	const factor = Math.hypot(panel.a, panel.b);
+	if ((radius > 0 || factor > 1) && (panel.a === 0 || panel.b === 0)) {
+		const box = transformDOMRect({
+			rect: new DOMRect(0, 0, width, height),
+			matrix: panel,
+		});
+		const deviceRadius = radius * factor;
+		if (
+			deviceRadius >= 0 &&
+			deviceRadius <= maxBackdropRadius &&
+			[deviceRadius, box.x, box.y, box.width, box.height].every(
+				Number.isInteger,
+			)
+		) {
+			const draw = colorFilter ? drawBackdropColor : drawBackdropBlur;
+			if (
+				await draw({
+					...options,
+					left: box.x,
+					top: box.y,
+					width: box.width,
+					height: box.height,
+					scale: scale * factor,
+					enlarged: factor > 1,
+					radius: deviceRadius,
+					paintCaption: null,
+					tint: 'rgba(0, 0, 0, 0)',
+				})
+			)
+				return true;
+		}
+	}
+
+	const clipPanel = () => {
+		const clip = new Path2D();
+		if (radius > 0) clip.roundRect(0, 0, width, height, radius);
+		else clip.rect(0, 0, width, height);
+		context.clip(clip);
+	};
+
 	// Color filters are pointwise. Clip the filtered screen pixels instead of
 	// interpolating them twice on the way into and out of panel coordinates.
 	if (colorFilter) {
@@ -826,9 +870,7 @@ export const drawRotatedBackdrop = async (
 		context.save();
 		try {
 			context.setTransform(panel);
-			const clip = new Path2D();
-			clip.rect(0, 0, width, height);
-			context.clip(clip);
+			clipPanel();
 			return await drawBackdropColor({
 				...options,
 				left: x,
@@ -841,22 +883,47 @@ export const drawRotatedBackdrop = async (
 		}
 	}
 
-	const layer = new OffscreenCanvas(width, height);
+	// Preserve screen resolution through both halves of the round trip.
+	// Ignore rounding of unit rotations serialized by CSSOM.
+	const zoom = factor > 1 + 1e-6 ? factor : 1;
+	const rasterWidth = Math.round(width * zoom);
+	const rasterHeight = Math.round(height * zoom);
+	if (
+		rasterWidth > 16384 ||
+		rasterHeight > 16384 ||
+		rasterWidth * rasterHeight > 16 * 1024 ** 2
+	)
+		return false;
+	const layer = new OffscreenCanvas(rasterWidth, rasterHeight);
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
-		ctx.setTransform(panel.inverse());
+		ctx.setTransform(
+			panel.scale(width / rasterWidth, height / rasterHeight).inverse(),
+		);
 		ctx.drawImage(context.canvas, 0, 0);
 		ctx.resetTransform();
 		// The source is already present on the destination canvas. Keep only
 		// the filtered result here to avoid blending translucent pixels twice.
 		ctx.globalCompositeOperation = 'copy';
-		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
+		if (
+			!(await drawBackdropBlur({
+				...options,
+				context: ctx,
+				left: 0,
+				top: 0,
+				width: rasterWidth,
+				height: rasterHeight,
+				scale: scale * zoom,
+				enlarged: zoom > 1,
+			}))
+		)
 			return false;
 		context.save();
 		try {
 			context.setTransform(panel);
-			context.drawImage(layer, 0, 0);
+			if (radius > 0) clipPanel();
+			context.drawImage(layer, 0, 0, width, height);
 		} finally {
 			context.restore();
 		}

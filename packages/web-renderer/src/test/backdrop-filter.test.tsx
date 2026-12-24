@@ -817,44 +817,60 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each(['blur(4px)', 'invert(1)'])(
-	'zooms a rotated panel with %s',
-	async (filter) => {
+test.runIf(server.browser === 'chromium')(
+	'zooms a rotated panel with square and rounded corners',
+	async () => {
+		const cases = [
+			['blur(0.1px)', 0],
+			['blur(4px)', 0],
+			['invert(1)', 0],
+			['blur(4px)', 8],
+			['invert(1)', 8],
+		] as const;
 		await expectNativePixels({
-			scale: 1,
-			frame: 0,
-			composition: {
-				id: 'ZoomRotatedGlass',
-				width: 128,
-				height: 96,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							inset: 0,
-							background:
-								'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
-						}}
-					>
+			columns: 2,
+			cases: cases.map(([filter, borderRadius], index) => ({
+				frame: 0,
+				composition: {
+					id: `ZoomRotatedGlass-${index}`,
+					width: 128,
+					height: 96,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
 						<div
 							style={{
 								position: 'absolute',
-								left: 44,
-								top: 24,
-								width: 40,
-								height: 48,
-								transform: 'rotate(90deg) scale(2)',
+								inset: 0,
+								background:
+									filter === 'blur(0.1px)'
+										? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
+										: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
 							}}
 						>
 							<div
-								style={{position: 'absolute', inset: 0, backdropFilter: filter}}
-							/>
+								style={{
+									position: 'absolute',
+									left: 44,
+									top: 24,
+									width: 40,
+									height: 48,
+									transform: 'rotate(90deg) scale(2)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										borderRadius,
+										backdropFilter: filter,
+									}}
+								/>
+							</div>
 						</div>
-					</div>
-				),
-			},
+					),
+				},
+			})),
 		});
 	},
 );
