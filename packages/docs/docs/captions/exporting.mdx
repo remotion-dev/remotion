@@ -17,62 +17,11 @@ If you want the subtitles to be part of the video itself (burned in), [render th
 npx remotion render
 ```
 
-## Exporting all captions as `.srt`<AvailableFrom v="4.0.552" />
+## Exporting all captions as `.srt`
 
-Remotion automatically collects captions from components that declare [`Interactive.captionsSchema`](/docs/captions/displaying#make-captions-editable-in-studio).
-On the server, use [`renderMedia()`](/docs/renderer/render-media#captiontrack) or [`renderFrames()`](/docs/renderer/render-frames#captiontrack).
-In the browser, use [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack) or [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#captiontrack).
-Read `captionTrack.captions` from the render result to get a single [`Caption[]`](/docs/captions/caption) in playback order.
+To automatically merge all subtitles from from components [which implement `captionsSchema`](/docs/captions/displaying#make-captions-editable-in-studio) and export them as a single `.srt` file is not yet possible.
 
-The [caption track](/docs/renderer/types#captiontrack) follows sequence offsets, trims, playback rates and loops.
-The renderer reads the `captions` prop, so apply timing changes to the prop or the surrounding [`<Sequence>`](/docs/sequence). Changes made only inside the component are invisible to the renderer.
-If no matching components are mounted during the render, the array is empty.
-
-The following [server-side rendering](/docs/ssr) example writes one subtitle cue per caption using [`serializeSrt()`](/docs/captions/serialize-srt).
-
-```ts twoslash title="render.ts"
-import {writeFile} from 'node:fs/promises';
-import {serializeSrt} from '@remotion/captions';
-import {renderMedia, selectComposition} from '@remotion/renderer';
-
-const serveUrl = '/path/to/bundle';
-const composition = await selectComposition({serveUrl, id: 'MyVideo'});
-const {captionTrack} = await renderMedia({
-  composition,
-  serveUrl,
-  codec: 'h264',
-  outputLocation: 'video.mp4',
-});
-
-const lines = captionTrack.captions.map((caption) => [caption]);
-await writeFile('video.srt', serializeSrt({lines}));
-```
-
-In the browser, create a `File` from the same subtitle data.
-
-```ts twoslash title="Create an SRT file in the browser"
-const composition = {
-  component: () => null,
-  durationInFrames: 100,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-  id: 'MyVideo',
-};
-// ---cut---
-import {serializeSrt} from '@remotion/captions';
-import {renderMediaOnWeb} from '@remotion/web-renderer';
-
-const {captionTrack} = await renderMediaOnWeb({composition});
-const lines = captionTrack.captions.map((caption) => [caption]);
-const subtitles = new File([serializeSrt({lines})], 'video.srt', {type: 'application/x-subrip'});
-```
-
-For word-level captions, group words into subtitle cues with [`createTikTokStyleCaptions()`](/docs/captions/create-tiktok-style-captions) as in the [example below](#emitting-a-srt-file-alongside-the-render).
-For WebVTT, pass the same `lines` to [`serializeVtt()`](/docs/captions/serialize-vtt).
-
-For a video rendered in chunks, join the tracks with [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) before serializing the subtitles.
-The [CLI](/docs/cli) and [Remotion Lambda](/docs/lambda) do not expose `captionTrack`.
+[Follow this issue](https://github.com/remotion-dev/remotion/issues/13597) to get notified when we implement this.
 
 ## Emitting a .srt file alongside the render
 
@@ -135,8 +84,6 @@ The artifact will be saved to `out/[composition-id]/subtitles.srt` when renderin
 ## Show captions only in previews
 
 Use `isRendering` from [`useRemotionEnvironment()`](/docs/use-remotion-environment) to keep captions visible in Studio and the Player while leaving them out of the rendered video.
-
-Unmounting the caption component during rendering also removes its captions from the [caption track](/docs/renderer/types#captiontrack).
 
 ```tsx twoslash title="MyVideo.tsx"
 // @filename: SimpleCaptions.tsx

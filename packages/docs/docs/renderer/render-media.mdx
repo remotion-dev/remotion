@@ -628,8 +628,6 @@ If `outputLocation` is not specified or `null`, contains a buffer, otherwise `nu
 A [`CaptionTrack`](/docs/renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
 `captionTrack.captions` is an empty array if no captions overlap the rendered frames.
 
-See [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt) for an example of writing an SRT file alongside the video.
-
 ### `slowestFrames`
 
 An array of the 10 slowest frames in the shape of `{frame:<Frame number>, time:<Time to render frame ms>}`. You can use this information to optimise your render times.

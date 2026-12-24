@@ -81,9 +81,6 @@ Following these instructions and passing the right values is crucial for alignin
 
 Pass the video and audio chunks, and [artifacts](/docs/artifacts) that you have received, to the machine running the main routine.
 
-To [export subtitles](/docs/captions/exporting#exporting-all-captions-as-srt), send each worker's complete [`captionTrack`](/docs/renderer/render-media#captiontrack) as JSON.
-In the main routine, pass one track per successful chunk to [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) in frame order. Include chunks without captions to preserve the timing.
-
 ### 3. Concatenate the chunks
 
 Collect all the audio and video chunks. Once you have all of them, you can call [`combineChunks()`](/docs/renderer/combine-chunks) with the following parameters:
