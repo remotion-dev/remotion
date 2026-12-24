@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, isBackdropColorFilter} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -1812,9 +1812,10 @@ export const processNode = async ({
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
 		// The group opacity is applied after the completed layer is clipped.
-		const simpleBlurGroup =
+		const simpleBackdropGroup =
 			precompositing.needsIsolation &&
-			backdropBlur &&
+			(backdropBlur ||
+				(hasBackdrop && isBackdropColorFilter(computedStyle.backdropFilter))) &&
 			totalMatrix.isIdentity &&
 			scale === 1 &&
 			layerScale === 1 &&
@@ -1822,16 +1823,17 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode;
 		const fadingClip = Boolean(
-			simpleBlurGroup &&
+			simpleBackdropGroup &&
+			backdropBlur &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			(hasBlurredInset ||
 				/^(circle|ellipse|polygon|inset|path)\(/.test(computedStyle.clipPath)),
 		);
-		const isolatedBlur =
-			simpleBlurGroup && (opacity === 1 || fadingClip) && !clip;
+		const isolatedBackdrop =
+			simpleBackdropGroup && (opacity === 1 || fadingClip) && !clip;
 		const blurShape =
-			isolatedBlur && hasCurvedOrDiagonalClip(computedStyle)
+			isolatedBackdrop && backdropBlur && hasCurvedOrDiagonalClip(computedStyle)
 				? computedStyle.clipPath
 				: null;
 		const clippedBackdrop =
@@ -1853,7 +1855,7 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop || clippedBackdrop || isolatedBlur)
+			(planeBackdrop || maskedBackdrop || clippedBackdrop || isolatedBackdrop)
 				? {
 						element,
 						fading: fadingClip,

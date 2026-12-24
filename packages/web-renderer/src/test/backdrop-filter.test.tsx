@@ -345,7 +345,7 @@ const ClippedBlur = ({
 	transform,
 }: {
 	readonly clipPath: string;
-	readonly opacity?: number;
+	readonly opacity: number | null;
 	readonly transform: 'scale(2)' | 'rotate(90deg)' | null;
 }) => (
 	<div
@@ -361,7 +361,7 @@ const ClippedBlur = ({
 				inset:
 					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
 				transform: transform ?? undefined,
-				opacity,
+				opacity: opacity ?? undefined,
 				clipPath,
 				backdropFilter: 'blur(4px)',
 			}}
@@ -369,25 +369,35 @@ const ClippedBlur = ({
 	</div>
 );
 const InsetBlur = () => (
-	<ClippedBlur transform={null} clipPath="inset(0 0 50%)" />
+	<ClippedBlur opacity={null} transform={null} clipPath="inset(0 0 50%)" />
 );
 const RoundInsetBlur = () => (
-	<ClippedBlur transform={null} clipPath="inset(0 0 50% round 6px)" />
+	<ClippedBlur
+		opacity={null}
+		transform={null}
+		clipPath="inset(0 0 50% round 6px)"
+	/>
 );
 const PolygonBlur = () => (
 	<ClippedBlur
+		opacity={null}
 		transform={null}
 		clipPath="polygon(0 0, 100% 0, 100% 50%, 0 50%)"
 	/>
 );
 const CircleBlur = () => (
-	<ClippedBlur transform={null} clipPath="circle(32px)" />
+	<ClippedBlur opacity={null} transform={null} clipPath="circle(32px)" />
 );
 const ZoomClip = () => (
-	<ClippedBlur transform="scale(2)" clipPath="inset(0 50% 0 0 round 5px)" />
+	<ClippedBlur
+		opacity={null}
+		transform="scale(2)"
+		clipPath="inset(0 50% 0 0 round 5px)"
+	/>
 );
 const RotatedClip = () => (
 	<ClippedBlur
+		opacity={null}
 		transform="rotate(90deg)"
 		clipPath="inset(0 50% 0 0 round 6px)"
 	/>
@@ -984,9 +994,9 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'preserves the outer blur of a hinted backdrop root',
-	async () => {
+test.runIf(server.browser === 'chromium').each(['blur(4px)', 'invert(1)'])(
+	'preserves the outer filter %s of a hinted backdrop root',
+	async (filter) => {
 		const box = {position: 'absolute', inset: 0} as const;
 		await expectNativePixels({
 			scale: 1,
@@ -1008,7 +1018,7 @@ test.runIf(server.browser === 'chromium')(
 							style={{
 								...box,
 								willChange: 'opacity',
-								backdropFilter: 'blur(4px)',
+								backdropFilter: filter,
 							}}
 						>
 							<div

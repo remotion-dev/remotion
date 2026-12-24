@@ -487,7 +487,12 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const source = parent
+		? parent.canvas
+		: projectBackdrop(plane, colorState, context.canvas, scale);
+	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
+	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
@@ -499,7 +504,17 @@ export const drawBackdropColor = async ({
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(source, left, top, width, height, 0, 0, width, height);
+		paint.drawImage(
+			source,
+			sourceLeft,
+			sourceTop,
+			width,
+			height,
+			0,
+			0,
+			width,
+			height,
+		);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
@@ -513,7 +528,17 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(source, left + x, top + y, 1, 1, index, 0, 1, 1);
+						pixels.drawImage(
+							source,
+							sourceLeft + x,
+							sourceTop + y,
+							1,
+							1,
+							index,
+							0,
+							1,
+							1,
+						);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
