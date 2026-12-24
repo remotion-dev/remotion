@@ -876,3 +876,56 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'leaves the gutter and the area below a fragmented glass panel intact',
+	async () => {
+		const {blob} = await renderStillOnWeb({
+			composition: {
+				id: 'fragmented-panel',
+				width: 100,
+				height: 80,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 100,
+							height: 80,
+							columns: 2,
+							columnGap: 20,
+							columnFill: 'auto',
+							background: 'white',
+						}}
+					>
+						<div
+							style={{
+								height: 120,
+								backdropFilter: 'blur(6px)',
+								filter: 'brightness(0.5)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const image = await createImageBitmap(await blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(100, 80).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			for (const [x, y, w, h] of [
+				[40, 0, 20, 80],
+				[60, 40, 40, 40],
+			]) {
+				const {data} = ctx.getImageData(x, y, w, h);
+				expect(data.every((channel) => channel === 255)).toBe(true);
+			}
+		} finally {
+			image.close();
+		}
+	},
+);

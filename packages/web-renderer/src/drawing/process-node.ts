@@ -2091,7 +2091,9 @@ export const processNode = async ({
 				context.globalCompositeOperation === 'source-over' &&
 				context.filter === 'none' &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-				(shadowOnly || isBackdropColorFilter(filter))
+				(shadowOnly || isBackdropColorFilter(filter)) &&
+				// A union rectangle would filter the gaps between fragments.
+				element.getClientRects().length === 1
 			) {
 				const zoom = element.currentCSSZoom ?? 1;
 				const radius = parseFloat(computedStyle.borderRadius) * zoom;
