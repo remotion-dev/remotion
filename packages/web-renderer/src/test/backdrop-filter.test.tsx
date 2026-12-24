@@ -816,3 +816,45 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium').each(['blur(4px)', 'invert(1)'])(
+	'zooms a rotated panel with %s',
+	async (filter) => {
+		await expectNativePixels({
+			scale: 1,
+			frame: 0,
+			composition: {
+				id: 'ZoomRotatedGlass',
+				width: 128,
+				height: 96,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background:
+								'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 44,
+								top: 24,
+								width: 40,
+								height: 48,
+								transform: 'rotate(90deg) scale(2)',
+							}}
+						>
+							<div
+								style={{position: 'absolute', inset: 0, backdropFilter: filter}}
+							/>
+						</div>
+					</div>
+				),
+			},
+		});
+	},
+);

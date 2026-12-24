@@ -312,11 +312,11 @@ export const drawElement = async ({
 		chromiumBackdrop &&
 		computedStyle.borderRadius === '0px' &&
 		totalMatrix.is2D &&
-		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
+		// A rotation with uniform zoom still maps into the panel's local
+		// coordinates. Keep positive axis-aligned zoom on the device-pixel path.
+		(totalMatrix.b !== 0 || totalMatrix.a < 0) &&
 		totalMatrix.a === totalMatrix.d &&
-		totalMatrix.b === -totalMatrix.c &&
-		// Percentage translations can force a CSSOM matrix rounded to six digits.
-		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
+		totalMatrix.b === -totalMatrix.c;
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
