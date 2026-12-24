@@ -3,6 +3,7 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawProjectedGroup} from './drawing/draw-perspective-fill';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import {skipsContents} from './drawing/skips-contents';
 import type {ClipLine} from './drawing/sort-planes';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
 import type {VisibilitySnapshot} from './internal-state';
@@ -86,20 +87,7 @@ const clipPlane = (
 const createPaintFilter = (root: Element, textOnly: boolean) => {
 	let skipped: WeakSet<Element> | null = null;
 	const inspect = (element: Element, style: CSSStyleDeclaration) => {
-		if (style.contentVisibility !== 'hidden') return;
-		// Boxless wrappers, non-atomic inlines and table tracks still paint
-		// their descendants. Table cells and captions can skip their content.
-		const {display} = style;
-		if (
-			display === 'contents' ||
-			display === 'inline' ||
-			display === 'table' ||
-			display === 'inline-table' ||
-			(display.startsWith('table-') &&
-				display !== 'table-cell' &&
-				display !== 'table-caption')
-		)
-			return;
+		if (!skipsContents(element, style)) return;
 		skipped ??= new WeakSet();
 		skipped.add(element);
 	};

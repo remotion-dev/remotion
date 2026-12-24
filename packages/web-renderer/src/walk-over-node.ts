@@ -2,6 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
+import {skipsContents} from './drawing/skips-contents';
 import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
@@ -128,7 +129,8 @@ export const walkOverNode = async ({
 			textMeasurement: null,
 			...options,
 			drawContent: async (args) => {
-				if (paintedText) return;
+				// Whole-block SVG text and backdrop text paint before child traversal.
+				if (paintedText || skipsContents(node, args.computedStyle)) return;
 				if (args.backdrop) {
 					if (
 						getComputedStyle(node, '::before').content !== 'none' ||

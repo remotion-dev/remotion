@@ -932,6 +932,9 @@ export const drawDomElement = (
 
 		// Handle replaced elements (img, canvas) with object-fit support
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
+			// The bitmap is painted here, outside the child traversal. The box
+			// background and border remain visible when its contents are skipped.
+			if (computedStyle.contentVisibility === 'hidden') return;
 			try {
 				await drawReplacedElement({
 					snappedCover,

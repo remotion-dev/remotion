@@ -8,7 +8,10 @@ import {testImage} from './utils';
 test('content-visibility hides text and positioned layers while keeping the host and boxless siblings', async () => {
 	const frames = await renderFramesOnWeb({
 		composition: hiddenContent,
-		frames: [0, 1, 2],
+		frames: Array.from(
+			{length: hiddenContent.durationInFrames},
+			(_, frame) => frame,
+		),
 		inputProps: {},
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
@@ -24,9 +27,26 @@ test('content-visibility hides text and positioned layers while keeping the host
 		threshold: 0,
 		allowedMismatchedPixelRatio: 0,
 	});
+	const media = (await frames[3].canvas()).getContext('2d')!;
+	expect(Array.from(media.getImageData(120, 90, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
+	expect(Array.from(media.getImageData(200, 90, 1, 1).data)).toEqual([
+		0, 0, 255, 255,
+	]);
+	// All hidden variants should paint only the same host and sibling.
+	for (const frame of [2, 4, 5, 6, 7]) {
+		await expectExactPixels(
+			hiddenContent,
+			flat,
+			await frames[frame].blob({format: 'png'}),
+		);
+	}
+
+	// Non-atomic inline boxes paint the same with either value.
 	await expectExactPixels(
 		hiddenContent,
-		flat,
-		await frames[2].blob({format: 'png'}),
+		await frames[8].blob({format: 'png'}),
+		await frames[9].blob({format: 'png'}),
 	);
 });

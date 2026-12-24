@@ -15,6 +15,7 @@ import {
 	parseOverflowClipMargin,
 } from './drawing/overflow-clip';
 import {isHiddenInComposition} from './drawing/process-node';
+import {skipsContents} from './drawing/skips-contents';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {
 	containsLayoutSubtreeCanvas,
@@ -260,7 +261,7 @@ const contains3dTransform = (element: HTMLElement) => {
 		}
 
 		const style = readStyle(node);
-		return style.display !== 'contents' && style.contentVisibility === 'hidden';
+		return skipsContents(node, style);
 	};
 
 	const isHiddenInClosedDetails = (candidate: Element) => {
