@@ -39,6 +39,7 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 		const hiddenResult = await processNode({
 			textMeasurement: null,
 			splitAcrossPaint: false,
+			splitOverflow: null,
 			element: hiddenParent,
 			context,
 			drawContent: null,
@@ -63,6 +64,7 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 		await processNode({
 			textMeasurement: null,
 			splitAcrossPaint: false,
+			splitOverflow: null,
 			element: visibleChild,
 			context,
 			drawContent: null,

@@ -28,6 +28,7 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
+import type {SplitOverflow} from './overflow';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
@@ -223,6 +224,7 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	splitOverflow,
 	encloseCanvas,
 	inlineFragments,
 	getBackdropState,
@@ -243,6 +245,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	splitOverflow: SplitOverflow | null;
 	encloseCanvas: boolean;
 	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
@@ -1138,6 +1141,25 @@ export const drawElement = async ({
 	}
 
 	const finishOverflow = hiddenClip ?? applyOverflow();
+
+	let active = true;
+	if (splitOverflow) {
+		const transform = context.getTransform();
+		splitOverflow.replay = () => {
+			if (active) return null;
+			const previous = context.getTransform();
+			context.setTransform(transform);
+			const finish = applyOverflow();
+			context.setTransform(previous);
+			active = true;
+			return () => {
+				active = false;
+				finish();
+				context.setTransform(previous);
+			};
+		};
+	}
+
 	finishTransform();
 
 	return {
@@ -1145,6 +1167,7 @@ export const drawElement = async ({
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflow();
+			active = false;
 			if (outlineTransform && outlineLines) {
 				context.setTransform(outlineTransform);
 				// A fixed descendant can escape an ancestor clip. Restore that

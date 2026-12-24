@@ -1,0 +1,99 @@
+import {test} from 'vitest';
+import '../symbol-dispose';
+import {renderStillOnWeb} from '../render-still-on-web';
+import {expectExactPixels} from './expect-native-pixels';
+
+test('restores painted overflow clips on either side of an intervening sibling', async () => {
+	const box = {
+		position: 'absolute',
+		width: 120,
+		height: 64,
+		left: 0,
+		top: 0,
+	} as const;
+	const panel = (
+		<div style={{...box, background: '#a23', left: 32, width: 88, zIndex: 2}} />
+	);
+	const outside = (
+		<div style={{...box, background: '#287', left: 96, width: 12, zIndex: 5}} />
+	);
+	const base = {
+		width: 120,
+		height: 64,
+		fps: 30,
+		id: 'PaintedOverflow',
+		durationInFrames: 1,
+	};
+	const render = async (component: () => React.ReactElement) => {
+		const still = await renderStillOnWeb({
+			composition: {...base, component},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	// The first bar ends at the inner clip. The second only has the outer
+	// clip. A later green sibling must not inherit either one.
+	const reference = () => (
+		<div style={{...box, isolation: 'isolate', background: '#246'}}>
+			{panel}
+			<div
+				style={{
+					...box,
+					background: '#fc3',
+					left: 8,
+					top: 8,
+					width: 48,
+					height: 24,
+					zIndex: 3,
+				}}
+			/>
+			<div
+				style={{
+					...box,
+					background: '#18c',
+					left: 8,
+					top: 40,
+					width: 72,
+					height: 16,
+					zIndex: 4,
+				}}
+			/>
+			{outside}
+		</div>
+	);
+	const expected = await render(reference);
+	for (const overflow of ['hidden', 'clip'] as const) {
+		const layers = () => (
+			<div style={{...box, isolation: 'isolate'}}>
+				<div style={{...box, width: 80, background: '#246', overflow}}>
+					<div style={{...box, width: 56, height: 32, overflow: 'hidden'}}>
+						<div
+							style={{...box, background: '#fc3', left: 8, top: 8, zIndex: 3}}
+						/>
+					</div>
+					<div
+						style={{
+							...box,
+							background: '#18c',
+							left: 8,
+							top: 40,
+							height: 16,
+							zIndex: 4,
+						}}
+					/>
+				</div>
+				{panel}
+				{outside}
+			</div>
+		);
+		await expectExactPixels(
+			{...base, component: reference},
+			expected,
+			await render(layers),
+		);
+	}
+});

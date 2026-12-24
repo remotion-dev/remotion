@@ -74,6 +74,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import type {SplitOverflow} from './overflow';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
@@ -482,6 +483,7 @@ export const processNode = async ({
 	transformStyleCache,
 	isolatedElements,
 	splitAcrossPaint,
+	splitOverflow,
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
@@ -504,6 +506,7 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
+	splitOverflow: SplitOverflow | null;
 	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
@@ -2769,6 +2772,7 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop} = await drawElement({
+		splitOverflow,
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		inlineFragments: transforms.inlineFragments,

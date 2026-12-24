@@ -187,6 +187,7 @@ export const compose = async ({
 			precedingFloats,
 			node: element,
 			splitAcrossPaint: false,
+			splitOverflow: null,
 			context,
 			logLevel,
 			parentRect,
@@ -201,21 +202,22 @@ export const compose = async ({
 		return;
 	}
 
-	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
-		projectedOrigin:
-			internalState.projectedOrigin?.root === element
-				? internalState.projectedOrigin
-				: null,
-		interleavedGroups,
-		visibility: internalState.visibility,
-		treeWalker,
-		parentRect,
-		rootElement: element,
-		acceptNode: getFilterFunction,
-		onlyBackgroundClipText,
-		transformStyleCache,
-		isolatedElements,
-	});
+	const {nextNode, skipChildren, takeEnteredPlane, splitClips, restoreClips} =
+		createPaintOrderTraversal({
+			projectedOrigin:
+				internalState.projectedOrigin?.root === element
+					? internalState.projectedOrigin
+					: null,
+			interleavedGroups,
+			visibility: internalState.visibility,
+			treeWalker,
+			parentRect,
+			rootElement: element,
+			acceptNode: getFilterFunction,
+			onlyBackgroundClipText,
+			transformStyleCache,
+			isolatedElements,
+		});
 
 	// Skip to the first text node
 	if (onlyBackgroundClipText) {
@@ -245,6 +247,7 @@ export const compose = async ({
 			addCleanup(treeWalker.currentNode, () => context.restore());
 		}
 
+		restoreClips(treeWalker.currentNode, addCleanup);
 		if (internalState.overflowClips.size) {
 			for (const clip of internalState.overflowClips) {
 				const restore = clip(context, treeWalker.currentNode, 'subtree');
@@ -253,6 +256,7 @@ export const compose = async ({
 		}
 
 		const val = await walkOverNode({
+			splitOverflow: splitClips.get(treeWalker.currentNode) ?? null,
 			precedingFloats,
 			node: treeWalker.currentNode,
 			splitAcrossPaint: Boolean(
