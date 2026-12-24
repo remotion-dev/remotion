@@ -479,14 +479,16 @@ test.runIf(server.browser === 'chromium')(
 		ctx.fillRect(0, 0, 120, 240);
 		ctx.fillStyle = 'white';
 		for (let y = 0; y < 240; y += 8) ctx.fillRect(0, y, 120, 4);
-		const stripes = canvas.toDataURL();
+
 		const viewport = {...composition, width: 100, height: 130};
 		// The visible crop is 112 source rows. Compare against the same
 		// projection at intrinsic size, where the crop has no fractional units.
-		const render = async (density: number) => {
+		const render = async (density: number, height: number, edge: boolean) => {
+			const stripes = canvas.toDataURL();
 			const still = await renderStillOnWeb({
 				composition: {
 					...viewport,
+					height,
 					component: () => (
 						<Img
 							src={stripes}
@@ -495,8 +497,10 @@ test.runIf(server.browser === 'chromium')(
 								width: 100 * density,
 								height: 200 * density,
 								left: 50 - 50 * density,
-								top: 65 - 100 * density,
-								transform: `perspective(570px) rotateX(20deg) scale(${1.5 / density})`,
+								top: height / 2 - 100 * density,
+								transform: edge
+									? 'perspective(570px) rotateX(0.01deg) scale(1.7)'
+									: `perspective(570px) rotateX(20deg) scale(${1.5 / density})`,
 							}}
 						/>
 					),
@@ -509,6 +513,25 @@ test.runIf(server.browser === 'chromium')(
 			return still.blob({format: 'png'});
 		};
 
-		await expectExactPixels(viewport, await render(1.2), await render(1));
+		await expectExactPixels(
+			viewport,
+			await render(1.2, 130, false),
+			await render(1, 130, false),
+		);
+		// Row 156 sits outside the tight crop, but contributes to its last
+		// visible row. Compare to the center of a taller viewport.
+		ctx.fillStyle = 'black';
+		ctx.fillRect(0, 0, 120, 240);
+		ctx.fillStyle = 'white';
+		ctx.fillRect(0, 156, 120, 1);
+		const full = await createImageBitmap(await render(1, 110, true));
+		const crop = new OffscreenCanvas(100, 102);
+		crop.getContext('2d')!.drawImage(full, 0, -4);
+		full.close();
+		await expectExactPixels(
+			{...viewport, height: 102},
+			await crop.convertToBlob(),
+			await render(1, 102, true),
+		);
 	},
 );

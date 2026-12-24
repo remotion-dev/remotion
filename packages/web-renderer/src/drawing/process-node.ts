@@ -1884,13 +1884,14 @@ export const processNode = async ({
 				? bitmapDensity /
 					2 ** Math.max(0, Math.floor(Math.log2(bitmapDensity / sourceScale)))
 				: null;
+		// Reserve two texels for outward rounding and two for linear sampling.
 		const useBitmap =
 			bitmapScale !== null &&
 			bitmapScale <= 2 &&
 			Number.isInteger(bitmapScale * rasterDimensions.width) &&
 			Number.isInteger(bitmapScale * rasterDimensions.height) &&
 			Math.ceil(Math.max(initialRect.width, initialRect.height) * bitmapScale) +
-				2 <=
+				4 <=
 				MAX_LAYER_SIZE;
 		let layerScale = shadowInput ? sourceScale : defaultScale;
 		if (useBitmap) {
@@ -1911,13 +1912,24 @@ export const processNode = async ({
 			const crop = visibleCrop ?? initialRect;
 			const x = useBitmap ? rasterDimensions.left : 0;
 			const y = useBitmap ? rasterDimensions.top : 0;
-			const left = Math.floor((crop.left - x) * layerScale);
-			const top = Math.floor((crop.top - y) * layerScale);
+			// Linear filtering can sample one texel past the visible crop.
+			// Keep the neighbor at viewport edges, never beyond the image.
+			let left = Math.floor((crop.left - x) * layerScale);
+			let top = Math.floor((crop.top - y) * layerScale);
+			let right = Math.ceil((crop.right - x) * layerScale);
+			let bottom = Math.ceil((crop.bottom - y) * layerScale);
+			if (useBitmap && visibleCrop && sourceScale > layerScale) {
+				left = Math.max(0, left - 1);
+				top = Math.max(0, top - 1);
+				right = Math.min(rasterDimensions.width * layerScale, right + 1);
+				bottom = Math.min(rasterDimensions.height * layerScale, bottom + 1);
+			}
+
 			layerRect = new DOMRect(
 				x + left / layerScale,
 				y + top / layerScale,
-				cropExtent(Math.ceil((crop.right - x) * layerScale) - left, layerScale),
-				cropExtent(Math.ceil((crop.bottom - y) * layerScale) - top, layerScale),
+				cropExtent(right - left, layerScale),
+				cropExtent(bottom - top, layerScale),
 			);
 		}
 
