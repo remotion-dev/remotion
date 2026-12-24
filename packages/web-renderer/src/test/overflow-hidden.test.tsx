@@ -4,7 +4,7 @@ import {getOutsetRadius} from '../drawing/border-radius';
 import {getFilterRects} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import {scaledOverflow, overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
@@ -29,6 +29,29 @@ test('Should render overflow: hidden correctly', async () => {
 	expect(internalState.getDrawn3dPixels()).toBe(0);
 	expect(internalState.getPrecomposedTiles()).toBe(0);
 });
+
+test.runIf(server.browser === 'chromium')(
+	'keeps rounded overflow aligned with its fill at fractional positions',
+	async () => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: overflowHidden,
+					frame,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		for (const frame of [1, 3, 5, 7, 9, 11, 13]) {
+			await expectExactPixels(
+				overflowHidden,
+				await render(frame + 1),
+				await render(frame),
+			);
+		}
+	},
+);
 
 test('Should render overflow: hidden correctly with 3D transform', async () => {
 	const still = await renderStillOnWeb({

@@ -292,6 +292,29 @@ const ScaledOverflow: React.FC = () => {
 					}}
 				/>
 			</div>
+			{frame === 0 || frame === 8 ? (
+				// Exercise translation and downscaling above the 1x control.
+				<div
+					style={{
+						position: 'absolute',
+						left: 48,
+						top: 4,
+						width: 224,
+						height: 18,
+						transform:
+							frame === 0 ? 'translate(0.25px, 0.75px)' : 'scale(0.87)',
+						overflow: frame === 0 ? 'hidden' : 'clip',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							inset: -6,
+							backgroundColor: frame === 0 ? '#2255ae' : '#2255ae88',
+						}}
+					/>
+				</div>
+			) : null}
 		</AbsoluteFill>
 	);
 };
