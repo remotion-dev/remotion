@@ -29,18 +29,19 @@ const extent = (
 };
 
 const applyOverflow = ({
-	zoom,
+	element,
 	ctx,
 	rect,
 	borderRadius,
 	computedStyle,
 }: {
-	zoom: number;
+	element: HTMLElement | SVGElement;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 }) => {
+	const zoom = element.currentCSSZoom ?? 1;
 	if (
 		computedStyle.overflow !== 'hidden' &&
 		!hasScrollableOverflow(computedStyle)
@@ -114,14 +115,12 @@ const applyOverflow = ({
 export const setOverflow = ({
 	fillClips,
 	overflowClips,
-	element,
 	...options
 }: Parameters<typeof applyOverflow>[0] & {
-	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
 	fillClips: InternalState['fillClips'];
 }) => {
-	const {ctx, computedStyle} = options;
+	const {ctx, computedStyle, element} = options;
 	const hidden = computedStyle.overflow === 'hidden';
 	if (!hidden && !needsOverflowClip(computedStyle)) return () => {};
 	const mayClipFills =
