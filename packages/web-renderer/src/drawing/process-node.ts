@@ -1739,6 +1739,7 @@ export const processNode = async ({
 		// corner. A mirrored tilt can therefore keep a lower density.
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
+		const photoMask = precompositing.needsMaskImage;
 		const tiltedPhoto =
 			is3DPrecomposition &&
 			!hasBackdrop &&
@@ -1746,9 +1747,18 @@ export const processNode = async ({
 			scale === 1 &&
 			defaultScale === 1 &&
 			!filter &&
-			!needsGroup &&
 			!preserve3d &&
-			!precompositing.needsMaskImage &&
+			// Apply the fade after projection. Gradient masks paint into the same
+			// source grid as the photo, while clip paths and blends have their own grid.
+			((!needsGroup && !photoMask) ||
+				(computedStyle.clipPath === 'none' &&
+					!precompositing.needsBlendMode &&
+					!precompositing.needsSvgClip &&
+					(unfilteredOpacity ||
+						(photoMask?.type === 'layers' &&
+							photoMask.layers.every(
+								(maskLayer) => maskLayer?.type === 'gradient',
+							))))) &&
 			layerPixelWidth === null &&
 			layerPixelHeight === null &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&

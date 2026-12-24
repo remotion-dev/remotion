@@ -1,5 +1,5 @@
 import {Img, useCurrentFrame} from 'remotion';
-import {test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -40,6 +40,9 @@ const tilts = [
 	{turn: 'rotateX(15deg) rotateY(20deg)', density: 1, horizontal: false},
 ];
 type PhotoLayout =
+	| 'group'
+	| 'fade'
+	| 'masked'
 	| 'wrapped'
 	| 'direct'
 	| 'nested'
@@ -54,6 +57,14 @@ const TiltedPhoto = ({
 	readonly variant?: PhotoLayout;
 }) => {
 	const frame = useCurrentFrame();
+	if (variant === 'group') {
+		return (
+			<div style={{position: 'absolute', inset: 0, opacity: 0.6}}>
+				<TiltedPhoto />
+			</div>
+		);
+	}
+
 	if (frame < 2) {
 		// A transparent image must leave the filtered backdrop visible.
 		return (
@@ -90,6 +101,11 @@ const TiltedPhoto = ({
 	const full = useHorizontal ? horizontalFull : src;
 	const low = useHorizontal ? horizontalLow : lowResolution;
 	const layout = {
+		opacity: variant === 'fade' ? 0.6 : 1,
+		maskImage:
+			variant === 'masked'
+				? 'linear-gradient(90deg, transparent 50%, black 50%)'
+				: 'none',
 		position: 'absolute',
 		left: 64 - 82 * density,
 		top: 64 - 148 * density,
@@ -117,7 +133,7 @@ const TiltedPhoto = ({
 	);
 	return (
 		<div style={{...layout, overflow: 'hidden'}}>
-			{variant === 'wrapped' ? (
+			{variant === 'wrapped' || variant === 'fade' || variant === 'masked' ? (
 				photo
 			) : variant === 'nested' ? (
 				<>
@@ -194,6 +210,33 @@ test.runIf(server.browser === 'chromium')(
 					reference,
 					await render(frame, variant),
 				);
+		}
+
+		// At 60% opacity the alpha byte is exactly 153. A fade on the card
+		// should preserve the same detail as a fade on its parent.
+		await expectExactPixels(
+			composition,
+			await render(2, 'group'),
+			await render(2, 'fade'),
+		);
+
+		// The horizontal mask must span the full 2x source before projection.
+		const draws = vi.spyOn(
+			OffscreenCanvasRenderingContext2D.prototype,
+			'drawImage',
+		);
+		try {
+			await render(2, 'masked');
+			const mask = draws.mock.calls.find(
+				([source]) =>
+					source instanceof HTMLImageElement &&
+					source.src.startsWith('data:image/svg'),
+			)?.[0];
+			expect(
+				mask instanceof HTMLImageElement && mask.naturalWidth,
+			).toBeGreaterThanOrEqual(328);
+		} finally {
+			draws.mockRestore();
 		}
 
 		// An unrelated image must not change how the label is sampled.
