@@ -99,7 +99,7 @@ sudo docker run --gpus all --runtime=nvidia -e "NVIDIA_DRIVER_CAPABILITIES=all" 
 
 ## Debugging
 
-Use the [`npx remotion gpu`](/docs/cli/gpu) command to get the output of `chrome://gpu` to verify that the GPU is working.
+Run [`npx remotion gpu --gl=angle-egl`](/docs/cli/gpu) inside the container. With Chrome Headless Shell, check that the `GL renderer` line shows your NVIDIA GPU.
 
 ## See also
 

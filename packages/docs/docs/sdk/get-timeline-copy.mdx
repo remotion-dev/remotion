@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getTimelineCopy()
 
-Returns the text that the Copy shortcut writes to the clipboard: the selected [effects](/docs/sdk/effects), one parameter of an effect or one prop of a [layer](/docs/sdk/layers). Keyframes are copied with their easing.
+Returns the text that the Copy shortcut writes to the clipboard: the selected [effects](/docs/sdk/effects), one parameter of an effect, one prop of a [layer](/docs/sdk/layers), [keyframes](/docs/sdk/keyframes) of one prop or the easing between two keyframes.
 
 :::warning
 
@@ -23,11 +23,11 @@ export const copySelection = (controller: EditorController, project: CodemodProj
   return getTimelineCopy({
     selectedItems: controller.selection.getSnapshot().selectedItems,
     layers: controller.layers.getSnapshot(),
-    getSourceStatus: ({nodePathInfo, keys}) => {
+    getSourceStatus: ({nodePathInfo, keys, effectKeys}) => {
       const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
       try {
         return {
-          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
           effectSchemas: null,
         };
       } catch {
@@ -51,6 +51,8 @@ The current selection, such as `controller.selection.getSnapshot().selectedItems
 - Items of the type `sequence-effect` copy effects. A `sequence-all-effects` item copies every effect of its layer, and pasting them replaces the effects of the target.
 - An item of the type `sequence-effect-prop` copies a parameter of an effect.
 - An item of the type `sequence-prop` copies a prop of a layer.
+- Items of the type `keyframe` copy adjacent keyframes of one prop or parameter, with the easings between them. The easings may be selected as well.
+- An item of the type `easing` copies the easing between two keyframes, if no keyframe is selected.
 
 ### layers
 
@@ -58,7 +60,7 @@ The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/
 
 ### getSourceStatus
 
-A function that returns how a layer is written in the source code. It is called with an object: `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence or `null` if `layers` does not contain the layer, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
+A function that returns how a layer is written in the source code. It is called with an object: `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence or `null` if `layers` does not contain the layer, and `keys` and `effectKeys` are the options of the same name to pass to [`getNodeProps()`](/docs/codemods/get-node-props). `effectKeys` is `undefined` unless a parameter is read that is not written in the source code.
 
 Return `null` if the source is not known yet, for example while the layer is being saved. Return `{canUpdate: false}` if it is known that the layer cannot be edited. Otherwise, return an object with these properties:
 
@@ -88,7 +90,7 @@ Whether something is copied. If one of several selected effects cannot be copied
 
 ### type
 
-What is copied: `effects`, `effect-prop` for a parameter of an effect, or `layer-prop` for a prop of a layer. It is also set if copying is refused. `null` if the selection contains nothing that can be copied.
+What is copied: `effects`, `effect-prop` for a parameter of an effect, `layer-prop` for a prop of a layer, `keyframes` or `easing`. It is also set if copying is refused. `null` if the selection contains nothing that can be copied.
 
 ### text
 
@@ -102,14 +104,16 @@ Only set if `canCopy` is `true` and `type` is `effects`. The number of copied ef
 
 Only set if `canCopy` is `false`. A code that says why nothing is copied. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineCopyReason`.
 
-| Code                 | Nothing is copied because                                                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nothing-selected`   | No prop or parameter is selected, and the selection does not start with an effect. `type` is `null`. Leave the shortcut to the browser.        |
-| `mixed-selection`    | Single effects are selected together with all effects of a layer, or together with other items.                                                |
-| `multiple-selected`  | A prop or a parameter is selected together with other items. Only a single one can be copied.                                                  |
-| `source-unknown`     | The source code of a selected item is not known yet, for example because it is still being saved. Copying works later.                         |
-| `not-copyable`       | The value is computed, or there is no value in the source code. An effect cannot be copied if one of its parameters is computed.               |
-| `unsupported-import` | The effect does not come from a package whose effects can be added, for example because it is an [effect of the project](/docs/create-effect). |
+| Code                 | Nothing is copied because                                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected`   | No keyframe, easing, prop or parameter is selected, and the selection does not start with an effect. `type` is `null`. Leave the shortcut to the browser.                                       |
+| `mixed-selection`    | Single effects are selected together with all effects of a layer, or together with other items. Or keyframes are selected together with items that are not keyframes or easings.                |
+| `multiple-selected`  | An easing, a prop or a parameter is selected together with other items. Only a single one can be copied.                                                                                        |
+| `not-continuous`     | The selected keyframes belong to several props, or a keyframe between them is not selected. Also if the keyframes are not in the source code anymore, or a selected easing is not between them. |
+| `segment-not-found`  | The selected easing does not exist anymore, for example because a keyframe was removed in the code. The Remotion Studio shows no message in this case.                                          |
+| `source-unknown`     | The source code of a selected item is not known yet, for example because it is still being saved. Copying works later.                                                                          |
+| `not-copyable`       | The value or the easing is computed, or it is not in the source code. An effect cannot be copied if one of its parameters is computed.                                                          |
+| `unsupported-import` | The effect does not come from a package whose effects can be added, for example because it is an [effect of the project](/docs/create-effect).                                                  |
 
 ## Compatibility
 
