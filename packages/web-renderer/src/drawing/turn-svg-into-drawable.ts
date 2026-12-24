@@ -857,8 +857,15 @@ const shapePaint = (
 	if (!svg.isConnected) return null;
 	// preserveSvgAttributeSelectors cannot rewrite selectors inside @scope
 	// or @import. Adding inline paint could activate a [style] rule there.
-	for (const sheet of svg.querySelectorAll('style')) {
-		if (hasExcludedSvgStyleAtRule(sheet.textContent ?? '')) return null;
+	for (const carrier of svg.querySelectorAll('style')) {
+		if (hasExcludedSvgStyleAtRule(carrier.textContent ?? '')) return null;
+		// insertRule() leaves textContent unchanged. A local <use> or font
+		// carrier can serialize these live rules into the image instead.
+		if (carrier.sheet && !carrier.sheet.disabled) {
+			for (const rule of carrier.sheet.cssRules) {
+				if (hasExcludedSvgStyleAtRule(rule.cssText)) return null;
+			}
+		}
 	}
 
 	const shapes = svg.querySelectorAll<SVGElement>(svgShapeSelector);

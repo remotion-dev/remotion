@@ -85,36 +85,56 @@ test('resolves gradient stops and paint on each use from page CSS', async () => 
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });
 
-test('scoped SVG selectors still see the original style attribute', async () => {
-	const result = await renderStillOnWeb({
-		composition: {
-			...svgIconPaint,
-			component: () => (
-				<svg width={320} height={160}>
-					<style>{'@scope (.icon) { rect[style] { display: none; } }'}</style>
-					<g className="icon">
-						<rect width={320} height={160} fill="red" />
-					</g>
-				</svg>
-			),
-		},
-		frame: 0,
-		allowHtmlInCanvas: false,
-		licenseKey: 'free-license',
-		inputProps: {},
-	});
-	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
-	expected.fillStyle = 'red';
-	expected.fillRect(0, 0, 320, 160);
-	expect(
-		(
-			await compareNativePixels(
-				await expected.canvas.convertToBlob(),
-				await result.blob({format: 'png'}),
-			)
-		).mismatchedPixels,
-	).toBe(0);
-});
+test.for(['markup', 'CSSOM'])(
+	'scoped SVG selectors in %s still see the original style attribute',
+	async (source, t) => {
+		if (source === 'CSSOM' && !('CSSScopeRule' in window)) return t.skip();
+		const rule = '@scope (.icon) { rect[style] { display: none; } }';
+		const result = await renderStillOnWeb({
+			composition: {
+				...svgIconPaint,
+				component: () => (
+					<svg width={320} height={160}>
+						{source === 'markup' ? (
+							<style>{rule}</style>
+						) : (
+							<>
+								<style
+									ref={(node) => {
+										if (node?.sheet && !node.sheet.cssRules.length)
+											node.sheet.insertRule(rule);
+									}}
+								/>
+								<defs>
+									<path id="scope-template" d="M0 0H4V4Z" />
+								</defs>
+								<use href="#scope-template" />
+							</>
+						)}
+						<g className="icon">
+							<rect width={320} height={160} fill="red" />
+						</g>
+					</svg>
+				),
+			},
+			frame: 0,
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+			inputProps: {},
+		});
+		const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, 320, 160);
+		expect(
+			(
+				await compareNativePixels(
+					await expected.canvas.convertToBlob(),
+					await result.blob({format: 'png'}),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test('preserves the position, clip and filter of an SVG group styled by the page', async () => {
 	const composition = {
