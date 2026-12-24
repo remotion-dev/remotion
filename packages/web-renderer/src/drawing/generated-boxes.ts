@@ -271,6 +271,7 @@ export const drawGeneratedBoxes = async ({
 	context,
 	style,
 	rect,
+	layoutRect,
 	scale,
 }: {
 	paintInsetOutline: boolean;
@@ -282,6 +283,7 @@ export const drawGeneratedBoxes = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
+	layoutRect: DOMRect;
 	scale: number;
 }) => {
 	const {width, height} = rect;
@@ -309,8 +311,8 @@ export const drawGeneratedBoxes = async ({
 		left: 0,
 		zoom,
 		boxSizing: 'border-box',
-		width: width / zoom + 'px',
-		height: height / zoom + 'px',
+		width: layoutRect.width / zoom + 'px',
+		height: layoutRect.height / zoom + 'px',
 		display: style.display,
 		textAlign: style.textAlign,
 		textAlignLast: style.textAlignLast,

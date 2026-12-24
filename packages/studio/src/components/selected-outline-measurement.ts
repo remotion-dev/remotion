@@ -2,7 +2,6 @@ import {EditorInternals} from '@remotion/sdk';
 import {BLACK, WHITE} from '../helpers/colors';
 import {studioCssVariables} from '../helpers/studio-css-variables';
 import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
-import {mixPoint} from './selected-outline-geometry';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
@@ -26,14 +25,10 @@ export const {
 	cropCanvasOutlinePoints: cropOutlinePoints,
 	getTransformedSvgViewportPoints,
 	measureCanvasOutlineTargets: measureOutlineTargets,
+	midpoint,
+	vectorBetween,
+	vectorLength,
 }: typeof EditorInternals = EditorInternals;
-
-export const midpoint = (
-	from: OutlinePoint,
-	to: OutlinePoint,
-): OutlinePoint => {
-	return mixPoint(from, to, 0.5);
-};
 
 export const getOutlineCenter = (
 	points: SelectedOutline['points'],
@@ -43,21 +38,6 @@ export const getOutlineCenter = (
 		x: (tl.x + tr.x + br.x + bl.x) / 4,
 		y: (tl.y + tr.y + br.y + bl.y) / 4,
 	};
-};
-
-export const dot = (left: OutlinePoint, right: OutlinePoint): number => {
-	return left.x * right.x + left.y * right.y;
-};
-
-export const vectorLength = (vector: OutlinePoint): number => {
-	return Math.hypot(vector.x, vector.y);
-};
-
-export const vectorBetween = (
-	from: OutlinePoint,
-	to: OutlinePoint,
-): OutlinePoint => {
-	return {x: to.x - from.x, y: to.y - from.y};
 };
 
 export const getAngleDegrees = (

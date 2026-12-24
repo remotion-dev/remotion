@@ -1,7 +1,10 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {getProjectedCanvas} from '../drawing/get-projected-canvas';
+import {
+	getProjectedCanvas,
+	isClippedCanvasGroup,
+} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {
 	projectedGridOffset,
@@ -10,6 +13,7 @@ import {
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
 import {projectedGrid} from './fixtures/projected-grid';
+import {tiltedOverlay} from './fixtures/tilted-overlay';
 
 test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	if (
@@ -87,6 +91,8 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			frame: 0,
 		})),
 	};
+	for (const frame of [0, 1])
+		grid.cases.push({composition: tiltedOverlay, frame});
 	for (const frame of [0, 1, 2, 3])
 		grid.cases.push({composition: projectedGrid, frame});
 	await expectNativePixels(grid);
@@ -247,5 +253,43 @@ test('counts a projected root translation once when aligning its SVG', (t) => {
 		expect([plan.dimensions.x, plan.dimensions.y]).toEqual([8.375, 12.25]);
 	} finally {
 		root.remove();
+	}
+});
+
+test('uses layout resolution only for a curved corner or visible overlay', () => {
+	const host = document.createElement('div');
+	host.style.cssText =
+		'position:fixed;left:0;top:0;width:100px;height:80px;overflow:hidden';
+	const canvas = document.createElement('canvas');
+	canvas.style.cssText = 'display:block;width:100%;height:100%';
+	const overlay = document.createElement('div');
+	overlay.style.cssText = 'position:absolute;inset:0;background:red';
+	const visibility = new WeakMap<Element, string>();
+	visibility.set(canvas, 'visible');
+	host.append(canvas);
+	document.body.append(host);
+	const grouped = () =>
+		isClippedCanvasGroup(host, getComputedStyle(host), visibility);
+	try {
+		for (const radius of ['0%', '10px / 0%', '0px 5px / 5px 0px']) {
+			host.style.borderRadius = radius;
+			expect(grouped(), radius).toBe(false);
+		}
+
+		host.style.borderRadius = '0 10% 0 0';
+		expect(grouped()).toBe(true);
+		host.style.borderRadius = '0';
+		host.append(overlay);
+		visibility.set(overlay, 'collapse');
+		expect(grouped()).toBe(false);
+		visibility.set(overlay, 'visible');
+		expect(grouped()).toBe(true);
+		overlay.style.backgroundColor = 'color(srgb 1 0 0 / 0)';
+		expect(grouped()).toBe(false);
+		overlay.style.backgroundColor = 'red';
+		visibility.set(canvas, 'collapse');
+		expect(grouped()).toBe(false);
+	} finally {
+		host.remove();
 	}
 });

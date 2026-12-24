@@ -3,6 +3,7 @@ import '../symbol-dispose';
 import {test} from 'vitest';
 import {server} from 'vitest/browser';
 import {expectNativePixels} from './expect-native-pixels';
+import {coverZoom} from './fixtures/cover-zoom';
 import {roundedChart} from './fixtures/rounded-chart';
 
 const Bars = () => {
@@ -72,5 +73,12 @@ test.runIf(server.browser !== 'chromium')(
 				frame,
 			})),
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps both edges of a cover crop during zoom',
+	async () => {
+		await expectNativePixels({composition: coverZoom, frame: 0, scale: 1});
 	},
 );

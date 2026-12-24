@@ -36,6 +36,7 @@ import {
   type PreviewRequest,
 } from "./bridge";
 import { observeGestures } from "./gestures";
+import { ScaleEdges } from "./scale-edges";
 import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
@@ -96,12 +97,14 @@ const checkerboard =
 const PreviewApp: React.FC<{
   readonly store: PreviewStore;
   readonly controller: ReturnType<typeof createEditorController>;
+  readonly sourceVersions: ReturnType<typeof createSourceVersionTracker>;
   readonly onReady: (revision: number) => void;
   readonly onChangeCommitted: EditorSequencePropsChangeHandler;
   readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
 }> = ({
   store,
   controller,
+  sourceVersions,
   onReady,
   onChangeCommitted,
   getSequencePropStatuses,
@@ -150,6 +153,7 @@ const PreviewApp: React.FC<{
 
   const fit = options.zoom === "fit";
   const zoom = typeof options.zoom === "number" ? options.zoom : 1;
+  const container = state.player?.getContainerNode() ?? null;
 
   return (
     <div
@@ -180,61 +184,78 @@ const PreviewApp: React.FC<{
               }
         }
       >
-        <Canvas
-          key={composition.id}
-          controller={controller}
-          interaction={options.showOutlines ? "select" : "interact"}
-          onChangeCommitted={onChangeCommitted}
-          getSequencePropStatuses={getSequencePropStatuses}
+        <div
+          style={
+            fit
+              ? { position: "absolute", inset: 0 }
+              : {
+                  position: "relative",
+                  width: composition.width * zoom,
+                  height: composition.height * zoom,
+                  flexShrink: 0,
+                }
+          }
         >
-          <Player
-            ref={setPlayer}
-            component={composition.component}
-            inputProps={composition.props}
-            compositionWidth={composition.width}
-            compositionHeight={composition.height}
-            fps={composition.fps}
-            durationInFrames={composition.durationInFrames}
-            controls={false}
-            loop={options.loop}
-            playbackRate={options.playbackRate}
-            inFrame={options.inFrame}
-            outFrame={options.outFrame}
-            spaceKeyToPlayOrPause={false}
-            clickToPlay={false}
-            doubleClickToFullscreen={false}
-            acknowledgeRemotionLicense
-            errorFallback={({ error }) => (
-              <div
-                role="alert"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 32,
-                  color: "#fca5a5",
-                  backgroundColor: "#1a0f12",
-                  fontFamily: "monospace",
-                  fontSize: 14,
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {error.message}
-              </div>
-            )}
-            style={
-              fit
-                ? { width: "100%", height: "100%" }
-                : {
-                    width: composition.width * zoom,
-                    height: composition.height * zoom,
-                    flexShrink: 0,
-                  }
-            }
-          />
-        </Canvas>
+          <Canvas
+            key={composition.id}
+            controller={controller}
+            interaction={options.showOutlines ? "select" : "interact"}
+            onChangeCommitted={onChangeCommitted}
+            getSequencePropStatuses={getSequencePropStatuses}
+          >
+            <Player
+              ref={setPlayer}
+              component={composition.component}
+              inputProps={composition.props}
+              compositionWidth={composition.width}
+              compositionHeight={composition.height}
+              fps={composition.fps}
+              durationInFrames={composition.durationInFrames}
+              controls={false}
+              loop={options.loop}
+              playbackRate={options.playbackRate}
+              inFrame={options.inFrame}
+              outFrame={options.outFrame}
+              spaceKeyToPlayOrPause={false}
+              clickToPlay={false}
+              doubleClickToFullscreen={false}
+              acknowledgeRemotionLicense
+              errorFallback={({ error }) => (
+                <div
+                  role="alert"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 32,
+                    color: "#fca5a5",
+                    backgroundColor: "#1a0f12",
+                    fontFamily: "monospace",
+                    fontSize: 14,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {error.message}
+                </div>
+              )}
+              style={{ width: "100%", height: "100%" }}
+            />
+          </Canvas>
+          {options.showOutlines && state.player && container ? (
+            <ScaleEdges
+              key={`scale-edges-${composition.id}`}
+              controller={controller}
+              player={state.player}
+              container={container}
+              getSequencePropStatuses={getSequencePropStatuses}
+              optimisticValues={sourceVersions.optimisticValues}
+              getOptimisticValues={sourceVersions.getOptimisticValues}
+              onChangeCommitted={onChangeCommitted}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -354,6 +375,7 @@ export const startPreview = (hub: MessageHub) => {
     <PreviewApp
       store={store}
       controller={controller}
+      sourceVersions={sourceVersions}
       onReady={onReady}
       onChangeCommitted={(changes) => {
         send({ type: "change-committed", changes: [...changes] });
