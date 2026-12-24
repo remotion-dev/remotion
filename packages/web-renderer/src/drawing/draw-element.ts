@@ -388,6 +388,7 @@ export const drawElement = async ({
 			(computedStyle.filter === 'opacity(1)' &&
 				computedStyle.clip === 'auto' &&
 				internalState.filteredLayer !== element &&
+				element.getClientRects().length === 1 &&
 				chromiumBackdrop)) &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&

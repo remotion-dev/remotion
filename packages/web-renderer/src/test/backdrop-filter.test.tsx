@@ -258,10 +258,10 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 
 const ColorOverBlur = ({
 	filter,
-	rotated = false,
+	rotated,
 }: {
 	readonly filter: string;
-	readonly rotated?: boolean;
+	readonly rotated: boolean;
 }) => (
 	<div
 		style={{
@@ -290,15 +290,23 @@ const ColorOverBlur = ({
 	</div>
 );
 
-const FadedFilteredBlur = () => <ColorOverBlur filter="opacity(0.6666667)" />;
-const IdentityFilteredBlur = () => <ColorOverBlur filter="opacity(1)" />;
+const FadedFilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="opacity(0.6666667)" />
+);
+const IdentityFilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="opacity(1)" />
+);
 const RotatedFilteredBlur = () => (
 	<ColorOverBlur rotated filter="brightness(0.5)" />
 );
-const FilteredBlur = () => <ColorOverBlur filter="brightness(0.5)" />;
-const ContrastedBlur = () => <ColorOverBlur filter="contrast(2)" />;
+const FilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="brightness(0.5)" />
+);
+const ContrastedBlur = () => (
+	<ColorOverBlur rotated={false} filter="contrast(2)" />
+);
 const DropShadowBlur = () => (
-	<ColorOverBlur filter="drop-shadow(4px 6px 0 blue)" />
+	<ColorOverBlur rotated={false} filter="drop-shadow(4px 6px 0 blue)" />
 );
 
 const OverflowBlur = ({overflow}: {readonly overflow: 'hidden' | 'clip'}) => (
@@ -916,9 +924,11 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'leaves pixels outside clipped and fragmented glass panels intact',
-	async () => {
+test
+	.runIf(server.browser === 'chromium')
+	.each(['brightness(0.5)', 'opacity(1)'])(
+	'leaves pixels outside clipped and fragmented glass panels intact for %s',
+	async (filter) => {
 		const {blob} = await renderStillOnWeb({
 			composition: {
 				id: 'fragmented-panel',
@@ -937,7 +947,7 @@ test.runIf(server.browser === 'chromium')(
 								height: 60,
 								clip: 'rect(0px, 30px, 60px, 0px)',
 								backdropFilter: 'blur(4px)',
-								filter: 'brightness(0.5)',
+								filter,
 							}}
 						/>
 						<div
@@ -965,8 +975,9 @@ test.runIf(server.browser === 'chromium')(
 							<div
 								style={{
 									height: 120,
-									backdropFilter: 'blur(6px)',
-									filter: 'brightness(0.5)',
+									backdropFilter:
+										filter === 'opacity(1)' ? 'invert(1)' : 'blur(6px)',
+									filter,
 								}}
 							/>
 						</div>
