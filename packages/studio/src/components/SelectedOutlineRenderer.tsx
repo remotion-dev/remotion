@@ -6,6 +6,7 @@ import type {SelectedOutline} from './selected-outline-geometry';
 import type {GetSelectedOutlineMove} from './selected-outline-move';
 import type {orderOutlinesForRendering} from './selected-outline-order';
 import type {
+	GetSelectedOutlineRotation,
 	GetSelectedOutlineScale,
 	SelectedOutlineContextMenuOpenHandler,
 	SelectedOutlineLayoutTarget,
@@ -47,6 +48,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly hoveredNodePathKey: string | null;
 	readonly outlineTargets: readonly SelectedOutlineLayoutTarget[];
@@ -66,6 +68,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 	dragging,
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
+	getOutlineRotation,
 	getOutlineScale,
 	hoveredNodePathKey,
 	outlineTargets,
@@ -194,7 +197,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 			}),
 		[getLatestOutlineTargetByKey],
 	);
-	const getAllRotationDragTargets = useCallback(
+	const getAllRotationDragKeys = useCallback(
 		() =>
 			targetsRef.current.flatMap((target) => {
 				const outline = outlinesByKeyRef.current.get(target.key);
@@ -203,10 +206,10 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					return [];
 				}
 
-				const rotationDrag = target.selected
-					? (getLatestOutlineTargetByKey(target.key)?.rotationDrag ?? null)
-					: null;
-				return rotationDrag === null ? [] : [rotationDrag];
+				return target.selected &&
+					getLatestOutlineTargetByKey(target.key)?.rotationDrag
+					? [target.key]
+					: [];
 			}),
 		[getLatestOutlineTargetByKey],
 	);
@@ -246,6 +249,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					getAllDragOutlines={getAllDragOutlines}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
 					getOutlineMove={getOutlineMove}
+					getOutlineRotation={getOutlineRotation}
 					outline={scaleCanvasOutline(outline, scale)}
 					onDraggingChange={onDraggingChange}
 					onSnapPointsChange={onSnapPointsChange}
@@ -274,9 +278,10 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 				<SelectedOutlineEditingHandles
 					key={`${outline.key}-editing-handles`}
 					dragging={dragging}
-					getAllRotationDragTargets={getAllRotationDragTargets}
+					getAllRotationDragKeys={getAllRotationDragKeys}
 					getAllScaleDragKeys={getAllScaleDragKeys}
 					getContextMenuOpenByKey={getContextMenuOpenByKey}
+					getOutlineRotation={getOutlineRotation}
 					getOutlineScale={getOutlineScale}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
 					layoutTarget={targetsByKey.get(outline.key)}

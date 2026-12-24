@@ -6,12 +6,12 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import {
+	getCanvasLayerRotationPivot,
 	getSelectedOutline3DRotationDragValues,
 	getSelectedOutlineRotationDeltaDegrees,
 	getSelectedOutlineRotationDragChanges,
 	getSelectedOutlineRotationDragStates,
 	getSelectedOutlineRotationDragValues,
-	getSelectedOutlineRotationPivot,
 	snapSelectedOutlineRotationDeltaDegrees,
 	type SelectedOutlineRotationDragState,
 } from '../canvas-layer-rotation';
@@ -43,7 +43,6 @@ test('Selected outline corner dragging rotates selected sequences', () => {
 			startRotation: [0, 0, 45],
 			startValue: '45deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -67,7 +66,6 @@ test('Selected outline corner dragging rotates selected sequences', () => {
 			startRotation: [0, 0, -10],
 			startValue: '-10deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -133,7 +131,6 @@ test('Selected outline corner dragging rounds rotation values', () => {
 			startRotation: [0, 0, 32],
 			startValue: '32deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -173,7 +170,6 @@ test('Selected outline canvas dragging changes X and Y rotation while preserving
 			startRotation: [10, 20, 30],
 			startValue: '0.386017 0.438014 0.811871 38.630009deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -217,7 +213,6 @@ test('Selected outline corner dragging changes Z rotation while preserving X and
 			startRotation: [10, 20, 30],
 			startValue: '0.386017 0.438014 0.811871 38.630009deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -266,7 +261,6 @@ test('Selected outline corner dragging snaps rotation to 15 degree increments', 
 			startRotation: [0, 0, 32],
 			startValue: '32deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -312,7 +306,6 @@ test('Selected outline corner dragging snaps selected rotations from the first d
 			startRotation: [0, 0, 32],
 			startValue: '32deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -336,7 +329,6 @@ test('Selected outline corner dragging snaps selected rotations from the first d
 			startRotation: [0, 0, -10],
 			startValue: '-10deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -382,7 +374,6 @@ test('Selected outline corner dragging keyframed rotation adds a keyframe at the
 			startRotation: [0, 0, 45],
 			startValue: '45deg',
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'keyframed',
 					keyframeSyntax: 'expression',
@@ -463,38 +454,38 @@ test('Selected outline rotation pivot follows transform origin', () => {
 	const dimensions = {width: 100, height: 50};
 
 	expect(
-		getSelectedOutlineRotationPivot({
+		getCanvasLayerRotationPivot({
 			dimensions,
 			points,
-			transformOriginValue: 'center',
+			transformOrigin: 'center',
 		}),
 	).toEqual({x: 50, y: 25});
 	expect(
-		getSelectedOutlineRotationPivot({
+		getCanvasLayerRotationPivot({
 			dimensions,
 			points,
-			transformOriginValue: 'left bottom',
+			transformOrigin: 'left bottom',
 		}),
 	).toEqual({x: 0, y: 50});
 	expect(
-		getSelectedOutlineRotationPivot({
+		getCanvasLayerRotationPivot({
 			dimensions,
 			points,
-			transformOriginValue: '25px top',
+			transformOrigin: '25px top',
 		}),
 	).toEqual({x: 25, y: 0});
 	expect(
-		getSelectedOutlineRotationPivot({
+		getCanvasLayerRotationPivot({
 			dimensions,
 			points,
-			transformOriginValue: 'calc(50% + 1px) center',
+			transformOrigin: 'calc(50% + 1px) center',
 		}),
 	).toEqual({x: 50, y: 25});
 	expect(
-		getSelectedOutlineRotationPivot({
+		getCanvasLayerRotationPivot({
 			dimensions: null,
 			points,
-			transformOriginValue: 'left top',
+			transformOrigin: 'left top',
 		}),
 	).toEqual({x: 50, y: 25});
 });
@@ -507,7 +498,6 @@ test('Selected outline rotation dragging starts from the optimistic value when t
 	const [dragState] = getSelectedOutlineRotationDragStates({
 		dragTargets: [
 			{
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,

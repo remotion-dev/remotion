@@ -26,8 +26,9 @@ export const {
 	getOutlineCenter,
 	getAngleDegrees,
 	getSelectedOutlineRotationDeltaDegrees,
-	getSelectedOutlineRotationPivot,
 }: typeof EditorInternals = EditorInternals;
+
+export {getCanvasLayerRotationPivot as getSelectedOutlineRotationPivot} from '@remotion/sdk';
 
 export type SelectedOutlineRotationCorner =
 	| 'top-left'

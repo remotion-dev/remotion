@@ -1,4 +1,7 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	getCanvasLayerRotationPivot,
+	startCanvasLayerRotationDrag,
+} from '@remotion/sdk';
 import React, {useContext, useMemo, useRef} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT} from '../helpers/colors';
@@ -10,38 +13,31 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
-import {showNotification} from './Notifications/NotificationCenter';
-import type {
-	SelectedOutlineKeyframedDragChange,
-	SelectedOutlineStaticDragChange,
-} from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
-	getOutlineSelectionInteraction,
 	getRotationCursor,
 	getSelectedOutlineRotationCornerInfo,
-	getSelectedOutlineRotationPivot,
 	type SelectedOutlineRotationCorner,
 } from './selected-outline-measurement';
-import {getSelectedOutlineRotationActionLabel} from './selected-outline-move';
+import {
+	getSelectedOutlineRotationActionLabel,
+	saveSelectedOutlineMove,
+} from './selected-outline-move';
 import type {
+	GetSelectedOutlineRotation,
 	SelectedOutlineContextMenuOpenHandler,
-	SelectedOutlineRotationDragTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {svgPointToClientPoint} from './svg-point-to-client-point';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
-import {getCurrentFrame} from './Timeline/imperative-state';
-import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
 import type {
 	TimelineSelection,
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
 
-const {startSelectedOutlineRotationCornerDrag} = EditorInternals;
-
 export const SelectedOutlineRotationCornerHandle: React.FC<{
-	readonly getAllRotationDragTargets: () => readonly SelectedOutlineRotationDragTarget[];
+	readonly getAllRotationDragKeys: () => readonly string[];
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly corner: SelectedOutlineRotationCorner;
 	readonly dragging: boolean;
 	readonly handlePoint: {readonly x: number; readonly y: number};
@@ -57,7 +53,8 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 	readonly radius: number;
 	readonly target: SelectedOutlineTarget | undefined;
 }> = ({
-	getAllRotationDragTargets,
+	getAllRotationDragKeys,
+	getOutlineRotation,
 	corner,
 	dragging,
 	handlePoint,
@@ -70,9 +67,6 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 	radius,
 	target,
 }) => {
-	const dragOverridesRef = useContext(
-		Internals.VisualModeDragOverridesRefContext,
-	);
 	const {setPropStatuses, updateDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
@@ -81,8 +75,6 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 	);
 	const {editorSnapping} = useContext(EditorSnappingContext);
 	const rotationDrag = target?.rotationDrag ?? null;
-	const selected = target?.selected ?? false;
-	const containsSelection = target?.containsSelection ?? false;
 	const circleRef = useRef<SVGCircleElement>(null);
 	const cornerInfo = useMemo(
 		() => getSelectedOutlineRotationCornerInfo(outline.points, corner),
@@ -91,44 +83,18 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGCircleElement>) => {
-			if (event.button !== 0 || rotationDrag === null) {
-				return;
-			}
-
-			event.preventDefault();
-			event.stopPropagation();
-
 			const svg = event.currentTarget.ownerSVGElement;
-			if (svg === null) {
+			if (target === undefined || rotationDrag === null || svg === null) {
 				return;
 			}
 
-			const interaction = getOutlineSelectionInteraction(event);
-			const shouldUpdateSelection =
-				(!selected && !containsSelection) || interaction.mode === 'toggle';
-			if (shouldUpdateSelection && target !== undefined) {
-				onSelect(
-					target.selection,
-					interaction.mode === 'toggle' ? interaction : {mode: 'replace'},
-				);
-			}
-
-			if (interaction.mode === 'toggle') {
-				return;
-			}
-
-			if (commitPendingInspectorFields()) {
-				return;
-			}
-
-			const svgRect = svg.getBoundingClientRect();
-			const center = svgPointToClientPoint(
-				getSelectedOutlineRotationPivot({
-					dimensions: outline.dimensions,
+			const pivot = svgPointToClientPoint(
+				getCanvasLayerRotationPivot({
 					points: outline.uncroppedPoints ?? outline.points,
-					transformOriginValue: rotationDrag.transformOriginValue,
+					dimensions: outline.dimensions,
+					transformOrigin: rotationDrag.transformOrigin,
 				}),
-				svgRect,
+				svg.getBoundingClientRect(),
 			);
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
@@ -139,121 +105,87 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
+			let clientId: string | null = null;
 			let onSessionEnd: (() => void) | null = null;
-
-			const finishDrag = ({
-				commit,
-				dragStarted,
-				changes,
-			}: {
-				readonly commit: boolean;
-				readonly dragStarted: boolean;
-				readonly changes: (
-					| SelectedOutlineStaticDragChange
-					| SelectedOutlineKeyframedDragChange
-				)[];
-			}) => {
-				onSessionEnd?.();
-				if (dragStarted) {
-					stopForcingSpecificCursor();
-					onDraggingChange(false);
-				}
-
-				if (!commit || changes.length === 0) {
-					preview.cancel();
-					return;
-				}
-
-				const changesToSave: (
-					| SelectedOutlineStaticDragChange
-					| SelectedOutlineKeyframedDragChange
-				)[] = [];
-				for (const change of changes) {
-					const nodePath = preview.getNodePath(change.nodePath);
-					if (nodePath === null) {
-						preview.cancel();
-						return;
-					}
-
-					changesToSave.push({...change, nodePath});
-				}
-
-				const staticChanges = changesToSave.filter(
-					(change): change is SelectedOutlineStaticDragChange =>
-						change.type === 'static',
-				);
-				const keyframedChanges = changesToSave.filter(
-					(change): change is SelectedOutlineKeyframedDragChange =>
-						change.type === 'keyframed',
-				);
-
-				saveSequencePropsWithResult({
-					changes: staticChanges,
-					effectChanges: null,
-					addedKeyframes: keyframedChanges,
-					movedKeyframes: null,
-					setPropStatuses: preview.setPropStatuses,
-					clientId: rotationDrag.clientId,
-					actionLabel: getSelectedOutlineRotationActionLabel(changes.length),
-				})
-					.then((response) => {
-						if (response && !response.canUpdate) {
-							throw new Error(
-								'The layer could not be updated. Try the edit again.',
-							);
-						}
-
-						preview.acknowledge(response);
-					})
-					.catch((err) => {
-						preview.fail();
-						showNotification(
-							`Could not save sequence props: ${
-								err instanceof Error ? err.message : String(err)
-							}`,
-							4000,
-						);
-					});
-			};
-
-			const cancelDrag = startSelectedOutlineRotationCornerDrag({
+			const cancelDrag = startCanvasLayerRotationDrag({
 				event,
 				captureTarget: event.currentTarget,
-				center,
-				dragTargets: selected ? getAllRotationDragTargets() : [rotationDrag],
-				getDragOverrides: dragOverridesRef.current.getDragOverrides,
-				timelinePosition: getCurrentFrame(),
+				pivot,
+				selected: target.selected,
+				containsSelection: target.containsSelection,
+				onSelect: (interaction) => onSelect(target.selection, interaction),
+				getRotation: (layers) => {
+					if (commitPendingInspectorFields()) {
+						return null;
+					}
+
+					const outlineRotation = getOutlineRotation(
+						layers === 'selected' ? getAllRotationDragKeys() : [target.key],
+					);
+					if (outlineRotation === null) {
+						return null;
+					}
+
+					clientId = outlineRotation.clientId;
+					return outlineRotation.rotation;
+				},
 				snapping: editorSnapping,
-				setDragOverrides: preview.setDragOverrides,
+				optimisticValues: {
+					set: ({nodePathInfo, key, value}) =>
+						preview.setDragOverrides(
+							nodePathInfo.sequenceSubscriptionKey,
+							key,
+							value,
+						),
+					// The preview ends in saveSelectedOutlineMove(), together for all layers.
+					clear: () => undefined,
+				},
 				onDragStart: () => onDraggingChange(true),
 				onRotationChange: (rotationDeltaDegrees) =>
 					forceSpecificCursor(
 						getRotationCursor(cornerInfo.cursorDegrees + rotationDeltaDegrees),
 					),
-				onDragEnd: finishDrag,
+				onDragEnd: ({changes, dragged}) => {
+					onSessionEnd?.();
+					if (dragged) {
+						stopForcingSpecificCursor();
+						onDraggingChange(false);
+					}
+
+					if (clientId !== null) {
+						saveSelectedOutlineMove({
+							changes,
+							clientId,
+							preview,
+							actionLabel: getSelectedOutlineRotationActionLabel(
+								changes.length,
+							),
+						});
+					}
+				},
 			});
-			startEscapeCancelableSession((onEnd) => {
-				onSessionEnd = onEnd;
-				return cancelDrag;
-			});
+			if (cancelDrag !== null) {
+				startEscapeCancelableSession((onEnd) => {
+					onSessionEnd = onEnd;
+					return cancelDrag;
+				});
+			}
 		},
 		[
-			containsSelection,
 			cornerInfo,
 			editorSnapping,
-			dragOverridesRef,
-			getAllRotationDragTargets,
+			getAllRotationDragKeys,
+			getOutlineRotation,
 			onDraggingChange,
+			onSelect,
 			outline.dimensions,
 			outline.points,
 			outline.uncroppedPoints,
-			onSelect,
-			rotationDrag,
-			selected,
-			setPropStatuses,
-			updateDragOverrides,
 			propStatusesRef,
+			rotationDrag,
+			setPropStatuses,
 			target,
+			updateDragOverrides,
 		],
 	);
 
@@ -275,7 +207,7 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 				cursor={cornerInfo.cursor}
 				data-remotion-studio-rotation-corner={corner}
 				data-remotion-studio-rotation-corner-contains-selection={
-					containsSelection
+					target?.containsSelection ?? false
 				}
 				onPointerEnter={() => {
 					if (!dragging) {

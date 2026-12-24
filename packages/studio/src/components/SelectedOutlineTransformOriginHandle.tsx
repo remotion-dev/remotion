@@ -96,7 +96,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 			return getSelectedOutlineRotationPivot({
 				dimensions: outline.dimensions,
 				points: transformOriginPoints,
-				transformOriginValue: layoutTarget.transformOriginValue,
+				transformOrigin: layoutTarget.transformOriginValue,
 			});
 		}
 

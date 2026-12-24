@@ -102,14 +102,11 @@ export {
 	getSelectedOutlineRotationDeltaDegrees,
 	getSelectedOutlineRotationDragChanges,
 	getSelectedOutlineRotationDragStates,
-	getSelectedOutlineRotationDragTarget,
 	getSelectedOutlineRotationDragValues,
-	getSelectedOutlineRotationPivot,
 	getTransformOriginValueForRotation,
 	selectedOutlineRotationSnapStepDegrees,
 	snapSelectedOutlineRotationDeltaDegrees,
-	startSelectedOutlineRotationCornerDrag,
-	startSelectedOutlineRotationSurfaceDrag,
+	startCanvasLayerRotationSurfaceDrag,
 } from './canvas-layer-rotation';
 export type {
 	SelectedOutlineRotationDragState,

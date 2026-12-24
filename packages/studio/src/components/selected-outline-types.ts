@@ -1,9 +1,9 @@
 import type {
+	CanvasLayerRotation,
 	CanvasLayerScale,
 	CanvasOutlineCrop,
 	CanvasOutlineLayoutTarget,
 	CanvasSelectableOutline,
-	SelectedOutlineRotationDragTarget,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
@@ -32,6 +32,15 @@ export type GetSelectedOutlineScale = (
 	keys: readonly string[],
 ) => SelectedOutlineScale | null;
 
+export type SelectedOutlineRotation = {
+	readonly rotation: CanvasLayerRotation;
+	readonly clientId: string;
+};
+
+export type GetSelectedOutlineRotation = (
+	keys: readonly string[],
+) => SelectedOutlineRotation | null;
+
 export type SelectedOutlineContextMenuOpenResult =
 	| false
 	| readonly ComboboxValue[];
@@ -54,7 +63,7 @@ export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
 	readonly pathDrag: SelectedOutlinePathDragTarget | null;
 	readonly cropDrag: SelectedOutlineCropDragTarget | null;
 	readonly canScale: boolean;
-	readonly rotationDrag: SelectedOutlineRotationDragTarget | null;
+	readonly rotationDrag: CanvasLayerRotation['layers'][number] | null;
 	readonly transformOriginDrag: SelectedOutlineTransformOriginDragTarget | null;
 };
 

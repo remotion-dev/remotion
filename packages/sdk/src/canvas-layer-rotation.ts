@@ -9,9 +9,16 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import type {
+	CanvasLayerInput,
+	CanvasLayerOptimisticValuesResolver,
+} from './canvas-layer-props';
+import {getCanvasLayerProps} from './canvas-layer-props';
 import type {SelectedOutlineScaleDragChange} from './canvas-layer-scale';
 import {startCanvasPointerDrag} from './canvas-pointer-drag';
 import {getTimelineDisplayDecimalPlaces} from './decimal-places';
+import type {EditorOptimisticValuesController} from './editor-controller';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
@@ -19,12 +26,19 @@ import {
 } from './keyframe-frames';
 import type {CanvasOutline, CanvasOutlinePoint} from './outline-geometry';
 import {getCanvasOutlinePoint} from './outline-geometry';
+import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
 import {
 	parseCssRotationToDegrees,
 	parseCssRotationToEuler,
 	serializeEditorRotation,
 	serializeRotationFromEuler,
 } from './rotation-value';
+import type {EditorSelectionInteraction} from './selection';
+import {getEditorNodePathInfoKey} from './selection';
+import type {
+	EditorSequencePropChange,
+	EditorSequencePropStatusResolver,
+} from './sequence-props-change';
 import {propStatusHas3DTransformValue} from './transform-3d-mode';
 import {
 	parsedTransformOriginToUv,
@@ -32,6 +46,7 @@ import {
 } from './transform-origin-value';
 
 const rotateFieldKey = 'style.rotate';
+const transformOriginFieldKey = 'style.transformOrigin';
 
 export type RotationFieldSchema = Extract<
 	InteractivitySchemaField,
@@ -42,7 +57,6 @@ export type SelectedOutlineRotationDragTarget = {
 	readonly propStatus:
 		| CanUpdateSequencePropStatusStatic
 		| CanUpdateSequencePropStatusKeyframed;
-	readonly clientId: string;
 	readonly fieldDefault: string | undefined;
 	readonly fieldSchema: RotationFieldSchema;
 	readonly keyframeDisplayOffset: number;
@@ -65,12 +79,36 @@ export type SelectedOutlineRotationDragState = {
 
 export type SelectedOutlineRotationDragChange = SelectedOutlineScaleDragChange;
 
-export type SelectedOutlineRotationDragReason =
+/** Why a layer cannot be rotated. The application writes the text. */
+export type CanvasLayerRotationReason =
 	| 'not-linked-to-source'
 	| 'no-rotate-prop'
 	| 'status-unknown'
 	| 'computed'
 	| 'unsupported-keyframes';
+
+/** Where a rotated layer starts from. */
+export type CanvasLayerRotationStart = SelectedOutlineRotationDragState & {
+	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The `transform-origin` that the layer rotates around. */
+	readonly transformOrigin: string;
+	/** Whether the layer rotates around its z axis in 3D. */
+	readonly transform3DMode: boolean;
+};
+
+/** The start of a rotation. Use it in the document that computed it. */
+export type CanvasLayerRotation = {
+	/**
+	 * One entry per layer that rotates. Two instances of one source node each
+	 * get an entry.
+	 */
+	readonly layers: readonly CanvasLayerRotationStart[];
+	/**
+	 * One entry per layer that was passed, in the same order. It is why the
+	 * layer cannot be rotated, or `null` if it rotates.
+	 */
+	readonly reasons: readonly (CanvasLayerRotationReason | null)[];
+};
 
 export const getTransformOriginValueForRotation = ({
 	transformOriginFieldSchema,
@@ -98,7 +136,7 @@ export const getTransformOriginValueForRotation = ({
 		: '50% 50%';
 };
 
-export const getSelectedOutlineRotationDragTarget = ({
+const getSelectedOutlineRotationDragTarget = ({
 	schema,
 	rotationFieldSchema,
 	propStatuses,
@@ -123,12 +161,12 @@ export const getSelectedOutlineRotationDragTarget = ({
 	readonly transformOriginValue: string;
 }):
 	| {
-			readonly target: Omit<SelectedOutlineRotationDragTarget, 'clientId'>;
+			readonly target: SelectedOutlineRotationDragTarget;
 			readonly reason: null;
 	  }
 	| {
 			readonly target: null;
-			readonly reason: SelectedOutlineRotationDragReason;
+			readonly reason: CanvasLayerRotationReason;
 	  } => {
 	const rotationPropStatus = propStatuses?.[rotateFieldKey];
 	if (schema === null) {
@@ -216,20 +254,26 @@ export const getSelectedOutlineRotationDeltaDegrees = ({
 	return ((((to - from) % 360) + 540) % 360) - 180;
 };
 
-export const getSelectedOutlineRotationPivot = ({
-	dimensions,
+/**
+ * The point of an outline that a layer rotates around, in the coordinates of
+ * its points.
+ */
+export const getCanvasLayerRotationPivot = ({
 	points,
-	transformOriginValue,
+	dimensions,
+	transformOrigin,
 }: {
-	readonly dimensions: CanvasOutline['dimensions'];
+	/** The outline without its crop. */
 	readonly points: CanvasOutline['points'];
-	readonly transformOriginValue: string;
+	readonly dimensions: CanvasOutline['dimensions'];
+	/** From `CanvasLayerRotationStart`. */
+	readonly transformOrigin: string;
 }): CanvasOutlinePoint => {
 	if (dimensions === null) {
 		return getOutlineCenter(points);
 	}
 
-	const parsed = parseTransformOrigin(transformOriginValue);
+	const parsed = parseTransformOrigin(transformOrigin);
 	if (parsed === null) {
 		return getOutlineCenter(points);
 	}
@@ -287,6 +331,90 @@ export const getSelectedOutlineRotationDragStates = ({
 			target,
 		};
 	});
+};
+
+const transform3DFieldKeys = [
+	'style.translate',
+	'style.scale',
+	rotateFieldKey,
+	transformOriginFieldKey,
+];
+
+/**
+ * Which layers can be rotated by changing `style.rotate`, and from where.
+ * Call it once when a rotation starts.
+ */
+export const getCanvasLayerRotation = ({
+	layers,
+	frame,
+	getSequencePropStatuses,
+	getOptimisticValues,
+	getTransform3DMode,
+}: {
+	readonly layers: readonly CanvasLayerInput[];
+	/** The frame of the composition at which the layers are rotated. */
+	readonly frame: number;
+	/** A layer whose statuses are `null` cannot be rotated yet (`'status-unknown'`). */
+	readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
+	/** The optimistic values that are currently shown, or `null`. */
+	readonly getOptimisticValues: CanvasLayerOptimisticValuesResolver;
+	/**
+	 * Whether the application switched a layer to 3D rotation. Layers whose
+	 * transform has a 3D value rotate in 3D anyway. `null` for none.
+	 */
+	readonly getTransform3DMode:
+		| ((options: {readonly nodePathInfo: SequenceNodePathInfo}) => boolean)
+		| null;
+}): CanvasLayerRotation => {
+	const rotated: CanvasLayerRotationStart[] = [];
+	const reasons = layers.map((layer): CanvasLayerRotationReason | null => {
+		const props = getCanvasLayerProps({
+			layer,
+			frame,
+			keys: transform3DFieldKeys,
+			getSequencePropStatuses,
+			getOptimisticValues,
+		});
+		if (props === null) {
+			return 'not-linked-to-source';
+		}
+
+		const {nodePathInfo, propStatuses, optimisticValues, activeSchema} = props;
+		const {target, reason} = getSelectedOutlineRotationDragTarget({
+			schema: props.controls.schema,
+			rotationFieldSchema: activeSchema[rotateFieldKey],
+			propStatuses,
+			runtimeValues: props.runtimeValues,
+			nodePath: nodePathInfo.sequenceSubscriptionKey,
+			keyframeDisplayOffset: layer.keyframeDisplayOffset,
+			keyframePlaybackRate: layer.keyframePlaybackRate,
+			transform3DModeEnabled: getTransform3DMode?.({nodePathInfo}) ?? false,
+			transformOriginValue: getTransformOriginValueForRotation({
+				transformOriginFieldSchema: activeSchema[transformOriginFieldKey],
+				transformOriginPropStatus: propStatuses?.[transformOriginFieldKey],
+				dragOverrideValue: optimisticValues[transformOriginFieldKey],
+				frame: props.localFrame,
+			}),
+		});
+		if (target === null) {
+			return reason;
+		}
+
+		const [start] = getSelectedOutlineRotationDragStates({
+			dragTargets: [target],
+			getDragOverrides: () => optimisticValues,
+			timelinePosition: frame,
+		});
+		rotated.push({
+			...start,
+			nodePathInfo,
+			transformOrigin: target.transformOriginValue,
+			transform3DMode: target.transform3DMode,
+		});
+		return null;
+	});
+
+	return {layers: rotated, reasons};
 };
 
 export const getSelectedOutline3DRotationDragValues = ({
@@ -447,90 +575,189 @@ export const getSelectedOutlineRotationDragChanges = ({
 	return changes;
 };
 
-const setSelectedOutlineRotationDragOverrides = ({
-	dragStates,
+const setCanvasLayerRotationOptimisticValues = ({
+	rotation,
 	lastValues,
-	setDragOverrides,
+	optimisticValues,
 }: {
-	readonly dragStates: readonly SelectedOutlineRotationDragState[];
+	readonly rotation: CanvasLayerRotation;
 	readonly lastValues: ReadonlyMap<string, string>;
-	readonly setDragOverrides: SetSelectedOutlineRotationDragOverrides;
+	readonly optimisticValues: EditorOptimisticValuesController;
 }) => {
-	for (const dragState of dragStates) {
-		const value = lastValues.get(dragState.key);
+	for (const layer of rotation.layers) {
+		const value = lastValues.get(layer.key);
 		if (value === undefined) {
 			throw new Error('Expected rotation drag value to be available');
 		}
 
-		if (dragState.target.propStatus.status === 'keyframed') {
-			setDragOverrides(
-				dragState.target.nodePath,
-				rotateFieldKey,
-				Internals.makeKeyframedDragOverride({
-					status: dragState.target.propStatus,
-					frame: dragState.sourceFrame,
-					value,
-				}),
-			);
-		} else {
-			setDragOverrides(
-				dragState.target.nodePath,
-				rotateFieldKey,
-				Internals.makeStaticDragOverride(value),
-			);
-		}
+		optimisticValues.set({
+			nodePathInfo: layer.nodePathInfo,
+			key: rotateFieldKey,
+			effectIndex: null,
+			value:
+				layer.target.propStatus.status === 'keyframed'
+					? Internals.makeKeyframedDragOverride({
+							status: layer.target.propStatus,
+							frame: layer.sourceFrame,
+							value,
+						})
+					: Internals.makeStaticDragOverride(value),
+		});
 	}
 };
 
-type SetSelectedOutlineRotationDragOverrides = (
-	nodePath: SequencePropsSubscriptionKey,
-	key: string,
-	value: DragOverrideValue,
-) => void;
-
-type SelectedOutlineRotationDragEnd = (end: {
-	readonly commit: boolean;
-	readonly dragStarted: boolean;
-	readonly changes: SelectedOutlineRotationDragChange[];
+export type CanvasLayerRotationDragEnd = (end: {
+	/**
+	 * The values that differ from the source. Empty if the pointer did not move
+	 * far enough or returned to the start, or if the drag was cancelled. The
+	 * SDK clears the optimistic values of every rotated layer that has no change.
+	 */
+	readonly changes: readonly EditorSequencePropChange[];
+	readonly dragged: boolean;
 }) => void;
 
-type SelectedOutlineRotationPointerEvent = Pick<
+const endCanvasLayerRotationDrag = ({
+	rotation,
+	lastValues,
+	released,
+	dragged,
+	optimisticValues,
+	onDragEnd,
+}: {
+	readonly rotation: CanvasLayerRotation;
+	readonly lastValues: ReadonlyMap<string, string>;
+	readonly released: boolean;
+	readonly dragged: boolean;
+	readonly optimisticValues: EditorOptimisticValuesController;
+	readonly onDragEnd: CanvasLayerRotationDragEnd;
+}) => {
+	const changes = released
+		? rotation.layers.flatMap((layer) =>
+				getSelectedOutlineRotationDragChanges({
+					dragStates: [layer],
+					lastValues,
+				}).map(
+					(change): EditorSequencePropChange =>
+						change.type === 'keyframed'
+							? {
+									type: 'keyframe',
+									nodePathInfo: layer.nodePathInfo,
+									key: change.fieldKey,
+									value: change.value,
+									schema: change.schema,
+									frame: change.sourceFrame,
+								}
+							: {
+									type: 'static',
+									nodePathInfo: layer.nodePathInfo,
+									key: change.fieldKey,
+									value: change.value,
+									schema: change.schema,
+									defaultValue: layer.target.fieldDefault ?? null,
+								},
+				),
+			)
+		: [];
+
+	if (dragged) {
+		const changed = new Set(
+			changes.map((change) => getEditorNodePathInfoKey(change.nodePathInfo)),
+		);
+		for (const {nodePathInfo} of rotation.layers) {
+			if (!changed.has(getEditorNodePathInfoKey(nodePathInfo))) {
+				optimisticValues.clear(nodePathInfo);
+			}
+		}
+	}
+
+	onDragEnd({changes, dragged});
+};
+
+type CanvasLayerRotationPointerEvent = Pick<
 	PointerEvent,
-	'button' | 'pointerId' | 'clientX' | 'clientY' | 'shiftKey'
+	| 'button'
+	| 'pointerId'
+	| 'clientX'
+	| 'clientY'
+	| 'shiftKey'
+	| 'metaKey'
+	| 'ctrlKey'
+	| 'preventDefault'
+	| 'stopPropagation'
 >;
 
-export const startSelectedOutlineRotationCornerDrag = ({
+/**
+ * Handles a pointer press on a corner of a layer on the canvas. It selects the
+ * layer, and rotates it or the selection around the pivot while the pointer is
+ * dragged. Returns a function that cancels the drag, or `null` if the press
+ * cannot become a drag.
+ */
+export const startCanvasLayerRotationDrag = ({
 	event,
 	captureTarget,
-	center,
-	dragTargets,
-	getDragOverrides,
-	timelinePosition,
+	pivot,
+	selected,
+	containsSelection,
+	onSelect,
+	getRotation,
 	snapping,
-	setDragOverrides,
+	optimisticValues,
 	onDragStart,
 	onRotationChange,
 	onDragEnd,
 }: {
-	readonly event: SelectedOutlineRotationPointerEvent;
+	readonly event: CanvasLayerRotationPointerEvent;
 	readonly captureTarget: Element;
-	/** The pivot, in client pixels. */
-	readonly center: CanvasOutlinePoint;
-	readonly dragTargets: readonly SelectedOutlineRotationDragTarget[];
-	readonly getDragOverrides: GetDragOverrides;
-	readonly timelinePosition: number;
+	/** In the coordinates of the pointer, usually client pixels. */
+	readonly pivot: CanvasOutlinePoint;
+	/** Whether the pressed layer itself is selected. Then the selection rotates. */
+	readonly selected: boolean;
+	/**
+	 * Whether a prop, keyframe or easing of the pressed layer is selected. The
+	 * press then rotates only this layer and keeps the selection.
+	 */
+	readonly containsSelection: boolean;
+	readonly onSelect: (interaction: EditorSelectionInteraction) => void;
+	/**
+	 * Called at most once, after `onSelect()` if the press changes the
+	 * selection. No drag starts if it returns `null` or no layer rotates.
+	 */
+	readonly getRotation: (
+		layers: 'pressed' | 'selected',
+	) => CanvasLayerRotation | null;
+	/** Whether Shift snaps the rotation to steps of 15 degrees. */
 	readonly snapping: boolean;
-	readonly setDragOverrides: SetSelectedOutlineRotationDragOverrides;
-	readonly onDragStart: () => void;
-	readonly onRotationChange: (rotationDeltaDegrees: number) => void;
-	readonly onDragEnd: SelectedOutlineRotationDragEnd;
-}): (() => void) => {
-	const dragStates = getSelectedOutlineRotationDragStates({
-		dragTargets,
-		getDragOverrides,
-		timelinePosition,
-	});
-	let previousAngle = getAngleDegrees(center, {
+	readonly optimisticValues: EditorOptimisticValuesController;
+	readonly onDragStart: (() => void) | null;
+	/** Called on every update with the rotation in degrees since the press. */
+	readonly onRotationChange: ((rotationDeltaDegrees: number) => void) | null;
+	/** Called once if a drag was possible, also after a click and a cancellation. */
+	readonly onDragEnd: CanvasLayerRotationDragEnd;
+}): (() => void) | null => {
+	if (event.button !== 0) {
+		return null;
+	}
+
+	event.preventDefault();
+	event.stopPropagation();
+
+	const interaction = getCanvasOutlineSelectionInteraction(event);
+	const toggle = interaction.mode === 'toggle';
+	if ((!selected && !containsSelection) || toggle) {
+		onSelect(toggle ? interaction : {mode: 'replace'});
+	}
+
+	if (toggle) {
+		return null;
+	}
+
+	const rotation = getRotation(selected ? 'selected' : 'pressed');
+	if (rotation === null || rotation.layers.length === 0) {
+		return null;
+	}
+
+	const dragStates = rotation.layers;
+	let previousAngle = getAngleDegrees(pivot, {
 		x: event.clientX,
 		y: event.clientY,
 	});
@@ -554,11 +781,11 @@ export const startSelectedOutlineRotationCornerDrag = ({
 			dragStates,
 			rotationDeltaDegrees,
 		});
-		onRotationChange(rotationDeltaDegrees);
-		setSelectedOutlineRotationDragOverrides({
-			dragStates,
+		onRotationChange?.(rotationDeltaDegrees);
+		setCanvasLayerRotationOptimisticValues({
+			rotation,
 			lastValues,
-			setDragOverrides,
+			optimisticValues,
 		});
 	};
 
@@ -585,7 +812,7 @@ export const startSelectedOutlineRotationCornerDrag = ({
 		},
 		onUpdate: () => {
 			if (pendingMove !== null) {
-				const nextAngle = getAngleDegrees(center, {
+				const nextAngle = getAngleDegrees(pivot, {
 					x: pendingMove.clientX,
 					y: pendingMove.clientY,
 				});
@@ -604,13 +831,13 @@ export const startSelectedOutlineRotationCornerDrag = ({
 		onDragEnd: ({released, dragged}) => {
 			window.removeEventListener('keydown', onKeyChange);
 			window.removeEventListener('keyup', onKeyChange);
-			onDragEnd({
-				commit: released,
-				dragStarted: dragged,
-				changes: getSelectedOutlineRotationDragChanges({
-					dragStates,
-					lastValues,
-				}),
+			endCanvasLayerRotationDrag({
+				rotation,
+				lastValues,
+				released,
+				dragged,
+				optimisticValues,
+				onDragEnd,
 			});
 		},
 	});
@@ -623,38 +850,32 @@ export const startSelectedOutlineRotationCornerDrag = ({
 
 const rotationDegreesPerPixel = 0.5;
 
-export const startSelectedOutlineRotationSurfaceDrag = ({
+export const startCanvasLayerRotationSurfaceDrag = ({
 	event,
 	captureTarget,
-	center,
-	dragTargets,
-	getDragOverrides,
-	timelinePosition,
-	transform3DMode,
+	pivot,
+	rotation,
 	snapping,
-	setDragOverrides,
+	optimisticValues,
 	onDragStart,
 	onDragEnd,
 }: {
-	readonly event: SelectedOutlineRotationPointerEvent;
+	readonly event: Pick<
+		PointerEvent,
+		'button' | 'pointerId' | 'clientX' | 'clientY' | 'shiftKey'
+	>;
 	readonly captureTarget: Element;
-	/** The pivot, in client pixels. */
-	readonly center: CanvasOutlinePoint;
-	readonly dragTargets: readonly SelectedOutlineRotationDragTarget[];
-	readonly getDragOverrides: GetDragOverrides;
-	readonly timelinePosition: number;
-	readonly transform3DMode: boolean;
+	/** In the coordinates of the pointer, usually client pixels. */
+	readonly pivot: CanvasOutlinePoint;
+	readonly rotation: CanvasLayerRotation;
 	readonly snapping: boolean;
-	readonly setDragOverrides: SetSelectedOutlineRotationDragOverrides;
-	readonly onDragStart: () => void;
-	readonly onDragEnd: SelectedOutlineRotationDragEnd;
+	readonly optimisticValues: EditorOptimisticValuesController;
+	readonly onDragStart: (() => void) | null;
+	readonly onDragEnd: CanvasLayerRotationDragEnd;
 }): (() => void) => {
-	const dragStates = getSelectedOutlineRotationDragStates({
-		dragTargets,
-		getDragOverrides,
-		timelinePosition,
-	});
-	let previousAngle = getAngleDegrees(center, {
+	const dragStates = rotation.layers;
+	const transform3DMode = dragStates[0]?.transform3DMode ?? false;
+	let previousAngle = getAngleDegrees(pivot, {
 		x: event.clientX,
 		y: event.clientY,
 	});
@@ -688,7 +909,7 @@ export const startSelectedOutlineRotationSurfaceDrag = ({
 					rotationYDeltaDegrees,
 				});
 			} else {
-				const nextAngle = getAngleDegrees(center, {
+				const nextAngle = getAngleDegrees(pivot, {
 					x: moveEvent.clientX,
 					y: moveEvent.clientY,
 				});
@@ -710,21 +931,21 @@ export const startSelectedOutlineRotationSurfaceDrag = ({
 				});
 			}
 
-			setSelectedOutlineRotationDragOverrides({
-				dragStates,
+			setCanvasLayerRotationOptimisticValues({
+				rotation,
 				lastValues,
-				setDragOverrides,
+				optimisticValues,
 			});
 		},
 		onDragStart,
 		onDragEnd: ({released, dragged}) => {
-			onDragEnd({
-				commit: released,
-				dragStarted: dragged,
-				changes: getSelectedOutlineRotationDragChanges({
-					dragStates,
-					lastValues,
-				}),
+			endCanvasLayerRotationDrag({
+				rotation,
+				lastValues,
+				released,
+				dragged,
+				optimisticValues,
+				onDragEnd,
 			});
 		},
 	}).cancel;
