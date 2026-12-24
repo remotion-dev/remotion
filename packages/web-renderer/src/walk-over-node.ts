@@ -186,9 +186,7 @@ export const walkOverNode = async ({
 							? internalState.layoutTranslation
 							: null,
 						snapTranslation:
-							scale === 1 &&
-							args.computedStyle.writingMode !== 'horizontal-tb' &&
-							/Firefox\//.test(navigator.userAgent)
+							scale === 1 && args.computedStyle.writingMode !== 'horizontal-tb'
 								? args.getVerticalTextTranslation()
 								: null,
 						overflow: null,

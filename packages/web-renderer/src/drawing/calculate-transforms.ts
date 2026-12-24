@@ -713,6 +713,42 @@ const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	onlyBackgroundClipText: null,
 });
 
+const getReferenceBox = (
+	transform: Transform,
+	bounds: DOMRect,
+	snapLayer: boolean,
+) => {
+	const {insets} = transform;
+	// Percent translations and the pivot use the same unsnapped
+	// reference box. Perspective origins still use the border box.
+	return snapLayer && insets
+		? new DOMRect(
+				insets.left,
+				insets.top,
+				Math.max(0, bounds.width - insets.left - insets.right),
+				Math.max(0, bounds.height - insets.top - insets.bottom),
+			)
+		: bounds;
+};
+
+const resolveOperations = (transform: Transform, reference: DOMRect) => {
+	// Resolve percentages against the measured box before classifying
+	// the layer. Serialized rotation coefficients can hide cancellation.
+	let operations = transform.matrices;
+	if (transform.unresolved) {
+		operations = operations.slice();
+		const last = operations.length - 1;
+		operations[last] = resolveProjectedTransform(
+			transform.unresolved,
+			reference,
+			operations[last],
+			transform.element.currentCSSZoom ?? 1,
+		);
+	}
+
+	return operations;
+};
+
 const composeTransforms = ({
 	combineTranslations,
 	localBoundary,
@@ -749,32 +785,10 @@ const composeTransforms = ({
 		const parent = layerParent;
 		const snapLayer =
 			snapLayers && (localBoundary === null || i > localBoundary);
-		const {insets} = transform;
-		// Percent translations and the pivot use the same unsnapped
-		// reference box. Perspective origins still use the border box.
-		const reference =
-			snapLayer && insets
-				? new DOMRect(
-						insets.left,
-						insets.top,
-						Math.max(0, bounds.width - insets.left - insets.right),
-						Math.max(0, bounds.height - insets.top - insets.bottom),
-					)
-				: bounds;
-		// Resolve percentages against the measured box before classifying
-		// the layer. Serialized rotation coefficients can hide cancellation.
-		let operations = transform.matrices;
-		if (snapLayer && transform.unresolved) {
-			operations = operations.slice();
-			const last = operations.length - 1;
-			operations[last] = resolveProjectedTransform(
-				transform.unresolved,
-				reference,
-				operations[last],
-				transform.element.currentCSSZoom ?? 1,
-			);
-		}
-
+		const reference = getReferenceBox(transform, bounds, snapLayer);
+		const operations = snapLayer
+			? resolveOperations(transform, reference)
+			: transform.matrices;
 		if (snapLayer) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
@@ -1791,7 +1805,14 @@ export const calculateTransforms = ({
 		}
 
 		// Individual rotate and scale can cancel the transform list.
-		const linear = matrices.length ? combineMatrices(matrices) : null;
+		const resolved =
+			transforms[index].unresolved && box
+				? resolveOperations(
+						transforms[index],
+						getReferenceBox(transforms[index], box, true),
+					)
+				: matrices;
+		const linear = resolved.length ? combineMatrices(resolved) : null;
 		const rotates =
 			linear &&
 			Math.abs(linear.b) > Number.EPSILON &&
@@ -2076,6 +2097,13 @@ export const calculateTransforms = ({
 				: null,
 		canSnapText,
 		getVerticalTextTranslation: () => {
+			// Reposition the vertical text inside the SVG before glyph rasterization.
+			if (snapLayoutBox && rotatingBox && !textMeasurement)
+				return {
+					paintX: paintBox.x - dimensions.x,
+					paintY: paintBox.y - dimensions.y,
+				};
+			if (!/Firefox\//.test(navigator.userAgent)) return null;
 			const [layer] = transforms;
 			if (
 				transforms.length !== 1 ||

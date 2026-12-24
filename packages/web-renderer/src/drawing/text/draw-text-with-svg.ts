@@ -304,10 +304,13 @@ export const drawTextWithSvg = async ({
 	parentRect,
 	contextToDraw,
 	overflow,
-	snapTranslation,
+	snapTranslation: adjustment,
 }: {
 	layerOrigin?: {x: number; y: number} | null;
-	snapTranslation: {dx: number; dy: number} | null;
+	snapTranslation:
+		| {paintX: number; paintY: number}
+		| {dx: number; dy: number}
+		| null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
 		left: number;
@@ -427,6 +430,8 @@ export const drawTextWithSvg = async ({
 	// Gecko snaps the layer origin before applying the CSS translation.
 	// Keep its fractional remainder inside the SVG so the canvas doesn't
 	// interpolate an already rasterized glyph a second time.
+	const snapTranslation = adjustment && 'dx' in adjustment ? adjustment : null;
+	const paint = adjustment && 'paintX' in adjustment ? adjustment : null;
 	const translation = snapTranslation ? contextToDraw.getTransform() : null;
 	const dx = translation ? translation.e - Math.round(translation.e) : 0;
 	const dy = translation ? translation.f - Math.round(translation.f) : 0;
@@ -493,8 +498,16 @@ export const drawTextWithSvg = async ({
 
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
-		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
+		left:
+			origin(rect.left + (paint?.paintX ?? 0), snapTranslation?.dx) -
+			parentRect.x -
+			left +
+			'px',
+		top:
+			origin(rect.top + (paint?.paintY ?? 0), snapTranslation?.dy) -
+			parentRect.y -
+			top +
+			'px',
 		width: size('width'),
 		height: size('height'),
 	});

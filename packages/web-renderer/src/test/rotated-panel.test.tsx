@@ -104,6 +104,7 @@ const nestedCases = [
 	'depth',
 	'motion depth',
 	'cancelled rotation',
+	'percentage cancellation',
 	'rotating canvas host',
 ];
 test.runIf(server.browser === 'chromium').each(nestedCases)(
@@ -135,7 +136,11 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 			else square.style.transform = 'translateZ(1px)';
 		}
 
-		if (kind === 'rotating canvas host' || kind === 'cancelled rotation') {
+		if (
+			kind === 'percentage cancellation' ||
+			kind === 'rotating canvas host' ||
+			kind === 'cancelled rotation'
+		) {
 			panel.style.width = '80px';
 			panel.style.overflow = 'hidden';
 			square.style.cssText = 'position:absolute;inset:0;background:red';
@@ -147,6 +152,10 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 			else {
 				panel.style.rotate = '90deg';
 				panel.style.transform = 'rotate(-90deg)';
+				if (kind === 'percentage cancellation') {
+					panel.style.rotate = '6deg';
+					panel.style.transform = 'translateX(10%) rotate(-6deg)';
+				}
 			}
 		}
 
@@ -231,6 +240,11 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		};
 
 		try {
+			if (kind === 'percentage cancellation')
+				expect(right(panel)).toBeCloseTo(
+					112.25 + 8 * Math.cos(Math.PI / 30),
+					4,
+				);
 			if (kind === 'cancelled rotation') expect(right(panel)).toBe(112.25);
 			if (kind === 'motion depth')
 				expect(right(square)).toBeLessThan(right(panel));
@@ -244,7 +258,7 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 
 test
 	.runIf(server.browser === 'chromium')
-	.each(['filter', 'motion path', 'wrapped filter'])(
+	.each(['filter', 'motion path', 'wrapped filter', 'vertical writing'])(
 	'moves the caption with its rotating panel under a %s',
 	async (kind) => {
 		const render = async (offset: number) =>
@@ -271,16 +285,30 @@ test
 							>
 								<div
 									style={
-										kind !== 'motion path'
-											? {filter: 'brightness(0.75)'}
-											: {
-													offsetPath: 'path("M 0 0 L 100 0")',
-													offsetRotate: '0deg',
-													offsetAnchor: '0 0',
-												}
+										kind === 'vertical writing'
+											? {}
+											: kind !== 'motion path'
+												? {filter: 'brightness(0.75)'}
+												: {
+														offsetPath: 'path("M 0 0 L 100 0")',
+														offsetRotate: '0deg',
+														offsetAnchor: '0 0',
+													}
 									}
 								>
-									{kind === 'wrapped filter' ? (
+									{kind === 'vertical writing' ? (
+										<div
+											style={{
+												marginLeft: 0.25,
+												marginTop: 0.25,
+												writingMode: 'vertical-rl',
+												color: 'white',
+												font: '18px Arial',
+											}}
+										>
+											Caption
+										</div>
+									) : kind === 'wrapped filter' ? (
 										<div style={{font: '18px Arial', color: 'white'}}>
 											Caption wraps here
 										</div>
