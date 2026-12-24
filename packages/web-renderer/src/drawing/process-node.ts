@@ -654,6 +654,24 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	// Keep the panel transform available to project the parent backdrop
+	// into local coordinates, even when the panel also contains text.
+	const fadingPanel =
+		unfilteredOpacity &&
+		precompositing.needsIsolation &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		totalMatrix.is2D &&
+		scale === 1 &&
+		!precompositing.needs3DTransformViaWebGL &&
+		computedStyle.clipPath === 'none' &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		element.getClientRects().length === 1;
+	// The local sample is already pixel aligned. Use the snapped pivot
+	// without moving the foreground a second time.
+	if (fadingPanel && totalMatrix.b !== 0) {
+		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -1520,6 +1538,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!fadingPanel &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
@@ -1775,13 +1794,7 @@ export const processNode = async ({
 		// A fading panel blurs the paint behind it before the group
 		// opacity is applied to both the blur and its children.
 		const fadingBackdrop = Boolean(
-			backdropBlur &&
-			canDistributeOpacity &&
-			totalMatrix.isIdentity &&
-			scale === 1 &&
-			layerScale === 1 &&
-			!is3DPrecomposition &&
-			!fullLayer.projectedRect,
+			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
 		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&

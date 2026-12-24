@@ -256,7 +256,13 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
-const FadingBlur = ({opacity}: {readonly opacity: number}) => (
+const FadingBlur = ({
+	opacity,
+	turn,
+}: {
+	readonly opacity: number;
+	readonly turn: boolean;
+}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -267,7 +273,15 @@ const FadingBlur = ({opacity}: {readonly opacity: number}) => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
+				...(turn
+					? {
+							left: 20.25,
+							top: 8.25,
+							width: 48,
+							height: 48,
+							transform: 'rotate(90deg)',
+						}
+					: {inset: 8}),
 				backdropFilter: 'blur(4px)',
 				opacity,
 				borderRadius: 8,
@@ -279,8 +293,9 @@ const FadingBlur = ({opacity}: {readonly opacity: number}) => (
 		</div>
 	</div>
 );
-const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} />;
-const OneThirdBlur = () => <FadingBlur opacity={1 / 3} />;
+const TurningBlur = () => <FadingBlur opacity={2 / 3} turn />;
+const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} turn={false} />;
+const OneThirdBlur = () => <FadingBlur opacity={1 / 3} turn={false} />;
 const HiddenPanel = () => (
 	<>
 		<style>
@@ -527,7 +542,9 @@ test.runIf(server.browser === 'chromium')(
 					HiddenPanel,
 					// Software Chromium uses a different alpha rounding path
 					// when fading the sampled backdrop with the foreground.
-					...(hasHardImageEdges() ? [] : [TwoThirdsBlur, OneThirdBlur]),
+					...(hasHardImageEdges()
+						? []
+						: [TwoThirdsBlur, OneThirdBlur, TurningBlur]),
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,

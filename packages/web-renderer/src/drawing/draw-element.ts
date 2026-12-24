@@ -544,7 +544,10 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
+		// The layer cutout can begin between pixels. Round only the local
+		// sample edges so the blur can run without shifting the transform.
 		const alignEdges =
+			plane?.fading ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
