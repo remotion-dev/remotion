@@ -219,10 +219,10 @@ const getCanvasWrapInfo = (
 	return {blocker: null, dimensions};
 };
 
-const seriesIdentities = new Set([
+const seriesIdentities = [
 	'dev.remotion.remotion.Series',
 	'dev.remotion.transitions.TransitionSeries',
-]);
+];
 
 // <Series> and <TransitionSeries> only accept their own components as direct
 // children. A wrapper around one of their sequences goes around the
@@ -233,37 +233,19 @@ const getWrapTarget = (
 ):
 	| {path: typeof path; insideSeriesSequence: boolean}
 	| {path: null; insideSeriesSequence: true} => {
-	let {parent} = path;
-	while (
-		parent &&
-		[
-			'JSXFragment',
-			'JSXExpressionContainer',
-			'LogicalExpression',
-			'ConditionalExpression',
-		].includes((parent.node as Node).type)
-	) {
-		parent = parent.parent;
-	}
-
-	const parentNode = parent?.node as Node | undefined;
-	if (parentNode?.type !== 'JSXElement') {
-		return {path, insideSeriesSequence: false};
-	}
-
-	const seriesIdentity = getJsxComponentIdentity({
-		ast,
-		jsxElement: parentNode.openingElement,
-	});
-	if (seriesIdentity === null || !seriesIdentities.has(seriesIdentity)) {
-		return {path, insideSeriesSequence: false};
-	}
-
 	const element = path.node as JSXElement;
-	if (
-		getJsxComponentIdentity({ast, jsxElement: element.openingElement}) !==
-		`${seriesIdentity}.Sequence`
-	) {
+	const identity = getJsxComponentIdentity({
+		ast,
+		jsxElement: element.openingElement,
+	});
+	const seriesIdentity = seriesIdentities.find((candidate) =>
+		identity?.startsWith(`${candidate}.`),
+	);
+	if (!seriesIdentity) {
+		return {path, insideSeriesSequence: false};
+	}
+
+	if (identity !== `${seriesIdentity}.Sequence`) {
 		return {path: null, insideSeriesSequence: true};
 	}
 
@@ -332,7 +314,7 @@ export const wrapNode = <Project extends CodemodProject>({
 	const {path, insideSeriesSequence} = getWrapTarget(ast, selectedPath);
 	if (!path) {
 		throw new Error(
-			'A direct child of <Series> or <TransitionSeries> can only be wrapped if it is a sequence with exactly one JSX child',
+			'A child of <Series> or <TransitionSeries> can only be wrapped if it is a sequence with exactly one JSX child',
 		);
 	}
 
@@ -393,8 +375,12 @@ export const wrapNode = <Project extends CodemodProject>({
 			? getLineIndent({input, offset: closingStart})
 			: indent;
 	const childIndent = `${indent}${unit}`;
+	// A canvas measured from the series sequence covers the whole sequence, so
+	// the child keeps its own offsets inside it.
 	const position =
-		canvas && !('style' in wrapper.props)
+		canvas &&
+		!('style' in wrapper.props) &&
+		!(insideSeriesSequence && fallbackSize !== null)
 			? moveCanvasPosition(input, original)
 			: null;
 	const omissions = position?.omissions ?? [];

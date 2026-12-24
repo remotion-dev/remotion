@@ -149,3 +149,63 @@ export const Comp = () => (
 		);
 	}
 });
+
+test('a sequence rendered from a list is wrapped from the inside', () => {
+	const input = `import {Series} from 'remotion';
+
+export const Comp = ({scenes}) => (
+	<Series>
+		{scenes.map((scene) => (
+			<Series.Sequence key={scene.id} durationInFrames={30}>
+				<Scene scene={scene} />
+			</Series.Sequence>
+		))}
+	</Series>
+);
+`;
+	const result = wrapNode({
+		project: {rootDir: '/', files: {[filePath]: input}},
+		node: {filePath, nodePath: lineColumnToNodePath(input, 6)},
+		wrapper: createElement({component: 'AbsoluteFill', importPath: 'remotion'}),
+	});
+	expect(result.changes[0].nextContents)
+		.toContain(`<Series.Sequence key={scene.id} durationInFrames={30}>
+				<AbsoluteFill>
+					<Scene scene={scene} />
+				</AbsoluteFill>
+			</Series.Sequence>`);
+});
+
+test('a child measured through its series sequence keeps its own position', () => {
+	const input = `import {TransitionSeries} from '@remotion/transitions';
+
+export const Comp = () => (
+	<TransitionSeries>
+		<TransitionSeries.Sequence durationInFrames={30}>
+			<div style={{position: 'absolute', bottom: 80, right: 40}}>Hi</div>
+		</TransitionSeries.Sequence>
+	</TransitionSeries>
+);
+`;
+	const result = wrapNode({
+		project: {rootDir: '/', files: {[filePath]: input}},
+		node: {filePath, nodePath: lineColumnToNodePath(input, 5)},
+		measuredSize: {
+			width: 1920,
+			height: 1080,
+			display: 'block',
+			verticalAlign: null,
+		},
+		wrapper: createElement({
+			component: 'HtmlInCanvas',
+			importPath: 'remotion',
+			props: {from: 0, durationInFrames: 30, trimBefore: 0},
+		}),
+	});
+	expect(result.changes[0].nextContents)
+		.toContain(`<TransitionSeries.Sequence durationInFrames={30}>
+			<HtmlInCanvas width={1920} height={1080} style={{display: 'block'}}>
+				<div style={{position: 'absolute', bottom: 80, right: 40}}>Hi</div>
+			</HtmlInCanvas>
+		</TransitionSeries.Sequence>`);
+});
