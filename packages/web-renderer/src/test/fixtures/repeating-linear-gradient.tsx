@@ -17,7 +17,9 @@ const RepeatingLinearGradient = () => {
 						position: 'absolute',
 						width: 80,
 						height: 48,
-						left: (i % 2) * 80,
+						left: (i % 2) * 80 - 4,
+						transform: 'translateX(4px)',
+						backgroundClip: frame ? 'border-box' : 'content-box',
 						top: 8 + Math.floor(i / 2) * 48,
 						backgroundImage:
 							'repeating-linear-gradient(' +

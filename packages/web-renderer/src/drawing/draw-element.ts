@@ -819,7 +819,8 @@ export const drawElement = async ({
 	const nativeGradient =
 		backgroundImage !== 'none' &&
 		!decorated &&
-		!hasCssTransform &&
+		(!hasCssTransform ||
+			(isTranslation(totalMatrix) && hasRepeatingGradient(backgroundImage))) &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&

@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
-import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {
 	parseLinearGradient,
 	resolveLinearGradientStops,
@@ -8,13 +7,10 @@ import {
 import {expectNativePixels} from './expect-native-pixels';
 import {repeatingLinearGradient} from './fixtures/repeating-linear-gradient';
 
-test('repeats linear gradients across the entire box', async (t) => {
-	// The diagonal case has stops exactly on pixel centers. Only accelerated
-	// Chromium uses the same tie breaking for native and canvas paint.
-	const frames =
-		t.task.file.projectName === 'chromium' && !hasHardImageEdges()
-			? [0, 1]
-			: [0];
+test('repeats linear gradients across the entire box', async () => {
+	// Content clipping uses the canvas fallback. Integer translation also
+	// allows the CSS raster to keep each engine's diagonal hard-stop ties.
+	const frames = [0, 1];
 	await expectNativePixels({
 		columns: frames.length,
 		cases: frames.map((frame) => ({
