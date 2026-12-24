@@ -1,3 +1,8 @@
+import {
+	EditorInternals,
+	type InsertableAssetElement,
+	type InsertElementDropPosition,
+} from '@remotion/sdk';
 import type {ComponentDragData} from '@remotion/studio-protocol';
 import {
 	detectFileType,
@@ -31,260 +36,21 @@ import type {CompositionDragData} from './composition-drag-data';
 import {installElement} from './element-install-api';
 import {showNotification} from './Notifications/NotificationCenter';
 
-export type InsertElementDropPosition = {
-	readonly centerX: number;
-	readonly centerY: number;
-};
-
-export const getFromForDrop = ({
-	durationInFrames,
-	from,
-	preferCompositionStart,
-}: {
-	durationInFrames: number | null | undefined;
-	from: number | null;
-	preferCompositionStart: boolean | null;
-}): number | null => {
-	if (preferCompositionStart !== true) {
-		return from;
-	}
-
-	if (
-		durationInFrames !== null &&
-		durationInFrames !== undefined &&
-		from !== null &&
-		from >= durationInFrames
-	) {
-		return from;
-	}
-
-	return null;
-};
-
-type InsertableAssetElement = Extract<
-	InsertableCompositionElement,
-	{type: 'asset'}
->;
-
-export const getAssetElement = ({
-	fileType,
-	src,
-}: {
-	fileType: FileType;
-	src: string;
-}): InsertableAssetElement | null => {
-	if (fileType.type === 'webp' && fileType.animated) {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (
-		fileType.type === 'png' ||
-		fileType.type === 'jpeg' ||
-		fileType.type === 'jxl' ||
-		fileType.type === 'webp' ||
-		fileType.type === 'bmp'
-	) {
-		return {
-			type: 'asset',
-			assetType: 'image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (fileType.type === 'apng') {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (fileType.type === 'gif') {
-		return {
-			type: 'asset',
-			assetType: 'gif',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (
-		fileType.type === 'riff' ||
-		fileType.type === 'webm' ||
-		fileType.type === 'iso-base-media' ||
-		fileType.type === 'transport-stream'
-	) {
-		return {
-			type: 'asset',
-			assetType: 'video',
-			src,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (
-		fileType.type === 'wav' ||
-		fileType.type === 'mp3' ||
-		fileType.type === 'aac' ||
-		fileType.type === 'flac'
-	) {
-		return {
-			type: 'asset',
-			assetType: 'audio',
-			src,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	return null;
-};
-
-export const getAssetElementFromPath = (
-	assetPath: string,
-): InsertableAssetElement | null => {
-	if (!assetPath || assetPath.includes('\\')) {
-		return null;
-	}
-
-	const extension = assetPath.split('.').pop()?.toLowerCase();
-	if (!extension || extension === assetPath.toLowerCase()) {
-		return null;
-	}
-
-	if (['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'svg'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'image',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (extension === 'apng') {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (extension === 'gif') {
-		return {
-			type: 'asset',
-			assetType: 'gif',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (['mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'video',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (['wav', 'mp3', 'aac', 'flac'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'audio',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	return null;
-};
-
-export const getAssetElementForDroppedFile = ({
-	fileType,
-	src,
-}: {
-	fileType: FileType;
-	src: string;
-}): InsertableAssetElement | null => {
-	const detectedElement = getAssetElement({fileType, src});
-	if (detectedElement !== null) {
-		return detectedElement;
-	}
-
-	if (fileType.type !== 'unknown' || !src.toLowerCase().endsWith('.svg')) {
-		return null;
-	}
-
-	return getAssetElementFromPath(src);
-};
+const {
+	assetTypeHasDuration,
+	getAssetElement,
+	getAssetElementForDroppedFile,
+	getAssetElementFromPath,
+	getAssetPositionForDrop,
+	getCenteredPosition,
+	getCompositionPositionForDrop,
+	getDurationInFrames,
+	getFromForDrop,
+} = EditorInternals;
 
 const isSvgFile = (file: File) => file.name.toLowerCase().endsWith('.svg');
 
 export const hasSvgFile = (files: File[]) => files.some(isSvgFile);
-
-const getCenteredPosition = ({
-	dimensions,
-	dropPosition,
-}: {
-	dimensions: Dimensions | null;
-	dropPosition: InsertElementDropPosition | null;
-}): InsertableCompositionElementPosition | null => {
-	if (dropPosition === null) {
-		return null;
-	}
-
-	if (dimensions === null) {
-		return {
-			x: dropPosition.centerX,
-			y: dropPosition.centerY,
-		};
-	}
-
-	return {
-		x: dropPosition.centerX - dimensions.width / 2,
-		y: dropPosition.centerY - dimensions.height / 2,
-	};
-};
 
 export const getElementPositionForDrop = ({
 	dimensions,
@@ -298,40 +64,6 @@ export const getElementPositionForDrop = ({
 	}
 
 	return getCenteredPosition({dimensions, dropPosition});
-};
-
-export const getCompositionPositionForDrop = ({
-	compositionDimensions,
-	dropPosition,
-}: {
-	compositionDimensions: Dimensions;
-	dropPosition: InsertElementDropPosition | null;
-}): InsertableCompositionElementPosition | null => {
-	return getCenteredPosition({
-		dimensions: compositionDimensions,
-		dropPosition,
-	});
-};
-
-export const getAssetPositionForDrop = ({
-	assetDimensions,
-	destinationDimensions,
-	dropPosition,
-}: {
-	assetDimensions: Dimensions | null;
-	destinationDimensions: Dimensions | null;
-	dropPosition: InsertElementDropPosition | null;
-}): InsertableCompositionElementPosition | null => {
-	if (
-		assetDimensions !== null &&
-		destinationDimensions !== null &&
-		assetDimensions.width === destinationDimensions.width &&
-		assetDimensions.height === destinationDimensions.height
-	) {
-		return null;
-	}
-
-	return getCenteredPosition({dimensions: assetDimensions, dropPosition});
 };
 
 const getComponentPropNumber = (props: ComponentProp[], name: string) => {
@@ -417,9 +149,6 @@ const getAnimatedImageAssetDuration = (
 		contentType,
 	});
 };
-
-const assetTypeHasDuration = (assetType: InsertableAssetElement['assetType']) =>
-	assetType !== 'image';
 
 const getFileMetadata = async ({
 	file,
@@ -568,25 +297,6 @@ const getStaticAssetMetadataOrNull = async (
 	} catch {
 		return {dimensions: null, durationInSeconds: null};
 	}
-};
-
-export const getDurationInFrames = ({
-	durationInSeconds,
-	fps,
-}: {
-	durationInSeconds: number | null;
-	fps: number;
-}): number | null => {
-	if (
-		durationInSeconds === null ||
-		!Number.isFinite(durationInSeconds) ||
-		durationInSeconds <= 0
-	) {
-		return null;
-	}
-
-	const durationInFrames = Math.round(durationInSeconds * fps * 100) / 100;
-	return durationInFrames > 0 ? durationInFrames : null;
 };
 
 const getStaticAssetFileType = async (

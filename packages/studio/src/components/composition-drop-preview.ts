@@ -1,16 +1,15 @@
+import {EditorInternals, type InsertElementDropPosition} from '@remotion/sdk';
 import type {PreviewSize} from 'remotion';
 import {calculateStudioScale} from '../helpers/studio-fit-padding';
 import type {Guide} from '../state/editor-guides';
-import {
-	getCompositionPositionForDrop,
-	type InsertElementDropPosition,
-} from './import-assets';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
 	findSelectedOutlineSnap,
 	getSelectedOutlineSnapTargets,
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
+
+const {getCompositionPositionForDrop} = EditorInternals;
 
 type Dimensions = {
 	readonly width: number;

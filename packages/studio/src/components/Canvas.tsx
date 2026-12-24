@@ -1,4 +1,5 @@
 import type {Size} from '@remotion/player';
+import type {InsertElementDropPosition} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -76,7 +77,6 @@ import {
 	importAssets,
 	importFigmaClipboard,
 	insertSvgMarkup,
-	type InsertElementDropPosition,
 } from './import-assets';
 import {SPACING_UNIT} from './layout';
 import {showNotification} from './Notifications/NotificationCenter';

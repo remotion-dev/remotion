@@ -1,3 +1,4 @@
+import type {InsertElementDropPosition} from '@remotion/sdk';
 import type {Dimensions} from '../helpers/is-current-selected-still';
 import {getRemoteAssetUrlFromDataTransfer} from '../helpers/remote-asset-drag';
 import {
@@ -22,7 +23,6 @@ import {
 	insertComposition,
 	insertExistingAssets,
 	insertRemoteAudio,
-	type InsertElementDropPosition,
 } from './import-assets';
 import type {SvgImportMode} from './SvgImportDialog';
 

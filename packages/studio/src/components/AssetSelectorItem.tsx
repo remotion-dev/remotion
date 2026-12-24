@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -51,7 +52,6 @@ import {
 import {AssetFileIcon} from './AssetFileIcon';
 import {ContextMenu} from './ContextMenu';
 import {LUT_ASSET_DRAG_TYPE} from './effect-drag-and-drop';
-import {getAssetElementFromPath} from './import-assets';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
@@ -64,6 +64,8 @@ export {
 	getAssetActionAvailability,
 	getAssetContextMenuItems,
 } from './asset-context-menu';
+
+const {getAssetElementFromPath} = EditorInternals;
 
 const iconStyle: React.CSSProperties = {
 	width: 18,

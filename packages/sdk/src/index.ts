@@ -271,4 +271,6 @@ export type {
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
+	InsertableAssetElement,
+	InsertElementDropPosition,
 } from './editor-internals';
