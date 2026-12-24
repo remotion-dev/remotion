@@ -1219,3 +1219,867 @@ ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParen
 		await expectBox('Grow', [445, 67, 210, 126]);
 	});
 });
+
+type RotationCorner = 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left';
+type Modifier = 'Shift' | 'ControlOrMeta';
+
+const rotationLayers: Record<
+	string,
+	{
+		readonly box: [number, number, number, number];
+		readonly origin: [number, number];
+		readonly attributes: string | null;
+	}
+> = {
+	Turn: {box: [80, 80, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Spin: {box: [380, 80, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Late: {box: [680, 80, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Pivot: {box: [980, 80, 200, 100], origin: [0, 1], attributes: null},
+	Cropped: {
+		box: [80, 300, 200, 100],
+		origin: [0.5, 0.5],
+		attributes: 'cropLeft={0.5}',
+	},
+	A: {box: [380, 300, 200, 100], origin: [0.5, 0.5], attributes: null},
+	B: {box: [680, 300, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Parent: {box: [960, 280, 250, 180], origin: [0.5, 0.5], attributes: null},
+	// Inside Parent, whose center is also the center of Child.
+	Child: {box: [1035, 340, 100, 60], origin: [0.5, 0.5], attributes: null},
+	Still: {box: [80, 540, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Tilt: {box: [380, 540, 200, 100], origin: [0.5, 0.5], attributes: null},
+	Fixed: {box: [680, 540, 200, 100], origin: [0.5, 0.5], attributes: null},
+};
+
+const keyframedRotate =
+	"rotate: interpolate(frame, [0, 30], ['0deg', '30deg'])";
+
+const getRotationStyles = (): Record<string, string[]> => ({
+	Turn: ["rotate: '20deg'"],
+	Spin: [keyframedRotate],
+	Late: [keyframedRotate],
+	Pivot: ["rotate: '20deg'", "transformOrigin: '0% 100%'"],
+	Cropped: ["rotate: '0deg'", "transformOrigin: '50% 50%'"],
+	A: [],
+	B: [keyframedRotate],
+	Parent: ["rotate: '30deg'"],
+	Child: [],
+	Still: ["rotate: '10deg'"],
+	Tilt: ["rotate: 'x 20deg'"],
+	Fixed: ["rotate: frame >= 0 ? '0deg' : '10deg'"],
+});
+
+const withRotationKeyframe = (frame: number, value: string, indent: string) =>
+	`rotate: interpolate(frame, [0, ${frame}, 30], ['0deg', '${value}', '30deg'], {\n${indent}\toutputType: 'rotate'\n${indent}})`;
+
+const getRotationSource = (
+	styles: Record<string, string[]>,
+	texts: Record<string, string>,
+) => {
+	const div = ({
+		name,
+		position,
+		children,
+		indent,
+		attributes,
+	}: {
+		name: string;
+		position: string;
+		children: string;
+		indent: string;
+		attributes: string | null;
+	}) =>
+		`${indent}<Interactive.Div\n${indent}\tname="${name}"\n${attributes === null ? '' : `${indent}\t${attributes}\n`}${indent}\tstyle={{\n${indent}\t\t${[
+			"position: 'absolute'",
+			...position.split(', '),
+			"background: 'orange'",
+			...styles[name],
+		].join(
+			`,\n${indent}\t\t`,
+		)}\n${indent}\t}}\n${indent}>${children}</Interactive.Div>`;
+	const layerDiv = (name: string, indent = '\t\t\t') => {
+		const {
+			box: [left, top, width, height],
+			attributes,
+		} = rotationLayers[name];
+		const child = div({
+			name: 'Child',
+			position: 'left: 75, top: 60, width: 100, height: 60',
+			children: 'Child',
+			indent: `${indent}\t`,
+			attributes: null,
+		});
+		return div({
+			name,
+			position: `left: ${left}, top: ${top}, width: ${width}, height: ${height}`,
+			children:
+				name === 'Parent'
+					? `\n${indent}\tParent\n${child}\n${indent}`
+					: (texts[name] ?? name),
+			indent,
+			attributes,
+		});
+	};
+
+	return `import React from 'react';
+import {Interactive, interpolate, Sequence, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+const Late: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+${layerDiv('Late', '\t\t')}
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Clock />
+${[
+	'Turn',
+	'Spin',
+	'Pivot',
+	'Cropped',
+	'A',
+	'B',
+	'Parent',
+	'Still',
+	'Tilt',
+	'Fixed',
+]
+	.map((name) => layerDiv(name))
+	.join('\n')}
+			<Sequence name="Later" from={6} layout="none">
+				<Late />
+			</Sequence>
+		</>
+	);
+};
+`;
+};
+
+// Corners of a box rotated around its transform origin, in composition pixels,
+// in the order top-left, top-right, bottom-right, bottom-left.
+const getRotatedCorners = (
+	[left, top, width, height]: [number, number, number, number],
+	[originX, originY]: [number, number],
+	degrees: number,
+): [number, number][] => {
+	const pivotX = left + width * originX;
+	const pivotY = top + height * originY;
+	const radians = (degrees * Math.PI) / 180;
+	return (
+		[
+			[left, top],
+			[left + width, top],
+			[left + width, top + height],
+			[left, top + height],
+		] as [number, number][]
+	).map(([x, y]) => [
+		pivotX +
+			(x - pivotX) * Math.cos(radians) -
+			(y - pivotY) * Math.sin(radians),
+		pivotY +
+			(x - pivotX) * Math.sin(radians) +
+			(y - pivotY) * Math.cos(radians),
+	]);
+};
+
+const cornerIndex: Record<RotationCorner, number> = {
+	'top-left': 0,
+	'top-right': 1,
+	'bottom-right': 2,
+	'bottom-left': 3,
+};
+
+const openRotationCanvas = async (page: Page) => {
+	const styles = getRotationStyles();
+	const texts: Record<string, string> = {};
+	const canvas = await openCanvas(page, getRotationSource(styles, texts), 15);
+	const {studio} = canvas;
+	const container = studio.locator('.remotion-studio-composition-container');
+
+	const toScreen = async (x: number, y: number) => {
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		return {x: origin.x + x * scale, y: origin.y + y * scale, scale};
+	};
+
+	const getLayerCorners = (name: string, degrees: number) => {
+		const {box, origin} = rotationLayers[name];
+		return getRotatedCorners(box, origin, degrees);
+	};
+
+	const getLayerCenter = (name: string, degrees: number): [number, number] => {
+		const corners = getLayerCorners(name, degrees);
+		return [
+			corners.reduce((sum, [x]) => sum + x, 0) / 4,
+			corners.reduce((sum, [, y]) => sum + y, 0) / 4,
+		];
+	};
+
+	// Clicks a composition point once the outline under it is measured.
+	const clickAt = async (
+		[x, y]: [number, number],
+		modifiers: Modifier[] = [],
+	) => {
+		const point = await toScreen(x, y);
+		await page.mouse.move(point.x, point.y);
+		await expect
+			.poll(() =>
+				container.evaluate(
+					(element, {x: clientX, y: clientY}) =>
+						element.ownerDocument
+							.elementFromPoint(clientX, clientY)
+							?.matches('[data-remotion-studio-selected-outline-key]') ?? false,
+					point,
+				),
+			)
+			.toBe(true);
+		for (const modifier of modifiers) await page.keyboard.down(modifier);
+		await page.mouse.down();
+		await page.mouse.up();
+		for (const modifier of modifiers) await page.keyboard.up(modifier);
+	};
+
+	// Hovers a point of the layer so that its corners render, then presses the
+	// rotation corner circle that sits just outside the corner of its outline.
+	const pressCorner = async ({
+		corner,
+		hover,
+		name,
+		degrees,
+		modifiers = [],
+	}: {
+		corner: RotationCorner;
+		hover: [number, number] | null;
+		name: string;
+		degrees: number;
+		modifiers?: Modifier[];
+	}) => {
+		const hoverPoint = await toScreen(
+			...(hover ?? getLayerCenter(name, degrees)),
+		);
+		await page.mouse.move(hoverPoint.x, hoverPoint.y);
+		const cornerPoint = await toScreen(
+			...getLayerCorners(name, degrees)[cornerIndex[corner]],
+		);
+		const circles = studio.locator(
+			`circle[data-remotion-studio-rotation-corner="${corner}"]`,
+		);
+		let pressed = {x: 0, y: 0};
+		await expect
+			.poll(async () => {
+				for (const circle of await circles.all()) {
+					const box = await circle.boundingBox();
+					if (
+						box !== null &&
+						Math.hypot(
+							box.x + box.width / 2 - cornerPoint.x,
+							box.y + box.height / 2 - cornerPoint.y,
+						) < 12
+					) {
+						pressed = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+						return true;
+					}
+				}
+
+				return false;
+			})
+			.toBe(true);
+		await page.mouse.move(pressed.x, pressed.y);
+		for (const modifier of modifiers) await page.keyboard.down(modifier);
+		await page.mouse.down();
+		const moveTo = (deltaX: number, deltaY: number) =>
+			page.mouse.move(
+				pressed.x + deltaX * cornerPoint.scale,
+				pressed.y + deltaY * cornerPoint.scale,
+				{steps: 3},
+			);
+		return {pressed, moveTo};
+	};
+
+	const dragCorner = async (
+		options: Parameters<typeof pressCorner>[0],
+		[deltaX, deltaY]: [number, number],
+	) => {
+		const corner = await pressCorner(options);
+		await corner.moveTo(deltaX, deltaY);
+		return corner;
+	};
+
+	// The center of the measured outline closest to the center of the layer,
+	// in screen pixels.
+	const getOutlineCenter = async (name: string, degrees: number) => {
+		const [expectedX, expectedY] = getLayerCenter(name, degrees);
+		const centers = (await canvas.readOutlines())
+			.filter(({points}) => points.length === 4)
+			.map(({points}) => [
+				points.reduce((sum, {x}) => sum + x, 0) / 4,
+				points.reduce((sum, {y}) => sum + y, 0) / 4,
+			]);
+		const [centerX, centerY] = centers.reduce((closest, center) =>
+			Math.hypot(center[0] - expectedX, center[1] - expectedY) <
+			Math.hypot(closest[0] - expectedX, closest[1] - expectedY)
+				? center
+				: closest,
+		);
+		return toScreen(centerX, centerY);
+	};
+
+	// Moves the pointer along a circle around the center of the layer, so the
+	// pointer ends on the corner that it pressed.
+	const moveAroundCenter = async (
+		from: {x: number; y: number},
+		name: string,
+		degrees: number,
+		byDegrees: number,
+	) => {
+		const pivot = await getOutlineCenter(name, degrees);
+		let point = from;
+		for (const step of [1, 2, 3]) {
+			const radians = (((byDegrees * step) / 3) * Math.PI) / 180;
+			point = {
+				x:
+					pivot.x +
+					(from.x - pivot.x) * Math.cos(radians) -
+					(from.y - pivot.y) * Math.sin(radians),
+				y:
+					pivot.y +
+					(from.x - pivot.x) * Math.sin(radians) +
+					(from.y - pivot.y) * Math.cos(radians),
+			};
+			await page.mouse.move(point.x, point.y);
+		}
+
+		return point;
+	};
+
+	// Moves the pointer away from the center past the drag threshold and back
+	// to a point 0.05 px along the circle, so that the angle changes by about
+	// 0.026 degrees.
+	const dragCornerByTinyAngle = async (name: string, degrees: number) => {
+		const {pressed} = await pressCorner({
+			corner: 'top-right',
+			hover: null,
+			name,
+			degrees,
+		});
+		const pivot = await getOutlineCenter(name, degrees);
+		const length = Math.hypot(pressed.x - pivot.x, pressed.y - pivot.y);
+		const x = (pressed.x - pivot.x) / length;
+		const y = (pressed.y - pivot.y) / length;
+		await page.mouse.move(pressed.x + x * 20, pressed.y + y * 20, {steps: 3});
+		await page.mouse.move(pressed.x - y * 0.05, pressed.y + x * 0.05, {
+			steps: 3,
+		});
+	};
+
+	const readPreviewRotate = (name: string) =>
+		container.evaluate((element, text) => {
+			const match = Array.from(element.querySelectorAll('div')).find((div) =>
+				Array.from(div.childNodes).some(
+					(node) =>
+						node.nodeType === Node.TEXT_NODE &&
+						node.textContent?.trim() === text,
+				),
+			);
+			if (!match) throw new Error(`Expected ${text} in the preview`);
+			return getComputedStyle(match).rotate;
+		}, name);
+
+	return {
+		...canvas,
+		clickAt,
+		dragCorner,
+		dragCornerByTinyAngle,
+		moveAroundCenter,
+		getLayerCenter,
+		getLayerCorners,
+		pressCorner,
+		styles,
+		texts,
+		toScreen,
+		expectPreviewRotate: (name: string, expected: string) =>
+			expect.poll(() => readPreviewRotate(name)).toBe(expected),
+		expectRotationSource: () =>
+			canvas.expectSource(getRotationSource(styles, texts)),
+		selectLayer: (name: string, degrees: number, modifiers: Modifier[] = []) =>
+			clickAt(getLayerCenter(name, degrees), modifiers),
+		timeline: studio.getByRole('region', {name: 'Timeline', exact: true}),
+	};
+};
+
+test('a rotation corner rotates the pressed layer around its pivot', async ({
+	page,
+}) => {
+	const canvas = await openRotationCanvas(page);
+	const {studio, styles, timeline} = canvas;
+	const keyframeAt = (frame: number) =>
+		timeline.getByRole('button', {
+			name: `Select keyframe at frame ${frame}`,
+			exact: true,
+		});
+	const turnCorner = (degrees: number) => ({
+		corner: 'top-right' as const,
+		hover: null,
+		name: 'Turn',
+		degrees,
+	});
+
+	await test.step('a static rotation is written with one decimal, also across 180 degrees', async () => {
+		await canvas.selectLayer('Turn', 20);
+		await canvas.expectSelected('Turn');
+		await canvas.dragCorner(
+			{corner: 'top-left', hover: null, name: 'Turn', degrees: 20},
+			[0, 120],
+		);
+		await canvas.expectPreviewRotate('Turn', '-49.6deg');
+		await canvas.expectVisibleOutline(canvas.getLayerCorners('Turn', -49.6));
+		await page.mouse.up();
+		styles.Turn = ["rotate: '-49.6deg'"];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '20deg'"];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Turn', '20deg');
+	});
+
+	await test.step('Shift snaps to 15 degrees, also while the pointer rests, unless snapping is off', async () => {
+		await canvas.dragCorner(
+			{...turnCorner(20), modifiers: ['Shift']},
+			[-10, 50],
+		);
+		await canvas.expectPreviewRotate('Turn', '45deg');
+		await page.mouse.up();
+		await page.keyboard.up('Shift');
+		styles.Turn = ["rotate: '45deg'"];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+
+		await canvas.dragCorner(
+			{...turnCorner(20), modifiers: ['Shift']},
+			[10, -40],
+		);
+		await canvas.expectPreviewRotate('Turn', '0deg');
+		await page.mouse.up();
+		await page.keyboard.up('Shift');
+		// The default value removes the prop.
+		styles.Turn = [];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+
+		await canvas.dragCorner(turnCorner(20), [-10, 50]);
+		await canvas.expectPreviewRotate('Turn', '45.3deg');
+		await page.keyboard.down('Shift');
+		await canvas.expectPreviewRotate('Turn', '45deg');
+		await page.keyboard.up('Shift');
+		await canvas.expectPreviewRotate('Turn', '45.3deg');
+		await page.mouse.up();
+		styles.Turn = ["rotate: '45.3deg'"];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '20deg'"];
+		await canvas.expectRotationSource();
+
+		await studio.getByRole('button', {name: 'Disable snapping'}).click();
+		await canvas.dragCorner(
+			{...turnCorner(20), modifiers: ['Shift']},
+			[-10, 50],
+		);
+		await canvas.expectPreviewRotate('Turn', '45.3deg');
+		await page.mouse.up();
+		await page.keyboard.up('Shift');
+		styles.Turn = ["rotate: '45.3deg'"];
+		await canvas.expectRotationSource();
+		await studio.getByRole('button', {name: 'Enable snapping'}).click();
+	});
+
+	await test.step('Escape, a blur and undo while held cancel the rotation; a second drag starts from the shown value', async () => {
+		await canvas.dragCorner(turnCorner(45.3), [-10, 50]);
+		await canvas.expectPreviewRotate('Turn', '67.5deg');
+		await page.keyboard.press('Escape');
+		await canvas.expectPreviewRotate('Turn', '45.3deg');
+		await page.mouse.up();
+		await canvas.expectRotationSource();
+
+		await canvas.dragCorner(turnCorner(45.3), [-10, 50]);
+		await canvas.expectPreviewRotate('Turn', '67.5deg');
+		await studio
+			.locator('body')
+			.evaluate((body) =>
+				body.ownerDocument.defaultView?.dispatchEvent(new Event('blur')),
+			);
+		await canvas.expectPreviewRotate('Turn', '45.3deg');
+		await page.mouse.up();
+		await canvas.expectRotationSource();
+
+		const {pressed} = await canvas.pressCorner(turnCorner(45.3));
+		const released = await canvas.moveAroundCenter(pressed, 'Turn', 45.3, 20);
+		await page.mouse.up();
+		await page.mouse.down();
+		await canvas.moveAroundCenter(released, 'Turn', 65.3, 15);
+		await page.mouse.up();
+		styles.Turn = ["rotate: '80.3deg'"];
+		await canvas.expectRotationSource();
+
+		await canvas.dragCorner(turnCorner(80.3), [-30, 30]);
+		await canvas.expectPreviewRotate('Turn', '99deg');
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '65.3deg'"];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Turn', '65.3deg');
+		await page.mouse.up();
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('a keyframed rotation adds a keyframe at the playhead on the clock of the layer', async () => {
+		await canvas.selectLayer('Spin', 15);
+		await canvas.expectSelected('Spin');
+		await timeline
+			.getByRole('button', {name: 'Expand track properties'})
+			.first()
+			.click();
+		await expect(keyframeAt(30)).toHaveCount(1);
+		const spinCorner = {
+			corner: 'top-right' as const,
+			hover: null,
+			name: 'Spin',
+			degrees: 15,
+		};
+		const {pressed} = await canvas.pressCorner(spinCorner);
+		const released = await canvas.moveAroundCenter(pressed, 'Spin', 15, 20);
+		await canvas.expectPreviewRotate('Spin', '35deg');
+		await expect(keyframeAt(15)).toHaveCount(1);
+		await page.mouse.up();
+		await page.mouse.down();
+		await canvas.moveAroundCenter(released, 'Spin', 35, 15);
+		await page.mouse.up();
+		styles.Spin = [withRotationKeyframe(15, '50deg', '\t\t\t\t\t')];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Spin = [keyframedRotate];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Spin', '15deg');
+
+		await canvas.clip('Late').click();
+		await canvas.expectSelected('Late');
+		await canvas.dragCorner(
+			{...spinCorner, name: 'Late', degrees: 9},
+			[-10, 50],
+		);
+		await canvas.expectPreviewRotate('Late', '34.3deg');
+		await page.mouse.up();
+		styles.Late = [withRotationKeyframe(9, '34.3deg', '\t\t\t\t')];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('the pivot is the transform origin, and the uncropped center of a cropped layer', async () => {
+		await canvas.selectLayer('Pivot', 20);
+		await canvas.expectSelected('Pivot');
+		await canvas.dragCorner(
+			{corner: 'top-right', hover: null, name: 'Pivot', degrees: 20},
+			[-40, 60],
+		);
+		await canvas.expectPreviewRotate('Pivot', '36.6deg');
+		await canvas.expectVisibleOutline(canvas.getLayerCorners('Pivot', 36.6));
+		await page.mouse.up();
+		styles.Pivot = ["rotate: '36.6deg'", "transformOrigin: '0% 100%'"];
+		await canvas.expectRotationSource();
+
+		await canvas.clickAt([230, 350]);
+		await canvas.expectSelected('Cropped');
+		await canvas.expectVisibleOutline(
+			getRotatedCorners([180, 300, 100, 100], [0, 0.5], 0),
+		);
+		const cropped = await canvas.pressCorner({
+			corner: 'top-right',
+			hover: [230, 350],
+			name: 'Cropped',
+			degrees: 0,
+		});
+		await cropped.moveTo(0, 50);
+		await canvas.expectPreviewRotate('Cropped', '24.9deg');
+		await canvas.expectVisibleOutline(
+			getRotatedCorners([180, 300, 100, 100], [0, 0.5], 24.9),
+		);
+		await page.mouse.up();
+		styles.Cropped = ["rotate: '24.9deg'", "transformOrigin: '50% 50%'"];
+		await canvas.expectRotationSource();
+	});
+});
+
+test('a rotation corner rotates the selected layers that can be rotated', async ({
+	page,
+}) => {
+	const canvas = await openRotationCanvas(page);
+	const {studio, styles, texts, timeline} = canvas;
+	const corner = (name: string, degrees: number) => ({
+		corner: 'top-right' as const,
+		hover: null,
+		name,
+		degrees,
+	});
+
+	await test.step('the selected layers are rotated by the same angle in one edit', async () => {
+		await canvas.selectLayer('A', 0);
+		await canvas.selectLayer('B', 15, ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await canvas.dragCorner(corner('A', 0), [-10, 50]);
+		await canvas.expectPreviewRotate('A', '24.6deg');
+		await canvas.expectPreviewRotate('B', '39.6deg');
+		await page.mouse.up();
+		styles.A = ["rotate: '24.6deg'"];
+		styles.B = [withRotationKeyframe(15, '39.6deg', '\t\t\t\t\t')];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.A = [];
+		styles.B = [keyframedRotate];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('a selected layer whose rotation does not change keeps the change of the other layer', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Still', 10);
+		await canvas.selectLayer('Tilt', 0, ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await canvas.dragCornerByTinyAngle('Still', 10);
+		await page.mouse.up();
+		styles.Tilt = ["rotate: '0.999999 -0.000225 0.001274 20.000016deg'"];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Still', '10deg');
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Tilt = ["rotate: 'x 20deg'"];
+		await canvas.expectRotationSource();
+
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Spin', 15);
+		await canvas.selectLayer('Tilt', 0, ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await canvas.dragCornerByTinyAngle('Spin', 15);
+		await page.mouse.up();
+		styles.Tilt = ["rotate: '0.999999 -0.000224 0.001273 20.000016deg'"];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Spin', '15deg');
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Tilt = ["rotate: 'x 20deg'"];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('a selected layer with a computed rotation is left out', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('A', 0);
+		await canvas.selectLayer('Fixed', 0, ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await canvas.dragCorner(corner('A', 0), [-10, 50]);
+		await page.mouse.up();
+		styles.A = ["rotate: '24.6deg'"];
+		await canvas.expectRotationSource();
+		await canvas.expectPreviewRotate('Fixed', '0deg');
+		await canvas.expectSelectedCount(2);
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.A = [];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('a child of a rotated parent rotates around its own center, and a press on the parent selects and rotates it', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.clickAt([1085, 370]);
+		await canvas.expectSelected('Child');
+		await canvas.dragCorner(
+			{corner: 'top-right', hover: [1085, 370], name: 'Child', degrees: 30},
+			[-10, 30],
+		);
+		await canvas.expectPreviewRotate('Child', '28.7deg');
+		await page.mouse.up();
+		styles.Child = ["rotate: '28.7deg'"];
+		await canvas.expectRotationSource();
+
+		await canvas.dragCorner(
+			{corner: 'top-right', hover: [1050, 430], name: 'Parent', degrees: 30},
+			[-10, 50],
+		);
+		await page.mouse.up();
+		styles.Parent = ["rotate: '48.4deg'"];
+		await canvas.expectRotationSource();
+		await page.mouse.move(0, 0);
+		await canvas.expectVisibleOutline(canvas.getLayerCorners('Parent', 48.4));
+	});
+
+	await test.step('a press with Ctrl or Cmd toggles the selection and does not rotate', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('A', 0);
+		await canvas.dragCorner(
+			{...corner('Turn', 20), modifiers: ['ControlOrMeta']},
+			[-10, 50],
+		);
+		await page.mouse.up();
+		await page.keyboard.up('ControlOrMeta');
+		await canvas.expectSelectedCount(2);
+		await canvas.expectPreviewRotate('Turn', '20deg');
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('a corner of a layer whose keyframe is selected rotates only that layer', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Spin', 15);
+		await timeline
+			.getByRole('button', {name: 'Expand track properties'})
+			.first()
+			.click();
+		await timeline
+			.getByRole('button', {name: 'Select keyframe at frame 30', exact: true})
+			.click();
+		await canvas.dragCorner(corner('Spin', 15), [-10, 50]);
+		await page.mouse.up();
+		styles.Spin = [withRotationKeyframe(15, '40.4deg', '\t\t\t\t\t')];
+		await canvas.expectRotationSource();
+		await expect(
+			studio.getByText('Remove keyframe', {exact: true}),
+		).toBeVisible();
+	});
+
+	await test.step('a press saves unsaved text of the previous layer and does not rotate', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('A', 0);
+		await canvas.textField.fill('Ab');
+		await canvas.dragCorner(corner('Turn', 20), [-10, 50]);
+		await page.mouse.up();
+		texts.A = 'Ab';
+		await canvas.expectRotationSource();
+		await canvas.expectSelected('Turn');
+		await canvas.expectPreviewRotate('Turn', '20deg');
+	});
+});
+
+test('the rotation surface rotates the layer in rotation mode', async ({
+	page,
+}) => {
+	const canvas = await openRotationCanvas(page);
+	const {studio, styles, timeline} = canvas;
+	const rotationGroup = studio
+		.getByRole('group', {name: 'Rotation', exact: true})
+		.first();
+	const surface = studio.locator('[data-remotion-studio-canvas-rotation]');
+	const readSvgCursor = () =>
+		surface.evaluate(
+			(polygon) => (polygon as SVGElement).ownerSVGElement?.style.cursor,
+		);
+	const dragSurface = async (
+		[x, y]: [number, number],
+		[deltaX, deltaY]: [number, number],
+		modifiers: Modifier[] = [],
+	) => {
+		const point = await canvas.toScreen(x, y);
+		await page.mouse.move(point.x, point.y);
+		for (const modifier of modifiers) await page.keyboard.down(modifier);
+		await page.mouse.down();
+		await page.mouse.move(
+			point.x + deltaX * point.scale,
+			point.y + deltaY * point.scale,
+			{steps: 3},
+		);
+	};
+
+	await test.step('a 2D rotation rotates around the pivot, Shift snaps to absolute 15 degree steps', async () => {
+		await canvas.selectLayer('Turn', 20);
+		await canvas.expectSelected('Turn');
+		await rotationGroup.click();
+		await expect(surface).toHaveCount(1);
+		await dragSurface([240, 130], [0, 40]);
+		await canvas.expectPreviewRotate('Turn', '53.8deg');
+		expect(await readSvgCursor()).toContain('url(');
+		await page.mouse.up();
+		styles.Turn = ["rotate: '53.8deg'"];
+		await canvas.expectRotationSource();
+		expect(await readSvgCursor()).toBe('');
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '20deg'"];
+		await canvas.expectRotationSource();
+
+		await dragSurface([240, 130], [0, 40], ['Shift']);
+		await canvas.expectPreviewRotate('Turn', '60deg');
+		await page.mouse.up();
+		await page.keyboard.up('Shift');
+		styles.Turn = ["rotate: '60deg'"];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '20deg'"];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('Escape and a blur cancel the rotation, Ctrl or Cmd moves the layer instead', async () => {
+		await dragSurface([240, 130], [0, 40]);
+		await canvas.expectPreviewRotate('Turn', '53.8deg');
+		await page.keyboard.press('Escape');
+		await canvas.expectPreviewRotate('Turn', '20deg');
+		await page.mouse.up();
+		expect(await readSvgCursor()).toBe('');
+
+		await dragSurface([240, 130], [0, 40]);
+		await canvas.expectPreviewRotate('Turn', '53.8deg');
+		await studio
+			.locator('body')
+			.evaluate((body) =>
+				body.ownerDocument.defaultView?.dispatchEvent(new Event('blur')),
+			);
+		await canvas.expectPreviewRotate('Turn', '20deg');
+		await page.mouse.up();
+		await canvas.expectRotationSource();
+
+		await page.keyboard.down('ControlOrMeta');
+		await dragSurface([240, 130], [30, 0]);
+		await page.mouse.up();
+		await page.keyboard.up('ControlOrMeta');
+		styles.Turn = ["rotate: '20deg'", "translate: '30px 0px'"];
+		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Turn = ["rotate: '20deg'"];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('in 3D mode a drag tilts around X and Y, Shift snaps each axis', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('A', 0);
+		await canvas.expectSelected('A');
+		await page.keyboard.press('r');
+		await expect(surface).toHaveCount(1);
+		await dragSurface([520, 350], [40, 20]);
+		await page.mouse.up();
+		styles.A = ["rotate: '-0.443603 0.893221 -0.073301 20.961801deg'"];
+		await canvas.expectRotationSource();
+		await dragSurface([520, 350], [10, 4], ['Shift']);
+		await page.mouse.up();
+		await page.keyboard.up('Shift');
+		styles.A = ["rotate: '-0.437934 0.891316 -0.117344 33.463862deg'"];
+		await canvas.expectRotationSource();
+
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Tilt', 0);
+		await canvas.expectSelected('Tilt');
+		await rotationGroup.click();
+		await expect(surface).toHaveCount(1);
+		await dragSurface([520, 590], [40, 20]);
+		await page.mouse.up();
+		styles.Tilt = ["rotate: '0.488544 0.868797 0.080727 21.537486deg'"];
+		await canvas.expectRotationSource();
+	});
+
+	await test.step('with a keyframe selected, the keyframe at the playhead is written', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Spin', 15);
+		await rotationGroup.click();
+		await timeline
+			.getByRole('button', {name: 'Select keyframe at frame 0', exact: true})
+			.first()
+			.click();
+		await expect(surface).toHaveCount(1);
+		await dragSurface([540, 130], [0, 40]);
+		await canvas.expectPreviewRotate('Spin', '48.9deg');
+		await page.mouse.up();
+		styles.Spin = [withRotationKeyframe(15, '48.9deg', '\t\t\t\t\t')];
+		await canvas.expectRotationSource();
+	});
+});
