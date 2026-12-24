@@ -1,72 +1,83 @@
-import type {
-	FileType,
-	InsertableCompositionElement,
+import {
+	detectFileType,
+	type InsertableCompositionElement,
 } from '@remotion/studio-shared';
 
-export type InsertableAssetElement = Extract<
+export type AssetType = Extract<
 	InsertableCompositionElement,
 	{type: 'asset'}
->;
+>['assetType'];
 
-export const getAssetElement = ({
-	fileType,
+const getAssetTypeFromPath = (path: string): AssetType | null => {
+	if (!path || path.includes('\\')) {
+		return null;
+	}
+
+	const extension = path.split('.').pop()?.toLowerCase();
+	if (!extension || extension === path.toLowerCase()) {
+		return null;
+	}
+
+	if (['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'svg'].includes(extension)) {
+		return 'image';
+	}
+
+	if (extension === 'apng') {
+		return 'animated-image';
+	}
+
+	if (extension === 'gif') {
+		return 'gif';
+	}
+
+	if (['mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts'].includes(extension)) {
+		return 'video';
+	}
+
+	if (['wav', 'mp3', 'aac', 'flac'].includes(extension)) {
+		return 'audio';
+	}
+
+	return null;
+};
+
+/**
+ * What kind of media a file is, as `addElement()` of `@remotion/codemods`
+ * expects it. `null` if the file cannot become a layer.
+ */
+export const getAssetType = ({
 	src,
+	contents,
 }: {
-	fileType: FileType;
-	src: string;
-}): InsertableAssetElement | null => {
-	if (fileType.type === 'webp' && fileType.animated) {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
+	/** File name, path or `pathname` of a URL. */
+	readonly src: string;
+	/** The first bytes of the file, or `null` to decide by the ending of `src`. */
+	readonly contents: Uint8Array | null;
+}): AssetType | null => {
+	if (contents === null) {
+		return getAssetTypeFromPath(src);
+	}
+
+	const fileType = detectFileType(contents);
+	if (fileType.type === 'webp') {
+		return fileType.animated ? 'animated-image' : 'image';
 	}
 
 	if (
 		fileType.type === 'png' ||
 		fileType.type === 'jpeg' ||
 		fileType.type === 'jxl' ||
-		fileType.type === 'webp' ||
 		fileType.type === 'bmp'
 	) {
-		return {
-			type: 'asset',
-			assetType: 'image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
+		return 'image';
 	}
 
 	if (fileType.type === 'apng') {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
+		return 'animated-image';
 	}
 
 	if (fileType.type === 'gif') {
-		return {
-			type: 'asset',
-			assetType: 'gif',
-			src,
-			srcType: 'static',
-			dimensions: fileType.dimensions,
-			durationInFrames: null,
-			position: null,
-		};
+		return 'gif';
 	}
 
 	if (
@@ -75,15 +86,7 @@ export const getAssetElement = ({
 		fileType.type === 'iso-base-media' ||
 		fileType.type === 'transport-stream'
 	) {
-		return {
-			type: 'asset',
-			assetType: 'video',
-			src,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
+		return 'video';
 	}
 
 	if (
@@ -92,114 +95,11 @@ export const getAssetElement = ({
 		fileType.type === 'aac' ||
 		fileType.type === 'flac'
 	) {
-		return {
-			type: 'asset',
-			assetType: 'audio',
-			src,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
+		return 'audio';
 	}
 
-	return null;
+	// An SVG is text and cannot be recognized by its first bytes.
+	return fileType.type === 'unknown' && src.toLowerCase().endsWith('.svg')
+		? getAssetTypeFromPath(src)
+		: null;
 };
-
-export const getAssetElementFromPath = (
-	assetPath: string,
-): InsertableAssetElement | null => {
-	if (!assetPath || assetPath.includes('\\')) {
-		return null;
-	}
-
-	const extension = assetPath.split('.').pop()?.toLowerCase();
-	if (!extension || extension === assetPath.toLowerCase()) {
-		return null;
-	}
-
-	if (['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'svg'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'image',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (extension === 'apng') {
-		return {
-			type: 'asset',
-			assetType: 'animated-image',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (extension === 'gif') {
-		return {
-			type: 'asset',
-			assetType: 'gif',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (['mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'video',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	if (['wav', 'mp3', 'aac', 'flac'].includes(extension)) {
-		return {
-			type: 'asset',
-			assetType: 'audio',
-			src: assetPath,
-			srcType: 'static',
-			dimensions: null,
-			durationInFrames: null,
-			position: null,
-		};
-	}
-
-	return null;
-};
-
-export const getAssetElementForDroppedFile = ({
-	fileType,
-	src,
-}: {
-	fileType: FileType;
-	src: string;
-}): InsertableAssetElement | null => {
-	const detectedElement = getAssetElement({fileType, src});
-	if (detectedElement !== null) {
-		return detectedElement;
-	}
-
-	if (fileType.type !== 'unknown' || !src.toLowerCase().endsWith('.svg')) {
-		return null;
-	}
-
-	return getAssetElementFromPath(src);
-};
-
-export const assetTypeHasDuration = (
-	assetType: InsertableAssetElement['assetType'],
-) => assetType !== 'image';

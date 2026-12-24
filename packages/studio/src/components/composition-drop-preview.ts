@@ -1,15 +1,13 @@
-import {EditorInternals, type InsertElementDropPosition} from '@remotion/sdk';
 import type {PreviewSize} from 'remotion';
 import {calculateStudioScale} from '../helpers/studio-fit-padding';
 import type {Guide} from '../state/editor-guides';
+import type {InsertElementDropPosition} from './import-assets';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
 	findSelectedOutlineSnap,
 	getSelectedOutlineSnapTargets,
 	type SelectedOutlineSnapPoint,
 } from './selected-outline-snap';
-
-const {getCompositionPositionForDrop} = EditorInternals;
 
 type Dimensions = {
 	readonly width: number;
@@ -107,10 +105,7 @@ export const getCompositionDropPreviewBox = ({
 		compositionWidth: destinationDimensions.width,
 		previewSize: previewSize.size,
 	});
-	const position = getCompositionPositionForDrop({
-		compositionDimensions: preview.compositionDimensions,
-		dropPosition: preview.dropPosition,
-	});
+	const {compositionDimensions, dropPosition} = preview;
 	const contentLeft =
 		canvasSize.width / 2 -
 		(destinationDimensions.width * scale) / 2 -
@@ -121,9 +116,13 @@ export const getCompositionDropPreviewBox = ({
 		previewSize.translation.y;
 
 	return {
-		left: contentLeft + (position?.x ?? 0) * scale,
-		top: contentTop + (position?.y ?? 0) * scale,
-		width: preview.compositionDimensions.width * scale,
-		height: preview.compositionDimensions.height * scale,
+		left:
+			contentLeft +
+			(dropPosition.centerX - compositionDimensions.width / 2) * scale,
+		top:
+			contentTop +
+			(dropPosition.centerY - compositionDimensions.height / 2) * scale,
+		width: compositionDimensions.width * scale,
+		height: compositionDimensions.height * scale,
 	};
 };

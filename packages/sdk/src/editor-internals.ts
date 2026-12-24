@@ -160,18 +160,3 @@ export {
 	getStudioSequencePropStatus,
 	isCallbackKey,
 } from './sequence-keyframe-timing';
-export {
-	assetTypeHasDuration,
-	getAssetElement,
-	getAssetElementForDroppedFile,
-	getAssetElementFromPath,
-} from './asset-type';
-export type {InsertableAssetElement} from './asset-type';
-export {
-	getAssetPositionForDrop,
-	getCenteredPosition,
-	getCompositionPositionForDrop,
-	getDurationInFrames,
-	getFromForDrop,
-} from './layer-addition';
-export type {InsertElementDropPosition} from './layer-addition';

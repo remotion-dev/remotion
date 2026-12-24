@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getAssetType} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -65,8 +65,6 @@ export {
 	getAssetContextMenuItems,
 } from './asset-context-menu';
 
-const {getAssetElementFromPath} = EditorInternals;
-
 const iconStyle: React.CSSProperties = {
 	width: 18,
 	height: 18,
@@ -132,7 +130,7 @@ export const getCanDragAsset = ({
 }) => {
 	return (
 		!readOnlyStudio &&
-		(getAssetElementFromPath(relativePath) !== null ||
+		(getAssetType({src: relativePath, contents: null}) !== null ||
 			getPreviewFileType(relativePath) === 'lut')
 	);
 };

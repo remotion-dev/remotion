@@ -1,4 +1,3 @@
-import type {InsertElementDropPosition} from '@remotion/sdk';
 import type {Dimensions} from '../helpers/is-current-selected-still';
 import {getRemoteAssetUrlFromDataTransfer} from '../helpers/remote-asset-drag';
 import {
@@ -13,7 +12,7 @@ import {
 } from './drop-handler-data';
 import {getElementDragData} from './element-drag-and-drop';
 import {enqueueElementInstallRequest} from './element-install-request';
-import type {AssetInsertion} from './import-assets';
+import type {AssetInsertion, InsertElementDropPosition} from './import-assets';
 import {
 	getElementPositionForDrop,
 	hasSvgFile,
@@ -138,7 +137,9 @@ export const handleDrop = async ({
 			composition,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});
@@ -176,7 +177,9 @@ export const handleDrop = async ({
 			component: component.component,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});

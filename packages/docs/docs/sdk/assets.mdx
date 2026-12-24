@@ -33,6 +33,8 @@ export const MyVideo: React.FC = () => {
 
 The server that hosts the files has to send CORS headers that allow the origin of your editor. [`<CanvasImage>`](/docs/canvasimage), [`<Video>`](/docs/media/video) and [`<Audio>`](/docs/media/audio) load their media with CORS.
 
+To write this code when a user adds media, see [Adding elements](/docs/sdk/adding-elements). [`getAssetType()`](/docs/sdk/get-asset-type) returns whether a file is an image, a video or audio.
+
 ## Files of the user
 
 A file from the device of a user has to be hosted before a project can use it, for example by uploading it to your storage and inserting its URL. A project has no `public/` folder, and [`staticFile()`](/docs/staticfile) does not resolve to a file of the project.
@@ -59,5 +61,6 @@ The list only contains media that is mounted at the current frame. For an asset 
 ## See also
 
 - [Adding elements](/docs/sdk/adding-elements)
+- [`getAssetType()`](/docs/sdk/get-asset-type)
 - [Storing projects](/docs/sdk/storing-projects)
 - [`@remotion/browser-bundler`: Public assets](/docs/browser-bundler#public-assets)

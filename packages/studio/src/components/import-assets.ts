@@ -1,12 +1,9 @@
-import {
-	EditorInternals,
-	type InsertableAssetElement,
-	type InsertElementDropPosition,
-} from '@remotion/sdk';
+import {getAssetType, getLayerAddition, type AssetType} from '@remotion/sdk';
 import type {ComponentDragData} from '@remotion/studio-protocol';
 import {
 	detectFileType,
 	getRequiredPackageForInsertableElement,
+	isImageFileType,
 	isUrl,
 	type ComponentProp,
 	type DownloadRemoteAssetResponse,
@@ -36,17 +33,10 @@ import type {CompositionDragData} from './composition-drag-data';
 import {installElement} from './element-install-api';
 import {showNotification} from './Notifications/NotificationCenter';
 
-const {
-	assetTypeHasDuration,
-	getAssetElement,
-	getAssetElementForDroppedFile,
-	getAssetElementFromPath,
-	getAssetPositionForDrop,
-	getCenteredPosition,
-	getCompositionPositionForDrop,
-	getDurationInFrames,
-	getFromForDrop,
-} = EditorInternals;
+export type InsertElementDropPosition = {
+	readonly centerX: number;
+	readonly centerY: number;
+};
 
 const isSvgFile = (file: File) => file.name.toLowerCase().endsWith('.svg');
 
@@ -59,11 +49,14 @@ export const getElementPositionForDrop = ({
 	dimensions: Dimensions | null;
 	dropPosition: InsertElementDropPosition | null;
 }): InsertableCompositionElementPosition | null => {
-	if (dimensions === null) {
+	if (dimensions === null || dropPosition === null) {
 		return null;
 	}
 
-	return getCenteredPosition({dimensions, dropPosition});
+	return {
+		x: dropPosition.centerX - dimensions.width / 2,
+		y: dropPosition.centerY - dimensions.height / 2,
+	};
 };
 
 const getComponentPropNumber = (props: ComponentProp[], name: string) => {
@@ -238,7 +231,7 @@ const getFileMetadata = async ({
 
 const getStaticAssetMetadata = (
 	assetPath: string,
-	assetType: InsertableAssetElement['assetType'],
+	assetType: AssetType,
 ): AssetMetadataForInsertion | Promise<AssetMetadataForInsertion> => {
 	const extension = assetPath.split('.').pop()?.toLowerCase();
 	const src = staticFile(assetPath);
@@ -290,7 +283,7 @@ const getFileMetadataOrNull = async ({
 
 const getStaticAssetMetadataOrNull = async (
 	assetPath: string,
-	assetType: InsertableAssetElement['assetType'],
+	assetType: AssetType,
 ): Promise<AssetMetadataForInsertion> => {
 	try {
 		return await getStaticAssetMetadata(assetPath, assetType);
@@ -299,9 +292,12 @@ const getStaticAssetMetadataOrNull = async (
 	}
 };
 
-const getStaticAssetFileType = async (
+const getFileTypeDimensions = (fileType: FileType): Dimensions | null =>
+	isImageFileType(fileType) ? fileType.dimensions : null;
+
+const getStaticAssetContents = async (
 	assetPath: string,
-): Promise<FileType | null> => {
+): Promise<Uint8Array | null> => {
 	const extension = assetPath.split('.').pop()?.toLowerCase();
 	if (extension !== 'png' && extension !== 'apng' && extension !== 'webp') {
 		return null;
@@ -313,24 +309,28 @@ const getStaticAssetFileType = async (
 			return null;
 		}
 
-		return detectFileType(new Uint8Array(await response.arrayBuffer()));
+		return new Uint8Array(await response.arrayBuffer());
 	} catch {
 		return null;
 	}
 };
 
-const getAssetElementFromStaticAsset = async (
+const getStaticAssetType = async (
 	assetPath: string,
-): Promise<InsertableAssetElement | null> => {
-	const fileType = await getStaticAssetFileType(assetPath);
-	if (fileType) {
-		const element = getAssetElement({fileType, src: assetPath});
-		if (element) {
-			return element;
+): Promise<{assetType: AssetType; dimensions: Dimensions | null} | null> => {
+	const contents = await getStaticAssetContents(assetPath);
+	if (contents !== null) {
+		const detectedType = getAssetType({src: assetPath, contents});
+		if (detectedType !== null) {
+			return {
+				assetType: detectedType,
+				dimensions: getFileTypeDimensions(detectFileType(contents)),
+			};
 		}
 	}
 
-	return getAssetElementFromPath(assetPath);
+	const assetType = getAssetType({src: assetPath, contents: null});
+	return assetType === null ? null : {assetType, dimensions: null};
 };
 
 export const pickFilesToImport = (
@@ -507,7 +507,8 @@ export const importAssets = async ({
 	try {
 		for (const file of files) {
 			const contents = await file.arrayBuffer();
-			const fileType = detectFileType(new Uint8Array(contents));
+			const bytes = new Uint8Array(contents);
+			const fileType = detectFileType(bytes);
 			const metadata = await getFileMetadataOrNull({file, fileType});
 
 			if (isSvgFile(file) && svgImportMode === 'inline') {
@@ -515,20 +516,18 @@ export const importAssets = async ({
 					track: null,
 					compositionFile,
 					compositionId,
-					from: getFromForDrop({
-						durationInFrames: null,
-						from,
-						preferCompositionStart,
+					...getLayerAddition({
+						element: {
+							type: 'svg',
+							markup: new TextDecoder().decode(contents),
+							dimensions: metadata.dimensions,
+						},
+						compositionDimensions: destinationDimensions,
+						fps,
+						dropPosition,
+						frame: from,
+						preferCompositionStart: preferCompositionStart === true,
 					}),
-					element: {
-						type: 'svg',
-						markup: new TextDecoder().decode(contents),
-						position: getAssetPositionForDrop({
-							assetDimensions: metadata.dimensions,
-							destinationDimensions,
-							dropPosition,
-						}),
-					},
 				});
 
 				if (!svgInserted) {
@@ -539,12 +538,9 @@ export const importAssets = async ({
 				continue;
 			}
 
-			const element = getAssetElementForDroppedFile({
-				fileType,
-				src: file.name,
-			});
+			const assetType = getAssetType({src: file.name, contents: bytes});
 
-			if (element === null) {
+			if (assetType === null) {
 				unsupportedFiles.push(file.name);
 				continue;
 			}
@@ -563,34 +559,25 @@ export const importAssets = async ({
 				addedStaticFiles.push(file.name);
 			}
 
-			const resolvedDimensions = element.dimensions ?? metadata.dimensions;
-
-			const durationInFrames = assetTypeHasDuration(element.assetType)
-				? getDurationInFrames({
-						durationInSeconds: metadata.durationInSeconds,
-						fps,
-					})
-				: null;
-
 			const inserted = await (insert ?? insertCompositionElement)({
 				track: null,
 				compositionFile,
 				compositionId,
-				from: getFromForDrop({
-					durationInFrames,
-					from,
-					preferCompositionStart,
+				...getLayerAddition({
+					element: {
+						type: 'asset',
+						assetType,
+						src: file.name,
+						srcType: 'static',
+						dimensions: getFileTypeDimensions(fileType) ?? metadata.dimensions,
+						durationInSeconds: metadata.durationInSeconds,
+					},
+					compositionDimensions: destinationDimensions,
+					fps,
+					dropPosition,
+					frame: from,
+					preferCompositionStart: preferCompositionStart === true,
 				}),
-				element: {
-					...element,
-					dimensions: resolvedDimensions,
-					durationInFrames,
-					position: getAssetPositionForDrop({
-						assetDimensions: resolvedDimensions,
-						destinationDimensions,
-						dropPosition,
-					}),
-				},
 			});
 
 			if (!inserted) {
@@ -616,12 +603,14 @@ export const importFigmaClipboard = async ({
 	compositionId,
 	destinationDimensions,
 	dropPosition,
+	fps,
 	html,
 }: {
 	compositionFile: string;
 	compositionId: string;
 	destinationDimensions: Dimensions | null;
 	dropPosition: InsertElementDropPosition | null;
+	fps: number;
 	html: string;
 }) => {
 	// Figma clipboard conversion requires the SVGR-based pipeline in
@@ -651,6 +640,7 @@ export const importFigmaClipboard = async ({
 			compositionId,
 			destinationDimensions,
 			dropPosition,
+			fps,
 			markup: converted.svg,
 		});
 	} catch (error) {
@@ -668,12 +658,14 @@ export const insertSvgMarkup = async ({
 	compositionId,
 	destinationDimensions,
 	dropPosition,
+	fps,
 	markup,
 }: {
 	compositionFile: string;
 	compositionId: string;
 	destinationDimensions: Dimensions | null;
 	dropPosition: InsertElementDropPosition | null;
+	fps: number;
 	markup: string;
 }) => {
 	try {
@@ -694,16 +686,14 @@ export const insertSvgMarkup = async ({
 			track: null,
 			compositionFile,
 			compositionId,
-			from: null,
-			element: {
-				type: 'svg',
-				markup,
-				position: getAssetPositionForDrop({
-					assetDimensions: dimensions,
-					destinationDimensions,
-					dropPosition,
-				}),
-			},
+			...getLayerAddition({
+				element: {type: 'svg', markup, dimensions},
+				compositionDimensions: destinationDimensions,
+				fps,
+				dropPosition,
+				frame: null,
+				preferCompositionStart: false,
+			}),
 		});
 	} catch (error) {
 		showNotification(
@@ -752,33 +742,25 @@ export const importRemoteAsset = async ({
 			assetPath,
 			element.assetType,
 		);
-		const dimensions = element.dimensions ?? metadata.dimensions;
-
-		const durationInFrames = assetTypeHasDuration(element.assetType)
-			? getDurationInFrames({
-					durationInSeconds: metadata.durationInSeconds,
-					fps,
-				})
-			: null;
 		await (insert ?? insertCompositionElement)({
 			track: null,
 			compositionFile,
 			compositionId,
-			from: getFromForDrop({
-				durationInFrames,
-				from,
-				preferCompositionStart,
+			...getLayerAddition({
+				element: {
+					type: 'asset',
+					assetType: element.assetType,
+					src: element.src,
+					srcType: element.srcType,
+					dimensions: element.dimensions ?? metadata.dimensions,
+					durationInSeconds: metadata.durationInSeconds,
+				},
+				compositionDimensions: destinationDimensions,
+				fps,
+				dropPosition,
+				frame: from,
+				preferCompositionStart: preferCompositionStart === true,
 			}),
-			element: {
-				...element,
-				dimensions,
-				durationInFrames,
-				position: getAssetPositionForDrop({
-					assetDimensions: dimensions,
-					destinationDimensions,
-					dropPosition,
-				}),
-			},
 		});
 	} catch (error) {
 		showNotification(
@@ -814,28 +796,24 @@ export const insertRemoteAudio = async ({
 
 	try {
 		const metadata = await getMediaAssetMetadata(url);
-		const element: InsertableCompositionElement = {
-			type: 'asset',
-			assetType: 'audio',
-			src: url,
-			srcType: 'remote',
-			dimensions: null,
-			durationInFrames: getDurationInFrames({
-				durationInSeconds: metadata.durationInSeconds,
-				fps,
-			}),
-			position: null,
-		};
-
 		await (insert ?? insertCompositionElement)({
 			track: null,
 			compositionFile,
 			compositionId,
-			element,
-			from: getFromForDrop({
-				durationInFrames: element.durationInFrames,
-				from,
-				preferCompositionStart,
+			...getLayerAddition({
+				element: {
+					type: 'asset',
+					assetType: 'audio',
+					src: url,
+					srcType: 'remote',
+					dimensions: null,
+					durationInSeconds: metadata.durationInSeconds,
+				},
+				compositionDimensions: null,
+				fps,
+				dropPosition: null,
+				frame: from,
+				preferCompositionStart: preferCompositionStart === true,
 			}),
 		});
 	} catch (error) {
@@ -877,43 +855,35 @@ export const insertExistingAssets = async ({
 
 	try {
 		for (const assetPath of assetPaths) {
-			const element = await getAssetElementFromStaticAsset(assetPath);
-			if (element === null) {
+			const asset = await getStaticAssetType(assetPath);
+			if (asset === null) {
 				unsupportedFiles.push(assetPath);
 				continue;
 			}
 
 			const metadata = await getStaticAssetMetadataOrNull(
 				assetPath,
-				element.assetType,
+				asset.assetType,
 			);
-			const dimensions = element.dimensions ?? metadata.dimensions;
-
-			const durationInFrames = assetTypeHasDuration(element.assetType)
-				? getDurationInFrames({
-						durationInSeconds: metadata.durationInSeconds,
-						fps,
-					})
-				: null;
 			const inserted = await (insert ?? insertCompositionElement)({
 				track: null,
 				compositionFile,
 				compositionId,
-				from: getFromForDrop({
-					durationInFrames,
-					from,
-					preferCompositionStart,
+				...getLayerAddition({
+					element: {
+						type: 'asset',
+						assetType: asset.assetType,
+						src: assetPath,
+						srcType: 'static',
+						dimensions: asset.dimensions ?? metadata.dimensions,
+						durationInSeconds: metadata.durationInSeconds,
+					},
+					compositionDimensions: destinationDimensions,
+					fps,
+					dropPosition,
+					frame: from,
+					preferCompositionStart: preferCompositionStart === true,
 				}),
-				element: {
-					...element,
-					dimensions,
-					durationInFrames,
-					position: getAssetPositionForDrop({
-						assetDimensions: dimensions,
-						destinationDimensions,
-						dropPosition,
-					}),
-				},
 			});
 
 			if (!inserted) {
@@ -936,14 +906,18 @@ export const insertComponent = async ({
 	component,
 	compositionFile,
 	compositionId,
+	destinationDimensions,
 	dropPosition,
+	fps,
 	from,
 	preferCompositionStart,
 }: {
 	component: ComponentDragData['component'];
 	compositionFile: string;
 	compositionId: string;
+	destinationDimensions: Dimensions | null;
 	dropPosition: InsertElementDropPosition | null;
+	fps: number;
 	from: number | null;
 	preferCompositionStart: boolean | null;
 }) => {
@@ -952,22 +926,21 @@ export const insertComponent = async ({
 			track: null,
 			compositionFile,
 			compositionId,
-			from: getFromForDrop({
-				durationInFrames: null,
-				from,
-				preferCompositionStart,
-			}),
-			element: {
-				type: 'component',
-				componentName: component.componentName,
-				importName: component.importName,
-				importPath: component.importPath,
-				props: component.props,
-				position: getCenteredPosition({
+			...getLayerAddition({
+				element: {
+					type: 'component',
+					componentName: component.componentName,
+					importName: component.importName,
+					importPath: component.importPath,
+					props: component.props,
 					dimensions: getComponentDimensions(component),
-					dropPosition,
-				}),
-			},
+				},
+				compositionDimensions: destinationDimensions,
+				fps,
+				dropPosition,
+				frame: from,
+				preferCompositionStart: preferCompositionStart === true,
+			}),
 		});
 	} catch (error) {
 		showNotification(
@@ -993,14 +966,18 @@ export const insertComposition = async ({
 	composition,
 	compositionFile,
 	compositionId,
+	destinationDimensions,
 	dropPosition,
+	fps,
 	from,
 	preferCompositionStart,
 }: {
 	composition: CompositionDragData;
 	compositionFile: string;
 	compositionId: string;
+	destinationDimensions: Dimensions | null;
 	dropPosition: InsertElementDropPosition | null;
+	fps: number;
 	from: number | null;
 	preferCompositionStart: boolean | null;
 }) => {
@@ -1023,33 +1000,27 @@ export const insertComposition = async ({
 		const calculated = await resolver.resolveComposition(
 			composition.compositionId,
 		);
-		const dimensions = {
-			width: calculated.width,
-			height: calculated.height,
-		};
 		await insertCompositionElement({
 			track: null,
 			compositionFile,
 			compositionId,
-			from: getFromForDrop({
-				durationInFrames: calculated.durationInFrames,
-				from,
-				preferCompositionStart,
+			...getLayerAddition({
+				element: {
+					type: 'composition',
+					compositionId: composition.compositionId,
+					compositionFile: composition.compositionFile,
+					durationInFrames: calculated.durationInFrames,
+					width: calculated.width,
+					height: calculated.height,
+					serializedResolvedPropsWithCustomSchema:
+						serializeResolvedPropsForSourceCode(calculated.props),
+				},
+				compositionDimensions: destinationDimensions,
+				fps,
+				dropPosition,
+				frame: from,
+				preferCompositionStart: preferCompositionStart === true,
 			}),
-			element: {
-				type: 'composition',
-				compositionId: composition.compositionId,
-				compositionFile: composition.compositionFile,
-				durationInFrames: calculated.durationInFrames,
-				width: calculated.width,
-				height: calculated.height,
-				serializedResolvedPropsWithCustomSchema:
-					serializeResolvedPropsForSourceCode(calculated.props),
-				position: getCompositionPositionForDrop({
-					compositionDimensions: dimensions,
-					dropPosition,
-				}),
-			},
 		});
 	} catch (error) {
 		showNotification(
