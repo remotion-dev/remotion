@@ -1,0 +1,67 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-rotation-pivot.png
+title: getCanvasLayerRotationPivot()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerRotationPivot()
+
+Returns the point that a [layer](/docs/sdk/layers) turns around when it is rotated: its `transform-origin`, on its outline. Pass it to [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag), which measures the angle of the pointer around it.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example returns the pivot of an outline from [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines) in pixels on the screen, where the pointer moves. The outlines are measured in pixels of the element that was passed as `contentRoot`.
+
+```ts twoslash title="get-pivot.ts"
+// @moduleResolution: bundler
+import {getCanvasLayerRotationPivot, type CanvasLayerRotation, type CanvasOutline} from '@remotion/sdk';
+
+export const getPivot = ({outline, rotation, contentRoot}: {outline: CanvasOutline; rotation: CanvasLayerRotation; contentRoot: HTMLElement}) => {
+  const pivot = getCanvasLayerRotationPivot({
+    points: outline.uncroppedPoints ?? outline.points,
+    dimensions: outline.dimensions,
+    transformOrigin: rotation.layers[0].transformOrigin,
+  });
+  const rect = contentRoot.getBoundingClientRect();
+  return {x: rect.left + pivot.x, y: rect.top + pivot.y};
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### points
+
+The four corners of the outline of the layer without its crop, from its top left corner, clockwise: `uncroppedPoints` of an [outline](/docs/sdk/use-canvas-outlines#outlines), or `points` if it is `null`.
+
+### dimensions
+
+The size of the layer before it is transformed, as `dimensions` of a `CanvasOutline`. If it is `null`, the function returns the center of the outline.
+
+### transformOrigin
+
+The `transform-origin` of the layer, as [`transformOrigin`](/docs/sdk/get-canvas-layer-rotation#transformorigin) of an entry that [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation) returns. Percentages are relative to the outline, and pixels to `dimensions`. A third value is ignored. If the value cannot be read, the function returns the center of the outline.
+
+## Return value
+
+A point `{x, y}` in the coordinates of `points`.
+
+## Known issues
+
+- A `transform-origin` without units, such as `'0 0'`, is read as the center. [Issue #14701](https://github.com/remotion-dev/remotion/issues/14701)
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-rotation.ts)
+- [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation)
+- [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)

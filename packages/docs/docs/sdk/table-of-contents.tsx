@@ -106,6 +106,18 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerScaleDrag()</strong>
 					<div>Scale layers by dragging an edge of their outline</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-rotation">
+					<strong>getCanvasLayerRotation()</strong>
+					<div>Check which layers can be rotated on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-rotation-pivot">
+					<strong>getCanvasLayerRotationPivot()</strong>
+					<div>Get the point that a layer turns around</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-rotation-drag">
+					<strong>startCanvasLayerRotationDrag()</strong>
+					<div>Rotate layers by dragging a corner of their outline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/use-canvas-outlines">
 					<strong>useCanvasOutlines()</strong>
 					<div>Measure the outlines of the selected and hovered layers</div>
