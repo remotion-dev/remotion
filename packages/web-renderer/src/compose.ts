@@ -110,7 +110,7 @@ const getFilterFunction = (node: Node) => {
 
 export const compose = async ({
 	element,
-	context,
+	context: output,
 	logLevel,
 	parentRect,
 	internalState,
@@ -141,9 +141,11 @@ export const compose = async ({
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
+	const projectedGroups = new WeakSet<Node>();
 	const interleavedGroups = new WeakSet<Element>();
 	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
+			projectedGroups,
 			interleavedGroups,
 			rootElement: element,
 			acceptNode: getFilterFunction,
@@ -187,7 +189,7 @@ export const compose = async ({
 			precedingFloats,
 			node: element,
 			splitAcrossPaint: false,
-			context,
+			context: output,
 			logLevel,
 			parentRect,
 			internalState,
@@ -229,10 +231,50 @@ export const compose = async ({
 	const {checkCleanUpAtBeginningOfIteration, cleanUpWithin, addCleanup} =
 		treeWalkerClean;
 
+	// Depth sorting may visit a child before its parent or split a face.
+	// Use one transparent destination for the entire projected group.
+	let target = output;
+	let activeGroup: Node | null = null;
 	while (true) {
 		const plane = takeEnteredPlane();
 		if (plane) cleanUpWithin(plane.root);
 		checkCleanUpAtBeginningOfIteration();
+
+		if (
+			plane &&
+			plane.root !== activeGroup &&
+			projectedGroups.has(plane.root)
+		) {
+			const parent = target;
+			const canvas = new OffscreenCanvas(
+				parent.canvas.width,
+				parent.canvas.height,
+			);
+			const surface = canvas.getContext('2d');
+			if (!surface) throw new Error('Could not create a blended 3D group');
+			const previous = activeGroup;
+			activeGroup = plane.root;
+			target = surface;
+			addCleanup(
+				plane.root,
+				() => {
+					target = parent;
+					activeGroup = previous;
+					parent.save();
+					try {
+						parent.resetTransform();
+						parent.drawImage(canvas, 0, 0);
+					} finally {
+						parent.restore();
+						canvas.width = 0;
+						canvas.height = 0;
+					}
+				},
+				true,
+			);
+		}
+
+		const context = target;
 		if (plane && plane.clip.length > 0) {
 			const transform = context.getTransform();
 			context.save();

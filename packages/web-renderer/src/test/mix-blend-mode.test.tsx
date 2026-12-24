@@ -1,10 +1,13 @@
 import {expect, test} from 'vitest';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {server} from 'vitest/browser';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
+import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	blendModes,
 	blendModesBackdrop,
 	blendModesSource,
+	blendedCard,
 	mixBlendModeAllModes,
 	mixBlendModeGroups,
 } from './fixtures/mix-blend-mode';
@@ -73,4 +76,31 @@ test('should blend groups and respect isolation', async () => {
 	expectPixel(getPixel(context, 550, 50), [128, 0, 0, 255]);
 	// red screened with gray
 	expectPixel(getPixel(context, 650, 50), [255, 128, 128, 255]);
+});
+
+test.runIf(server.browser === 'chromium')(
+	'keeps blended faces in the card’s 3D context and isolates them from the page',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1].map((frame) => ({composition: blendedCard, frame})),
+		});
+	},
+);
+
+// Each visible face blends against a transparent card, so screen must
+// preserve the same orientation and colors as normal compositing.
+test.each([0, 1])('isolates a flipped card at frame %i', async (frame) => {
+	const [blend, normal] = await renderFramesOnWeb({
+		composition: blendedCard,
+		frames: [frame, frame + 3],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	await expectExactPixels(
+		blendedCard,
+		await normal.blob({format: 'png'}),
+		await blend.blob({format: 'png'}),
+	);
 });

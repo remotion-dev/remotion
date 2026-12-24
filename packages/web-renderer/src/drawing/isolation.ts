@@ -214,9 +214,23 @@ export const preserves3d = (
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
 
+export const hasPreserve3dParent = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const style = getComputedStyle(parent);
+		if (style.display !== 'contents') return preserves3d(parent, style);
+	}
+
+	return false;
+};
+
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	projectedGroups,
 	interleavedGroups,
 	visibility,
 	rootElement,
@@ -224,6 +238,7 @@ export const getElementsNeedingIsolation = ({
 }: {
 	rootElement: HTMLElement | SVGElement;
 	interleavedGroups: WeakSet<Element>;
+	projectedGroups: WeakSet<Node>;
 	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
@@ -324,11 +339,18 @@ export const getElementsNeedingIsolation = ({
 
 		let ancestor = element.parentElement;
 		while (ancestor && ancestor !== rootElement) {
-			if (isolatedElements.has(ancestor)) {
+			if (isolatedElements.has(ancestor) || projectedGroups.has(ancestor)) {
 				break;
 			}
 
 			if (createsStackingContext(ancestor)) {
+				// Isolate a preserve-3d scene after projection. Flattening the scene
+				// here would hide the parent's rotation from its backface checks.
+				if (preserves3d(ancestor) && !hasPreserve3dParent(ancestor)) {
+					projectedGroups.add(ancestor);
+					break;
+				}
+
 				isolatedElements.add(ancestor);
 				break;
 			}
@@ -338,17 +360,4 @@ export const getElementsNeedingIsolation = ({
 	}
 
 	return isolatedElements;
-};
-
-export const hasPreserve3dParent = (element: Element) => {
-	for (
-		let parent = element.parentElement;
-		parent;
-		parent = parent.parentElement
-	) {
-		const style = getComputedStyle(parent);
-		if (style.display !== 'contents') return preserves3d(parent, style);
-	}
-
-	return false;
 };

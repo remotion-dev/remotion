@@ -1,5 +1,5 @@
 import type React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 export const blendModes = [
 	'multiply',
@@ -132,4 +132,74 @@ export const mixBlendModeGroups = {
 	height: 100,
 	fps: 30,
 	durationInFrames: 1,
+} as const;
+
+const BlendedCard = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#243b5e', perspective: 600}}>
+			<div
+				style={{
+					position: 'absolute',
+					inset: '18px 32px',
+					transformStyle: 'preserve-3d',
+					transform: 'rotateY(' + [0, 180, 150][frame % 3] + 'deg)',
+				}}
+			>
+				{[false, true].map((back) => (
+					<div
+						key={String(back)}
+						style={{
+							position: 'absolute',
+							inset: 0,
+							backgroundColor: back ? '#ff5588' : '#19c9c0',
+							backfaceVisibility: 'hidden',
+							transform: back ? 'rotateY(180deg)' : 'rotateY(0deg)',
+							mixBlendMode: frame < 3 ? 'screen' : 'normal',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 12,
+								top: 12,
+								width: 16,
+								height: 48,
+								backgroundColor: 'white',
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 40,
+								top: 12,
+								width: 64,
+								height: 16,
+								backgroundColor: '#162040',
+							}}
+						/>
+					</div>
+				))}
+			</div>
+			<div
+				style={{
+					position: 'absolute',
+					bottom: 0,
+					left: 26,
+					width: 20,
+					height: 22,
+					backgroundColor: '#feca23',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const blendedCard = {
+	component: BlendedCard,
+	id: 'blended-card',
+	width: 192,
+	height: 108,
+	fps: 30,
+	durationInFrames: 6,
 } as const;
