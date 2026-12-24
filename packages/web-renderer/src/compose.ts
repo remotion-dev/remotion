@@ -284,13 +284,13 @@ export const compose = async ({
 			}
 
 			context.setTransform(transform);
-			addCleanup(treeWalker.currentNode, () => context.restore());
+			addCleanup(treeWalker.currentNode, () => context.restore(), false);
 		}
 
 		if (internalState.overflowClips.size) {
 			for (const clip of internalState.overflowClips) {
 				const restore = clip(context, treeWalker.currentNode, 'subtree');
-				if (restore) addCleanup(treeWalker.currentNode, restore);
+				if (restore) addCleanup(treeWalker.currentNode, restore, false);
 			}
 		}
 
@@ -333,7 +333,7 @@ export const compose = async ({
 			}
 		} else {
 			if (val.cleanupAfterChildren) {
-				addCleanup(treeWalker.currentNode, val.cleanupAfterChildren);
+				addCleanup(treeWalker.currentNode, val.cleanupAfterChildren, false);
 			}
 
 			if (!nextNode()) {

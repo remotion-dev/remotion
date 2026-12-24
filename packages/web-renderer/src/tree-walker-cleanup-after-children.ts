@@ -46,14 +46,14 @@ export const createTreeWalkerCleanupAfterChildren = (
 	const addCleanup = (
 		element: Node,
 		cleanupFn: () => void,
-		wholeGroup = false,
+		wholeGroup: boolean | null,
 	) => {
 		// Last registered must be cleaned up first
 
 		cleanupAfterChildren.unshift({
 			element,
 			cleanupFn,
-			wholeGroup,
+			wholeGroup: wholeGroup ?? false,
 		});
 	};
 

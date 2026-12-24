@@ -227,6 +227,21 @@ export const hasPreserve3dParent = (element: Element) => {
 	return false;
 };
 
+// A transparent output-sized surface cannot supply the page behind the
+// root or offscreen input for a descendant's backdrop blur. Keep the
+// existing layer capture in both cases.
+const needsBackdropInput = (root: Element) => {
+	const filtered = (element: Element) => {
+		const {backdropFilter} = getComputedStyle(element);
+		return Boolean(backdropFilter && backdropFilter !== 'none');
+	};
+
+	if (filtered(root)) return true;
+	for (const child of root.querySelectorAll('*'))
+		if (filtered(child)) return true;
+	return false;
+};
+
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
@@ -346,7 +361,11 @@ export const getElementsNeedingIsolation = ({
 			if (createsStackingContext(ancestor)) {
 				// Isolate a preserve-3d scene after projection. Flattening the scene
 				// here would hide the parent's rotation from its backface checks.
-				if (preserves3d(ancestor) && !hasPreserve3dParent(ancestor)) {
+				if (
+					preserves3d(ancestor) &&
+					!hasPreserve3dParent(ancestor) &&
+					!needsBackdropInput(ancestor)
+				) {
 					projectedGroups.add(ancestor);
 					break;
 				}

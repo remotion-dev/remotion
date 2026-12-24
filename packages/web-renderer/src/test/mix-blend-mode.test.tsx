@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import {getElementsNeedingIsolation} from '../drawing/isolation';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
@@ -104,3 +105,35 @@ test.each([0, 1])('isolates a flipped card at frame %i', async (frame) => {
 		await blend.blob({format: 'png'}),
 	);
 });
+
+test.each(['root', 'descendant'])(
+	'retains backdrop input for a filtered %s in a blended 3D group',
+	(location) => {
+		const root = document.createElement('div');
+		const card = document.createElement('div');
+		card.style.transformStyle = 'preserve-3d';
+		card.style.transform = 'rotateY(30deg)';
+		const face = document.createElement('div');
+		face.style.mixBlendMode = 'screen';
+		const panel = document.createElement('div');
+		card.append(face, panel);
+		root.append(card);
+		document.body.append(root);
+		try {
+			const filtered = location === 'root' ? card : panel;
+			filtered.style.backdropFilter = 'blur(8px)';
+			const projectedGroups = new WeakSet<Node>();
+			const isolated = getElementsNeedingIsolation({
+				rootElement: root,
+				interleavedGroups: new WeakSet(),
+				projectedGroups,
+				visibility: null,
+				acceptNode: () => NodeFilter.FILTER_ACCEPT,
+			});
+			expect(isolated.has(card)).toBe(true);
+			expect(projectedGroups.has(card)).toBe(false);
+		} finally {
+			root.remove();
+		}
+	},
+);
