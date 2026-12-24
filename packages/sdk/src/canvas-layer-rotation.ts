@@ -266,7 +266,7 @@ export const getCanvasLayerRotationPivot = ({
 	/** The outline without its crop. */
 	readonly points: CanvasOutline['points'];
 	readonly dimensions: CanvasOutline['dimensions'];
-	/** From `CanvasLayerRotationStart`. */
+	/** From a layer of `getCanvasLayerRotation()`. */
 	readonly transformOrigin: string;
 }): CanvasOutlinePoint => {
 	if (dimensions === null) {
@@ -686,6 +686,9 @@ type CanvasLayerRotationPointerEvent = Pick<
 	| 'stopPropagation'
 >;
 
+/** Which layers a press on a corner rotates: only the pressed one, or the selection. */
+export type CanvasLayerRotatedLayers = 'pressed' | 'selected';
+
 /**
  * Handles a pointer press on a corner of a layer on the canvas. It selects the
  * layer, and rotates it or the selection around the pivot while the pointer is
@@ -723,7 +726,7 @@ export const startCanvasLayerRotationDrag = ({
 	 * selection. No drag starts if it returns `null` or no layer rotates.
 	 */
 	readonly getRotation: (
-		layers: 'pressed' | 'selected',
+		layers: CanvasLayerRotatedLayers,
 	) => CanvasLayerRotation | null;
 	/** Whether Shift snaps the rotation to steps of 15 degrees. */
 	readonly snapping: boolean;

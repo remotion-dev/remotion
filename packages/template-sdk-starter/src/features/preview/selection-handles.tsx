@@ -9,6 +9,8 @@ import {
   startCanvasLayerScaleDrag,
   useCanvasOutlines,
   useEditorSelection,
+  type CanvasLayerRotatedLayers,
+  type CanvasLayerScaledLayers,
   type CanvasOutlineEdge,
   type CanvasOutlineLayoutTarget,
   type EditorController,
@@ -153,7 +155,7 @@ export const SelectionHandles: React.FC<{
       getTransform3DMode: null,
     });
   const getChangedTargets = (
-    changed: "pressed" | "selected",
+    changed: CanvasLayerScaledLayers | CanvasLayerRotatedLayers,
     pressed: CanvasOutlineLayoutTarget,
   ) =>
     changed === "pressed"

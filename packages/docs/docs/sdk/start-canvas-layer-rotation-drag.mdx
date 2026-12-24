@@ -224,7 +224,7 @@ Called with `{mode}` when the pressed layer should be selected. `mode` is `'repl
 
 ### getRotation
 
-Returns where the layers start, as the return value of [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is rotated, or `'selected'` for all selected layers.
+Returns where the layers start, as the return value of [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is rotated, or `'selected'` for all selected layers. Its type is exported as `CanvasLayerRotatedLayers`.
 
 It is called at most once, after [`onSelect()`](#onselect) if the press selects the layer. If your application has input that is not saved yet, this is the place to save it. No drag starts if no layer can be rotated.
 

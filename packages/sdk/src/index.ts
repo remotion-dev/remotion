@@ -94,6 +94,7 @@ export {
 	startCanvasLayerRotationDrag,
 } from './canvas-layer-rotation';
 export type {
+	CanvasLayerRotatedLayers,
 	CanvasLayerRotation,
 	CanvasLayerRotationReason,
 } from './canvas-layer-rotation';
