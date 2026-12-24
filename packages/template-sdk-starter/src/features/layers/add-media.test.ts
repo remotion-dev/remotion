@@ -234,6 +234,21 @@ test("media is written with its type, size, length, position and start", async (
       from: null,
     },
     {
+      url: "https://example.com/badge/stars",
+      contents: new TextEncoder().encode("<svg></svg>"),
+      contentType: "image/svg+xml; charset=utf-8",
+      place: onCanvas,
+      element: {
+        ...remote,
+        assetType: "image",
+        src: "https://example.com/badge/stars",
+        dimensions: { width: 400, height: 200 },
+        durationInFrames: null,
+        position: { x: 300, y: 200 },
+      },
+      from: null,
+    },
+    {
       url: "https://example.com/clip.webm",
       contents: webm,
       place: onTimeline,
@@ -263,9 +278,16 @@ test("media is written with its type, size, length, position and start", async (
     },
   ] as const;
 
-  for (const { url, contents, place, element, from } of cases) {
+  for (const testCase of cases) {
+    const { url, contents, place, element, from } = testCase;
     const project = openProject();
-    respond = () => new Response(contents);
+    respond = () =>
+      new Response(contents, {
+        headers:
+          "contentType" in testCase
+            ? { "content-type": testCase.contentType }
+            : {},
+      });
     expect(await project.addMedia({ url, ...place })).toBe(true);
     expect(project.notices).toEqual([]);
     expect(project.source()).toBe(project.expected(element, from));

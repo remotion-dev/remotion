@@ -135,6 +135,7 @@ export const readMedia = async ({
 
   const src = url.href;
   let contents: Uint8Array;
+  let isSvg: boolean;
   try {
     const response = await fetch(src, {
       credentials: "omit",
@@ -145,6 +146,9 @@ export const readMedia = async ({
       return { type: "refused", reason: "error-response" };
     }
 
+    isSvg = /^image\/svg\+xml\s*(;|$)/i.test(
+      response.headers.get("content-type") ?? "",
+    );
     contents = await readFirstBytes(response);
   } catch {
     return {
@@ -154,11 +158,8 @@ export const readMedia = async ({
   }
 
   const assetType = getAssetType({
-    // A data: URL has a media type instead of a file ending.
-    src:
-      isDataUrl && /^image\/svg\+xml[;,]/i.test(url.pathname)
-        ? "image.svg"
-        : url.pathname,
+    // An SVG is recognized by its file ending, which its URL may not have.
+    src: isSvg ? "image.svg" : url.pathname,
     contents,
   });
   if (assetType === null) {
