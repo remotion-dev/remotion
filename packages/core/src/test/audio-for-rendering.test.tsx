@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, mock, test} from 'bun:test';
-import {act, cleanup, render} from '@testing-library/react';
+import {cleanup, render} from '@testing-library/react';
 import React from 'react';
 import {AudioForRendering} from '../audio/AudioForRendering.js';
 import {Html5Audio} from '../audio/index.js';
@@ -42,7 +42,6 @@ describe('Register and unregister asset', () => {
 						value={{
 							registerRenderAsset,
 							unregisterRenderAsset,
-							renderAssets: [],
 						}}
 					>
 						{children}
@@ -180,10 +179,7 @@ test('nested Sequence rates preserve source trims when collecting media for rend
 			rerender(composition(frame));
 		}
 
-		let assets: ReturnType<CollectAssetsRef['collectAssets']> = [];
-		act(() => {
-			assets = collectAssets.current!.collectAssets();
-		});
+		const assets = collectAssets.current!.collectAssets();
 		expect(assets, `frame ${frame}`).toHaveLength(frame === 30 ? 0 : 3);
 		for (const asset of assets) {
 			if (asset.type !== 'audio' && asset.type !== 'video') {

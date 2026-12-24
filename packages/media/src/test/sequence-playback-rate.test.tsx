@@ -1,7 +1,13 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {Freeze, Internals, Sequence, useCurrentFrame} from 'remotion';
+import {
+	Freeze,
+	Internals,
+	Sequence,
+	type TRenderAsset,
+	useCurrentFrame,
+} from 'remotion';
 import {assert, expect, test, vi} from 'vitest';
 import {extractAudio} from '../audio-extraction/extract-audio';
 import {Audio} from '../audio/audio';
@@ -194,6 +200,28 @@ test('nested Sequence rates keep decoded video, looping, and scheduled audio in 
 	}
 }, 30_000);
 
+type CollectAssetsRef = {collectAssets: () => TRenderAsset[]};
+
+const waitForAssets = async (
+	ref: React.RefObject<CollectAssetsRef | null>,
+	count: number,
+) => {
+	const assets: TRenderAsset[] = [];
+	await expect
+		.poll(
+			() => {
+				if (ref.current) {
+					assets.push(...ref.current.collectAssets());
+				}
+
+				return assets;
+			},
+			{timeout: 5000},
+		)
+		.toHaveLength(count);
+	return assets;
+};
+
 test('client rendering resamples nested Sequence media at the combined rate', async () => {
 	const environment = {
 		isRendering: true,
@@ -206,17 +234,11 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 	const originalVideoEnabled = window.remotion_videoEnabled;
 	window.remotion_audioEnabled = true;
 	window.remotion_videoEnabled = true;
-	let assets: React.ContextType<
-		typeof Internals.RenderAssetManager
-	>['renderAssets'] = [];
-	const ObserveRenderedAssets: React.FC = () => {
-		assets = React.useContext(Internals.RenderAssetManager).renderAssets;
-		return null;
-	};
+	const collectAssets = React.createRef<CollectAssetsRef>();
 
 	const Composition: React.FC = () => (
 		<Internals.RemotionEnvironmentContext.Provider value={environment}>
-			<Internals.RenderAssetManagerProvider collectAssets={null}>
+			<Internals.RenderAssetManagerProvider collectAssets={collectAssets}>
 				<Sequence from={10} playbackRate={2} trimBefore={24}>
 					<Sequence from={12} playbackRate={0.75}>
 						<Audio src="/bigbuckbunny.mp4" playbackRate={0.5} trimBefore={15} />
@@ -251,7 +273,6 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 					muted
 					data-testid="rendered-reference"
 				/>
-				<ObserveRenderedAssets />
 			</Internals.RenderAssetManagerProvider>
 		</Internals.RemotionEnvironmentContext.Provider>
 	);
@@ -279,9 +300,13 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 				playerRef.current!.seekTo(frame);
 			}
 
-			await expect
-				.poll(() => assets.map((asset) => asset.frame), {timeout: 5000})
-				.toEqual([frame, frame, frame, frame]);
+			const assets = await waitForAssets(collectAssets, 4);
+			expect(assets.map((asset) => asset.frame)).toEqual([
+				frame,
+				frame,
+				frame,
+				frame,
+			]);
 			const audioAssets = assets.filter(
 				(asset) => asset.type === 'inline-audio',
 			);
@@ -330,20 +355,13 @@ test('client rendering reads the next trimmed audio loop within a frame', async 
 	};
 	const originalAudioEnabled = window.remotion_audioEnabled;
 	window.remotion_audioEnabled = true;
-	let assets: React.ContextType<
-		typeof Internals.RenderAssetManager
-	>['renderAssets'] = [];
-	const ObserveRenderedAssets: React.FC = () => {
-		assets = React.useContext(Internals.RenderAssetManager).renderAssets;
-		return null;
-	};
+	const collectAssets = React.createRef<CollectAssetsRef>();
 
 	const Composition: React.FC = () => (
 		<Internals.RemotionEnvironmentContext.Provider value={environment}>
-			<Internals.RenderAssetManagerProvider collectAssets={null}>
+			<Internals.RenderAssetManagerProvider collectAssets={collectAssets}>
 				{/* Frame 15 reads source frames 34–35, then wraps to 4–5. */}
 				<Audio src={src} trimBefore={4} trimAfter={35} playbackRate={2} loop />
-				<ObserveRenderedAssets />
 			</Internals.RenderAssetManagerProvider>
 		</Internals.RemotionEnvironmentContext.Provider>
 	);
@@ -364,9 +382,7 @@ test('client rendering reads the next trimmed audio loop within a frame', async 
 				inputProps={{}}
 			/>,
 		);
-		await expect
-			.poll(() => assets.filter((item) => item.type === 'inline-audio').length)
-			.toBe(1);
+		const assets = await waitForAssets(collectAssets, 1);
 		const asset = assets.find((item) => item.type === 'inline-audio');
 		assert(asset);
 
