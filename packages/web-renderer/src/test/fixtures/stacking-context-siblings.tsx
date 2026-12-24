@@ -985,31 +985,74 @@ export const clippedLayer = {
 	durationInFrames: clipModes.length,
 } as const;
 
-const AutoLayer = ({frame}: {readonly frame: number}) => {
+type LayerCase = {
+	readonly name: string;
+	readonly markerStyle: CSSProperties;
+	readonly clipped?: boolean;
+	readonly nested?: boolean;
+	readonly panelStyle?: CSSProperties;
+};
+
+const raisedPanel = {position: 'relative', zIndex: 1} as const;
+const layerCases: LayerCase[] = [
+	{name: 'absolute', markerStyle: {position: 'absolute'}},
+	{
+		name: 'nested-zero',
+		markerStyle: {position: 'relative', zIndex: 0},
+		nested: true,
+	},
+	{name: 'transformed', markerStyle: {transform: 'translateX(0px)'}},
+	{
+		name: 'positioned-panel',
+		markerStyle: {position: 'relative'},
+		panelStyle: {position: 'relative'},
+	},
+	{
+		name: 'clipped-relative',
+		clipped: true,
+		markerStyle: {position: 'relative'},
+	},
+	{
+		name: 'clipped-above',
+		clipped: true,
+		markerStyle: {position: 'relative', zIndex: 2},
+		panelStyle: raisedPanel,
+	},
+	{
+		name: 'clipped-transform',
+		clipped: true,
+		markerStyle: {transform: 'translateX(0px)'},
+	},
+	{
+		name: 'clipped-behind',
+		clipped: true,
+		markerStyle: {position: 'relative'},
+		panelStyle: raisedPanel,
+	},
+];
+
+const AutoLayer = ({markerStyle, clipped, nested, panelStyle}: LayerCase) => {
 	const marker = (
-		<div
-			style={{
-				width: 50,
-				height: 20,
-				background: '#fc3',
-				position:
-					frame === 0 ? 'absolute' : frame === 2 ? 'static' : 'relative',
-				zIndex: frame === 1 ? 0 : undefined,
-				transform: frame === 2 ? 'translateX(0px)' : undefined,
-			}}
-		/>
+		<div style={{width: 32, height: 20, background: '#fc3', ...markerStyle}} />
 	);
 	return (
 		<AbsoluteFill style={{isolation: 'isolate', display: 'block'}}>
-			<div style={{height: 24, background: '#246'}}>
-				{frame === 1 ? <div>{marker}</div> : marker}
+			<div
+				style={{
+					height: 24,
+					width: clipped ? 24 : 36,
+					background: clipped ? 'transparent' : '#246',
+					overflow: clipped ? 'hidden' : 'visible',
+				}}
+			>
+				{nested ? <div>{marker}</div> : marker}
 			</div>
 			<div
 				style={{
 					background: '#a23',
 					height: 32,
 					marginTop: -16,
-					position: frame === 3 ? 'relative' : 'static',
+					...panelStyle,
 				}}
 			/>
 		</AbsoluteFill>
@@ -1019,19 +1062,19 @@ const AutoLayer = ({frame}: {readonly frame: number}) => {
 export const autoLayers = {
 	component: () => (
 		<>
-			{[0, 1, 2, 3].map((frame) => (
+			{layerCases.map((item, frame) => (
 				<div
-					key={frame}
+					key={item.name}
 					style={{
 						position: 'absolute',
-						left: (frame % 2) * 72,
-						top: Math.floor(frame / 2) * 40,
-						width: 72,
+						left: (frame % 4) * 36,
+						top: Math.floor(frame / 4) * 40,
+						width: 36,
 						height: 40,
 						isolation: 'isolate',
 					}}
 				>
-					<AutoLayer frame={frame} />
+					<AutoLayer {...item} />
 				</div>
 			))}
 		</>

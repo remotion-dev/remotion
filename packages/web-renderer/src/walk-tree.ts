@@ -322,16 +322,17 @@ export const createPaintOrderTraversal = ({
 					(visibility.get(node) ?? layout.visibility) === 'visible'
 				) {
 					const paint = getComputedStyle(only);
-					if (
-						paint.position === 'absolute' &&
-						paint.zIndex !== 'auto' &&
-						createsStackingContext(only)
-					) {
+					// A stacking context is indivisible. A positioned leaf
+					// with auto z-index has no descendants to lift separately.
+					const positionedLeaf =
+						(paint.position === 'relative' || paint.position === 'absolute') &&
+						!only.childElementCount &&
+						!hasGeneratedBoxes(only);
+					if (createsStackingContext(only) || positionedLeaf) {
 						const level = getStackLevel(only, paint);
-						if (level && !(outsideContext && level < 0)) {
-							levels.set(node, {level, order, inFlow: false});
-							return true;
-						}
+						if (outsideContext && level < 0) return false;
+						levels.set(node, {level, order, inFlow: false});
+						return true;
 					}
 				}
 
