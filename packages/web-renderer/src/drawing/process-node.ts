@@ -2584,10 +2584,9 @@ export const processNode = async ({
 									top: box.top,
 									width: box.width,
 									height: box.height,
-									roundedBox:
-										blendRadius > 0
-											? new DOMRect(0, 0, box.width, box.height)
-											: null,
+									// The sample spans the entire panel. Let the blur use its
+									// local bounds instead of passing an already translated clip.
+									roundedBox: null,
 								},
 								totalMatrix,
 								parentRect,
