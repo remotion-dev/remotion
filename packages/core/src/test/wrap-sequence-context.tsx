@@ -143,7 +143,13 @@ export const WrapSequenceContext: React.FC<{
 	readonly children: React.ReactNode;
 	readonly compositionDurationInFrames?: number;
 	readonly currentFrame?: number;
-}> = ({children, compositionDurationInFrames = 1000000, currentFrame = 0}) => {
+	readonly playing?: boolean;
+}> = ({
+	children,
+	compositionDurationInFrames = 1000000,
+	currentFrame = 0,
+	playing = false,
+}) => {
 	const compositionContext = useMemo(
 		() => makeMockCompositionContext(compositionDurationInFrames),
 		[compositionDurationInFrames],
@@ -151,11 +157,11 @@ export const WrapSequenceContext: React.FC<{
 	const timelineContext = useMemo<TimelineContextValue>(
 		() => ({
 			frame: {'my-comp': currentFrame},
-			isPlaying: () => false,
+			isPlaying: () => playing,
 			isInsideFreeze: false,
 			audioAndVideoTags: {current: []},
 		}),
-		[currentFrame],
+		[currentFrame, playing],
 	);
 	const bufferingStore = useMemo(
 		() => createRuntimeValueStore({buffering: false}),
@@ -173,12 +179,12 @@ export const WrapSequenceContext: React.FC<{
 			},
 			subscribePlaying: () => () => undefined,
 			subscribeBuffering: bufferingStore.store.subscribe,
-			isPlaying: () => false,
+			isPlaying: () => playing,
 			isBuffering: () => bufferingStore.store.getSnapshot().buffering,
 			frameRef: {current: {}},
 			audioAndVideoTags: {current: []},
 		}),
-		[bufferingStore],
+		[bufferingStore, playing],
 	);
 
 	return (

@@ -23,6 +23,7 @@ import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {useRequestVideoCallbackTime} from './use-request-video-callback-time.js';
 import {useVideoConfig} from './use-video-config.js';
 import {getMediaTime} from './video/get-current-time.js';
+import {getPausedMediaSeekTime} from './video/get-paused-media-seek-time.js';
 import {warnAboutNonSeekableMedia} from './warn-about-non-seekable-media.js';
 
 // In Safari, amplified media can lag behind by around 0.4 seconds.
@@ -117,12 +118,20 @@ export const useMediaPlayback = ({
 
 	const mediaTagCurrentTime = useCurrentTimeOfMediaTag(mediaRef);
 
-	const desiredUnclampedTime = getMediaTime({
+	const mediaTime = getMediaTime({
 		frame,
 		playbackRate: localPlaybackRate,
 		startFrom: mediaTrimBefore,
 		fps,
 	});
+	// Paused seeks aim at the middle of the frame so Chrome's microsecond
+	// truncation of currentTime cannot land before the frame start.
+	const desiredUnclampedTime = playing
+		? mediaTime
+		: getPausedMediaSeekTime({
+				desiredTime: mediaTime,
+				fps,
+			});
 
 	const isMediaTagBuffering = useMediaBuffering({
 		element: mediaRef,
