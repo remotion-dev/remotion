@@ -3,8 +3,8 @@ import { useEditor } from "../editor/editor-context";
 import { getDroppedMediaUrl, mayContainMedia } from "../layers/media-drag";
 
 /**
- * Adds media that is dropped on the timeline as a new layer. The row under
- * the pointer does not matter.
+ * Adds media that is dropped on the timeline as a new layer in the center of
+ * the composition. The row under the pointer does not matter.
  */
 export const useMediaDrop = ({
   frameFromClientX,
@@ -13,7 +13,7 @@ export const useMediaDrop = ({
   readonly frameFromClientX: (clientX: number) => number;
   readonly labelWidth: number;
 }) => {
-  const { actions, playback } = useEditor();
+  const { actions, composition, playback } = useEditor();
   const [dropFrame, setDropFrame] = useState<number | null>(null);
 
   // Escape ends the drag of a link of this page without a "dragleave" event.
@@ -57,7 +57,10 @@ export const useMediaDrop = ({
         setDropFrame(null);
         void actions.addMedia({
           url: getDroppedMediaUrl(event.dataTransfer),
-          dropPosition: null,
+          dropPosition: composition && {
+            centerX: composition.width / 2,
+            centerY: composition.height / 2,
+          },
           frame: getFrame(event),
           preferCompositionStart: false,
         });

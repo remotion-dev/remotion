@@ -58,6 +58,9 @@ test("a drop is reported in pixels of the composition", () => {
   // The top left corner of the composition, and a point 40 pixels away.
   expect(dispatch("drop", link, 200, 10).accepted).toBe(true);
   dispatch("drop", { Files: "" }, 220, 30);
+  // Next to the composition, on both sides.
+  dispatch("drop", link, 100, 5);
+  dispatch("drop", link, 1000, 400);
   // Scrolled at 200 %.
   scale = 2;
   rect = { left: -300, top: -100, width: 2560, height: 1440 };
@@ -73,6 +76,11 @@ test("a drop is reported in pixels of the composition", () => {
   expect(drops).toEqual([
     { url: link["text/uri-list"], dropPosition: { centerX: 0, centerY: 0 } },
     { url: null, dropPosition: { centerX: 40, centerY: 40 } },
+    { url: link["text/uri-list"], dropPosition: { centerX: 0, centerY: 0 } },
+    {
+      url: link["text/uri-list"],
+      dropPosition: { centerX: 1280, centerY: 720 },
+    },
     {
       url: link["text/uri-list"],
       dropPosition: { centerX: 200, centerY: 100 },

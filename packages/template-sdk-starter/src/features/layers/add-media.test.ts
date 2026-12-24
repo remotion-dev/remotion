@@ -43,7 +43,7 @@ afterAll(() => {
 let requests: { url: string; init: RequestInit }[] = [];
 let measured: { src: string; crossOrigin: string | null }[] = [];
 let respond: () => Response | Promise<Response>;
-let image: { width: number; height: number } | "error";
+let image: { width: number; height: number } | "error" | "stalled";
 let playable: { width: number; height: number; duration: number } | "error";
 
 class FakeElement {
@@ -62,6 +62,7 @@ class FakeElement {
     measured.push({ src, crossOrigin: this.crossOrigin });
     queueMicrotask(() => {
       if (this.onload) {
+        if (image === "stalled") return;
         if (image === "error") return this.onerror?.();
         this.naturalWidth = image.width;
         this.naturalHeight = image.height;
@@ -95,7 +96,11 @@ beforeEach(() => {
     createElement: (tag: string) =>
       tag === "video" ? new FakeVideo() : new FakeElement(),
   });
-  setGlobal("window", { setTimeout, clearTimeout });
+  setGlobal("window", {
+    setTimeout,
+    clearTimeout,
+    location: { origin: "https://editor.example.com" },
+  });
 });
 
 const getSource = (
@@ -295,6 +300,64 @@ test("a size or a length that is not known is left out", async () => {
       ),
     );
   }
+});
+
+test("an image that never finishes loading is added without its size", async () => {
+  respond = () => new Response(png);
+  image = "stalled";
+  setGlobal("window", {
+    ...window,
+    setTimeout: (callback: () => void) => setTimeout(callback, 0),
+  });
+  const project = openProject();
+  const src = "https://example.com/a.png";
+  expect(await project.addMedia({ url: src, ...onTimeline })).toBe(true);
+  expect(project.source()).toBe(
+    project.expected(
+      {
+        ...remote,
+        assetType: "image",
+        src,
+        dimensions: null,
+        durationInFrames: null,
+        position: null,
+      },
+      45,
+    ),
+  );
+});
+
+test("media on the origin of the editor is not loaded with cookies", async () => {
+  for (const [contents, assetType] of [
+    [png, "image"],
+    [webm, "video"],
+    [mp3, "audio"],
+  ] as const) {
+    const project = openProject();
+    const src = "https://editor.example.com/file";
+    respond = () => new Response(contents);
+    expect(await project.addMedia({ url: src, ...onTimeline })).toBe(true);
+    expect(project.source()).toBe(
+      project.expected(
+        {
+          ...remote,
+          assetType,
+          src,
+          dimensions: null,
+          durationInFrames: null,
+          position: null,
+        },
+        45,
+      ),
+    );
+  }
+
+  expect(requests.map(({ init }) => init.credentials)).toEqual([
+    "omit",
+    "omit",
+    "omit",
+  ]);
+  expect(measured).toEqual([]);
 });
 
 test("media that cannot be added changes nothing and shows a text", async () => {

@@ -40,15 +40,18 @@ export const observeMediaDrops = ({
 
     // The player centers the composition in its container.
     const scale = player.getScale();
+    const x =
+      (event.clientX - rect.left - rect.width / 2) / scale +
+      composition.width / 2;
+    const y =
+      (event.clientY - rect.top - rect.height / 2) / scale +
+      composition.height / 2;
     onDrop({
       url: getDroppedMediaUrl(event.dataTransfer!),
+      // Next to the composition, the layer would not be visible.
       dropPosition: {
-        centerX:
-          (event.clientX - rect.left - rect.width / 2) / scale +
-          composition.width / 2,
-        centerY:
-          (event.clientY - rect.top - rect.height / 2) / scale +
-          composition.height / 2,
+        centerX: Math.min(composition.width, Math.max(0, x)),
+        centerY: Math.min(composition.height, Math.max(0, y)),
       },
     });
   };

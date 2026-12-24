@@ -72,7 +72,7 @@ export const getLayerAddition = ({
 	/** Size of the composition that gets the layer, or `null` if not known. */
 	readonly compositionDimensions: Dimensions | null;
 	readonly fps: number;
-	/** Where the center of the layer should be, in pixels of the composition. */
+	/** The center of a layer with known dimensions, in composition pixels. */
 	readonly dropPosition: {
 		readonly centerX: number;
 		readonly centerY: number;

@@ -56,10 +56,22 @@ const toDimensions = (width: number, height: number): Dimensions | null =>
 const measureImage = (src: string) =>
   new Promise<Dimensions | null | "unreadable">((resolve) => {
     const image = new Image();
-    image.crossOrigin = "anonymous";
+    const finish = (result: Dimensions | null | "unreadable") => {
+      window.clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+      resolve(result);
+      image.removeAttribute("src");
+    };
+
+    const timeout = window.setTimeout(
+      () => finish(null),
+      TIMEOUT_IN_MILLISECONDS,
+    );
     image.onload = () =>
-      resolve(toDimensions(image.naturalWidth, image.naturalHeight));
-    image.onerror = () => resolve("unreadable");
+      finish(toDimensions(image.naturalWidth, image.naturalHeight));
+    image.onerror = () => finish("unreadable");
+    image.crossOrigin = "anonymous";
     image.src = src;
   });
 
@@ -145,6 +157,17 @@ export const readMedia = async (
 
   if (assetType === "gif") {
     return { type: "refused", reason: "gif" };
+  }
+
+  // To the origin of the editor, the elements of the browser send cookies.
+  if (url.origin === window.location.origin) {
+    return {
+      type: "media",
+      src,
+      assetType,
+      dimensions: null,
+      durationInSeconds: null,
+    };
   }
 
   if (assetType === "video" || assetType === "audio") {

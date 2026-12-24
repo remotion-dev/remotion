@@ -1,6 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
 import type { EditorControllerPort } from "@remotion/sdk";
-import type { MessageHub, PreviewMediaRenderRequest } from "./bridge";
+import type {
+  MessageHub,
+  PreviewMediaDrop,
+  PreviewMediaRenderRequest,
+} from "./bridge";
 import { createRemotePreviewHost } from "./remote-host";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -56,6 +60,7 @@ const createHost = () => {
     start: () => undefined,
     close: () => undefined,
   };
+  const mediaDrops: PreviewMediaDrop[] = [];
   const host = createRemotePreviewHost({
     hub,
     iframe: {} as HTMLIFrameElement,
@@ -63,12 +68,12 @@ const createHost = () => {
     onError: () => undefined,
     onKeyDown: () => undefined,
     onClipboardEvent: () => undefined,
-    onMediaDrop: () => undefined,
+    onMediaDrop: (drop) => mediaDrops.push(drop),
     onArrowKeyReleased: () => undefined,
     onChangeCommitted: () => undefined,
   });
 
-  return { host, preview };
+  return { host, preview, mediaDrops };
 };
 
 const mediaRequest: PreviewMediaRenderRequest = {
@@ -148,6 +153,21 @@ test("a malformed message does not change the snapshot", () => {
       playerReady: false,
     });
     expect(host.getSnapshot()).toBe(snapshot);
+  } finally {
+    host.dispose();
+  }
+});
+
+test("dropped media is passed to the editor", () => {
+  const { host, preview, mediaDrops } = createHost();
+  const drop = {
+    url: "https://example.com/a.png",
+    dropPosition: { centerX: 20, centerY: 30 },
+  };
+  try {
+    preview.receive({ type: "media-drop", drop: { ...drop, url: 1 } });
+    preview.receive({ type: "media-drop", drop });
+    expect(mediaDrops).toEqual([drop]);
   } finally {
     host.dispose();
   }

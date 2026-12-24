@@ -62,7 +62,7 @@ export const addMediaToCanvas = ({
 };
 ```
 
-For a drop on the timeline, pass `dropPosition: null`, the frame under the pointer as `frame`, and `preferCompositionStart: false`.
+For a drop on the timeline, pass the center of the composition as `dropPosition`, the frame under the pointer as `frame`, and `preferCompositionStart: false`.
 
 ## Parameters
 
@@ -82,15 +82,15 @@ The length of an asset, or `null` if it is not known. It replaces `durationInFra
 
 ### compositionDimensions
 
-The `width` and `height` of the composition that gets the layer, or `null` if they are not known.
+The `width` and `height` of the composition that gets the layer, or `null` if they are not known. Ignored for a component and a composition.
 
 ### fps
 
-The frame rate of the composition that gets the layer.
+The frame rate of the composition that gets the layer. Only used to convert the length of an asset.
 
 ### dropPosition
 
-The point on which the layer is centered, as `{centerX, centerY}` in pixels of the composition. `null` writes no position.
+The point on which a layer with known dimensions is centered, as `{centerX, centerY}` in pixels of the composition. `null` writes no position.
 
 An asset or an SVG in the size of the composition gets no position, so that it fills the composition. Audio has no position.
 
