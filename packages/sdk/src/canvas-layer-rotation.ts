@@ -72,6 +72,32 @@ export type SelectedOutlineRotationDragReason =
 	| 'computed'
 	| 'unsupported-keyframes';
 
+export const getTransformOriginValueForRotation = ({
+	transformOriginFieldSchema,
+	transformOriginPropStatus,
+	dragOverrideValue,
+	frame,
+}: {
+	readonly transformOriginFieldSchema: InteractivitySchemaField | undefined;
+	readonly transformOriginPropStatus: CanUpdateSequencePropStatus | undefined;
+	readonly dragOverrideValue: DragOverrideValue | undefined;
+	readonly frame: number;
+}): string => {
+	return transformOriginFieldSchema?.type === 'transform-origin' &&
+		(transformOriginPropStatus?.status === 'static' ||
+			transformOriginPropStatus?.status === 'keyframed')
+		? String(
+				Internals.getEffectiveVisualModeValue({
+					propStatus: transformOriginPropStatus ?? null,
+					dragOverrideValue,
+					defaultValue: transformOriginFieldSchema.default,
+					frame,
+					shouldResortToDefaultValueIfUndefined: true,
+				}) ?? transformOriginFieldSchema.default,
+			)
+		: '50% 50%';
+};
+
 export const getSelectedOutlineRotationDragTarget = ({
 	schema,
 	rotationFieldSchema,

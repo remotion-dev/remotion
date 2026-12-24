@@ -105,6 +105,7 @@ export {
 	getSelectedOutlineRotationDragTarget,
 	getSelectedOutlineRotationDragValues,
 	getSelectedOutlineRotationPivot,
+	getTransformOriginValueForRotation,
 	selectedOutlineRotationSnapStepDegrees,
 	snapSelectedOutlineRotationDeltaDegrees,
 	startSelectedOutlineRotationCornerDrag,

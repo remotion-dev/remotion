@@ -91,6 +91,7 @@ const {
 	getCanvasVisibleOutlineTargets,
 	getCanvasOutlineActivity,
 	getSelectedOutlineRotationDragTarget,
+	getTransformOriginValueForRotation,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -388,20 +389,12 @@ const calculateOutlineTargets = ({
 		const transformOriginFieldSchema = activeSchema?.[transformOriginFieldKey];
 		const transformOriginPropStatus =
 			nodePropStatuses?.[transformOriginFieldKey];
-		const transformOriginValueForRotation =
-			transformOriginFieldSchema?.type === 'transform-origin' &&
-			(transformOriginPropStatus?.status === 'static' ||
-				transformOriginPropStatus?.status === 'keyframed')
-				? String(
-						Internals.getEffectiveVisualModeValue({
-							propStatus: transformOriginPropStatus ?? null,
-							dragOverrideValue: dragOverrides[transformOriginFieldKey],
-							defaultValue: transformOriginFieldSchema.default,
-							frame: localFrame,
-							shouldResortToDefaultValueIfUndefined: true,
-						}) ?? transformOriginFieldSchema.default,
-					)
-				: '50% 50%';
+		const transformOriginValueForRotation = getTransformOriginValueForRotation({
+			transformOriginFieldSchema,
+			transformOriginPropStatus,
+			dragOverrideValue: dragOverrides[transformOriginFieldKey],
+			frame: localFrame,
+		});
 		const layoutTarget: SelectedOutlineLayoutTarget = {
 			...canvasLayoutTarget,
 			crop,
