@@ -647,12 +647,13 @@ const drawReplacedElement = async ({
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
+	const paintedZoom = parentZoom || clipHost !== null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
 		canvasLayout !== null &&
 		// A sibling overlay can flatten the canvas into the parent surface,
 		// where the existing draw already supplies the edge coverage.
-		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
+		((paintedZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const snapOrigin = snappedCover
@@ -695,7 +696,7 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		parentZoom &&
+		paintedZoom &&
 		isChromium &&
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
@@ -860,7 +861,7 @@ const drawReplacedElement = async ({
 		// Leave transparent parents on the existing bitmap sampling path.
 		!(
 			projectedFit &&
-			parentZoom &&
+			paintedZoom &&
 			hasHardImageEdges() &&
 			drawable.parentElement &&
 			!isColorTransparent(
@@ -952,8 +953,7 @@ export const drawDomElement = (
 				await drawReplacedElement({
 					snappedCover,
 					canvasLayout,
-					parentZoom: parentZoom || clipHost !== null,
-					clipHost,
+					parentZoom,
 					imageCropBuffer,
 					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,
@@ -961,6 +961,7 @@ export const drawDomElement = (
 					dimensions,
 					computedStyle,
 					contextToDraw,
+					clipHost,
 				});
 			} catch (err) {
 				if (node instanceof HTMLImageElement) {

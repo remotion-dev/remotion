@@ -12,6 +12,7 @@ import {countNativePixels} from './native-reference';
 // Its straight edge still cuts through the moving picture.
 const Wipe = () => {
 	const frame = useCurrentFrame();
+	const downsample = frame === 1 || frame === 4 || frame === 6;
 	const bitmap = (
 		<canvas
 			ref={(canvas) => {
@@ -28,8 +29,8 @@ const Wipe = () => {
 					.getContext('2d')!
 					.drawImage(source, 0, 0, canvas.width, canvas.height);
 			}}
-			width={frame !== 1 ? 512 : 256}
-			height={frame !== 1 ? 256 : 128}
+			width={downsample ? 256 : 512}
+			height={downsample ? 128 : 256}
 			style={{
 				display: 'block',
 				width: '100%',
@@ -49,13 +50,25 @@ const Wipe = () => {
 					transform: 'scale(1.25)',
 				}}
 			>
-				{frame < 2 ? (
+				{frame !== 2 ? (
 					bitmap
 				) : (
 					<div style={{position: 'absolute', inset: 0}}>
 						<div style={{position: 'absolute', inset: 0}}>{bitmap}</div>
 					</div>
 				)}
+				{frame >= 3 ? (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background:
+								frame < 5
+									? 'rgba(255,0,0,0.2)'
+									: 'linear-gradient(90deg, #0008, transparent)',
+						}}
+					/>
+				) : null}
 			</div>
 		</div>
 	);
@@ -66,7 +79,7 @@ const composition = {
 	component: Wipe,
 	width: 128,
 	height: 64,
-	durationInFrames: 3,
+	durationInFrames: 7,
 	fps: 30,
 };
 test.runIf(server.browser === 'chromium')(
@@ -94,6 +107,13 @@ test.runIf(server.browser === 'chromium')(
 			).toBeGreaterThan(0);
 		} else {
 			await expectExactPixels(composition, downsampled, original);
+			for (const frame of [3, 5]) {
+				await expectExactPixels(
+					composition,
+					await render(frame + 1),
+					await render(frame),
+				);
+			}
 		}
 	},
 );
@@ -125,5 +145,25 @@ test('only follows transparent wrappers without another paint or clip', (t) => {
 
 	wrapper.style.cssText = '';
 	wrapper.append(document.createElement('span'));
+	expect(find()).toBeNull();
+});
+
+test('keeps captions and filters out of the simple video overlay path', (t) => {
+	const host = document.createElement('div');
+	const bitmap = document.createElement('canvas');
+	bitmap.style.objectFit = 'cover';
+	const overlay = document.createElement('div');
+	overlay.style.cssText = 'position:absolute;inset:0;background:#0008';
+	host.append(bitmap, overlay);
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	const transform = {hasMatrixTranslation: () => false};
+	const find = () => findCanvas(host, transform, 'wrapped');
+	expect(findCanvas(host, transform)).toBeNull();
+	expect(find()).toBe(bitmap);
+	overlay.textContent = 'Title';
+	expect(find()).toBeNull();
+	overlay.textContent = '';
+	overlay.style.backdropFilter = 'blur(4px)';
 	expect(find()).toBeNull();
 });
