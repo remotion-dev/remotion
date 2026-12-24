@@ -4,6 +4,7 @@ import {
 	getWiderRectAndExpand,
 } from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {isColorTransparent} from '../get-background-fill';
 import {hasStackingHintOrAnimation} from '../isolation';
 import {roundToExpandRect} from '../round-to-expand-rect';
 import {transformDOMRect} from '../transform-rect-with-matrix';
@@ -85,12 +86,39 @@ const copyText = (target: HTMLElement, text: string) => {
 	target.append(text.slice(start));
 };
 
+type TextMask = 'alpha' | DOMRect | null;
+
+// Reject runs with separate paints before changing scaffold visibility.
+const hasOnlyMaskRuns = (block: HTMLElement) => {
+	for (const child of block.querySelectorAll('*')) {
+		const style = getComputedStyle(child);
+		if (
+			!child.matches('span,strong,em,b,i,small') ||
+			!isColorTransparent(style.backgroundColor) ||
+			!isColorTransparent(style.webkitTextFillColor) ||
+			style.borderWidth !== '0px' ||
+			style.outlineStyle !== 'none' ||
+			style.textDecorationLine !== 'none' ||
+			style.textShadow !== 'none' ||
+			style.textEmphasisStyle !== 'none' ||
+			parseFloat(style.webkitTextStrokeWidth) !== 0 ||
+			style.opacity !== '1' ||
+			style.backgroundImage !== 'none' ||
+			style.boxShadow !== 'none'
+		)
+			return false;
+	}
+
+	return true;
+};
+
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (
 	source: HTMLElement,
 	target: HTMLElement,
 	horizontal: boolean,
+	textMask: TextMask,
 ): boolean => {
 	// Generated boxes can advance the text but are absent from childNodes.
 	if (
@@ -141,7 +169,13 @@ const copyRuns = (
 		const run = target.ownerDocument.createElement(
 			child.localName === 'br' ? 'br' : 'span',
 		);
+		if (textMask && style.visibility !== 'visible') return false;
 		copyTypography(run, style);
+		if (textMask === 'alpha') {
+			run.style.color = 'black';
+			run.style.webkitTextFillColor = 'black';
+		}
+
 		for (const property of [
 			'vertical-align',
 			'background-color',
@@ -163,7 +197,7 @@ const copyRuns = (
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
 		if (child.hasAttribute('lang')) run.lang = child.lang;
-		if (!copyRuns(child, run, horizontal)) return false;
+		if (!copyRuns(child, run, horizontal, textMask)) return false;
 		target.append(run);
 	}
 
@@ -314,7 +348,7 @@ export const drawTextWithSvg = async ({
 }: {
 	// An alpha mask is filled by the background painter. A transformed
 	// text box includes its fill so glyphs are rasterized only once.
-	textMask: 'alpha' | DOMRect | null;
+	textMask: TextMask;
 	layerOrigin?: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
@@ -328,6 +362,8 @@ export const drawTextWithSvg = async ({
 	parentRect: DOMRect;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }): Promise<boolean> => {
+	if (textMask && block.childElementCount && !hasOnlyMaskRuns(block))
+		return false;
 	const style = getComputedStyle(block);
 	const horizontal = style.writingMode === 'horizontal-tb';
 	// A block fragmented by an ancestor's columns has several independent
@@ -425,7 +461,7 @@ export const drawTextWithSvg = async ({
 	if (
 		!withScaffoldVisible(block, () => {
 			textBlock.style.visibility = getComputedStyle(block).visibility;
-			return copyRuns(block, textBlock, horizontal);
+			return copyRuns(block, textBlock, horizontal, textMask);
 		})
 	)
 		return false;

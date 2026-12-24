@@ -52,8 +52,6 @@ export const canPaintTruncatedFill = (
 	const {backgroundImage} = computedStyle;
 	return (
 		element instanceof HTMLElement &&
-		element.firstChild instanceof Text &&
-		element.firstChild === element.lastChild &&
 		(hasTruncatedLine(element, computedStyle) ||
 			mayHaveClampedLines(element, computedStyle)) &&
 		computedStyle.backgroundAttachment === 'scroll' &&

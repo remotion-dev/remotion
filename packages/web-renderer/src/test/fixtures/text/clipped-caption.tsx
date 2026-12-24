@@ -26,13 +26,13 @@ const Caption = () => {
 			>
 				Remotion
 			</div>
-			{(frame === 0 ? [true] : [false, true]).map((transformed) => (
+			{[false, true].map((transformed) => (
 				<div
 					key={String(transformed)}
 					style={{
 						position: 'absolute',
 						left: 24,
-						opacity: frame === 0 ? 0.8 : 1,
+						opacity: frame === 0 && transformed ? 0.8 : 1,
 						top: transformed ? (frame !== 2 ? 134 : 120) : 6,
 						transform: transformed
 							? frame !== 2
@@ -59,7 +59,14 @@ const Caption = () => {
 								} as const)),
 					}}
 				>
-					A practical introduction to motion design for mobile video editors
+					{frame === 0 && !transformed ? (
+						<>
+							<span>Golden </span>
+							<em>Titles</em> Here And More Content for editors
+						</>
+					) : (
+						'A practical introduction to motion design for mobile video editors'
+					)}
 				</div>
 			))}
 		</AbsoluteFill>
