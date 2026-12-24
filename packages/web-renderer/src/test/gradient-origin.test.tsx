@@ -384,7 +384,10 @@ test('interpolates translucent stops inside transformed panels', async (t) => {
 				width: 17,
 				backgroundSize: 'auto',
 			},
-		].map(({transform, width, backgroundSize}, i) => ({
+			// The gradient spans 51 device pixels. Its bottom falls halfway
+			// through a pixel below the visible frame.
+			{transform: 'scale(1.5)', width: 34, height: 41, backgroundSize: 'auto'},
+		].map(({transform, width, height = 32, backgroundSize}, i) => ({
 			composition: {
 				id: 'GradientPanel' + i,
 				width: 160,
@@ -399,8 +402,8 @@ test('interpolates translucent stops inside transformed panels', async (t) => {
 								left: 46,
 								top: 24,
 								width,
-								height: 32,
-								transformOrigin: width === 17 ? '0 0' : 'center',
+								height,
+								transformOrigin: width === 68 ? 'center' : '0 0',
 								transform,
 							}}
 						>

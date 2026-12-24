@@ -96,10 +96,19 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
-	// Paint a rotated gradient in local CSS pixels. The destination canvas
-	// applies the rotation once when drawing the image.
-	const rotatedGradient =
-		(matrix.b !== 0 || matrix.c !== 0) &&
+	// When a zoom lands between device pixels, keep the gradient in
+	// local CSS pixels just like a rotated layer. Let drawImage apply the
+	// transform once, without rounding the gradient endpoints.
+	const fractionalZoom =
+		matrix.a > 0 &&
+		matrix.a === matrix.d &&
+		!Number.isInteger(matrix.a) &&
+		(!Number.isInteger(left * matrix.a + matrix.e) ||
+			!Number.isInteger(top * matrix.d + matrix.f) ||
+			!Number.isInteger(width * matrix.a) ||
+			!Number.isInteger(height * matrix.d));
+	const localGradient =
+		(matrix.b !== 0 || matrix.c !== 0 || fractionalZoom) &&
 		!slices &&
 		!outlined &&
 		!bordered &&
@@ -109,7 +118,7 @@ export const drawRoundedFill = async ({
 		style.backgroundPosition === '0% 0%' &&
 		needsPremultipliedGradient(style.backgroundImage);
 	if (
-		!rotatedGradient &&
+		!localGradient &&
 		(matrix.a <= 0 ||
 			matrix.d !== matrix.a ||
 			matrix.b !== 0 ||
@@ -157,8 +166,8 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices || rotatedGradient ? width : paintWidth * matrix.a;
-	const h = slices || rotatedGradient ? height : paintHeight * matrix.a;
+	const w = slices || localGradient ? width : paintWidth * matrix.a;
+	const h = slices || localGradient ? height : paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
