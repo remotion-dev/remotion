@@ -84,7 +84,8 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [0, 1].map((frame) => ({composition: blendedCard, frame})),
+			// The nested faces must not blend with the outer red background.
+			cases: [0, 1, 6, 7].map((frame) => ({composition: blendedCard, frame})),
 		});
 	},
 );
@@ -122,7 +123,7 @@ test.each(['root', 'descendant'])(
 		try {
 			const filtered = location === 'root' ? card : panel;
 			filtered.style.backdropFilter = 'blur(8px)';
-			const projectedGroups = new WeakSet<Node>();
+			const projectedGroups = new Set<Node>();
 			const isolated = getElementsNeedingIsolation({
 				rootElement: root,
 				interleavedGroups: new WeakSet(),

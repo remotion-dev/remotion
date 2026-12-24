@@ -141,7 +141,7 @@ export const compose = async ({
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
-	const projectedGroups = new WeakSet<Node>();
+	const projectedGroups = new Set<Node>();
 	const interleavedGroups = new WeakSet<Element>();
 	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
@@ -240,34 +240,44 @@ export const compose = async ({
 		if (plane) cleanUpWithin(plane.root);
 		checkCleanUpAtBeginningOfIteration();
 
-		if (
-			plane &&
-			plane.root !== activeGroup &&
-			projectedGroups.has(plane.root)
-		) {
-			const parent = target;
-			const canvas = new OffscreenCanvas(
-				parent.canvas.width,
-				parent.canvas.height,
-			);
-			const surface = canvas.getContext('2d');
-			if (!surface) throw new Error('Could not create a blended 3D group');
-			const previous = activeGroup;
-			activeGroup = plane.root;
-			target = surface;
-			treeWalkerClean.addGroupCleanup(plane.root, () => {
-				target = parent;
-				activeGroup = previous;
-				parent.save();
-				try {
-					parent.resetTransform();
-					parent.drawImage(canvas, 0, 0);
-				} finally {
-					parent.restore();
-					canvas.width = 0;
-					canvas.height = 0;
-				}
-			});
+		if (plane && projectedGroups.size) {
+			// Enter enclosing blend groups from the outside in. The depth
+			// traversal can start on a child instead of its wrapper.
+			const groups: Node[] = [];
+			for (
+				let node: Node | null = treeWalker.currentNode;
+				node && node !== activeGroup;
+				node = node.parentNode
+			) {
+				if (projectedGroups.has(node)) groups.push(node);
+				if (node === plane.root) break;
+			}
+
+			for (const group of groups.reverse()) {
+				const parent = target;
+				const canvas = new OffscreenCanvas(
+					parent.canvas.width,
+					parent.canvas.height,
+				);
+				const surface = canvas.getContext('2d');
+				if (!surface) throw new Error('Could not create a blended 3D group');
+				const previous = activeGroup;
+				activeGroup = group;
+				target = surface;
+				treeWalkerClean.addGroupCleanup(group, () => {
+					target = parent;
+					activeGroup = previous;
+					parent.save();
+					try {
+						parent.resetTransform();
+						parent.drawImage(canvas, 0, 0);
+					} finally {
+						parent.restore();
+						canvas.width = 0;
+						canvas.height = 0;
+					}
+				});
+			}
 		}
 
 		const context = target;

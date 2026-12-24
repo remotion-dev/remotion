@@ -214,19 +214,6 @@ export const preserves3d = (
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
 
-export const hasPreserve3dParent = (element: Element) => {
-	for (
-		let parent = element.parentElement;
-		parent;
-		parent = parent.parentElement
-	) {
-		const style = getComputedStyle(parent);
-		if (style.display !== 'contents') return preserves3d(parent, style);
-	}
-
-	return false;
-};
-
 // A transparent output-sized surface cannot supply the page behind the
 // root or offscreen input for a descendant's backdrop blur. Keep the
 // existing layer capture in both cases.
@@ -253,7 +240,7 @@ export const getElementsNeedingIsolation = ({
 }: {
 	rootElement: HTMLElement | SVGElement;
 	interleavedGroups: WeakSet<Element>;
-	projectedGroups: WeakSet<Node>;
+	projectedGroups: Set<Node>;
 	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
@@ -361,11 +348,7 @@ export const getElementsNeedingIsolation = ({
 			if (createsStackingContext(ancestor)) {
 				// Isolate a preserve-3d scene after projection. Flattening the scene
 				// here would hide the parent's rotation from its backface checks.
-				if (
-					preserves3d(ancestor) &&
-					!hasPreserve3dParent(ancestor) &&
-					!needsBackdropInput(ancestor)
-				) {
+				if (preserves3d(ancestor) && !needsBackdropInput(ancestor)) {
 					projectedGroups.add(ancestor);
 					break;
 				}
@@ -379,4 +362,17 @@ export const getElementsNeedingIsolation = ({
 	}
 
 	return isolatedElements;
+};
+
+export const hasPreserve3dParent = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const style = getComputedStyle(parent);
+		if (style.display !== 'contents') return preserves3d(parent, style);
+	}
+
+	return false;
 };

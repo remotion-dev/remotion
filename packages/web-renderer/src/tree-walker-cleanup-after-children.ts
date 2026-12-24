@@ -31,10 +31,7 @@ export const createTreeWalkerCleanupAfterChildren = (
 	const cleanUpWithin = (root: Node) => {
 		for (let i = 0; i < cleanupAfterChildren.length; ) {
 			const cleanup = cleanupAfterChildren[i];
-			if (
-				root.contains(cleanup.element) &&
-				!(cleanup.wholeGroup && root === cleanup.element)
-			) {
+			if (root.contains(cleanup.element) && !cleanup.wholeGroup) {
 				cleanup.cleanupFn();
 				cleanupAfterChildren.splice(i, 1);
 			} else {
