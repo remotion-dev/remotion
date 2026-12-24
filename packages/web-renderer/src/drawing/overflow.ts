@@ -111,6 +111,7 @@ export type SplitOverflow = {
 };
 
 export const setOverflow = ({
+	overflowSurfaces,
 	splitOverflow,
 	fillClips,
 	overflowClips,
@@ -119,6 +120,7 @@ export const setOverflow = ({
 }: Parameters<typeof applyOverflow>[0] & {
 	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
+	overflowSurfaces: InternalState['overflowSurfaces'];
 	splitOverflow: SplitOverflow | null;
 	fillClips: InternalState['fillClips'];
 }) => {
@@ -180,7 +182,7 @@ export const setOverflow = ({
 		scope: 'box' | 'subtree',
 	) => {
 		if (
-			context !== ctx ||
+			(context !== ctx && whole) ||
 			active ||
 			(scope === 'box' ? branches.get(node) !== 'mixed' : branches.has(node))
 		)
@@ -219,15 +221,31 @@ export const setOverflow = ({
 			}
 		}
 
-		const previous = ctx.getTransform();
-		ctx.setTransform(transform);
-		const restore = applyOverflow(options);
+		let matrix = transform;
+		if (context !== ctx) {
+			// Opacity layers paint in layout coordinates. The outer transform
+			// is applied when the completed layer is drawn back to the parent.
+			// An intervening transform would itself contain the positioned child.
+			const source = overflowSurfaces.get(ctx);
+			const target = overflowSurfaces.get(context);
+			if (!source || !target) return null;
+			matrix = new DOMMatrix()
+				.scale(target.scale)
+				.translate(
+					source.parentRect.x - target.parentRect.x,
+					source.parentRect.y - target.parentRect.y,
+				);
+		}
+
+		const previous = context.getTransform();
+		context.setTransform(matrix);
+		const restore = applyOverflow({...options, ctx: context});
 		active = true;
-		ctx.setTransform(previous);
+		context.setTransform(previous);
 		return () => {
 			active = false;
 			restore();
-			ctx.setTransform(previous);
+			context.setTransform(previous);
 		};
 	};
 

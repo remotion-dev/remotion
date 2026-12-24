@@ -159,9 +159,17 @@ test('clips the in-flow bar but keeps an out-of-flow badge without z-index', asy
 			}}
 		/>
 	);
-	const scene = (clipped: boolean) => () => (
+	const scene = (clipped: boolean, opacity: number) => () => (
 		<div style={{width: 120, height: 48, background: 'white'}}>
-			<div style={{position: 'relative', width: 64, height: 32, opacity: 0.75}}>
+			<div
+				style={{
+					position: 'relative',
+					width: 64,
+					height: 32,
+					opacity: opacity === 1 ? 0.75 : 1,
+					transform: opacity === 1 ? 'none' : 'translateX(6px)',
+				}}
+			>
 				<div
 					style={{
 						overflow: clipped ? 'hidden' : 'visible',
@@ -170,12 +178,18 @@ test('clips the in-flow bar but keeps an out-of-flow badge without z-index', asy
 						background: '#246',
 					}}
 				>
-					<div
-						style={{width: clipped ? 100 : 64, height: 12, background: '#fc3'}}
-					/>
-					{clipped ? badge : null}
+					<div style={{opacity}}>
+						<div
+							style={{
+								width: clipped ? 100 : 64,
+								height: 12,
+								background: '#fc3',
+							}}
+						/>
+						{clipped || opacity < 1 ? badge : null}
+					</div>
 				</div>
-				{clipped ? null : badge}
+				{clipped || opacity < 1 ? null : badge}
 			</div>
 		</div>
 	);
@@ -185,11 +199,11 @@ test('clips the in-flow bar but keeps an out-of-flow badge without z-index', asy
 		height: 48,
 		durationInFrames: 1,
 		fps: 30,
-		component: scene(false),
+		component: scene(false, 1),
 	};
-	const render = async (clipped: boolean) => {
+	const render = async (clipped: boolean, opacity: number) => {
 		const still = await renderStillOnWeb({
-			composition: {...composition, component: scene(clipped)},
+			composition: {...composition, component: scene(clipped, opacity)},
 			frame: 0,
 			inputProps: {},
 			licenseKey: 'free-license',
@@ -198,5 +212,13 @@ test('clips the in-flow bar but keeps an out-of-flow badge without z-index', asy
 		return still.blob({format: 'png'});
 	};
 
-	await expectExactPixels(composition, await render(false), await render(true));
+	// The inner opacity group has its own offscreen surface. Its bar
+	// must be clipped there without cropping the badge in the same group.
+	for (const opacity of [1, 0.5]) {
+		await expectExactPixels(
+			composition,
+			await render(false, opacity),
+			await render(true, opacity),
+		);
+	}
 });

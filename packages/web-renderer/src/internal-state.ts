@@ -97,6 +97,10 @@ export const makeInternalState = ({
 		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		fillClips: new WeakMap<Element, DOMRect>(),
+		overflowSurfaces: new WeakMap<
+			OffscreenCanvasRenderingContext2D,
+			{parentRect: DOMRect; scale: number}
+		>(),
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,

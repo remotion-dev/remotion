@@ -1117,6 +1117,7 @@ export const drawElement = async ({
 		setOverflow({
 			splitOverflow,
 			fillClips: internalState.fillClips,
+			overflowSurfaces: internalState.overflowSurfaces,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
 			rect: overflowRect,

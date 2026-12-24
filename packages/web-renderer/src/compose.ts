@@ -144,6 +144,8 @@ export const compose = async ({
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	const precedingFloats = new WeakMap<Element, boolean>();
+	internalState.overflowSurfaces.set(context, {parentRect, scale});
+
 	// Read authored visibility once per frame during the isolation walk.
 	// Restore the scaffold before any asynchronous drawing. Nested layers
 	// reuse the same snapshot, including visibility inherited outside them.
@@ -258,6 +260,7 @@ export const compose = async ({
 			return setOverflow({
 				splitOverflow,
 				fillClips: internalState.fillClips,
+				overflowSurfaces: internalState.overflowSurfaces,
 				overflowClips: internalState.overflowClips,
 				ctx: context,
 				rect: new DOMRect(
