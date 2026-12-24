@@ -1832,12 +1832,14 @@ export const calculateTransforms = ({
 			break;
 		}
 
-		if (!rotates) continue;
-		// Descendants share the unsnapped pivot of a rotating canvas host.
+		// Descendants share the local pivot of the canvas host, even if
+		// only the enclosing panel rotates.
 		if (groupsCanvasAt(owner, index)) {
 			localBoundary = index;
 			break;
 		}
+
+		if (!rotates) continue;
 
 		if (
 			!box ||
@@ -2074,6 +2076,19 @@ export const calculateTransforms = ({
 	};
 
 	const paintDimensions = snapLayoutBox && !localText ? paintBox : dimensions;
+	const getInlineFragments = () => {
+		const lines = element.getClientRects();
+		// The fragment snapshots still use the unsnapped origin of their union.
+		if (paintDimensions !== dimensions && lines.length > 1) {
+			for (const line of lines) {
+				line.x += paintDimensions.x - dimensions.x;
+				line.y += paintDimensions.y - dimensions.y;
+			}
+		}
+
+		return lines;
+	};
+
 	return {
 		restore,
 		ownTransformOnly:
@@ -2097,7 +2112,7 @@ export const calculateTransforms = ({
 				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
 			elementComputedStyle.backgroundClip === 'border-box' &&
 			elementComputedStyle.borderWidth === '0px'
-				? element.getClientRects()
+				? getInlineFragments()
 				: null,
 		canSnapText,
 		getVerticalTextTranslation: (scale: number) => {

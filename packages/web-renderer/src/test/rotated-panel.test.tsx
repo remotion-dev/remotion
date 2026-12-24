@@ -106,6 +106,7 @@ const nestedCases = [
 	'cancelled rotation',
 	'percentage cancellation',
 	'nested canvas host',
+	'scaled canvas host',
 	'rotating canvas host',
 ];
 test.runIf(server.browser === 'chromium').each(nestedCases)(
@@ -183,11 +184,12 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		}
 
 		const fill = document.createElement('div');
-		if (kind === 'nested canvas host') {
+		if (kind === 'nested canvas host' || kind === 'scaled canvas host') {
 			panel.style.width = '80px';
 			panel.style.overflow = 'hidden';
 			square.style.cssText =
 				'position:absolute;left:0;top:0.25px;width:80px;height:104px;transform:rotate(90deg);background:red;overflow:hidden';
+			if (kind === 'scaled canvas host') square.style.transform = 'scale(2)';
 			fill.style.cssText = 'position:absolute;inset:0;background:blue';
 			square.append(
 				document.createElement('canvas'),
@@ -261,7 +263,7 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 					4,
 				);
 			if (kind === 'cancelled rotation') expect(right(panel)).toBe(112.25);
-			if (kind === 'nested canvas host')
+			if (kind === 'nested canvas host' || kind === 'scaled canvas host')
 				expect(right(fill)).toBe(right(square));
 			else if (kind === 'motion depth')
 				expect(right(square)).toBeLessThan(right(panel));
@@ -362,3 +364,58 @@ test
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test.runIf(server.browser === 'chromium')(
+	'aligns wrapped highlights inside counter-rotating panels',
+	async () => {
+		const render = async (offset: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'WrappedHighlight',
+						width: 160,
+						height: 160,
+						fps: 30,
+						durationInFrames: 1,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: 32 + offset,
+									top: 16 + offset,
+									width: 80,
+									height: 104,
+									transform: 'rotate(90deg)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: offset,
+										top: offset,
+										width: 80,
+										height: 104,
+										transform: 'rotate(-90deg)',
+										background: 'black',
+										font: '16px/20px Arial',
+									}}
+								>
+									<span style={{background: 'yellow', color: 'black'}}>
+										One two three four five six
+									</span>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(0), await render(0.25)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
