@@ -6,6 +6,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
 	clippedLayer,
+	autoLayers,
 	mixedLayers,
 	nestedOrder,
 	positiveLayers,
@@ -45,6 +46,10 @@ test('orders stacked layers across wrappers and nested flex and grid items', asy
 	await expectNativePixels({
 		columns: server.browser === 'chromium' ? 7 : 3,
 		cases: [
+			...Array.from({length: autoLayers.durationInFrames}, (_, frame) => ({
+				composition: autoLayers,
+				frame,
+			})),
 			...positiveFrames.map((frame) => ({composition: positiveLayers, frame})),
 			...Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
 				composition: nestedOrder,

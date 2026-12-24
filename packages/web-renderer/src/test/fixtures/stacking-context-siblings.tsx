@@ -984,3 +984,44 @@ export const clippedLayer = {
 	fps: 30,
 	durationInFrames: clipModes.length,
 } as const;
+
+const AutoLayers = () => {
+	const frame = useCurrentFrame();
+	const marker = (
+		<div
+			style={{
+				width: 100,
+				height: 50,
+				background: '#fc3',
+				position:
+					frame === 0 ? 'absolute' : frame === 2 ? 'static' : 'relative',
+				zIndex: frame === 1 ? 0 : undefined,
+				transform: frame === 2 ? 'translateX(0px)' : undefined,
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill style={{isolation: 'isolate', display: 'block'}}>
+			<div style={{height: 60, background: '#246'}}>
+				{frame === 1 ? <div>{marker}</div> : marker}
+			</div>
+			<div
+				style={{
+					background: '#a23',
+					height: 90,
+					marginTop: -40,
+					position: frame === 3 ? 'relative' : 'static',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const autoLayers = {
+	component: AutoLayers,
+	id: 'auto-layers',
+	width: 160,
+	height: 120,
+	fps: 30,
+	durationInFrames: 4,
+} as const;

@@ -192,12 +192,14 @@ export const createPaintOrderTraversal = ({
 			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
 		const wrappers: HTMLElement[] = [];
+		let lastFlow: Node | null = null;
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}
 		>();
 		for (const child of children) {
 			if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
+				if (child instanceof Text) lastFlow = child;
 				if (preserve3d || child instanceof Text) continue;
 				return null;
 			}
@@ -207,6 +209,7 @@ export const createPaintOrderTraversal = ({
 			if (!preserve3d && !atomic) {
 				if (!(child instanceof HTMLElement) || childStyle.float !== 'none')
 					return null;
+				if (childStyle.position === 'static') lastFlow = child;
 				if (child.childElementCount > 0) wrappers.push(child);
 			}
 
@@ -242,18 +245,18 @@ export const createPaintOrderTraversal = ({
 			);
 		};
 
-		// Avoid scanning descendants or indexing siblings if paint order already
+		// Avoid indexing siblings if paint order already
 		// matches the tree. Boxless wrappers still need their paint parent.
-		if (
+		const alreadySorted =
 			!preserve3d &&
 			!interleavedGroups.has(parent) &&
 			children.every(
 				(child, i) =>
 					child.parentNode === parent &&
 					(i === 0 || compare(children[i - 1], child) <= 0),
-			)
-		)
-			return null;
+			);
+		// A positioned auto or zero layer inside a static wrapper still
+		// paints above later in-flow siblings, even if the boxes are sorted.
 		let interleave = interleavedGroups.has(parent) && !preserve3d;
 		const onlyZeroLayer =
 			wrappers.length === 1 &&
@@ -262,6 +265,11 @@ export const createPaintOrderTraversal = ({
 					child === wrappers[0] || (levels.get(child)?.level ?? 0) !== 0,
 			);
 		for (const wrapper of wrappers) {
+			if (
+				alreadySorted &&
+				(wrapper === lastFlow || !levels.get(wrapper)!.inFlow)
+			)
+				continue;
 			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
 			for (const node of wrapper.querySelectorAll('*')) {
 				if (!(node instanceof HTMLElement)) return null;
@@ -275,6 +283,7 @@ export const createPaintOrderTraversal = ({
 			}
 		}
 
+		if (alreadySorted && !interleave) return null;
 		let sorted: Node[];
 		if (interleave) {
 			// Collect ordinary backgrounds with their nearest positioned box.
