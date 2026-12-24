@@ -623,8 +623,6 @@ test.runIf(server.browser === 'chromium')(
 					}),
 				),
 				...[
-					HiddenBlur,
-					ClipBlur,
 					TranslatedPanel,
 					HiddenPanel,
 					RoundedPanel,
@@ -951,8 +949,10 @@ test.runIf(server.browser === 'chromium')(
 	'samples the parent before filtering straight and rotated glass panels',
 	async () => {
 		await expectNativePixels({
-			columns: 3,
+			columns: 4,
 			cases: [
+				HiddenBlur,
+				ClipBlur,
 				RotatedFilteredBlur,
 				FilteredBlur,
 				ContrastedBlur,
