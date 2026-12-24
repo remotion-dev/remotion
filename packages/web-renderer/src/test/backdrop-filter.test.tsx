@@ -890,39 +890,61 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 	},
 );
 test.runIf(server.browser === 'chromium')(
-	'samples only paint inside a clipped backdrop root',
+	'samples only paint inside a backdrop root established by a clip or will-change',
 	async () => {
+		const hints = [
+			'clip',
+			'opacity',
+			'transform, opacity',
+			'filter',
+			'backdrop-filter',
+			'clip-path',
+			'mask',
+			'mask-image',
+			'mix-blend-mode',
+		];
 		const background = 'linear-gradient(90deg,black 50%,white 50%)';
 		const box = {position: 'absolute', inset: 0} as const;
 		await expectNativePixels({
-			columns: 2,
-			cases: [false, true].map((local) => ({
-				composition: {
-					id: local ? 'local-backdrop' : 'outside-backdrop',
-					width: 88,
-					height: 64,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<div style={{...box, background: local ? 'white' : background}}>
-							<div style={{...box, clipPath: 'circle(50%)'}}>
-								{local ? (
-									<div style={{...box, inset: '14px 26px', background}} />
-								) : null}
+			columns: 6,
+			cases: hints.flatMap((hint) =>
+				[false, true].map((local) => ({
+					composition: {
+						id: [hint.replace(', ', '-'), local ? 'local' : 'outside'].join(
+							'-',
+						),
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div style={{...box, background: local ? 'white' : background}}>
 								<div
 									style={{
 										...box,
-										inset: '16px 28px',
-										backdropFilter: 'blur(4px)',
-										clipPath: 'inset(0 0 50%)',
+										...(hint === 'clip'
+											? {clipPath: 'circle(50%)'}
+											: {willChange: hint}),
 									}}
-								/>
+								>
+									{local ? (
+										<div style={{...box, inset: '14px 26px', background}} />
+									) : null}
+									<div
+										style={{
+											...box,
+											inset: '16px 28px',
+											backdropFilter: 'blur(4px)',
+											clipPath: 'inset(0 0 50%)',
+										}}
+									/>
+								</div>
 							</div>
-						</div>
-					),
-				},
-				frame: 0,
-			})),
+						),
+					},
+					frame: 0,
+				})),
+			),
 		});
 	},
 );

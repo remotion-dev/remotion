@@ -4,6 +4,9 @@ import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility} from './turn-svg-into-drawable';
 
+const backdropRootHint =
+	/(?:^|,)\s*(?:opacity|filter|backdrop-filter|clip-path|mask|mask-image|mix-blend-mode)\s*(?:,|$)/;
+
 const willChangeStackingContextProperties = new Set([
 	'opacity',
 	'transform',
@@ -318,7 +321,8 @@ export const getElementsNeedingIsolation = ({
 			isolatedElements.add(element);
 		}
 
-		// A basic clip can normally be applied directly on the parent canvas.
+		// Basic clips and will-change hints can establish a backdrop root
+		// without otherwise requiring a separate canvas.
 		// A descendant blur must only sample paint inside the clipped group.
 		if (style.backdropFilter?.startsWith('blur(')) {
 			for (
@@ -330,7 +334,10 @@ export const getElementsNeedingIsolation = ({
 				const ancestorStyle = getComputedStyle(parent);
 				if (
 					ancestorStyle.display !== 'contents' &&
-					/^(circle|ellipse|polygon|inset|path)\(/.test(ancestorStyle.clipPath)
+					(/^(circle|ellipse|polygon|inset|path)\(/.test(
+						ancestorStyle.clipPath,
+					) ||
+						backdropRootHint.test(ancestorStyle.willChange))
 				) {
 					isolatedElements.add(parent);
 					break;
