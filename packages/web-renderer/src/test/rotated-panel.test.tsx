@@ -96,6 +96,7 @@ test.runIf(server.browser === 'chromium')(
 );
 
 const nestedCases = [
+	'text mask',
 	'rotation',
 	'zoom',
 	'image',
@@ -122,6 +123,12 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		const square = document.createElement('div');
 		square.style.cssText =
 			'position:absolute;left:0;top:0;width:80px;height:80px;transform:rotate(90deg)';
+		if (kind === 'text mask') {
+			panel.style.width = '80px';
+			panel.style.backgroundClip = 'text';
+			square.style.cssText = 'position:absolute;inset:0;background:blue';
+		}
+
 		if (kind === 'motion depth') {
 			panel.style.width = '80px';
 			panel.style.border = '2px solid';
@@ -450,6 +457,57 @@ test
 			).blob({format: 'png'});
 		expect(
 			(await compareNativePixels(await render(0), await render(0.25)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the lower background covered under a rotated text mask',
+	async () => {
+		const panel = (color: string) => ({
+			id: 'text-mask-owner',
+			width: 128,
+			height: 112,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 32.25,
+							top: 16.25,
+							width: 80,
+							height: 104,
+							transform: 'rotate(90deg)',
+							overflow: 'hidden',
+							backgroundImage: 'linear-gradient(white,black),none',
+							backgroundClip: 'text,border-box',
+							backgroundColor: color,
+						}}
+					>
+						Title
+						<div style={{position: 'absolute', inset: 0, background: 'blue'}} />
+					</div>
+				</div>
+			),
+		});
+		await expectNativePixels({composition: panel('red'), frame: 0, scale: 2});
+		const render = async (color: string) => {
+			const {blob} = await renderStillOnWeb({
+				composition: panel(color),
+				frame: 0,
+				scale: 2,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			return blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render('red'), await render('green')))
 				.mismatchedPixels,
 		).toBe(0);
 	},

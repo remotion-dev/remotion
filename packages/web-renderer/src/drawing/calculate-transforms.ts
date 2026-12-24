@@ -1853,9 +1853,13 @@ export const calculateTransforms = ({
 			break;
 		}
 
-		// Descendants share the local pivot of the canvas host, even if
-		// only the enclosing panel rotates.
-		if (hasCanvasHost(owner, index)) {
+		// A text mask keeps its local pivot unless the bottom layer paints
+		// the whole border box. Use the owner's choice for descendants too.
+		const ownerClip = transformStyleCache.get(owner)?.backgroundClip;
+		if (
+			hasCanvasHost(owner, index) ||
+			(ownerClip?.includes('text') && !ownerClip.endsWith('border-box'))
+		) {
 			localBoundary = index;
 			break;
 		}
@@ -1895,7 +1899,6 @@ export const calculateTransforms = ({
 		(!textMeasurement || localText) &&
 		(element instanceof HTMLElement || outerSvg) &&
 		rotationRoot !== null &&
-		!elementComputedStyle.backgroundClip.includes('text') &&
 		(!groupedCanvas || rotationRoot !== element);
 	// Replaced elements and effect surfaces can inherit a rotating
 	// ancestor's pivot even when their own box is not eligible.
