@@ -5,8 +5,8 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
-	clippedLayer,
 	autoLayers,
+	clippedLayer,
 	mixedLayers,
 	nestedOrder,
 	positiveLayers,
@@ -46,10 +46,6 @@ test('orders stacked layers across wrappers and nested flex and grid items', asy
 	await expectNativePixels({
 		columns: server.browser === 'chromium' ? 7 : 3,
 		cases: [
-			...Array.from({length: autoLayers.durationInFrames}, (_, frame) => ({
-				composition: autoLayers,
-				frame,
-			})),
 			...positiveFrames.map((frame) => ({composition: positiveLayers, frame})),
 			...Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
 				composition: nestedOrder,
@@ -121,12 +117,15 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 	}
 });
 
-test('keeps the overflow clip when ordering a single positioned child', async () => {
+test('orders positioned children inside static and clipped wrappers', async () => {
 	await expectNativePixels({
-		columns: 4,
-		cases: Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
-			composition: clippedLayer,
-			frame,
-		})),
+		columns: 3,
+		cases: [
+			{composition: autoLayers, frame: 0},
+			...Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
+				composition: clippedLayer,
+				frame,
+			})),
+		],
 	});
 });
