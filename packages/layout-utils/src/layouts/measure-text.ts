@@ -47,19 +47,89 @@ export type Word = {
 const WORD_CACHE_MAX_ENTRIES = 1000;
 const wordCache = new Map<string, Dimensions>();
 
-const takeMeasurement = ({
+const normalizeFamily = (family: string) =>
+	family
+		.trim()
+		.replace(/^(['"])(.*)\1$/, '$2')
+		.replace(/\\(.)/g, '$1')
+		.toLowerCase();
+
+const isFontLoaded = (node: HTMLSpanElement, boundingBox: DOMRect): boolean => {
+	const style = window.getComputedStyle(node);
+	const {fontFamily} = style;
+
+	// A quoted family name can itself contain commas.
+	const firstFamily =
+		fontFamily.match(/^"(?:\\.|[^"\\])*"|^[^,]+/)?.[0] ?? fontFamily;
+	const name = normalizeFamily(firstFamily);
+	let registered = false;
+
+	// check() also returns true for a family that was never registered.
+	for (const face of document.fonts) {
+		if (normalizeFamily(face.family) !== name) {
+			continue;
+		}
+
+		registered = true;
+		if (face.status !== 'loaded') {
+			continue;
+		}
+
+		const {fontStyle, fontWeight, fontSize, fontStretch} = style;
+		const font = `${fontStyle} ${fontWeight} ${fontSize} ${firstFamily}`;
+		const text = node.innerText;
+		if (fontStretch === '100%') {
+			return document.fonts.check(font, text);
+		}
+
+		// Let the browser convert the computed stretch percentage to a shorthand keyword.
+		node.style.font = font;
+		node.style.fontStretch = fontStretch;
+		return document.fonts.check(node.style.font || font, text);
+	}
+
+	if (registered) {
+		return false;
+	}
+
+	// System fonts are absent from document.fonts. A short sample can match by chance.
+	if (new Set(node.innerText).size <= 4) {
+		return true;
+	}
+
+	node.style.fontFamily = '';
+	if (window.getComputedStyle(node).fontFamily === fontFamily) {
+		return true;
+	}
+
+	const fallback = node.getBoundingClientRect();
+	return (
+		boundingBox.width !== fallback.width ||
+		boundingBox.height !== fallback.height
+	);
+};
+
+/*
+ * @description Calculates the width and height of specified text to be used for layout calculations. Only works in the browser, not in Node.js or Bun.
+ * @see [Documentation](https://remotion.dev/docs/layout-utils/measure-text)
+ */
+export const measureText = ({
 	text,
 	fontFamily,
 	fontSize,
 	fontWeight,
 	letterSpacing,
 	fontVariantNumeric,
+	validateFontIsLoaded = false,
 	additionalStyles,
 	textTransform,
-}: Omit<Word, 'fontFamily'> & {fontFamily: string | null}): {
-	boundingBox: DOMRect;
-	computedFontFamily: string;
-} => {
+}: Word): Dimensions => {
+	const key = `${validateFontIsLoaded}-${text}-${fontFamily}-${fontWeight}-${fontSize}-${letterSpacing}-${fontVariantNumeric}-${textTransform}-${JSON.stringify(additionalStyles)}`;
+
+	if (wordCache.has(key)) {
+		return wordCache.get(key) as Dimensions;
+	}
+
 	if (typeof document === 'undefined') {
 		throw new Error('measureText() can only be called in a browser.');
 	}
@@ -78,10 +148,10 @@ const takeMeasurement = ({
 		typeof fontSize === 'string' ? fontSize : `${fontSize}px`;
 
 	if (additionalStyles) {
-		for (const key of Object.keys(
+		for (const property of Object.keys(
 			additionalStyles,
 		) as (keyof typeof additionalStyles)[]) {
-			node.style[key] = additionalStyles[key];
+			node.style[property] = additionalStyles[property];
 		}
 	}
 
@@ -104,82 +174,24 @@ const takeMeasurement = ({
 	node.innerText = text;
 
 	document.body.appendChild(node);
-	const computedFontFamily = window.getComputedStyle(node).fontFamily;
-	const boundingBox = node.getBoundingClientRect();
-	document.body.removeChild(node);
-
-	return {
-		boundingBox,
-		computedFontFamily,
-	};
-};
-
-/*
- * @description Calculates the width and height of specified text to be used for layout calculations. Only works in the browser, not in Node.js or Bun.
- * @see [Documentation](https://remotion.dev/docs/layout-utils/measure-text)
- */
-export const measureText = ({
-	text,
-	fontFamily,
-	fontSize,
-	fontWeight,
-	letterSpacing,
-	fontVariantNumeric,
-	validateFontIsLoaded,
-	additionalStyles,
-	textTransform,
-}: Word): Dimensions => {
-	const key = `${text}-${fontFamily}-${fontWeight}-${fontSize}-${letterSpacing}-${fontVariantNumeric}-${textTransform}-${JSON.stringify(additionalStyles)}`;
-
-	if (wordCache.has(key)) {
-		return wordCache.get(key) as Dimensions;
-	}
-
-	const {boundingBox, computedFontFamily} = takeMeasurement({
-		fontFamily,
-		fontSize,
-		text,
-		fontVariantNumeric,
-		fontWeight,
-		letterSpacing,
-		additionalStyles,
-		textTransform,
-	});
-
-	if (validateFontIsLoaded && text.trim().length > 0) {
-		const {
-			boundingBox: boundingBoxOfFallbackFont,
-			computedFontFamily: computedFallback,
-		} = takeMeasurement({
-			fontFamily: null,
-			fontSize,
-			text,
-			fontVariantNumeric,
-			fontWeight,
-			letterSpacing,
-			additionalStyles,
-			textTransform,
-		});
-
-		const sameAsFallbackFont =
-			boundingBox.height === boundingBoxOfFallbackFont.height &&
-			boundingBox.width === boundingBoxOfFallbackFont.width;
-
-		// Ensure there are at least 4 unique characters, with just a few, there is more likely to be a false positive
+	let boundingBox: DOMRect;
+	try {
+		boundingBox = node.getBoundingClientRect();
 		if (
-			sameAsFallbackFont &&
-			computedFallback !== computedFontFamily &&
-			new Set(text).size > 4
+			validateFontIsLoaded &&
+			text.trim().length > 0 &&
+			!isFontLoaded(node, boundingBox)
 		) {
 			const err = [
 				`Called measureText() with "fontFamily": ${JSON.stringify(
 					fontFamily,
 				)} but it looks like the font is not loaded at the time of calling.`,
-				`A measurement with the fallback font ${computedFallback} was taken and had the same dimensions, indicating that the browser used the fallback font.`,
 				'See https://remotion.dev/docs/layout-utils/best-practices for best practices.',
 			];
 			throw new Error(err.join('\n'));
 		}
+	} finally {
+		node.remove();
 	}
 
 	const result = {height: boundingBox.height, width: boundingBox.width};
