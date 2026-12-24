@@ -79,6 +79,19 @@ const filterCases = (card: boolean) =>
 			}));
 		});
 
+const disableWebGL = () => {
+	const {getContext} = OffscreenCanvas.prototype;
+	return vi
+		.spyOn(OffscreenCanvas.prototype, 'getContext')
+		.mockImplementation(function (
+			this: OffscreenCanvas,
+			...args: Parameters<typeof getContext>
+		) {
+			if (String(args[0]) === 'webgl') return null;
+			return getContext.apply(this, args);
+		});
+};
+
 test.runIf(server.browser === 'chromium')(
 	'samples projected, moving and nested backdrops on cards',
 	async () => {
@@ -141,16 +154,7 @@ test.runIf(server.browser === 'chromium')(
 		};
 
 		const blur = await render('crossBlurNormal');
-		const {getContext} = OffscreenCanvas.prototype;
-		const disabled = vi
-			.spyOn(OffscreenCanvas.prototype, 'getContext')
-			.mockImplementation(function (
-				this: OffscreenCanvas,
-				...args: Parameters<typeof getContext>
-			) {
-				if (String(args[0]) === 'webgl') return null;
-				return getContext.apply(this, args);
-			});
+		const disabled = disableWebGL();
 		let expected: Blob;
 		try {
 			expected = await render('crossBlurLarge');
@@ -820,53 +824,105 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 test.runIf(server.browser === 'chromium')(
 	'blurs earlier paint inside a projected wrapper',
 	async () => {
+		const disabled = disableWebGL();
+		try {
+			await expectNativePixels({
+				columns: 2,
+				cases: [false, true].map((local) => ({
+					composition: {
+						id: local ? 'inside' : 'outside',
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										transform: 'translateZ(1px)',
+									}}
+								>
+									{local ? (
+										<div
+											style={{
+												position: 'absolute',
+												inset: 0,
+												background:
+													'linear-gradient(90deg,white 50%,black 50%)',
+											}}
+										/>
+									) : null}
+									<div
+										style={{
+											position: 'absolute',
+											inset: '8px 20px',
+											borderRadius: 8,
+											backdropFilter: 'blur(4px)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+				})),
+			});
+		} finally {
+			disabled.mockRestore();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the blur when a projected wrapper is cropped to the viewport',
+	async () => {
 		await expectNativePixels({
-			columns: 2,
-			cases: [false, true].map((local) => ({
-				composition: {
-					id: local ? 'inside' : 'outside',
-					width: 88,
-					height: 64,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
+			scale: 1,
+			composition: {
+				id: 'crop-blur',
+				width: 88,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 43,
+								top: 24,
+								width: 2,
+								height: 16,
+								background: 'white',
+							}}
+						/>
 						<div
 							style={{
 								position: 'absolute',
 								inset: 0,
-								background: 'linear-gradient(90deg,black 50%,white 50%)',
+								transform: 'perspective(500px) translateZ(20px)',
 							}}
 						>
 							<div
 								style={{
 									position: 'absolute',
-									inset: 0,
-									transform: 'translateZ(1px)',
+									inset: 12,
+									backdropFilter: 'blur(4px) contrast(3)',
 								}}
-							>
-								{local ? (
-									<div
-										style={{
-											position: 'absolute',
-											inset: 0,
-											background: 'linear-gradient(90deg,white 50%,black 50%)',
-										}}
-									/>
-								) : null}
-								<div
-									style={{
-										position: 'absolute',
-										inset: '8px 20px',
-										borderRadius: 8,
-										backdropFilter: 'blur(4px)',
-									}}
-								/>
-							</div>
+							/>
 						</div>
-					),
-				},
-				frame: 0,
-			})),
+					</div>
+				),
+			},
+			frame: 0,
 		});
 	},
 );

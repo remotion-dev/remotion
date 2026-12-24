@@ -1801,7 +1801,7 @@ export const processNode = async ({
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
 			(hasBackdrop || descendantBackdrop) &&
-			!fullLayer.projectedRect &&
+			(descendantBackdrop || !fullLayer.projectedRect) &&
 			(planeBackdrop || maskedBackdrop)
 				? {
 						element,
