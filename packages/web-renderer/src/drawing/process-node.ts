@@ -914,6 +914,7 @@ export const processNode = async ({
 		};
 
 		let precomposeRect: DOMRect | null = null;
+		let projectedCrop: DOMRect | null = null;
 		let filterInput: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			const maskBounds = getPrecomposeRectForMask(element, plane !== null);
@@ -936,6 +937,7 @@ export const processNode = async ({
 					matrix: plane?.measure ?? totalMatrix,
 				});
 			if (tentativePrecomposeRect) {
+				if (!precomposeRect && !plane) projectedCrop = tentativePrecomposeRect;
 				precomposeRect = getWiderRectAndExpand({
 					firstRect: precomposeRect,
 					secondRect:
@@ -1674,7 +1676,7 @@ export const processNode = async ({
 				? boundFilterRaster(visibleLayer, totalMatrix, scale, context.canvas)
 				: visibleLayer;
 		const {
-			rect: layerRect,
+			rect: initialRect,
 			scale: defaultScale,
 			pixelWidth: layerPixelWidth,
 			pixelHeight: layerPixelHeight,
@@ -1685,7 +1687,7 @@ export const processNode = async ({
 			!oversizedPlane &&
 			!perspectiveShadow &&
 			!fullLayer.projectedRect &&
-			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
+			Math.max(initialRect.width, initialRect.height) <= MAX_LAYER_SIZE
 				? filterInput
 				: null;
 		// Chromium samples the layer origin even when it is the far
@@ -1693,12 +1695,10 @@ export const processNode = async ({
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
 		const photo = is3DPrecomposition ? element.firstElementChild : null;
-		const singleAxisPerspective =
-			(totalMatrix.m14 !== 0) !== (totalMatrix.m24 !== 0);
 		const tiltedPhoto =
 			!hasBackdrop &&
 			photo instanceof HTMLImageElement &&
-			singleAxisPerspective &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
 			defaultScale === 1 &&
 			!filter &&
@@ -1717,13 +1717,32 @@ export const processNode = async ({
 				? shadowSourceScale({
 						matrix: totalMatrix,
 						dimensions: rasterDimensions,
-						layerRect,
+						layerRect: initialRect,
 						scale,
 					})
 				: defaultScale;
 
 		// Limit the extra texture area to 4x even near the camera plane.
 		const layerScale = tiltedPhoto ? Math.min(2, sourceScale) : sourceScale;
+		// Snap the visible crop to texels at the final density. Rounding to
+		// CSS pixels first can add a row or column and shift projected samples.
+		let layerRect = initialRect;
+		if (
+			tiltedPhoto &&
+			layerScale > 1 &&
+			projectedCrop &&
+			initialRect === precomposeRect
+		) {
+			const x = Math.floor(projectedCrop.left * layerScale) / layerScale;
+			const y = Math.floor(projectedCrop.top * layerScale) / layerScale;
+			layerRect = new DOMRect(
+				x,
+				y,
+				Math.ceil(projectedCrop.right * layerScale) / layerScale - x,
+				Math.ceil(projectedCrop.bottom * layerScale) / layerScale - y,
+			);
+		}
+
 		const textMaskLayer =
 			layerScale !== scale &&
 			layerScale === scale * totalMatrix.a &&

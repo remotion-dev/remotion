@@ -29,11 +29,19 @@ const transparent = image(2, true);
 const lowResolution = image(1);
 const horizontalFull = image(2, false, true);
 const horizontalLow = image(1, false, true);
+// Each tilt has two frames. Compare the normal layout with either an
+// unscaled bitmap at double layout size or a 1x source at normal size.
+const tilts = [
+	{turn: 'rotateY(20deg)', density: 2, horizontal: false},
+	{turn: 'rotateY(-20deg)', density: 1, horizontal: false},
+	{turn: 'rotateX(-20deg)', density: 2, horizontal: true},
+	{turn: 'rotateX(20deg)', density: 1, horizontal: true},
+	{turn: 'rotateX(-15deg) rotateY(20deg)', density: 2, horizontal: false},
+	{turn: 'rotateX(15deg) rotateY(20deg)', density: 1, horizontal: false},
+];
 const TiltedPhoto = () => {
-	// Double the layout size and halve the transform for the reference.
-	// It projects the original image without a downsampling pass.
 	const frame = useCurrentFrame();
-	if (frame === 4 || frame === 5) {
+	if (frame < 2) {
 		// A transparent image must leave the filtered backdrop visible.
 		return (
 			<div style={{position: 'absolute', inset: 0, background: '#ff0000'}}>
@@ -48,7 +56,7 @@ const TiltedPhoto = () => {
 						backdropFilter: 'brightness(0.5)',
 					}}
 				>
-					{frame === 4 ? (
+					{frame === 0 ? (
 						<Img
 							src={transparent}
 							style={{width: '100%', height: '100%', display: 'block'}}
@@ -59,13 +67,15 @@ const TiltedPhoto = () => {
 		);
 	}
 
-	const pitch = frame >= 6;
-	const index = pitch ? frame - 6 : frame;
-	const density = index === 1 ? 2 : 1;
-	const angle = index < 2 ? 20 : -20;
-	const turn = pitch ? `rotateX(${-angle}deg)` : `rotateY(${angle}deg)`;
-	const full = pitch ? horizontalFull : src;
-	const low = pitch ? horizontalLow : lowResolution;
+	const {
+		turn,
+		density: expected,
+		horizontal: useHorizontal,
+	} = tilts[Math.floor(frame / 2) - 1];
+	const reference = frame % 2 === 1;
+	const density = reference ? expected : 1;
+	const full = useHorizontal ? horizontalFull : src;
+	const low = useHorizontal ? horizontalLow : lowResolution;
 	return (
 		<div
 			style={{
@@ -79,7 +89,7 @@ const TiltedPhoto = () => {
 			}}
 		>
 			<Img
-				src={index === 3 ? low : full}
+				src={reference && expected === 1 ? low : full}
 				style={{
 					width: '100%',
 					height: '100%',
@@ -96,7 +106,7 @@ const composition = {
 	width: 128,
 	height: 128,
 	component: TiltedPhoto,
-	durationInFrames: 10,
+	durationInFrames: 2 + tilts.length * 2,
 	fps: 30,
 };
 test.runIf(server.browser === 'chromium')(
@@ -112,13 +122,12 @@ test.runIf(server.browser === 'chromium')(
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		await expectExactPixels(composition, await render(1), await render(0));
-		// Chromium samples the top left of the layer even when the
-		// opposite edge is closer. At -20° it keeps a 1x bitmap.
-		await expectExactPixels(composition, await render(3), await render(2));
-		await expectExactPixels(composition, await render(5), await render(4));
-		// A negative X rotation brings the top edge toward the camera.
-		await expectExactPixels(composition, await render(7), await render(6));
-		await expectExactPixels(composition, await render(9), await render(8));
+		for (let frame = 0; frame < composition.durationInFrames; frame += 2) {
+			await expectExactPixels(
+				composition,
+				await render(frame + 1),
+				await render(frame),
+			);
+		}
 	},
 );
