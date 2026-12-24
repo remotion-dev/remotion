@@ -102,6 +102,10 @@ For these SVGs, embedded media queries, stylesheet `media` attributes and the si
 
 The `CSSStyleSheet.disabled` property is <a style={{color: 'green'}}>supported</a> for inline SVG stylesheets.
 
+### Inline SVG shape colors
+
+The DOM renderer preserves CSS fills and strokes on paths, rectangles, circles, ellipses, polygons, polylines and lines in inline SVGs. This includes colors inherited from a group and strokes using `currentColor`. The renderer also preserves hidden groups and shapes with `display: none`. External styles on referenced templates, such as paths inside `<defs>` used by `<use>`, are outside this support. Gradient and translucent edges can differ between browsers.
+
 ### Web fonts inside SVG
 
 Fonts loaded through [`@remotion/fonts`](/docs/fonts-api) or [`@remotion/google-fonts`](/docs/google-fonts) are embedded automatically when they are used by `<text>`, `<tspan>`, or `<textPath>` inside an `<svg>` from v4.0.525.
@@ -112,7 +116,7 @@ WebKit exports preserve native SVG text and `foreignObject` paint colors, includ
 
 Removing and re-adding script-loaded SVG font families is supported. Removing or replacing individual faces while another face of the same family remains is not fully supported.
 
-External CSS selection of `font-family`, `font-size`, `font-style`, `font-weight`, and `font-stretch` is supported for SVG text. Other external CSS properties and external font selection on `<use>` templates are not supported. Non-CSS `<style>` elements and foreign-namespace XML metadata outside `foreignObject` do not affect SVG text styling.
+External CSS selection of `font-family`, `font-size`, `font-style`, `font-weight`, and `font-stretch` is supported for SVG text. Other external CSS properties on SVG text and external font selection on `<use>` templates are not supported. Non-CSS `<style>` elements and foreign-namespace XML metadata outside `foreignObject` do not affect SVG text styling.
 
 Fonts loaded through CSS `@font-face` are supported, including rules inside `@media`, `@supports` and `@import`-ed stylesheets. The stylesheet must be readable by the page: same-origin, or loaded with a `crossorigin` attribute from a server that sends CORS headers. The font file must also be same-origin or served with CORS headers. Fonts added only through the browser's `FontFace` API are not supported.
 

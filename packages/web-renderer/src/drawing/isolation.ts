@@ -2,7 +2,7 @@ import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
-import {captureSvgVisibility} from './turn-svg-into-drawable';
+import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
 
 const willChangeStackingContextProperties = new Set([
 	'opacity',
@@ -303,9 +303,9 @@ export const getElementsNeedingIsolation = ({
 				}
 			}
 
-			// Resolve nested aliases while selectors still see authored attributes.
+			// Resolve shape paint and nested aliases while selectors still see authored attributes.
 			// Transform measurement can add a temporary style to the root SVG.
-			if (element.querySelector('use'))
+			if (element.querySelector('use, ' + svgShapeSelector))
 				visibility.svgInstances?.set(
 					element,
 					captureSvgVisibility(element, visibility),

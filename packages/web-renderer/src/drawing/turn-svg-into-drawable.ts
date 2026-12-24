@@ -802,15 +802,68 @@ const tracksVisibility = ({
 	}
 };
 
+// A page stylesheet is unavailable to the detached image. Snapshot paint
+// on geometry, not on templates whose inheritance depends on each <use>.
+export const svgShapeSelector =
+	'path, rect, circle, ellipse, polygon, polyline, line, g';
+const shapePaint = (
+	svg: SVGSVGElement,
+	isReferenced: (element: Element) => boolean,
+) => {
+	if (!svg.isConnected) return null;
+	const paints = new Map<number, [string, string][]>();
+	svg.querySelectorAll<SVGElement>(svgShapeSelector).forEach((node, index) => {
+		if (
+			!(node instanceof SVGGeometryElement || node instanceof SVGGElement) ||
+			node.closest(
+				'defs, symbol, pattern, marker, clipPath, mask, foreignObject',
+			) ||
+			isReferenced(node)
+		)
+			return;
+		const style = getComputedStyle(node);
+		const entries: [string, string][] = [];
+		if (style.display === 'none') entries.push(['display', 'none']);
+		if (style.opacity !== '1') entries.push(['opacity', style.opacity]);
+		if (node instanceof SVGGeometryElement) {
+			const add = (property: string) => {
+				const value = style.getPropertyValue(property);
+				if (value && (!value.includes('url(') || value.startsWith('url("#')))
+					entries.push([property, value]);
+			};
+
+			add('fill');
+			add('fill-opacity');
+			add('fill-rule');
+			add('stroke');
+			if (style.stroke !== 'none') {
+				for (const property of [
+					'stroke-width',
+					'stroke-opacity',
+					'stroke-linecap',
+					'stroke-linejoin',
+					'stroke-miterlimit',
+					'stroke-dasharray',
+					'stroke-dashoffset',
+					'paint-order',
+				])
+					add(property);
+			}
+		}
+
+		if (entries.length) paints.set(index, entries);
+	});
+	return paints.size ? paints : null;
+};
+
 export const captureSvgVisibility = (
 	svg: SVGSVGElement,
 	visibility: VisibilitySnapshot | null,
 ) => {
 	const textElements = getSvgTextElements(svg);
-	const referencedTemplates =
-		textElements.length || visibility?.has(svg)
-			? getReferencedTemplates(svg)
-			: new Map<Element, SVGUseElement[]>();
+	const referencedTemplates = svg.querySelector('use')
+		? getReferencedTemplates(svg)
+		: new Map<Element, SVGUseElement[]>();
 	// Templates can inherit fonts and custom properties from each <use>.
 	const getTemplateRoot = (element: Element) => {
 		let ancestor: Element | null = element;
@@ -1497,6 +1550,7 @@ export const captureSvgVisibility = (
 	}
 
 	return {
+		paints: shapePaint(svg, isReferenced),
 		visibilityOverrides,
 		visibilityVariables,
 		registrations,
@@ -1576,6 +1630,7 @@ export const turnSvgIntoDrawable = (
 		: null;
 
 	const {
+		paints,
 		visibilityOverrides,
 		visibilityVariables,
 		registrations,
@@ -1587,10 +1642,13 @@ export const turnSvgIntoDrawable = (
 		textElements,
 	} = visibility?.svgInstances?.get(svg) ??
 	captureSvgVisibility(svg, visibility);
+
 	const inherited = svgInheritedEffects.get(svg);
 	const authoredElements =
 		capturedElements ??
-		(inherited || needsExplicitDimensions
+		(inherited ||
+		(paints && svg.querySelector('style')) ||
+		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
 			: null);
 	const textStyles = textElements.map((element) => {
@@ -1695,6 +1753,7 @@ export const turnSvgIntoDrawable = (
 		registrations.get(name),
 	).filter(Boolean);
 	const svgForSerialization =
+		!paints &&
 		!inherited &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
@@ -1723,6 +1782,14 @@ export const turnSvgIntoDrawable = (
 			if (child instanceof SVGElement)
 				child.style.setProperty(property, value, 'important');
 		}
+	}
+
+	if (paints) {
+		const shapes =
+			svgForSerialization.querySelectorAll<SVGElement>(svgShapeSelector);
+		for (const [index, entries] of paints)
+			for (const [key, value] of entries)
+				shapes[index].style.setProperty(key, value, 'important');
 	}
 
 	if (foreignObjectSizes) {
