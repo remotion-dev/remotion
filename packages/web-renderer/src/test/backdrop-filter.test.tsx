@@ -380,6 +380,104 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'blends overflowing children with the destination while fading glass',
+	async () => {
+		const render = async (
+			blur: boolean,
+			transparent = false,
+			additive = false,
+		) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'blend-overflow',
+						width: 120,
+						height: 80,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: additive
+										? '#808080'
+										: transparent
+											? 'rgba(0,255,0,0.5)'
+											: 'lime',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 32,
+										top: 20,
+										width: 56,
+										height: 40,
+										mixBlendMode: additive ? 'plus-lighter' : 'multiply',
+										opacity: transparent ? 0.5 : 2 / 3,
+										backdropFilter: blur ? 'blur(4px)' : 'none',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: '10px -16px',
+											background: additive ? 'white' : 'red',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// Blurring a flat backdrop should not change the blend outside the panel.
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+		// Accelerated Chrome clamps white plus gray, then fades the result at
+		// two thirds opacity across the panel and its overflowing children.
+		const plus = await createImageBitmap(await render(true, false, true));
+		try {
+			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+			ctx.drawImage(plus, 0, 0);
+			const strip = ctx.getImageData(16, 30, 88, 20);
+			// Software Chrome fades the child before the additive clamp.
+			const channel = hasHardImageEdges() ? 255 : 213;
+			expect(
+				strip.data.every((v, i) => v === (i % 4 === 3 ? 255 : channel)),
+			).toBe(true);
+		} finally {
+			plus.close();
+		}
+
+		const image = await createImageBitmap(await render(true, true));
+		try {
+			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			const expected = ctx.getImageData(0, 0, 1, 1).data[3];
+			expect(expected).toBe(128);
+			for (const x of [16, 88]) {
+				const {data} = ctx.getImageData(x, 20, 16, 10);
+				expect.soft(data[3]).toBe(expected);
+				expect
+					.soft(data.every((v, i) => i % 4 !== 3 || v === expected))
+					.toBe(true);
+			}
+		} finally {
+			image.close();
+		}
+	},
+);
+
 const MaskedBlur = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
@@ -887,102 +985,5 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
 			0,
 		);
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
-	'blends overflowing children with the destination while fading glass',
-	async () => {
-		const render = async (
-			blur: boolean,
-			transparent = false,
-			additive = false,
-		) =>
-			(
-				await renderStillOnWeb({
-					composition: {
-						id: 'blend-overflow',
-						width: 120,
-						height: 80,
-						durationInFrames: 1,
-						fps: 30,
-						component: () => (
-							<div
-								style={{
-									position: 'absolute',
-									inset: 0,
-									background: additive
-										? '#808080'
-										: transparent
-											? 'rgba(0,255,0,0.5)'
-											: 'lime',
-								}}
-							>
-								<div
-									style={{
-										position: 'absolute',
-										left: 32,
-										top: 20,
-										width: 56,
-										height: 40,
-										mixBlendMode: additive ? 'plus-lighter' : 'multiply',
-										opacity: transparent ? 0.5 : 2 / 3,
-										backdropFilter: blur ? 'blur(4px)' : 'none',
-									}}
-								>
-									<div
-										style={{
-											position: 'absolute',
-											inset: '10px -16px',
-											background: additive ? 'white' : 'red',
-										}}
-									/>
-								</div>
-							</div>
-						),
-					},
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-		// Blurring a flat backdrop should not change the blend outside the panel.
-		expect(
-			(await compareNativePixels(await render(true), await render(false)))
-				.mismatchedPixels,
-		).toBe(0);
-		// Accelerated Chrome clamps white plus gray, then fades the result at
-		// two thirds opacity across the panel and its overflowing children.
-		const plus = await createImageBitmap(await render(true, false, true));
-		try {
-			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
-			ctx.drawImage(plus, 0, 0);
-			const strip = ctx.getImageData(16, 30, 88, 20);
-			// Software Chrome fades the child before the additive clamp.
-			const channel = hasHardImageEdges() ? 255 : 213;
-			expect(
-				strip.data.every((v, i) => v === (i % 4 === 3 ? 255 : channel)),
-			).toBe(true);
-		} finally {
-			plus.close();
-		}
-
-		const image = await createImageBitmap(await render(true, true));
-		try {
-			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
-			ctx.drawImage(image, 0, 0);
-			const expected = ctx.getImageData(0, 0, 1, 1).data[3];
-			expect(expected).toBe(128);
-			for (const x of [16, 88]) {
-				const {data} = ctx.getImageData(x, 20, 16, 10);
-				expect.soft(data[3]).toBe(expected);
-				expect
-					.soft(data.every((v, i) => i % 4 !== 3 || v === expected))
-					.toBe(true);
-			}
-		} finally {
-			image.close();
-		}
 	},
 );
