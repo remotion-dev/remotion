@@ -848,7 +848,7 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 test.runIf(server.browser === 'chromium')(
 	'blends overflowing children with the destination while fading glass',
 	async () => {
-		const render = async (blur: boolean) =>
+		const render = async (blur: boolean, transparent = false) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -858,7 +858,13 @@ test.runIf(server.browser === 'chromium')(
 						durationInFrames: 1,
 						fps: 30,
 						component: () => (
-							<div style={{position: 'absolute', inset: 0, background: 'lime'}}>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: transparent ? 'rgba(0,255,0,0.5)' : 'lime',
+								}}
+							>
 								<div
 									style={{
 										position: 'absolute',
@@ -867,7 +873,7 @@ test.runIf(server.browser === 'chromium')(
 										width: 56,
 										height: 40,
 										mixBlendMode: 'multiply',
-										opacity: 2 / 3,
+										opacity: transparent ? 0.5 : 2 / 3,
 										backdropFilter: blur ? 'blur(4px)' : 'none',
 									}}
 								>
@@ -893,5 +899,21 @@ test.runIf(server.browser === 'chromium')(
 			(await compareNativePixels(await render(true), await render(false)))
 				.mismatchedPixels,
 		).toBe(0);
+		const image = await createImageBitmap(await render(true, true));
+		try {
+			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			const expected = ctx.getImageData(0, 0, 1, 1).data[3];
+			expect(expected).toBe(128);
+			for (const x of [16, 88]) {
+				const {data} = ctx.getImageData(x, 20, 16, 10);
+				expect.soft(data[3]).toBe(expected);
+				expect
+					.soft(data.every((v, i) => i % 4 !== 3 || v === expected))
+					.toBe(true);
+			}
+		} finally {
+			image.close();
+		}
 	},
 );

@@ -2584,6 +2584,26 @@ export const processNode = async ({
 					})
 				: () => {};
 
+		if (blended) {
+			// The group already contains the destination. Interpolate between
+			// it and the original instead of compositing that alpha twice.
+			context.save();
+			try {
+				context.globalCompositeOperation = 'destination-out';
+				context.fillStyle = 'black';
+				context.fillRect(
+					destinationRect.left - rasterParent.x,
+					destinationRect.top - rasterParent.y,
+					drawable.width,
+					drawable.height,
+				);
+			} finally {
+				context.restore();
+			}
+
+			context.globalCompositeOperation = 'lighter';
+		}
+
 		if (
 			filter &&
 			!cssFilter &&
