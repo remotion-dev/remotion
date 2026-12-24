@@ -2454,6 +2454,7 @@ export const processNode = async ({
 				: null;
 		if (
 			precompositing.needsBlendMode &&
+			computedStyle.clip === 'auto' &&
 			computedStyle.backdropFilter?.startsWith('blur(') &&
 			!hidden &&
 			opacity > 0 &&
@@ -2558,6 +2559,7 @@ export const processNode = async ({
 						height: Math.min(context.canvas.height, box.bottom) - top,
 					});
 					if (group && blurred) {
+						// Chromium clamps even plus-lighter before the group fades.
 						group.globalCompositeOperation = precompositing.needsBlendMode;
 						group.drawImage(drawable, 0, 0);
 						drawable = group.canvas;
