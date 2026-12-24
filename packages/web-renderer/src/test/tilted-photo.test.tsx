@@ -218,6 +218,14 @@ test.runIf(server.browser === 'chromium')(
 			await render(2, 'fade'),
 		);
 
+		// With the far edge at the origin, the mask and photo should
+		// use the same 1x grid as a photo at layout resolution.
+		await expectExactPixels(
+			composition,
+			await render(9, 'masked'),
+			await render(8, 'masked'),
+		);
+
 		// The horizontal mask must span the full 2x source before projection.
 		const draws = vi.spyOn(
 			OffscreenCanvasRenderingContext2D.prototype,

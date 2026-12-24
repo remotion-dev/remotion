@@ -1747,7 +1747,9 @@ export const processNode = async ({
 			!hasBackdrop &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
-			defaultScale === 1 &&
+			// A gradient mask also needs the reverse correction when
+			// the near edge pushes average magnification above 1.5.
+			(defaultScale === 1 || (photoMask && defaultScale === 2)) &&
 			!filter &&
 			!preserve3d &&
 			// Apply the fade after projection. Gradient masks paint into the same
