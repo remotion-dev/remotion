@@ -309,7 +309,11 @@ export const SidebarCollapserControl: React.FC<{
 				onClick={side === 'left' ? toggleLeft : toggleRight}
 				renderAction={renderSidebarIcon}
 				unhoveredColor={LIGHT_TEXT}
-				style={side === 'left' ? {marginRight: 4} : undefined}
+				style={
+					side === 'left' && !experimentalNewLayout
+						? {marginRight: 4}
+						: undefined
+				}
 				aria-label={label}
 				aria-expanded={expanded}
 				aria-controls={

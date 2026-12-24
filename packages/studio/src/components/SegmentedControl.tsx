@@ -3,6 +3,7 @@ import {
 	BLACK_ALPHA_60,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
+	SELECTED_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
@@ -82,6 +83,7 @@ export const SidebarSegmentedControl: React.FC<{
 		items={items}
 		style={sidebarContainer}
 		itemStyle={sidebarItem}
+		selectedBackground={SELECTED_BACKGROUND}
 	/>
 );
 
@@ -110,6 +112,7 @@ export const SegmentedControl: React.FC<{
 		<SegmentedControlBase
 			items={items}
 			style={controlStyle}
+			selectedBackground={INPUT_BACKGROUND}
 			itemStyle={
 				size === 'compact' ? compactItem : size === 'medium' ? mediumItem : item
 			}
@@ -121,7 +124,8 @@ const SegmentedControlBase: React.FC<{
 	readonly items: SegmentedControlItem[];
 	readonly style: React.CSSProperties;
 	readonly itemStyle: React.CSSProperties;
-}> = ({items, style, itemStyle}) => {
+	readonly selectedBackground: string;
+}> = ({items, style, itemStyle, selectedBackground}) => {
 	const onKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLDivElement>) => {
 			if (
@@ -155,7 +159,12 @@ const SegmentedControlBase: React.FC<{
 	return (
 		<div style={style} onKeyDown={onKeyDown}>
 			{items.map((segment) => (
-				<Item key={segment.key} segment={segment} style={itemStyle} />
+				<Item
+					key={segment.key}
+					segment={segment}
+					style={itemStyle}
+					background={segment.selected ? selectedBackground : TRANSPARENT}
+				/>
 			))}
 		</div>
 	);
@@ -164,7 +173,8 @@ const SegmentedControlBase: React.FC<{
 const Item: React.FC<{
 	readonly segment: SegmentedControlItem;
 	readonly style: React.CSSProperties;
-}> = ({segment, style}) => {
+	readonly background: string;
+}> = ({segment, style, background}) => {
 	const {selected, onClick} = segment;
 	const {tabIndex} = useZIndex();
 
@@ -173,13 +183,13 @@ const Item: React.FC<{
 			...style,
 			opacity: onClick === null ? 0.5 : 1,
 			...hoverableStyle({
-				idleBackground: selected ? INPUT_BACKGROUND : TRANSPARENT,
-				hoverBackground: selected ? INPUT_BACKGROUND : TRANSPARENT,
+				idleBackground: background,
+				hoverBackground: background,
 				idleColor: selected ? WHITE : LIGHT_TEXT,
 				hoverColor: onClick === null ? LIGHT_TEXT : WHITE,
 			}),
 		};
-	}, [onClick, selected, style]);
+	}, [background, onClick, selected, style]);
 
 	return (
 		<button

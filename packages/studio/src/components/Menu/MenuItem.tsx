@@ -3,14 +3,9 @@ import type {SetStateAction} from 'react';
 import React, {useCallback, useMemo, useRef} from 'react';
 import ReactDOM from 'react-dom';
 import {
-	WHITE,
-	LIGHT_TEXT,
-	getBackgroundFromHoverState,
-} from '../../helpers/colors';
-import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
+	selectableHoverStyle,
 } from '../../helpers/hoverable';
 import {
 	isPointerSessionRelease,
@@ -98,18 +93,7 @@ export const MenuItem: React.FC<{
 			...(experimentalLayout && id === 'remotion'
 				? navigationIconButtonStyle
 				: null),
-			...hoverableStyle({
-				idleBackground: getBackgroundFromHoverState({
-					hovered: false,
-					selected,
-				}),
-				hoverBackground: getBackgroundFromHoverState({
-					hovered: true,
-					selected,
-				}),
-				idleColor: selected ? WHITE : LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
+			...selectableHoverStyle(selected),
 		};
 	}, [experimentalLayout, id, selected]);
 

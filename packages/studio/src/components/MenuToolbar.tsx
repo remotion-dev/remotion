@@ -133,7 +133,7 @@ const StudioNavigation: React.FC<{
 			style={{
 				display: 'flex',
 				alignItems: 'center',
-				gap: 2,
+				gap: 3,
 				height: MENU_TOOLBAR_HEIGHT,
 				width:
 					leftSidebarStatus === 'expanded' &&
@@ -142,7 +142,7 @@ const StudioNavigation: React.FC<{
 						? position.positionInPixels + SPLITTER_HANDLE_SIZE
 						: undefined,
 				minWidth: 'max-content',
-				padding: '0 6px',
+				padding: '0 4px 0 8px',
 				flexShrink: 0,
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
