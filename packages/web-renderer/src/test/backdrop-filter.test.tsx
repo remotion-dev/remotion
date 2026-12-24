@@ -339,7 +339,13 @@ const RoundedPanel = () => (
 		<Translated rounded />
 	</div>
 );
-const ClippedBlur = ({clipPath}: {readonly clipPath: string}) => (
+const ClippedBlur = ({
+	clipPath,
+	transform,
+}: {
+	readonly clipPath: string;
+	readonly transform: 'scale(2)' | 'rotate(90deg)' | null;
+}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -350,21 +356,58 @@ const ClippedBlur = ({clipPath}: {readonly clipPath: string}) => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
+				inset:
+					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
 				clipPath,
 				backdropFilter: 'blur(4px)',
 			}}
 		/>
 	</div>
 );
-const InsetBlur = () => <ClippedBlur clipPath="inset(0 0 50%)" />;
+const InsetBlur = () => (
+	<ClippedBlur transform={null} clipPath="inset(0 0 50%)" />
+);
 const RoundInsetBlur = () => (
-	<ClippedBlur clipPath="inset(0 0 50% round 6px)" />
+	<ClippedBlur transform={null} clipPath="inset(0 0 50% round 6px)" />
 );
 const PolygonBlur = () => (
-	<ClippedBlur clipPath="polygon(0 0, 100% 0, 100% 50%, 0 50%)" />
+	<ClippedBlur
+		transform={null}
+		clipPath="polygon(0 0, 100% 0, 100% 50%, 0 50%)"
+	/>
 );
-const CircleBlur = () => <ClippedBlur clipPath="circle(32px)" />;
+const CircleBlur = () => (
+	<ClippedBlur transform={null} clipPath="circle(32px)" />
+);
+const ZoomClip = () => (
+	<ClippedBlur transform="scale(2)" clipPath="inset(0 50% 0 0 round 5px)" />
+);
+const RotatedClip = () => (
+	<ClippedBlur
+		transform="rotate(90deg)"
+		clipPath="inset(0 50% 0 0 round 6px)"
+	/>
+);
+test.runIf(server.browser === 'chromium')(
+	'clips rotated and scaled glass after sampling the entire panel',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [RotatedClip, ZoomClip].map((component) => ({
+				composition: {
+					component,
+					id: component.name,
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+				},
+				frame: 0,
+			})),
+		});
+	},
+);
 const Edge = ({
 	rounded,
 	translated,

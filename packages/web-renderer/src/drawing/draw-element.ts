@@ -554,7 +554,10 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
+		const scaledPlane =
+			plane?.matrix.is2D && plane.matrix.a === scale && scale !== 1;
 		const alignEdges =
+			scaledPlane ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
@@ -620,7 +623,9 @@ export const drawElement = async ({
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
-			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			enlarged: Boolean(
+				(scaledBackdrop && totalMatrix.a > 1) || (scaledPlane && scale > 1),
+			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:

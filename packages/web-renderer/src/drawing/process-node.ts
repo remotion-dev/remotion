@@ -606,8 +606,15 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
+	const hasBlurredInset =
+		typeof precompositing.needsSvgClip === 'string' &&
+		precompositing.needsSvgClip.startsWith('inset(') &&
+		precompositing.needsSvgClip.includes(' round ') &&
+		computedStyle.backdropFilter?.startsWith('blur(');
 	const scaledInsetPaint =
-		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+		scaledInset && !hasBlurredInset && opacity === 1
+			? getInsetPaint(element, computedStyle)
+			: null;
 	const scaledLayer =
 		uniformScale &&
 		((unfilteredOpacity && precompositing.needsIsolation) ||
@@ -654,6 +661,28 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	// Keep the backdrop and the inset in panel coordinates. Rasterizing
+	// text in device space here would discard the inverse sampling transform.
+	const transformedInset =
+		hasBlurredInset &&
+		opacity === 1 &&
+		scale === 1 &&
+		totalMatrix.is2D &&
+		(totalMatrix.b !== 0 || uniformScale) &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		computedStyle.clip === 'auto' &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		element.getClientRects().length === 1;
+	if (transformedInset && !uniformScale) {
+		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -1525,6 +1554,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!transformedInset &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
@@ -1780,9 +1810,10 @@ export const processNode = async ({
 		const clippedBackdrop =
 			typeof clip === 'string' &&
 			backdropBlur &&
-			totalMatrix.isIdentity &&
+			(totalMatrix.isIdentity || transformedInset) &&
 			scale === 1 &&
-			layerScale === scale;
+			(layerScale === scale ||
+				(transformedInset && layerScale === totalMatrix.a));
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			backdropBlur &&
