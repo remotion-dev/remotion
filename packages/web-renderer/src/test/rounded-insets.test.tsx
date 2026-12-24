@@ -23,28 +23,40 @@ import {
 } from './fixtures/rounded-insets';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
+test('clips layered and transformed insets like native paint', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await loadFont({
+		family: 'Inset Bangers',
+		url: new URL('../../../example/public/bangers.woff2', import.meta.url).href,
+	});
+	// Keep all five 160px scenes at their original vertical origin.
+	// Moving curved clips down a row changes edge coverage in Chrome.
+	const fixtures = [
+		transformedInset,
+		flattenedInset,
+		layeredInset,
+		hiddenInsetBackface,
+		nestedInset,
+	];
+	await page.viewport(
+		fixtures.length * transformedInset.width,
+		transformedInset.height,
+	);
+	await expectNativePixels({
+		columns: fixtures.length,
+		cases: fixtures.map((composition) => ({composition, frame: 0})),
+	});
+});
+
 test.for([
 	fractionalCanvasWipe,
 	scaledInsetLabel,
 	scaledInsetBackground,
 	roundedInsets,
-	flattenedInset,
-	layeredInset,
-	transformedInset,
-	hiddenInsetBackface,
-	nestedInset,
 ])('clips $id like native paint', async (composition, t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
-	}
-
-	if (composition.id === nestedInset.id) {
-		await loadFont({
-			family: 'Inset Bangers',
-			url: new URL('../../../example/public/bangers.woff2', import.meta.url)
-				.href,
-		});
 	}
 
 	// Match the capture viewport to the exported frame. Software Chrome
