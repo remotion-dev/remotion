@@ -12,7 +12,7 @@ test('repeats linear gradients across the entire box', async () => {
 	// allows the CSS raster to keep each engine's diagonal hard-stop ties.
 	// Place the rotation at the native origin. Offsetting it in the grid
 	// changes the edge coverage in software Chromium.
-	const frames = [2, 0, 1];
+	const frames = [2, 0, 1, 3];
 	await expectNativePixels({
 		columns: frames.length,
 		cases: frames.map((frame) => ({

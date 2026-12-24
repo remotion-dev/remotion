@@ -2,6 +2,38 @@ import {useCurrentFrame} from 'remotion';
 
 const RepeatingLinearGradient = () => {
 	const frame = useCurrentFrame();
+	if (frame === 3) {
+		return (
+			<div style={{position: 'absolute', inset: 0, backgroundColor: 'black'}}>
+				{[2, 1.25].map((zoom, i) => (
+					<div
+						key={zoom}
+						style={{
+							position: 'absolute',
+							left: i === 0 ? 40 : 96,
+							top: 56,
+							zoom: i === 0 ? 1 : zoom,
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								zoom: i === 0 ? zoom : 1,
+								left: -20,
+								top: -12,
+								width: 40,
+								height: 24,
+								transform: 'rotate(90deg)',
+								backgroundImage:
+									'repeating-linear-gradient(90deg,red 0 4px,blue 4px 8px)',
+							}}
+						/>
+					</div>
+				))}
+			</div>
+		);
+	}
+
 	if (frame === 2) {
 		return (
 			<div style={{position: 'absolute', inset: 0, backgroundColor: 'black'}}>
@@ -64,5 +96,5 @@ export const repeatingLinearGradient = {
 	width: 160,
 	height: 112,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 4,
 };

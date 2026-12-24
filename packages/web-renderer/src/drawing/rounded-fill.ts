@@ -82,7 +82,6 @@ export const drawRoundedFill = async ({
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
-		![width, height, left, top].every(Number.isInteger) ||
 		(!hasRepeatingGradient(style.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -159,6 +158,10 @@ export const drawRoundedFill = async ({
 		rotatedRepeat && navigator.userAgent.includes('Firefox/')
 			? transformDOMRect({rect, matrix})
 			: null;
+	// CSS zoom can give the local box fractional dimensions. Only the
+	// final projected viewport must be integral when CSS paints the transform.
+	if (!bounds && ![width, height, left, top].every(Number.isInteger))
+		return false;
 	const originX = bounds ? Math.floor(bounds.left) : 0;
 	const originY = bounds ? Math.floor(bounds.top) : 0;
 	// Slice in CSS pixels before applying the destination transform.
@@ -209,14 +212,17 @@ export const drawRoundedFill = async ({
 							left: '0px',
 							top: '0px',
 							transformOrigin: '0 0',
+							// The embedded box reapplies CSS zoom to translations.
 							transform: new DOMMatrix()
+								.scale(1 / zoom)
 								.translate(-originX, -originY)
 								.multiply(matrix)
 								.translate(left, top)
+								.scale(zoom)
 								.toString(),
 						}
 					: local
-						? {margin: outset + 'px'}
+						? {margin: outset / zoom + 'px'}
 						: {
 								position: 'absolute',
 								left: left / zoom + 'px',
