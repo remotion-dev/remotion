@@ -318,6 +318,26 @@ export const getElementsNeedingIsolation = ({
 			isolatedElements.add(element);
 		}
 
+		// A basic clip can normally be applied directly on the parent canvas.
+		// A descendant blur must only sample paint inside the clipped group.
+		if (style.backdropFilter?.startsWith('blur(')) {
+			for (
+				let parent = element.parentElement;
+				parent && parent !== rootElement;
+				parent = parent.parentElement
+			) {
+				if (isolatedElements.has(parent)) break;
+				const ancestorStyle = getComputedStyle(parent);
+				if (
+					ancestorStyle.display !== 'contents' &&
+					/^(circle|ellipse|polygon|inset|path)\(/.test(ancestorStyle.clipPath)
+				) {
+					isolatedElements.add(parent);
+					break;
+				}
+			}
+		}
+
 		if (style.mixBlendMode === 'normal') {
 			continue;
 		}

@@ -889,3 +889,40 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+test.runIf(server.browser === 'chromium')(
+	'samples only paint inside a clipped backdrop root',
+	async () => {
+		const background = 'linear-gradient(90deg,black 50%,white 50%)';
+		const box = {position: 'absolute', inset: 0} as const;
+		await expectNativePixels({
+			columns: 2,
+			cases: [false, true].map((local) => ({
+				composition: {
+					id: local ? 'local-backdrop' : 'outside-backdrop',
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{...box, background: local ? 'white' : background}}>
+							<div style={{...box, clipPath: 'circle(50%)'}}>
+								{local ? (
+									<div style={{...box, inset: '14px 26px', background}} />
+								) : null}
+								<div
+									style={{
+										...box,
+										inset: '16px 28px',
+										backdropFilter: 'blur(4px)',
+										clipPath: 'inset(0 0 50%)',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+			})),
+		});
+	},
+);
