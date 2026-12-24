@@ -512,3 +512,66 @@ test.runIf(server.browser === 'chromium')(
 		).toBe(0);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'keeps a gradient flush with a transform-free text mask inside a rotated panel',
+	async () => {
+		const render = async (inset: number) => {
+			const {blob} = await renderStillOnWeb({
+				composition: {
+					id: 'nested-text-mask',
+					width: 128,
+					height: 112,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 32.25,
+								top: 16.25,
+								width: 80,
+								height: 104,
+								transform: 'rotate(90deg)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0.25,
+									width: 80,
+									height: 104,
+									overflow: 'hidden',
+									backgroundClip: 'text',
+									backgroundImage: 'linear-gradient(red,red)',
+								}}
+							>
+								Title
+								<div
+									style={{
+										position: 'absolute',
+										inset,
+										background: 'linear-gradient(blue,blue)',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 4,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			return blob({format: 'png'});
+		};
+
+		// An oversized solid gradient clipped to the host must cover the same pixels.
+		expect(
+			(await compareNativePixels(await render(0), await render(-2)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

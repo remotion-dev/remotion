@@ -1781,10 +1781,18 @@ export const calculateTransforms = ({
 			(t, i) => i > index && getTranslation(t.matrices) !== null,
 		);
 	let rotationRoot: Element | null = null;
+	const keepsLocalPivot = (node: Element, index: number) => {
+		const clip = transformStyleCache.get(node)?.backgroundClip;
+		return (
+			groupsCanvasAt(node, index) ||
+			(clip?.includes('text') && !clip.endsWith('border-box'))
+		);
+	};
+
 	// A host without a transform is absent from the transform chain on
 	// descendant walks. Check the skipped wrappers below the last pivot.
-	const hasCanvasHost = (owner: Element, index: number) => {
-		if (groupsCanvasAt(owner, index)) return true;
+	const hasLocalHost = (owner: Element, index: number) => {
+		if (keepsLocalPivot(owner, index)) return true;
 		if (!rotationRoot) return false;
 		const boundary = transforms[index + 1].element;
 		for (
@@ -1793,7 +1801,7 @@ export const calculateTransforms = ({
 			node = node.parentElement
 		) {
 			if (
-				groupsCanvasAt(node, index) &&
+				keepsLocalPivot(node, index) &&
 				transformStyleCache.get(node)?.display !== 'contents'
 			)
 				return true;
@@ -1855,11 +1863,7 @@ export const calculateTransforms = ({
 
 		// A text mask keeps its local pivot unless the bottom layer paints
 		// the whole border box. Use the owner's choice for descendants too.
-		const ownerClip = transformStyleCache.get(owner)?.backgroundClip;
-		if (
-			hasCanvasHost(owner, index) ||
-			(ownerClip?.includes('text') && !ownerClip.endsWith('border-box'))
-		) {
+		if (hasLocalHost(owner, index)) {
 			localBoundary = index;
 			break;
 		}
