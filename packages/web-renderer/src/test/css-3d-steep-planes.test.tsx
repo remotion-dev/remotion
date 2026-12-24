@@ -648,7 +648,9 @@ const groups = [
 		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
 		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
-	...clippedCards,
+	// A grid changes ten edge pixels on the grouped card. Keep it separate.
+	clippedCards[0],
+	planeGrid('clipped-cards', 1, clippedCards.slice(1)),
 ];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
