@@ -94,6 +94,7 @@ import {
 } from './fixtures/clip-path-shape-review';
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
+import {coverZoom} from './fixtures/cover-zoom';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
@@ -503,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
+			<Composition {...coverZoom} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
 			<Composition {...backgroundImageUrl} />
