@@ -368,17 +368,16 @@ type WithSchemaImplementationOptions = Omit<
 	};
 
 const withSchema: WithSchema = (untypedOptions: unknown) => {
-	const {Component: Inner, ...options} =
-		untypedOptions as WithSchemaImplementationOptions;
-	const Component =
+	const options = untypedOptions as WithSchemaImplementationOptions;
+	const ComponentForRendering =
 		options.schema.captions?.type === 'remotion-captions'
-			? withCaptionCollection(Inner)
-			: Inner;
+			? withCaptionCollection(options.Component)
+			: null;
 	if (!options.wrapInSequence) {
-		const LegacyWrapped = withInteractivitySchema({
-			...options,
-			Component,
-		} as WithInteractivitySchemaOptions<InteractivitySchema, object>);
+		const LegacyWrapped = withInteractivitySchema(
+			options as WithInteractivitySchemaOptions<InteractivitySchema, object>,
+			ComponentForRendering,
+		);
 		addSequenceStackTraces(LegacyWrapped);
 
 		return LegacyWrapped as React.FC<
@@ -387,6 +386,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 	}
 
 	const {
+		Component,
 		componentName,
 		schema,
 		wrapInSequence: _,
@@ -403,138 +403,139 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		Pick<SequenceProps, 'width' | 'height'> & {
 			readonly controls: SequenceControls | undefined;
 		};
-	const ComponentWrappedInSequence = forwardRef<
-		unknown,
-		ComponentWrappedInSequenceProps
-	>((props, ref) => {
-		const {canvasContent, compositions} = useContext(CompositionManager);
-		// The render callback runs after the exported wrapper has been initialized.
-		// eslint-disable-next-line @typescript-eslint/no-use-before-define
-		const componentIdentity = resolveComponentIdentity(Wrapped);
-		const isCurrentComposition = compositions.some(
-			(composition) =>
-				canvasContent?.type === 'composition' &&
-				composition.id === canvasContent.compositionId &&
-				composition.componentFromProps === componentIdentity,
-		);
-		const {width, height, ...propsWithoutDimensions} = props;
-		const {
-			durationInFrames,
-			from,
-			trimBefore,
-			playbackRate,
-			loop,
-			loopBehavior,
-			freeze,
-			hidden,
-			name,
-			showInTimeline,
-			controls,
-			premountFor,
-			postmountFor,
-			styleWhilePremounted,
-			styleWhilePostmounted,
-			...componentProps
-		} = layout === 'absolute-fill' ? propsWithoutDimensions : props;
-		const {
-			cropLeft,
-			cropRight,
-			cropTop,
-			cropBottom,
-			style,
-			...componentPropsWithoutCropping
-		} = componentProps as InteractiveCropProps & {
-			readonly style?: React.CSSProperties;
-			readonly [key: string]: unknown;
-		};
-		const {
-			effectivePremountFor,
-			effectivePostmountFor,
-			freezeFrame,
-			isPremountingOrPostmounting,
-			premountingActive,
-			postmountingActive,
-			premountingStyle,
-		} = usePremounting({
-			from: from ?? 0,
-			durationInFrames: resolveSequenceDuration({
+	const wrapInSequence = (Inner: typeof Component) =>
+		forwardRef<unknown, ComponentWrappedInSequenceProps>((props, ref) => {
+			const {canvasContent, compositions} = useContext(CompositionManager);
+			// The render callback runs after the exported wrapper has been initialized.
+			// eslint-disable-next-line @typescript-eslint/no-use-before-define
+			const componentIdentity = resolveComponentIdentity(Wrapped);
+			const isCurrentComposition = compositions.some(
+				(composition) =>
+					canvasContent?.type === 'composition' &&
+					composition.id === canvasContent.compositionId &&
+					composition.componentFromProps === componentIdentity,
+			);
+			const {width, height, ...propsWithoutDimensions} = props;
+			const {
 				durationInFrames,
+				from,
+				trimBefore,
 				playbackRate,
 				loop,
-			}),
-			premountFor: premountFor ?? null,
-			postmountFor: postmountFor ?? null,
-			style: style ?? null,
-			styleWhilePremounted: styleWhilePremounted ?? null,
-			styleWhilePostmounted: styleWhilePostmounted ?? null,
-			hideWhilePremounted: 'opacity',
-		});
-		const croppedStyle = useCropStyle({
-			cropLeft,
-			cropRight,
-			cropTop,
-			cropBottom,
-			style: premountingStyle,
-			componentName,
-		});
+				loopBehavior,
+				freeze,
+				hidden,
+				name,
+				showInTimeline,
+				controls,
+				premountFor,
+				postmountFor,
+				styleWhilePremounted,
+				styleWhilePostmounted,
+				...componentProps
+			} = layout === 'absolute-fill' ? propsWithoutDimensions : props;
+			const {
+				cropLeft,
+				cropRight,
+				cropTop,
+				cropBottom,
+				style,
+				...componentPropsWithoutCropping
+			} = componentProps as InteractiveCropProps & {
+				readonly style?: React.CSSProperties;
+				readonly [key: string]: unknown;
+			};
+			const {
+				effectivePremountFor,
+				effectivePostmountFor,
+				freezeFrame,
+				isPremountingOrPostmounting,
+				premountingActive,
+				postmountingActive,
+				premountingStyle,
+			} = usePremounting({
+				from: from ?? 0,
+				durationInFrames: resolveSequenceDuration({
+					durationInFrames,
+					playbackRate,
+					loop,
+				}),
+				premountFor: premountFor ?? null,
+				postmountFor: postmountFor ?? null,
+				style: style ?? null,
+				styleWhilePremounted: styleWhilePremounted ?? null,
+				styleWhilePostmounted: styleWhilePostmounted ?? null,
+				hideWhilePremounted: 'opacity',
+			});
+			const croppedStyle = useCropStyle({
+				cropLeft,
+				cropRight,
+				cropTop,
+				cropBottom,
+				style: premountingStyle,
+				componentName,
+			});
 
-		return (
-			<Freeze frame={freezeFrame} active={isPremountingOrPostmounting}>
-				<SequenceWithoutSchema
-					_remotionInternalSingleChildComponent={
-						isCurrentComposition ? null : componentIdentity
-					}
-					layout={layout}
-					{...(layout === 'absolute-fill'
-						? {
-								width,
-								height,
-								style: {overflow: 'hidden', ...croppedStyle},
-								ref: ref as React.ForwardedRef<HTMLDivElement>,
-							}
-						: {})}
-					durationInFrames={durationInFrames}
-					from={from}
-					trimBefore={trimBefore}
-					playbackRate={playbackRate}
-					loop={loop}
-					loopBehavior={loopBehavior}
-					freeze={freeze}
-					hidden={hidden}
-					name={name ?? componentName}
-					documentationLink={
-						documentationLink ??
-						'https://www.remotion.dev/docs/interactive-create'
-					}
-					showInTimeline={isCurrentComposition ? false : showInTimeline}
-					controls={controls}
-					_remotionInternalPremountDisplay={effectivePremountFor || null}
-					_remotionInternalPostmountDisplay={effectivePostmountFor || null}
-					_remotionInternalIsPremounting={premountingActive}
-					_remotionInternalIsPostmounting={postmountingActive}
-				>
-					{React.createElement(Component, {
-						...componentPropsWithoutCropping,
-						...(layout === 'none'
-							? {style: croppedStyle ?? undefined, ref}
-							: {}),
-					} as React.ComponentProps<typeof Component>)}
-				</SequenceWithoutSchema>
-			</Freeze>
-		);
-	});
-	const Wrapped = withInteractivitySchema({
-		...rest,
-		Component: ComponentWrappedInSequence,
-		componentName,
-		schema: {
-			...schema,
-			...transformSchema,
-			...baseSchema,
-			...cropSchema,
+			return (
+				<Freeze frame={freezeFrame} active={isPremountingOrPostmounting}>
+					<SequenceWithoutSchema
+						_remotionInternalSingleChildComponent={
+							isCurrentComposition ? null : componentIdentity
+						}
+						layout={layout}
+						{...(layout === 'absolute-fill'
+							? {
+									width,
+									height,
+									style: {overflow: 'hidden', ...croppedStyle},
+									ref: ref as React.ForwardedRef<HTMLDivElement>,
+								}
+							: {})}
+						durationInFrames={durationInFrames}
+						from={from}
+						trimBefore={trimBefore}
+						playbackRate={playbackRate}
+						loop={loop}
+						loopBehavior={loopBehavior}
+						freeze={freeze}
+						hidden={hidden}
+						name={name ?? componentName}
+						documentationLink={
+							documentationLink ??
+							'https://www.remotion.dev/docs/interactive-create'
+						}
+						showInTimeline={isCurrentComposition ? false : showInTimeline}
+						controls={controls}
+						_remotionInternalPremountDisplay={effectivePremountFor || null}
+						_remotionInternalPostmountDisplay={effectivePostmountFor || null}
+						_remotionInternalIsPremounting={premountingActive}
+						_remotionInternalIsPostmounting={postmountingActive}
+					>
+						{React.createElement(Inner, {
+							...componentPropsWithoutCropping,
+							...(layout === 'none'
+								? {style: croppedStyle ?? undefined, ref}
+								: {}),
+						} as React.ComponentProps<typeof Component>)}
+					</SequenceWithoutSchema>
+				</Freeze>
+			);
+		});
+	const Wrapped = withInteractivitySchema(
+		{
+			...rest,
+			Component: wrapInSequence(Component),
+			componentName,
+			schema: {
+				...schema,
+				...transformSchema,
+				...baseSchema,
+				...cropSchema,
+			},
+			supportsEffects: false,
 		},
-		supportsEffects: false,
-	});
+		ComponentForRendering ? wrapInSequence(ComponentForRendering) : null,
+	);
 	addSequenceStackTraces(Wrapped);
 
 	return Wrapped as React.FC<
