@@ -310,7 +310,13 @@ const HiddenPanel = () => (
 	</>
 );
 
-const BlurWithMask = ({rounded}: {readonly rounded: boolean}) => (
+const BlurWithMask = ({
+	rounded,
+	opacity,
+}: {
+	readonly rounded: boolean;
+	readonly opacity: number;
+}) => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
 			style={{
@@ -328,14 +334,16 @@ const BlurWithMask = ({rounded}: {readonly rounded: boolean}) => (
 				inset: 8,
 				borderRadius: rounded ? 12 : 0,
 				backdropFilter: 'blur(4px)',
+				opacity,
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
 		/>
 	</div>
 );
 
-const MaskedBlur = () => <BlurWithMask rounded={false} />;
-const RoundedMaskedBlur = () => <BlurWithMask rounded />;
+const MaskedBlur = () => <BlurWithMask rounded={false} opacity={1} />;
+const RoundedMaskedBlur = () => <BlurWithMask rounded opacity={1} />;
+const FadingMaskedBlur = () => <BlurWithMask rounded opacity={2 / 3} />;
 
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
@@ -508,6 +516,8 @@ test.runIf(server.browser === 'chromium')(
 					RoundedEdge,
 					MaskedBlur,
 					RoundedMaskedBlur,
+					// Software Chrome rounds faded blur samples differently.
+					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
 				].map((component) => ({
 					composition: {
 						id: component.name,

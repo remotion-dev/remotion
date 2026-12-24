@@ -335,21 +335,18 @@ export const drawElement = async ({
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+
 	if (
 		!hidden &&
 		(colorFilter ||
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		computedStyle.opacity === '1' &&
+		(computedStyle.opacity === '1' || plane?.masked) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
-				// The isolated mask runs after the blur samples its parent.
-				(computedStyle.maskImage === 'none' ||
-					(plane?.matrix.isIdentity &&
-						scale === 1 &&
-						backdropFilter.startsWith('blur('))) &&
+				(computedStyle.maskImage === 'none' || plane?.masked) &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&

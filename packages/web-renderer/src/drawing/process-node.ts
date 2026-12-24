@@ -1774,6 +1774,7 @@ export const processNode = async ({
 				(layerScale > scale && backdropBlur));
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
+			computedStyle.clip === 'auto' &&
 			backdropBlur &&
 			totalMatrix.isIdentity &&
 			scale === 1 &&
@@ -1785,6 +1786,8 @@ export const processNode = async ({
 			!fullLayer.projectedRect &&
 			(planeBackdrop || maskedBackdrop)
 				? {
+						// The restarted walk has already removed the CSS mask.
+						masked: Boolean(maskedBackdrop),
 						element,
 						canvas: context.canvas,
 						parent: rasterParent,
