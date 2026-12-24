@@ -52,6 +52,7 @@ import {
 	clipPathShapes,
 	clipPathReferences,
 } from './fixtures/clip-path';
+import {clipPathBox} from './fixtures/clip-path-box';
 import {clipPathCircle} from './fixtures/clip-path-circle';
 import {
 	clipPathDescendantFilter,
@@ -862,6 +863,7 @@ export const Root: React.FC = () => {
 				<Composition {...clipPathShapes} />
 				<Composition {...clipPathReferences} />
 				<Composition {...mixedClipShapes} />
+				<Composition {...clipPathBox} />
 				<Composition {...clipPathPolygon} />
 				<Composition {...clipPathPolygonFillRules} />
 				<Composition {...clipPathPath} />

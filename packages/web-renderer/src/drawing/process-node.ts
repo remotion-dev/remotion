@@ -1236,8 +1236,8 @@ export const processNode = async ({
 					? parentRect
 					: precomposeRect;
 			const image = await createSvgClipMask({
+				element,
 				zoom: null,
-				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
 				precomposeRect: paintRect,

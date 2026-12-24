@@ -353,12 +353,12 @@ export const handleSvgClip = async ({
 			? resource
 			: element;
 	const image = await createSvgClipMask({
+		element,
 		zoom:
 			typeof resource === 'string' || element instanceof SVGSVGElement
 				? (zoomSource.currentCSSZoom ?? 1)
 				: null,
 		fill: null,
-		ownerDocument: element.ownerDocument,
 		resource,
 		maskRect,
 		precomposeRect,
