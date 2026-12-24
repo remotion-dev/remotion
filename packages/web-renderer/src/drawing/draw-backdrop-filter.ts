@@ -790,9 +790,9 @@ export const drawRotatedBackdrop = async (
 	options: BackdropOptions,
 	matrix: DOMMatrix,
 	parent: DOMRect,
-	{colorFilter, radius}: {colorFilter: boolean; radius: number},
+	colorFilter: boolean,
 ) => {
-	const {context, width, height, scale, left, top} = options;
+	const {context, width, height, scale, left, top, radius} = options;
 	if (
 		!Number.isInteger(width) ||
 		!Number.isInteger(height) ||
@@ -873,6 +873,7 @@ export const drawRotatedBackdrop = async (
 			clipPanel();
 			return await drawBackdropColor({
 				...options,
+				radius: 0,
 				left: x,
 				top: y,
 				width: right - x,
@@ -909,6 +910,7 @@ export const drawRotatedBackdrop = async (
 		if (
 			!(await drawBackdropBlur({
 				...options,
+				radius: 0,
 				context: ctx,
 				left: 0,
 				top: 0,

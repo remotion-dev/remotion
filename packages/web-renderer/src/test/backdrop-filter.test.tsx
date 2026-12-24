@@ -716,6 +716,64 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
+	'zooms a rotated panel with square and rounded corners',
+	async () => {
+		const cases = [
+			['blur(0.1px)', 0],
+			['blur(4px)', 0],
+			['invert(1)', 0],
+			['blur(4px)', 8],
+			['invert(1)', 8],
+		] as const;
+		await expectNativePixels({
+			columns: 2,
+			cases: cases.map(([filter, borderRadius], index) => ({
+				frame: 0,
+				composition: {
+					id: `ZoomRotatedGlass-${index}`,
+					width: 128,
+					height: 96,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								background:
+									filter === 'blur(0.1px)'
+										? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
+										: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									left: 44,
+									top: 24,
+									width: 40,
+									height: 48,
+									transform: 'rotate(90deg) scale(2)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										borderRadius,
+										backdropFilter: filter,
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
 	'keeps a neutral rotated filter sharp and resolves percentage centering',
 	async () => {
 		const render = async (frame: number) =>
@@ -814,63 +872,5 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
 			0,
 		);
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
-	'zooms a rotated panel with square and rounded corners',
-	async () => {
-		const cases = [
-			['blur(0.1px)', 0],
-			['blur(4px)', 0],
-			['invert(1)', 0],
-			['blur(4px)', 8],
-			['invert(1)', 8],
-		] as const;
-		await expectNativePixels({
-			columns: 2,
-			cases: cases.map(([filter, borderRadius], index) => ({
-				frame: 0,
-				composition: {
-					id: `ZoomRotatedGlass-${index}`,
-					width: 128,
-					height: 96,
-					fps: 30,
-					durationInFrames: 1,
-					component: () => (
-						<div
-							style={{
-								position: 'absolute',
-								inset: 0,
-								background:
-									filter === 'blur(0.1px)'
-										? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
-										: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
-							}}
-						>
-							<div
-								style={{
-									position: 'absolute',
-									left: 44,
-									top: 24,
-									width: 40,
-									height: 48,
-									transform: 'rotate(90deg) scale(2)',
-								}}
-							>
-								<div
-									style={{
-										position: 'absolute',
-										inset: 0,
-										borderRadius,
-										backdropFilter: filter,
-									}}
-								/>
-							</div>
-						</div>
-					),
-				},
-			})),
-		});
 	},
 );

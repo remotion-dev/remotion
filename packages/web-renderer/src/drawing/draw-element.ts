@@ -686,10 +686,12 @@ export const drawElement = async ({
 			scale: backdropScale,
 		};
 		blurred = rotated
-			? await drawRotatedBackdrop(options, totalMatrix, parentRect, {
-					colorFilter: Boolean(colorFilter),
-					radius: panelRadius,
-				})
+			? await drawRotatedBackdrop(
+					{...options, radius: panelRadius},
+					totalMatrix,
+					parentRect,
+					Boolean(colorFilter),
+				)
 			: await drawBackdrop(options);
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
