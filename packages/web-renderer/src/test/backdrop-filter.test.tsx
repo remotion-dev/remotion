@@ -256,7 +256,13 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
-const ColorOverBlur = ({filter}: {readonly filter: string}) => (
+const ColorOverBlur = ({
+	filter,
+	rotated = false,
+}: {
+	readonly filter: string;
+	readonly rotated?: boolean;
+}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -267,11 +273,12 @@ const ColorOverBlur = ({filter}: {readonly filter: string}) => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
+				inset: rotated ? '8px 20px' : 8,
+				transform: rotated ? 'rotate(90deg)' : undefined,
 				backdropFilter: 'blur(4px)',
 				filter,
 				background: filter === 'contrast(2)' ? '#eef3' : 'transparent',
-				borderRadius: filter === 'contrast(2)' ? 0 : 8,
+				borderRadius: rotated || filter === 'contrast(2)' ? 0 : 8,
 			}}
 		>
 			{filter === 'opacity(0.6666667)' ? null : (
@@ -285,6 +292,9 @@ const ColorOverBlur = ({filter}: {readonly filter: string}) => (
 
 const FadedFilteredBlur = () => <ColorOverBlur filter="opacity(0.6666667)" />;
 const IdentityFilteredBlur = () => <ColorOverBlur filter="opacity(1)" />;
+const RotatedFilteredBlur = () => (
+	<ColorOverBlur rotated filter="brightness(0.5)" />
+);
 const FilteredBlur = () => <ColorOverBlur filter="brightness(0.5)" />;
 const ContrastedBlur = () => <ColorOverBlur filter="contrast(2)" />;
 const DropShadowBlur = () => (
@@ -885,6 +895,28 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 );
 
 test.runIf(server.browser === 'chromium')(
+	'samples the parent under a rotated brightness filter',
+	async () => {
+		await expectNativePixels({
+			columns: 1,
+			cases: [
+				{
+					composition: {
+						id: 'rotated-filtered-blur',
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+						component: RotatedFilteredBlur,
+					},
+					frame: 0,
+				},
+			],
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
 	'leaves pixels outside clipped and fragmented glass panels intact',
 	async () => {
 		const {blob} = await renderStillOnWeb({
@@ -906,6 +938,18 @@ test.runIf(server.browser === 'chromium')(
 								clip: 'rect(0px, 30px, 60px, 0px)',
 								backdropFilter: 'blur(4px)',
 								filter: 'brightness(0.5)',
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 100,
+								top: 60,
+								width: 60,
+								height: 20,
+								clip: 'rect(0px, 30px, 20px, 0px)',
+								backdropFilter: 'invert(1)',
+								filter: 'opacity(1)',
 							}}
 						/>
 						<div
@@ -939,7 +983,7 @@ test.runIf(server.browser === 'chromium')(
 			const ctx = new OffscreenCanvas(160, 80).getContext('2d')!;
 			ctx.drawImage(image, 0, 0);
 			for (const [x, y, w, h] of [
-				[130, 0, 30, 60],
+				[130, 0, 30, 80],
 				[40, 0, 20, 80],
 				[60, 40, 40, 40],
 			]) {

@@ -25,6 +25,7 @@ import {doRectsIntersect} from './do-rects-intersect';
 import {
 	drawBackdropBlur,
 	drawFilteredBlur,
+	filterPanel,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
@@ -659,6 +660,31 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	// A rotation needs the parent sample in panel coordinates. Dimming is
+	// linear and cannot clip channels, so it can follow the combined paint.
+	const filteredPanel =
+		precompositing.needsFilterPrecompositing &&
+		/^brightness\((?:0(?:\.\d+)?|1)\)$/.test(
+			precompositing.needsFilterPrecompositing,
+		) &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		totalMatrix.is2D &&
+		totalMatrix.b !== 0 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		scale === 1 &&
+		opacity === 1 &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsBlendMode &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.clip === 'auto' &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		element.getClientRects().length === 1;
+	if (filteredPanel) {
+		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -1525,6 +1551,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!filteredPanel &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
@@ -1789,9 +1816,10 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop)
+			(planeBackdrop || maskedBackdrop || (filteredPanel && layerScale === 1))
 				? {
 						element,
+						filtered: Boolean(filteredPanel),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -2074,7 +2102,14 @@ export const processNode = async ({
 				: null;
 		if (!strips && !svgFilteredLayer && filter) {
 			const blurOpacity = backdropBlur ? opacityFilter : null;
-			let foregroundFiltered = false;
+			let foregroundFiltered = projectedBackdrop?.filtered
+				? await filterPanel(
+						tempContext,
+						filter,
+						element.ownerDocument,
+						internalState,
+					)
+				: false;
 			const shadowOnly =
 				backdropBlur && /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
 			if (

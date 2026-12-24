@@ -868,6 +868,50 @@ export const drawRotatedBackdrop = async (
 	}
 };
 
+const backdropOptions = (
+	ownerDocument: Document,
+	internalState: InternalState,
+) => ({
+	ownerDocument,
+	scale: 1,
+	colorState: internalState,
+	tint: 'rgba(0, 0, 0, 0)',
+	border: null,
+	shadow: null,
+	paintCaption: null,
+	plane: null,
+	enlarged: false,
+});
+
+export const filterPanel = async (
+	foreground: OffscreenCanvasRenderingContext2D,
+	filter: string,
+	ownerDocument: Document,
+	internalState: InternalState,
+) => {
+	const options = backdropOptions(ownerDocument, internalState);
+	// Use the same sRGB matrix on the foreground. Canvas brightness
+	// truncates half-white to 127 instead of rounding to 128.
+	foreground.save();
+	try {
+		foreground.globalCompositeOperation = 'copy';
+		foreground.globalAlpha = 1;
+		return await drawBackdropColor({
+			...options,
+			context: foreground,
+			filter,
+			radius: 0,
+			roundedBox: null,
+			left: 0,
+			top: 0,
+			width: foreground.canvas.width,
+			height: foreground.canvas.height,
+		});
+	} finally {
+		foreground.restore();
+	}
+};
+
 export const drawFilteredBlur = async ({
 	context,
 	foreground,
@@ -892,17 +936,7 @@ export const drawFilteredBlur = async ({
 	if (sample.width <= 0 || sample.height <= 0) return false;
 	const left = Math.max(0, sample.left);
 	const top = Math.max(0, sample.top);
-	const options = {
-		ownerDocument,
-		scale: 1,
-		colorState: internalState,
-		tint: 'rgba(0, 0, 0, 0)',
-		border: null,
-		shadow: null,
-		paintCaption: null,
-		plane: null,
-		enlarged: false,
-	};
+	const options = backdropOptions(ownerDocument, internalState);
 	// Chrome filters the backdrop and foreground separately. A translucent
 	// tint can clamp before the two surfaces are composited.
 	const blurred = await drawBackdropBlur({
@@ -920,24 +954,5 @@ export const drawFilteredBlur = async ({
 	// A drop shadow belongs only to the foreground alpha, so leave it
 	// for the normal CSS filter pass after painting the backdrop.
 	if (!blurred || !filter) return false;
-	// Use the same sRGB matrix on the foreground. Canvas brightness
-	// truncates half-white to 127 instead of rounding to 128.
-	foreground.save();
-	try {
-		foreground.globalCompositeOperation = 'copy';
-		foreground.globalAlpha = 1;
-		return await drawBackdropColor({
-			...options,
-			context: foreground,
-			filter,
-			radius: 0,
-			roundedBox: null,
-			left: 0,
-			top: 0,
-			width: foreground.canvas.width,
-			height: foreground.canvas.height,
-		});
-	} finally {
-		foreground.restore();
-	}
+	return filterPanel(foreground, filter, ownerDocument, internalState);
 };

@@ -383,7 +383,10 @@ export const drawElement = async ({
 			(chromiumBackdrop &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		(computedStyle.filter === 'none' ||
+			(internalState.projectedBackdrop?.element === element &&
+				internalState.projectedBackdrop.filtered) ||
 			(computedStyle.filter === 'opacity(1)' &&
+				computedStyle.clip === 'auto' &&
 				internalState.filteredLayer !== element &&
 				chromiumBackdrop)) &&
 		computedStyle.mixBlendMode === 'normal' &&
@@ -555,6 +558,7 @@ export const drawElement = async ({
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
 		const alignEdges =
+			plane?.filtered ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
