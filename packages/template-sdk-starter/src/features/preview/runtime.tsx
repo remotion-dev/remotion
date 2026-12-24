@@ -36,7 +36,7 @@ import {
   type PreviewRequest,
 } from "./bridge";
 import { observeGestures } from "./gestures";
-import { ScaleEdges } from "./scale-edges";
+import { SelectionHandles } from "./selection-handles";
 import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
@@ -244,8 +244,8 @@ const PreviewApp: React.FC<{
             />
           </Canvas>
           {options.showOutlines && state.player && container ? (
-            <ScaleEdges
-              key={`scale-edges-${composition.id}`}
+            <SelectionHandles
+              key={`selection-handles-${composition.id}`}
               controller={controller}
               player={state.player}
               container={container}
