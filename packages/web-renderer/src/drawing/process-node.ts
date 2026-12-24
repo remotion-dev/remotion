@@ -467,6 +467,51 @@ const gradientDepth = (
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
 };
 
+// A caption or a layout wrapper can come before the full-size image.
+// Check only perspective surfaces eligible for a higher raster density.
+const hasFillingPhoto = (
+	element: HTMLElement | SVGElement,
+	rect: DOMRect,
+	visibility: InternalState['visibility'],
+) => {
+	const images =
+		element instanceof HTMLImageElement
+			? [element]
+			: element.getElementsByTagName('img');
+	for (let i = 0; i < images.length; i++) {
+		const image = images[i];
+		if (image.naturalWidth < rect.width || image.naturalHeight < rect.height)
+			continue;
+		if (image === element) return true;
+		const zoom = (image.currentCSSZoom ?? 1) / (element.currentCSSZoom ?? 1);
+		if (
+			image.offsetWidth * zoom < element.clientWidth ||
+			image.offsetHeight * zoom < element.clientHeight
+		)
+			continue;
+		if (
+			visibility.has(image)
+				? visibility.get(image) !== 'visible'
+				: isHiddenInComposition(image, element, getComputedStyle(image))
+		)
+			continue;
+		// The scaffold itself is hidden, so use the composition's visibility
+		// above and only ask the browser about opacity and box generation.
+		if (image.checkVisibility?.({opacityProperty: true}) === false) continue;
+		const host = element.getBoundingClientRect();
+		const bounds = image.getBoundingClientRect();
+		if (
+			bounds.right > host.left &&
+			bounds.left < host.right &&
+			bounds.bottom > host.top &&
+			bounds.top < host.bottom
+		)
+			return true;
+	}
+
+	return false;
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -1694,14 +1739,9 @@ export const processNode = async ({
 		// corner. A mirrored tilt can therefore keep a lower density.
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
-		const photo = is3DPrecomposition
-			? element instanceof HTMLImageElement
-				? element
-				: element.firstElementChild
-			: null;
 		const tiltedPhoto =
+			is3DPrecomposition &&
 			!hasBackdrop &&
-			photo instanceof HTMLImageElement &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
 			defaultScale === 1 &&
@@ -1711,11 +1751,8 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			layerPixelWidth === null &&
 			layerPixelHeight === null &&
-			photo.offsetWidth >= element.clientWidth &&
-			photo.offsetHeight >= element.clientHeight &&
-			photo.naturalWidth >= rasterDimensions.width &&
-			photo.naturalHeight >= rasterDimensions.height &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent);
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			hasFillingPhoto(element, rasterDimensions, internalState.visibility);
 		const sourceScale =
 			shadowInput || tiltedPhoto
 				? shadowSourceScale({

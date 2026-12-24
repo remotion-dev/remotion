@@ -39,7 +39,20 @@ const tilts = [
 	{turn: 'rotateX(-15deg) rotateY(20deg)', density: 2, horizontal: false},
 	{turn: 'rotateX(15deg) rotateY(20deg)', density: 1, horizontal: false},
 ];
-const TiltedPhoto = ({direct = false}: {readonly direct?: boolean}) => {
+type PhotoLayout =
+	| 'wrapped'
+	| 'direct'
+	| 'nested'
+	| 'label'
+	| 'hidden'
+	| 'small'
+	| 'outside'
+	| 'transparent';
+const TiltedPhoto = ({
+	variant = 'wrapped',
+}: {
+	readonly variant?: PhotoLayout;
+}) => {
 	const frame = useCurrentFrame();
 	if (frame < 2) {
 		// A transparent image must leave the filtered backdrop visible.
@@ -84,24 +97,64 @@ const TiltedPhoto = ({direct = false}: {readonly direct?: boolean}) => {
 		height: 296 * density,
 		transform: `perspective(570px) ${turn} scale(${1.375 / density})`,
 	} as const;
-	if (direct)
+	if (variant === 'direct')
 		return (
 			<Img
 				src={full}
 				style={{...layout, objectFit: 'cover', display: 'block'}}
 			/>
 		);
+	const photo = (
+		<Img
+			src={reference && expected === 1 ? low : full}
+			style={{
+				width: '100%',
+				height: '100%',
+				objectFit: 'cover',
+				display: 'block',
+			}}
+		/>
+	);
 	return (
 		<div style={{...layout, overflow: 'hidden'}}>
-			<Img
-				src={reference && expected === 1 ? low : full}
-				style={{
-					width: '100%',
-					height: '100%',
-					objectFit: 'cover',
-					display: 'block',
-				}}
-			/>
+			{variant === 'wrapped' ? (
+				photo
+			) : variant === 'nested' ? (
+				<>
+					<span />
+					<div style={{position: 'absolute', inset: 0}}>
+						<picture>{photo}</picture>
+					</div>
+				</>
+			) : (
+				<>
+					<div
+						style={{
+							position: 'absolute',
+							top: 120,
+							color: 'white',
+							font: 'bold 18px Arial',
+						}}
+					>
+						Friday night
+					</div>
+					{variant !== 'label' && (
+						<div
+							style={{
+								position: 'absolute',
+								width: '100%',
+								height: '100%',
+								left: variant === 'outside' ? 400 : 0,
+								...(variant === 'small' ? {width: 10, height: 10} : {}),
+								visibility: variant === 'hidden' ? 'hidden' : 'visible',
+								opacity: variant === 'transparent' ? 0 : 1,
+							}}
+						>
+							{photo}
+						</div>
+					)}
+				</>
+			)}
 		</div>
 	);
 };
@@ -117,12 +170,13 @@ const composition = {
 test.runIf(server.browser === 'chromium')(
 	'preserves image detail on tilted planes',
 	async () => {
-		const render = async (frame: number, direct = false) =>
+		const render = async (frame: number, variant: PhotoLayout = 'wrapped') =>
 			(
 				await renderStillOnWeb({
-					composition: direct
-						? {...composition, component: () => <TiltedPhoto direct />}
-						: composition,
+					composition: {
+						...composition,
+						component: () => <TiltedPhoto variant={variant} />,
+					},
 					frame,
 					inputProps: {},
 					licenseKey: 'free-license',
@@ -132,13 +186,24 @@ test.runIf(server.browser === 'chromium')(
 		for (let frame = 0; frame < composition.durationInFrames; frame += 2) {
 			const reference = await render(frame + 1);
 			await expectExactPixels(composition, reference, await render(frame));
-			// Moving the transform onto the image must preserve the same detail.
-			if (frame >= 2)
+			// The image may carry the transform or sit inside a layout wrapper.
+			if (frame < 2) continue;
+			for (const variant of ['direct', 'nested'] as const)
 				await expectExactPixels(
 					composition,
 					reference,
-					await render(frame, true),
+					await render(frame, variant),
 				);
 		}
+
+		// An unrelated image must not change how the label is sampled.
+		const label = await render(2, 'label');
+		for (const variant of [
+			'small',
+			'hidden',
+			'outside',
+			'transparent',
+		] as const)
+			await expectExactPixels(composition, label, await render(2, variant));
 	},
 );
