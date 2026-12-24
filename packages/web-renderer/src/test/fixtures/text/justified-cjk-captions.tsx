@@ -44,7 +44,7 @@ const Annotation = ({frame}: {readonly frame: number}) => (
 				</ruby>
 				へ<br />
 				<ruby style={{rubyPosition: 'under'}}>
-					Title<rt>Note</rt>
+					Title<rt style={{transform: 'translateX(12px)'}}>Note</rt>
 				</ruby>
 			</>
 		) : frame === 6 ? (

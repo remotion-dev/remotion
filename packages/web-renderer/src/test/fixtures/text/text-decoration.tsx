@@ -282,6 +282,7 @@ export const textDecorationWavy = {
 
 const UnderlineInk = () => {
 	const frame = useCurrentFrame();
+	const inline = {position: 'absolute', font: '24px/48px Arial'} as const;
 	return (
 		<AbsoluteFill
 			style={{
@@ -292,13 +293,13 @@ const UnderlineInk = () => {
 			}}
 		>
 			<div style={{textDecoration: 'underline'}}>
-				{frame === 0 ? 'playing jazz' : <div>playing jazz</div>}
+				{frame !== 1 ? 'playing jazz' : <div>playing jazz</div>}
 			</div>
 			<div dir="rtl" style={{textDecoration: 'underline'}}>
 				שלום (עולם)
 			</div>
 			<div style={{textDecoration: 'underline double'}}>
-				{frame === 0 ? (
+				{frame !== 1 ? (
 					'Fly high'
 				) : (
 					<>
@@ -306,6 +307,38 @@ const UnderlineInk = () => {
 					</>
 				)}
 			</div>
+			{/* The RTL row leaves space on the left, the other rows on the right. */}
+			{frame !== 1 ? (
+				<>
+					<div style={{...inline, left: 200, top: 8}}>
+						A{' '}
+						<span style={{textDecoration: 'underline wavy #d13131 2px'}}>
+							glyph
+						</span>
+					</div>
+					{frame >= 2 ? (
+						<div style={{...inline, left: 16, top: 56}}>
+							Was{' '}
+							<strong
+								style={{
+									textDecoration:
+										frame === 2
+											? 'line-through double #2b9a66 2px'
+											: 'line-through #2b9a66 2px',
+								}}
+							>
+								$60
+							</strong>
+						</div>
+					) : null}
+					<div style={{...inline, left: 160, top: 104}}>
+						A{' '}
+						<span style={{textDecoration: 'overline dotted #1976d2 3px'}}>
+							label
+						</span>
+					</div>
+				</>
+			) : null}
 		</AbsoluteFill>
 	);
 };
@@ -315,7 +348,7 @@ export const underlineInk = {
 	width: 320,
 	height: 168,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 	component: UnderlineInk,
 } as const;
 

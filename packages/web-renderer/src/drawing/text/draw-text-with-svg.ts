@@ -162,6 +162,19 @@ const copyRuns = (
 		);
 		copyTypography(run, style);
 		if (semanticRuns.has(child.localName)) run.style.display = style.display;
+		if (child.localName === 'rt' || child.localName === 'ruby') {
+			for (const property of [
+				'transform',
+				'transform-origin',
+				'transform-box',
+				'translate',
+				'rotate',
+				'scale',
+			]) {
+				run.style.setProperty(property, style.getPropertyValue(property));
+			}
+		}
+
 		for (const property of [
 			'vertical-align',
 			'background-color',
@@ -307,10 +320,18 @@ function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
 
 // Only inspect inline runs that copyRuns can reproduce. Block descendants
 // decide independently when the walker reaches them.
-export const hasTextAnnotations = (
+const hasInlineAnnotations = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
 ) => {
+	// Preserve the canvas path for underlines that explicitly run through ink.
+	// For other decorations the browser places lines relative to the glyphs.
+	if (
+		style.textDecorationLine !== 'none' &&
+		(style.textDecorationLine !== 'underline' ||
+			style.textDecorationSkipInk !== 'none')
+	)
+		return true;
 	if (style.textEmphasisStyle && style.textEmphasisStyle !== 'none')
 		return true;
 	for (const child of block.children) {
@@ -320,7 +341,7 @@ export const hasTextAnnotations = (
 		const childStyle = getComputedStyle(child);
 		if (
 			childStyle.display === 'inline' &&
-			hasTextAnnotations(child, childStyle)
+			hasInlineAnnotations(child, childStyle)
 		)
 			return true;
 	}
@@ -328,12 +349,12 @@ export const hasTextAnnotations = (
 	return false;
 };
 
-export const hasUnderlineGaps = (
+export const hasTextAnnotations = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
 ) => {
+	if (hasInlineAnnotations(block, style)) return true;
 	if (style.textDecorationSkipInk === 'none') return false;
-	if (style.textDecorationLine.includes('underline')) return true;
 	for (const ancestor of decoratingAncestors(block, style)) {
 		if (ancestor.textDecorationLine.includes('underline')) return true;
 	}
