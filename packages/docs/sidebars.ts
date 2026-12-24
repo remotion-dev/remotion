@@ -672,6 +672,7 @@ const sidebars: SidebarsConfig = {
 				'renderer/get-video-metadata',
 				'renderer/get-silent-parts',
 				'renderer/combine-chunks',
+				'renderer/concat-caption-tracks',
 				'renderer/extract-audio',
 				'renderer/types',
 			],

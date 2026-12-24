@@ -420,6 +420,13 @@ A promise resolving to an object containing the following properties:
 
 `number` - describing how many frames got rendered.
 
+### `captionTrack`<AvailableFrom v="4.0.552" />
+
+A [`CaptionTrack`](/docs/renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
+Timings start at zero for the first rendered frame. If no captions overlap the selected frames, `captionTrack.captions` is an empty array.
+
+Use [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) to join tracks from separately rendered frame ranges.
+
 ### `assetsInfo`
 
 `RenderAssetInfo` - information that can be passed to `stitchFramesToVideo()` to mix audio. The shape of this object should be considered as Remotion internals and may change across Remotion versions.

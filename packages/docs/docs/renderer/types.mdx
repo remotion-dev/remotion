@@ -208,6 +208,37 @@ import type {FfmpegOverrideFn} from '@remotion/renderer';
 //                ^?
 ```
 
+## `CaptionTrack`<AvailableFrom v="4.0.552" />
+
+```ts twoslash title="Caption track type"
+import type {CaptionTrack} from '@remotion/renderer';
+//                ^?
+```
+
+[`renderMedia()`](/docs/renderer/render-media#captiontrack) and [`renderFrames()`](/docs/renderer/render-frames#captiontrack) return a `captionTrack` for the rendered output.
+See [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt) for an example.
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption) objects in playback order, or `[]` if the render contains no captions.
+Timings are relative to the first rendered frame and clipped to the selected ranges.
+For example, rendering frames 30 through 89 at 30 fps turns a caption spanning 750–1500 ms into one spanning 0–500 ms.
+
+A word with equal `startMs` and `endMs` appears once per playback pass. A word exactly on a cut belongs to the range starting at that cut.
+
+### `fps`
+
+The output frame rate, equal to the [composition](/docs/terminology#composition) frame rate divided by [`everyNthFrame`](/docs/renderer/render-media#everynthframe).
+
+### `durationInFrames`
+
+The number of rendered frames, including frames without captions.
+
+### `boundaries`
+
+Information used by [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) to join captions that span a cut.
+Keep this field intact when saving or sending the track as JSON.
+
 ## `OnArtifact`
 
 ```tsx twoslash

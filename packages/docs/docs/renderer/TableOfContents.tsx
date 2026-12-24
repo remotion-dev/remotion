@@ -56,6 +56,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>combineChunks()</strong>
 					<div>Combine chunks of partial renders</div>
 				</TOCItem>
+				<TOCItem link="/docs/renderer/concat-caption-tracks">
+					<strong>concatCaptionTracks()</strong>
+					<div>Join captions from separately rendered chunks</div>
+				</TOCItem>
 				<TOCItem link="/docs/renderer/extract-audio">
 					<strong>extractAudio()</strong>
 					<div>Extract the audio track of a video file</div>

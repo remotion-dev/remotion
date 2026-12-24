@@ -70,6 +70,8 @@ Use [`Interactive.create()`](/docs/interactive-create) with [`Interactive.captio
 - In the inspector, you can edit the transcript.
 - You can retime, and move the captions.
 
+From v4.0.552, the same schema also lets the server-side renderer [collect captions for export](/docs/captions/exporting#exporting-all-captions-as-srt).
+
 ```tsx twoslash title="Captions.tsx"
 import type {Caption} from '@remotion/captions';
 import {Interactive, useCurrentFrame, useVideoConfig} from 'remotion';

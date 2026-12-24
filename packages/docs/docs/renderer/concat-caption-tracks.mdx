@@ -1,0 +1,66 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-renderer-concat-caption-tracks.png
+id: concat-caption-tracks
+title: concatCaptionTracks()
+crumb: '@remotion/renderer'
+---
+
+# concatCaptionTracks()<AvailableFrom v="4.0.552" />
+
+Joins [caption tracks](/docs/renderer/types#captiontrack) from separately rendered chunks into a single track.
+Pass the tracks in playback order. The function shifts each caption by the duration of the preceding chunks and rejoins captions that span a cut.
+
+## Example
+
+At 30 fps, the cut between frames 29 and 30 falls at 1000 ms.
+If a word starts at 800 ms and ends at 1300 ms, the first chunk contains 800–1000 ms and the second contains 0–300 ms.
+The combined track contains the word once, from 800 to 1300 ms.
+
+```ts twoslash title="render-chunks.ts"
+import {concatCaptionTracks, renderMedia, selectComposition} from '@remotion/renderer';
+
+const serveUrl = '/path/to/bundle';
+const composition = await selectComposition({serveUrl, id: 'MyVideo'});
+
+const renderChunk = async (start: number, end: number) => {
+  const {captionTrack} = await renderMedia({
+    composition,
+    serveUrl,
+    codec: 'h264',
+    frameRange: [start, end],
+    outputLocation: `chunk-${start}.mp4`,
+  });
+  return captionTrack;
+};
+
+const tracks = await Promise.all([renderChunk(0, 29), renderChunk(30, 59)]);
+const combined = concatCaptionTracks(tracks);
+console.log(combined.captions);
+```
+
+## Arguments
+
+### `tracks`
+
+An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack) or a previous call to `concatCaptionTracks()`.
+An empty array or tracks with different frame rates cause an error.
+
+Include tracks with an empty `captions` array. Their duration keeps later captions in sync.
+For [distributed rendering](/docs/distributed-rendering), send the entire track as JSON. The `captions` array alone loses the information needed to distinguish a split word from two consecutive occurrences of the same word.
+
+If two components switch at a cut and supply identical captions at the same position in their arrays with the same playback timing, their captions can be joined as one.
+
+## Return value
+
+A new [`CaptionTrack`](/docs/renderer/types#captiontrack) with the same `fps` and the sum of the input tracks' `durationInFrames`.
+The function leaves the input tracks unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome={false} firefox={false} safari={false} nodejs bun serverlessFunctions={false} clientSideRendering={false} serverSideRendering player={false} studio={false} />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/renderer/src/merge-captions.ts)
+- [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt)
+- [`combineChunks()`](/docs/renderer/combine-chunks)

@@ -7751,6 +7751,15 @@ export const articles = [
 		slug: 'renderer/combine-chunks',
 	},
 	{
+		id: 'concat-caption-tracks',
+		title: 'concatCaptionTracks()',
+		relativePath: 'docs/renderer/concat-caption-tracks.mdx',
+		compId: 'articles-docs-renderer-concat-caption-tracks',
+		crumb: '@remotion/renderer',
+		noAi: false,
+		slug: 'renderer/concat-caption-tracks',
+	},
+	{
 		id: 'ensure-browser',
 		title: 'ensureBrowser()',
 		relativePath: 'docs/renderer/ensure-browser.mdx',
