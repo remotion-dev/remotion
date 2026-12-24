@@ -674,3 +674,39 @@ test("a canvas commit that is not written gives way to the pending value of the 
   tracker.setMounted(2);
   expect(shown).toEqual({});
 });
+
+test("the optimistic values of a sequence are the ones it shows, without its effects", () => {
+  const { tracker, shown } = setup();
+  const node = info(file, path(0));
+  const read = () => tracker.getOptimisticValues(node);
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.optimisticValues.set({
+    ...opacity(path(0), 0.5),
+    effectIndex: 0,
+  });
+  tracker.optimisticValues.set(opacity(path(1), 0.2));
+  expect(read()).toEqual({
+    "style.translate": { type: "static", value: "30px 0px" },
+  });
+
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(node, 2);
+  tracker.optimisticValues.set(translate(path(0), "50px 0px"));
+  expect(read()).toEqual({
+    "style.translate": { type: "static", value: "50px 0px" },
+  });
+
+  tracker.optimisticValues.clear(node);
+  expect(read()).toEqual({
+    "style.translate": { type: "static", value: "30px 0px" },
+  });
+  expect(shown[0]).toMatchObject(read());
+
+  tracker.setMounted(2);
+  expect(read()).toEqual({});
+});

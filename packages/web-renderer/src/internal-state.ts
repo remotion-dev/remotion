@@ -120,6 +120,7 @@ export const makeInternalState = ({
 			applied: boolean;
 		} | null,
 		projectedBackdrop: null as {
+			masked: boolean;
 			element: Element;
 			canvas: OffscreenCanvas;
 			parent: DOMRect;
