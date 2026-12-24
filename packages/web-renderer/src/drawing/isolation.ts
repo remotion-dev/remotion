@@ -305,7 +305,7 @@ export const getElementsNeedingIsolation = ({
 
 			// Resolve shape paint and nested aliases while selectors still see authored attributes.
 			// Transform measurement can add a temporary style to the root SVG.
-			if (element.querySelector('use, ' + svgShapeSelector))
+			if (element.querySelector(svgShapeSelector))
 				visibility.svgInstances?.set(
 					element,
 					captureSvgVisibility(element, visibility),

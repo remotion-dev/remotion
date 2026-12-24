@@ -4,6 +4,7 @@ import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
+import {hasExcludedSvgStyleAtRule} from './has-excluded-svg-style-at-rule';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
@@ -805,16 +806,38 @@ const tracksVisibility = ({
 // A page stylesheet is unavailable to the detached image. Snapshot paint
 // on geometry, not on templates whose inheritance depends on each <use>.
 export const svgShapeSelector =
-	'path, rect, circle, ellipse, polygon, polyline, line, g';
+	'path, rect, circle, ellipse, polygon, polyline, line, g, use, stop';
 const shapePaint = (
 	svg: SVGSVGElement,
 	isReferenced: (element: Element) => boolean,
 ) => {
 	if (!svg.isConnected) return null;
+	// preserveSvgAttributeSelectors cannot rewrite selectors inside @scope
+	// or @import. Adding inline paint could activate a [style] rule there.
+	for (const sheet of svg.querySelectorAll('style')) {
+		if (hasExcludedSvgStyleAtRule(sheet.textContent ?? '')) return null;
+	}
+
 	const paints = new Map<number, [string, string][]>();
 	svg.querySelectorAll<SVGElement>(svgShapeSelector).forEach((node, index) => {
+		if (node instanceof SVGStopElement) {
+			if (!isReferenced(node) && !node.closest('symbol, foreignObject')) {
+				const stopStyle = getComputedStyle(node);
+				paints.set(index, [
+					['stop-color', stopStyle.stopColor],
+					['stop-opacity', stopStyle.stopOpacity],
+				]);
+			}
+
+			return;
+		}
+
 		if (
-			!(node instanceof SVGGeometryElement || node instanceof SVGGElement) ||
+			!(
+				node instanceof SVGGeometryElement ||
+				node instanceof SVGGElement ||
+				node instanceof SVGUseElement
+			) ||
 			node.closest(
 				'defs, symbol, pattern, marker, clipPath, mask, foreignObject',
 			) ||
@@ -825,7 +848,7 @@ const shapePaint = (
 		const entries: [string, string][] = [];
 		if (style.display === 'none') entries.push(['display', 'none']);
 		if (style.opacity !== '1') entries.push(['opacity', style.opacity]);
-		if (node instanceof SVGGeometryElement) {
+		if (node instanceof SVGGeometryElement || node instanceof SVGUseElement) {
 			const add = (property: string) => {
 				const value = style.getPropertyValue(property);
 				if (value && (!value.includes('url(') || value.startsWith('url("#')))

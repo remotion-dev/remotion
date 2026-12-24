@@ -33,3 +33,84 @@ test('preserves page CSS on SVG paths and groups without freezing each use to on
 		expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 	}
 });
+
+test('resolves gradient stops and paint on each use from page CSS', async () => {
+	const output = await renderStillOnWeb({
+		composition: {
+			...svgIconPaint,
+			component: () => (
+				<>
+					<style>
+						{
+							'.icon-stop {stop-color: red} .icon-end {stop-color: gold} .icon-first {fill:url(#icon-gradient)} .icon-second {fill:blue}'
+						}
+					</style>
+					<svg width={320} height={160}>
+						<defs>
+							<linearGradient id="icon-gradient">
+								<stop className="icon-stop" offset="0" />
+								<stop className="icon-end" offset="1" />
+							</linearGradient>
+							<path id="icon-tile" d="M0 0H160V160H0Z" />
+						</defs>
+						<use href="#icon-tile" className="icon-first" />
+						<use href="#icon-tile" className="icon-second" x={160} />
+					</svg>
+				</>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+	// Use the browser's SVG gradient rasterizer, including WebKit dithering.
+	// The reference has no page stylesheet or instances.
+	const image = new Image();
+	image.src =
+		'data:image/svg+xml,' +
+		encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160">' +
+				'<linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="gold"/></linearGradient>' +
+				'<rect width="160" height="160" fill="url(#g)"/><rect x="160" width="160" height="160" fill="blue"/></svg>',
+		);
+	await image.decode();
+	expected.drawImage(image, 0, 0);
+	const result = await compareNativePixels(
+		await expected.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});
+
+test('scoped SVG selectors still see the original style attribute', async () => {
+	const result = await renderStillOnWeb({
+		composition: {
+			...svgIconPaint,
+			component: () => (
+				<svg width={320} height={160}>
+					<style>{'@scope (.icon) { rect[style] { display: none; } }'}</style>
+					<g className="icon">
+						<rect width={320} height={160} fill="red" />
+					</g>
+				</svg>
+			),
+		},
+		frame: 0,
+		allowHtmlInCanvas: false,
+		licenseKey: 'free-license',
+		inputProps: {},
+	});
+	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(0, 0, 320, 160);
+	expect(
+		(
+			await compareNativePixels(
+				await expected.canvas.convertToBlob(),
+				await result.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
