@@ -105,6 +105,7 @@ const nestedCases = [
 	'motion depth',
 	'cancelled rotation',
 	'percentage cancellation',
+	'nested canvas host',
 	'rotating canvas host',
 ];
 test.runIf(server.browser === 'chromium').each(nestedCases)(
@@ -181,6 +182,20 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 				'position:absolute;left:0;top:0;width:80px;height:104px;zoom:0.5';
 		}
 
+		const fill = document.createElement('div');
+		if (kind === 'nested canvas host') {
+			panel.style.width = '80px';
+			panel.style.overflow = 'hidden';
+			square.style.cssText =
+				'position:absolute;left:0;top:0.25px;width:80px;height:104px;transform:rotate(90deg);background:red;overflow:hidden';
+			fill.style.cssText = 'position:absolute;inset:0;background:blue';
+			square.append(
+				document.createElement('canvas'),
+				fill,
+				document.createElement('div'),
+			);
+		}
+
 		const image = document.createElement('img');
 		if (kind === 'image') {
 			panel.style.width = '80px';
@@ -246,7 +261,9 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 					4,
 				);
 			if (kind === 'cancelled rotation') expect(right(panel)).toBe(112.25);
-			if (kind === 'motion depth')
+			if (kind === 'nested canvas host')
+				expect(right(fill)).toBe(right(square));
+			else if (kind === 'motion depth')
 				expect(right(square)).toBeLessThan(right(panel));
 			else if (kind === 'image') expect(right(image)).toBe(right(square));
 			else expect(right(square)).toBe(right(panel));
@@ -258,84 +275,90 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 
 test
 	.runIf(server.browser === 'chromium')
-	.each(['filter', 'motion path', 'wrapped filter', 'vertical writing'])(
-	'moves the caption with its rotating panel under a %s',
-	async (kind) => {
-		const render = async (offset: number) =>
-			(
-				await renderStillOnWeb({
-					composition: {
-						id: 'filtered-caption',
-						width: 160,
-						height: 160,
-						fps: 30,
-						durationInFrames: 1,
-						component: () => (
+	.each([
+		'filter',
+		'motion path',
+		'wrapped filter',
+		'vertical writing',
+		'scaled vertical writing',
+	])('moves the caption with its rotating panel under a %s', async (kind) => {
+	const render = async (offset: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'filtered-caption',
+					width: 160,
+					height: 160,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 32 + offset,
+								top: 16 + offset,
+								width: 80,
+								height: 104,
+								transform: 'rotate(90deg)',
+								overflow: 'hidden',
+								background: 'black',
+								border:
+									kind === 'scaled vertical writing' ? '2px solid' : undefined,
+							}}
+						>
 							<div
-								style={{
-									position: 'absolute',
-									left: 32 + offset,
-									top: 16 + offset,
-									width: 80,
-									height: 104,
-									transform: 'rotate(90deg)',
-									overflow: 'hidden',
-									background: 'black',
-								}}
+								style={
+									kind.endsWith('vertical writing')
+										? {}
+										: kind !== 'motion path'
+											? {filter: 'brightness(0.75)'}
+											: {
+													offsetPath: 'path("M 0 0 L 100 0")',
+													offsetRotate: '0deg',
+													offsetAnchor: '0 0',
+												}
+								}
 							>
-								<div
-									style={
-										kind === 'vertical writing'
-											? {}
-											: kind !== 'motion path'
-												? {filter: 'brightness(0.75)'}
-												: {
-														offsetPath: 'path("M 0 0 L 100 0")',
-														offsetRotate: '0deg',
-														offsetAnchor: '0 0',
-													}
-									}
-								>
-									{kind === 'vertical writing' ? (
-										<div
-											style={{
-												marginLeft: 0.25,
-												marginTop: 0.25,
-												writingMode: 'vertical-rl',
-												color: 'white',
-												font: '18px Arial',
-											}}
-										>
-											Caption
-										</div>
-									) : kind === 'wrapped filter' ? (
-										<div style={{font: '18px Arial', color: 'white'}}>
-											Caption wraps here
-										</div>
-									) : (
-										<span
-											style={{
-												color: 'white',
-												font: '18px Arial',
-												whiteSpace: 'nowrap',
-											}}
-										>
-											Caption
-										</span>
-									)}
-								</div>
+								{kind.endsWith('vertical writing') ? (
+									<div
+										style={{
+											marginLeft: 0.25,
+											marginTop: 0.25,
+											writingMode: 'vertical-rl',
+											color: 'white',
+											font: '18px Arial',
+										}}
+									>
+										Caption
+									</div>
+								) : kind === 'wrapped filter' ? (
+									<div style={{font: '18px Arial', color: 'white'}}>
+										Caption wraps here
+									</div>
+								) : (
+									<span
+										style={{
+											color: 'white',
+											font: '18px Arial',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										Caption
+									</span>
+								)}
 							</div>
-						),
-					},
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(await render(0), await render(0.25)))
-				.mismatchedPixels,
-		).toBe(0);
-	},
-);
+						</div>
+					),
+				},
+				scale: kind === 'scaled vertical writing' ? 2 : 1,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(0), await render(0.25)))
+			.mismatchedPixels,
+	).toBe(0);
+});

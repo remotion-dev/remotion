@@ -186,8 +186,8 @@ export const walkOverNode = async ({
 							? internalState.layoutTranslation
 							: null,
 						snapTranslation:
-							scale === 1 && args.computedStyle.writingMode !== 'horizontal-tb'
-								? args.getVerticalTextTranslation()
+							args.computedStyle.writingMode !== 'horizontal-tb'
+								? args.getVerticalTextTranslation(scale)
 								: null,
 						overflow: null,
 					});

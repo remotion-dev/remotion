@@ -1834,7 +1834,11 @@ export const calculateTransforms = ({
 
 		if (!rotates) continue;
 		// Descendants share the unsnapped pivot of a rotating canvas host.
-		if (!rotationRoot && groupsCanvasAt(owner, index)) break;
+		if (groupsCanvasAt(owner, index)) {
+			localBoundary = index;
+			break;
+		}
+
 		if (
 			!box ||
 			!Number.isInteger(layoutPixels(box.width)) ||
@@ -2096,14 +2100,14 @@ export const calculateTransforms = ({
 				? element.getClientRects()
 				: null,
 		canSnapText,
-		getVerticalTextTranslation: () => {
+		getVerticalTextTranslation: (scale: number) => {
 			// Reposition the vertical text inside the SVG before glyph rasterization.
 			if (snapLayoutBox && rotatingBox && !textMeasurement)
 				return {
 					paintX: paintBox.x - dimensions.x,
 					paintY: paintBox.y - dimensions.y,
 				};
-			if (!/Firefox\//.test(navigator.userAgent)) return null;
+			if (scale !== 1 || !/Firefox\//.test(navigator.userAgent)) return null;
 			const [layer] = transforms;
 			if (
 				transforms.length !== 1 ||
