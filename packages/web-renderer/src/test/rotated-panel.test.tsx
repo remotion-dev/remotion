@@ -465,7 +465,11 @@ test
 test.runIf(server.browser === 'chromium')(
 	'keeps the lower background covered under a rotated text mask',
 	async () => {
-		const panel = (color: string) => ({
+		const panel = (
+			color: string,
+			backgroundClip = 'text,border-box',
+			backgroundImage = 'linear-gradient(white,black),none',
+		) => ({
 			id: 'text-mask-owner',
 			width: 128,
 			height: 112,
@@ -482,8 +486,8 @@ test.runIf(server.browser === 'chromium')(
 							height: 104,
 							transform: 'rotate(90deg)',
 							overflow: 'hidden',
-							backgroundImage: 'linear-gradient(white,black),none',
-							backgroundClip: 'text,border-box',
+							backgroundImage,
+							backgroundClip,
 							backgroundColor: color,
 						}}
 					>
@@ -494,9 +498,9 @@ test.runIf(server.browser === 'chromium')(
 			),
 		});
 		await expectNativePixels({composition: panel('red'), frame: 0, scale: 2});
-		const render = async (color: string) => {
+		const render = async (color: string, clip?: string, images?: string) => {
 			const {blob} = await renderStillOnWeb({
-				composition: panel(color),
+				composition: panel(color, clip, images),
 				frame: 0,
 				scale: 2,
 				inputProps: {},
@@ -505,6 +509,23 @@ test.runIf(server.browser === 'chromium')(
 			});
 			return blob({format: 'png'});
 		};
+
+		const short = 'text,border-box';
+		const expanded = short + ',text';
+		for (const images of [
+			'linear-gradient(white,black),none,none',
+			'linear-gradient(white,black),none',
+		]) {
+			expect(
+				(
+					await compareNativePixels(
+						await render('red', short, images),
+						await render('red', expanded, images),
+					)
+				).mismatchedPixels,
+				images,
+			).toBe(0);
+		}
 
 		expect(
 			(await compareNativePixels(await render('red'), await render('green')))

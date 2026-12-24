@@ -190,7 +190,6 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
-	| 'backgroundClip'
 	| 'position'
 	| 'display'
 	| 'filter'
@@ -203,6 +202,7 @@ type TransformStyle = Pick<
 	| 'perspective'
 	| 'perspectiveOrigin'
 > & {
+	textClipBase: string | null;
 	insets: ReturnType<typeof contentInsets>;
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
@@ -358,6 +358,19 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	}
 };
 
+// Background clips repeat or truncate to the image count, including none
+// slots. Only read and parse the image list for mixed text clips.
+const getTextClipBase = (style: CSSStyleDeclaration) => {
+	const clip = style.backgroundClip;
+	if (!clip.includes('text')) return null;
+	if (clip === 'text') return clip;
+	const clips = splitAtTopLevel(clip, ',');
+	const count = splitAtTopLevel(style.backgroundImage, ',').length;
+	const firstText = clips.indexOf('text');
+	if (firstText < 0 || firstText >= count) return null;
+	return clips[(count - 1) % clips.length];
+};
+
 const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
@@ -365,7 +378,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		hasTransitions,
-		backgroundClip: computedStyle.backgroundClip,
+		textClipBase: getTextClipBase(computedStyle),
 		subtreeFilter: null,
 		position: computedStyle.position,
 		display: computedStyle.display,
@@ -1140,7 +1153,7 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
-		if (cachedTransformStyle?.backgroundClip.includes('text')) clipsText = true;
+		if (cachedTransformStyle?.textClipBase) clipsText = true;
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
 		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
@@ -1194,7 +1207,7 @@ export const calculateTransforms = ({
 
 		if (computedStyle !== null) {
 			if (transformStyle.filter !== 'none') hasFilter = true;
-			if (transformStyle.backgroundClip.includes('text')) clipsText = true;
+			if (transformStyle.textClipBase) clipsText = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -1782,11 +1795,8 @@ export const calculateTransforms = ({
 		);
 	let rotationRoot: Element | null = null;
 	const keepsLocalPivot = (node: Element, index: number) => {
-		const clip = transformStyleCache.get(node)?.backgroundClip;
-		return (
-			groupsCanvasAt(node, index) ||
-			(clip?.includes('text') && !clip.endsWith('border-box'))
-		);
+		const clip = transformStyleCache.get(node)?.textClipBase;
+		return groupsCanvasAt(node, index) || (clip && clip !== 'border-box');
 	};
 
 	// A host without a transform is absent from the transform chain on
