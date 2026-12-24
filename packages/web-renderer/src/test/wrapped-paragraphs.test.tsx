@@ -240,3 +240,60 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		scale: 1,
 	});
 });
+
+test('rotates each wrapped highlight fragment with its line', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({
+		composition: {
+			id: 'RotatedHighlight',
+			width: 192,
+			height: 180,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						background: 'black',
+						color: 'transparent',
+						font: 'bold 20px/32px Arial',
+					}}
+				>
+					{(['clone', 'slice'] as const).map((mode, index) => (
+						<div
+							key={mode}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 96 + 96 * index,
+								width: 180,
+								transformOrigin: '0 0',
+								transform: 'rotate(90deg)',
+							}}
+						>
+							Start{' '}
+							<span
+								style={{
+									backgroundColor: 'orange',
+									borderRadius: 4,
+									padding: '2px 4px',
+									boxDecorationBreak: mode,
+								}}
+							>
+								here and continue
+							</span>{' '}
+							today
+						</div>
+					))}
+				</div>
+			),
+		},
+		scale: 1,
+		frame: 0,
+	});
+});

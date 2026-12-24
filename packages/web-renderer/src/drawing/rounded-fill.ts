@@ -95,13 +95,16 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
+	// Each inline fragment is drawn from a CSS-pixel strip. Its destination
+	// already carries the full transform, including rotation.
 	if (
-		matrix.a <= 0 ||
-		matrix.d !== matrix.a ||
-		matrix.b !== 0 ||
-		matrix.c !== 0 ||
-		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
-		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
+		!slices &&
+		(matrix.a <= 0 ||
+			matrix.d !== matrix.a ||
+			matrix.b !== 0 ||
+			matrix.c !== 0 ||
+			!Number.isInteger(left * matrix.a + matrix.e) ||
+			!Number.isInteger(top * matrix.d + matrix.f))
 	)
 		return false;
 
