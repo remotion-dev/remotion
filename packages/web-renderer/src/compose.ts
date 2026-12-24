@@ -5,12 +5,15 @@ import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
 import type {ClipLine} from './drawing/sort-planes';
 import {drawTextWithSvg} from './drawing/text/draw-text-with-svg';
-import {mayHaveClampedLines} from './drawing/text/has-clamped-lines';
+import {
+	hasTruncatedLine,
+	mayHaveClampedLines,
+} from './drawing/text/has-clamped-lines';
 import {withScaffoldVisible} from './drawing/with-scaffold-visible';
 import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
-import {hasTruncatedLine, walkOverNode} from './walk-over-node';
+import {walkOverNode} from './walk-over-node';
 import {createPaintOrderTraversal} from './walk-tree';
 
 // Straight splits use opposite tie rules for hard and blended edges.
@@ -232,7 +235,7 @@ export const compose = async ({
 				(hasTruncatedLine(element, style) ||
 					mayHaveClampedLines(element, style)) &&
 				(await drawTextWithSvg({
-					textMask: true,
+					textMask: 'alpha',
 					block: element,
 					rootElement: internalState.layoutRoot ?? element,
 					precedingFloats,

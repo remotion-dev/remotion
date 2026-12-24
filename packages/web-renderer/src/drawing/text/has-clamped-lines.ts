@@ -47,3 +47,23 @@ export const hasClampedLines = (
 	node: HTMLElement,
 	style: CSSStyleDeclaration,
 ) => mayHaveClampedLines(node, style) && usesWebkitBox(node);
+
+// Measuring shorter strings can shrink an ancestor flex item, and even
+// a fixed-width block can differ at the truncation point. Let the
+// browser lay out the full line and generate the ellipsis at its original width.
+export const hasTruncatedLine = (
+	node: HTMLElement,
+	style: CSSStyleDeclaration,
+) =>
+	style.textOverflow === 'ellipsis' &&
+	style.whiteSpace === 'nowrap' &&
+	['hidden', 'clip'].includes(style.overflowX) &&
+	style.writingMode === 'horizontal-tb' &&
+	['block', 'inline-block'].includes(style.display) &&
+	style.webkitLineClamp === 'none' &&
+	/Chrome\/|Chromium\//.test(
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	) &&
+	node.scrollLeft === 0 &&
+	node.scrollTop === 0 &&
+	node.scrollWidth > node.clientWidth;
