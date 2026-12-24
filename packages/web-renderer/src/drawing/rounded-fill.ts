@@ -1,7 +1,13 @@
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import {getLinearLayers} from './linear-layers';
+import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
+import {
+	getEmbeddedRasterImage,
+	type RasterImageLoaderState,
+} from './raster-image-loader';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
@@ -11,6 +17,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
+	rasterState,
 	slices,
 	ctx,
 	element,
@@ -20,6 +27,7 @@ export const drawRoundedFill = async ({
 	filtered,
 }: {
 	slices: readonly DOMRect[] | null;
+	rasterState?: RasterImageLoaderState;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -107,16 +115,49 @@ export const drawRoundedFill = async ({
 
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
+	let {backgroundImage} = style;
 	const gradient = style.backgroundImage !== 'none';
 	if (gradient) {
 		if (
 			style.backgroundClip.includes('text') ||
-			!hasLocalLayers(style.backgroundImage) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
 		)
 			return false;
+		if (!hasLocalLayers(backgroundImage)) {
+			// SVG image documents cannot load external URLs. Reuse the same validated
+			// raster bytes as the canvas path to paint the blended corners in one pass.
+			if (
+				!rasterState ||
+				style.borderRadius === '0px' ||
+				style.imageRendering !== 'auto'
+			)
+				return false;
+			const stack = getLinearLayers(style);
+			if (
+				!stack?.some((l) => l.backgroundBlendMode !== 'normal') ||
+				!stack.some((l) => l.backgroundClip !== stack[0].backgroundClip)
+			)
+				return false;
+			const images = [];
+			for (const layer of stack) {
+				const src = parseUrlFunction(layer.backgroundImage);
+				if (src === null) {
+					if (!hasLocalLayers(layer.backgroundImage)) return false;
+					images.push(layer.backgroundImage);
+				} else {
+					const raster = await getEmbeddedRasterImage({
+						src,
+						state: rasterState,
+						sourceProperty: 'background-image',
+					});
+					images.push('url("' + raster.src + '")');
+				}
+			}
+
+			backgroundImage = images.join(', ');
+		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
@@ -182,7 +223,7 @@ export const drawRoundedFill = async ({
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
 				outlineOffset: style.outlineOffset,
-				backgroundImage: style.backgroundImage,
+				backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,

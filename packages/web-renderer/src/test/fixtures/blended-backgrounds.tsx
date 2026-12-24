@@ -53,29 +53,53 @@ const BlendedBackgrounds: React.FC = () => {
 					<div style={{width: 24, height: 24, backgroundColor: 'white'}} />
 				</div>
 			))}
-			<div style={{position: 'absolute', top: 240, display: 'flex'}}>
+			<div
+				style={{
+					position: 'absolute',
+					top: 240,
+					width: 640,
+					display: 'flex',
+					flexWrap: 'wrap',
+				}}
+			>
 				{[
-					'content-box, border-box',
-					'padding-box, content-box',
-					'border-box, padding-box',
-					'content-box, padding-box, border-box',
-				].map((backgroundClip, index) => (
+					{backgroundClip: 'content-box, border-box'},
+					{backgroundClip: 'padding-box, content-box'},
+					{backgroundClip: 'border-box, padding-box'},
+					{backgroundClip: 'content-box, padding-box, border-box'},
+					{backgroundClip: 'content-box, padding-box', rounded: true},
+					{backgroundClip: 'padding-box, content-box', rounded: true},
+					{
+						backgroundClip: 'padding-box, content-box, border-box',
+						rounded: true,
+						mode: 'screen',
+					},
+					{
+						backgroundClip: 'content-box, padding-box, border-box',
+						rounded: true,
+						mode: 'screen',
+					},
+				].map(({backgroundClip, rounded = false, mode = 'multiply'}) => (
 					<div
-						key={backgroundClip}
+						key={backgroundClip + rounded}
 						style={{
 							width: 160,
 							height: 80,
+							borderRadius: rounded ? 12 : 0,
 							boxSizing: 'border-box',
 							border: '4px solid transparent',
 							padding: '8px 14px 12px 10px',
 							backgroundImage:
-								tint + ', ' + backdrop + (index === 3 ? ', none' : ''),
+								tint +
+								', ' +
+								backdrop +
+								(backgroundClip.split(',').length === 3 ? ', none' : ''),
 							backgroundClip,
 							backgroundOrigin: 'border-box',
-							backgroundBlendMode: 'multiply, normal',
+							backgroundBlendMode: mode + ', normal',
 							backgroundRepeat: 'no-repeat',
 							backgroundPosition: 'center',
-							backgroundColor: 'white',
+							backgroundColor: rounded ? 'transparent' : 'white',
 						}}
 					/>
 				))}
@@ -88,7 +112,7 @@ export const blendedBackgrounds = {
 	component: BlendedBackgrounds,
 	id: 'blended-backgrounds',
 	width: 640,
-	height: 320,
+	height: 400,
 	fps: 30,
 	durationInFrames: 1,
 } as const;

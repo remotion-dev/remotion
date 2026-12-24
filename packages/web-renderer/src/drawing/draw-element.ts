@@ -866,6 +866,7 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			rasterState: internalState.rasterImageLoaderState,
 			slices,
 			ctx: context,
 			element,
@@ -949,6 +950,7 @@ export const drawElement = async ({
 						: null,
 				layer,
 				blended,
+				borderRadius,
 				blurred,
 				hasCssTransform,
 				snapGradientBox:

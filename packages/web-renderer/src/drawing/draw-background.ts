@@ -2,6 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
+import {setBorderRadius, type BorderRadiusCorners} from './border-radius';
 import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
@@ -122,6 +123,7 @@ export const drawBackground = async ({
 	inlineFragments,
 	layer,
 	blended,
+	borderRadius,
 	blurred,
 	hasCssTransform,
 	snapGradientBox,
@@ -141,6 +143,7 @@ export const drawBackground = async ({
 	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
 	blended: Layer[] | null;
+	borderRadius: BorderRadiusCorners;
 	inlineFragments: DOMRectList | null;
 	blurred: boolean;
 	hasCssTransform: boolean;
@@ -553,6 +556,7 @@ export const drawBackground = async ({
 			const image = stack[index];
 			// The last layer clips the color even when its image is none.
 			const separateClip = blended && image.backgroundClip !== backgroundClip;
+			let finishClip;
 			if (separateClip) {
 				const box = getBoxBasedOnBackgroundClip(
 					paintBox,
@@ -561,20 +565,23 @@ export const drawBackground = async ({
 					zoom,
 				);
 				if (box.width <= 0 || box.height <= 0) continue;
-				backgroundContext.save();
-				backgroundContext.beginPath();
-				backgroundContext.rect(
-					box.x - boundingRect.left,
-					box.y - boundingRect.top,
-					box.width,
-					box.height,
-				);
-				backgroundContext.clip();
+				finishClip = setBorderRadius({
+					ctx: backgroundContext,
+					rect: new DOMRect(
+						paintBox.left - boundingRect.left,
+						paintBox.top - boundingRect.top,
+						paintBox.width,
+						paintBox.height,
+					),
+					computedStyle,
+					zoom,
+					borderRadius,
+					backgroundClip: image.backgroundClip,
+					forceClipEvenWhenZero: true,
+				});
 			}
 
-			using _clip = separateClip
-				? {[Symbol.dispose]: () => backgroundContext.restore()}
-				: null;
+			using _clip = finishClip ? {[Symbol.dispose]: finishClip} : null;
 			if (index === stack.length - 1) {
 				backgroundContext.fillStyle = backgroundColor;
 				backgroundContext.fillRect(

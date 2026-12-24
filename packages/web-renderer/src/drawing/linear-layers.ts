@@ -38,16 +38,14 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 
 	const clip = layerValues(style.backgroundClip);
 	const blend = layerValues(style.backgroundBlendMode);
-	// Separate rectangular clips can share the border-box surface.
-	// Text masks and rounded clips still need a common coverage mask.
+	// Separate box clips can share the border-box surface.
+	// Text masks still need a common coverage mask.
 	if (
 		images.some((_, i) => blend(i) !== 'normal') &&
 		images.some((_, i) => clip(i) !== clip(0)) &&
-		(style.borderRadius !== '0px' ||
-			images.some(
-				(_, i) =>
-					!['content-box', 'border-box', 'padding-box'].includes(clip(i)),
-			))
+		images.some(
+			(_, i) => !['content-box', 'border-box', 'padding-box'].includes(clip(i)),
+		)
 	)
 		return null;
 	const origin = layerValues(style.backgroundOrigin);
