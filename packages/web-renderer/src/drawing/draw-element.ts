@@ -26,7 +26,11 @@ import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {hasPreserve3dParent} from './isolation';
+import {
+	coversBackdrop,
+	hasCurvedOrDiagonalClip,
+	hasPreserve3dParent,
+} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
@@ -297,7 +301,11 @@ export const drawElement = async ({
 		internalState.backdropRoot?.element === element &&
 		internalState.backdropRoot.tinted;
 	const backdropFilter =
-		internalState.backdropRoot?.element === element
+		internalState.backdropRoot?.element === element ||
+		// The solid fill hides the filter entirely. Keep the ordinary shape edges.
+		(computedStyle.backdropFilter?.startsWith('blur(') &&
+			hasCurvedOrDiagonalClip(computedStyle) &&
+			coversBackdrop(computedStyle))
 			? 'none'
 			: computedStyle.backdropFilter;
 	// Skip the user-agent check and list parsing on ordinary elements.

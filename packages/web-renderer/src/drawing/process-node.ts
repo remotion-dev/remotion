@@ -62,7 +62,11 @@ import {
 } from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
-import {hasPreserve3dParent, preserves3d} from './isolation';
+import {
+	hasCurvedOrDiagonalClip,
+	hasPreserve3dParent,
+	preserves3d,
+} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
@@ -1807,6 +1811,21 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
+		const isolatedBlur =
+			precompositing.needsIsolation &&
+			backdropBlur &&
+			totalMatrix.isIdentity &&
+			opacity === 1 &&
+			scale === 1 &&
+			layerScale === 1 &&
+			!filter &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			!clip;
+		const blurShape =
+			isolatedBlur && hasCurvedOrDiagonalClip(computedStyle)
+				? computedStyle.clipPath
+				: null;
 		const clippedBackdrop =
 			typeof clip === 'string' &&
 			backdropBlur &&
@@ -1826,7 +1845,7 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop || clippedBackdrop)
+			(planeBackdrop || maskedBackdrop || clippedBackdrop || isolatedBlur)
 				? {
 						element,
 						canvas: context.canvas,
@@ -1972,7 +1991,9 @@ export const processNode = async ({
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
 								promotedClip:
-									filter && precompositing.needsSvgClip ? element : null,
+									blurShape || (filter && precompositing.needsSvgClip)
+										? element
+										: null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
@@ -2458,6 +2479,7 @@ export const processNode = async ({
 		// A dependent SVG clip that could not be isolated still clips the source.
 		// Keep its outer canvas path active when compositing the filter halo too.
 		const destinationClip =
+			blurShape ??
 			canvasClip ??
 			(filter &&
 			!clip &&

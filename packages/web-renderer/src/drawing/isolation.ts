@@ -4,6 +4,15 @@ import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility} from './turn-svg-into-drawable';
 
+export const hasCurvedOrDiagonalClip = (style: CSSStyleDeclaration) =>
+	/^(circle|ellipse|polygon|path)\(.+\)$/.test(style.clipPath);
+
+export const coversBackdrop = (style: CSSStyleDeclaration) =>
+	style.backgroundColor.startsWith('rgb(') &&
+	style.backgroundClip === 'border-box' &&
+	style.backgroundBlendMode === 'normal' &&
+	style.borderRadius === '0px';
+
 const backdropRootHint =
 	/(?:^|,)\s*(?:opacity|filter|backdrop-filter|clip-path|mask|mask-image|mix-blend-mode)\s*(?:,|$)/;
 
@@ -325,6 +334,14 @@ export const getElementsNeedingIsolation = ({
 		// without otherwise requiring a separate canvas.
 		// A descendant blur must only sample paint inside the clipped group.
 		if (style.backdropFilter?.startsWith('blur(')) {
+			// Apply antialiased edges once to the blur and foreground together.
+			if (
+				hasCurvedOrDiagonalClip(style) &&
+				!coversBackdrop(style) &&
+				style.display !== 'contents' &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent)
+			)
+				isolatedElements.add(element);
 			for (
 				let parent = element.parentElement;
 				parent && parent !== rootElement;

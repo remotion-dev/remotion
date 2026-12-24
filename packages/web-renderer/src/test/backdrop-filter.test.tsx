@@ -948,3 +948,103 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'preserves the outer blur of a hinted backdrop root',
+	async () => {
+		const box = {position: 'absolute', inset: 0} as const;
+		await expectNativePixels({
+			scale: 1,
+			frame: 0,
+			composition: {
+				id: 'outer-blur',
+				width: 88,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							...box,
+							background: 'linear-gradient(90deg,black 50%,white 50%)',
+						}}
+					>
+						<div
+							style={{
+								...box,
+								willChange: 'opacity',
+								backdropFilter: 'blur(4px)',
+							}}
+						>
+							<div
+								style={{
+									...box,
+									inset: '8px 66px 8px 8px',
+									backdropFilter: 'blur(4px)',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+		});
+	},
+);
+test.runIf(server.browser === 'chromium').each([false, true])(
+	'clips the completed glass panel once (translucent %s)',
+	async (translucent) => {
+		const render = async (blur: boolean) => {
+			// Inverting the blurred black background produces white. Half-red over white
+			// must have the same edge coverage as a single opaque pink layer.
+			const color = translucent
+				? blur
+					? 'rgba(255,0,0,0.5)'
+					: 'rgb(255,127,127)'
+				: 'red';
+			const {blob} = await renderStillOnWeb({
+				composition: {
+					id: 'solid-glass',
+					width: 264,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+							{[
+								'circle(24px)',
+								'ellipse(32px 24px)',
+								'polygon(0 0,100% 50%,0 100%)',
+							].map((clipPath, i) => (
+								<div
+									key={clipPath}
+									style={{
+										position: 'absolute',
+										left: 88 * i,
+										top: 0,
+										width: 88,
+										height: 64,
+										background: color,
+										clipPath,
+										backdropFilter: blur ? 'blur(4px) invert(1)' : 'none',
+									}}
+								>
+									{translucent ? <span /> : null}
+								</div>
+							))}
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
