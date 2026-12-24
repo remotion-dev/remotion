@@ -32,7 +32,11 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
+import {
+	drawRoundedFill,
+	hasRepeatingGradient,
+	needsBlendedGradient,
+} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -861,6 +865,7 @@ export const drawElement = async ({
 		// Generated children can cover inset outlines. Keep their paint order
 		// in the generated box pass.
 		(nativeGradient ||
+			needsBlendedGradient(computedStyle) ||
 			slices ||
 			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
 		// Measurement spans draw glyphs in the box pass that this replaces.

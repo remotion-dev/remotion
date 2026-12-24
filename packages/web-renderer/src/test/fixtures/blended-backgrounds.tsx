@@ -104,6 +104,28 @@ const BlendedBackgrounds: React.FC = () => {
 					/>
 				))}
 			</div>
+			<div style={{position: 'absolute', top: 400, display: 'flex'}}>
+				{[
+					['radial-gradient(circle, cyan 34px, magenta 34px)', 'multiply'],
+					[
+						'conic-gradient(red 90deg, cyan 90deg 180deg, blue 180deg 270deg, lime 270deg)',
+						'screen',
+					],
+					['radial-gradient(ellipse, transparent 50%, black 50%)', 'overlay'],
+					['conic-gradient(red 50%, blue 50%)', 'darken'],
+				].map(([gradient, mode]) => (
+					<div
+						key={mode}
+						style={{
+							width: 160,
+							height: 80,
+							backgroundImage: gradient + ', ' + backdrop,
+							backgroundPosition: 'center',
+							backgroundBlendMode: mode + ', normal',
+						}}
+					/>
+				))}
+			</div>
 		</AbsoluteFill>
 	);
 };
@@ -112,7 +134,7 @@ export const blendedBackgrounds = {
 	component: BlendedBackgrounds,
 	id: 'blended-backgrounds',
 	width: 640,
-	height: 400,
+	height: 480,
 	fps: 30,
 	durationInFrames: 1,
 } as const;

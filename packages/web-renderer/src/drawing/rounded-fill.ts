@@ -1,7 +1,7 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
-import {getLinearLayers} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {
@@ -12,12 +12,34 @@ import {
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
 
+// Prefer the canvas path for ordinary linear tints. Replaying CSS handles
+// non-linear blends, independent curved clips and WebKit's blend rounding.
+export const needsBlendedGradient = (style: CSSStyleDeclaration) => {
+	if (
+		style.backgroundBlendMode === 'normal' ||
+		!style.backgroundBlendMode
+			.split(',')
+			.some((mode) => mode.trim() !== 'normal')
+	)
+		return false;
+	const image = style.backgroundImage;
+	if (!image.includes('),') && !image.startsWith('none,')) return false;
+	return (
+		image.includes('radial-gradient(') ||
+		image.includes('conic-gradient(') ||
+		(image.includes('url(') &&
+			(isWebKit(navigator.userAgent) ||
+				(style.borderRadius !== '0px' && style.backgroundClip.includes(','))))
+	);
+};
+
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	rasterState,
+	textMask = false,
 	slices,
 	ctx,
 	element,
@@ -28,6 +50,7 @@ export const drawRoundedFill = async ({
 }: {
 	slices: readonly DOMRect[] | null;
 	rasterState?: RasterImageLoaderState;
+	textMask?: boolean;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -91,6 +114,7 @@ export const drawRoundedFill = async ({
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		(!hasRepeatingGradient(style.backgroundImage) &&
+			!needsBlendedGradient(style) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			)) ||
@@ -119,7 +143,7 @@ export const drawRoundedFill = async ({
 	const gradient = style.backgroundImage !== 'none';
 	if (gradient) {
 		if (
-			style.backgroundClip.includes('text') ||
+			(!textMask && style.backgroundClip.includes('text')) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
@@ -128,24 +152,15 @@ export const drawRoundedFill = async ({
 		if (!hasLocalLayers(backgroundImage)) {
 			// SVG image documents cannot load external URLs. Reuse the same validated
 			// raster bytes as the canvas path to paint the blended corners in one pass.
-			if (
-				!rasterState ||
-				style.borderRadius === '0px' ||
-				style.imageRendering !== 'auto'
-			)
-				return false;
-			const stack = getLinearLayers(style);
-			if (
-				!stack?.some((l) => l.backgroundBlendMode !== 'normal') ||
-				!stack.some((l) => l.backgroundClip !== stack[0].backgroundClip)
-			)
-				return false;
+			if (!rasterState || style.imageRendering !== 'auto') return false;
+			if (!needsBlendedGradient(style)) return false;
+			const stack = splitAtTopLevel(backgroundImage, ',');
 			const images = [];
 			for (const layer of stack) {
-				const src = parseUrlFunction(layer.backgroundImage);
+				const src = parseUrlFunction(layer);
 				if (src === null) {
-					if (!hasLocalLayers(layer.backgroundImage)) return false;
-					images.push(layer.backgroundImage);
+					if (!hasLocalLayers(layer)) return false;
+					images.push(layer);
 				} else {
 					const raster = await getEmbeddedRasterImage({
 						src,
@@ -210,6 +225,19 @@ export const drawRoundedFill = async ({
 	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
 	// Keep the box in normal flow with room for the outline inside foreignObject.
 	const local = cssBox && isWebKit(navigator.userAgent);
+	let modes = style.backgroundBlendMode;
+	// As on the canvas path, paint the bottom layer normally before
+	// blending the other layers and applying the glyph mask.
+	if (textMask) {
+		const modesList = modes.split(',');
+		const stack = splitAtTopLevel(style.backgroundImage, ',');
+		modes = stack
+			.map((_, i) =>
+				i === stack.length - 1 ? 'normal' : modesList[i % modesList.length],
+			)
+			.join(',');
+	}
+
 	const layers = cssBox
 		? {
 				...(local
@@ -227,9 +255,9 @@ export const drawRoundedFill = async ({
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,
-				backgroundBlendMode: style.backgroundBlendMode,
+				backgroundBlendMode: modes,
 				backgroundOrigin: style.backgroundOrigin,
-				backgroundClip: style.backgroundClip,
+				backgroundClip: textMask ? 'border-box' : style.backgroundClip,
 				padding: style.padding,
 				boxSizing: 'border-box',
 			}

@@ -1,5 +1,5 @@
 import {test} from 'vitest';
-import {page, server} from 'vitest/browser';
+import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -25,13 +25,10 @@ test.skipIf(!navigator.userAgent.includes('Chrome'))(
 	},
 );
 
-test.runIf(server.browser === 'chromium' || server.browser === 'firefox')(
-	'blends gradients with raster images and cycles modes past disabled layers',
-	async () => {
-		await expectNativePixels({
-			composition: blendedBackgrounds,
-			frame: 0,
-			scale: 1,
-		});
-	},
-);
+test('blends gradients with raster images and cycles modes past disabled layers', async () => {
+	await expectNativePixels({
+		composition: blendedBackgrounds,
+		frame: 0,
+		scale: 1,
+	});
+});

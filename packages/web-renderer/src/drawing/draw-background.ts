@@ -16,6 +16,7 @@ import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {drawRoundedFill, needsBlendedGradient} from './rounded-fill';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -420,6 +421,26 @@ export const drawBackground = async ({
 		element.style.webkitBackgroundClip = originalWebkitBackgroundClip;
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
+		if (
+			needsBlendedGradient(computedStyle) &&
+			computedStyle.backgroundClip
+				.split(',')
+				.every((clip) => clip.trim() === 'text') &&
+			computedStyle.borderWidth === '0px' &&
+			computedStyle.outlineStyle === 'none' &&
+			(await drawRoundedFill({
+				ctx: contextToDraw,
+				element,
+				style: computedStyle,
+				rect: new DOMRect(0, 0, boundingRect.width, boundingRect.height),
+				corners: borderRadius,
+				filtered: false,
+				slices: null,
+				rasterState: internalState.rasterImageLoaderState,
+				textMask: true,
+			}))
+		)
+			return;
 	}
 
 	const positioningArea = (image: Layer) =>

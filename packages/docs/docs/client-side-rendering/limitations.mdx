@@ -171,7 +171,7 @@ The `mix-blend-mode` property is <a style={{color: 'green'}}>supported</a> from 
 Stacking contexts created by properties such as `opacity`, `transform` or `isolation: isolate` limit what an element blends with, as in the browser.
 
 The `background-blend-mode` property is <a style={{color: 'green'}}>supported</a> for linear gradients and raster URL images blended with each other and the element's background color when all layers share the same `background-clip`.
-Each layer may also use its own `border-box`, `padding-box` or `content-box` clip. Pixels along rounded corners can differ from the browser preview.
+Each layer may also use its own `border-box`, `padding-box` or `content-box` clip. The DOM renderer can also blend radial or conic gradients over raster images on pixel-aligned boxes. Shadows, transforms and mixed text clips can prevent this. Pixels along rounded corners and smooth color transitions can differ from the browser preview.
 
 ## Supported elements
 
