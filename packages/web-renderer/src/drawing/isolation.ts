@@ -1,7 +1,7 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms} from './has-transform';
 import {getMaskImageValue} from './mask-image';
-import {canContainPaint} from './overflow-clip';
+import {canContainPaint, hasPaintContainment} from './overflow-clip';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility} from './turn-svg-into-drawable';
 
@@ -198,6 +198,11 @@ export const preserves3d = (
 	style.transformStyle === 'preserve-3d' &&
 	canApplyCssTransforms({element, computedStyle: style}) &&
 	style.overflow === 'visible' &&
+	// Firefox and WebKit flatten paint-contained descendants. Chromium
+	// can retain their depth and clip them against the ancestor plane.
+	(!hasPaintContainment(style) ||
+		!canContainPaint(element, style.display) ||
+		/Chrome\/|Chromium\//.test(navigator.userAgent)) &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&
 	style.clipPath === 'none' &&

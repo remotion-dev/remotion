@@ -233,9 +233,21 @@ export const compose = async ({
 		const plane = takeEnteredPlane();
 		if (plane) cleanUpWithin(plane.root);
 		checkCleanUpAtBeginningOfIteration();
-		if (plane && plane.clip.length > 0) {
+		if (plane && (plane.clip.length > 0 || plane.containment.length > 0)) {
 			const transform = context.getTransform();
 			context.save();
+			if (plane.containment.length) {
+				context.setTransform(
+					scale,
+					0,
+					0,
+					scale,
+					-parentRect.x * scale,
+					-parentRect.y * scale,
+				);
+				for (const path of plane.containment) context.clip(path);
+			}
+
 			context.resetTransform();
 			for (const line of plane.clip) {
 				clipPlane(context, line, parentRect, scale);

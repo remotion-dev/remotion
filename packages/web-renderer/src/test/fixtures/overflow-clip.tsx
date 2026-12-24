@@ -339,9 +339,15 @@ const PaintContainment = () => {
 		'paint',
 		'none',
 		'paint',
+		'paint',
 	][frame];
 	return (
-		<AbsoluteFill style={{backgroundColor: '#243b5e'}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#243b5e',
+				perspective: frame === 8 ? 600 : undefined,
+			}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -349,6 +355,7 @@ const PaintContainment = () => {
 					border: '4px solid white',
 					backgroundColor: '#ff5588',
 					contain,
+					transformStyle: frame === 8 ? 'preserve-3d' : undefined,
 					contentVisibility: frame === 6 ? 'auto' : undefined,
 					overflowClipMargin: frame === 5 ? '3px' : undefined,
 					transform: frame === 7 ? 'translateX(12px)' : undefined,
@@ -360,6 +367,7 @@ const PaintContainment = () => {
 				<div
 					style={{
 						position: frame === 4 || frame === 6 ? 'fixed' : 'absolute',
+						transform: frame === 8 ? 'translateZ(120px)' : undefined,
 						left: -24,
 						top: -12,
 						width: 56,
@@ -377,6 +385,6 @@ export const paintContainment = {
 	id: 'paint-containment',
 	width: 192,
 	height: 108,
-	durationInFrames: 8,
+	durationInFrames: 9,
 	fps: 30,
 } as const;

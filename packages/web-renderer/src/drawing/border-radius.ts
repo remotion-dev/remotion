@@ -167,48 +167,13 @@ export function parseBorderRadius({
 	});
 }
 
-export function setBorderRadius({
-	zoom,
-	ctx,
-	rect,
-	borderRadius,
-	forceClipEvenWhenZero = false,
-	computedStyle,
-	backgroundClip,
-}: {
-	ctx: OffscreenCanvasRenderingContext2D;
-	rect: DOMRect;
-	borderRadius: BorderRadiusCorners;
-	forceClipEvenWhenZero: boolean;
-	zoom: number;
-	computedStyle: CSSStyleDeclaration;
-	backgroundClip: string;
-}) {
-	if (
-		borderRadius.topLeft.horizontal === 0 &&
-		borderRadius.topLeft.vertical === 0 &&
-		borderRadius.topRight.horizontal === 0 &&
-		borderRadius.topRight.vertical === 0 &&
-		borderRadius.bottomRight.horizontal === 0 &&
-		borderRadius.bottomRight.vertical === 0 &&
-		borderRadius.bottomLeft.horizontal === 0 &&
-		borderRadius.bottomLeft.vertical === 0 &&
-		!forceClipEvenWhenZero
-	) {
-		return () => {};
-	}
-
-	ctx.save();
-
-	const boundingRect = getBoxBasedOnBackgroundClip(
-		rect,
-		computedStyle,
-		backgroundClip,
-		zoom,
-	);
-
+export const getInsetBorderRadius = (
+	rect: DOMRect,
+	boundingRect: DOMRect,
+	borderRadius: BorderRadiusCorners,
+): BorderRadiusCorners => {
 	// See background-clip tests for why this logic matters!
-	const actualBorderRadius: BorderRadiusCorners = {
+	return {
 		topLeft: {
 			horizontal: Math.max(
 				0,
@@ -250,6 +215,53 @@ export function setBorderRadius({
 			),
 		},
 	};
+};
+
+export function setBorderRadius({
+	zoom,
+	ctx,
+	rect,
+	borderRadius,
+	forceClipEvenWhenZero = false,
+	computedStyle,
+	backgroundClip,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	rect: DOMRect;
+	borderRadius: BorderRadiusCorners;
+	forceClipEvenWhenZero: boolean;
+	zoom: number;
+	computedStyle: CSSStyleDeclaration;
+	backgroundClip: string;
+}) {
+	if (
+		borderRadius.topLeft.horizontal === 0 &&
+		borderRadius.topLeft.vertical === 0 &&
+		borderRadius.topRight.horizontal === 0 &&
+		borderRadius.topRight.vertical === 0 &&
+		borderRadius.bottomRight.horizontal === 0 &&
+		borderRadius.bottomRight.vertical === 0 &&
+		borderRadius.bottomLeft.horizontal === 0 &&
+		borderRadius.bottomLeft.vertical === 0 &&
+		!forceClipEvenWhenZero
+	) {
+		return () => {};
+	}
+
+	ctx.save();
+
+	const boundingRect = getBoxBasedOnBackgroundClip(
+		rect,
+		computedStyle,
+		backgroundClip,
+		zoom,
+	);
+
+	const actualBorderRadius = getInsetBorderRadius(
+		rect,
+		boundingRect,
+		borderRadius,
+	);
 
 	if (
 		typeof ctx.roundRect === 'function' &&

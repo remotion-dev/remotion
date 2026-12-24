@@ -29,11 +29,13 @@ const extent = (
 };
 
 const applyOverflow = ({
+	zoom,
 	ctx,
 	rect,
 	borderRadius,
 	computedStyle,
 }: {
+	zoom: number;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
@@ -49,7 +51,11 @@ const applyOverflow = ({
 		// Chromium applies the clip margin and corner radii only when
 		// both axes clip. A single clipped axis ends at the padding edge.
 		if (clipX && clipY) {
-			const {box, margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			const {box, margin: cssMargin} = parseOverflowClipMargin(
+				computedStyle,
+				'clip',
+			);
+			const margin = cssMargin * zoom;
 			const expanded = margin
 				? new DOMRect(
 						rect.x - margin,
@@ -63,7 +69,7 @@ const applyOverflow = ({
 				vertical: getOutsetRadius(corner.vertical, margin),
 			});
 			return setBorderRadius({
-				zoom: 1,
+				zoom,
 				ctx,
 				rect: expanded,
 				borderRadius: margin
@@ -80,7 +86,7 @@ const applyOverflow = ({
 			});
 		}
 
-		const padding = getPaddingBox(rect, computedStyle, 1);
+		const padding = getPaddingBox(rect, computedStyle, zoom);
 		const x = clipX
 			? {start: padding.left, size: padding.width}
 			: extent(ctx, true);
@@ -95,7 +101,7 @@ const applyOverflow = ({
 	}
 
 	return setBorderRadius({
-		zoom: 1,
+		zoom,
 		ctx,
 		rect,
 		borderRadius,
