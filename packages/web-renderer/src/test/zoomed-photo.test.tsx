@@ -18,8 +18,8 @@ test('downscaled cover photos preserve partial edge pixels during zooms', async 
 	ctx.fillRect(0, 0, 12, 120);
 	const contrast = canvas.toDataURL();
 	await expectNativePixels({
-		columns: 3,
-		cases: [1.125, 1.2, 1.37].map((zoom, i) => ({
+		columns: 5,
+		cases: [1.1, 1.125, 1.2, 1.37, 1.43].map((zoom, i) => ({
 			composition: {
 				id: 'CropZoom' + i,
 				width: 120,

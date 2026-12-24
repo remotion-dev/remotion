@@ -282,24 +282,6 @@ export const drawCroppedImage = async ({
 		[sourceX, sourceY, sourceWidth, sourceHeight].every(Number.isInteger);
 	if (!snapped && !magnified) return false;
 
-	// Keep the source between frames when panning only changes the crop.
-	const full =
-		!magnified &&
-		(image.naturalWidth + 1) * image.naturalHeight <=
-			Math.min(maxPixels, 2 * sourceWidth * sourceHeight) &&
-		image.naturalWidth < 8192 &&
-		image.naturalHeight <= 8192;
-	const left = full ? 0 : Math.floor(sourceX);
-	const top = full ? 0 : Math.floor(sourceY);
-	const width = full
-		? image.naturalWidth
-		: Math.ceil(sourceX + sourceWidth) - left;
-	const height = full
-		? image.naturalHeight
-		: Math.ceil(sourceY + sourceHeight) - top;
-	if (!fitsCropBudget(width, height)) return false;
-	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
-	if (typeof ctx.isContextLost !== 'function') return false;
 	// A cropped drawImage snaps fractional edges. A pattern keeps coverage
 	// at the rectangle boundary, but samples at the pixel center even if
 	// that center lies outside the image. Cover half a device pixel plus
@@ -326,6 +308,27 @@ export const drawCroppedImage = async ({
 						2,
 				)
 			: 0;
+	// A padded pattern must extend the visible crop, otherwise it samples
+	// hidden rows or columns from the full image. Other pans can reuse the
+	// whole source even as the crop moves.
+	const full =
+		!padding &&
+		!magnified &&
+		(image.naturalWidth + 1) * image.naturalHeight <=
+			Math.min(maxPixels, 2 * sourceWidth * sourceHeight) &&
+		image.naturalWidth < 8192 &&
+		image.naturalHeight <= 8192;
+	const left = full ? 0 : Math.floor(sourceX);
+	const top = full ? 0 : Math.floor(sourceY);
+	const width = full
+		? image.naturalWidth
+		: Math.ceil(sourceX + sourceWidth) - left;
+	const height = full
+		? image.naturalHeight
+		: Math.ceil(sourceY + sourceHeight) - top;
+	if (!fitsCropBudget(width, height)) return false;
+	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
+	if (typeof ctx.isContextLost !== 'function') return false;
 	const inset = fitsCropBudget(width + 2 * padding, height + 2 * padding)
 		? padding
 		: 0;
