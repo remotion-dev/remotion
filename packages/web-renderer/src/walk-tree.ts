@@ -118,6 +118,52 @@ const projectRect = (
 	).front.map(([x, y, z, w]) => [x / w, y / w, z / w]);
 };
 
+const containmentBounds = (
+	rect: DOMRect,
+	style: CSSStyleDeclaration,
+	zoom: number,
+) => {
+	const {box, margin} = parseOverflowClipMargin(style, 'clip');
+	const bounds = getBoxBasedOnBackgroundClip(rect, style, box, zoom);
+	const inset = margin * zoom;
+	return inset
+		? new DOMRect(
+				bounds.left - inset,
+				bounds.top - inset,
+				bounds.width + 2 * inset,
+				bounds.height + 2 * inset,
+			)
+		: bounds;
+};
+
+// Chromium captures a tilted paint container as a layer, but culls
+// parallel child planes against the original view before flattening.
+// In layer coordinates the eye is inverse * (0, 0, 1, 0). Intersect
+// rays from the clip edges to that eye with the child's depth plane.
+const samplingClip = (eye: DOMMatrix, bounds: DOMRect, child: DOMMatrix) => {
+	if (
+		!child.m43 ||
+		child.m13 ||
+		child.m23 ||
+		child.m14 ||
+		child.m24 ||
+		child.m44 !== 1 ||
+		!Number.isFinite(eye.m33) ||
+		Math.abs(eye.m33) < 1e-8
+	)
+		return null;
+	const depth = child.m43 / eye.m33;
+	const factor = 1 - depth * eye.m34;
+	const left = Math.floor(bounds.left * factor + depth * eye.m31);
+	const top = Math.floor(bounds.top * factor + depth * eye.m32);
+	const right = Math.ceil(bounds.right * factor + depth * eye.m31);
+	const bottom = Math.ceil(bounds.bottom * factor + depth * eye.m32);
+	const path = new Path2D();
+	if (factor > 0 && right > left && bottom > top)
+		path.rect(left, top, right - left, bottom - top);
+	return path;
+};
+
 // Depth sorting separates a containing box from its children. Project
 // the clip with the box's matrix, before applying child depth.
 const projectContainment = (
@@ -126,18 +172,15 @@ const projectContainment = (
 	matrix: DOMMatrix,
 	zoom: number,
 ) => {
-	const {box, margin: cssMargin} = parseOverflowClipMargin(style, 'clip');
-	const margin = cssMargin * zoom;
-	const bounds = getBoxBasedOnBackgroundClip(rect, style, box, zoom);
+	const bounds = containmentBounds(rect, style, zoom);
 	const path = new Path2D();
-	if (bounds.width + 2 * margin <= 0 || bounds.height + 2 * margin <= 0)
-		return path;
+	if (bounds.width <= 0 || bounds.height <= 0) return path;
 	// A front-facing plane has constant homogeneous depth even under
 	// perspective. Its rounded clip can be transformed as a 2D path.
 	const w = matrix.m44;
 	if (
 		style.borderRadius !== '0px' &&
-		!margin &&
+		!parseOverflowClipMargin(style, 'clip').margin &&
 		!matrix.m14 &&
 		!matrix.m24 &&
 		w > 1e-4
@@ -172,10 +215,7 @@ const projectContainment = (
 		return path;
 	}
 
-	const left = bounds.left - margin;
-	const right = bounds.right + margin;
-	const top = bounds.top - margin;
-	const bottom = bounds.bottom + margin;
+	const {left, top, right, bottom} = bounds;
 	for (const [x, y] of projectRect(left, top, right, bottom, matrix))
 		path.lineTo(x, y);
 	path.closePath();
@@ -192,6 +232,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	containmentCameras,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -203,6 +244,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	containmentCameras: WeakMap<Element, DOMMatrix>;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -497,13 +539,16 @@ export const createPaintOrderTraversal = ({
 		return sorted;
 	};
 
+	const eye = containmentCameras.get(rootElement);
+	let samplingBounds: DOMRect | null = null;
 	const collectPlanes = (
 		element: HTMLElement | SVGElement,
 		planes: Plane<Fragment>[],
 		containment: Path2D[],
 	) => {
+		let clips = containment;
 		let descendantClips = containment;
-		const preserve3d = is3dContext(element);
+		let preserve3d = is3dContext(element);
 		let hideContent: boolean;
 		let polygon: number[][];
 		let projected: boolean;
@@ -538,13 +583,39 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const style = transforms.computedStyle;
+			const view = transforms.totalMatrix;
+			if (
+				preserve3d &&
+				element !== rootElement &&
+				element instanceof HTMLElement &&
+				hasPaintContainment(style) &&
+				(Math.abs(view.m14) > 1e-10 || Math.abs(view.m24) > 1e-10)
+			) {
+				isolatedElements.add(element);
+				preserve3d = false;
+				containmentCameras.set(element, view.inverse());
+			}
+
+			if (eye && element.parentElement === rootElement) {
+				samplingBounds ??= containmentBounds(
+					rootElement.getBoundingClientRect(),
+					getComputedStyle(rootElement),
+					rootElement.currentCSSZoom ?? 1,
+				);
+				const clip = samplingClip(eye, samplingBounds, view);
+				if (clip) {
+					clips = [...containment, clip];
+					descendantClips = clips;
+				}
+			}
+
 			if (
 				preserve3d &&
 				element instanceof HTMLElement &&
 				hasPaintContainment(style)
 			)
 				descendantClips = [
-					...containment,
+					...clips,
 					projectContainment(
 						transforms.dimensions,
 						style,
@@ -601,7 +672,7 @@ export const createPaintOrderTraversal = ({
 				face,
 				node: element,
 				ownBoxOnly: preserve3d,
-				containment,
+				containment: clips,
 				paintedBackdrop: false,
 			},
 			polygon,
@@ -712,12 +783,13 @@ export const createPaintOrderTraversal = ({
 			// Keep the existing partition for older software compositors and depth shears.
 			const rootStyle = getComputedStyle(node);
 			const sorted =
-				planes.some(({item}) => item.projected) &&
-				supportsProjectedGroups(
-					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
-				) &&
-				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
-				isPlainBox(node, rootStyle)
+				(eye && node === rootElement) ||
+				(planes.some(({item}) => item.projected) &&
+					supportsProjectedGroups(
+						node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+					) &&
+					rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+					isPlainBox(node, rootStyle))
 					? [planes[0], ...sortPlanes(planes.slice(1))]
 					: sortPlanes(planes);
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
