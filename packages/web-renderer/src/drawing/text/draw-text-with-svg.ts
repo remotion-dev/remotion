@@ -297,6 +297,7 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	textMask = false,
 	layerOrigin = null,
 	precedingFloats,
 	rootElement,
@@ -306,6 +307,7 @@ export const drawTextWithSvg = async ({
 	overflow,
 	snapTranslation,
 }: {
+	textMask?: boolean;
 	layerOrigin?: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
@@ -330,9 +332,36 @@ export const drawTextWithSvg = async ({
 	)
 		return false;
 	const rect = block.getBoundingClientRect();
+	// A mask is drawn in the local box. A rotation or reflection can
+	// preserve its measured size while changing the glyph coordinates.
+	if (textMask) {
+		if (
+			Math.round(rect.width) !== block.offsetWidth ||
+			Math.round(rect.height) !== block.offsetHeight
+		)
+			return false;
+		for (
+			let node: HTMLElement | null = block;
+			node;
+			node = node.parentElement
+		) {
+			const css = getComputedStyle(node);
+			if (
+				css.rotate !== 'none' ||
+				css.scale !== 'none' ||
+				css.offsetPath !== 'none'
+			)
+				return false;
+			if (css.transform === 'none') continue;
+			const m = new DOMMatrixReadOnly(css.transform);
+			if (!m.is2D || m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1)
+				return false;
+		}
+	}
+
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);
-	let bounds = range.getBoundingClientRect();
+	let bounds = textMask ? rect : range.getBoundingClientRect();
 	if (!bounds.width || !bounds.height) return false;
 	// Include glyph overhangs and shadows. Keep an integer image origin while
 	// preserving the fractional position of the text within it.
@@ -360,6 +389,12 @@ export const drawTextWithSvg = async ({
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
+	if (textMask) {
+		textBlock.style.color = 'black';
+		textBlock.style.webkitTextFillColor = 'black';
+		textBlock.style.textShadow = 'none';
+	}
+
 	textBlock.style.alignContent = style.alignContent;
 	if (hasClampedLines(block, style)) {
 		textBlock.style.display = '-webkit-box';

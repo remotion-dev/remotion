@@ -26,6 +26,32 @@ const Caption = () => {
 			>
 				Remotion
 			</div>
+			{frame > 0 ? (
+				<div
+					style={{
+						position: 'absolute',
+						left: 24,
+						top: 6,
+						width: 272,
+						font: 'bold 20px/24px Arial',
+						textAlign: 'center',
+						background:
+							frame === 1 ? 'linear-gradient(to right,cyan,white)' : 'orange',
+						backgroundClip: 'text',
+						color: 'transparent',
+						overflow: 'hidden',
+						...(frame === 1
+							? ({whiteSpace: 'nowrap', textOverflow: 'ellipsis'} as const)
+							: ({
+									display: '-webkit-box',
+									WebkitLineClamp: 2,
+									WebkitBoxOrient: 'vertical',
+								} as const)),
+					}}
+				>
+					A practical introduction to motion design for mobile video editors
+				</div>
+			) : null}
 		</AbsoluteFill>
 	);
 };

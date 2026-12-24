@@ -15,7 +15,10 @@ import type {InternalState} from './internal-state';
 // Measuring shorter strings can shrink an ancestor flex item, and even
 // a fixed-width block can differ at the truncation point. Let the
 // browser lay out the full line and generate the ellipsis at its original width.
-const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) =>
+export const hasTruncatedLine = (
+	node: HTMLElement,
+	style: CSSStyleDeclaration,
+) =>
 	style.textOverflow === 'ellipsis' &&
 	style.whiteSpace === 'nowrap' &&
 	['hidden', 'clip'].includes(style.overflowX) &&
