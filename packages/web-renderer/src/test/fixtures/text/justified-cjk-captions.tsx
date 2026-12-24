@@ -20,6 +20,58 @@ const cases = [
 	{text: 'カタカナ', textAlign: 'justify'},
 ] as const;
 
+// The narrow wrapping examples leave the right side of each cell free.
+const Annotation = ({frame}: {readonly frame: number}) => (
+	<div
+		style={{
+			position: 'absolute',
+			left: 108,
+			top: 12,
+			width: 180,
+			height: 150,
+			font: 'bold 30px/1.7 Arial',
+			color: '#213345',
+			textAlign: 'center',
+			writingMode: frame === 7 ? 'vertical-rl' : 'horizontal-tb',
+		}}
+	>
+		{frame === 5 ? (
+			<>
+				<ruby>
+					東京<rp>(</rp>
+					<rt style={{color: '#c03c1e'}}>とうきょう</rt>
+					<rp>)</rp>
+				</ruby>
+				へ<br />
+				<ruby style={{rubyPosition: 'under'}}>
+					Title<rt>Note</rt>
+				</ruby>
+			</>
+		) : frame === 6 ? (
+			<>
+				<span style={{textEmphasis: 'filled circle #c03c1e'}}>Tokyo</span>
+				<br />
+				<strong
+					style={{
+						textEmphasis: 'open triangle #1741ce',
+						textEmphasisPosition: 'under right',
+					}}
+				>
+					字幕
+				</strong>
+			</>
+		) : (
+			<>
+				<ruby>
+					東京<rt>とうきょう</rt>
+				</ruby>
+				へ<br />
+				<span style={{textEmphasis: 'filled sesame #c03c1e'}}>字幕</span>
+			</>
+		)}
+	</div>
+);
+
 const Caption = () => {
 	const frame = useCurrentFrame();
 	const {text, textAlign} = cases[frame];
@@ -62,6 +114,7 @@ const Caption = () => {
 			>
 				{text}
 			</div>
+			{frame >= 5 && frame <= 7 ? <Annotation frame={frame} /> : null}
 		</AbsoluteFill>
 	);
 };

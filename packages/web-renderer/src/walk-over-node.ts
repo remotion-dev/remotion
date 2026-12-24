@@ -6,6 +6,7 @@ import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
 	hasUnderlineGaps,
+	hasTextAnnotations,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import {mayHaveClampedLines} from './drawing/text/has-clamped-lines';
@@ -164,7 +165,8 @@ export const walkOverNode = async ({
 					(args.computedStyle.writingMode !== 'horizontal-tb' ||
 						hasTruncatedLine(node, args.computedStyle) ||
 						isWrappedText(node, args.computedStyle) ||
-						hasUnderlineGaps(node, args.computedStyle))
+						hasUnderlineGaps(node, args.computedStyle) ||
+						hasTextAnnotations(node, args.computedStyle))
 				) {
 					const transform =
 						args.computedStyle.writingMode === 'horizontal-tb'

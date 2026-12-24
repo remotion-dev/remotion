@@ -29,6 +29,8 @@ const textProperties = [
 	'line-height',
 	'overflow-wrap',
 	'paint-order',
+	'ruby-align',
+	'ruby-position',
 	'tab-size',
 	'text-align',
 	'text-align-last',
@@ -38,6 +40,9 @@ const textProperties = [
 	'text-decoration-skip-ink',
 	'text-decoration-style',
 	'text-decoration-thickness',
+	'text-emphasis-color',
+	'text-emphasis-position',
+	'text-emphasis-style',
 	'text-indent',
 	'text-orientation',
 	'text-rendering',
@@ -80,6 +85,22 @@ const copyText = (target: HTMLElement, text: string) => {
 	target.append(text.slice(start));
 };
 
+const inlineRuns = new Set([
+	'span',
+	'strong',
+	'em',
+	'b',
+	'i',
+	's',
+	'u',
+	'small',
+	'sub',
+	'sup',
+	'mark',
+]);
+// Ruby bases and annotations must retain their roles in the inline layout.
+const semanticRuns = new Set(['br', 'ruby', 'rt', 'rp']);
+
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (
@@ -106,7 +127,8 @@ const copyRuns = (
 		if (style.display === 'none') continue;
 		if (
 			!(child instanceof HTMLElement) ||
-			(!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark') &&
+			(!inlineRuns.has(child.localName) &&
+				!semanticRuns.has(child.localName) &&
 				!(
 					horizontal &&
 					child.localName === 'a' &&
@@ -115,7 +137,9 @@ const copyRuns = (
 		)
 			return false;
 		if (
-			style.display !== 'inline' ||
+			(style.display !== 'inline' &&
+				!(child.localName === 'ruby' && style.display === 'ruby') &&
+				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
@@ -134,9 +158,10 @@ const copyRuns = (
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
-			child.localName === 'br' ? 'br' : 'span',
+			semanticRuns.has(child.localName) ? child.localName : 'span',
 		);
 		copyTypography(run, style);
+		if (semanticRuns.has(child.localName)) run.style.display = style.display;
 		for (const property of [
 			'vertical-align',
 			'background-color',
@@ -279,6 +304,29 @@ function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
 		if (currentStyle.textDecorationLine !== 'none') yield currentStyle;
 	}
 }
+
+// Only inspect inline runs that copyRuns can reproduce. Block descendants
+// decide independently when the walker reaches them.
+export const hasTextAnnotations = (
+	block: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.textEmphasisStyle && style.textEmphasisStyle !== 'none')
+		return true;
+	for (const child of block.children) {
+		if (child.localName === 'ruby') return true;
+		if (!(child instanceof HTMLElement) || !inlineRuns.has(child.localName))
+			continue;
+		const childStyle = getComputedStyle(child);
+		if (
+			childStyle.display === 'inline' &&
+			hasTextAnnotations(child, childStyle)
+		)
+			return true;
+	}
+
+	return false;
+};
 
 export const hasUnderlineGaps = (
 	block: HTMLElement,
