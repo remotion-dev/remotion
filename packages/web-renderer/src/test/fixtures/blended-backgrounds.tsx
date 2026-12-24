@@ -138,3 +138,28 @@ export const blendedBackgrounds = {
 	fps: 30,
 	durationInFrames: 1,
 } as const;
+
+export const gradientTitle = {
+	id: 'gradient-title',
+	width: 240,
+	height: 64,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<h2
+				style={{
+					margin: 0,
+					width: 240,
+					height: 64,
+					font: 'bold 48px/64px Arial',
+					color: 'transparent',
+					backgroundClip: 'text',
+					backgroundImage: 'conic-gradient(red 50%, cyan 50%)',
+				}}
+			>
+				Gradient
+			</h2>
+		</AbsoluteFill>
+	),
+} as const;

@@ -83,19 +83,21 @@ export const drawRoundedFill = async ({
 
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
-	const outlined = style.outlineStyle !== 'none';
+	const outlined = !textMask && style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
 		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+			element instanceof HTMLDivElement ||
+			element instanceof HTMLSpanElement ||
+			(textMask && element instanceof HTMLElement)
 		) ||
 		(bordered &&
 			(style.borderStyle !== 'solid' ||
 				style.borderImageSource !== 'none' ||
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
-		style.boxShadow !== 'none' ||
+		(!textMask && style.boxShadow !== 'none') ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
@@ -107,13 +109,14 @@ export const drawRoundedFill = async ({
 				style.borderRadius === '0px' &&
 				style.backgroundImage.startsWith('linear-gradient(')
 			)) ||
-		(!filtered && style.filter !== 'none') ||
+		(!textMask && !filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
-		style.maskImage !== 'none' ||
+		(!textMask && style.maskImage !== 'none') ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		(!hasRepeatingGradient(style.backgroundImage) &&
+			!textMask &&
 			!needsBlendedGradient(style) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -199,8 +202,18 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	// A scaled text layer can end between pixels. Keep its mask at the
+	// requested size while giving the CSS image an integral backing store.
+	const w = slices
+		? width
+		: textMask
+			? Math.ceil(paintWidth * matrix.a)
+			: paintWidth * matrix.a;
+	const h = slices
+		? height
+		: textMask
+			? Math.ceil(paintHeight * matrix.a)
+			: paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
@@ -249,7 +262,9 @@ export const drawRoundedFill = async ({
 						}),
 				color: style.color,
 				border: bordered ? style.border : undefined,
-				outline: style.outline,
+				// Borders affect the gradient origin but are painted outside the glyph mask.
+				borderColor: bordered && textMask ? 'transparent' : undefined,
+				outline: textMask ? undefined : style.outline,
 				outlineOffset: style.outlineOffset,
 				backgroundImage,
 				backgroundSize: style.backgroundSize,
@@ -329,7 +344,7 @@ export const drawRoundedFill = async ({
 
 		const viewBoxOrigin =
 			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" ${textMask ? 'preserveAspectRatio="none" ' : ''}viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {

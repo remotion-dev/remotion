@@ -422,12 +422,11 @@ export const drawBackground = async ({
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
 		if (
-			needsBlendedGradient(computedStyle) &&
+			(needsBlendedGradient(computedStyle) ||
+				computedStyle.backgroundImage.includes('conic-gradient(')) &&
 			computedStyle.backgroundClip
 				.split(',')
 				.every((clip) => clip.trim() === 'text') &&
-			computedStyle.borderWidth === '0px' &&
-			computedStyle.outlineStyle === 'none' &&
 			(await drawRoundedFill({
 				ctx: contextToDraw,
 				element,
