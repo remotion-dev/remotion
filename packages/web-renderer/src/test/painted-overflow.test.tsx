@@ -67,33 +67,54 @@ test('restores painted overflow clips on either side of an intervening sibling',
 	);
 	const expected = await render(reference);
 	for (const overflow of ['hidden', 'clip'] as const) {
-		const layers = () => (
-			<div style={{...box, isolation: 'isolate'}}>
-				<div style={{...box, width: 80, background: '#246', overflow}}>
-					<div style={{...box, width: 56, height: 32, overflow: 'hidden'}}>
-						<div
-							style={{...box, background: '#fc3', left: 8, top: 8, zIndex: 3}}
-						/>
-					</div>
+		// An absolute child of a static wrapper uses the root as its containing block.
+		for (const mixed of [false, true]) {
+			const layers = () => (
+				<div style={{...box, isolation: 'isolate'}}>
 					<div
 						style={{
 							...box,
-							background: '#18c',
-							left: 8,
-							top: 40,
-							height: 16,
-							zIndex: 4,
+							position: mixed ? 'static' : 'absolute',
+							width: 80,
+							background: '#246',
+							overflow,
 						}}
-					/>
+					>
+						<div
+							style={{
+								...box,
+								position: 'relative',
+								width: 56,
+								height: 32,
+								overflow: 'hidden',
+							}}
+						>
+							<div
+								style={{...box, background: '#fc3', left: 8, top: 8, zIndex: 3}}
+							/>
+						</div>
+						<div
+							style={{
+								...box,
+								background: '#18c',
+								left: 8,
+								position: mixed ? 'relative' : 'absolute',
+								top: mixed ? 8 : 40,
+								height: 16,
+								zIndex: 4,
+							}}
+						/>
+						{mixed ? outside : null}
+					</div>
+					{panel}
+					{mixed ? null : outside}
 				</div>
-				{panel}
-				{outside}
-			</div>
-		);
-		await expectExactPixels(
-			{...base, component: reference},
-			expected,
-			await render(layers),
-		);
+			);
+			await expectExactPixels(
+				{...base, component: reference},
+				expected,
+				await render(layers),
+			);
+		}
 	}
 });

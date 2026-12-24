@@ -1115,6 +1115,7 @@ export const drawElement = async ({
 
 	const applyOverflow = () =>
 		setOverflow({
+			splitOverflow,
 			fillClips: internalState.fillClips,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
@@ -1142,24 +1143,6 @@ export const drawElement = async ({
 
 	const finishOverflow = hiddenClip ?? applyOverflow();
 
-	let active = true;
-	if (splitOverflow) {
-		const transform = context.getTransform();
-		splitOverflow.replay = () => {
-			if (active) return null;
-			const previous = context.getTransform();
-			context.setTransform(transform);
-			const finish = applyOverflow();
-			context.setTransform(previous);
-			active = true;
-			return () => {
-				active = false;
-				finish();
-				context.setTransform(previous);
-			};
-		};
-	}
-
 	finishTransform();
 
 	return {
@@ -1167,7 +1150,6 @@ export const drawElement = async ({
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflow();
-			active = false;
 			if (outlineTransform && outlineLines) {
 				context.setTransform(outlineTransform);
 				// A fixed descendant can escape an ancestor clip. Restore that

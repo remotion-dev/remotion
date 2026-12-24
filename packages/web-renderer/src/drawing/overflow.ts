@@ -108,6 +108,7 @@ const applyOverflow = ({
 export type SplitOverflow = {replay: (() => (() => void) | null) | null};
 
 export const setOverflow = ({
+	splitOverflow,
 	fillClips,
 	overflowClips,
 	element,
@@ -115,6 +116,7 @@ export const setOverflow = ({
 }: Parameters<typeof applyOverflow>[0] & {
 	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
+	splitOverflow: SplitOverflow | null;
 	fillClips: InternalState['fillClips'];
 }) => {
 	const {ctx, computedStyle} = options;
@@ -130,15 +132,20 @@ export const setOverflow = ({
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	if (hidden && !mayClipFills) return applyOverflow(options);
+	if (!splitOverflow && hidden && !mayClipFills) return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
-	const whole = hidden || clipsSubtree(element, computedStyle, branches);
-	if (whole && !mayClipFills) return applyOverflow(options);
+	const whole =
+		(hidden && !splitOverflow) ||
+		clipsSubtree(element, computedStyle, branches);
+	if (!splitOverflow && whole && !mayClipFills) return applyOverflow(options);
 	if (!whole && !branches.size) return () => {};
 
 	const transform = ctx.getTransform();
-	if (whole) {
+	if (whole && splitOverflow) {
+		// The clip must follow the child even when a sibling interrupts this subtree.
+		branches.set(element, 'mixed');
+	} else if (whole) {
 		// A rectangular canvas clip discards fractional coverage. Defer it
 		// to each branch so solid fills can intersect the box before painting.
 		if (
@@ -178,6 +185,7 @@ export const setOverflow = ({
 		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
 		if (
 			whole &&
+			mayClipFills &&
 			scope === 'subtree' &&
 			node.parentNode === element &&
 			node instanceof HTMLDivElement &&
@@ -216,8 +224,16 @@ export const setOverflow = ({
 		};
 	};
 
-	overflowClips.add(clip);
-	return () => {
-		overflowClips.delete(clip);
+	const register = () => {
+		overflowClips.add(clip);
+		return () => {
+			overflowClips.delete(clip);
+		};
 	};
+
+	// Reuse the original transform and branch classification when a layer
+	// returns after its wrapper has been unwound. Never register it twice.
+	if (splitOverflow)
+		splitOverflow.replay = () => (overflowClips.has(clip) ? null : register());
+	return register();
 };

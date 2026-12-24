@@ -310,6 +310,7 @@ export const createPaintOrderTraversal = ({
 					(layout.overflow === 'hidden' || needsOverflowClip(layout)) &&
 					only instanceof HTMLElement &&
 					!only.nextSibling &&
+					clipsSubtree(node, layout, null) &&
 					hasPlainBoxPaint(node, layout) &&
 					isColorTransparent(layout.backgroundColor) &&
 					!hasGeneratedBoxes(node) &&
@@ -338,13 +339,11 @@ export const createPaintOrderTraversal = ({
 					isolatedElements.has(node)
 				)
 					return false;
-				// Only replay clips that cover the whole subtree. Negative layers
-				// would paint before we have measured the wrapper's clip.
+				// A negative layer can paint before its wrapper's clip is measured.
 				const clip = layout.overflow !== 'visible';
 				if (clip) {
 					if (
 						(layout.overflow !== 'hidden' && layout.overflow !== 'clip') ||
-						!clipsSubtree(node, layout, null) ||
 						hasGeneratedBoxes(node)
 					)
 						return false;
