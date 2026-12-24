@@ -516,7 +516,7 @@ export const canSnapCover = ({
  */
 const drawReplacedElement = async ({
 	snappedCover,
-	canvasLayout,
+	layoutBox,
 	parentZoom,
 	imageCropBuffer,
 	layerTranslation,
@@ -527,7 +527,7 @@ const drawReplacedElement = async ({
 	contextToDraw,
 }: {
 	snappedCover: boolean;
-	canvasLayout: DOMRect | null;
+	layoutBox: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	layerTranslation: InternalState['layoutTranslation'] | null;
@@ -641,23 +641,29 @@ const drawReplacedElement = async ({
 			}));
 	// Resolve the aspect ratio and percentage position before snapping the
 	// fitted edges. A rounded layout width can move a cover crop by a pixel.
-	const fitSize = canvasLayout ?? dimensions;
+	const fitSize =
+		drawable instanceof HTMLCanvasElement && layoutBox ? layoutBox : dimensions;
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
-		canvasLayout !== null &&
+		layoutBox !== null &&
 		// A sibling overlay can flatten the canvas into the parent surface,
 		// where the existing draw already supplies the edge coverage.
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
-	const snapOrigin = snappedCover
-		? dimensions
-		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
-			: null;
+	// A counter-rotation can leave an identity matrix after moving the image.
+	// Use the painted border origin so object-fit does not snap it twice.
+	const snapOrigin =
+		snapImage && drawable instanceof HTMLImageElement && layoutBox
+			? layoutBox
+			: snappedCover
+				? dimensions
+				: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+					? drawable.getBoundingClientRect()
+					: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
@@ -903,7 +909,7 @@ export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
 	snappedCover: boolean,
-	canvasLayout: DOMRect | null,
+	layoutBox: DOMRect | null,
 	parentZoom: boolean | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
@@ -935,7 +941,7 @@ export const drawDomElement = (
 			try {
 				await drawReplacedElement({
 					snappedCover,
-					canvasLayout,
+					layoutBox,
 					parentZoom,
 					imageCropBuffer,
 					layerTranslation: layoutRoot ? layoutTranslation : null,

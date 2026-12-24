@@ -1,3 +1,4 @@
+import {Img} from 'remotion';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
@@ -365,9 +366,18 @@ test
 	).toBe(0);
 });
 
-test.runIf(server.browser === 'chromium')(
-	'aligns wrapped highlights inside counter-rotating panels',
-	async () => {
+test
+	.runIf(server.browser === 'chromium')
+	.each(['wrapped highlights', 'image', 'padded image'])(
+	'aligns %s inside counter-rotating panels',
+	async (kind) => {
+		const bitmap = document.createElement('canvas');
+		bitmap.width = 80;
+		bitmap.height = 104;
+		const ctx = bitmap.getContext('2d')!;
+		ctx.fillStyle = 'lime';
+		for (let x = 0; x < 80; x += 2) ctx.fillRect(x, 0, 1, 104);
+		const src = bitmap.toDataURL();
 		const render = async (offset: number) =>
 			(
 				await renderStillOnWeb({
@@ -391,8 +401,8 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										position: 'absolute',
-										left: offset,
-										top: offset,
+										left: kind === 'wrapped highlights' ? offset : 0,
+										top: kind === 'wrapped highlights' ? offset : 0,
 										width: 80,
 										height: 104,
 										transform: 'rotate(-90deg)',
@@ -400,9 +410,19 @@ test.runIf(server.browser === 'chromium')(
 										font: '16px/20px Arial',
 									}}
 								>
-									<span style={{background: 'yellow', color: 'black'}}>
-										One two three four five six
-									</span>
+									{kind === 'wrapped highlights' ? (
+										<span style={{background: 'yellow', color: 'black'}}>
+											One two three four five six
+										</span>
+									) : (
+										<Img
+											src={src}
+											style={{
+												display: 'block',
+												padding: kind === 'padded image' ? 2 : 0,
+											}}
+										/>
+									)}
 								</div>
 							</div>
 						),

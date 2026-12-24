@@ -2787,7 +2787,7 @@ export const processNode = async ({
 					snappedCanvas ||
 					(element === internalState.rotatedCanvas &&
 						computedStyle.objectFit !== 'fill'),
-				snappedCanvas ? transforms.dimensions : null,
+				snappedCanvas ? transforms.dimensions : transforms.snappedImageBox,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
 			),
 		drawContent: drawContent

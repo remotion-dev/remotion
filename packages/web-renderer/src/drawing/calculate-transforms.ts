@@ -2097,7 +2097,10 @@ export const calculateTransforms = ({
 			transforms[0].element === element &&
 			!transforms[0].translate,
 		dimensions: paintDimensions,
-
+		snappedImageBox:
+			element instanceof HTMLImageElement && paintDimensions !== dimensions
+				? paintDimensions
+				: null,
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
 		canSnapLayer,
