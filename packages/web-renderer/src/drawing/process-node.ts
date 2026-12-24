@@ -656,17 +656,17 @@ export const processNode = async ({
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
-	const fadingPanel =
+	const fadingBlur =
 		unfilteredOpacity &&
 		precompositing.needsIsolation &&
 		computedStyle.backdropFilter?.startsWith('blur(') &&
-		totalMatrix.is2D &&
 		scale === 1 &&
-		!precompositing.needs3DTransformViaWebGL &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;
+	const fadingPanel =
+		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (fadingPanel && totalMatrix.b !== 0) {
@@ -1831,7 +1831,7 @@ export const processNode = async ({
 			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						element,
-						fading: fadingBackdrop,
+						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,

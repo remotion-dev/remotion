@@ -917,3 +917,48 @@ test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
 		}
 	},
 );
+
+// As for the 2D fade cases, software Chromium rounds group alpha differently.
+test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
+	'preserves backdrop blur during a projected fade',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				id: 'projected-fade',
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'linear-gradient(90deg,black 50%,white 50%)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 8,
+								opacity: 2 / 3,
+								transform: 'translateZ(1px)',
+								backdropFilter: 'blur(4px) contrast(3)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: '18px 8px',
+									background: 'red',
+								}}
+							/>
+						</div>
+					</div>
+				),
+				width: 88,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+			},
+			frame: 0,
+			scale: 1,
+		});
+	},
+);
