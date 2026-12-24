@@ -21,13 +21,14 @@ import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
 import {getSidebarMenuItems} from './sidebar-menu-items';
 
 const style: React.CSSProperties = {
 	display: 'block',
-	width: 16,
-	height: 16,
-	minWidth: 16,
+	width: 18,
+	height: 18,
+	minWidth: 18,
 };
 
 export const SidebarCollapserControl: React.FC<{
@@ -261,7 +262,7 @@ export const SidebarCollapserControl: React.FC<{
 				<svg
 					data-sidebar-toggle={side}
 					style={style}
-					viewBox="0 0 16 16"
+					viewBox="-1 -1 18 18"
 					aria-hidden="true"
 				>
 					{expanded ? (
@@ -269,8 +270,8 @@ export const SidebarCollapserControl: React.FC<{
 							fill={color}
 							d={
 								side === 'left'
-									? 'M3 .5H5.5V15.5H3A2.5 2.5 0 0 1 .5 13V3A2.5 2.5 0 0 1 3 .5Z'
-									: 'M10.5 .5H13A2.5 2.5 0 0 1 15.5 3V13A2.5 2.5 0 0 1 13 15.5H10.5Z'
+									? 'M4.5 .5H5.5V15.5H4.5A4 4 0 0 1 .5 11.5V4.5A4 4 0 0 1 4.5 .5Z'
+									: 'M10.5 .5H11.5A4 4 0 0 1 15.5 4.5V11.5A4 4 0 0 1 11.5 15.5H10.5Z'
 							}
 						/>
 					) : null}
@@ -279,7 +280,7 @@ export const SidebarCollapserControl: React.FC<{
 						y={0.5}
 						width={15}
 						height={15}
-						rx={2.5}
+						rx={4}
 						fill="none"
 						stroke={color}
 						strokeWidth={1}
@@ -309,11 +310,10 @@ export const SidebarCollapserControl: React.FC<{
 				onClick={side === 'left' ? toggleLeft : toggleRight}
 				renderAction={renderSidebarIcon}
 				unhoveredColor={LIGHT_TEXT}
-				style={
-					side === 'left' && !experimentalNewLayout
-						? {marginRight: 4}
-						: undefined
-				}
+				style={{
+					borderRadius: WORKSPACE_CORNER_RADIUS,
+					marginRight: side === 'left' && !experimentalNewLayout ? 4 : 0,
+				}}
 				aria-label={label}
 				aria-expanded={expanded}
 				aria-controls={

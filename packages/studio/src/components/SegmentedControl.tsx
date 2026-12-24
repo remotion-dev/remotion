@@ -1,5 +1,6 @@
 import React, {useCallback, useMemo} from 'react';
 import {
+	BLACK,
 	BLACK_ALPHA_60,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
@@ -55,6 +56,8 @@ const mediumItem: React.CSSProperties = {
 
 const sidebarContainer: React.CSSProperties = {
 	display: 'flex',
+	backgroundColor: BLACK,
+	borderRadius: WORKSPACE_CORNER_RADIUS,
 };
 
 const sidebarItem: React.CSSProperties = {

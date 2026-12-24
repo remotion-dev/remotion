@@ -13,7 +13,7 @@ import {
 } from '../../helpers/pointer-session';
 import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
-import {navigationIconButtonStyle} from '../layout';
+import {navigationIconButtonStyle, WORKSPACE_CORNER_RADIUS} from '../layout';
 import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
@@ -35,7 +35,6 @@ const container: React.CSSProperties = {
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	border: 'none',
-	borderRadius: 3,
 };
 
 export type MenuId =
@@ -90,6 +89,7 @@ export const MenuItem: React.FC<{
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
 			...container,
+			borderRadius: id === 'remotion' ? WORKSPACE_CORNER_RADIUS : 3,
 			...(experimentalLayout && id === 'remotion'
 				? navigationIconButtonStyle
 				: null),

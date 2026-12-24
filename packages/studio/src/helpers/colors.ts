@@ -17,7 +17,7 @@ export const INPUT_BACKGROUND = 'var(--remotion-studio-input-background)';
 export const TAB_HOVER_BACKGROUND =
 	'var(--remotion-studio-tab-hover-background)';
 export const LIGHT_COLOR = 'var(--remotion-studio-light-color)';
-export const SELECTED_BACKGROUND = 'var(--remotion-studio-white-alpha-15)';
+export const SELECTED_BACKGROUND = 'var(--remotion-studio-selected-background)';
 export const TEXT_SELECTION_BACKGROUND =
 	'var(--remotion-studio-text-selection-background)';
 export const LIGHT_TEXT = 'var(--remotion-studio-light-text)';

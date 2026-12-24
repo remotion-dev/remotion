@@ -3,6 +3,8 @@ import {selectableHoverStyle} from '../helpers/hoverable';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {COMPACT_CONTROL_ROW_HEIGHT, SPACING_UNIT} from './layout';
 
+export const EXPLORER_ROW_MARGIN_LEFT = 4;
+
 export const getExplorerRowStyle = (
 	selected: boolean,
 ): React.CSSProperties => ({
@@ -12,11 +14,11 @@ export const getExplorerRowStyle = (
 	cursor: 'default',
 	alignItems: 'center',
 	marginBottom: 1,
-	marginLeft: 4,
+	marginLeft: EXPLORER_ROW_MARGIN_LEFT,
 	appearance: 'none',
 	border: 'none',
 	borderRadius: 4,
-	width: 'calc(100% - 4px)',
+	width: `calc(100% - ${EXPLORER_ROW_MARGIN_LEFT}px)`,
 	textAlign: 'left',
 	height: COMPACT_CONTROL_ROW_HEIGHT,
 	userSelect: 'none',

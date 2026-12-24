@@ -15,6 +15,7 @@ import {
 	WHITE_ALPHA_05,
 	WHITE_ALPHA_06,
 	WHITE_ALPHA_08,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {loadGoogleFontForPreview} from '../../helpers/load-google-font-for-preview';
 import type {
@@ -681,7 +682,7 @@ export const TimelineFontFamilyField: React.FC<{
 		return {
 			...triggerStyle,
 			borderColor: opened
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: hovered
 					? INPUT_BORDER_COLOR_HOVERED
 					: INPUT_BORDER_COLOR_UNHOVERED,

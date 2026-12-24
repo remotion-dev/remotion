@@ -70,11 +70,8 @@ export const CodeFrame: React.FC<{
 								...lineNumber,
 								fontSize,
 								backgroundColor: s.highlight
-									? ERROR_CODE_FRAME_BACKGROUND
+									? SELECTED_BACKGROUND
 									: ERROR_CODE_FRAME_LINE_BACKGROUND,
-								backgroundImage: s.highlight
-									? `linear-gradient(${SELECTED_BACKGROUND}, ${SELECTED_BACKGROUND})`
-									: undefined,
 								color: s.highlight ? WHITE : WHITE_ALPHA_40,
 							}}
 						>

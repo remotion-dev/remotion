@@ -8,8 +8,8 @@ import {
 	BLUE,
 	SUBTLE_DIVIDER_BORDER,
 	LIGHT_TEXT,
-	SELECTED_BACKGROUND,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import {studioCssVariables} from '../helpers/studio-css-variables';
@@ -53,7 +53,7 @@ const titleBeforeCommand: React.CSSProperties = {
 
 const commandField: React.CSSProperties = {
 	alignItems: 'center',
-	background: SELECTED_BACKGROUND,
+	background: WHITE_ALPHA_15,
 	borderRadius: 6,
 	boxSizing: 'border-box',
 	display: 'flex',
@@ -177,11 +177,11 @@ const RenderedReleaseNotes: React.FC<{
 			ul, ol { padding-left: 22px; }
 			a { color: ${BLUE}; text-decoration: none; }
 			code { background: transparent; color: ${LIGHT_TEXT}; font-family: monospace; padding: 0; }
-			pre { background: ${SELECTED_BACKGROUND}; border-radius: 6px; overflow-x: auto; padding: 10px; }
+			pre { background: ${WHITE_ALPHA_15}; border-radius: 6px; overflow-x: auto; padding: 10px; }
 			pre code { background: transparent; padding: 0; }
 			img { max-width: 100%; }
-			blockquote { border-left: 3px solid ${SELECTED_BACKGROUND}; margin-left: 0; padding-left: 10px; }
-			hr { border: 0; border-top: 1px solid ${SELECTED_BACKGROUND}; }
+			blockquote { border-left: 3px solid ${WHITE_ALPHA_15}; margin-left: 0; padding-left: 10px; }
+			hr { border: 0; border-top: 1px solid ${WHITE_ALPHA_15}; }
 		</style></head><body>${release.releaseNotesHtml}</body></html>`;
 	}, [release.releaseNotesHtml]);
 
