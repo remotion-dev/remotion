@@ -2126,8 +2126,9 @@ export const processNode = async ({
 			clip.endsWith(')') &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
-			// Path coordinates are unitless but still need the mask's CSS zoom.
-			!clip.startsWith('path(') &&
+			// Only promote percentage shapes that setClipPath can draw.
+			// path() needs CSS zoom and shape() needs the browser's parser.
+			/^(?:inset|circle|ellipse|polygon)\(/.test(clip) &&
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;

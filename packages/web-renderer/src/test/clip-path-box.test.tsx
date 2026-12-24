@@ -37,3 +37,41 @@ test('uses the correct reference box for CSS clips with asymmetric padding', asy
 		expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 	}
 });
+
+test('a percentage shape still clips a filtered panel', async (t) => {
+	const clipPath =
+		'shape(from 0% 0%, hline to 50%, vline to 100%, hline to 0%, close)';
+	if (!CSS.supports('clip-path', clipPath)) return t.skip();
+	const output = await renderStillOnWeb({
+		composition: {
+			...clipPathBox,
+			component: () => (
+				<div style={{width: 320, height: 160, backgroundColor: 'white'}}>
+					<div
+						style={{
+							width: 320,
+							height: 160,
+							backgroundColor: 'red',
+							clipPath,
+							filter: 'invert(1)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+	expected.fillStyle = 'white';
+	expected.fillRect(0, 0, 320, 160);
+	expected.fillStyle = 'cyan';
+	expected.fillRect(0, 0, 160, 160);
+	const result = await compareNativePixels(
+		await expected.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});
