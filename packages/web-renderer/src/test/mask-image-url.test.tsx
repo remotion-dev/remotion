@@ -3,6 +3,7 @@ import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {makeNativeGrid} from './expect-native-pixels';
+import {maskImageSvg} from './fixtures/background-image-svg';
 import {legacyMaskComposites} from './fixtures/mask-image-legacy-composite';
 import '../symbol-dispose';
 import {unsupportedMaskImages} from './fixtures/mask-image-unsupported';
@@ -251,3 +252,30 @@ for (const {composition, maskImage} of unsupportedMaskImages) {
 		).rejects.toThrow(/mask-image/);
 	});
 }
+
+test('uses SVG image alpha or luminance at the CSS mask size', async () => {
+	const {width, height} = maskImageSvg;
+	const reference = new OffscreenCanvas(width, height).getContext('2d')!;
+	reference.fillStyle = '#15243d';
+	reference.fillRect(0, 0, width, height);
+	reference.fillStyle = '#45cbaa';
+	for (const x of [0, 160]) {
+		reference.fillRect(x + 20, 20, 120, 40);
+		reference.fillRect(x + 20, 60, 40, 80);
+	}
+
+	// Black is opaque on the left but contributes no luminance on the right.
+	reference.fillRect(80, 80, 60, 60);
+	const result = await renderStillOnWeb({
+		composition: maskImageSvg,
+		frame: 0,
+		inputProps: maskImageSvg.defaultProps,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const png = await result.blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await reference.canvas.convertToBlob(), png))
+			.mismatchedPixels,
+	).toBe(0);
+});

@@ -411,6 +411,7 @@ const getSolidBands = ({
 
 export const getBackgroundFill = async ({
 	pixelated,
+	colorScheme,
 	backgroundImage,
 	backgroundPosition,
 	backgroundSize,
@@ -424,6 +425,7 @@ export const getBackgroundFill = async ({
 }: {
 	backgroundImage: string;
 	pixelated: boolean;
+	colorScheme: string;
 	backgroundPosition: string;
 	backgroundSize: string;
 	backgroundRepeat: string;
@@ -461,6 +463,7 @@ export const getBackgroundFill = async ({
 						positioningArea,
 						boundingRect,
 						pixelated,
+						colorScheme,
 					}),
 					rects: [boundingRect],
 				};

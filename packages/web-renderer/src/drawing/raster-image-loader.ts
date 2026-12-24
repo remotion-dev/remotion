@@ -147,10 +147,7 @@ const loadUrlImage = async ({
 	const operation = (async () => {
 		const blob = await fetchImageBlob(resolvedSrc, controller.signal);
 		const contentType = blob.type.toLowerCase().split(';')[0];
-		if (
-			contentType === 'image/svg+xml' &&
-			sourceProperty === 'background-image'
-		) {
+		if (contentType === 'image/svg+xml') {
 			// Gecko can paint a nested CSS image before its first decode. Validate
 			// the original SVG in image mode, keeping author markup out of the DOM.
 			const url =
@@ -162,9 +159,9 @@ const loadUrlImage = async ({
 			};
 		}
 
-		if (!contentType.startsWith('image/') || contentType === 'image/svg+xml') {
+		if (!contentType.startsWith('image/')) {
 			throw new Error(
-				`Expected a raster image, but received Content-Type "${blob.type || 'unknown'}"`,
+				`Expected an image, but received Content-Type "${blob.type || 'unknown'}"`,
 			);
 		}
 
@@ -213,7 +210,7 @@ const loadUrlImage = async ({
 	}
 };
 
-export const getUrlImageResource = ({
+const getCachedImage = ({
 	src,
 	state,
 	sourceProperty,
@@ -236,30 +233,34 @@ export const getUrlImageResource = ({
 	return promise;
 };
 
-type RasterImageRequest = Parameters<typeof getUrlImageResource>[0];
+type UrlImageRequest = Parameters<typeof getCachedImage>[0];
 
-const requireRaster = async (request: RasterImageRequest) => {
-	const resource = await getUrlImageResource(request);
-	if (!resource.image)
-		throw new Error(
-			'Expected a raster image, but received Content-Type "image/svg+xml"',
-		);
+export const getUrlImageResource = async (request: UrlImageRequest) => {
+	const resource = await getCachedImage(request);
+	// A fragment may identify an external <mask>, which is not an image.
+	// Check after lookup because a background can share this cache entry.
+	if (
+		!resource.image &&
+		request.sourceProperty === 'mask-image' &&
+		new URL(request.src, document.baseURI).hash
+	) {
+		throw new Error('External SVG mask fragments are not supported');
+	}
+
 	return resource;
 };
 
-export const getRasterImage = async (request: RasterImageRequest) => {
-	return (await requireRaster(request)).image;
-};
-
-// SVG image documents cannot fetch the original URL themselves. Embed the
-// bytes already fetched and validated by the incumbent raster resource loader.
-export const getEmbeddedRasterImage = async (request: RasterImageRequest) => {
-	const {blob, image} = await requireRaster(request);
-	return {image, src: await imageBlobDataUrl(blob, request.state.signal)};
+export const getEmbeddedMaskImage = async (request: UrlImageRequest) => {
+	const resource = await getUrlImageResource(request);
+	if (!resource.image) return {image: null, src: resource.vector.src};
+	return {
+		image: resource.image,
+		src: await imageBlobDataUrl(resource.blob, request.state.signal),
+	};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.
-export const getSvgImageDataUrl = async (request: RasterImageRequest) => {
+export const getSvgImageDataUrl = async (request: UrlImageRequest) => {
 	const src = validateRasterImageUrl(request.src, request.sourceProperty);
 	const timeout = AbortSignal.timeout(request.state.timeoutInMilliseconds);
 	const signal = request.state.signal

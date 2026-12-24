@@ -134,6 +134,8 @@ Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.
 
 `mask-image` with linear, radial and conic gradients, including their `repeating-` variants, is <a style={{color: 'green'}}>supported</a>. Gradient masks support `mask-size`, `mask-position`, `mask-repeat` and multiple layers.
 
+The DOM renderer also supports self-contained SVG images as alpha or luminance masks from same-origin, `data:` or `blob:` URLs. Curved and transformed edges can differ from the browser preview.
+
 `mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha and luminance masks. Raster masks can be combined with gradients and SVG `<mask>` elements in the same document.
 
 The `mask-size`, `mask-position` and `mask-repeat` properties are <a style={{color: 'green'}}>partially supported</a>. Raster masks accept `border-box`, `padding-box` and `content-box` for `mask-origin` and `mask-clip`. They also support `mask-clip: no-clip`. Positions must resolve to two values. Browser-supported CSS math expressions in `mask-size` are supported. Fractional raster-mask sampling can differ from native output.

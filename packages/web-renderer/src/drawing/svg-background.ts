@@ -33,6 +33,7 @@ export const svgBackground = async ({
 	positioningArea: area,
 	boundingRect: box,
 	pixelated,
+	colorScheme,
 }: {
 	source: HTMLImageElement;
 	state: RasterImageLoaderState;
@@ -42,6 +43,7 @@ export const svgBackground = async ({
 	positioningArea: DOMRect;
 	boundingRect: DOMRect;
 	pixelated: boolean;
+	colorScheme: string;
 }) => {
 	const key = JSON.stringify([
 		box.width,
@@ -54,6 +56,7 @@ export const svgBackground = async ({
 		backgroundSize,
 		backgroundRepeat,
 		pixelated,
+		colorScheme,
 	]);
 	const cached = layouts.get(source);
 	if (cached?.key === key) return cached.image;
@@ -83,6 +86,7 @@ export const svgBackground = async ({
 		backgroundPosition,
 		backgroundSize,
 		backgroundRepeat,
+		colorScheme,
 		imageRendering: pixelated ? 'pixelated' : 'auto',
 	});
 	foreign.append(layer);

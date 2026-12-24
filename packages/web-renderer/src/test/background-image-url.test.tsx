@@ -1,9 +1,9 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {isWebKit} from '../drawing/opacity';
 import {
 	makeRasterImageLoaderState,
 	getUrlImageResource,
-	getRasterImage,
 } from '../drawing/raster-image-loader';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -21,7 +21,7 @@ import {
 } from './fixtures/background-image-url-pixelated';
 import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
-import {compareNativePixels} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test.skipIf(!navigator.userAgent.includes('Chrome'))(
@@ -198,7 +198,7 @@ test('sizes one SVG as a repeated background and a contained logo', async () => 
 	}
 });
 
-test('keeps the raster mask check when a background has cached an SVG', async () => {
+test('shares SVG images with masks but rejects external mask fragments on cache hits', async () => {
 	using state = makeRasterImageLoaderState({
 		signal: null,
 		timeoutInMilliseconds: 5000,
@@ -210,9 +210,18 @@ test('keeps the raster mask check when a background has cached an SVG', async ()
 		sourceProperty: 'background-image',
 	});
 	expect(resource.image).toBeNull();
+	expect(
+		await getUrlImageResource({src, state, sourceProperty: 'mask-image'}),
+	).toBe(resource);
+	const fragment = src + '#mask';
+	await getUrlImageResource({
+		src: fragment,
+		state,
+		sourceProperty: 'background-image',
+	});
 	await expect(
-		getRasterImage({src, state, sourceProperty: 'mask-image'}),
-	).rejects.toThrow(/Expected a raster image/);
+		getUrlImageResource({src: fragment, state, sourceProperty: 'mask-image'}),
+	).rejects.toThrow(/External SVG mask fragments/);
 	await expect(
 		getUrlImageResource({
 			src: 'data:image/svg+xml,bad',
@@ -223,4 +232,46 @@ test('keeps the raster mask check when a background has cached an SVG', async ()
 	state.finishFrame();
 	state.finishFrame();
 	expect(state.cache.size).toBe(0);
+});
+
+test('renders the same SVG in light and dark color schemes in one frame', async () => {
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><style>rect{fill:black}@media(prefers-color-scheme:dark){rect{fill:white}}</style><rect width="16" height="16"/></svg>';
+	const backgroundImage =
+		'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+	const composition = {
+		...backgroundImageSvg,
+		width: 32,
+		height: 16,
+		component: () => (
+			<AbsoluteFill style={{flexDirection: 'row'}}>
+				{['light', 'dark'].map((colorScheme) => (
+					<div
+						key={colorScheme}
+						style={{width: 16, height: 16, colorScheme, backgroundImage}}
+					/>
+				))}
+			</AbsoluteFill>
+		),
+	};
+	const output = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: backgroundImageSvg.defaultProps,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(32, 16).getContext('2d')!;
+	expected.fillRect(0, 0, 16, 16);
+	expected.fillStyle = 'white';
+	expected.fillRect(16, 0, 16, 16);
+	const result = await compareNativePixels(
+		// WebKit can paint both variants in the system scheme. Compare against
+		// its native CSS rendering instead of assuming it supports the override.
+		isWebKit(navigator.userAgent)
+			? await captureNativeReference(composition, 0, {omitBackground: false})
+			: await expected.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });
