@@ -18,10 +18,11 @@ import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
 import {SelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
-import {Row, Spacing} from './layout';
+import {Row, SIDEBAR_OVERLAY_WIDTH, Spacing} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
@@ -122,6 +123,7 @@ const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({readOnlyStudio}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
@@ -133,21 +135,27 @@ const StudioNavigation: React.FC<{
 			style={{
 				display: 'flex',
 				alignItems: 'center',
-				gap: 3,
-				height: MENU_TOOLBAR_HEIGHT,
-				width:
-					leftSidebarStatus === 'expanded' &&
-					collapsedDuringDrag !== 'left' &&
-					position
-						? position.positionInPixels + SPLITTER_HANDLE_SIZE
-						: undefined,
-				minWidth: 'max-content',
-				padding: '0 4px 0 8px',
-				flexShrink: 0,
-				backgroundColor: TIMELINE_BACKGROUND_COLOR,
+				flex: 1,
+				minWidth: 0,
 			}}
 		>
-			<SidebarCollapserControl side="left" />
+			<div
+				style={{
+					display: 'flex',
+					boxSizing: 'border-box',
+					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
+					padding: '0 4px 0 8px',
+					width: leftSidebarOverlayOpen
+						? SIDEBAR_OVERLAY_WIDTH
+						: leftSidebarStatus === 'expanded' &&
+							  collapsedDuringDrag !== 'left' &&
+							  position
+							? position.positionInPixels + SPLITTER_HANDLE_SIZE
+							: undefined,
+				}}
+			>
+				<SidebarCollapserControl side="left" />
+			</div>
 			<MenuItem
 				id={menu.id}
 				label={menu.label}
@@ -160,6 +168,9 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
+			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
+				<CanvasTabs />
+			</div>
 		</nav>
 	);
 };
@@ -338,9 +349,6 @@ export const MenuToolbar: React.FC<{
 				onPointerDown={onPointerDown}
 			>
 				<StudioNavigation readOnlyStudio={readOnlyStudio} />
-				<div style={{flex: 1, minWidth: 0}}>
-					<CanvasTabs />
-				</div>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}

@@ -38,12 +38,6 @@ const projectName: React.CSSProperties = {
 	textOverflow: 'ellipsis',
 };
 
-const openInEditor: React.CSSProperties = {
-	display: 'flex',
-	flexShrink: 0,
-	opacity: 0.8,
-};
-
 export const ProjectBar: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
@@ -79,7 +73,13 @@ export const ProjectBar: React.FC<{
 			) : (
 				window.remotion_projectName
 			)}
-			<div style={openInEditor}>
+			<div
+				style={{
+					display: 'flex',
+					flexShrink: 0,
+					opacity: experimentalLayout ? 1 : 0.8,
+				}}
+			>
 				<InspectorOpenInEditor
 					sourceTarget={null}
 					menuTrigger={null}

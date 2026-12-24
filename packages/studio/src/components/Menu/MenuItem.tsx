@@ -1,6 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import type {SetStateAction} from 'react';
-import React, {useCallback, useMemo, useRef} from 'react';
+import React, {useCallback, useLayoutEffect, useMemo, useRef} from 'react';
 import ReactDOM from 'react-dom';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
@@ -85,6 +85,12 @@ export const MenuItem: React.FC<{
 	});
 	const {tabIndex, getPortal} = useZIndex();
 	const experimentalLayout = getStudioExperimentalNewLayout();
+	const refreshSize = size?.refresh;
+	useLayoutEffect(() => {
+		if (selected) {
+			refreshSize?.();
+		}
+	}, [selected, refreshSize]);
 
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
@@ -105,9 +111,12 @@ export const MenuItem: React.FC<{
 		return {
 			...menuContainerTowardsBottom,
 			left: size.left,
+			transform: experimentalLayout
+				? `translateX(min(0px, calc(${size.windowSize.width - size.left}px - 100%)))`
+				: undefined,
 			top: size.top + size.height + MENU_ITEM_VERTICAL_MARGIN,
 		};
-	}, [selected, size]);
+	}, [experimentalLayout, selected, size]);
 
 	// Not for styling (which is done via CSS :hover), but for switching
 	// between menus when a menu is already open.
