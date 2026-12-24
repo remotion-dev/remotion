@@ -6,7 +6,6 @@
 	},
 	"include": ["src"],
 	"references": [
-		{"path": "../captions"},
 		{"path": "../core"},
 		{"path": "../streaming"},
 		{"path": "../licensing"}

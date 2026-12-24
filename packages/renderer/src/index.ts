@@ -118,7 +118,7 @@ export {
 export type {LogLevel} from './log-level';
 export {LogOptions} from './logger';
 export {CancelSignal, makeCancelSignal} from './make-cancel-signal';
-export {type CaptionTrack, concatCaptionTracks} from './merge-captions';
+export {type CaptionTrack, concatCaptionTracks} from 'remotion/no-react';
 export {openBrowser} from './open-browser';
 export type {ChromiumOptions} from './open-browser';
 export {ChromeMode} from './options/chrome-mode';

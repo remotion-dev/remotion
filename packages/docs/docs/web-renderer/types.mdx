@@ -84,6 +84,16 @@ import type {FrameRange} from '@remotion/web-renderer';
 - A tuple `[start, end]` renders frames from `start` to `end` (inclusive)
 - A tuple `[start, null]` renders frames from `start` to the end of the composition (from v4.0.421)
 
+## `CaptionTrack`<AvailableFrom v="4.0.552" />
+
+```ts twoslash title="Caption track type"
+import type {CaptionTrack} from '@remotion/web-renderer';
+//                ^?
+```
+
+The [`CaptionTrack` type](/docs/renderer/types#captiontrack) is shared with [`@remotion/renderer`](/docs/renderer).
+Import [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) from `@remotion/web-renderer` to join tracks in the browser.
+
 ## `RenderStillOnWebImageFormat`
 
 Used when encoding a still to a [`Blob`](/docs/web-renderer/render-still-on-web#bloboptions) or [object URL](/docs/web-renderer/render-still-on-web#urloptions) via [`renderStillOnWeb()`](/docs/web-renderer/render-still-on-web).
@@ -106,6 +116,15 @@ import type {RenderStillOnWebEncodeOptions} from '@remotion/web-renderer';
 import type {RenderStillOnWebResult} from '@remotion/web-renderer';
 //                ^?
 ```
+
+## `RenderFramesOnWebResult`<AvailableFrom v="4.0.552" />
+
+```ts twoslash title="Result of rendering multiple frames"
+import type {RenderFramesOnWebResult} from '@remotion/web-renderer';
+//                ^?
+```
+
+An array of [`RenderStillOnWebResult`](#renderstillonwebresult) objects with a single [`captionTrack`](/docs/web-renderer/render-frames-on-web#captiontrack) property on the array.
 
 ## `RenderMediaOnWebProgress`
 
@@ -156,6 +175,10 @@ import type {RenderMediaOnWebResult} from '@remotion/web-renderer';
 ### `getBlob()`
 
 Returns a `Promise<Blob>` containing the rendered video.
+
+### `captionTrack`<AvailableFrom v="4.0.552" /> {#rendermediaonwebresult-captiontrack}
+
+The [caption track](/docs/web-renderer/render-media-on-web#captiontrack) for the rendered video or audio.
 
 ### `internalState`
 

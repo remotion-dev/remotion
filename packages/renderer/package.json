@@ -21,7 +21,6 @@
 		"url": "https://github.com/remotion-dev/remotion/issues"
 	},
 	"dependencies": {
-		"@remotion/captions": "workspace:*",
 		"execa": "5.1.1",
 		"remotion": "workspace:*",
 		"@remotion/streaming": "workspace:*",

@@ -13,6 +13,7 @@ test('shares the input across overlapping tags and a same-commit cut, then evict
 		using keepalive = createBackgroundKeepalive({fps: 30, logLevel: 'error'});
 		using scaffold = createScaffold({
 			frameRange: null,
+			captionFrameDuration: null,
 			isSparseFrameRender: false,
 			...mediaSourceLifetime,
 			Component: mediaSourceLifetime.component,

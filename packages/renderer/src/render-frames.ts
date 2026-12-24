@@ -35,7 +35,6 @@ import {Log} from './logger';
 import type {CancelSignal} from './make-cancel-signal';
 import {cancelErrorMessages} from './make-cancel-signal';
 import {makePage} from './make-page';
-import {createCaptionCollector} from './merge-captions';
 import {nextFrameToRenderState} from './next-frame-to-render';
 import type {ChromiumOptions} from './open-browser';
 import {internalOpenBrowser} from './open-browser';
@@ -178,7 +177,7 @@ export type FrameAndAssets = {
 export type AssetIndex = {
 	firstAssetBySrc: Map<string, AudioOrVideoAsset>;
 	firstArtifactFrameByFilename: Map<string, number>;
-	captions: ReturnType<typeof createCaptionCollector>;
+	captions: ReturnType<typeof NoReactInternals.createCaptionCollector>;
 };
 
 type Prettify<T> = {
@@ -432,7 +431,10 @@ const innerRenderFrames = async ({
 	const assetIndex: AssetIndex = {
 		firstAssetBySrc: new Map(),
 		firstArtifactFrameByFilename: new Map(),
-		captions: createCaptionCollector(composition, everyNthFrame),
+		captions: NoReactInternals.createCaptionCollector(
+			composition,
+			everyNthFrame,
+		),
 	};
 	const stoppedSignal = {stopped: false};
 	cancelSignal?.(() => {

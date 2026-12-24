@@ -9,6 +9,7 @@ import {
 import type {PreferredEffectBackend} from 'remotion';
 import type {CalculateMetadataFunction} from 'remotion';
 import {Internals, type LogLevel} from 'remotion';
+import {type CaptionTrack, NoReactInternals} from 'remotion/no-react';
 import {VERSION} from 'remotion/version';
 import type {z} from 'zod';
 import type {$ZodObject} from 'zod/v4/core';
@@ -116,6 +117,8 @@ export type RenderMediaOnWebProgress = {
 
 export type RenderMediaOnWebResult = {
 	getBlob: () => Promise<Blob>;
+	/** Captions in output time. Use concatCaptionTracks() to join separately rendered ranges. */
+	captionTrack: CaptionTrack;
 	internalState: InternalState;
 };
 
@@ -385,6 +388,7 @@ const internalRenderMediaOnWeb = async <
 	using scaffold = createScaffold({
 		isSparseFrameRender: false,
 		frameRange: muted ? null : realFrameRange,
+		captionFrameDuration: 1,
 		width: resolved.width,
 		height: resolved.height,
 		fps: resolved.fps,
@@ -477,6 +481,7 @@ const internalRenderMediaOnWeb = async <
 	};
 
 	const artifactsHandler = handleArtifacts();
+	const captions = NoReactInternals.createCaptionCollector(resolved, 1);
 
 	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
@@ -769,6 +774,7 @@ const internalRenderMediaOnWeb = async <
 
 				const audioCombineStart = performance.now();
 				const assets = collectAssets.current!.collectAssets();
+				captions.addFrame(frame - realFrameRange[0], frame, assets);
 				if (onArtifact) {
 					await artifactsHandler.handle({
 						imageData: layerCanvas,
@@ -852,6 +858,7 @@ const internalRenderMediaOnWeb = async <
 			`Render timings: waitForReady=${internalState.getWaitForReadyTime().toFixed(2)}ms, createFrame=${internalState.getCreateFrameTime().toFixed(2)}ms, addSample=${internalState.getAddSampleTime().toFixed(2)}ms, audioMixing=${internalState.getAudioMixingTime().toFixed(2)}ms`,
 		);
 
+		const captionTrack = captions.getTrack();
 		if (outputWritable) {
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
@@ -861,6 +868,7 @@ const internalRenderMediaOnWeb = async <
 			});
 
 			return {
+				captionTrack,
 				getBlob: () =>
 					Promise.reject(
 						new Error('getBlob() is unavailable when outputWritable is used'),
@@ -879,6 +887,7 @@ const internalRenderMediaOnWeb = async <
 			});
 
 			return {
+				captionTrack,
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();
 					return new Blob([file], {type: getMimeType(container)});
@@ -899,6 +908,7 @@ const internalRenderMediaOnWeb = async <
 		});
 
 		return {
+			captionTrack,
 			getBlob: () => {
 				if (!target.buffer) {
 					throw new Error('The resulting buffer is empty');

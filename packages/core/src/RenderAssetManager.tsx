@@ -7,7 +7,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import type {TRenderAsset} from './CompositionManager.js';
+import type {CaptionsAsset, TRenderAsset} from './CompositionManager.js';
 import {validateRenderAsset} from './validation/validate-artifact.js';
 
 export type RenderAssetManagerContext = {
@@ -33,44 +33,61 @@ export const RenderAssetManagerProvider: React.FC<{
 }> = ({children, collectAssets}) => {
 	const [renderAssets, setRenderAssets] = useState<TRenderAsset[]>([]);
 	const renderAssetsRef = useRef<TRenderAsset[]>([]);
+	// Only the renderer needs the per-frame captions. Publishing them through
+	// React state would re-render every asset consumer on each frame.
+	const captionsRef = useRef(new Map<string, CaptionsAsset>());
 
 	const registerRenderAsset = useCallback((renderAsset: TRenderAsset) => {
+		if (renderAsset.type === 'captions') {
+			captionsRef.current.set(renderAsset.id, renderAsset);
+			return;
+		}
+
 		validateRenderAsset(renderAsset);
 		renderAssetsRef.current = [...renderAssetsRef.current, renderAsset];
 		setRenderAssets(renderAssetsRef.current);
 	}, []);
 
-	if (collectAssets) {
-		// eslint-disable-next-line react-hooks/rules-of-hooks
-		useImperativeHandle(collectAssets, () => {
-			return {
-				collectAssets: () => {
-					const assets = renderAssetsRef.current;
-					renderAssetsRef.current = [];
-					setRenderAssets([]);
-					return assets;
-				},
-			};
-		}, []);
-	}
+	const drainAssets = useCallback(() => {
+		const assets = renderAssetsRef.current;
+		if (assets.length > 0) {
+			renderAssetsRef.current = [];
+			setRenderAssets([]);
+		}
+
+		if (captionsRef.current.size === 0) {
+			return assets;
+		}
+
+		const combined = [...assets, ...captionsRef.current.values()];
+		captionsRef.current.clear();
+		return combined;
+	}, []);
+
+	useImperativeHandle(collectAssets, () => ({collectAssets: drainAssets}), [
+		drainAssets,
+	]);
 
 	const unregisterRenderAsset = useCallback((id: string) => {
-		renderAssetsRef.current = renderAssetsRef.current.filter(
-			(a) => a.id !== id,
-		);
-		setRenderAssets(renderAssetsRef.current);
+		if (
+			captionsRef.current.delete(id) ||
+			renderAssetsRef.current.length === 0
+		) {
+			return;
+		}
+
+		const remaining = renderAssetsRef.current.filter((a) => a.id !== id);
+		if (remaining.length !== renderAssetsRef.current.length) {
+			renderAssetsRef.current = remaining;
+			setRenderAssets(remaining);
+		}
 	}, []);
 
 	useLayoutEffect(() => {
-		if (typeof window !== 'undefined') {
-			window.remotion_collectAssets = () => {
-				const assets = renderAssetsRef.current;
-				renderAssetsRef.current = [];
-				setRenderAssets([]);
-				return assets;
-			};
+		if (collectAssets === null && typeof window !== 'undefined') {
+			window.remotion_collectAssets = drainAssets;
 		}
-	}, []);
+	}, [collectAssets, drainAssets]);
 
 	const contextValue: RenderAssetManagerContext = useMemo(() => {
 		return {

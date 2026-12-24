@@ -27,6 +27,7 @@ const stills = await renderFramesOnWeb({
 });
 
 const pngBlobs = await Promise.all(stills.map((still) => still.blob({format: 'png'})));
+const captions = stills.captionTrack.captions;
 ```
 
 ## Arguments
@@ -35,7 +36,7 @@ Accepts the same arguments as [`renderStillOnWeb()`](/docs/web-renderer/render-s
 
 ### `frames`
 
-An array of frame numbers to render. Behaves like the [`frames`](/docs/renderer/render-frames#frames) option of [`renderFrames()`](/docs/renderer/render-frames).
+An array of unique frame numbers to render. Behaves like the [`frames`](/docs/renderer/render-frames#frames) option of [`renderFrames()`](/docs/renderer/render-frames).
 
 ### ~~`licenseKey?`~~
 
@@ -51,7 +52,15 @@ Stills now don't count against your render count anymore. You can remove this op
 
 ## Return value
 
-A promise resolving to an array of [`RenderStillOnWebResult`](/docs/web-renderer/types#renderstillonwebresult) objects, one per frame, in ascending frame order.
+A promise resolving to a [`RenderFramesOnWebResult`](/docs/web-renderer/types#renderframesonwebresult), an array of [`RenderStillOnWebResult`](/docs/web-renderer/types#renderstillonwebresult) objects in ascending frame order.
+
+### `captionTrack`<AvailableFrom v="4.0.552" />
+
+The array itself has a [`CaptionTrack`](/docs/web-renderer/types#captiontrack) for all selected frames. Read it as `stills.captionTrack` in the example above.
+To save the track, use `JSON.stringify(stills.captionTrack)`. Copying or serializing the array only preserves its elements.
+
+Each selected frame contributes one frame to the track. At 30 fps, selecting frames `[0, 30, 90]` produces a track lasting 3 frames (100 ms).
+Captions are clipped to the selected frames and the gaps between frames are removed.
 
 ## Compatibility
 

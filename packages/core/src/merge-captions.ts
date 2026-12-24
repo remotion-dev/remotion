@@ -1,9 +1,6 @@
-import type {Caption} from '@remotion/captions';
-import type {
-	CaptionFragment,
-	TRenderAsset,
-	VideoConfig,
-} from 'remotion/no-react';
+import type {CaptionFragment} from './CompositionManager.js';
+import type {TRenderAsset} from './no-react.js';
+import type {VideoConfig} from './video-config.js';
 
 type Boundary = {
 	captionIndex: number;
@@ -16,7 +13,7 @@ type TrackBoundary = Boundary & {timestampFrame: number | null};
 
 export type CaptionTrack = {
 	/** Captions relative to the beginning of the rendered output. */
-	captions: Caption[];
+	captions: CaptionFragment['caption'][];
 	fps: number;
 	durationInFrames: number;
 	/** Preserve these entries when serializing a track for concatCaptionTracks(). */

@@ -997,6 +997,7 @@ const sidebars: SidebarsConfig = {
 				'web-renderer/render-media-on-web',
 				'web-renderer/render-still-on-web',
 				'web-renderer/render-frames-on-web',
+				{type: 'ref', id: 'renderer/concat-caption-tracks'},
 				'web-renderer/web-renderer-controller',
 				'web-renderer/can-render-media-on-web',
 				'web-renderer/get-encodable-video-codecs',

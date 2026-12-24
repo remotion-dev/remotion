@@ -515,6 +515,14 @@ a.download = 'video.mp4';
 a.click();
 ```
 
+### `captionTrack`<AvailableFrom v="4.0.552" />
+
+A [`CaptionTrack`](/docs/web-renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
+Timings start at zero for the first frame of the [rendered range](#framerange). If no captions overlap the range, `captionTrack.captions` is an empty array.
+
+The track is available for video and audio renders, including when writing to a stream with [`outputWritable`](#outputwritable).
+See [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt) for an example of creating an SRT file in the browser.
+
 ## Compatibility
 
 <CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering="" serverSideRendering="" player="" studio="" hideServers />

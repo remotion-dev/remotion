@@ -10,6 +10,9 @@ crumb: '@remotion/renderer'
 Joins [caption tracks](/docs/renderer/types#captiontrack) from separately rendered chunks into a single track.
 Pass the tracks in playback order. The function shifts each caption by the duration of the preceding chunks and rejoins captions that span a cut.
 
+Import `concatCaptionTracks()` from [`@remotion/renderer`](/docs/renderer) on the server or [`@remotion/web-renderer`](/docs/web-renderer) in the browser.
+Both versions accept tracks from either renderer.
+
 ## Example
 
 At 30 fps, the cut between frames 29 and 30 falls at 1000 ms.
@@ -42,7 +45,7 @@ console.log(combined.captions);
 
 ### `tracks`
 
-An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack) or a previous call to `concatCaptionTracks()`.
+An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack), [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#captiontrack) or a previous call to `concatCaptionTracks()`.
 An empty array or tracks with different frame rates cause an error.
 
 Include tracks with an empty `captions` array. Their duration keeps later captions in sync.
@@ -57,10 +60,10 @@ The function leaves the input tracks unchanged.
 
 ## Compatibility
 
-<CompatibilityTable chrome={false} firefox={false} safari={false} nodejs bun serverlessFunctions={false} clientSideRendering={false} serverSideRendering player={false} studio={false} />
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions={false} clientSideRendering serverSideRendering player={false} studio={false} />
 
 ## See also
 
-- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/renderer/src/merge-captions.ts)
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/merge-captions.ts)
 - [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt)
 - [`combineChunks()`](/docs/renderer/combine-chunks)

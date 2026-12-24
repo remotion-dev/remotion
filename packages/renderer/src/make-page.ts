@@ -124,10 +124,10 @@ export const makePage = async ({
 			range: _InternalTypes['BundleCompositionState']['frameRange'],
 			frameStep: number,
 		) => {
-			window.remotion_captionFrameDuration = frameStep;
 			window.remotion_setBundleMode({
 				type: 'composition',
 				frameRange: range,
+				captionFrameDuration: frameStep,
 				compositionName: id,
 				serializedResolvedPropsWithSchema: props,
 				compositionDurationInFrames: durationInFrames,

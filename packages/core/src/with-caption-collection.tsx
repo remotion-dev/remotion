@@ -7,6 +7,7 @@ import React, {
 	useState,
 } from 'react';
 import type {CaptionFragment} from './CompositionManager.js';
+import {RenderResourceManagerContext} from './render-resource-manager.js';
 import {RenderAssetManager} from './RenderAssetManager.js';
 import {SequenceContext} from './SequenceContext.js';
 import {
@@ -17,6 +18,7 @@ import {useCurrentFrame} from './use-current-frame.js';
 import {useVideoConfig} from './use-video-config.js';
 
 type Captions = readonly CaptionFragment['caption'][];
+const emptyCaptions: Captions = [];
 
 const ParentCaptions = createContext<{
 	captions: Captions;
@@ -73,6 +75,10 @@ const CollectCaptions: React.FC<{
 	}, [captions]);
 
 	useLayoutEffect(() => {
+		if (captions.length === 0) {
+			return;
+		}
+
 		if (
 			parent?.captions === captions &&
 			parent.localFrame === localFrame &&
@@ -198,7 +204,9 @@ const CollectCaptions: React.FC<{
 	]);
 
 	return (
-		<ParentCaptions.Provider value={source}>{children}</ParentCaptions.Provider>
+		<ParentCaptions.Provider value={captions.length === 0 ? parent : source}>
+			{children}
+		</ParentCaptions.Provider>
 	);
 };
 
@@ -208,20 +216,17 @@ export const withCaptionCollection = (
 	const Wrapped = forwardRef<unknown, object>((props, ref) => {
 		const componentProps = {...props, ref};
 		const content = React.createElement(Component, componentProps);
-		const frameDuration =
-			typeof window === 'undefined'
-				? null
-				: window.remotion_captionFrameDuration;
-		if (
-			!frameDuration ||
-			!('captions' in props) ||
-			!Array.isArray(props.captions)
-		) {
+		const {captionFrameDuration} = useContext(RenderResourceManagerContext);
+		if (!captionFrameDuration) {
 			return content;
 		}
 
+		const captions =
+			'captions' in props && Array.isArray(props.captions)
+				? props.captions
+				: emptyCaptions;
 		return (
-			<CollectCaptions captions={props.captions} frameDuration={frameDuration}>
+			<CollectCaptions captions={captions} frameDuration={captionFrameDuration}>
 				{content}
 			</CollectCaptions>
 		);

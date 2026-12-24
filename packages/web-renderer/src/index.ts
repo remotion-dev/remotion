@@ -8,6 +8,7 @@ import {
 	isAudioOnlyContainer as internalIsAudioOnlyContainer,
 } from './mediabunny-mappings';
 
+export {type CaptionTrack, concatCaptionTracks} from 'remotion/no-react';
 export type {EmittedArtifact, WebRendererOnArtifact} from './artifact';
 export {canRenderMediaOnWeb} from './can-render-media-on-web';
 export type {
@@ -41,6 +42,7 @@ export type {
 export {renderFramesOnWeb, renderStillOnWeb} from './render-still-on-web';
 export type {
 	RenderFramesOnWebOptions,
+	RenderFramesOnWebResult,
 	RenderStillOnWebEncodeOptions,
 	RenderStillOnWebImageFormat,
 	RenderStillOnWebOptions,

@@ -216,6 +216,7 @@ import type {CaptionTrack} from '@remotion/renderer';
 ```
 
 [`renderMedia()`](/docs/renderer/render-media#captiontrack) and [`renderFrames()`](/docs/renderer/render-frames#captiontrack) return a `captionTrack` for the rendered output.
+The same type is available from [`@remotion/web-renderer`](/docs/web-renderer/types#captiontrack).
 See [Exporting subtitles](/docs/captions/exporting#exporting-all-captions-as-srt) for an example.
 
 ### `captions`
@@ -228,7 +229,8 @@ A word with equal `startMs` and `endMs` appears once per playback pass. A word e
 
 ### `fps`
 
-The output frame rate, equal to the [composition](/docs/terminology#composition) frame rate divided by [`everyNthFrame`](/docs/renderer/render-media#everynthframe).
+The output frame rate. In the browser, this is the [composition](/docs/terminology#composition) frame rate.
+On the server, the output frame rate is the composition frame rate divided by [`everyNthFrame`](/docs/renderer/render-media#everynthframe).
 
 ### `durationInFrames`
 

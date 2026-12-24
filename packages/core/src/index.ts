@@ -120,7 +120,6 @@ declare global {
 		remotion_previewSampleRate: number | null;
 		remotion_initialMemoryAvailable: number | null;
 		remotion_collectAssets: () => TRenderAsset[];
-		remotion_captionFrameDuration: number | undefined;
 		remotion_isPlayer: boolean;
 		remotion_isStudio: boolean;
 		remotion_isReadOnlyStudio: boolean;
@@ -136,6 +135,7 @@ declare global {
 export type BundleCompositionState = {
 	type: 'composition';
 	frameRange: readonly [number, number] | null;
+	captionFrameDuration: number | null;
 	compositionName: string;
 	serializedResolvedPropsWithSchema: string;
 	compositionHeight: number;

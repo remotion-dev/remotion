@@ -335,7 +335,11 @@ const renderContent = (Root: React.FC) => {
 			>
 				<CompositionRootContexts compositionId={bundleMode.compositionName}>
 					<Internals.RenderResourceManagerContext.Provider
-						value={{manager: null, frameRange: bundleMode.frameRange}}
+						value={{
+							manager: null,
+							frameRange: bundleMode.frameRange,
+							captionFrameDuration: bundleMode.captionFrameDuration,
+						}}
 					>
 						<Internals.RenderAssetManagerProvider collectAssets={null}>
 							<Root />

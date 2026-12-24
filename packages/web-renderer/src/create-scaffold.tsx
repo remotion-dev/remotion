@@ -200,6 +200,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	pixelDensity,
 	sampleRate,
 	frameRange,
+	captionFrameDuration,
 	isSparseFrameRender,
 }: {
 	width: number;
@@ -223,6 +224,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	pixelDensity: number;
 	sampleRate: number | null;
 	frameRange: readonly [number, number] | null;
+	captionFrameDuration: number | null;
 	isSparseFrameRender: boolean;
 }): {
 	delayRenderScope: WebRenderScope;
@@ -386,7 +388,11 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	renderScaffold(root, {
 		current: (
 			<Internals.RenderResourceManagerContext.Provider
-				value={{manager: renderResourceManager, frameRange}}
+				value={{
+					manager: renderResourceManager,
+					frameRange,
+					captionFrameDuration,
+				}}
 			>
 				<Internals.PreferredEffectBackendContext.Provider
 					value={Internals.validatePreferredEffectBackend(

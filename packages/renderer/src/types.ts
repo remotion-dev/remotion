@@ -1,5 +1,5 @@
+import type {CaptionTrack} from 'remotion/no-react';
 import type {RenderAssetInfo} from './assets/download-map';
-import type {CaptionTrack} from './merge-captions';
 
 export type RenderFramesOutput = {
 	frameCount: number;
