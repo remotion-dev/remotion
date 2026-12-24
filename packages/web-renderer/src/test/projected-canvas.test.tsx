@@ -82,7 +82,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	});
 });
 
-test('samples a transformed canvas from its original bitmap', async (t) => {
+test('samples transformed canvas bitmaps and gradient panels', async (t) => {
 	if (
 		t.task.file.projectName !== 'chromium' ||
 		hasHardImageEdges() ||
@@ -92,7 +92,7 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 	await expectNativePixels({
 		composition: {
 			id: 'TiltedCanvas',
-			width: 162,
+			width: 270,
 			height: 48,
 			fps: 30,
 			durationInFrames: 1,
@@ -145,6 +145,23 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 							transform: 'rotateY(60deg)',
 						}}
 					/>
+					{[
+						'linear-gradient(90deg, #f05 50%, #48e 50%)',
+						'radial-gradient(circle, #f05 40%, #48e 40%)',
+					].map((backgroundImage, i) => (
+						<div
+							key={backgroundImage}
+							style={{
+								position: 'absolute',
+								left: 165 + i * 54,
+								top: 8,
+								width: 48,
+								height: 32,
+								backgroundImage,
+								transform: 'perspective(90px) rotateY(30deg)',
+							}}
+						/>
+					))}
 				</div>
 			),
 		},
