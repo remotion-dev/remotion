@@ -844,3 +844,54 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'blends overflowing children with the destination while fading glass',
+	async () => {
+		const render = async (blur: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'blend-overflow',
+						width: 120,
+						height: 80,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div style={{position: 'absolute', inset: 0, background: 'lime'}}>
+								<div
+									style={{
+										position: 'absolute',
+										left: 32,
+										top: 20,
+										width: 56,
+										height: 40,
+										mixBlendMode: 'multiply',
+										opacity: 2 / 3,
+										backdropFilter: blur ? 'blur(4px)' : 'none',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: '10px -16px',
+											background: 'red',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// Blurring a flat backdrop should not change the blend outside the panel.
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

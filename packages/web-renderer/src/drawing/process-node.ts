@@ -2516,6 +2516,19 @@ export const processNode = async ({
 				}
 
 				const group = blendCanvas?.getContext('2d');
+				// The layer may include a shadow or an overflowing child. Keep
+				// the unfiltered destination around the blur, including corners.
+				group?.drawImage(
+					context.canvas,
+					x,
+					y,
+					group.canvas.width,
+					group.canvas.height,
+					0,
+					0,
+					group.canvas.width,
+					group.canvas.height,
+				);
 				const dx = group ? x : 0;
 				const dy = group ? y : 0;
 				if (opacity === 1 || group || separate) {
@@ -2531,16 +2544,7 @@ export const processNode = async ({
 						border: null,
 						shadow: null,
 						paintCaption: null,
-						plane: group
-							? {
-									element,
-									canvas: context.canvas,
-									parent: rasterParent,
-									rect: destinationRect,
-									origin: null,
-									matrix: totalMatrix,
-								}
-							: null,
+						plane: null,
 						enlarged: false,
 						roundedBox:
 							blendRadius > 0
