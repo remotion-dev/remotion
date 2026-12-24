@@ -19,6 +19,7 @@ import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
 import {SelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
@@ -27,10 +28,10 @@ import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
+import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
 import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
-import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {SplitterContext} from './Splitter/SplitterContext';
 import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
 import {
@@ -124,9 +125,11 @@ const StudioNavigation: React.FC<{
 	readonly showUpdates: boolean;
 }> = ({readOnlyStudio, showUpdates}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
+	const [menu] = useToolbarMenuStructure(closeMenu, readOnlyStudio);
 	return (
 		<nav
 			aria-label="Studio navigation"
@@ -148,9 +151,12 @@ const StudioNavigation: React.FC<{
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
 		>
-			<MobileToolbarMenuItem
-				readOnlyStudio={readOnlyStudio}
-				closeMenu={closeMenu}
+			<SidebarCollapserControl side="left" />
+			<MenuItem
+				id={menu.id}
+				label={menu.label}
+				leaveLeftPadding={menu.leaveLeftPadding}
+				menu={menu}
 				selected={selected !== null}
 				onItemSelected={setSelected}
 				onItemHovered={noop}
@@ -158,7 +164,11 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<SidebarPanelButtons showUpdates={showUpdates} />
+			<QuickSwitcherButton
+				variant="toolbar"
+				mode={selectedSidebarPanel === 'assets' ? 'assets' : 'compositions'}
+			/>
+			<SettingsButton showUpdates={showUpdates} />
 		</nav>
 	);
 };
