@@ -19,7 +19,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
@@ -469,6 +469,26 @@ const gradientDepth = (
 
 // A caption or a layout wrapper can come before the full-size image.
 // Check only perspective surfaces eligible for a higher raster density.
+// A clip path does not reduce getBoundingClientRect(). Check in local
+// coordinates because percentages resolve before the card is projected.
+const hasEmptyPhotoClip = (image: HTMLImageElement, host: Element) => {
+	for (let node: Element | null = image; node; node = node.parentElement) {
+		const {clipPath} = getComputedStyle(node);
+		if (node instanceof HTMLElement && clipPath.startsWith('inset(')) {
+			const rect = new DOMRect(0, 0, node.offsetWidth, node.offsetHeight);
+			const inset = parseClipPath(clipPath, rect);
+			if (inset.type === 'inset') {
+				const visible = getInsetRect(rect, inset);
+				if (!visible.width || !visible.height) return true;
+			}
+		}
+
+		if (node === host) break;
+	}
+
+	return false;
+};
+
 const hasFillingPhoto = (
 	element: HTMLElement | SVGElement,
 	rect: DOMRect,
@@ -482,7 +502,7 @@ const hasFillingPhoto = (
 		const image = images[i];
 		if (image.naturalWidth < rect.width || image.naturalHeight < rect.height)
 			continue;
-		if (image === element) return true;
+		if (image === element) return !hasEmptyPhotoClip(image, element);
 		const zoom = (image.currentCSSZoom ?? 1) / (element.currentCSSZoom ?? 1);
 		if (
 			image.offsetWidth * zoom < element.clientWidth ||
@@ -506,7 +526,8 @@ const hasFillingPhoto = (
 			bounds.right > host.left &&
 			bounds.left < host.right &&
 			bounds.bottom > host.top &&
-			bounds.top < host.bottom
+			bounds.top < host.bottom &&
+			!hasEmptyPhotoClip(image, element)
 		)
 			return true;
 	}

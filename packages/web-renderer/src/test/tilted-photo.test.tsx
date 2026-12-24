@@ -5,7 +5,11 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectExactPixels} from './expect-native-pixels';
 
-const image = (density: number, clear = false, horizontal = false) => {
+const image = (
+	density: number,
+	clear: boolean | null,
+	horizontal: boolean | null,
+) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 164 * density;
 	canvas.height = 296 * density;
@@ -24,9 +28,9 @@ const image = (density: number, clear = false, horizontal = false) => {
 	return canvas.toDataURL();
 };
 
-const src = image(2);
-const transparent = image(2, true);
-const lowResolution = image(1);
+const src = image(2, null, null);
+const transparent = image(2, true, null);
+const lowResolution = image(1, null, null);
 const horizontalFull = image(2, false, true);
 const horizontalLow = image(1, false, true);
 // Each tilt has two frames. Compare the normal layout with either an
@@ -52,6 +56,8 @@ type PhotoLayout =
 	| 'hidden'
 	| 'small'
 	| 'outside'
+	| 'emptyImage'
+	| 'emptyParent'
 	| 'collapsed'
 	| 'transparent';
 const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
@@ -136,6 +142,7 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 		<Img
 			src={reference && expected === 1 ? low : full}
 			style={{
+				clipPath: variant === 'emptyImage' ? 'inset(50%)' : 'none',
 				width: '100%',
 				height: '100%',
 				objectFit: 'cover',
@@ -178,6 +185,7 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 								width: '100%',
 								height: '100%',
 								transform: variant === 'collapsed' ? 'scale(0)' : 'none',
+								clipPath: variant === 'emptyParent' ? 'inset(0 60%)' : 'none',
 								left: variant === 'outside' ? 400 : 0,
 								...(variant === 'small' ? {width: 10, height: 10} : {}),
 								visibility: variant === 'hidden' ? 'hidden' : 'visible',
@@ -207,15 +215,15 @@ test.runIf(server.browser === 'chromium')(
 		const wide = {width: 640, height: 360};
 		const render = async (
 			frame: number,
-			variant: PhotoLayout = 'wrapped',
-			size = {width: composition.width, height: composition.height},
+			variant: PhotoLayout | null,
+			size: {width: number; height: number} | null,
 		) =>
 			(
 				await renderStillOnWeb({
 					composition: {
 						...composition,
 						...size,
-						component: () => <TiltedPhoto variant={variant} />,
+						component: () => <TiltedPhoto variant={variant ?? 'wrapped'} />,
 					},
 					frame,
 					inputProps: {},
@@ -224,15 +232,19 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		for (let frame = 0; frame < composition.durationInFrames; frame += 2) {
-			const reference = await render(frame + 1);
-			await expectExactPixels(composition, reference, await render(frame));
+			const reference = await render(frame + 1, null, null);
+			await expectExactPixels(
+				composition,
+				reference,
+				await render(frame, null, null),
+			);
 			// The image may carry the transform or sit inside a layout wrapper.
 			if (frame < 2) continue;
 			for (const variant of ['direct', 'nested'] as const)
 				await expectExactPixels(
 					composition,
 					reference,
-					await render(frame, variant),
+					await render(frame, variant, null),
 				);
 		}
 
@@ -250,16 +262,16 @@ test.runIf(server.browser === 'chromium')(
 		// should preserve the same detail as a fade on its parent.
 		await expectExactPixels(
 			composition,
-			await render(2, 'group'),
-			await render(2, 'fade'),
+			await render(2, 'group', null),
+			await render(2, 'fade', null),
 		);
 
 		// With the far edge at the origin, the mask and photo should
 		// use the same 1x grid as a photo at layout resolution.
 		await expectExactPixels(
 			composition,
-			await render(9, 'masked'),
-			await render(8, 'masked'),
+			await render(9, 'masked', null),
+			await render(8, 'masked', null),
 		);
 
 		// The horizontal mask must span the full 2x source before projection.
@@ -268,7 +280,7 @@ test.runIf(server.browser === 'chromium')(
 			'drawImage',
 		);
 		try {
-			await render(2, 'masked');
+			await render(2, 'masked', null);
 			const mask = draws.mock.calls.find(
 				([source]) =>
 					source instanceof HTMLImageElement &&
@@ -282,14 +294,20 @@ test.runIf(server.browser === 'chromium')(
 		}
 
 		// An unrelated image must not change how the label is sampled.
-		const label = await render(2, 'label');
+		const label = await render(2, 'label', null);
 		for (const variant of [
 			'small',
 			'hidden',
 			'outside',
+			'emptyImage',
+			'emptyParent',
 			'collapsed',
 			'transparent',
 		] as const)
-			await expectExactPixels(composition, label, await render(2, variant));
+			await expectExactPixels(
+				composition,
+				label,
+				await render(2, variant, null),
+			);
 	},
 );
