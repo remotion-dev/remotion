@@ -137,7 +137,6 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 							key,
 							value,
 						),
-					// The preview ends in saveSelectedOutlineMove(), together for all layers.
 					clear: () => undefined,
 				},
 				onDragStart: () => onDraggingChange(true),

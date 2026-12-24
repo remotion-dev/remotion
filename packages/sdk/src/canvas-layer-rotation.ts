@@ -159,7 +159,6 @@ const getSelectedOutlineRotationDragTarget = ({
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
-	/** Whether the application switched the layer to 3D rotation by hand. */
 	readonly transform3DModeEnabled: boolean;
 	readonly transformOriginValue: string;
 }):
@@ -868,7 +867,6 @@ export const startCanvasLayerRotationSurfaceDrag = ({
 		'button' | 'pointerId' | 'clientX' | 'clientY' | 'shiftKey'
 	>;
 	readonly captureTarget: Element;
-	/** In the coordinates of the pointer, usually client pixels. */
 	readonly pivot: CanvasOutlinePoint;
 	readonly rotation: CanvasLayerRotation;
 	readonly snapping: boolean;

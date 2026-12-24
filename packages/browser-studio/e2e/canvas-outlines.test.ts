@@ -1308,7 +1308,6 @@ const rotationLayers: Record<
 	A: {box: [380, 300, 200, 100], origin: [0.5, 0.5], attributes: null},
 	B: {box: [680, 300, 200, 100], origin: [0.5, 0.5], attributes: null},
 	Parent: {box: [960, 280, 250, 180], origin: [0.5, 0.5], attributes: null},
-	// Inside Parent, whose center is also the center of Child.
 	Child: {box: [1035, 340, 100, 60], origin: [0.5, 0.5], attributes: null},
 	Still: {box: [80, 540, 200, 100], origin: [0.5, 0.5], attributes: null},
 	Tilt: {box: [380, 540, 200, 100], origin: [0.5, 0.5], attributes: null},
@@ -1425,8 +1424,6 @@ ${[
 `;
 };
 
-// Corners of a box rotated around its transform origin, in composition pixels,
-// in the order top-left, top-right, bottom-right, bottom-left.
 const getRotatedCorners = (
 	[left, top, width, height]: [number, number, number, number],
 	[originX, originY]: [number, number],
@@ -1484,7 +1481,6 @@ const openRotationCanvas = async (page: Page) => {
 		];
 	};
 
-	// Clicks a composition point once the outline under it is measured.
 	const clickAt = async (
 		[x, y]: [number, number],
 		modifiers: Modifier[] = [],
@@ -1508,8 +1504,6 @@ const openRotationCanvas = async (page: Page) => {
 		for (const modifier of modifiers) await page.keyboard.up(modifier);
 	};
 
-	// Hovers a point of the layer so that its corners render, then presses the
-	// rotation corner circle that sits just outside the corner of its outline.
 	const pressCorner = async ({
 		corner,
 		hover,
@@ -1574,8 +1568,6 @@ const openRotationCanvas = async (page: Page) => {
 		return corner;
 	};
 
-	// The center of the measured outline closest to the center of the layer,
-	// in screen pixels.
 	const getOutlineCenter = async (name: string, degrees: number) => {
 		const [expectedX, expectedY] = getLayerCenter(name, degrees);
 		const centers = (await canvas.readOutlines())
@@ -1593,8 +1585,6 @@ const openRotationCanvas = async (page: Page) => {
 		return toScreen(centerX, centerY);
 	};
 
-	// Moves the pointer along a circle around the center of the layer, so the
-	// pointer ends on the corner that it pressed.
 	const moveAroundCenter = async (
 		from: {x: number; y: number},
 		name: string,
@@ -1621,9 +1611,6 @@ const openRotationCanvas = async (page: Page) => {
 		return point;
 	};
 
-	// Moves the pointer away from the center past the drag threshold and back
-	// to a point 0.05 px along the circle, so that the angle changes by about
-	// 0.026 degrees.
 	const dragCornerByTinyAngle = async (name: string, degrees: number) => {
 		const {pressed} = await pressCorner({
 			corner: 'top-right',
@@ -1730,7 +1717,6 @@ const rotatePressedLayer = async (page: Page, canvas: RotationCanvas) => {
 		await canvas.expectPreviewRotate('Turn', '0deg');
 		await page.mouse.up();
 		await page.keyboard.up('Shift');
-		// The default value removes the prop.
 		styles.Turn = [];
 		await canvas.expectRotationSource();
 		await page.keyboard.press('ControlOrMeta+z');
@@ -1802,7 +1788,6 @@ const rotatePressedLayer = async (page: Page, canvas: RotationCanvas) => {
 	await test.step('a keyframed rotation adds a keyframe at the playhead on the clock of the layer', async () => {
 		await canvas.selectLayer('Spin', 15);
 		await canvas.expectSelected('Spin');
-		// The track of Spin was expanded by the selected layers above.
 		await expect(keyframeAt(30)).toHaveCount(1);
 		const spinCorner = {
 			corner: 'top-right' as const,

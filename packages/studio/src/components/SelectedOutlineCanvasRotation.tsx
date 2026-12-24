@@ -158,7 +158,6 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 							key,
 							value,
 						),
-					// The preview ends in saveSelectedOutlineMove().
 					clear: () => undefined,
 				},
 				onDragStart: () => {

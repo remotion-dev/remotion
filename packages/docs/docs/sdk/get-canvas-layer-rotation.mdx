@@ -54,7 +54,7 @@ The frame of the composition at which the layers are rotated, for example the po
 
 ### getSequencePropStatuses
 
-An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. It is called with the `nodePathInfo` of a layer and the keys of the props to read, and returns how they are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be rotated.
+An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. The function calls it with the `nodePathInfo` of a layer and the keys of the props to read. It returns how these props are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be rotated.
 
 Besides `style.rotate`, the function reads `style.transformOrigin`, `style.translate` and `style.scale`, to find the point that the layer turns around and whether it is transformed in 3D.
 

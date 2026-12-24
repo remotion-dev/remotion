@@ -27,7 +27,6 @@ export type CanvasLayerOptimisticValuesResolver =
 	  ) => Record<string, EditorOptimisticValue>)
 	| null;
 
-/** The props of a layer at a frame, or `null` if it is not linked to its source. */
 export const getCanvasLayerProps = ({
 	layer: {nodePathInfo, keyframeDisplayOffset, keyframePlaybackRate, sequence},
 	frame,
