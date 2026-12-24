@@ -513,9 +513,9 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'keeps a gradient flush with a transform-free text mask inside a rotated panel',
-	async () => {
+test.runIf(server.browser === 'chromium').each([1, 2])(
+	'keeps a gradient flush with a transform-free wrapper at zoom %i inside a rotated panel',
+	async (zoom) => {
 		const render = async (inset: number) => {
 			const {blob} = await renderStillOnWeb({
 				composition: {
@@ -539,11 +539,12 @@ test.runIf(server.browser === 'chromium')(
 								style={{
 									position: 'absolute',
 									left: 0,
-									top: 0.25,
-									width: 80,
-									height: 104,
+									zoom,
+									top: 0.25 / zoom,
+									width: 80 / zoom,
+									height: 104 / zoom,
 									overflow: 'hidden',
-									backgroundClip: 'text',
+									backgroundClip: zoom === 1 ? 'text' : 'border-box',
 									backgroundImage: 'linear-gradient(red,red)',
 								}}
 							>
@@ -551,6 +552,7 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										position: 'absolute',
+										zoom: 1 / zoom,
 										inset,
 										background: 'linear-gradient(blue,blue)',
 									}}

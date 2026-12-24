@@ -1801,7 +1801,7 @@ export const calculateTransforms = ({
 			node = node.parentElement
 		) {
 			if (
-				keepsLocalPivot(node, index) &&
+				((node.currentCSSZoom ?? 1) !== 1 || keepsLocalPivot(node, index)) &&
 				transformStyleCache.get(node)?.display !== 'contents'
 			)
 				return true;
