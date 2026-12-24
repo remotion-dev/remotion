@@ -9,6 +9,7 @@ const Component = () => {
 				backgroundColor: '#172538',
 				padding: 12,
 				display: 'grid',
+				gridTemplateRows: '1fr 1fr',
 				gridTemplateColumns: '1fr 1fr',
 				gap: 12,
 			}}
@@ -25,11 +26,15 @@ const Component = () => {
 				style={{
 					backgroundImage:
 						'repeating-radial-gradient(circle at 30% 50%, #50dec9 0 6px, transparent 6px 12px)',
+					transform: frame === 2 ? 'scale(0.5)' : 'none',
+					transformOrigin: 'top left',
 					outline: frame === 1 ? '4px solid #50dec9' : 'none',
 				}}
 			/>
 			<div
 				style={{
+					backgroundOrigin: frame === 2 ? 'border-box' : 'padding-box',
+					border: frame === 2 ? '4px solid #fc3' : 'none',
 					backgroundImage:
 						'repeating-conic-gradient(from 20deg, #ffbc54 0deg 15deg, #f15554 15deg 30deg)',
 				}}

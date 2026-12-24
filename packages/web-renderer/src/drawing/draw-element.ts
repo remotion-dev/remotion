@@ -816,15 +816,15 @@ export const drawElement = async ({
 		computedStyle.filter.includes('blur(');
 	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
 	// paints only its own background, so children can still paint separately.
+	const repeating = hasRepeatingGradient(backgroundImage);
 	const nativeGradient =
 		backgroundImage !== 'none' &&
 		!decorated &&
-		(!hasCssTransform ||
-			(isTranslation(totalMatrix) && hasRepeatingGradient(backgroundImage))) &&
+		(!hasCssTransform || repeating) &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
-		computedStyle.borderWidth === '0px' &&
-		(hasRepeatingGradient(backgroundImage)
+		(repeating || computedStyle.borderWidth === '0px') &&
+		(repeating
 			? computedStyle.backgroundClip
 					.split(',')
 					.every((clip) => clip.trim() === 'border-box')
