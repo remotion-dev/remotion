@@ -987,6 +987,7 @@ export const clippedLayer = {
 
 type LayerCase = {
 	readonly name: string;
+	readonly icon?: 'marker' | 'inside' | 'panel' | 'sibling';
 	readonly markerStyle: CSSProperties;
 	readonly clipped?: boolean;
 	readonly nested?: boolean;
@@ -1029,18 +1030,47 @@ const layerCases: LayerCase[] = [
 		markerStyle: {position: 'relative'},
 		panelStyle: raisedPanel,
 	},
+	{
+		name: 'svg-marker',
+		markerStyle: {position: 'relative', zIndex: 2},
+		icon: 'marker',
+		panelStyle: raisedPanel,
+	},
+	{name: 'svg-inside', markerStyle: {position: 'relative'}, icon: 'inside'},
+	{name: 'svg-panel', markerStyle: {position: 'relative'}, icon: 'panel'},
+	{name: 'svg-sibling', markerStyle: {position: 'relative'}, icon: 'sibling'},
 ];
 
-const AutoLayer = ({markerStyle, clipped, nested, panelStyle}: LayerCase) => {
-	const marker = (
-		<div style={{width: 32, height: 20, background: '#fc3', ...markerStyle}} />
+const AutoLayer = ({
+	markerStyle,
+	clipped,
+	nested,
+	panelStyle,
+	icon,
+}: LayerCase) => {
+	const graphic = (
+		<svg
+			width={12}
+			height={16}
+			style={{display: 'block', ...(icon === 'marker' ? markerStyle : {})}}
+		>
+			<rect width={12} height={16} fill="#18c" />
+		</svg>
 	);
+	const marker =
+		icon === 'marker' ? (
+			graphic
+		) : (
+			<div style={{width: 22, height: 20, background: '#fc3', ...markerStyle}}>
+				{icon === 'inside' ? graphic : null}
+			</div>
+		);
 	return (
 		<AbsoluteFill style={{isolation: 'isolate', display: 'block'}}>
 			<div
 				style={{
 					height: 24,
-					width: clipped ? 24 : 36,
+					width: clipped ? 16 : 24,
 					background: clipped ? 'transparent' : '#246',
 					overflow: clipped ? 'hidden' : 'visible',
 				}}
@@ -1050,11 +1080,14 @@ const AutoLayer = ({markerStyle, clipped, nested, panelStyle}: LayerCase) => {
 			<div
 				style={{
 					background: '#a23',
-					height: 32,
+					height: 16,
 					marginTop: -16,
 					...panelStyle,
 				}}
-			/>
+			>
+				{icon === 'panel' ? graphic : null}
+			</div>
+			{icon === 'sibling' ? graphic : null}
 		</AbsoluteFill>
 	);
 };
@@ -1067,9 +1100,9 @@ export const autoLayers = {
 					key={item.name}
 					style={{
 						position: 'absolute',
-						left: (frame % 4) * 36,
-						top: Math.floor(frame / 4) * 40,
-						width: 36,
+						left: (frame % 6) * 24,
+						top: Math.floor(frame / 6) * 40,
+						width: 24,
 						height: 40,
 						isolation: 'isolate',
 					}}

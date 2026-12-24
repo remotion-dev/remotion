@@ -88,6 +88,9 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
+const isPaintBox = (node: Node): node is HTMLElement | SVGSVGElement =>
+	node instanceof HTMLElement || node instanceof SVGSVGElement;
+
 type Fragment = {
 	face: GroupFace | null;
 	projected: boolean;
@@ -207,10 +210,10 @@ export const createPaintOrderTraversal = ({
 			const childStyle = getComputedStyle(child);
 			const atomic = !preserve3d && createsStackingContext(child);
 			if (!preserve3d && !atomic) {
-				if (!(child instanceof HTMLElement) || childStyle.float !== 'none')
-					return null;
+				if (!isPaintBox(child) || childStyle.float !== 'none') return null;
 				if (childStyle.position === 'static') lastFlow = child;
-				if (child.childElementCount > 0) wrappers.push(child);
+				if (child instanceof HTMLElement && child.childElementCount > 0)
+					wrappers.push(child);
 			}
 
 			const level =
@@ -271,8 +274,16 @@ export const createPaintOrderTraversal = ({
 			)
 				continue;
 			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
-			for (const node of wrapper.querySelectorAll('*')) {
-				if (!(node instanceof HTMLElement)) return null;
+			// Use the paint walk's filter so an SVG participates as one image.
+			// Its paths and foreignObject contents cannot reorder HTML siblings.
+			const descendants = document.createTreeWalker(
+				wrapper,
+				NodeFilter.SHOW_ELEMENT,
+				acceptNode,
+			);
+			while (descendants.nextNode()) {
+				const node = descendants.currentNode;
+				if (!isPaintBox(node)) return null;
 				const layout = getComputedStyle(node);
 				if (layout.display === 'contents') continue;
 				if (layout.float !== 'none') return null;
@@ -353,7 +364,7 @@ export const createPaintOrderTraversal = ({
 				if (nested.length > 1 && isFlexOrGridContainer(node)) {
 					const orders = new Map<Node, number>();
 					for (const child of nested) {
-						if (child instanceof HTMLElement)
+						if (isPaintBox(child))
 							orders.set(child, itemOrder(getComputedStyle(child)));
 					}
 
@@ -367,7 +378,7 @@ export const createPaintOrderTraversal = ({
 						continue;
 					}
 
-					if (!(child instanceof HTMLElement)) return false;
+					if (!isPaintBox(child)) return false;
 					const paint = getComputedStyle(child);
 					if (paint.float !== 'none') return false;
 					const ordinary =
