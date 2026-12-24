@@ -366,3 +366,44 @@ test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
 		).toBe(0);
 	},
 );
+
+test('interpolates translucent stops inside transformed panels', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 2,
+		cases: ['translateZ(12px)', 'scale(2)'].map((transform, i) => ({
+			composition: {
+				id: 'GradientPanel' + i,
+				width: 160,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 46,
+								top: 24,
+								width: 68,
+								height: 32,
+								transform,
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									backgroundImage:
+										'linear-gradient(90deg, #ff0000cc, #0000ff66)',
+									backgroundSize: i === 0 ? '17px 100%' : '8.5px 100%',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+		})),
+	});
+});

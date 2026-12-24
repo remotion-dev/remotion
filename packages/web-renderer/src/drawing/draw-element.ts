@@ -819,12 +819,12 @@ export const drawElement = async ({
 	const nativeGradient =
 		backgroundImage !== 'none' &&
 		!decorated &&
-		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
 		(hasRepeatingGradient(backgroundImage)
-			? computedStyle.backgroundClip
+			? !hasCssTransform &&
+				computedStyle.backgroundClip
 					.split(',')
 					.every((clip) => clip.trim() === 'border-box')
 			: computedStyle.backgroundClip === 'border-box' &&
