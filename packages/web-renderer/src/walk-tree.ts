@@ -288,7 +288,7 @@ export const createPaintOrderTraversal = ({
 				node: Node,
 				order: number,
 				flow: Node[] | null,
-				insideClip = false,
+				insideClip: boolean,
 			): boolean => {
 				const group = flow ?? [];
 				if (!flow) groups.push(group);
@@ -306,6 +306,7 @@ export const createPaintOrderTraversal = ({
 				const only = node.firstChild;
 				if (
 					!flow &&
+					!insideClip &&
 					(layout.overflow === 'hidden' || needsOverflowClip(layout)) &&
 					only instanceof HTMLElement &&
 					!only.nextSibling &&
@@ -322,7 +323,7 @@ export const createPaintOrderTraversal = ({
 						createsStackingContext(only)
 					) {
 						const level = getStackLevel(only, paint);
-						if (level && !((outsideContext || insideClip) && level < 0)) {
+						if (level && !(outsideContext && level < 0)) {
 							levels.set(node, {level, order, inFlow: false});
 							return true;
 						}
@@ -394,7 +395,8 @@ export const createPaintOrderTraversal = ({
 			};
 
 			for (const child of children)
-				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
+				if (!append(child, levels.get(child)?.order ?? 0, null, false))
+					return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
 			for (const wrapper of clipped) splitClips.set(wrapper, {replay: null});
