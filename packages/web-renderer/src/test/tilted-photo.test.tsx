@@ -428,3 +428,42 @@ test.runIf(server.browser === 'chromium')(
 		}
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'preserves vector detail when a tilted SVG matches its layout size',
+	async () => {
+		const renderSvg = async (width: number) => {
+			// Same viewBox and CSS box. Intrinsic SVG size does not limit detail.
+			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${(width * 296) / 164}" viewBox="0 0 164 296"><path d="M0 80L164 216M0 216L164 80" stroke="black" stroke-width="0.75"/></svg>`;
+			const still = await renderStillOnWeb({
+				composition: {
+					...composition,
+					component: () => (
+						<Img
+							src={`data:image/svg+xml,${encodeURIComponent(svg)}`}
+							style={{
+								position: 'absolute',
+								width: 164,
+								height: 296,
+								left: -18,
+								top: -84,
+								transform: 'perspective(570px) rotateY(20deg) scale(1.8)',
+							}}
+						/>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			return still.blob({format: 'png'});
+		};
+
+		await expectExactPixels(
+			composition,
+			await renderSvg(82),
+			await renderSvg(164),
+		);
+	},
+);

@@ -460,7 +460,7 @@ const drawVisibleCrop = (
 	}
 };
 
-const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
+export const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
 	drawable instanceof HTMLImageElement &&
 	(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
 		(drawable.currentSrc !== '' &&

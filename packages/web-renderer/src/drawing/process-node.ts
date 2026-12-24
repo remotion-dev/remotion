@@ -24,7 +24,7 @@ import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
-import {canSnapCover, drawDomElement} from './draw-dom-element';
+import {canSnapCover, drawDomElement, isSvgImage} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
@@ -498,6 +498,7 @@ const getBitmapDensity = (
 ) => {
 	if (
 		!(element instanceof HTMLImageElement) ||
+		isSvgImage(element) ||
 		element.srcset ||
 		element.parentElement instanceof HTMLPictureElement ||
 		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
@@ -550,6 +551,7 @@ const hasFillingPhoto = (
 			: element.getElementsByTagName('img');
 	for (let i = 0; i < images.length; i++) {
 		const image = images[i];
+		if (isSvgImage(image)) continue;
 		if (image.naturalWidth < rect.width || image.naturalHeight < rect.height)
 			continue;
 		if (image === element) return !hasEmptyPhotoClip(image, element);
