@@ -2486,19 +2486,28 @@ export const processNode = async ({
 			precompositing.needsBlendMode &&
 			!hidden &&
 			opacity > 0 &&
-			(totalMatrix.isIdentity || rotatedBlend) &&
+			(rotatedBlend ||
+				(totalMatrix.is2D &&
+					totalMatrix.b === 0 &&
+					totalMatrix.c === 0 &&
+					totalMatrix.a === totalMatrix.d &&
+					totalMatrix.a !== 0 &&
+					(opacity === 1 || totalMatrix.a === 1))) &&
 			context.globalAlpha === 1 &&
 			context.globalCompositeOperation === 'source-over' &&
 			context.filter === 'none'
 		) {
 			const zoom = element.currentCSSZoom ?? 1;
-			const blendRadius = parseFloat(computedStyle.borderRadius) * zoom;
+			const matrix = context.getTransform();
+			const factor = rotatedBlend ? 1 : Math.abs(matrix.a);
+			const rawRadius = parseFloat(computedStyle.borderRadius) * zoom * factor;
+			const blendRadius = factor === 1 ? rawRadius : Math.round(rawRadius);
 			if (
 				computedStyle.borderRadius === '0px' ||
 				canRoundBackdrop(computedStyle, blendRadius, zoom)
 			) {
 				// Chromium filters the destination before blending the isolated foreground.
-				const box = transforms.snapGradientBox(
+				const localBox = transforms.snapGradientBox(
 					new DOMRect(
 						dimensions.left - parentRect.left,
 						dimensions.top - parentRect.top,
@@ -2508,13 +2517,26 @@ export const processNode = async ({
 					parentRect,
 					internalState.layoutTranslation,
 				);
+				const screen =
+					rotatedBlend || matrix.isIdentity
+						? localBox
+						: transformDOMRect({rect: localBox, matrix});
+				const box =
+					screen === localBox
+						? localBox
+						: new DOMRect(
+								Math.round(screen.left),
+								Math.round(screen.top),
+								Math.round(screen.right) - Math.round(screen.left),
+								Math.round(screen.bottom) - Math.round(screen.top),
+							);
 				const left = Math.max(0, box.left);
 				const top = Math.max(0, box.top);
 				// Software Chromium fades the backdrop separately before
 				// blending the translucent foreground.
 				const separate = opacity < 1 && hasHardImageEdges();
-				const x = destinationRect.left - rasterParent.x;
-				const y = destinationRect.top - rasterParent.y;
+				const x = destinationRect.left - rasterParent.x + matrix.e;
+				const y = destinationRect.top - rasterParent.y + matrix.f;
 				// Blend at full strength before fading the group. Applying alpha
 				// twice lets the blur show through opaque parts of the foreground.
 				// Use local pixels only when the layer maps 1:1 onto the destination.
@@ -2564,13 +2586,13 @@ export const processNode = async ({
 						shadow: null,
 						paintCaption: null,
 						plane: null,
-						enlarged: false,
+						enlarged: factor > 1,
 						roundedBox:
 							blendRadius > 0
 								? new DOMRect(box.x - dx, box.y - dy, box.width, box.height)
 								: null,
 						colorState: internalState,
-						scale,
+						scale: scale * factor,
 						left: left - dx,
 						top: top - dy,
 						width: Math.min(context.canvas.width, box.right) - left,

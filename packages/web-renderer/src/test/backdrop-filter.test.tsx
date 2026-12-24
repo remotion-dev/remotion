@@ -310,7 +310,13 @@ const HiddenPanel = () => (
 	</>
 );
 
-const BlendPanel = ({rotate}: {readonly rotate: boolean}) => (
+const BlendPanel = ({
+	transform,
+	opacity,
+}: {
+	readonly transform: string | null;
+	readonly opacity: number;
+}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -321,37 +327,56 @@ const BlendPanel = ({rotate}: {readonly rotate: boolean}) => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: rotate ? '8px 20px' : 8,
-				transform: rotate ? 'rotate(90deg)' : undefined,
+				inset:
+					transform === 'scale(2)' ? '20px 28px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
 				borderRadius: 8,
-				opacity: rotate ? 1 : 2 / 3,
+				opacity,
 				mixBlendMode: 'multiply',
 				backdropFilter: 'blur(4px)',
 			}}
 		>
 			<div
-				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+				style={{
+					position: 'absolute',
+					inset: transform === 'scale(2)' ? '8px' : '18px 8px',
+					background: 'red',
+				}}
 			/>
 		</div>
 	</div>
 );
 
-const FadingBlend = () => <BlendPanel rotate={false} />;
-const RotatedBlend = () => <BlendPanel rotate />;
+const FadingBlend = () => <BlendPanel transform={null} opacity={2 / 3} />;
 test.runIf(server.browser === 'chromium')(
-	'multiplies a quarter-turned foreground against the local blur',
+	'multiplies a transformed foreground against the local blur',
 	async () => {
+		const cases = [
+			['rotate(90deg)', 1],
+			['translate(12px,4px)', 1],
+			['scale(2)', 1],
+			['rotate(180deg)', 1],
+			['translateX(-10px)', 2 / 3],
+			['translateX(0.25px)', 1],
+			['translateX(0.75px)', 1],
+			['translateX(-22px)', 1],
+			['translateX(-22px)', 2 / 3],
+		] as const;
 		await expectNativePixels({
-			composition: {
-				component: RotatedBlend,
-				id: 'rotated-blend',
-				width: 88,
-				height: 64,
-				durationInFrames: 1,
-				fps: 30,
-			},
-			frame: 0,
-			scale: 1,
+			columns: 3,
+			cases: cases.map(([transform, opacity], index) => ({
+				composition: {
+					component: () => (
+						<BlendPanel transform={transform} opacity={opacity} />
+					),
+					id: `blend-${index}`,
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+				},
+				frame: 0,
+			})),
 		});
 	},
 );
