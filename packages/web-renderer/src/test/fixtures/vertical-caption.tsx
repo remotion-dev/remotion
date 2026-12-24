@@ -608,3 +608,60 @@ export const verticalCaption = {
 	durationInFrames: 19,
 	component: CaptionGrid,
 } as const;
+
+// Use eight columns for narrow captions and four for wider ones.
+// Clip only the margins, retaining the panel's original containing block.
+// Keep frame 0 first. Moving it between raster tiles changes text coverage.
+const sheetWidth = 704;
+const rows = [
+	{frame: 0, left: 16, columns: 4, height: 216},
+	{frame: 11, left: 16, columns: 4, height: 216},
+	{frame: 14, left: 62, columns: 8, height: 216},
+	{frame: 8, left: 12, columns: 8, height: 216},
+	{frame: 2, left: 16, columns: 4, height: 176},
+	{frame: 5, left: 16, columns: 4, height: 216},
+	{frame: 7, left: 16, columns: 4, height: 104},
+];
+const CompactCaptions = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		{rows.map(({frame, left, columns, height}) => (
+			<div
+				key={frame}
+				style={{height: (height * 8) / columns, position: 'relative'}}
+			>
+				{Array.from({length: 8}, (_, index) => (
+					<div
+						key={index}
+						style={{
+							position: 'absolute',
+							width: sheetWidth / columns,
+							height,
+							top: Math.floor(index / columns) * height,
+							left: (index % columns) * (sheetWidth / columns),
+							overflow: 'hidden',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								width: panelWidth,
+								height: panelHeight,
+								left: -left,
+								top: -12,
+							}}
+						>
+							<Caption frame={frame * 8 + index} />
+						</div>
+					</div>
+				))}
+			</div>
+		))}
+	</AbsoluteFill>
+);
+export const compactVerticalCaption = {
+	...verticalCaption,
+	width: sheetWidth,
+	height: rows.reduce((sum, r) => sum + (r.height * 8) / r.columns, 0),
+	durationInFrames: 1,
+	component: CompactCaptions,
+} as const;

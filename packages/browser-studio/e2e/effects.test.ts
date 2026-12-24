@@ -818,7 +818,6 @@ ${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name)
 				),
 			)
 			.toBe(getSource());
-	// The clipboard is written after the key press.
 	const copy = async (text: string) => {
 		await page.keyboard.press('ControlOrMeta+c');
 		await expect
@@ -1020,6 +1019,95 @@ export const RemotionRoot = () => (
 			effects.Target = [invert, brightness];
 			await expectSource();
 		}
+	});
+
+	await test.step('pasting immediately after a copy uses the copied effect', async () => {
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		// The copy is complete when the key press is, without the Clipboard API.
+		await studio.locator('body').evaluate(() => {
+			const {clipboard} = navigator;
+			clipboard.writeText = () => new Promise(() => {});
+			clipboard.write = () => new Promise(() => {});
+		});
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness, invert];
+		await expectSource();
+		await expect(studio.getByText('Copied effect to clipboard')).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			const clipboard = navigator.clipboard as Partial<Clipboard>;
+			delete clipboard.writeText;
+			delete clipboard.write;
+		});
+	});
+
+	await test.step('a selected effect enables copy without a text selection, highlighted text is copied instead', async () => {
+		// Safari fires the copy event without a text selection only when
+		// `beforecopy` is canceled.
+		const cancelBeforeCopy = (target: 'none' | 'input' | 'text') =>
+			studio.locator('body').evaluate((body, kind) => {
+				const node = document.createElement(kind === 'input' ? 'input' : 'p');
+				node.textContent = 'Highlighted text';
+				body.append(node);
+				if (kind === 'input') {
+					node.focus();
+				} else if (kind === 'text') {
+					getSelection()?.selectAllChildren(node);
+				}
+
+				const event = new Event('beforecopy', {cancelable: true});
+				document.dispatchEvent(event);
+				if (kind !== 'text') {
+					node.remove();
+				}
+
+				return event.defaultPrevented;
+			}, target);
+		await inspectorEffect(studio, 'invert()').click();
+		expect(await cancelBeforeCopy('none')).toBe(true);
+		expect(await cancelBeforeCopy('input')).toBe(false);
+		expect(await cancelBeforeCopy('text')).toBe(false);
+		await copy('Highlighted text');
+
+		// A selection of only whitespace is not visible, so the effect is copied.
+		const highlight = (text: string) =>
+			studio.locator('body').evaluate((body, textContent) => {
+				const node = document.createElement('p');
+				node.textContent = textContent;
+				body.append(node);
+				getSelection()?.selectAllChildren(node);
+			}, text);
+		await highlight(' \n ');
+		await copy('"invert"');
+
+		// Selecting a layer and an effect ends the highlight.
+		await highlight('Highlighted again');
+		await copy('Highlighted again');
+		await clip(studio, 'Target').click();
+		await inspectorEffect(studio, 'invert()').click();
+		await copy('"invert"');
+		await studio.locator('body > p').evaluateAll((nodes) => {
+			for (const node of nodes) {
+				node.remove();
+			}
+		});
+
+		// Shift-clicking layers leaves no text selection behind that would be
+		// copied instead of the selected effect.
+		await clip(studio, 'Source').click();
+		await clip(studio, 'Spread').click({modifiers: ['Shift']});
+		await clip(studio, 'RootImport').click({modifiers: ['Shift']});
+		expect(
+			await studio
+				.locator('body')
+				.evaluate(() => getSelection()?.toString().trim() ?? ''),
+		).toBe('');
+		await clip(studio, 'Target').click();
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {
