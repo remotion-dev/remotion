@@ -3,6 +3,38 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
+	if (frame >= 18) {
+		const projected = frame === 19;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::after{content:"";position:absolute;left:${projected ? 160 : 0}px;top:${projected ? 40 : 150}px;width:120px;height:50px;background:blue}`}</style>
+				<div
+					style={{
+						position: 'absolute',
+						width: 80,
+						height: 100,
+						left: projected ? 0.5 : 0,
+						transform: projected ? 'rotateY(60deg)' : 'none',
+					}}
+				>
+					<div
+						className={className}
+						style={{
+							position: 'relative',
+							width: 320,
+							height: 100,
+							display: projected ? 'block' : 'flex',
+							maxHeight: 100,
+							opacity: 0.4,
+						}}
+					>
+						<div style={{width: 40, height: 20, backgroundColor: 'lime'}} />
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 17) {
 		// The projected leaf lies entirely behind the decoration.
 		return (
@@ -221,5 +253,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 18,
+	durationInFrames: 20,
 } as const;

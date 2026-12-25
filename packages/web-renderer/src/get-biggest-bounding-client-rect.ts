@@ -24,7 +24,7 @@ import {
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {
 	getGeneratedOverflow,
-	hasGeneratedBoxes,
+	hasGeneratedPaint,
 } from './drawing/generated-boxes';
 import {getContentBox} from './drawing/get-padding-box';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
@@ -419,7 +419,7 @@ export const getBiggestBoundingClientRect = (
 			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 			computedStyle.overflow === 'visible' &&
 			isPlainBox(currentElement, computedStyle) &&
-			!hasGeneratedBoxes(currentElement);
+			!hasGeneratedPaint(currentElement, computedStyle);
 		let rect =
 			boxless || transparentWrapper
 				? null
@@ -593,11 +593,11 @@ export const getBiggestBoundingClientRect = (
 		const overflow =
 			includePaintOutsets &&
 			!boxless &&
-			currentElement instanceof HTMLDivElement &&
-			!currentElement.hasChildNodes()
+			currentElement instanceof HTMLDivElement
 				? getGeneratedOverflow(currentElement, computedStyle)
 				: 0;
-		const generated = overflow > 0 && hasGeneratedBoxes(currentElement);
+		const generated =
+			overflow > 0 && hasGeneratedPaint(currentElement, computedStyle);
 		if (generated) shadowBottom = Math.max(shadowBottom, overflow);
 
 		// Opacity groups need the transformed box shadow even when text
