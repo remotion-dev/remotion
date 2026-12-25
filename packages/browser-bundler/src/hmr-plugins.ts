@@ -79,7 +79,7 @@ export const createBrowserHmrRuntimePlugin = ({
 					).createScript.tap(
 						'remotion-browser-hmr-runtime',
 						(code) =>
-							`${code}\nscript.src = ${bridge}.resolveScriptUrl(script.src);`,
+							`${code}\nscript.src = ${bridge}.resolveScriptUrl(script.src, script);`,
 					);
 				},
 			);
