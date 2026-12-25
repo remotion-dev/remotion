@@ -195,22 +195,19 @@ export const makeBrowserRunner = async ({
 		stdio,
 	});
 
-	let transport: NodeWebSocketTransport;
-	try {
-		const browserWSEndpoint = await waitForWSEndpoint({
-			browserProcess: proc,
-			timeout,
-			indent,
-			logLevel,
+	let connection: Connection | null = null;
+	let closed = false;
+	const processClosing = new Promise<void>((fulfill, reject) => {
+		(proc as childProcess.ChildProcess).once('exit', () => {
+			closed = true;
+			// Cleanup as processes exit.
+			try {
+				fulfill();
+			} catch (error) {
+				reject(error);
+			}
 		});
-		transport = await NodeWebSocketTransport.create(browserWSEndpoint);
-	} catch (err) {
-		signalState.browsersLaunching--;
-		reraiseSignalIfReady();
-		throw err;
-	}
-
-	const connection = new Connection(transport);
+	});
 
 	const killProcess = (): void => {
 		// If the process failed to launch (for example if the browser executable path
@@ -271,27 +268,41 @@ export const makeBrowserRunner = async ({
 			let timeoutId: ReturnType<typeof setTimeout> | null = null;
 			try {
 				if (!closed) {
-					// Let Chrome run its shutdown cleanup, including macOS code-sign
-					// clone removal. The CDP response can be lost as Chrome exits.
-					try {
-						void connection.send('Browser.close').catch(() => undefined);
-					} catch {}
+					if (connection) {
+						// Let Chrome run its shutdown cleanup, including macOS code-sign
+						// clone removal. The CDP response can be lost as Chrome exits.
+						try {
+							void connection.send('Browser.close').catch(() => undefined);
+						} catch {}
 
-					await Promise.race([
-						processClosing,
-						new Promise<void>((resolve) => {
-							timeoutId = setTimeout(resolve, 2000);
-						}),
-					]);
+						await Promise.race([
+							processClosing,
+							new Promise<void>((resolve) => {
+								timeoutId = setTimeout(resolve, 2000);
+							}),
+						]);
+					}
+
 					if (!closed) {
 						Log.verbose(
 							{indent, logLevel},
-							'Browser did not exit gracefully. Killing browser process',
+							connection
+								? 'Browser did not exit gracefully. Killing browser process'
+								: 'Killing browser process',
 						);
 						killProcess();
 					}
 
-					await processClosing;
+					if (connection) {
+						await processClosing;
+					} else if (proc.pid && !closed) {
+						await Promise.race([
+							processClosing,
+							new Promise<void>((resolve) => {
+								timeoutId = setTimeout(resolve, 2000);
+							}),
+						]);
+					}
 				}
 			} finally {
 				if (timeoutId !== null) {
@@ -304,6 +315,71 @@ export const makeBrowserRunner = async ({
 		})();
 		return closePromise;
 	};
+
+	const closeOnSignal = () => {
+		void closeProcess().catch((cleanupErr) => {
+			Log.verbose(
+				{indent, logLevel},
+				'Failed to clean up browser process after termination signal',
+				cleanupErr,
+			);
+		});
+	};
+	const cleanupOnExit = () => {
+		killProcess();
+		removeEventListeners(listeners);
+	};
+	const listeners: Array<() => void> = [
+		addEventListener(process, 'exit', cleanupOnExit),
+	];
+	listeners.push(
+		addEventListener(process, 'SIGINT', () => {
+			cleanupOnExit();
+			process.exit(130);
+		}),
+	);
+
+	const sigterm = registerTerminationSignalHandler('SIGTERM', closeOnSignal);
+	const sighup = registerTerminationSignalHandler('SIGHUP', closeOnSignal);
+	listeners.push(sigterm.unregister, sighup.unregister);
+	if (sigterm.alreadyReceived || sighup.alreadyReceived) {
+		closeOnSignal();
+	}
+
+	let transport: NodeWebSocketTransport;
+	try {
+		const browserWSEndpoint = await waitForWSEndpoint({
+			browserProcess: proc,
+			timeout,
+			indent,
+			logLevel,
+		});
+		transport = await NodeWebSocketTransport.create(browserWSEndpoint);
+		if (closePromise !== null) {
+			transport.close();
+			throw new Error(
+				'Failed to launch the browser process! Launch was interrupted by a termination signal.',
+			);
+		}
+	} catch (err) {
+		try {
+			await closeProcess();
+		} catch (cleanupErr) {
+			Log.verbose(
+				{indent, logLevel},
+				'Failed to clean up browser process after launch error',
+				cleanupErr,
+			);
+		} finally {
+			signalState.browsersLaunching--;
+			reraiseSignalIfReady();
+		}
+
+		throw err;
+	}
+
+	connection = new Connection(transport);
+	signalState.browsersLaunching--;
 
 	if (dumpio) {
 		proc.stdout?.on('data', (d) => {
@@ -330,40 +406,6 @@ export const makeBrowserRunner = async ({
 				Log.error({indent, logLevel, tag}, output);
 			}
 		});
-	}
-
-	let closed = false;
-	const processClosing = new Promise<void>((fulfill, reject) => {
-		(proc as childProcess.ChildProcess).once('exit', () => {
-			closed = true;
-			// Cleanup as processes exit.
-			try {
-				fulfill();
-			} catch (error) {
-				reject(error);
-			}
-		});
-	});
-	const cleanupOnExit = () => {
-		killProcess();
-		removeEventListeners(listeners);
-	};
-	const listeners: Array<() => void> = [
-		addEventListener(process, 'exit', cleanupOnExit),
-	];
-	listeners.push(
-		addEventListener(process, 'SIGINT', () => {
-			cleanupOnExit();
-			process.exit(130);
-		}),
-	);
-
-	const sigterm = registerTerminationSignalHandler('SIGTERM', closeProcess);
-	const sighup = registerTerminationSignalHandler('SIGHUP', closeProcess);
-	listeners.push(sigterm.unregister, sighup.unregister);
-	signalState.browsersLaunching--;
-	if (sigterm.alreadyReceived || sighup.alreadyReceived) {
-		closeProcess();
 	}
 
 	const deleteBrowserCaches = () => {
