@@ -6,6 +6,7 @@ export type RenderFramesOutput = {
 	assetsInfo: RenderAssetInfo;
 	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
 	captionTrack: CaptionTrack;
+	cleanup: () => void;
 };
 
 export type OnStartData = {

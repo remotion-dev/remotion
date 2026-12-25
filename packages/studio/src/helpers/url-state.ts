@@ -1,6 +1,9 @@
+import {getStudioExperimentalNewLayout} from './studio-runtime-config';
+
 type UrlHandling = 'query-string' | 'spa';
 
 export const closedAllCanvasTabsStorageKey = 'remotion.closedAllCanvasTabs';
+export const settingsRoute = '#settings';
 
 const getUrlHandlingType = (): UrlHandling => {
 	if (window.remotion_isReadOnlyStudio || window.remotion_browserStudio) {
@@ -19,6 +22,14 @@ export const getNavigationWindow = () => {
 };
 
 export const getUrlForRoute = (route: string) => {
+	if (route === settingsRoute) {
+		const base =
+			getUrlHandlingType() === 'query-string'
+				? getNavigationWindow().location.pathname
+				: '/';
+		return base + settingsRoute;
+	}
+
 	if (getUrlHandlingType() === 'query-string') {
 		return `${getNavigationWindow().location.pathname}?${route}`;
 	}
@@ -48,6 +59,13 @@ export const reloadUrl = () => {
 };
 
 export const getRoute = () => {
+	if (
+		getStudioExperimentalNewLayout() &&
+		getNavigationWindow().location.hash === settingsRoute
+	) {
+		return settingsRoute;
+	}
+
 	if (getUrlHandlingType() === 'query-string') {
 		const route = getNavigationWindow().location.search.substring(1);
 		if (route.startsWith('/')) {

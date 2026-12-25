@@ -30,6 +30,7 @@ import {
 	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
+import {useOpenSettings} from './use-open-settings';
 
 const sequencePropShortcuts = [
 	{action: 'selectTranslateProp', fieldKey: 'style.translate'},
@@ -50,6 +51,7 @@ export const GlobalKeybindings: React.FC = () => {
 	const keybindings = useKeybinding();
 	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setCheckerboard} = useContext(CheckerboardContext);
 	const {setEditorSnapping} = useContext(EditorSnappingContext);
@@ -211,11 +213,7 @@ export const GlobalKeybindings: React.FC = () => {
 			return;
 		}
 
-		const renderButton = document.getElementById(
-			'render-modal-button',
-		) as HTMLDivElement;
-
-		renderButton.click();
+		document.getElementById('render-modal-button')?.click();
 	}, [video]);
 
 	useEffect(() => {
@@ -341,14 +339,7 @@ export const GlobalKeybindings: React.FC = () => {
 		const questionMark = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'showKeyboardShortcuts',
-			callback: () => {
-				setSelectedModal({
-					type: 'settings',
-					initialTab: 'shortcuts',
-					initialPublicLicenseKey:
-						window.remotion_renderDefaults?.publicLicenseKey ?? null,
-				});
-			},
+			callback: () => openSettings('shortcuts', null),
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -404,6 +395,7 @@ export const GlobalKeybindings: React.FC = () => {
 	}, [
 		keybindings,
 		openRenderModal,
+		openSettings,
 		selectSequenceProp,
 		selectedSidebarPanel,
 		setCheckerboard,

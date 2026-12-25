@@ -2,7 +2,7 @@ import '../symbol-dispose';
 import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {
 	expectExactPixels,
 	expectNativePixels,
@@ -24,6 +24,8 @@ import {
 	movingBackdrop,
 	projectedBackdrop,
 } from './fixtures/backdrop-filter';
+import {slidingBackdrop} from './fixtures/sliding-backdrop';
+import {zoomedBackdrop} from './fixtures/zoomed-backdrop';
 import {
 	type NativeFixture,
 	captureNativeReference,
@@ -308,7 +310,15 @@ const HiddenPanel = () => (
 	</>
 );
 
-const MaskedBlur = () => (
+const BlurWithMask = ({
+	rounded,
+	transform,
+	opacity,
+}: {
+	readonly rounded: boolean;
+	readonly transform: 'rotate(90deg)' | 'scale(2)' | null;
+	readonly opacity: number;
+}) => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
 			style={{
@@ -323,12 +333,52 @@ const MaskedBlur = () => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
-				backdropFilter: 'blur(4px)',
+				// Keep a 48px square with a 12px radius and 4px blur in output pixels.
+				inset:
+					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
+				borderRadius: rounded ? (transform === 'scale(2)' ? 6 : 12) : 0,
+				backdropFilter: transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)',
+				opacity,
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
 		/>
 	</div>
+);
+
+const MaskedBlur = () => (
+	<BlurWithMask transform={null} rounded={false} opacity={1} />
+);
+const RoundedMaskedBlur = () => (
+	<BlurWithMask transform={null} rounded opacity={1} />
+);
+const FadingMaskedBlur = () => (
+	<BlurWithMask transform={null} rounded opacity={2 / 3} />
+);
+const RotatedMask = () => (
+	<BlurWithMask transform="rotate(90deg)" rounded opacity={1} />
+);
+const ScaledMask = () => (
+	<BlurWithMask transform="scale(2)" rounded opacity={1} />
+);
+test.runIf(server.browser === 'chromium')(
+	'samples the parent before applying a rotated or scaled mask',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [RotatedMask, ScaledMask].map((component) => ({
+				composition: {
+					id: component.name,
+					component,
+					width: 88,
+					height: 64,
+					fps: 30,
+					durationInFrames: 1,
+				},
+				frame: 0,
+			})),
+		});
+	},
 );
 
 const TranslatedPanel = () => <Translated rounded={false} />;
@@ -501,6 +551,9 @@ test.runIf(server.browser === 'chromium')(
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
+					RoundedMaskedBlur,
+					// Software Chrome rounds faded blur samples differently.
+					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
 				].map((component) => ({
 					composition: {
 						id: component.name,
@@ -512,6 +565,7 @@ test.runIf(server.browser === 'chromium')(
 					},
 					frame: 0,
 				})),
+				{composition: zoomedBackdrop, frame: 1},
 			],
 		});
 	},
@@ -761,5 +815,55 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 			frame,
 			scale: 1,
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps projected backdrop stripes sharp as a zoomed card moves by quarter pixels',
+	async () => {
+		const frames = [2, 3, 4, 5, 6];
+		const results = await renderFramesOnWeb({
+			composition: zoomedBackdrop,
+			frames,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		for (const [index, frame] of frames.entries()) {
+			const ctx = (await results[index].canvas()).getContext('2d')!;
+			const label = `frame ${frame}`;
+			// The left edge moves from x=7 to x=8 halfway through the slide.
+			expect(Array.from(ctx.getImageData(7, 40, 1, 1).data), label).toEqual(
+				frame < 4 ? [0, 0, 255, 255] : [255, 255, 0, 255],
+			);
+			// The yellow/red boundary at x=50 must stay sharp under both filters.
+			expect(Array.from(ctx.getImageData(49, 40, 2, 1).data), label).toEqual([
+				0, 0, 255, 255, 0, 255, 255, 255,
+			]);
+			expect(Array.from(ctx.getImageData(49, 4, 2, 1).data), label).toEqual([
+				255, 255, 0, 255, 255, 0, 0, 255,
+			]);
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([0, 1])(
+	'samples a fractionally translated backdrop on the device grid (frame %i)',
+	async (frame) => {
+		const render = async (at: number) =>
+			(
+				await renderStillOnWeb({
+					composition: slidingBackdrop,
+					frame: at,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// Native Chromium puts blur at x + 1 and invert at x for a 0.75px shift.
+		const actual = await render(frame);
+		const aligned = await render(frame + 2);
+		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
+			0,
+		);
 	},
 );

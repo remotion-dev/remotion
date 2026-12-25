@@ -367,7 +367,7 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		for (const renderAsset of compressedAssets) {
-			downloadAndMapAssetsToFileUrl({
+			const download = downloadAndMapAssetsToFileUrl({
 				renderAsset,
 				onDownload,
 				downloadMap,
@@ -376,9 +376,14 @@ export const renderFrameWithOptionToReject = async ({
 				binariesDirectory,
 				cancelSignalForAudioAnalysis: cancelSignal,
 				shouldAnalyzeAudioImmediately: true,
-			}).catch((err) => {
-				onError(makeAssetDownloadError({src: renderAsset.src, error: err}));
-			});
+			})
+				.catch((err) => {
+					onError(makeAssetDownloadError({src: renderAsset.src, error: err}));
+				})
+				.finally(() => {
+					assetIndex.pendingDownloads.delete(download);
+				});
+			assetIndex.pendingDownloads.add(download);
 		}
 
 		for (const renderAsset of inlineAudioAssets) {

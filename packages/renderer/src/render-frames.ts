@@ -8,7 +8,7 @@ import type {
 } from 'remotion/no-react';
 import {NoReactInternals} from 'remotion/no-react';
 import type {RenderMediaOnDownload} from './assets/download-and-map-assets-to-file';
-import type {DownloadMap} from './assets/download-map';
+import {cleanDownloadMap, type DownloadMap} from './assets/download-map';
 import {DEFAULT_BROWSER} from './browser';
 import type {BrowserExecutable} from './browser-executable';
 import type {BrowserLog} from './browser-log';
@@ -177,8 +177,11 @@ export type FrameAndAssets = {
 export type AssetIndex = {
 	firstAssetBySrc: Map<string, AudioOrVideoAsset>;
 	firstArtifactFrameByFilename: Map<string, number>;
+	pendingDownloads: Set<Promise<unknown>>;
 	captions: ReturnType<typeof NoReactInternals.createCaptionCollector>;
 };
+
+type InternalRenderFramesOutput = Omit<RenderFramesOutput, 'cleanup'>;
 
 type Prettify<T> = {
 	[K in keyof T]: T[K];
@@ -277,7 +280,7 @@ const innerRenderFrames = async ({
 }: Omit<
 	InnerRenderFramesOptions,
 	'offthreadVideoCacheSizeInBytes'
->): Promise<RenderFramesOutput> => {
+>): Promise<InternalRenderFramesOutput> => {
 	if (outputDir) {
 		if (!fs.existsSync(outputDir)) {
 			fs.mkdirSync(outputDir, {
@@ -285,8 +288,6 @@ const innerRenderFrames = async ({
 			});
 		}
 	}
-
-	const downloadPromises: Promise<unknown>[] = [];
 
 	const framesToRender = frames
 		? validateSelectedFrames({
@@ -430,6 +431,7 @@ const innerRenderFrames = async ({
 	const assetIndex: AssetIndex = {
 		firstAssetBySrc: new Map(),
 		firstArtifactFrameByFilename: new Map(),
+		pendingDownloads: new Set(),
 		captions: NoReactInternals.createCaptionCollector(
 			composition,
 			everyNthFrame,
@@ -499,7 +501,7 @@ const innerRenderFrames = async ({
 
 	const firstFrameIndex = countType === 'from-zero' ? 0 : framesToRender[0];
 
-	await Promise.all(downloadPromises);
+	await Promise.all(assetIndex.pendingDownloads);
 
 	return {
 		assetsInfo: {
@@ -518,8 +520,6 @@ const innerRenderFrames = async ({
 		captionTrack: assetIndex.captions.getTrack(),
 	};
 };
-
-type CleanupFn = () => Promise<unknown>;
 
 const internalRenderFramesRaw = ({
 	browserExecutable,
@@ -567,7 +567,10 @@ const internalRenderFramesRaw = ({
 	preferredEffectBackend,
 	onLog,
 	sampleRate,
-}: InternalRenderFramesOptions): Promise<RenderFramesOutput> => {
+	retainAssetsForStitching,
+}: InternalRenderFramesOptions & {
+	retainAssetsForStitching: boolean;
+}): Promise<InternalRenderFramesOutput> => {
 	validateDimension(
 		composition.height,
 		'height',
@@ -611,42 +614,39 @@ const internalRenderFramesRaw = ({
 	const openedPages: Page[] = [];
 	let browserReplacer: BrowserReplacer | null = null;
 
-	return new Promise<RenderFramesOutput>((resolve, reject) => {
-		const cleanup: CleanupFn[] = [];
+	const serverPromise = makeOrReuseServer(
+		server,
+		{
+			webpackConfigOrServeUrl: webpackBundleOrServeUrl,
+			port,
+			remotionRoot: findRemotionRoot(),
+			offthreadVideoThreads:
+				offthreadVideoThreads ?? DEFAULT_RENDER_FRAMES_OFFTHREAD_VIDEO_THREADS,
+			logLevel,
+			indent,
+			offthreadVideoCacheSizeInBytes,
+			binariesDirectory,
+			forceIPv4: false,
+			sampleRate,
+		},
+		{
+			onDownload,
+		},
+	);
+	let stopCycling: (() => void) | null = null;
+	const render = new Promise<InternalRenderFramesOutput>((resolve, reject) => {
+		let cancelled = false;
+		cancelSignal?.(() => {
+			cancelled = true;
+			reject(new Error(cancelErrorMessages.renderFrames));
+		});
 
-		const onError = (err: Error) => {
-			reject(err);
-		};
+		Promise.all([serverPromise, browserInstance])
+			.then(([{server: openedServer}, pInstance]) => {
+				if (cancelled) {
+					throw new Error(cancelErrorMessages.renderFrames);
+				}
 
-		Promise.race([
-			new Promise<RenderFramesOutput>((_, rej) => {
-				cancelSignal?.(() => {
-					rej(new Error(cancelErrorMessages.renderFrames));
-				});
-			}),
-			Promise.all([
-				makeOrReuseServer(
-					server,
-					{
-						webpackConfigOrServeUrl: webpackBundleOrServeUrl,
-						port,
-						remotionRoot: findRemotionRoot(),
-						offthreadVideoThreads:
-							offthreadVideoThreads ??
-							DEFAULT_RENDER_FRAMES_OFFTHREAD_VIDEO_THREADS,
-						logLevel,
-						indent,
-						offthreadVideoCacheSizeInBytes,
-						binariesDirectory,
-						forceIPv4: false,
-						sampleRate,
-					},
-					{
-						onDownload,
-					},
-				),
-				browserInstance,
-			]).then(([{server: openedServer, cleanupServer}, pInstance]) => {
 				const {serveUrl, offthreadPort, sourceMap, downloadMap} = openedServer;
 
 				browserReplacer = handleBrowserCrash(
@@ -662,14 +662,10 @@ const internalRenderFramesRaw = ({
 					logLevel,
 					indent,
 				});
-				cleanup.push(() => {
-					cycle.stopCycling();
-					return Promise.resolve();
-				});
-				cleanup.push(() => cleanupServer(false));
+				stopCycling = cycle.stopCycling;
 
 				return innerRenderFrames({
-					onError,
+					onError: reject,
 					pagesArray: openedPages,
 					serveUrl,
 					composition,
@@ -717,66 +713,79 @@ const internalRenderFramesRaw = ({
 					darkMode: chromiumOptions.darkMode ?? false,
 					sampleRate,
 				});
-			}),
-		])
-			.then((res) => {
-				if (!server || server.compositor.pid === null) {
-					return resolve(res);
-				}
+			})
+			.then(resolve, reject);
+	});
 
-				server.compositor
-					.executeCommand('CloseAllVideos', {})
-					.then(() => {
-						Log.verbose(
-							{indent, logLevel, tag: 'compositor'},
-							'Freed memory from compositor',
-						);
+	return render
+		.then((res) => {
+			if (retainAssetsForStitching) {
+				res.assetsInfo.downloadMap.cleanupOnServerClose = false;
+			}
+
+			if (!server || server.compositor.pid === null) {
+				return res;
+			}
+
+			server.compositor
+				.executeCommand('CloseAllVideos', {})
+				.then(() => {
+					Log.verbose(
+						{indent, logLevel, tag: 'compositor'},
+						'Freed memory from compositor',
+					);
+				})
+				.catch((err) => {
+					Log.verbose({indent, logLevel}, 'Could not close compositor', err);
+				});
+			return res;
+		})
+		.finally(() => {
+			if (browserReplacer) {
+				browserReplacer.close(openedPages);
+			} else if (puppeteerInstance) {
+				// If browser instance was passed in, we close all the pages
+				// we opened.
+				Promise.all(openedPages.map((p) => p.close())).catch((err) => {
+					if (isTargetClosedErr(err)) {
+						return;
+					}
+
+					Log.error({indent, logLevel}, 'Unable to close browser tab', err);
+				});
+			} else {
+				// If new browser was opened, then closing the browser as a cleanup.
+				Promise.resolve(browserInstance)
+					.then((instance) => {
+						return instance.close({silent: true});
 					})
 					.catch((err) => {
-						Log.verbose({indent, logLevel}, 'Could not close compositor', err);
-					});
-				return resolve(res);
-			})
-			.catch((err) => reject(err))
-			.finally(() => {
-				if (browserReplacer) {
-					browserReplacer.close(openedPages);
-				} else if (puppeteerInstance) {
-					// If browser instance was passed in, we close all the pages
-					// we opened.
-					Promise.all(openedPages.map((p) => p.close())).catch((err) => {
-						if (isTargetClosedErr(err)) {
-							return;
+						if (
+							!(err as Error | undefined)?.message.includes('Target closed')
+						) {
+							Log.error({indent, logLevel}, 'Unable to close browser', err);
 						}
-
-						Log.error({indent, logLevel}, 'Unable to close browser tab', err);
 					});
-				} else {
-					// If new browser was opened, then closing the browser as a cleanup.
-					Promise.resolve(browserInstance)
-						.then((instance) => {
-							return instance.close({silent: true});
-						})
-						.catch((err) => {
-							if (
-								!(err as Error | undefined)?.message.includes('Target closed')
-							) {
-								Log.error({indent, logLevel}, 'Unable to close browser', err);
-							}
-						});
-				}
+			}
 
-				cleanup.forEach((c) => {
-					c();
-				});
-				// Don't clear download dir because it might be used by stitchFramesToVideo
-			});
-	});
+			stopCycling?.();
+			serverPromise.then(
+				({cleanupServer}) => {
+					cleanupServer(false).catch((err) => {
+						Log.error({indent, logLevel}, 'Could not clean up server:', err);
+					});
+				},
+				() => undefined,
+			);
+		});
 };
 
-export const internalRenderFrames = wrapWithErrorHandling(
+const renderFramesWithErrorHandling = wrapWithErrorHandling(
 	internalRenderFramesRaw,
 );
+
+export const internalRenderFrames = (options: InternalRenderFramesOptions) =>
+	renderFramesWithErrorHandling({...options, retainAssetsForStitching: false});
 
 /*
  * @description Renders a series of images using Puppeteer and computes information for mixing audio.
@@ -869,7 +878,8 @@ export const renderFrames = (
 		);
 	}
 
-	return internalRenderFrames({
+	return renderFramesWithErrorHandling({
+		retainAssetsForStitching: validatedFrames === null,
 		browserExecutable: browserExecutable ?? null,
 		cancelSignal,
 		chromiumOptions: chromiumOptions ?? {},
@@ -930,5 +940,8 @@ export const renderFrames = (
 		preferredEffectBackend: preferredEffectBackend ?? 'auto',
 		onLog: defaultOnLog,
 		sampleRate: sampleRate ?? composition.defaultSampleRate ?? 48000,
+	}).then((result) => {
+		const {downloadMap} = result.assetsInfo;
+		return {...result, cleanup: () => cleanDownloadMap(downloadMap)};
 	});
 };
