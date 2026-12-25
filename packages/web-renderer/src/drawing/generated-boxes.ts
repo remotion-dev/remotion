@@ -505,12 +505,10 @@ export const drawGeneratedBoxes = async ({
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
 			}
 
-			// A local background uses the scrolling area, even with hidden scrollbars.
-			if (
-				pseudo.backgroundImage !== 'none' &&
-				pseudo.backgroundAttachment.includes('local')
-			) {
-				box.style.backgroundAttachment = pseudo.backgroundAttachment;
+			// Scrollbars affect the painting area even with the default attachment.
+			if (pseudo.backgroundImage !== 'none') {
+				if (pseudo.backgroundAttachment.includes('local'))
+					box.style.backgroundAttachment = pseudo.backgroundAttachment;
 				box.style.overflow = pseudo.overflow;
 				box.style.scrollbarGutter = pseudo.scrollbarGutter;
 				box.style.scrollbarWidth = pseudo.scrollbarWidth;
