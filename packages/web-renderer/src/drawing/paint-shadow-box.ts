@@ -16,6 +16,7 @@ const getClippedFill = (
 	element: Element,
 	dimensions: DOMRect,
 	visibility: VisibilitySnapshot,
+	parentStyle: CSSStyleDeclaration,
 ) => {
 	const child = element.firstElementChild;
 	if (
@@ -49,8 +50,10 @@ const getClippedFill = (
 	)
 		return null;
 	const area = child.getBoundingClientRect();
-	const left = area.x - dimensions.x;
-	const top = area.y - dimensions.y;
+	// The measured bounds start at the border edge. The clone positions
+	// its absolute child from the padding edge.
+	const left = area.x - dimensions.x - parseFloat(parentStyle.borderLeftWidth);
+	const top = area.y - dimensions.y - parseFloat(parentStyle.borderTopWidth);
 	if (
 		area.width <= 0 ||
 		area.height <= 0 ||
@@ -197,7 +200,7 @@ export const prepareShadowBox = async ({
 
 	const fill =
 		visibility && style.overflow === 'hidden' && style.borderRadius !== '0px'
-			? getClippedFill(element, dimensions, visibility)
+			? getClippedFill(element, dimensions, visibility, style)
 			: null;
 	if (fill) {
 		box.style.overflow = 'hidden';

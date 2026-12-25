@@ -65,6 +65,40 @@ const GradientLayers = () => {
 	}, [tileWidth]);
 
 	const url = 'url("' + stripes + '")';
+	if (frame === 17 || frame === 18) {
+		const child = (
+			<div
+				style={{
+					position: 'absolute',
+					left: frame === 17 ? 20 : 56,
+					top: frame === 17 ? 12 : 44,
+					width: 96,
+					height: 56,
+					backgroundColor: 'red',
+				}}
+			/>
+		);
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 24,
+						border: '8px solid #13244a',
+						borderLeftWidth: 12,
+						borderRadius: 20,
+						overflow: 'hidden',
+						backgroundImage: 'conic-gradient(blue 50%, lime 0deg)',
+						boxShadow: '4px 4px 0 black',
+					}}
+				>
+					{frame === 17 ? child : null}
+				</div>
+				{frame === 18 ? child : null}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 15 || frame === 16) {
 		const gradient = 'conic-gradient(black 50%, white 0deg)';
 		return (
@@ -370,5 +404,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 17,
+	durationInFrames: 19,
 } as const;

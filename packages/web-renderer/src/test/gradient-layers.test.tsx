@@ -104,3 +104,18 @@ test('clips the conic fill at the same edges as an overflow viewport', async () 
 		).mismatchedPixels,
 	).toBe(0);
 });
+
+test('positions the clipped child relative to the inside of a gradient border', async () => {
+	const [nested, sibling] = await renderFramesOnWeb({
+		composition: gradientLayers,
+		frames: [17, 18],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const diff = await compareNativePixels(
+		await sibling.blob({format: 'png'}),
+		await nested.blob({format: 'png'}),
+	);
+	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+});
