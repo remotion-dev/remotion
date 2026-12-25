@@ -221,7 +221,7 @@ export const decorationPhase = (
 					(pseudo) =>
 						(pseudo.position === 'relative' ||
 							(pseudo.position === 'static' &&
-								createsStackingContextForStyle(child, pseudo))) &&
+								createsStackingContextForStyle(child, pseudo, child))) &&
 						(pseudo.zIndex === 'auto' || pseudo.zIndex === '0'),
 				)
 			)
@@ -398,9 +398,15 @@ export const drawGeneratedBoxes = async ({
 	const h = Math.ceil(paintHeight * scale);
 	if (!(w > 0 && h > 0) || w > 8192 || h > 8192 || w * h > 16777216) return;
 	if (
-		!['block', 'flex', 'inline-flex', 'inline-block', 'flow-root'].includes(
-			style.display,
-		) ||
+		![
+			'block',
+			'flex',
+			'inline-flex',
+			'grid',
+			'inline-grid',
+			'inline-block',
+			'flow-root',
+		].includes(style.display) ||
 		style.writingMode !== 'horizontal-tb'
 	)
 		return;
@@ -435,6 +441,15 @@ export const drawGeneratedBoxes = async ({
 		borderColor: 'transparent',
 		flexDirection: style.flexDirection,
 		flexWrap: style.flexWrap,
+		...(style.display.includes('grid')
+			? {
+					gridTemplateColumns: style.gridTemplateColumns,
+					gridTemplateRows: style.gridTemplateRows,
+					gridTemplateAreas: style.gridTemplateAreas,
+					gridAutoFlow: style.gridAutoFlow,
+					justifyItems: style.justifyItems,
+				}
+			: {}),
 		justifyContent: style.justifyContent,
 		alignItems: style.alignItems,
 		alignContent: style.alignContent,
@@ -580,6 +595,11 @@ export const drawGeneratedBoxes = async ({
 				'z-index',
 				'order',
 				'align-self',
+				'justify-self',
+				'grid-row-start',
+				'grid-row-end',
+				'grid-column-start',
+				'grid-column-end',
 				'font-family',
 				'font-size',
 				'font-weight',

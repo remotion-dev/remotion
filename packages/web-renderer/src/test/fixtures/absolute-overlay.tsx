@@ -97,7 +97,13 @@ const Overlay = () => {
 		);
 	}
 
-	if ((frame >= 20 && frame < 25) || frame === 31 || frame === 32) {
+	if (
+		(frame >= 20 && frame < 25) ||
+		frame === 31 ||
+		frame === 32 ||
+		frame === 34 ||
+		frame === 35
+	) {
 		const sibling = (
 			<div
 				style={{
@@ -112,12 +118,13 @@ const Overlay = () => {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::before{content:"";position:absolute;inset:60px 24px;background:blue}
- .${className} > .leaf::after{content:"";display:block;position:${frame === 21 || frame >= 31 ? 'static' : 'relative'};transform:${frame === 31 ? 'translateX(0)' : 'none'};opacity:${frame === 32 ? 0.5 : 1};width:120px;height:120px;background:lime}`}</style>
+ .${className} > .leaf::after{content:"";display:block;position:${frame === 21 || frame >= 31 ? 'static' : 'relative'};transform:${frame === 31 ? 'translateX(0)' : 'none'};opacity:${frame === 32 ? 0.5 : 1};z-index:${frame >= 34 ? 0 : 'auto'};width:120px;height:120px;background:lime}`}</style>
 				<div className={className} style={{position: 'absolute', inset: 0}}>
 					{frame === 23 ? sibling : null}
 					<div
 						className="leaf"
 						style={{
+							display: frame === 34 ? 'flex' : frame === 35 ? 'grid' : 'block',
 							width: 200,
 							height: 200,
 							marginBottom: -200,
@@ -140,7 +147,9 @@ const Overlay = () => {
 						position: 'absolute',
 						width: 80,
 						height: 100,
-						left: projected ? 0.5 : 0,
+						// Avoid the half-pixel tie at a projected edge. Firefox CI
+						// can round adjacent rows one channel level apart there.
+						left: projected ? 0.25 : 0,
 						transform: projected ? 'rotateY(60deg)' : 'none',
 					}}
 				>
@@ -401,5 +410,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 34,
+	durationInFrames: 36,
 } as const;

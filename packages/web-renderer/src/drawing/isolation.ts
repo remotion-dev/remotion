@@ -94,17 +94,18 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) =>
 					'offsetPath' in keyframe)),
 	);
 
-const zIndexApplies = (element: Element, style: CSSStyleDeclaration) =>
-	style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
+const zIndexApplies = (parent: Element | null, style: CSSStyleDeclaration) =>
+	style.position !== 'static' || isFlexOrGridContainer(parent);
 
 export const hasStackingHintOrAnimation = (
 	element: Element,
 	style: CSSStyleDeclaration,
+	parent: Element | null = element.parentElement,
 ) =>
 	hasStackingAnimation(element, style) ||
 	style.willChange.split(',').some((value) => {
 		const property = value.trim();
-		if (property === 'z-index') return zIndexApplies(element, style);
+		if (property === 'z-index') return zIndexApplies(parent, style);
 		return willChangeStackingContextProperties.has(property);
 	});
 
@@ -113,12 +114,13 @@ export const hasStackingHintOrAnimation = (
 export const createsStackingContextForStyle = (
 	element: Element,
 	style: CSSStyleDeclaration,
+	parent: Element | null,
 ) => {
 	// display: contents has no box, so its children participate directly in
 	// the ancestor's stacking context even if these properties are specified.
 	if (style.display === 'contents') return false;
 
-	if (style.zIndex !== 'auto' && zIndexApplies(element, style)) return true;
+	if (style.zIndex !== 'auto' && zIndexApplies(parent, style)) return true;
 	return (
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
@@ -144,12 +146,16 @@ export const createsStackingContextForStyle = (
 			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
 			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
-		hasStackingHintOrAnimation(element, style)
+		hasStackingHintOrAnimation(element, style, parent)
 	);
 };
 
 export const createsStackingContext = (element: Element) =>
-	createsStackingContextForStyle(element, getComputedStyle(element));
+	createsStackingContextForStyle(
+		element,
+		getComputedStyle(element),
+		element.parentElement,
+	);
 
 // A transparent host with no other paint can travel with its generated
 // boxes when they all participate at the same positive stack level.
