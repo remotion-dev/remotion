@@ -648,28 +648,28 @@ const groups = [
 		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
 		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
-	...clippedCards,
+	// A grid changes ten edge pixels on the grouped card. Keep it separate.
+	clippedCards[0],
+	planeGrid('clipped-cards', 1, clippedCards.slice(1)),
 ];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
 	// Preserve both viewport edges along the projection axis.
+	planeGrid(
+		'horizontal-walls',
+		1,
+		clippedWalls
+			.filter(
+				({id}) =>
+					id === 'projected-wall-horizontal-29968' ||
+					id === 'projected-wall-horizontal-29969',
+			)
+			.map((wall) => cropCard(wall, {x: 0, y: 0, width: 640, height: 288})),
+	),
 	...clippedWalls
-		.filter(({id}) =>
-			[
-				'projected-wall-horizontal-29968',
-				'projected-wall-horizontal-29969',
-				'projected-wall-vertical-29969',
-			].includes(id),
-		)
-		.map((wall) =>
-			cropCard(
-				wall,
-				wall.width === 640
-					? {x: 0, y: 0, width: 640, height: 288}
-					: {x: 78, y: 0, width: 384, height: 640},
-			),
-		),
+		.filter(({id}) => id === 'projected-wall-vertical-29969')
+		.map((wall) => cropCard(wall, {x: 78, y: 0, width: 384, height: 640})),
 	cropCard(overlappingCeilings, {x: 256, y: 0, width: 512, height: 352}),
 	...clippedTunnels,
 	planeGrid(
@@ -690,22 +690,25 @@ const cards = [
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
 	// Keep the original bottom and right edges. The offset affects Chromium antialiasing.
-	...rotatedPathCards.map((card) =>
-		cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+	planeGrid(
+		'rotated-path-cards',
+		null,
+		rotatedPathCards.map((card) =>
+			cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+		),
 	),
 ];
 const ringsAndTunnel = [
 	...[
 		makeCarouselRing('carousel-ring-transform-perspective', 0),
 		makeCarouselRing('carousel-ring-mid-turn', -22.5),
-	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 480})),
+	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 416})),
 	matrix3dTunnel,
 ];
 
-for (const composition of [
-	...ringsAndTunnel,
-	...groups,
-	...acceleratedGroups,
+// Pack the three original viewports side by side without widening
+// their crops or moving the perspective origins within each card.
+const cardCrops = [
 	cropCard(perspectiveParentVsTransform, {
 		x: 224,
 		y: 96,
@@ -714,6 +717,36 @@ for (const composition of [
 	}),
 	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
 	cropCard(tiltedCard, null),
+];
+const compactCards = {
+	...tiltedCard,
+	id: 'projection-cards',
+	width: cardCrops.reduce((width, card) => width + card.width, 0),
+	height: Math.max(...cardCrops.map((card) => card.height)),
+	component: () => (
+		<AbsoluteFill style={{flexDirection: 'row', backgroundColor: 'white'}}>
+			{cardCrops.map((card) => (
+				<div
+					key={card.id}
+					style={{
+						position: 'relative',
+						overflow: 'hidden',
+						width: card.width,
+						height: card.height,
+					}}
+				>
+					<card.component />
+				</div>
+			))}
+		</AbsoluteFill>
+	),
+};
+
+for (const composition of [
+	...ringsAndTunnel,
+	...groups,
+	...acceleratedGroups,
+	compactCards,
 	...cards,
 ]) {
 	test(
@@ -867,13 +900,15 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 });
 
 for (const composition of [
-	fractionalCrossings,
-	flatOrthographicCrossings,
-	flatFaceCrossings,
+	planeGrid('crossings', 2, [
+		fractionalCrossings,
+		flatOrthographicCrossings,
+		flatFaceCrossings,
+		perspectiveCrossings,
+	]),
 	orthographicFaces,
 	diagonalCrossings,
 	fadingCrossings,
-	perspectiveCrossings,
 ]) {
 	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {

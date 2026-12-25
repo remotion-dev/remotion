@@ -34,7 +34,11 @@ import {
 	isSequentialMediaTimeAdvance,
 	videoIteratorManager,
 } from './video-iterator-manager';
-import type {MaxCanvasSinkFrameSize} from './video/props';
+import type {
+	MaxCanvasSinkFrameSize,
+	OnVideoFrame,
+	VideoFrameMetadata,
+} from './video/props';
 
 export type MediaPlayerInitResult =
 	| {type: 'success'; durationInSeconds: number}
@@ -97,8 +101,8 @@ export class MediaPlayer {
 
 	private nonceManager: NonceManager;
 
-	private onVideoFrameCallback: null | ((frame: CanvasImageSource) => void) =
-		null;
+	private onVideoFrameCallback: OnVideoFrame | null = null;
+	private getLocalFrame: (() => number) | null;
 
 	private onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null = null;
 
@@ -139,6 +143,7 @@ export class MediaPlayer {
 		isPostmounting,
 		durationInFrames,
 		onVideoFrameCallback,
+		getLocalFrame,
 		playing,
 		sequenceOffset,
 		credentials,
@@ -169,7 +174,8 @@ export class MediaPlayer {
 		isPremounting: boolean;
 		isPostmounting: boolean;
 		durationInFrames: number;
-		onVideoFrameCallback: null | ((frame: CanvasImageSource) => void);
+		onVideoFrameCallback: OnVideoFrame | null;
+		getLocalFrame: (() => number) | null;
 		playing: boolean;
 		sequenceOffset: number;
 		credentials: RequestCredentials | undefined;
@@ -210,6 +216,7 @@ export class MediaPlayer {
 		this.sequenceDurationInFrames = durationInFrames;
 		this.nonceManager = makeNonceManager();
 		this.onVideoFrameCallback = onVideoFrameCallback;
+		this.getLocalFrame = getLocalFrame;
 		this.playing = playing;
 		this.isPremounting = isPremounting;
 		this.isPostmounting = isPostmounting;
@@ -440,6 +447,7 @@ export class MediaPlayer {
 		startTimeUnresolved: number,
 		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
+		const localFrame = this.getLocalFrame?.() ?? startTimeUnresolved * this.fps;
 		using _ = this.delayPlaybackHandleIfNotPremounting();
 		try {
 			if (this.isDisposalError()) {
@@ -575,6 +583,7 @@ export class MediaPlayer {
 						: Promise.resolve(),
 					this.videoIteratorManager?.startVideoIterator({
 						time: startTime,
+						localFrame,
 						nonce,
 						seekRevision,
 						catchUp:
@@ -630,12 +639,14 @@ export class MediaPlayer {
 		unloopedNewTime: number,
 		continuesPlayback: boolean,
 	) => {
+		const localFrame = this.getLocalFrame?.() ?? unloopedNewTime * this.fps;
 		const nonce = this.nonceManager.createAsyncOperation();
 		this.videoIteratorManager?.cancelStaleEffect(false);
 		const seek = this.seekPromiseChain.then(() =>
 			this.seekToDoNotCallDirectly(
 				newTime,
 				unloopedNewTime,
+				localFrame,
 				nonce,
 				continuesPlayback,
 			),
@@ -703,6 +714,7 @@ export class MediaPlayer {
 	private async seekToDoNotCallDirectly(
 		newTime: number,
 		unloopedNewTime: number,
+		localFrame: number,
 		nonce: Nonce,
 		continuesPlayback: boolean,
 	): Promise<void> {
@@ -731,6 +743,7 @@ export class MediaPlayer {
 			await Promise.all([
 				this.videoIteratorManager?.seek({
 					newTime,
+					localFrame,
 					nonce,
 					fps: this.fps,
 					isPlaying: this.playing,
@@ -1196,9 +1209,7 @@ export class MediaPlayer {
 		});
 	};
 
-	public setVideoFrameCallback(
-		callback: null | ((frame: CanvasImageSource) => void),
-	) {
+	public setVideoFrameCallback(callback: OnVideoFrame | null) {
 		this.onVideoFrameCallback = callback;
 	}
 
@@ -1209,12 +1220,12 @@ export class MediaPlayer {
 		this.videoIteratorManager?.setCanvasUpdateCallback(callback);
 	}
 
-	public async redrawVideoEffects(): Promise<void> {
+	public async redrawVideoEffects(target: VideoFrameMetadata): Promise<void> {
 		const nonce = this.nonceManager.getCurrentNonce();
 		// A seek can recycle the source canvas once the redraw finishes.
 		const redraw = this.seekPromiseChain.then(() => {
 			if (!nonce.isStale()) {
-				return this.videoIteratorManager?.redrawCurrentFrame();
+				return this.videoIteratorManager?.redrawCurrentFrame(target);
 			}
 		});
 		this.seekPromiseChain = redraw.catch(() => undefined);
