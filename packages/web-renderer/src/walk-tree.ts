@@ -21,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill} from './drawing/process-node';
+import {getProjectedFill, getTexturePlacement} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -93,6 +93,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	snapTextures,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -104,6 +105,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	snapTextures: boolean;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -454,9 +456,16 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			// Partition rounded faces on the same plane that paints the texture.
+			const texture =
+				!fill && snapTextures
+					? getTexturePlacement(element, transforms, projectedOrigin, true)
+					: null;
 			const {left, top, right, bottom} =
-				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+				fill?.dimensions ??
+				texture?.toRaster(transforms.dimensions) ??
+				transforms.dimensions;
+			const matrix = fill?.matrix ?? texture?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

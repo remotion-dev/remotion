@@ -202,6 +202,10 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		snapTextures:
+			scale === 1 &&
+			!internalState.layoutTranslation.x &&
+			!internalState.layoutTranslation.y,
 		projectedOrigin:
 			internalState.projectedOrigin?.root === element
 				? internalState.projectedOrigin
