@@ -5,7 +5,11 @@ import {
 } from './background-image-rect';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import {supportsProjectedGroups} from './has-hard-image-edges';
-import {isFlexOrGridContainer, preserves3d} from './isolation';
+import {
+	createsStackingContext,
+	isFlexOrGridContainer,
+	preserves3d,
+} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {isPlainBox} from './opacity';
 import {establishesFixedContainingBlock} from './overflow-clip';
@@ -150,6 +154,46 @@ export const hasGeneratedBoxes = (element: Element): boolean =>
 		getComputedStyle(element, '::after').content === '""') &&
 	getComputedStyle(element).contentVisibility !== 'hidden';
 
+// An absolutely positioned decoration does not depend on sibling layout.
+// It paints above normal flow. At the same stack level as a positioned
+// child, tree order breaks the tie.
+export const decorationPhase = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		element.childNodes.length !== 1 ||
+		style.position === 'static' ||
+		style.display !== 'block' ||
+		style.contentVisibility === 'hidden' ||
+		style.perspective !== 'none' ||
+		style.transformStyle === 'preserve-3d' ||
+		style.outlineStyle !== 'none'
+	)
+		return null;
+	const before = getComputedStyle(element, '::before');
+	const after = getComputedStyle(element, '::after');
+	const first = before.content === '""' && after.content === 'none';
+	if (!first && !(before.content === 'none' && after.content === '""'))
+		return null;
+	const box = first ? before : after;
+	if (
+		box.position !== 'absolute' ||
+		(box.zIndex !== 'auto' && box.zIndex !== '0')
+	)
+		return null;
+	const child = element.firstElementChild;
+	if (child) {
+		const paint = getComputedStyle(child);
+		if (child.childElementCount || paint.zIndex !== 'auto') return null;
+		if (first && (paint.position !== 'static' || createsStackingContext(child)))
+			return 'before';
+	}
+
+	return 'after';
+};
+
 // Computed pseudo styles expose a rounded matrix, with no Typed OM.
 // Avoid accumulating serialization error when projecting a pure X/Y rotation.
 const perspectiveTransform = (style: CSSStyleDeclaration) => {
@@ -262,6 +306,7 @@ export const getGeneratedOverflow = (
 		: 0;
 
 export const drawGeneratedBoxes = async ({
+	defer,
 	paintInsetOutline,
 	generatedOpacity,
 	projectedFill,
@@ -274,6 +319,7 @@ export const drawGeneratedBoxes = async ({
 	layoutRect,
 	scale,
 }: {
+	defer: null | ((draw: () => void) => void);
 	paintInsetOutline: boolean;
 	generatedOpacity: InternalState['generatedOpacity'];
 	hostMatrix: DOMMatrix;
@@ -788,6 +834,13 @@ export const drawGeneratedBoxes = async ({
 	}
 
 	// Reuse unchanged decorations across frames without caching live styles.
+	const paintImage = (image: HTMLImageElement) => {
+		const draw = () =>
+			context.drawImage(image, rect.left, rect.top, width, paintHeight);
+		if (defer) defer(draw);
+		else draw();
+	};
+
 	const key = JSON.stringify([w, h, viewport.outerHTML]);
 	const entry = cache.get(element);
 	if (needsStrut || entry?.key !== key) {
@@ -809,11 +862,11 @@ export const drawGeneratedBoxes = async ({
 			null,
 		).then((image) => {
 			if (!needsStrut) cache.set(element, {key, image});
-			context.drawImage(image, rect.left, rect.top, width, paintHeight);
+			paintImage(image);
 			return paintInsetOutline;
 		});
 	}
 
-	context.drawImage(entry.image, rect.left, rect.top, width, paintHeight);
+	paintImage(entry.image);
 	return paintInsetOutline;
 };

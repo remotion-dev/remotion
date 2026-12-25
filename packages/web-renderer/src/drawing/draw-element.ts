@@ -23,7 +23,11 @@ import {
 } from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
+import {
+	decorationPhase,
+	drawGeneratedBoxes,
+	hasGeneratedBoxes,
+} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
@@ -266,7 +270,10 @@ export const drawElement = async ({
 	>[0]['waitForPageResponsiveness'];
 }) => {
 	// A pseudo-element may explicitly restore visibility on a hidden host.
+	const phase = decorationPhase(element, computedStyle);
+	let drawOverlay: (() => void) | null = null;
 	const decorated =
+		phase !== null ||
 		hasGeneratedBoxes(element) ||
 		(internalState.backdropRoot?.element === element &&
 			hasLeadingDecoration(element, computedStyle));
@@ -1085,6 +1092,21 @@ export const drawElement = async ({
 	if (decorated && element instanceof HTMLDivElement) {
 		paintedInset =
 			(await drawGeneratedBoxes({
+				defer:
+					phase === 'after'
+						? (paintDecoration) => {
+								const transform = context.getTransform();
+								drawOverlay = () => {
+									context.save();
+									try {
+										context.setTransform(transform);
+										paintDecoration();
+									} finally {
+										context.restore();
+									}
+								};
+							}
+						: null,
 				paintInsetOutline:
 					drawBoxOutline && parseOutlineOffset(computedStyle.outlineOffset) < 0,
 				generatedOpacity: internalState.generatedOpacity,
@@ -1175,6 +1197,7 @@ export const drawElement = async ({
 		cleanupAfterChildren: () => {
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
+			drawOverlay?.();
 			finishOverflow();
 			if (outlineTransform && outlineLines) {
 				context.setTransform(outlineTransform);

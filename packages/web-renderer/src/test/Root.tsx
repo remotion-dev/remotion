@@ -1,6 +1,7 @@
 // bun run studio
 import React from 'react';
 import {Composition, Folder} from 'remotion';
+import {generatedOverlay} from './fixtures/absolute-overlay';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {ancestorSelector} from './fixtures/ancestor-selector';
 import {
@@ -720,6 +721,7 @@ export const Root: React.FC = () => {
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
 				<Composition {...generatedBoxes} />
+				<Composition {...generatedOverlay} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>

@@ -21,6 +21,8 @@ If the optional [HTML-in-canvas capture](/docs/client-side-rendering/html-in-can
 
 Properties such as `margin`, `left`, `display`, `width`, `height`, `flex`, `flex-direction` affect the position and size of the element. Those are all <a style={{color: 'green'}}>supported</a> because Remotion uses [`.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect) to obtain the position and size of the element.
 
+The DOM renderer can paint one absolutely positioned, empty `::before` or `::after` on a positioned block `<div>` containing text or a single child with no nested elements. Use `z-index: auto` on both the decoration and the child. The decoration paints above normal text and static content. With a positioned child, `::before` paints behind it and `::after` paints in front.
+
 The `overflow` property is <a style={{color: 'green'}}>supported</a>.  
 The `object-fit` property is <a style={{color: 'green'}}>supported</a>.  
 The `object-position` property is <a style={{color: 'green'}}>supported</a>.  

@@ -1,6 +1,6 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
-import {hasGeneratedBoxes} from './generated-boxes';
+import {decorationPhase, hasGeneratedBoxes} from './generated-boxes';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
@@ -134,7 +134,12 @@ export const wrapsSingleFill = (
 	let box = style;
 	while (wrapper.childNodes.length === 1) {
 		const child = wrapper.firstElementChild;
-		if (!child || box.overflow !== 'visible' || !isPlainBox(wrapper, box))
+		if (
+			!child ||
+			box.overflow !== 'visible' ||
+			!isPlainBox(wrapper, box) ||
+			decorationPhase(wrapper, box)
+		)
 			return false;
 		// A hidden wrapper contributes no background, but a descendant can
 		// explicitly restore visibility and paint through the opacity group.

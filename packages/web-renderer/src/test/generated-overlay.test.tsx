@@ -1,0 +1,37 @@
+import {test} from 'vitest';
+import {renderFramesOnWeb} from '../index';
+import '../symbol-dispose';
+import {expectExactPixels} from './expect-native-pixels';
+import {generatedOverlay} from './fixtures/absolute-overlay';
+
+test('absolute decorations respect child paint order and group opacity', async () => {
+	const frames = [0, 1, 2, 3];
+	const results = await renderFramesOnWeb({
+		composition: generatedOverlay,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	for (const frame of frames) {
+		const canvas = new OffscreenCanvas(360, 240);
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = 'white';
+		ctx.fillRect(0, 0, 360, 240);
+		// Composite both rectangles as one layer so the browser rounds opacity.
+		const layer = new OffscreenCanvas(360, 240).getContext('2d')!;
+		layer.fillStyle = 'lime';
+		layer.fillRect(0, 0, 180, 200);
+		layer.fillStyle = 'blue';
+		// Only ::before with a positioned child is covered on the left.
+		const left = frame === 1 ? 180 : 24;
+		layer.fillRect(left, 60, 336 - left, 120);
+		ctx.globalAlpha = frame === 3 ? 0.4 : 1;
+		ctx.drawImage(layer.canvas, 0, 0);
+		await expectExactPixels(
+			generatedOverlay,
+			await canvas.convertToBlob(),
+			await results[frame].blob({format: 'png'}),
+		);
+	}
+});
