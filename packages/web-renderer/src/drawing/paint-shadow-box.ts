@@ -98,6 +98,7 @@ export const prepareShadowBox = async ({
 	);
 	const customCorners =
 		shape && shape !== 'round' && shape !== 'superellipse(1)';
+	const bordered = style.borderWidth !== '0px';
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
 	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
@@ -111,7 +112,12 @@ export const prepareShadowBox = async ({
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
-		style.borderWidth !== '0px' ||
+		(bordered &&
+			(!chromium ||
+				zoom !== 1 ||
+				!style.border ||
+				style.borderStyle !== 'solid' ||
+				style.borderImageSource !== 'none')) ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
 		(filter ? !chromium : style.filter !== 'none') ||
@@ -131,6 +137,8 @@ export const prepareShadowBox = async ({
 	const box = document.createElement('div');
 	Object.assign(box.style, {
 		position: 'absolute',
+		boxSizing: 'border-box',
+		border: bordered ? style.border : undefined,
 		left: x + 'px',
 		top: y + 'px',
 		width: width + 'px',
@@ -169,8 +177,13 @@ export const prepareShadowBox = async ({
 		}
 	}
 
+	// Child offsets are measured from the border edge, but absolute children
+	// of the replayed box start at its padding edge. Paint them separately.
 	const fill =
-		visibility && style.overflow === 'hidden' && style.borderRadius !== '0px'
+		!bordered &&
+		visibility &&
+		style.overflow === 'hidden' &&
+		style.borderRadius !== '0px'
 			? getClippedFill(element, dimensions, visibility)
 			: null;
 	if (fill) {

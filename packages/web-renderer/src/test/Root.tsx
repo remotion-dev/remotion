@@ -46,6 +46,7 @@ import {borderRadiusNone} from './fixtures/border-radius-none';
 import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
+import {borderedShadow} from './fixtures/bordered-shadow';
 import {boxShadow} from './fixtures/box-shadow';
 import {
 	mixedClipShapes,
@@ -725,6 +726,7 @@ export const Root: React.FC = () => {
 			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
+			<Composition {...borderedShadow} />
 			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">

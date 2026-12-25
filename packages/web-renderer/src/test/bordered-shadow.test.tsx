@@ -1,0 +1,12 @@
+import {test} from 'vitest';
+import {server} from 'vitest/browser';
+import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
+import {borderedShadow} from './fixtures/bordered-shadow';
+
+test.runIf(server.browser === 'chromium').each([0, 2, 5, 11])(
+	'paints solid borders with outer and inset shadows at frame %i',
+	async (frame) => {
+		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
+	},
+);

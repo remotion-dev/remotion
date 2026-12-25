@@ -750,7 +750,14 @@ export const processNode = async ({
 							: null,
 					element,
 					style: computedStyle,
-					dimensions,
+					dimensions:
+						computedStyle.borderWidth !== '0px' && !transforms.hasCssTransform
+							? transforms.snapGradientBox(
+									dimensions,
+									new DOMRect(),
+									internalState.layoutTranslation,
+								)
+							: dimensions,
 					totalMatrix,
 					parentRect,
 					// The caller applies group opacity when compositing the layer root.
