@@ -26,6 +26,7 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 			(image) =>
 				image === 'none' ||
 				image.startsWith('linear-gradient(') ||
+				image.startsWith('radial-gradient(') ||
 				image.startsWith('url('),
 		) ||
 		style.backgroundBlendMode

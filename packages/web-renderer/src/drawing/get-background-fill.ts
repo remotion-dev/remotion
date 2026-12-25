@@ -247,6 +247,46 @@ const parseRadialShapeClause = (
 	};
 };
 
+// A tile larger than the viewport can intersect it at most twice per
+// axis. Draw those fragments at viewport density rather than scaling a
+// full tile down to the canvas allocation limit and stretching it back.
+const radialAxis = ({
+	start,
+	size,
+	viewStart,
+	viewSize,
+	repeat,
+	limit,
+}: {
+	start: number;
+	size: number;
+	viewStart: number;
+	viewSize: number;
+	repeat: boolean;
+	limit: number;
+}) => {
+	if (!repeat) {
+		const from = Math.max(start, viewStart);
+		return {
+			from,
+			length: Math.min(start + size, viewStart + viewSize) - from,
+			repeat: false,
+			offsets: [start - from],
+		};
+	}
+
+	if (size <= limit || size < viewSize)
+		return {from: start, length: size, repeat: true, offsets: [0]};
+	const first =
+		start - viewStart + Math.floor((viewStart - start) / size) * size;
+	return {
+		from: viewStart,
+		length: viewSize,
+		repeat: false,
+		offsets: first + size < viewSize ? [first, first + size] : [first],
+	};
+};
+
 const getPatternRepeat = (backgroundRepeat: string) => {
 	const repeatStyle = backgroundRepeat.replace(/round/g, 'repeat');
 	return (
@@ -563,10 +603,12 @@ export const getBackgroundFill = async ({
 					`linear-gradient(${parts.slice(hasShape ? 1 : 0).join(',')})`,
 				);
 				if (stops) {
+					const layerRepeat = backgroundRepeat.split(',')[0].trim();
 					const rect = getBackgroundImageRect({
 						backgroundPosition,
 						backgroundSize,
-						positioningArea: boundingRect,
+						backgroundRepeat: layerRepeat,
+						positioningArea,
 						intrinsicSize: null,
 					});
 					if (!(rect.width > 0 && rect.height > 0)) {
@@ -638,24 +680,14 @@ export const getBackgroundFill = async ({
 						Number.isFinite(inverse.d) &&
 						Number.isFinite(inverse.e) &&
 						Number.isFinite(inverse.f);
-					const crop = hasValidInverse
-						? getNarrowerRect({
-								firstRect: positionedRect,
-								secondRect: transformDOMRect({
-									rect: new DOMRect(
-										0,
-										0,
-										contextToDraw.canvas.width,
-										contextToDraw.canvas.height,
-									),
-									matrix: inverse,
-								}),
-							})
-						: positionedRect;
-					if (!(crop.width > 0 && crop.height > 0)) {
-						return null;
-					}
-
+					// Repeating a viewport crop changes both the tile period and its phase.
+					const repeat = getPatternRepeat(layerRepeat);
+					const tileX =
+						(repeat === 'repeat' || repeat === 'repeat-x') &&
+						(rect.left > boundingRect.left || rect.right < boundingRect.right);
+					const tileY =
+						(repeat === 'repeat' || repeat === 'repeat-y') &&
+						(rect.top > boundingRect.top || rect.bottom < boundingRect.bottom);
 					const densityX =
 						Math.hypot(targetTransform.a, targetTransform.b) || 1;
 					const densityY =
@@ -664,6 +696,40 @@ export const getBackgroundFill = async ({
 						contextToDraw.canvas.width,
 						contextToDraw.canvas.height,
 					);
+					const viewport = hasValidInverse
+						? transformDOMRect({
+								rect: new DOMRect(
+									0,
+									0,
+									contextToDraw.canvas.width,
+									contextToDraw.canvas.height,
+								),
+								matrix: inverse,
+							})
+						: positionedRect;
+					const horizontal = radialAxis({
+						start: positionedRect.x,
+						size: positionedRect.width,
+						viewStart: viewport.x,
+						viewSize: viewport.width,
+						repeat: tileX,
+						limit: maxExtent / densityX,
+					});
+					const vertical = radialAxis({
+						start: positionedRect.y,
+						size: positionedRect.height,
+						viewStart: viewport.y,
+						viewSize: viewport.height,
+						repeat: tileY,
+						limit: maxExtent / densityY,
+					});
+					const crop = new DOMRect(
+						horizontal.from,
+						vertical.from,
+						horizontal.length,
+						vertical.length,
+					);
+					if (!(crop.width > 0 && crop.height > 0)) return null;
 					const width = Math.max(
 						1,
 						Math.min(maxExtent, Math.ceil(crop.width * densityX)),
@@ -681,10 +747,6 @@ export const getBackgroundFill = async ({
 						ctx.fillRect(0, 0, width, height);
 					} else {
 						ctx.scale(width / crop.width, height / crop.height);
-						const centerX = positionedRect.left + cx;
-						const centerY = positionedRect.top + cy;
-						ctx.translate(centerX - crop.left, centerY - crop.top);
-						ctx.scale(radiusX, radiusY);
 						// Canvas radial gradients cannot start below radius 0.
 						const colorStops = resolveColorStops(stops.colorStops, radiusX).map(
 							(stop) => ({...stop, position: Math.max(0, stop.position)}),
@@ -694,15 +756,32 @@ export const getBackgroundFill = async ({
 						for (const stop of colorStops)
 							gradient.addColorStop(toCanvasOffset(stop.position), stop.color);
 						ctx.fillStyle = gradient;
-						ctx.fillRect(
-							(crop.left - centerX) / radiusX,
-							(crop.top - centerY) / radiusY,
-							crop.width / radiusX,
-							crop.height / radiusY,
-						);
+						for (const y of vertical.offsets) {
+							for (const x of horizontal.offsets) {
+								ctx.save();
+								ctx.translate(x + cx, y + cy);
+								ctx.scale(radiusX, radiusY);
+								ctx.fillRect(
+									-cx / radiusX,
+									-cy / radiusY,
+									rect.width / radiusX,
+									rect.height / radiusY,
+								);
+								ctx.restore();
+							}
+						}
 					}
 
-					const pattern = contextToDraw.createPattern(canvas, 'no-repeat');
+					const pattern = contextToDraw.createPattern(
+						canvas,
+						horizontal.repeat
+							? vertical.repeat
+								? 'repeat'
+								: 'repeat-x'
+							: vertical.repeat
+								? 'repeat-y'
+								: 'no-repeat',
+					);
 					pattern?.setTransform(
 						new DOMMatrix()
 							.translate(crop.left, crop.top)
