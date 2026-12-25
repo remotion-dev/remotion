@@ -276,6 +276,7 @@ import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
+import {sideBorder} from './fixtures/side-border';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {canvasTint} from './fixtures/solid-opacity';
@@ -753,6 +754,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="border">
 				<Composition {...border} />
+				<Composition {...sideBorder} />
 				<Composition {...borderRadius} />
 				<Composition {...nativeRoundedClipping} />
 				<Composition {...borderRadiusSimple} />
