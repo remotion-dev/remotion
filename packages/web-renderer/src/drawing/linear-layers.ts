@@ -1,5 +1,9 @@
 import {splitAtTopLevel} from './background-image-rect';
 
+export const isLinearGradient = (image: string) =>
+	image.startsWith('linear-gradient(') ||
+	image.startsWith('repeating-linear-gradient(');
+
 export type Layer = Pick<
 	CSSStyleDeclaration,
 	| 'backgroundImage'
@@ -24,9 +28,7 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 		images.every((image) => image === 'none') ||
 		!images.every(
 			(image) =>
-				image === 'none' ||
-				image.startsWith('linear-gradient(') ||
-				image.startsWith('url('),
+				image === 'none' || isLinearGradient(image) || image.startsWith('url('),
 		) ||
 		style.backgroundBlendMode
 			.split(',')

@@ -21,7 +21,7 @@ import {setFilter} from './filter';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
-import {getLinearLayers} from './linear-layers';
+import {getLinearLayers, isLinearGradient} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
@@ -674,7 +674,7 @@ export const drawElement = async ({
 	const {backgroundImage, backgroundColor} = computedStyle;
 	// The linear gradient parser paints the first layer. Use the same
 	// clip for its rounded corners and its paint bounds.
-	const backgroundClip = backgroundImage.startsWith('linear-gradient(')
+	const backgroundClip = isLinearGradient(backgroundImage)
 		? computedStyle.backgroundClip.split(',')[0].trim()
 		: computedStyle.backgroundClip;
 	// The measured box includes CSS zoom. Scale lengths but leave percentage
@@ -784,13 +784,14 @@ export const drawElement = async ({
 		computedStyle.filter.includes('blur(');
 	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
 	// paints only its own background, so children can still paint separately.
+	const repeating = hasRepeatingGradient(backgroundImage);
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!hasCssTransform &&
+		(!hasCssTransform || repeating) &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
-		computedStyle.borderWidth === '0px' &&
-		(hasRepeatingGradient(backgroundImage)
+		(repeating || computedStyle.borderWidth === '0px') &&
+		(repeating
 			? computedStyle.backgroundClip
 					.split(',')
 					.every((clip) => clip.trim() === 'border-box')

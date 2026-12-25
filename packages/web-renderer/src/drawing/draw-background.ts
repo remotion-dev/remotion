@@ -11,7 +11,7 @@ import {
 } from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
-import type {Layer} from './linear-layers';
+import {isLinearGradient, type Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
@@ -194,8 +194,7 @@ export const drawBackground = async ({
 		uniform &&
 		(internalState.textMaskLayer?.host === element ||
 			scale !== exportScale ||
-			(uniform.a === exportScale &&
-				backgroundImage.startsWith('linear-gradient(')))
+			(uniform.a === exportScale && isLinearGradient(backgroundImage)))
 			? uniform
 			: null;
 	let contextToDraw = context;
@@ -265,7 +264,7 @@ export const drawBackground = async ({
 	const snapGradient =
 		!clipText &&
 		!hasCssTransform &&
-		backgroundImage.startsWith('linear-gradient(') &&
+		isLinearGradient(backgroundImage) &&
 		((computedStyle.borderRadius === '0px' &&
 			/Chrome\/|Chromium\//.test(agent)) ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
@@ -321,7 +320,7 @@ export const drawBackground = async ({
 		(textMatrix.b || textMatrix.c) &&
 		element.firstChild instanceof Text &&
 		element.firstChild === element.lastChild &&
-		backgroundImage.startsWith('linear-gradient(') &&
+		isLinearGradient(backgroundImage) &&
 		computedStyle.backgroundImage === backgroundImage &&
 		computedStyle.backgroundSize === 'auto' &&
 		computedStyle.backgroundPosition === '0% 0%' &&
@@ -420,7 +419,7 @@ export const drawBackground = async ({
 	const positioningArea = getBoxBasedOnBackgroundClip(
 		paintBox,
 		computedStyle,
-		backgroundImage.startsWith('linear-gradient(')
+		isLinearGradient(backgroundImage)
 			? layer.backgroundOrigin.split(',')[0].trim()
 			: layer.backgroundOrigin,
 		zoom,
@@ -433,7 +432,7 @@ export const drawBackground = async ({
 	) => {
 		if (!fill) return;
 		const previousQuality =
-			backgroundImage.startsWith('linear-gradient(') &&
+			isLinearGradient(backgroundImage) &&
 			layer.backgroundRepeat.includes('space')
 				? target.imageSmoothingQuality
 				: null;

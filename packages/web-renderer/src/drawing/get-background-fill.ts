@@ -9,6 +9,7 @@ import {
 	getCanvasGradientRange,
 	parseLinearGradient,
 	resolveColorStops,
+	resolveLinearGradientStops,
 } from './parse-linear-gradient';
 import {getRasterImage} from './raster-image-loader';
 import {transformDOMRect} from './transform-rect-with-matrix';
@@ -373,7 +374,7 @@ const getSolidBands = ({
 	const extent = horizontal ? rect.width : rect.height;
 	const start = horizontal ? rect.left : rect.top;
 	const reverse = angle === 0 || angle === 270;
-	const stops = resolveColorStops(gradient.colorStops, extent);
+	const stops = resolveLinearGradientStops(gradient, extent);
 	const bands: {rect: DOMRect; color: string}[] = [];
 	let previous = 0;
 	for (let i = 0; i < stops.length; i++) {
@@ -381,9 +382,14 @@ const getSolidBands = ({
 		const next = stops[i + 1];
 		if (next && next.color === stop.color) continue;
 		if (next && next.position !== stop.position) return null;
-		const end = next
-			? Math.max(0, Math.min(extent, stop.position * extent))
-			: extent;
+		const position = stop.position * extent;
+		// Repeated offsets round-trip through fractions of the gradient line.
+		const edgePosition =
+			gradient.repeating &&
+			Math.abs(position - Math.round(position)) <= 4 * Number.EPSILON * extent
+				? Math.round(position)
+				: position;
+		const end = next ? Math.max(0, Math.min(extent, edgePosition)) : extent;
 		if (end <= previous) continue;
 		const edge = start + (reverse ? extent - end : end);
 		if (
