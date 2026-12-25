@@ -3,7 +3,7 @@ import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
 import {captionShadow} from './fixtures/text/caption-shadow';
 
-test('text shadows retain their own opacity with transparent and translucent fills', async (t) => {
+test('text shadows respect fill opacity and stroke paint order', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
@@ -11,7 +11,7 @@ test('text shadows retain their own opacity with transparent and translucent fil
 
 	await expectNativePixels({
 		columns: 3,
-		cases: [0, 1, 2, 3, 4, 5].map((frame) => ({
+		cases: Array.from({length: captionShadow.durationInFrames}, (_, frame) => ({
 			composition: captionShadow,
 			frame,
 		})),

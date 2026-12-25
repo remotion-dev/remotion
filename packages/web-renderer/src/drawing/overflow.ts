@@ -1,7 +1,6 @@
 import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {getPaddingBox} from './get-padding-box';
 import {isSingleBackgroundFill} from './opacity';
 import {
@@ -160,8 +159,7 @@ const fittedImage = (
 		child.opacity !== '1' ||
 		child.imageRendering !== 'auto' ||
 		image.naturalWidth !== 2 * box.width ||
-		image.naturalHeight !== 2 * box.height ||
-		hasGeneratedBoxes(element)
+		image.naturalHeight !== 2 * box.height
 	)
 		return null;
 	return {image, box};
@@ -228,7 +226,7 @@ export const setOverflow = ({
 		// A rectangular canvas clip discards fractional coverage. Defer it
 		// to each branch so solid fills can intersect the box before painting.
 		if (
-			transform.a <= 1 ||
+			transform.a <= 0 ||
 			transform.a !== transform.d ||
 			transform.b !== 0 ||
 			transform.c !== 0 ||
@@ -238,8 +236,7 @@ export const setOverflow = ({
 				options.rect.top * transform.d + transform.f,
 				options.rect.bottom * transform.d + transform.f,
 			].every(Number.isInteger) ||
-			!element.querySelector(':scope > div:empty') ||
-			hasGeneratedBoxes(element)
+			!element.querySelector(':scope > div:empty')
 		)
 			return applyOverflow(options);
 		branches.set(element, 'mixed');

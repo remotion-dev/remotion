@@ -12,12 +12,13 @@ import {
 import {compareNativePixels} from './native-reference';
 
 test.runIf(server.browser === 'chromium')(
-	'positions wrapped and justified Chinese, Japanese and Korean captions',
+	'positions wrapped and justified CJK captions, ruby and emphasis marks',
 	async () => {
 		await expectNativePixels({
 			columns: 4,
 			cases: [0, 1, 2, 3, 5, 6, 7, 9].map((frame) => ({
-				composition: cjkCaptions,
+				// Keep the wrapping width and leave room below four 38.4px lines starting at y=8.
+				composition: {...cjkCaptions, height: 176},
 				frame,
 			})),
 		});

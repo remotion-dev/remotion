@@ -472,7 +472,7 @@ export const createLayerActions = (core: ActionCore) => {
         ],
         false,
       ),
-    getLayerTrim: (layer: ResolvedLayer) => {
+    getLayerTrim: (layer: ResolvedLayer, edge: "start" | "end") => {
       const { host, compositionDurationInFrames } = ref.current;
       if (!host) {
         return null;
@@ -480,7 +480,7 @@ export const createLayerActions = (core: ActionCore) => {
 
       const { layers, selection } = host.controller;
       return getTimelineLayerTrim({
-        edge: "end",
+        edge,
         layers: layers.getSnapshot(),
         sequences: layers.getSequences(),
         draggedNodePathInfo: layer.nodePathInfo,

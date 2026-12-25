@@ -13,7 +13,7 @@ Label before filtering by author, draft status, recent pushes or merge eligibili
 
 Before editing or merging, read the discussion, reviews and full diff from the merge base to the current PR head. Even with green CI, keep the label and leave the PR otherwise untouched if any of these apply.
 
-- The diff touches a package other than `packages/web-renderer/`, including `packages/media/`, `packages/core/`, `packages/renderer/` or `packages/docs/`. Check deletions and both paths of renames. For `limitations.mdx`, report any issues using the guidance below.
+- The diff touches a package other than `packages/web-renderer/`, including `packages/media/`, `packages/core/`, `packages/renderer/` or `packages/docs/`. The only exception is an edit to `packages/docs/docs/client-side-rendering/limitations.mdx`. Check deletions and both paths of renames.
 - CI time increased significantly or you cannot verify the web renderer timing. Use the comparison below.
 - A maintainer requested changes or questioned the approach and hasn't cleared the concern. A new push or a reply from the author alone doesn't clear it.
 - The diff changes more than 20 files overall, more than 8 production files, or more than 500 production lines (additions plus deletions). Count files under `packages/web-renderer/src/` outside `test/` as production. Include tests, snapshots and docs in the overall file count.
@@ -32,9 +32,12 @@ Hold if a job takes at least 20% and at least 60 seconds longer than its baselin
 - Apply independent scrutiny. Verify that the change fixes the reported problem and that the tests exercise the affected behavior without weakening existing coverage.
 - Follow [`$pr-name`](../pr-name/SKILL.md). You may update the title.
 - Resolve any outstanding Pullfrog feedback. You may push fixes and resolve merge conflicts.
+- Changes to `limitations.mdx` must follow the guidance below before merging. You may push fixes.
 
 Merge only when the label is present, all criteria pass and CI is green for the reviewed head. If the head changes, recheck the diff, CI time and other criteria before merging.
 
-## Manual review of `limitations.mdx`
+## `limitations.mdx` guidance
 
-For `packages/docs/docs/client-side-rendering/limitations.mdx`, use the PR diff and Git history to identify recent additions. Recommend keeping support status and exceptions for partial support, and removing implementation details and testing methodology. Preserve the intro, longstanding explanations and relevant caveats.
+In `packages/docs/docs/client-side-rendering/limitations.mdx`, use one or two short sentences per property. State whether it is supported and summarize the main limitations for partial support. Do not include version numbers or `<AvailableFrom>` badges for individual properties. When support changes, update the existing entry instead of appending another caveat. Omit implementation details, test methodology and exhaustive lists of edge cases.
+
+Only simplify recently introduced verbosity. Preserve the intro and longstanding explanations. Use the PR diff and Git history to distinguish recent additions from existing content.
