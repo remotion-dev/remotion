@@ -2714,7 +2714,8 @@ export const processNode = async ({
 		};
 	};
 
-	const {cleanupAfterChildren, backdrop} = await drawElement({
+	const {cleanupAfterChildren, backdrop, backdropMatrix} = await drawElement({
+		getBackdropMatrix: () => transforms.getProjectedFillGeometry(null).matrix,
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		inlineFragments: transforms.inlineFragments,
@@ -2812,7 +2813,12 @@ export const processNode = async ({
 			// Child filters have sampled the isolated foreground in panel
 			// coordinates. Rotate the finished layer once, with its parent.
 			if (!totalMatrix.isIdentity) {
-				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+				setTransform({
+					ctx: context,
+					transform: backdropMatrix ?? totalMatrix,
+					parentRect,
+					scale,
+				});
 				context.drawImage(
 					layer.canvas,
 					backdrop.x - parentRect.x,

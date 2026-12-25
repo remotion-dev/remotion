@@ -10,9 +10,11 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		// Software Chrome uses a different blur kernel even without a child.
 		// A neutral brightness filter still establishes the same backdrop root.
-		const frames = hasHardImageEdges() ? [8, 9, 10] : [0, 1, 2, 8, 9, 10];
+		const frames = hasHardImageEdges()
+			? [8, 9, 10, 11, 12]
+			: [0, 1, 2, 8, 9, 10, 11, 12];
 		await expectNativePixels({
-			columns: 3,
+			columns: hasHardImageEdges() ? 3 : 4,
 			cases: frames.map((frame) => ({composition: nestedSpin, frame})),
 		});
 	},

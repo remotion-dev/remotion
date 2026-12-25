@@ -2,7 +2,17 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Panel = () => {
 	const frame = useCurrentFrame();
-	const step = frame % 8;
+	// Quarter turns exercise fractional sampling and offscreen layout
+	// that rotates back into view.
+	const step = frame >= 11 ? 0 : frame % 8;
+	const left =
+		frame === 11
+			? 60.625
+			: frame === 12
+				? -24
+				: step < 3
+					? 60
+					: 60 + step * 0.375;
 	const angle = [90, -90, 180, 30, -15, 7, -30, 15][step];
 	return (
 		<AbsoluteFill style={{backgroundColor: '#102544'}}>
@@ -29,7 +39,7 @@ const Panel = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: step < 3 ? 60 : 60 + step * 0.375,
+					left,
 					top: 48,
 					width: 144,
 					height: 84,
@@ -50,7 +60,7 @@ export const nestedSpin = {
 	id: 'NestedSpin',
 	width: 264,
 	height: 180,
-	durationInFrames: 11,
+	durationInFrames: 13,
 	fps: 30,
 	component: Panel,
 } as const;

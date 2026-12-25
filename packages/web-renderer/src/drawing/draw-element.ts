@@ -176,6 +176,7 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	getBackdropMatrix,
 	encloseCanvas,
 	inlineFragments,
 	getBackdropState,
@@ -196,6 +197,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	getBackdropMatrix: () => DOMMatrix;
 	encloseCanvas: boolean;
 	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
@@ -330,8 +332,7 @@ export const drawElement = async ({
 			!shadowBox;
 		const nested =
 			chromiumBackdrop &&
-			(totalMatrix.isIdentity ||
-				(rotated && !plane && computedStyle.borderRadius === '0px')) &&
+			(totalMatrix.isIdentity || (rotated && !plane)) &&
 			plainBackdrop
 				? nestedBounds({
 						rotated: Boolean(rotated),
@@ -663,10 +664,14 @@ export const drawElement = async ({
 			height: input.height,
 			scale: backdropScale,
 		};
+		// The foreground and the backdrop rotate around the same snapped
+		// layout origin, even when the panel starts between CSS pixels.
+		const backdropMatrix =
+			rotated && bounds && scale === 1 ? getBackdropMatrix() : totalMatrix;
 		blurred = rotated
 			? await drawRotatedBackdrop(
 					options,
-					totalMatrix,
+					backdropMatrix,
 					parentRect,
 					Boolean(colorFilter),
 				)
@@ -677,6 +682,7 @@ export const drawElement = async ({
 		if (bounds && blurred)
 			return {
 				cleanupAfterChildren: null,
+				backdropMatrix,
 				backdrop: contained ? ('painted' as const) : bounds,
 			};
 	}
