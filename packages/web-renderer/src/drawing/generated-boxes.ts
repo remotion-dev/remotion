@@ -47,7 +47,13 @@ const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
 	probe.style.overflow = pseudo.overflow;
 	probe.style.scrollbarGutter = pseudo.scrollbarGutter;
 	probe.style.scrollbarWidth = pseudo.scrollbarWidth;
-	box.ownerDocument.body.appendChild(probe);
+	// Global ::-webkit-scrollbar rules style real elements but not the
+	// generated box. Keep them off the measurement element, too.
+	const host = box.ownerDocument.createElement('div');
+	host.style.cssText =
+		'all:initial;display:block;position:fixed;visibility:hidden;contain:strict;width:0;height:0';
+	host.attachShadow({mode: 'closed'}).appendChild(probe);
+	box.ownerDocument.body.appendChild(host);
 	try {
 		if (
 			probe.clientWidth === probe.offsetWidth &&
@@ -68,7 +74,7 @@ const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
 			}
 		}
 	} finally {
-		probe.remove();
+		host.remove();
 	}
 };
 

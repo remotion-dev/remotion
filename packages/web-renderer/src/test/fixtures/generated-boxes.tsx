@@ -1,10 +1,13 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame === 168) {
+	if (frame >= 168) {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
-				<style>{`.generated-reserved::before {content:"";position:absolute;inset:0;box-sizing:border-box;width:320px;direction:rtl;overflow:scroll;scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box;}`}</style>
+				{frame === 169 ? (
+					<style>{'::-webkit-scrollbar {width:22px;height:12px}'}</style>
+				) : null}
+				<style>{`.generated-reserved::before {content:"";position:absolute;inset:0;box-sizing:${frame === 169 ? 'content-box' : 'border-box'};width:320px;height:200px;direction:rtl;overflow:scroll;scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box;}`}</style>
 				<div
 					className="generated-reserved"
 					style={{position: 'absolute', inset: 20}}
@@ -794,5 +797,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 169,
+	durationInFrames: 170,
 } as const;

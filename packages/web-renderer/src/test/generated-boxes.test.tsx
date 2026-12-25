@@ -215,7 +215,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	const scrollbarWidth =
 		probe.clientWidth === probe.offsetWidth ? 'none' : 'auto';
 	probe.remove();
-	const frames = [163, 164, 165, 166, 167, 168];
+	const frames = [163, 164, 165, 166, 167, 168, 169];
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
 		frames,
@@ -235,9 +235,9 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 		// WebKit dithers SVG gradients differently across machines. Rasterize
 		// ordinary boxes in this browser, without pseudo-elements or the renderer.
-		if (t.task.file.projectName === 'webkit' || frame === 168) {
+		if (t.task.file.projectName === 'webkit' || frame >= 168) {
 			const boxes =
-				frame === 168
+				frame >= 168
 					? `<div style="width:320px;height:200px;box-sizing:border-box;direction:rtl;overflow:scroll;scrollbar-width:${scrollbarWidth};scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>`
 					: frame >= 165
 						? `<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(${localColor},${localColor}) 0 0 / 120px 80px no-repeat local border-box"></div>`
