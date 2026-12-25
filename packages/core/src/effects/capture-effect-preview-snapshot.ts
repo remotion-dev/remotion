@@ -19,6 +19,8 @@ export const captureEffectPreviewSnapshot = (
 			? [element]
 			: Array.from(element.querySelectorAll('canvas, img, video')).filter(
 					(candidate) => {
+						if (candidate.hasAttribute('data-remotion-preview-drawable'))
+							return false;
 						const parentCanvas = candidate.parentElement?.closest('canvas');
 						if (parentCanvas && element.contains(parentCanvas)) {
 							return false;
