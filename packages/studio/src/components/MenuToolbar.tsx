@@ -122,8 +122,7 @@ const DeclareLicenseButton: React.FC = () => {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-	readonly sourceAvailable: boolean;
-}> = ({readOnlyStudio, sourceAvailable}) => {
+}> = ({readOnlyStudio}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
 	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
@@ -170,7 +169,6 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<UndoRedoButtons sourceAvailable={sourceAvailable} />
 			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
 				<CanvasTabs />
 			</div>
@@ -351,11 +349,9 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation
-					readOnlyStudio={readOnlyStudio}
-					sourceAvailable={sourceAvailable}
-				/>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
+					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
 					<SidebarCollapserControl side="right" />
 				</div>
