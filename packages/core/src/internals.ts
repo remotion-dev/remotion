@@ -218,6 +218,7 @@ import {
 	RenderAssetManager,
 	RenderAssetManagerProvider,
 } from './RenderAssetManager.js';
+import {RequestCanvasPaintContext} from './request-canvas-paint-context.js';
 import {resolveSequenceDuration} from './resolve-sequence-duration.js';
 import {
 	resolveVideoConfig,
@@ -420,6 +421,7 @@ export const Internals = {
 	playbackDiagnostics,
 	registerMediabunnySink,
 	HtmlInCanvasFallback,
+	RequestCanvasPaintContext,
 	canPremountInHtmlInCanvas,
 	useHtmlInCanvasUnsupportedMessage,
 	OptimisticEffects,

@@ -47,6 +47,9 @@ import {
 	sceneAColor,
 	sceneBColor,
 	transitionHtmlInCanvasFrames,
+	transitionWithVideo,
+	canvasWithVideo,
+	transitionWithCanvasVideo,
 } from './fixtures/transition-html-in-canvas-frames';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -378,6 +381,73 @@ for (const allowHtmlInCanvas of [false, true]) {
 				expect(captured).toBe(mountAt + 6);
 			},
 		);
+	}
+
+	for (const composition of [
+		transitionWithVideo,
+		canvasWithVideo,
+		transitionWithCanvasVideo,
+	]) {
+		test(`waits for ${composition.id} after the first paint, native=${allowHtmlInCanvas}`, async (t) => {
+			if (!HtmlInCanvas.isSupported()) return t.skip();
+			const originalFetch = globalThis.fetch.bind(globalThis);
+			let painted = false;
+			const spy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockImplementation(async (input, init) => {
+					if (
+						String(input instanceof Request ? input.url : input).includes(
+							'?late-video-',
+						)
+					) {
+						// Let the canvas paint before the first video read.
+						await new Promise(requestAnimationFrame);
+						const canvas = document
+							.querySelector('canvas.late-video')!
+							.parentElement!.closest('canvas')!;
+						await new Promise<void>((resolve) => {
+							canvas.addEventListener(
+								'paint',
+								() => {
+									painted = true;
+									resolve();
+								},
+								{once: true},
+							);
+							canvas.requestPaint?.();
+						});
+					}
+
+					return originalFetch(input, init);
+				});
+			try {
+				const still = await renderStillOnWeb({
+					composition,
+					inputProps: {},
+					allowHtmlInCanvas,
+					frame: 25,
+					licenseKey: 'free-license',
+				});
+				const {width, height} = composition;
+				expect(painted).toBe(true);
+				const expected = new OffscreenCanvas(width, height);
+				const ctx = expected.getContext('2d')!;
+				ctx.fillStyle = 'white';
+				ctx.fillRect(0, 0, width, height);
+				if (composition !== canvasWithVideo) {
+					ctx.fillStyle = 'rgb(' + sceneAColor(25) + ', 0, 0)';
+					ctx.fillRect(width / 2, 0, width / 2, height);
+				}
+
+				await expectExactPixels(
+					composition,
+					await expected.convertToBlob(),
+					await still.blob({format: 'png'}),
+				);
+			} finally {
+				spy.mockRestore();
+			}
+		});
 	}
 
 	test(

@@ -37,6 +37,7 @@ import {
 	transformSchema,
 	type InteractivitySchema,
 } from './interactivity-schema.js';
+import {RequestCanvasPaintContext} from './request-canvas-paint-context.js';
 import {resolveSequenceDuration} from './resolve-sequence-duration.js';
 import {Sequence} from './Sequence.js';
 import type {AbsoluteFillLayout} from './Sequence.js';
@@ -499,17 +500,25 @@ const HtmlInCanvasContent = forwardRef<
 		const reportRenderError = useReportRenderError();
 		const {isClientSideRendering, isRendering} = useRemotionEnvironment();
 		const canRetryMissingPaintRecord = !isRendering || isClientSideRendering;
+		const requestParentPaint = useContext(RequestCanvasPaintContext);
+		// On older Chromium the transition can capture the inner canvas at its
+		// backing size instead of its CSS size at high device pixel ratios.
+		const legacyTransition =
+			requestParentPaint !== null &&
+			!ancestorPaintState &&
+			!isHtmlInCanvasNestingSupported();
 		const usesDirectLayoutCanvas =
 			onPaint === undefined && onInit === undefined;
 		// Keep a nested drawable canvas separate from the bitmap captured by its
 		// parent. Reusing it for both can crash Chromium during raster invalidation.
-		const paintTargetMode = ancestorPaintState
-			? 'copied'
-			: usesDirectLayoutCanvas
-				? 'direct'
-				: isRendering
-					? 'copied'
-					: 'transferred';
+		const paintTargetMode =
+			ancestorPaintState || legacyTransition
+				? 'copied'
+				: usesDirectLayoutCanvas
+					? 'direct'
+					: isRendering
+						? 'copied'
+						: 'transferred';
 
 		if (!isHtmlInCanvasSupported()) {
 			cancelRender(new Error(getHtmlInCanvasUnsupportedMessage()));
@@ -554,6 +563,13 @@ const HtmlInCanvasContent = forwardRef<
 			};
 			return state;
 		}, [continueRender, delayRender, ancestorPaintState]);
+
+		const requestCanvasPaint = useCallback(() => {
+			// Reuse the nested canvas wait to invalidate an in-flight paint and
+			// request a new one now that the child has finished drawing.
+			const ready = paintState.blockPaint();
+			ready();
+		}, [paintState]);
 
 		const setVisibleCanvasRef = useCallback(
 			(node: HTMLCanvasElement | null) => {
@@ -982,6 +998,14 @@ const HtmlInCanvasContent = forwardRef<
 					// drawImage preserves the source for handlers that paint incrementally.
 					ctx.reset();
 					ctx.drawImage(paintTarget, 0, 0);
+
+					// A transition paint already queued in this cycle can still see the
+					// previous bitmap. Wait until the copy is visible before asking the parent.
+					if (legacyTransition && paintState.release !== null) {
+						await new Promise<void>((resolve) =>
+							requestAnimationFrame(() => resolve()),
+						);
+					}
 				}
 
 				canReleasePaint = true;
@@ -1005,6 +1029,7 @@ const HtmlInCanvasContent = forwardRef<
 				) {
 					const {release} = paintState;
 					paintState.release = null;
+					if (release && !ancestorPaintState) requestParentPaint?.();
 					release?.();
 				}
 
@@ -1032,6 +1057,8 @@ const HtmlInCanvasContent = forwardRef<
 			paintTargetMode,
 			isRendering,
 			paintState,
+			legacyTransition,
+			requestParentPaint,
 			ancestorPaintState,
 		]);
 
@@ -1185,7 +1212,12 @@ const HtmlInCanvasContent = forwardRef<
 			};
 
 			canvas.addEventListener('paint', onPainted, {once: true});
-			canvas.requestPaint?.();
+			if (requestParentPaint && !ancestorPaintState) {
+				// The surrounding transition also needs a fresh capture for static children.
+				requestCanvasPaint();
+			} else {
+				canvas.requestPaint?.();
+			}
 
 			return () => {
 				canvas.removeEventListener('paint', onPainted);
@@ -1201,6 +1233,8 @@ const HtmlInCanvasContent = forwardRef<
 			canvasSizeKey,
 			paintTargetMode,
 			renderFrame,
+			requestParentPaint,
+			requestCanvasPaint,
 			isRendering,
 			ancestorPaintState,
 		]);
@@ -1249,7 +1283,11 @@ const HtmlInCanvasContent = forwardRef<
 									: innerStyle
 							}
 						>
-							{children}
+							<RequestCanvasPaintContext.Provider
+								value={isRendering ? requestCanvasPaint : null}
+							>
+								{children}
+							</RequestCanvasPaintContext.Provider>
 						</div>
 						{canvasSiblings}
 					</DefaultPremountContext.Provider>

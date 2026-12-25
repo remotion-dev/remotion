@@ -1,10 +1,16 @@
+import {Video} from '@remotion/media';
 import {
 	linearTiming,
 	makeHtmlInCanvasPresentation,
 	TransitionSeries,
 } from '@remotion/transitions';
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {
+	AbsoluteFill,
+	HtmlInCanvas,
+	staticFile,
+	useCurrentFrame,
+} from 'remotion';
 
 export const sceneAColor = (frame: number) => (frame * 37 + 17) % 255;
 export const sceneBColor = (frame: number) => (frame * 53 + 29) % 255;
@@ -61,7 +67,24 @@ const SceneB: React.FC = () => {
 	);
 };
 
-const Component: React.FC = () => {
+const WhiteVideo: React.FC<{readonly source: string}> = ({source}) => (
+	<Video
+		className="late-video"
+		objectFit="cover"
+		muted
+		src={staticFile('video.mp4') + '?late-video-' + source}
+		style={{
+			width: '100%',
+			height: '100%',
+			// Make any decoded picture white, leaving an empty canvas transparent.
+			filter: 'brightness(0) invert(1)',
+		}}
+	/>
+);
+
+const Component: React.FC<{readonly incoming: React.ReactNode}> = ({
+	incoming,
+}) => {
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={30}>
@@ -72,17 +95,55 @@ const Component: React.FC = () => {
 				timing={linearTiming({durationInFrames: 10})}
 			/>
 			<TransitionSeries.Sequence durationInFrames={30}>
-				<SceneB />
+				{incoming}
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);
 };
 
 export const transitionHtmlInCanvasFrames = {
-	component: Component,
+	component: () => <Component incoming={<SceneB />} />,
 	id: 'transition-html-in-canvas-frames',
 	width: 200,
 	height: 100,
 	fps: 30,
 	durationInFrames: 50,
+} as const;
+
+export const transitionWithVideo = {
+	...transitionHtmlInCanvasFrames,
+	id: 'transition-with-video',
+	component: () => <Component incoming={<WhiteVideo source="transition" />} />,
+} as const;
+
+export const canvasWithVideo = {
+	...transitionHtmlInCanvasFrames,
+	id: 'canvas-with-video',
+	component: () => (
+		<HtmlInCanvas
+			width={200}
+			height={100}
+			onPaint={({canvas, elementImage}) => {
+				const ctx = canvas.getContext('2d')!;
+				ctx.reset();
+				ctx.drawElementImage(elementImage, 0, 0);
+			}}
+		>
+			<WhiteVideo source="canvas" />
+		</HtmlInCanvas>
+	),
+} as const;
+
+export const transitionWithCanvasVideo = {
+	...transitionHtmlInCanvasFrames,
+	id: 'transition-with-canvas-video',
+	component: () => (
+		<Component
+			incoming={
+				<HtmlInCanvas width={200} height={100}>
+					<WhiteVideo source="nested" />
+				</HtmlInCanvas>
+			}
+		/>
+	),
 } as const;
