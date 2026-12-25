@@ -1,4 +1,5 @@
 import type {InternalState} from '../internal-state';
+import {getShadowOutsets} from './draw-box-shadow';
 import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
@@ -273,6 +274,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	replaceSample?: true;
 	enlarged: boolean | null;
 	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
@@ -587,6 +589,7 @@ const splitBackdropBlur = (filter: string) => {
 };
 
 export const drawBackdropBlur = async ({
+	replaceSample,
 	enlarged,
 	roundedBox,
 	colorState,
@@ -771,6 +774,8 @@ export const drawBackdropBlur = async ({
 						width,
 						height,
 					);
+				if (replaceSample)
+					context.clearRect(0, 0, context.canvas.width, context.canvas.height);
 				return await drawRoundedBackdrop({
 					paint,
 					sampleEdges: null,
@@ -876,22 +881,53 @@ export const drawRotatedBackdrop = async (
 		}
 	}
 
-	const layer = new OffscreenCanvas(width, height);
+	// Keep the shadow outside the panel without extending the blur sample.
+	const outsets = getShadowOutsets(options.shadow ?? 'none', 'backdrop');
+	if (
+		options.shadow &&
+		(width + outsets.x + outsets.right > 4096 ||
+			height + outsets.y + outsets.bottom > 4096)
+	)
+		return false;
+	const layer = new OffscreenCanvas(
+		width + outsets.x + outsets.right,
+		height + outsets.y + outsets.bottom,
+	);
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
-		ctx.setTransform(panel.inverse());
+		ctx.setTransform(
+			new DOMMatrix().translate(outsets.x, outsets.y).multiply(panel.inverse()),
+		);
 		ctx.drawImage(context.canvas, 0, 0);
 		ctx.resetTransform();
 		// The source is already present on the destination canvas. Keep only
 		// the filtered result here to avoid blending translucent pixels twice.
-		ctx.globalCompositeOperation = 'copy';
-		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
+		if (!options.radius) ctx.globalCompositeOperation = 'copy';
+		if (
+			!(await drawBackdropBlur({
+				...options,
+				context: ctx,
+				left: outsets.x,
+				top: outsets.y,
+				replaceSample: true,
+				// The clipped sample and the original rounded box share the
+				// same coordinate system. Keep their offset in the scratch layer.
+				roundedBox: options.roundedBox
+					? new DOMRect(
+							options.roundedBox.x - left + outsets.x,
+							options.roundedBox.y - top + outsets.y,
+							options.roundedBox.width,
+							options.roundedBox.height,
+						)
+					: null,
+			}))
+		)
 			return false;
 		context.save();
 		try {
 			context.setTransform(panel);
-			context.drawImage(layer, 0, 0);
+			context.drawImage(layer, -outsets.x, -outsets.y);
 		} finally {
 			context.restore();
 		}
