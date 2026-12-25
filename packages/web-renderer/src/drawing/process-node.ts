@@ -1578,8 +1578,6 @@ export const processNode = async ({
 			!filter &&
 			!hasBackdrop &&
 			!opacityCanvas &&
-			Math.max(precomposeRect.width, precomposeRect.height) * scale >
-				MAX_LAYER_SIZE &&
 			Math.max(rasterDimensions.width, rasterDimensions.height) * scale <=
 				MAX_LAYER_SIZE &&
 			!Array.from(element.getElementsByTagName('*')).some((descendant) => {
@@ -1603,12 +1601,9 @@ export const processNode = async ({
 					return {type: 'skip-children'};
 				}
 
-				const bounds = getBiggestBoundingClientRect(
-					element,
-					{includePaintOutsets: true, scope: 'root', filterRoot: null},
-					true,
-				);
-				precomposeRect = roundToExpandRect(plane?.toRaster(bounds) ?? bounds);
+				// A box-clipped mask cannot paint outline or shadow outsets.
+				// Use the same texture grid with and without overflowing children.
+				precomposeRect = roundToExpandRect(rasterDimensions);
 				// Project the same bounds we capture. Otherwise an invisible child
 				// changes the WebGL viewport and the interpolation at mask edges.
 				visibleRect = transformDOMRect({
