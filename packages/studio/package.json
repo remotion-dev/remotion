@@ -66,6 +66,7 @@
 		"@remotion/eslint-config-internal": "workspace:*",
 		"@remotion/video-matting": "workspace:*",
 		"@remotion/whisper-webgpu": "workspace:*",
+		"@remotion/transitions": "workspace:*",
 		"@testing-library/react": "16.1.0",
 		"@types/prismjs": "1.26.4",
 		"@types/semver": "7.5.3",

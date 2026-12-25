@@ -6,7 +6,7 @@ crumb: SDK
 
 [`<Canvas>`](/docs/sdk/canvas) from `@remotion/sdk` lets users move elements of the composition with the pointer and the arrow keys. It runs the gesture and previews the new position. Your application writes the result into the source code with [`@remotion/codemods`](/docs/codemods) and then clears the preview.
 
-The `<Canvas>` only moves elements. It draws no handles for resizing, rotating or cropping, and it does not drag items in a timeline. Your application implements these with its own controls and writes the result with a codemod.
+The `<Canvas>` only moves elements. It draws no handles for resizing, rotating or cropping, and it does not drag items in a timeline. Your application implements these with its own controls and writes the result with a codemod. [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag) scales elements with edges that your application draws.
 
 :::warning
 
