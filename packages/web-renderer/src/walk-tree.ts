@@ -246,6 +246,7 @@ export const createPaintOrderTraversal = ({
 		const flexOrGrid = isFlexOrGridContainer(parent);
 		const wrappers: HTMLElement[] = [];
 		let lastFlow: Node | null = null;
+		let firstLayerOrder = Infinity;
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}
@@ -278,11 +279,13 @@ export const createPaintOrderTraversal = ({
 			// levels still sort above zero among these siblings, even when the
 			// parent does not establish its own stacking context.
 			if (outsideContext && level < 0) return null;
-			levels.set(child, {
-				level,
-				order: itemOrder(childStyle),
-				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
-			});
+			const order = itemOrder(childStyle);
+			const inFlow = !preserve3d && !atomic && childStyle.position === 'static';
+			if (flexOrGrid && level === 0 && !inFlow) {
+				firstLayerOrder = Math.min(firstLayerOrder, order);
+			}
+
+			levels.set(child, {level, order, inFlow});
 		}
 
 		// Direct text participates in normal flow, including anonymous flex items.
@@ -318,11 +321,22 @@ export const createPaintOrderTraversal = ({
 					child === wrappers[0] || (levels.get(child)?.level ?? 0) !== 0,
 			);
 		for (const wrapper of wrappers) {
-			if (
-				alreadySorted &&
-				(wrapper === lastFlow || !levels.get(wrapper)!.inFlow)
-			)
-				continue;
+			if (alreadySorted) {
+				const item = levels.get(wrapper)!;
+				if (!item.inFlow) continue;
+				// The last in-flow box can still have a caption that paints
+				// after a positioned sibling with a lower CSS order. A nested
+				// flex or grid container orders its own children separately.
+				// WebKit keeps lifted layers in DOM order.
+				if (
+					wrapper === lastFlow &&
+					(item.order <= firstLayerOrder ||
+						isFlexOrGridContainer(wrapper) ||
+						isWebKit(navigator.userAgent))
+				)
+					continue;
+			}
+
 			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
 			const layers = nestedLayers(wrapper);
 			if (layers === 'unsupported') return null;

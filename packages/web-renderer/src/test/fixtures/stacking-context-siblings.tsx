@@ -1119,8 +1119,67 @@ const AutoLayer = ({
 	);
 };
 
-export const autoLayers = {
-	component: () => (
+const OrderedCaptions = () => (
+	<>
+		{['grid', 'flex'].map((display, row) =>
+			[2, 0].map((order, column) => {
+				const item = {
+					width: 72,
+					height: 40,
+					...(display === 'grid'
+						? {gridArea: '1 / 1'}
+						: {flexShrink: 0, marginRight: -72}),
+				};
+				return (
+					<div
+						key={display + order}
+						style={{
+							position: 'absolute',
+							left: column * 72,
+							top: row * 40,
+							width: 72,
+							height: 40,
+							display,
+							isolation: 'isolate',
+						}}
+					>
+						<div style={{...item, order, background: 'navy'}}>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 10,
+									zIndex: 0,
+									background: 'red',
+								}}
+							/>
+						</div>
+						<div
+							style={{
+								...item,
+								position: 'relative',
+								order: 1,
+								background: 'green',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 5,
+									zIndex: 0,
+									background: 'blue',
+								}}
+							/>
+						</div>
+					</div>
+				);
+			}),
+		)}
+	</>
+);
+
+const AutoLayers = () => {
+	if (useCurrentFrame() === 1) return <OrderedCaptions />;
+	return (
 		<>
 			{layerCases.map((item, frame) => (
 				<div
@@ -1138,10 +1197,14 @@ export const autoLayers = {
 				</div>
 			))}
 		</>
-	),
+	);
+};
+
+export const autoLayers = {
+	component: AutoLayers,
 	id: 'auto-layers',
 	width: 144,
 	height: 81,
 	fps: 30,
-	durationInFrames: 1,
+	durationInFrames: 2,
 } as const;

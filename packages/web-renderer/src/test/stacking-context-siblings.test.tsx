@@ -119,9 +119,10 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 
 test('orders positioned children inside static and clipped wrappers', async () => {
 	await expectNativePixels({
-		columns: 3,
+		columns: 5,
 		cases: [
 			{composition: autoLayers, frame: 0},
+			{composition: autoLayers, frame: 1},
 			...Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
 				composition: clippedLayer,
 				frame,
