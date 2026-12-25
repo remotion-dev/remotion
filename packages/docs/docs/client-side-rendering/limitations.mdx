@@ -89,7 +89,7 @@ Selectors may match differently in stylesheets that use `@import` or `@scope`.
 
 ### Web fonts inside SVG
 
-From v4.0.525, Remotion automatically embeds fonts loaded through [`@remotion/fonts`](/docs/fonts-api) or [`@remotion/google-fonts`](/docs/google-fonts) for SVG `<text>`, `<tspan>` and `<textPath>` elements.
+Remotion automatically embeds fonts loaded through [`@remotion/fonts`](/docs/fonts-api) or [`@remotion/google-fonts`](/docs/google-fonts) for SVG `<text>`, `<tspan>` and `<textPath>` elements.
 
 - CSS `@font-face` works when both the stylesheet and font file are same-origin or accessible through CORS. Fonts loaded only through the browser's `FontFace` API are <a style={{color: 'red'}}>not supported</a>.
 - External CSS can set `font-family`, `font-size`, `font-style`, `font-weight` and `font-stretch` on SVG text, except in `<use>` templates.
@@ -126,7 +126,7 @@ Browsers that accept `-webkit-mask-composite` can also use its legacy operators.
 
 ## Blending
 
-The `mix-blend-mode` property is <a style={{color: 'green'}}>supported</a> from v4.0.540 with all blend modes.
+All values of `mix-blend-mode` are <a style={{color: 'green'}}>supported</a>.
 Stacking contexts created by properties such as `opacity`, `transform` or `isolation: isolate` limit what an element blends with, as in the browser.
 
 The `background-blend-mode` property is <a style={{color: 'green'}}>supported</a> for a single linear gradient blended with the element's background color.
@@ -144,7 +144,7 @@ SVG blob URLs work best with uncropped images using `object-fit: fill` or `conta
 [`<SkiaCanvas>`](/docs/skia/skia-canvas) from [`@remotion/skia`](/docs/skia) is <a style={{color: 'green'}}>supported</a>.  
 [`<AnimatedImage>`](/docs/animatedimage) is <a style={{color: 'green'}}>supported</a> when rendering in Chrome.  
 [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) supports [`onPaint`](/docs/remotion/html-in-canvas#onpaint) and [`onInit`](/docs/remotion/html-in-canvas#oninit) in compatible browsers.
-Nested [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) requires Chrome 157.0.8080.0 or newer.<br />
+Nested [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) requires [`HtmlInCanvas.isNestingSupported()`](/docs/remotion/html-in-canvas#htmlincanvasisnestingsupported) to return `true`.<br />
 [`<OffthreadVideo>`](/docs/offthreadvideo) is <a style={{color: 'red'}}>not supported</a>.  
  → Use [`<Video>`](/docs/media/video) instead.  
 [`<Html5Video>`](/docs/html5-video) is <a style={{color: 'red'}}>not supported</a>.  
