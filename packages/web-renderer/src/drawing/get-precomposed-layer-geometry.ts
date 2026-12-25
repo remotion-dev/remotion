@@ -329,6 +329,7 @@ export const getPrecomposedLayerGeometry = ({
 
 // Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
+	requireFullPanels,
 	element,
 	layer,
 	filter,
@@ -337,6 +338,7 @@ export const getVisibleLayerGeometry = ({
 }: {
 	element: Element;
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
+	requireFullPanels: boolean;
 	filter: string | null;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
@@ -435,8 +437,13 @@ export const getVisibleLayerGeometry = ({
 			if (
 				expandedRight - expandedLeft > Math.max(MAX_LAYER_SIZE, right - left) ||
 				expandedBottom - expandedTop > Math.max(MAX_LAYER_SIZE, bottom - top)
-			)
+			) {
+				// A projected mask can otherwise discard a rounded descendant's
+				// backdrop. Keep the original capture when a panel cannot fit.
+				if (requireFullPanels) return layer;
 				continue;
+			}
+
 			expanded = true;
 			left = expandedLeft;
 			right = expandedRight;

@@ -1620,6 +1620,7 @@ export const processNode = async ({
 				MAX_LAYER_SIZE
 		) {
 			const clipped = getVisibleLayerGeometry({
+				requireFullPanels: true,
 				element,
 				filter,
 				totalMatrix,
@@ -1716,6 +1717,7 @@ export const processNode = async ({
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
+						requireFullPanels: false,
 						element,
 						layer: fullLayer,
 						filter,

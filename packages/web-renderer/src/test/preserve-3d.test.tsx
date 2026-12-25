@@ -375,19 +375,19 @@ test.each([0, 1])(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'retains rounded backdrop blur beyond the projected capture limit',
-	async () => {
-		const [plain, masked] = await renderFramesOnWeb({
+test.runIf(server.browser === 'chromium').each([4, 6])(
+	'retains rounded backdrop blur beyond the projected capture limit at frame %i',
+	async (frame) => {
+		const [control, rounded] = await renderFramesOnWeb({
 			composition: zoomedPlane,
-			frames: [4, 5],
+			frames: [frame, frame + 1],
 			inputProps: {},
 			licenseKey: 'free-license',
 			allowHtmlInCanvas: false,
 		});
-		const png = await masked.blob({format: 'png'});
+		const png = await rounded.blob({format: 'png'});
 		const comparison = await compareNativePixels(
-			await plain.blob({format: 'png'}),
+			await control.blob({format: 'png'}),
 			png,
 		);
 		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
