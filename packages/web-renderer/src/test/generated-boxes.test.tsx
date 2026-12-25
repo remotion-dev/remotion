@@ -207,6 +207,14 @@ test('applies wrapper opacity once to a projected generated face', async (t) => 
 });
 
 test('updates gradient stops and repeated layers on pseudo-elements after seeking', async (t) => {
+	// An SVG image can use classic scrollbars on an overlay-scrollbar system.
+	const probe = document.createElement('div');
+	probe.style.cssText =
+		'position:fixed;width:100px;height:100px;overflow:scroll';
+	document.body.appendChild(probe);
+	const scrollbarWidth =
+		probe.clientWidth === probe.offsetWidth ? 'none' : 'auto';
+	probe.remove();
 	const frames = [163, 164, 165, 166, 167, 168];
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
@@ -230,7 +238,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		if (t.task.file.projectName === 'webkit' || frame === 168) {
 			const boxes =
 				frame === 168
-					? '<div style="width:320px;height:200px;box-sizing:border-box;overflow:scroll;scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>'
+					? `<div style="width:320px;height:200px;box-sizing:border-box;direction:rtl;overflow:scroll;scrollbar-width:${scrollbarWidth};scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>`
 					: frame >= 165
 						? `<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(${localColor},${localColor}) 0 0 / 120px 80px no-repeat local border-box"></div>`
 						: `<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>

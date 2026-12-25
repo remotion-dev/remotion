@@ -4,7 +4,7 @@ const Component = () => {
 	if (frame === 168) {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
-				<style>{`.generated-reserved::before {content:"";position:absolute;inset:0;box-sizing:border-box;width:320px;overflow:scroll;scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box;}`}</style>
+				<style>{`.generated-reserved::before {content:"";position:absolute;inset:0;box-sizing:border-box;width:320px;direction:rtl;overflow:scroll;scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box;}`}</style>
 				<div
 					className="generated-reserved"
 					style={{position: 'absolute', inset: 20}}
@@ -115,7 +115,7 @@ const Component = () => {
 .generated-gutter[data-frame="161"]::-webkit-scrollbar{width:15px}
 .generated-gutter[data-frame="162"]::-webkit-scrollbar{width:22px}
 .generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}
-.generated-gutter[data-frame="139"]::before{overflow:scroll;background-image:linear-gradient(transparent,transparent);background-origin:content-box}
+.generated-gutter[data-frame="139"]::before{overflow:hidden;direction:rtl;scrollbar-gutter:stable;background:linear-gradient(transparent,transparent) blue content-box}
 `}</style>
 				<div
 					className="generated-gutter"

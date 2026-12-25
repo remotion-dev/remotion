@@ -28,14 +28,22 @@ const hasSupportedBackground = (style: CSSStyleDeclaration) =>
 // in the source document because an SVG image can use classic scrollbars
 // even when the document uses overlay scrollbars.
 const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
+	box.style.direction = pseudo.direction;
+	box.style.writingMode = pseudo.writingMode;
 	box.style.overflow = pseudo.overflow;
 	box.style.scrollbarGutter = pseudo.scrollbarGutter;
 	box.style.scrollbarWidth = pseudo.scrollbarWidth;
-	if (pseudo.scrollbarWidth === 'none' || !/auto|scroll/.test(pseudo.overflow))
+	if (
+		pseudo.scrollbarWidth === 'none' ||
+		(!/auto|scroll/.test(pseudo.overflow) &&
+			!pseudo.scrollbarGutter.includes('stable'))
+	)
 		return;
 	const probe = box.ownerDocument.createElement('div');
 	probe.style.cssText =
 		'all:initial;display:block;visibility:hidden;position:fixed;contain:strict;width:100px;height:100px';
+	probe.style.direction = pseudo.direction;
+	probe.style.writingMode = pseudo.writingMode;
 	probe.style.overflow = pseudo.overflow;
 	probe.style.scrollbarGutter = pseudo.scrollbarGutter;
 	probe.style.scrollbarWidth = pseudo.scrollbarWidth;
