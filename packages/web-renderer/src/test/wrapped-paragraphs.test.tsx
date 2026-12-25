@@ -36,7 +36,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		composition: {
 			id: 'WrappedHighlight',
 			width: chromium ? 1172 : 360,
-			height: chromium ? 448 : 192,
+			height: chromium ? 624 : 192,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
@@ -66,6 +66,81 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 328,
+								top: 126,
+								width: '2ch',
+								overflowWrap: 'anywhere',
+								color: 'white',
+								font: '16px/19px monospace',
+							}}
+						>
+							<span>aa ؋(؋</span>
+						</div>
+					) : null}
+					{chromium
+						? ['א a(b)', 'א a(\u0301b)'].map((text, index) => (
+								<div
+									key={text}
+									dir="rtl"
+									style={{
+										position: 'absolute',
+										left: 158 + 22 * index,
+										top: 74,
+										width: '1ch',
+										overflowWrap: 'anywhere',
+										color: 'white',
+										font: '16px/19px monospace',
+									}}
+								>
+									<span>{text}</span>
+								</div>
+							))
+						: null}
+					{chromium ? (
+						<div
+							dir="rtl"
+							style={{
+								position: 'absolute',
+								left: 160,
+								top: 384,
+								width: '3.5ch',
+								color: 'white',
+								font: '18px/24px monospace',
+							}}
+						>
+							<span>א a 1 b</span>
+						</div>
+					) : null}
+					{chromium
+						? [
+								'أهلاً (بالعالم) — الآن!',
+								'שָׁלוֹם עוֹלָם',
+								'مرحبًا! حركة سريعة!',
+								'الفيديو 2026 على Remotion',
+								'שלום Alec עולם 2026',
+								'مرحبا (Alex) بالعالم',
+							].map((title, index) => (
+								<div
+									key={title}
+									dir="rtl"
+									style={{
+										position: 'absolute',
+										left: 12 + (index % 3) * 380,
+										top: index < 3 ? 448 : 536,
+										width: index % 3 === 1 ? 320 : 270,
+										font: 'bold 34px/42px Arial',
+										letterSpacing: index % 3 === 0 ? 1.2 : 0,
+										color: 'white',
+									}}
+								>
+									<span>{title}</span>
+								</div>
+							))
+						: null}
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
 								<div
@@ -233,6 +308,130 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</div>
 							))
 						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 238,
+								top: 388,
+								width: '4ch',
+								font: '24px/24px monospace',
+								overflowWrap: 'anywhere',
+								color: 'white',
+							}}
+						>
+							א(1<a style={{textDecoration: 'none'}}>)ABCD</a>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 206,
+								top: 78,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+								direction: 'rtl',
+								unicodeBidi: 'bidi-override',
+							}}
+						>
+							<span style={{direction: 'ltr'}}>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							className="generated-override"
+							style={{
+								position: 'absolute',
+								left: 850,
+								top: 390,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+							}}
+						>
+							<style>
+								{
+									'.generated-override::before,.sibling-override::before{content:"\\202e"}.generated-override::after{content:"\\202c"}'
+								}
+							</style>
+							<span>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 940,
+								top: 390,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+							}}
+						>
+							<span className="sibling-override" />
+							<span>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 272,
+								top: 78,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+							}}
+						>
+							{'\u202e'}
+							<span>a b c d e f</span>
+							{'\u202c'}
+						</div>
+					) : null}
+					{chromium
+						? [320, 205].map((width) => (
+								<div
+									key={width}
+									dir="rtl"
+									style={{
+										position: 'absolute',
+										left: width === 320 ? 12 : 380,
+										top: 340,
+										width,
+										color: 'white',
+										font: 'bold 34px/42px Arial',
+									}}
+								>
+									<span>حركة سريعة مع نص قصير</span>
+								</div>
+							))
+						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 388,
+								left: 650,
+								width: 500,
+								color: 'white',
+								font: 'bold 21px/27px Arial',
+								letterSpacing: 1.3,
+								display: 'flex',
+								gap: 20,
+							}}
+						>
+							<div style={{width: 240}}>
+								<span style={{WebkitTextStroke: '1px #ff0077'}}>
+									A bright title on a dark blue field
+								</span>
+							</div>
+							<div style={{width: 240, overflowWrap: 'anywhere'}}>
+								<span>remotion.example/launch-video</span>
+							</div>
+						</div>
+					) : null}
 				</div>
 			),
 		},

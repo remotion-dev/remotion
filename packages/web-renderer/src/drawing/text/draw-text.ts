@@ -7,7 +7,11 @@ import {
 	type TextMeasurement,
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
-import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
+import {
+	ellipsizePlainSingleLine,
+	findWords,
+	caretMovesLeft,
+} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
@@ -18,6 +22,162 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	geometricprecision: 'geometricPrecision',
 	optimizelegibility: 'optimizeLegibility',
 	optimizespeed: 'optimizeSpeed',
+};
+
+// Neutral punctuation and mixed runs can depend on adjacent text.
+const isRtlCaption = (text: string, span: Element) => {
+	if (
+		!/^[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Latin}\p{Mark}\p{Punctuation}\p{Decimal_Number} ]+$/u.test(
+			text,
+		) ||
+		!/[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(text) ||
+		!/\p{Letter}/u.test(text)
+	)
+		return false;
+	if (!/[\p{Punctuation}\p{Number}\p{Script=Latin}]/u.test(text)) return true;
+	const block = span.closest('[dir="rtl"]');
+	return (
+		block?.textContent === text &&
+		getComputedStyle(block).unicodeBidi === 'isolate'
+	);
+};
+
+// Bidi fragments are in visual order. Find the end of each logical run
+// in the original text, then use the browser's position for that run.
+const measureBidiRuns = (
+	node: Text,
+	ctx: OffscreenCanvasRenderingContext2D,
+) => {
+	const range = node.ownerDocument.createRange();
+	const tokens = [];
+	for (let start = 0; start < node.length; ) {
+		range.setStart(node, start);
+		let end = start + 1;
+		let limit = node.length;
+		// Grow from the start of the run to avoid repeatedly measuring the
+		// entire remaining paragraph when directions alternate frequently.
+		while (end < limit) {
+			const mid = Math.min(2 * end - start, Math.ceil((end + limit) / 2));
+			range.setEnd(node, mid);
+			if (range.getClientRects().length > 1) limit = mid - 1;
+			else end = mid;
+		}
+
+		range.setEnd(node, end);
+		const rect = range.getBoundingClientRect();
+		let text = node.data.slice(start, end);
+		const matches = () =>
+			Math.abs(ctx.measureText(text).width - rect.width) <= 1 / 64;
+		if (text.endsWith(' ') && !matches()) text = text.trimEnd();
+		let unspaced = false;
+		if (!matches()) {
+			// Chromium can omit letter spacing on digits and punctuation
+			// next to cursive text. Require the unspaced advance to agree.
+			if (!/^[\p{Decimal_Number}\p{Punctuation}]+$/u.test(text)) return null;
+			const spacing = ctx.letterSpacing;
+			ctx.letterSpacing = '0px';
+			unspaced = matches();
+			ctx.letterSpacing = spacing;
+			if (!unspaced) return null;
+		}
+
+		// A wrapped run can inherit its direction from the previous line.
+		// The first character lies on the leading side of the resolved run.
+		range.setEnd(node, start + 1);
+		const first = range.getBoundingClientRect();
+		// A range that spans the entire fragment gives no direction signal.
+		// Use the caret positions across the whole cluster, including marks.
+		const ltr =
+			first.left === rect.left && first.right === rect.right
+				? !caretMovesLeft(node, start, text)
+				: first.left + first.right < rect.left + rect.right;
+		tokens.push({text, rect, mirror: false, unspaced, ltr});
+		start = end;
+	}
+
+	return tokens;
+};
+
+const overrideControl = /[\u202d\u202e]/u;
+
+const hasOverride = (span: Element, first: DOMRect, rtl: boolean) => {
+	let preceding = false;
+	let inParagraph = true;
+	for (let box: Element | null = span; box; box = box.parentElement) {
+		const {unicodeBidi, display} = getComputedStyle(box);
+		if (unicodeBidi.includes('override')) return true;
+		// Generated controls can precede the run without appearing in textContent.
+		if (
+			inParagraph &&
+			overrideControl.test(getComputedStyle(box, '::before').content)
+		)
+			return true;
+		if (inParagraph && box.previousElementSibling) preceding = true;
+		// A Unicode override can start in a sibling outside this span.
+		// Inspect the enclosing paragraph once, including its inline wrappers.
+		if (inParagraph && display !== 'inline' && display !== 'contents') {
+			if (overrideControl.test(box.textContent ?? '')) return true;
+			inParagraph = false;
+		}
+	}
+
+	// A sibling's generated content can reverse the whole run without
+	// changing its width. Probe the first glyph instead of walking siblings.
+	const node = span.firstChild;
+	if (preceding && node instanceof Text && node.length) {
+		const range = span.ownerDocument.createRange();
+		range.setStart(node, 0);
+		range.setEnd(node, 1);
+		const glyph = range.getBoundingClientRect();
+		return rtl
+			? glyph.right < first.right - 1 / 64
+			: glyph.left > first.left + 1 / 64;
+	}
+
+	return false;
+};
+
+// Measure the intact run. Inserting one span per word can change the
+// line breaks, and separate fillText calls round away fractional advances.
+const measureLines = (
+	node: Text,
+	rects: DOMRectList,
+	ctx: OffscreenCanvasRenderingContext2D,
+) => {
+	const range = node.ownerDocument.createRange();
+	const tokens = [];
+	let start = 0;
+	let previousTop = -Infinity;
+	for (const rect of rects) {
+		// One fragment per line. Leave split runs and columns to the word path.
+		if (rect.top <= previousTop || start >= node.length) return null;
+		previousTop = rect.top;
+		let end = start;
+		let limit = node.length;
+		// Probe one character at a time so a long paragraph doesn't allocate
+		// a list of every remaining line at each step of the binary search.
+		while (end < limit) {
+			const middle = Math.floor((end + limit) / 2);
+			range.setStart(node, middle);
+			range.setEnd(node, middle + 1);
+			if (range.getBoundingClientRect().top === rect.top) end = middle + 1;
+			else limit = middle;
+		}
+
+		// A collapsed space may be assigned to either side of a soft break.
+		const text = node.data.slice(start, end).trimEnd();
+		// A punctuation-only line can inherit mirroring from a neighboring RTL run.
+		if (
+			!/[\p{Script=Latin}\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text) ||
+			Math.abs(ctx.measureText(text).width - rect.width) > 1 / 64
+		)
+			return null;
+		tokens.push({text, rect, mirror: false});
+		start = end;
+		if (node.data[start] === ' ') start++;
+	}
+
+	return start === node.length ? tokens : null;
 };
 
 export const drawText = ({
@@ -141,21 +301,24 @@ export const drawText = ({
 			// Keep kerning across spaces. Measuring each word separately can round
 			// its origin even without a transform.
 			const caption = span.textContent;
-			let lineRect: DOMRect | null = null;
+			let lines: ReturnType<typeof measureLines> = null;
+			let lineMetrics: TextMetrics | null = null;
 			if (
 				isChromium &&
 				!before.length &&
 				!after.length &&
 				computedStyle.display === 'inline' &&
-				direction === 'ltr' &&
-				// Punctuation alone can inherit RTL ordering from adjacent runs
-				// even when the span's computed direction is LTR.
-				/[0-9\p{Script=Latin}]/u.test(caption) &&
-				// Printable ASCII, Latin letters with accents, currency and
-				// common quote and dash forms can share a left-to-right run.
-				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
-					caption,
-				) &&
+				(isRTL
+					? isRtlCaption(caption, span)
+					: // Punctuation alone can inherit RTL ordering from adjacent runs
+						// even when the span's computed direction is LTR.
+						/[0-9\p{Script=Latin}]/u.test(caption) &&
+						// Limit currency signs to common LTR prices. Some signs (؋)
+						// are strong RTL characters. Latin letters with accents and
+						// common quote and dash forms can share a left-to-right run.
+						/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f¢£¥€¡¿«»‘’“”–—…]+$/u.test(
+							caption,
+						)) &&
 				// Let the word path handle whitespace collapsed by CSS.
 				!/^ | $| {2}/.test(caption) &&
 				computedStyle.textAlign !== 'justify' &&
@@ -164,34 +327,39 @@ export const drawText = ({
 				const range = span.ownerDocument.createRange();
 				range.selectNodeContents(span);
 				const fragments = range.getClientRects();
-				if (fragments.length === 1) lineRect = fragments[0];
-			}
-
-			let lineMetrics: TextMetrics | null = null;
-			if (lineRect) {
+				const priorDirection = contextToDraw.direction;
+				if (isRTL) contextToDraw.direction = 'rtl';
 				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
-				// Blink stores layout widths in 1/64 CSS pixel units. When the
-				// advances disagree beyond that rounding, keep DOM word positions.
-				lineMetrics = contextToDraw.measureText(caption);
-				if (Math.abs(lineMetrics.width - lineRect.width) > 1 / 64) {
-					lineRect = null;
-					lineMetrics = null;
-					if (fontKerning === 'auto') contextToDraw.fontKerning = 'auto';
+				if (fragments.length === 1 && !hasOverride(span, fragments[0], isRTL)) {
+					const rect = fragments[0];
+					const metrics = contextToDraw.measureText(caption);
+					// Blink stores layout widths in 1/64 CSS pixel units.
+					if (Math.abs(metrics.width - rect.width) <= 1 / 64) {
+						lineMetrics = metrics;
+						lines = [{text: caption, rect, mirror: false}];
+					}
+				} else if (
+					fragments.length > 1 &&
+					span.firstChild instanceof Text &&
+					computedStyle.whiteSpace === 'normal' &&
+					!hasOverride(span, fragments[0], isRTL)
+				) {
+					lines =
+						isRTL && /[\p{Script=Latin}\p{Number}]/u.test(caption)
+							? measureBidiRuns(span.firstChild, contextToDraw)
+							: measureLines(span.firstChild, fragments, contextToDraw);
 				}
+
+				// Anchor intact RTL lines to their measured left edge. Reconstructing
+				// it from the rounded right edge shifts some glyphs by one pixel.
+				if (lines && isRTL) contextToDraw.textAlign = 'left';
+				else if (isRTL) contextToDraw.direction = priorDirection;
+				if (!lines && fontKerning === 'auto')
+					contextToDraw.fontKerning = 'auto';
 			}
 
-			const {tokens, decorationTokens, wordEnds} = lineRect
-				? {
-						tokens: [
-							{
-								text: caption,
-								rect: lineRect,
-								mirror: false,
-							},
-						],
-						decorationTokens: [],
-						wordEnds: null,
-					}
+			const {tokens, decorationTokens, wordEnds} = lines
+				? {tokens: lines, decorationTokens: [], wordEnds: null}
 				: findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
@@ -369,11 +537,18 @@ export const drawText = ({
 
 			const originalDirection = contextToDraw.direction;
 			const paint = (token: Token, stroke: boolean) => {
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				if (token.mirror) contextToDraw.direction = 'rtl';
+				const x =
+					(isRTL && !lines ? token.rect.right : token.rect.left) - parentRect.x;
+				const unspaced = 'unspaced' in token && token.unspaced;
+				const spacing = unspaced ? contextToDraw.letterSpacing : null;
+				if (unspaced) contextToDraw.letterSpacing = '0px';
+				const ltr = 'ltr' in token && token.ltr;
+				if (ltr) contextToDraw.direction = 'ltr';
+				else if (token.mirror) contextToDraw.direction = 'rtl';
 				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
 				else contextToDraw.fillText(token.text, x, baseline(token));
-				if (token.mirror) contextToDraw.direction = originalDirection;
+				if (spacing !== null) contextToDraw.letterSpacing = spacing;
+				if (ltr || token.mirror) contextToDraw.direction = originalDirection;
 			};
 
 			// Draw text shadows from last to first (so first shadow appears on top)
