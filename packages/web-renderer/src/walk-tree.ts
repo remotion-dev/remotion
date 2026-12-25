@@ -343,7 +343,7 @@ export const createPaintOrderTraversal = ({
 				const clip = layout.overflow !== 'visible';
 				if (clip) {
 					if (
-						(layout.overflow !== 'hidden' && layout.overflow !== 'clip') ||
+						(layout.overflow !== 'hidden' && !needsOverflowClip(layout)) ||
 						hasGeneratedBoxes(node)
 					)
 						return false;

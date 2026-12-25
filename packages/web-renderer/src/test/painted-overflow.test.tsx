@@ -66,14 +66,28 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		</div>
 	);
 	const expected = await render(reference);
-	for (const overflow of ['hidden', 'clip'] as const) {
+	for (const overflow of [
+		'hidden',
+		'clip',
+		'auto',
+		'scroll',
+		'clip visible',
+		'auto hidden',
+	] as const) {
+		// Scroll the bars back to the reference position. The absolute badge
+		// outside a static wrapper must stay put.
+		const shift = overflow === 'scroll' || overflow.startsWith('auto') ? 12 : 0;
 		// An absolute child of a static wrapper uses the root as its containing block.
 		for (const mixed of [false, true]) {
 			const layers = () => (
 				<div style={{...box, isolation: 'isolate'}}>
 					<div
+						ref={(node) => {
+							if (node && shift) node.scrollLeft = shift;
+						}}
 						style={{
 							...box,
+							scrollbarWidth: 'none',
 							position: mixed ? 'static' : 'absolute',
 							width: 80,
 							background: '#246',
@@ -84,6 +98,7 @@ test('restores painted overflow clips on either side of an intervening sibling',
 							style={{
 								...box,
 								position: 'relative',
+								left: shift,
 								width: 56,
 								height: 32,
 								overflow: 'hidden',
@@ -97,7 +112,7 @@ test('restores painted overflow clips on either side of an intervening sibling',
 							style={{
 								...box,
 								background: '#18c',
-								left: 8,
+								left: 8 + shift,
 								position: mixed ? 'relative' : 'absolute',
 								top: mixed ? 8 : 40,
 								height: 16,
