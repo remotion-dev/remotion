@@ -329,7 +329,7 @@ export const getPrecomposedLayerGeometry = ({
 
 // Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
-	requireFullPanels,
+	preserveBackdropScale,
 	element,
 	layer,
 	filter,
@@ -338,7 +338,7 @@ export const getVisibleLayerGeometry = ({
 }: {
 	element: Element;
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
-	requireFullPanels: boolean;
+	preserveBackdropScale: boolean;
 	filter: string | null;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
@@ -403,7 +403,10 @@ export const getVisibleLayerGeometry = ({
 		const child = children[i];
 		const backdrop = getComputedStyle(child).backdropFilter;
 		if (!backdrop || backdrop === 'none') continue;
-		if (Math.max(width, height) <= MAX_LAYER_SIZE) return layer;
+		// Increasing the capture density can push a backdrop blur beyond
+		// its supported radius, even when the panel fits in the crop.
+		if (preserveBackdropScale || Math.max(width, height) <= MAX_LAYER_SIZE)
+			return layer;
 		panels.add(child.getBoundingClientRect());
 	}
 
@@ -438,9 +441,6 @@ export const getVisibleLayerGeometry = ({
 				expandedRight - expandedLeft > Math.max(MAX_LAYER_SIZE, right - left) ||
 				expandedBottom - expandedTop > Math.max(MAX_LAYER_SIZE, bottom - top)
 			) {
-				// A projected mask can otherwise discard a rounded descendant's
-				// backdrop. Keep the original capture when a panel cannot fit.
-				if (requireFullPanels) return layer;
 				continue;
 			}
 

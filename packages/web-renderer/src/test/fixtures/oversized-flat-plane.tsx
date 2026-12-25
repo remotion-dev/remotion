@@ -39,7 +39,7 @@ export const wideFlatPlane = {
 const ZoomedPlane = () => {
 	const frame = useCurrentFrame();
 	const mask = frame % 2 === 1;
-	if (frame >= 6) {
+	if (frame === 6 || frame === 7) {
 		// The mask creates a backdrop root. Keep the contrast edge inside it.
 		// Rounding the child only affects solid regions far from that edge.
 		return (
@@ -97,15 +97,16 @@ const ZoomedPlane = () => {
 				<div
 					style={{
 						position: 'absolute',
-						left: 10,
+						left: frame >= 8 ? -10 : 10,
 						top: 10,
 						width: 2500,
 						height: 64,
 						transform: 'translateZ(300px)',
 						transformOrigin: '0 0',
-						borderRadius: 8,
-						maskImage: mask ? 'linear-gradient(black,black)' : 'none',
-						backdropFilter: 'blur(4px)',
+						borderRadius: frame === 9 ? 0 : 8,
+						maskImage:
+							mask || frame === 8 ? 'linear-gradient(black,black)' : 'none',
+						backdropFilter: frame >= 8 ? 'blur(40px)' : 'blur(4px)',
 					}}
 				/>
 			</AbsoluteFill>
@@ -168,6 +169,6 @@ export const zoomedPlane = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 10,
 	component: ZoomedPlane,
 } as const;

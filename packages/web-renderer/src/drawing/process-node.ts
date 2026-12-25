@@ -1607,7 +1607,7 @@ export const processNode = async ({
 		// source and its filter halo before applying the layer size limit.
 		const zoom =
 			is3DPrecomposition &&
-			!roundedBackdrop &&
+			!hasBackdrop &&
 			(filter || precompositing.needsMaskImage) &&
 			!filter?.includes('url(')
 				? getFrontFacingZoom(totalMatrix)
@@ -1620,7 +1620,7 @@ export const processNode = async ({
 				MAX_LAYER_SIZE
 		) {
 			const clipped = getVisibleLayerGeometry({
-				requireFullPanels: true,
+				preserveBackdropScale: true,
 				element,
 				filter,
 				totalMatrix,
@@ -1639,7 +1639,7 @@ export const processNode = async ({
 		const fullLayer = getPrecomposedLayerGeometry({
 			// Keep the projection pass for translucent groups. Chromium applies
 			// opacity after projection with different rounding from drawImage().
-			directProjection: zoom !== null && !hasBackdrop && opacity === 1,
+			directProjection: zoom !== null && opacity === 1,
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,
@@ -1717,7 +1717,7 @@ export const processNode = async ({
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
-						requireFullPanels: false,
+						preserveBackdropScale: false,
 						element,
 						layer: fullLayer,
 						filter,
