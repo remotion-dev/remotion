@@ -23,7 +23,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 		ctx.fillRect(0, 0, 360, 240);
 		// Composite both rectangles as one layer so the browser rounds opacity.
 		const layer = new OffscreenCanvas(360, 240).getContext('2d')!;
-		if (frame >= 9) {
+		if (frame >= 9 && frame <= 12) {
 			layer.fillStyle = 'red';
 			layer.fillRect(frame === 10 ? 100 : 0, 0, 160, 200);
 			const raised = () => {
@@ -42,14 +42,15 @@ test('absolute decorations respect child paint order and group opacity', async (
 		} else {
 			layer.fillStyle = 'lime';
 			if (frame < 6) layer.fillRect(0, 0, 180, 200);
-			else if (frame !== 8) layer.fillRect(40, 20, 260, 200);
+			else if (frame !== 8 && frame !== 14) layer.fillRect(40, 20, 260, 200);
 			layer.fillStyle = 'blue';
 			// Only ::before with a positioned child is covered on the left.
 			const left = frame === 1 || frame === 4 ? 180 : 24;
 			layer.fillRect(left, 60, (frame === 7 ? 200 : 336) - left, 120);
 		}
 
-		ctx.globalAlpha = frame === 3 || frame === 12 ? 0.4 : 1;
+		if (frame === 14 && 'filter' in ctx) ctx.filter = 'opacity(0.4)';
+		else if (frame === 3 || frame === 12 || frame === 14) ctx.globalAlpha = 0.4;
 		ctx.drawImage(layer.canvas, 0, 0);
 		await expectExactPixels(
 			generatedOverlay,

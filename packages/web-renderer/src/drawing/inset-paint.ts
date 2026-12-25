@@ -1,5 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {hasGeneratedBoxes} from './generated-boxes';
+import {hasGeneratedPaint} from './generated-boxes';
 import {hasAnyTransformCssValue} from './has-transform';
 import {
 	applyMaskComposite,
@@ -82,7 +82,8 @@ const readBoxes = (
 	root: boolean,
 ): HTMLDivElement[] | null => {
 	// Replaying childNodes alone would drop generated content.
-	if (root && hasGeneratedBoxes(element)) return null;
+	if (root && hasGeneratedPaint(element, getComputedStyle(element)))
+		return null;
 	const children: HTMLDivElement[] = [];
 	const parentRect =
 		root && element.hasChildNodes() ? element.getBoundingClientRect() : null;
@@ -90,7 +91,7 @@ const readBoxes = (
 		if (!(child instanceof HTMLDivElement)) return null;
 		const paint = getComputedStyle(child);
 		if (paint.display === 'none') continue;
-		if (hasGeneratedBoxes(child)) return null;
+		if (hasGeneratedPaint(child, paint)) return null;
 		if (paint.visibility !== 'visible') {
 			if (child.hasChildNodes()) return null;
 			continue;

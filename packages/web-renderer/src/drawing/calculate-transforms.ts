@@ -5,7 +5,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
-import {hasGeneratedBoxes} from './generated-boxes';
+import {hasGeneratedBoxes, hasGeneratedPaint} from './generated-boxes';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -1207,7 +1207,7 @@ export const calculateTransforms = ({
 					computedStyle.filter !== 'opacity(1)' &&
 					(transformStyle.subtreeFilter ||
 						getLinearLayers(computedStyle) !== null ||
-						hasGeneratedBoxes(element))) ||
+						hasGeneratedPaint(element, computedStyle))) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&

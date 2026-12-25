@@ -3,6 +3,40 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
+	if (frame >= 13) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::after{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
+				<div
+					className={className}
+					style={{
+						position: 'absolute',
+						inset: 0,
+						clipPath: frame === 13 ? 'inset(0 round 16px)' : 'none',
+						filter: frame === 14 ? 'opacity(0.4)' : 'none',
+						textAlign: 'center',
+						lineHeight: '240px',
+					}}
+				>
+					{frame === 13 ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 40,
+								top: 20,
+								width: 260,
+								height: 200,
+								backgroundColor: 'lime',
+							}}
+						/>
+					) : (
+						'Title'
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 9) {
 		// The ordinary child must paint below ::before, even when the transformed
 		// child comes first in the tree.
@@ -137,5 +171,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 13,
+	durationInFrames: 15,
 } as const;

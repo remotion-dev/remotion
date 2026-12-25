@@ -205,6 +205,13 @@ export const decorationPhase = (
 	return positioned;
 };
 
+// Fast paths that flatten or replay real children must account for
+// decorations on both empty and populated hosts.
+export const hasGeneratedPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => hasGeneratedBoxes(element) || decorationPhase(element, style) !== null;
+
 // Computed pseudo styles expose a rounded matrix, with no Typed OM.
 // Avoid accumulating serialization error when projecting a pure X/Y rotation.
 const perspectiveTransform = (style: CSSStyleDeclaration) => {
