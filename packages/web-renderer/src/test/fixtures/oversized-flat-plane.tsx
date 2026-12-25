@@ -39,6 +39,41 @@ export const wideFlatPlane = {
 const ZoomedPlane = () => {
 	const frame = useCurrentFrame();
 	const mask = frame % 2 === 1;
+	if (frame >= 4) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					perspective: 600,
+					perspectiveOrigin: '0 0',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						width: 160,
+						height: 180,
+						backgroundColor: 'black',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 10,
+						width: 2500,
+						height: 64,
+						transform: 'translateZ(300px)',
+						transformOrigin: '0 0',
+						borderRadius: 8,
+						maskImage: mask ? 'linear-gradient(black,black)' : 'none',
+						backdropFilter: 'blur(4px)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -95,6 +130,6 @@ export const zoomedPlane = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 6,
 	component: ZoomedPlane,
 } as const;

@@ -1500,14 +1500,11 @@ export const processNode = async ({
 		const hasBackdrop = Boolean(
 			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
 		);
+		const roundedBackdrop =
+			hasBackdrop && parseFloat(computedStyle.borderRadius) > 0;
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
-		if (
-			is3DPrecomposition &&
-			scale === 1 &&
-			hasBackdrop &&
-			parseFloat(computedStyle.borderRadius) > 0
-		) {
+		if (is3DPrecomposition && scale === 1 && roundedBackdrop) {
 			const expanded = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
@@ -1610,6 +1607,7 @@ export const processNode = async ({
 		// source and its filter halo before applying the layer size limit.
 		const zoom =
 			is3DPrecomposition &&
+			!roundedBackdrop &&
 			(filter || precompositing.needsMaskImage) &&
 			!filter?.includes('url(')
 				? getFrontFacingZoom(totalMatrix)

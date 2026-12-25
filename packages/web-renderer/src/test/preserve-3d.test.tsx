@@ -1,5 +1,5 @@
 import {expect, test} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
@@ -372,5 +372,37 @@ test.each([0, 1])(
 		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
 			0,
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'retains rounded backdrop blur beyond the projected capture limit',
+	async () => {
+		const [plain, masked] = await renderFramesOnWeb({
+			composition: zoomedPlane,
+			frames: [4, 5],
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const png = await masked.blob({format: 'png'});
+		const comparison = await compareNativePixels(
+			await plain.blob({format: 'png'}),
+			png,
+		);
+		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
+			0,
+		);
+		// Both images would also match if neither panel blurred the black/white edge.
+		const image = await createImageBitmap(png);
+		try {
+			const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+			ctx.drawImage(image, -159, -90);
+			const red = ctx.getImageData(0, 0, 1, 1).data[0];
+			expect(red).toBeGreaterThan(0);
+			expect(red).toBeLessThan(255);
+		} finally {
+			image.close();
+		}
 	},
 );
