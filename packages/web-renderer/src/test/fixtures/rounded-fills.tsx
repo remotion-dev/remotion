@@ -3,21 +3,39 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const RoundedFills = () => {
 	const frame = useCurrentFrame();
 	if (frame >= 9) {
-		const offset = frame - 9;
+		const faded = frame >= 13;
+		const offset = frame - (faded ? 13 : 9);
+		const box = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 8.375 + offset * 1.125,
+					top: 34.625 + offset * 0.125,
+					width: 192,
+					height: 100,
+					borderRadius: 20,
+					backgroundColor: '#f1c928',
+					transform: offset < 2 ? 'scale(1)' : 'translateX(4px)',
+				}}
+			/>
+		);
 		return (
 			<AbsoluteFill style={{backgroundColor: '#152344'}}>
-				<div
-					style={{
-						position: 'absolute',
-						left: 8.375 + offset * 1.125,
-						top: 34.625 + offset * 0.125,
-						width: 192,
-						height: 100,
-						borderRadius: 20,
-						backgroundColor: '#f1c928',
-						transform: offset < 2 ? 'scale(1)' : 'translateX(4px)',
-					}}
-				/>
+				{faded ? (
+					<AbsoluteFill style={{opacity: 0.5}}>
+						<div
+							style={{
+								position: 'absolute',
+								width: 40,
+								height: 60,
+								backgroundColor: 'red',
+							}}
+						/>
+						{box}
+					</AbsoluteFill>
+				) : (
+					box
+				)}
 			</AbsoluteFill>
 		);
 	}
@@ -121,6 +139,6 @@ export const roundedFills = {
 	width: 220,
 	height: 176,
 	fps: 30,
-	durationInFrames: 13,
+	durationInFrames: 15,
 	component: RoundedFills,
 } as const;
