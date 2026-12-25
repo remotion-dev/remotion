@@ -282,8 +282,6 @@ export const downloadBrowser = async ({
 					}
 				}
 			}
-		} catch (err) {
-			throw err;
 		} finally {
 			if (await existsAsync(archivePath)) {
 				await unlinkAsync(archivePath);
