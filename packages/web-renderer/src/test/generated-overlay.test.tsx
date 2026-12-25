@@ -23,7 +23,10 @@ test('absolute decorations respect child paint order and group opacity', async (
 		ctx.fillRect(0, 0, 360, 240);
 		// Composite both rectangles as one layer so the browser rounds opacity.
 		const layer = new OffscreenCanvas(360, 240).getContext('2d')!;
-		if (frame >= 9 && frame <= 12) {
+		if (frame === 17) {
+			layer.fillStyle = 'blue';
+			layer.fillRect(102, 60, 156, 120);
+		} else if (frame >= 9 && frame <= 12) {
 			layer.fillStyle = 'red';
 			layer.fillRect(frame === 10 ? 100 : 0, 0, 160, 200);
 			const raised = () => {

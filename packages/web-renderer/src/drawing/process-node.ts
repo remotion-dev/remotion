@@ -1872,7 +1872,7 @@ export const processNode = async ({
 			computedStyle.overflow === 'visible' &&
 			computedStyle.transformStyle === 'flat' &&
 			hasPlainBoxPaint(element, computedStyle) &&
-			!hasGeneratedBoxes(element) &&
+			!hasGeneratedPaint(element, computedStyle) &&
 			context.filter === 'none' &&
 			context.globalAlpha === 1 &&
 			context.globalCompositeOperation === 'source-over' &&
