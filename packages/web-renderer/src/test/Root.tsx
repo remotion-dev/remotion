@@ -426,6 +426,7 @@ import {threeDoverflow} from './fixtures/three-d-overflow';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
 import {threeDTransformOutOfBounds} from './fixtures/three-d-transform-out-of-bounds';
 import {threeLevelTransformOrigins} from './fixtures/three-level-transform-origins';
+import {tiltedMask} from './fixtures/tilted-mask';
 import {tiltedOverlay} from './fixtures/tilted-overlay';
 import {
 	transformPrecision,
@@ -824,6 +825,7 @@ export const Root: React.FC = () => {
 				<Composition {...independentPlane} />
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
+				<Composition {...tiltedMask} />
 				<Composition {...wideFlatPlane} />
 				<Composition {...flattenedOpacityGroups} />
 				<Composition {...preserve3dAxisAligned} />

@@ -166,6 +166,18 @@ const createHelperCanvas = ({
 	return helperCanvasState.current;
 };
 
+// Reuse the renderer's context. Never resize a live projection just to
+// check whether a wide, shallow backdrop can keep its original density.
+export const getProjectionTextureLimit = (state: HelperCanvasState) =>
+	(
+		state.current ??
+		createHelperCanvas({
+			canvasWidth: 1,
+			canvasHeight: 1,
+			helperCanvasState: state,
+		})
+	).maxTextureSize;
+
 export const transformIn3d = ({
 	matrix,
 	sourceCanvas,

@@ -1,8 +1,8 @@
 import {expect, test} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	expectExactPixels,
@@ -21,6 +21,7 @@ import {
 	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
+import {tiltedMask} from './fixtures/tilted-mask';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -103,6 +104,70 @@ test(
 		}
 	},
 );
+
+// Compare frames within a single export so both sides use the same WebGL context.
+const renderTiltedMask = (start: number) =>
+	renderFramesOnWeb({
+		composition: tiltedMask,
+		allowHtmlInCanvas: false,
+		frames: [start, start + 1, start + 2],
+		inputProps: {},
+		licenseKey: 'free-license',
+	});
+
+test.each([0, 3, 6, 9, 12, 15, 21, 24, 27])(
+	'a distant child cannot black out a tilted mask at frame %i',
+	async (start) => {
+		const [right, left, withoutChild] = await renderTiltedMask(start);
+		const control = await withoutChild.blob({format: 'png'});
+		for (const frame of [right, left]) {
+			const actual = await frame.blob({format: 'png'});
+			const comparison = await compareNativePixels(control, actual);
+			expect(
+				comparison.mismatchedPixels,
+				comparison.evidence ?? undefined,
+			).toBe(0);
+		}
+	},
+);
+
+// A missing blur in both frames would also pass an exact control comparison.
+test.runIf(server.browser === 'chromium').each([21, 24, 27])(
+	'retains the blurred edge in a tilted mask at frame %i',
+	async (start) => {
+		const [result] = await renderTiltedMask(start);
+		const bitmap = await createImageBitmap(await result.blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
+			ctx.drawImage(bitmap, 0, 0);
+			const red = ctx.getImageData(start === 21 ? 80 : 75, 70, 1, 1).data[0];
+			expect(red).toBeGreaterThan(0);
+			expect(red).toBeLessThan(start === 21 ? 204 : 255);
+		} finally {
+			bitmap.close();
+		}
+	},
+);
+
+test('a distant child leaves visible overflow intact with mask-clip no-clip', async () => {
+	for (const frame of await renderTiltedMask(18)) {
+		const bitmap = await createImageBitmap(await frame.blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
+			ctx.drawImage(bitmap, 0, 0);
+			// The no-child control paints white here in WebKit and lime in
+			// Chromium and Firefox. Adding a distant child must preserve it.
+			expect([...ctx.getImageData(202, 60, 1, 1).data]).toEqual(
+				server.browser === 'webkit' ? [255, 255, 255, 255] : [0, 255, 0, 255],
+			);
+			expect([...ctx.getImageData(62, 60, 1, 1).data]).toEqual([
+				255, 0, 0, 255,
+			]);
+		} finally {
+			bitmap.close();
+		}
+	}
+});
 
 test('renders rotated preserve-3d scenes and perspective', async () => {
 	await page.viewport(1280, 720);
