@@ -48,10 +48,7 @@ console.log(combined.captions);
 An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack), [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#captiontrack) or a previous call to `concatCaptionTracks()`.
 An empty array or tracks with different frame rates cause an error.
 
-Include tracks with an empty `captions` array. Their duration keeps later captions in sync.
 For [distributed rendering](/docs/distributed-rendering), send the entire track as JSON. The `captions` array alone loses the information needed to distinguish a split word from two consecutive occurrences of the same word.
-
-If two components switch at a cut and supply identical captions at the same position in their arrays with the same playback timing, their captions can be joined as one.
 
 ## Return value
 
