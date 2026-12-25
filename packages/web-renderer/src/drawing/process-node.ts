@@ -59,7 +59,7 @@ import {
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {getInsetPaint} from './inset-paint';
+import {getInsetPaint, hasLocalLayers} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
 import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
@@ -68,6 +68,7 @@ import {
 	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
+	hasPlainBoxGeometry,
 	hasPlainBoxPaint,
 	isPlainBox,
 	wrapsSingleFill,
@@ -2119,10 +2120,17 @@ export const processNode = async ({
 					Math.min(0, height * totalMatrix.m24) >
 					0 &&
 				(directBitmap ||
-					((totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
-						element instanceof HTMLDivElement &&
-						element.hasChildNodes() &&
-						isPlainBox(element, computedStyle) &&
+					(element instanceof HTMLDivElement &&
+						((element.hasChildNodes() &&
+							(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+							isPlainBox(element, computedStyle)) ||
+							// The entire gradient is already painted into the layer.
+							// Project its outer edges with the same coverage as a bitmap.
+							(!element.hasChildNodes() &&
+								computedStyle.backgroundImage.includes('gradient(') &&
+								computedStyle.borderRadius === '0px' &&
+								hasPlainBoxGeometry(element, computedStyle) &&
+								hasLocalLayers(computedStyle.backgroundImage))) &&
 						[x, y, width, height].every(Number.isInteger) &&
 						width > 0 &&
 						height > 0 &&
