@@ -1,13 +1,14 @@
 import {expect, test} from 'vitest';
 import {page, server} from 'vitest/browser';
-import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import '../symbol-dispose';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {
 	blendedBackgrounds,
 	gradientTitle,
 } from './fixtures/blended-backgrounds';
+import {compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test.skipIf(!navigator.userAgent.includes('Chrome'))(
@@ -74,3 +75,18 @@ test.runIf(server.browser !== 'webkit')(
 		await expectNativePixels({composition: gradientTitle, frame: 0, scale: 1});
 	},
 );
+
+test('blends each repeat with the underlying image', async () => {
+	const [repeating, explicit] = await renderFramesOnWeb({
+		composition: blendedBackgrounds,
+		frames: [1, 2],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const diff = await compareNativePixels(
+		await explicit.blob({format: 'png'}),
+		await repeating.blob({format: 'png'}),
+	);
+	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+});

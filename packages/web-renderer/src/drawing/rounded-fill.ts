@@ -25,8 +25,9 @@ export const needsBlendedGradient = (style: CSSStyleDeclaration) => {
 	const image = style.backgroundImage;
 	if (!image.includes('),') && !image.startsWith('none,')) return false;
 	return (
-		image.includes('radial-gradient(') ||
-		image.includes('conic-gradient(') ||
+		splitAtTopLevel(image, ',').some((layer) =>
+			/^(repeating-(linear|radial|conic)|radial|conic)-gradient\(/.test(layer),
+		) ||
 		(image.includes('url(') &&
 			(isWebKit(navigator.userAgent) ||
 				(style.borderRadius !== '0px' && style.backgroundClip.includes(','))))

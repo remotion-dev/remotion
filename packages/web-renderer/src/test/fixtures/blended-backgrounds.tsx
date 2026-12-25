@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 // Generate a lossless backdrop so JPEG decoding doesn't affect the comparison.
 const makeBackdrop = () => {
@@ -26,6 +26,29 @@ const tint = 'linear-gradient(to right, cyan 50%, magenta 50%)';
 
 const BlendedBackgrounds: React.FC = () => {
 	const backdrop = useMemo(makeBackdrop, []);
+	const frame = useCurrentFrame();
+	if (frame > 0) {
+		const pattern =
+			frame === 1
+				? 'repeating-linear-gradient(90deg, cyan 0px 80px, magenta 80px 160px)'
+				: 'linear-gradient(90deg, cyan 25%, magenta 25% 50%, cyan 50% 75%, magenta 75%)';
+		return (
+			<AbsoluteFill style={{flexDirection: 'row', flexWrap: 'wrap'}}>
+				{['multiply', 'screen', 'overlay', 'darken'].map((mode) => (
+					<div
+						key={mode}
+						style={{
+							width: 320,
+							height: 240,
+							backgroundImage: pattern + ', ' + backdrop,
+							backgroundBlendMode: mode + ', normal',
+						}}
+					/>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{flexDirection: 'row', backgroundColor: 'orange'}}>
 			{[
@@ -136,7 +159,7 @@ export const blendedBackgrounds = {
 	width: 640,
 	height: 480,
 	fps: 30,
-	durationInFrames: 1,
+	durationInFrames: 3,
 } as const;
 
 export const gradientTitle = {
