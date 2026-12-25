@@ -703,6 +703,13 @@ export const Layers: React.FC = () => (
 	// The first copy is brightened, the second one stays black.
 	await expect.poll(() => readPixels(studio)).toEqual([0.5, 0]);
 	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
+	// The conditional effects prop is not an inline array.
+	await clip(studio, 'Twin').click();
+	await expect(
+		studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('not inline', {exact: true}),
+	).toBeVisible();
 });
 
 for (const [layout, copies] of [
