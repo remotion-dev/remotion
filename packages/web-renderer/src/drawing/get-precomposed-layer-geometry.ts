@@ -4,6 +4,17 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const MAX_LAYER_SIZE = 4096;
 
+export const getFrontFacingZoom = (totalMatrix: DOMMatrix) =>
+	totalMatrix.m14 === 0 &&
+	totalMatrix.m24 === 0 &&
+	totalMatrix.m44 > 0 &&
+	totalMatrix.b === 0 &&
+	totalMatrix.c === 0 &&
+	totalMatrix.a === totalMatrix.d &&
+	totalMatrix.a > totalMatrix.m44
+		? totalMatrix.a / totalMatrix.m44
+		: null;
+
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
 	dimensions,
@@ -105,16 +116,8 @@ export const getPrecomposedLayerGeometry = ({
 		// A front-facing plane has a constant zoom, even under perspective.
 		// Align both ends of the texture to its raster grid. Otherwise the
 		// rounded canvas size stretches the last partial pixel across the plane.
-		if (
-			totalMatrix.m14 === 0 &&
-			totalMatrix.m24 === 0 &&
-			totalMatrix.m44 > 0 &&
-			totalMatrix.b === 0 &&
-			totalMatrix.c === 0 &&
-			totalMatrix.a === totalMatrix.d &&
-			totalMatrix.a > totalMatrix.m44
-		) {
-			const projectedZoom = totalMatrix.a / totalMatrix.m44;
+		const projectedZoom = getFrontFacingZoom(totalMatrix);
+		if (projectedZoom !== null) {
 			// CSS matrix serialization can move a projected edge by a fraction
 			// of a pixel. Only recover the grid within 1/1000 of a device pixel
 			// on the longer axis and still require both dimensions to align.

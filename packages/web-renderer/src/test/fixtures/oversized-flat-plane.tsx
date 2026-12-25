@@ -1,4 +1,4 @@
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 export const wideFlatPlane = {
 	id: 'wide-flat-plane',
@@ -34,4 +34,67 @@ export const wideFlatPlane = {
 			</div>
 		</AbsoluteFill>
 	),
+} as const;
+
+const ZoomedPlane = () => {
+	const frame = useCurrentFrame();
+	const mask = frame % 2 === 1;
+	return (
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				perspective: 600,
+				perspectiveOrigin: '0 0',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					top: 16,
+					width: 160,
+					height: 80,
+					backgroundColor: 'navy',
+					transformOrigin: '0 0',
+					transform: 'translateZ(200px)',
+					filter: mask ? 'none' : 'brightness(2)',
+					maskImage: mask
+						? 'linear-gradient(to right,black 50%,transparent 50%)'
+						: 'none',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 16,
+						width: 32,
+						height: 32,
+						backgroundColor: 'red',
+					}}
+				/>
+				{frame < 2 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: -17920,
+							top: 0,
+							width: 32,
+							height: 32,
+							backgroundColor: 'orange',
+						}}
+					/>
+				) : null}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const zoomedPlane = {
+	id: 'zoomed-plane',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 4,
+	component: ZoomedPlane,
 } as const;

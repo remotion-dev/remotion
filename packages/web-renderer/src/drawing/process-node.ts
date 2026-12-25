@@ -35,6 +35,7 @@ import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	boundFilterRaster,
 	getFilterStrips,
+	getFrontFacingZoom,
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
@@ -1597,6 +1598,45 @@ export const processNode = async ({
 			}
 		}
 
+		// The last device pixel can extend past the CSS cutout at a fractional scale.
+		const destination = new DOMRect(
+			rasterParent.x,
+			rasterParent.y,
+			context.canvas.width / scale,
+			context.canvas.height / scale,
+		);
+		// Filter and mask bounds can add distant descendants back after
+		// the 3D viewport crop. Choose the texture density from the visible
+		// source and its filter halo before applying the layer size limit.
+		const zoom =
+			is3DPrecomposition &&
+			(filter || precompositing.needsMaskImage) &&
+			!filter?.includes('url(')
+				? getFrontFacingZoom(totalMatrix)
+				: null;
+		if (
+			zoom !== null &&
+			Math.max(precomposeRect.width, precomposeRect.height) *
+				rasterScale *
+				zoom >
+				MAX_LAYER_SIZE
+		) {
+			const clipped = getVisibleLayerGeometry({
+				element,
+				filter,
+				totalMatrix,
+				parentRect: destination,
+				layer: {
+					rect: precomposeRect,
+					drawRect: precomposeRect,
+					scale: rasterScale,
+					pixelWidth: null,
+					pixelHeight: null,
+				},
+			});
+			if (clipped) precomposeRect = clipped.drawRect;
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
@@ -1672,13 +1712,6 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		// The last device pixel can extend past the CSS cutout at a fractional scale.
-		const destination = new DOMRect(
-			rasterParent.x,
-			rasterParent.y,
-			context.canvas.width / scale,
-			context.canvas.height / scale,
-		);
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
