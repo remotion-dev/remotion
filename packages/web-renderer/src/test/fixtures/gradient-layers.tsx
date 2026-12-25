@@ -332,6 +332,39 @@ const GradientLayers = () => {
 	if (frame === 2)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 180,
+						top: 144,
+						width: 100,
+						height: 20,
+						boxShadow: '3px 3px 0 #f24',
+						color: 'red',
+						backgroundImage:
+							'conic-gradient(currentColor 50%, transparent 0deg)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 8,
+						top: 32,
+						width: 100,
+						font: '0px/8px Arial',
+					}}
+				>
+					<span
+						style={{
+							padding: '2px 0',
+							boxShadow: '0 0 0 transparent',
+							backgroundImage: 'conic-gradient(blue 50%,red 0deg)',
+						}}
+					>
+						<span style={{display: 'inline-block', width: 80}} />
+						<span style={{display: 'inline-block', width: 60}} />
+					</span>
+				</div>
 				{[
 					{
 						backgroundImage: 'conic-gradient(#ffba35 50%, #162651 0deg)',

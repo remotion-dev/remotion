@@ -155,6 +155,7 @@ export const prepareShadowBox = async ({
 					borderStyle: style.borderStyle,
 					borderWidth: style.borderWidth,
 					borderColor: style.borderColor,
+					color: style.color,
 					backgroundImage: style.backgroundImage,
 					backgroundOrigin: style.backgroundOrigin,
 					backgroundSize: style.backgroundSize,

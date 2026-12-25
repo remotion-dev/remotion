@@ -770,6 +770,9 @@ export const processNode = async ({
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		// A single gradient snapshot would also fill gaps between inline fragments.
+		(computedStyle.backgroundImage === 'none' ||
+			(transforms.inlineFragments?.length ?? 0) <= 1) &&
 		// Decorations paint separately from the shadow image. Apply opacity
 		// only after both have been drawn into the group.
 		(element === rootElement || opacity === 1 || !hasGeneratedBoxes(element)) &&
