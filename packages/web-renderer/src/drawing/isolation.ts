@@ -110,9 +110,10 @@ export const hasStackingHintOrAnimation = (
 
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
-export const createsStackingContext = (element: Element) => {
-	const style = getComputedStyle(element);
-
+export const createsStackingContextForStyle = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
 	// display: contents has no box, so its children participate directly in
 	// the ancestor's stacking context even if these properties are specified.
 	if (style.display === 'contents') return false;
@@ -146,6 +147,9 @@ export const createsStackingContext = (element: Element) => {
 		hasStackingHintOrAnimation(element, style)
 	);
 };
+
+export const createsStackingContext = (element: Element) =>
+	createsStackingContextForStyle(element, getComputedStyle(element));
 
 // A transparent host with no other paint can travel with its generated
 // boxes when they all participate at the same positive stack level.

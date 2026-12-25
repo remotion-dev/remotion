@@ -16,53 +16,8 @@ test('absolute decorations respect child paint order and group opacity', async (
 		inputProps: {},
 		allowHtmlInCanvas: false,
 	});
-	// The projection samples a fractional edge differently across engines.
-	// Use ordinary boxes at the same coordinates as a control for that frame.
-	const [control] = await renderFramesOnWeb({
-		composition: {
-			...generatedOverlay,
-			component: () => (
-				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
-					<div
-						style={{
-							position: 'absolute',
-							left: 0.5,
-							width: 80,
-							height: 100,
-							transform: 'rotateY(60deg)',
-						}}
-					>
-						<div
-							style={{
-								position: 'relative',
-								width: 320,
-								height: 100,
-								opacity: 0.4,
-							}}
-						>
-							<div style={{width: 40, height: 20, backgroundColor: 'lime'}} />
-							<div
-								style={{
-									position: 'absolute',
-									left: 160,
-									top: 40,
-									width: 120,
-									height: 50,
-									backgroundColor: 'blue',
-								}}
-							/>
-						</div>
-					</div>
-				</div>
-			),
-		},
-		frames: [19],
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
 	for (const frame of frames) {
-		if (frame === 27 || frame === 28) continue;
+		if (frame === 27 || frame === 28 || frame === 33) continue;
 		// Firefox can sample the upper and lower rows of the rotated texture
 		// differently from a flat rectangle. Compare the same projected plane.
 		if (frame === 17 && t.task.file.projectName === 'firefox') {
@@ -86,7 +41,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 		if (frame === 19) {
 			await expectExactPixels(
 				generatedOverlay,
-				await control.blob({format: 'png'}),
+				await results[33].blob({format: 'png'}),
 				await results[frame].blob({format: 'png'}),
 			);
 			continue;
@@ -98,12 +53,16 @@ test('absolute decorations respect child paint order and group opacity', async (
 		ctx.fillRect(0, 0, 360, 240);
 		// Composite both rectangles as one layer so the browser rounds opacity.
 		const layer = new OffscreenCanvas(360, 240).getContext('2d')!;
-		if (frame === 25 || frame >= 29) {
+		if (frame === 25 || frame === 29 || frame === 30) {
 			if (frame === 30) {
 				layer.fillStyle = 'black';
 				layer.fillRect(120, 0, 1, 240);
 				layer.fillStyle = 'blue';
-				layer.fillRect(160, 0, 40, 40);
+				layer.fillRect(60, 140, 40, 40);
+				layer.globalCompositeOperation = 'destination-over';
+				layer.fillStyle = 'orange';
+				layer.fillRect(0, 0, 120, 240);
+				layer.globalCompositeOperation = 'source-over';
 			}
 
 			layer.fillStyle = 'lime';
@@ -119,6 +78,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 			layer.fillStyle = 'blue';
 			layer.fillRect(24, 60, 312, 120);
 			if (frame !== 21) {
+				if (frame === 32) layer.globalAlpha = 0.5;
 				layer.fillStyle = 'lime';
 				layer.fillRect(0, 0, 120, 120);
 			}

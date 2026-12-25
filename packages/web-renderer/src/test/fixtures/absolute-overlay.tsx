@@ -3,11 +3,11 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
-	if (frame === 25 || frame >= 29) {
+	if (frame === 25 || frame === 29 || frame === 30) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";display:block;position:relative;width:120px;height:120px;background:lime}`}</style>
-				<style>{`.${className}-shown::before {content:"";position:absolute;top:0;left:160px;width:40px;height:40px;background:blue} .${className}-hidden::before {content:"";position:absolute;display:none}`}</style>
+				<style>{`.${className}-shown::before {content:"";position:absolute;top:140px;left:60px;width:40px;height:40px;background:blue} .${className}-hidden::before {content:"";position:absolute;display:none}`}</style>
 				<div
 					className={
 						frame === 30
@@ -33,6 +33,7 @@ const Overlay = () => {
 							float: 'left',
 							width: 120,
 							height: frame === 30 ? 240 : 120,
+							backgroundColor: frame === 30 ? 'orange' : undefined,
 							outline: frame === 30 ? '1px solid black' : 'none',
 						}}
 					/>
@@ -96,7 +97,7 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame >= 20 && frame < 25) {
+	if ((frame >= 20 && frame < 25) || frame === 31 || frame === 32) {
 		const sibling = (
 			<div
 				style={{
@@ -111,7 +112,7 @@ const Overlay = () => {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::before{content:"";position:absolute;inset:60px 24px;background:blue}
- .${className} > .leaf::after{content:"";display:block;position:${frame === 21 ? 'static' : 'relative'};width:120px;height:120px;background:lime}`}</style>
+ .${className} > .leaf::after{content:"";display:block;position:${frame === 21 || frame >= 31 ? 'static' : 'relative'};transform:${frame === 31 ? 'translateX(0)' : 'none'};opacity:${frame === 32 ? 0.5 : 1};width:120px;height:120px;background:lime}`}</style>
 				<div className={className} style={{position: 'absolute', inset: 0}}>
 					{frame === 23 ? sibling : null}
 					<div
@@ -129,8 +130,8 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame === 18 || frame === 19) {
-		const projected = frame === 19;
+	if (frame === 18 || frame === 19 || frame === 33) {
+		const projected = frame !== 18;
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";position:absolute;left:${projected ? 160 : 0}px;top:${projected ? 40 : 150}px;width:120px;height:50px;background:blue}`}</style>
@@ -144,7 +145,7 @@ const Overlay = () => {
 					}}
 				>
 					<div
-						className={className}
+						className={frame === 33 ? undefined : className}
 						style={{
 							position: 'relative',
 							width: 320,
@@ -155,6 +156,18 @@ const Overlay = () => {
 						}}
 					>
 						<div style={{width: 40, height: 20, backgroundColor: 'lime'}} />
+						{frame === 33 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 160,
+									top: 40,
+									width: 120,
+									height: 50,
+									backgroundColor: 'blue',
+								}}
+							/>
+						) : null}
 					</div>
 				</div>
 			</AbsoluteFill>
@@ -388,5 +401,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 31,
+	durationInFrames: 34,
 } as const;

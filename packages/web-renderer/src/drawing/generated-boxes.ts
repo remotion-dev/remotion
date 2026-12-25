@@ -7,6 +7,7 @@ import {drawPerspectiveFill} from './draw-perspective-fill';
 import {supportsProjectedGroups} from './has-hard-image-edges';
 import {
 	createsStackingContext,
+	createsStackingContextForStyle,
 	isFlexOrGridContainer,
 	preserves3d,
 } from './isolation';
@@ -204,7 +205,7 @@ export const decorationPhase = (
 		} else if (
 			first &&
 			paint.overflow === 'visible' &&
-			paint.outlineStyle === 'none' &&
+			(paint.outlineStyle === 'none' || parseFloat(paint.outlineOffset) >= 0) &&
 			hasGeneratedBoxes(child)
 		) {
 			// A static leaf paints its background in flow. Its generated image
@@ -218,7 +219,9 @@ export const decorationPhase = (
 				boxes.length &&
 				boxes.every(
 					(pseudo) =>
-						pseudo.position === 'relative' &&
+						(pseudo.position === 'relative' ||
+							(pseudo.position === 'static' &&
+								createsStackingContextForStyle(child, pseudo))) &&
 						(pseudo.zIndex === 'auto' || pseudo.zIndex === '0'),
 				)
 			)
@@ -234,7 +237,9 @@ export const decorationPhase = (
 		Array.from(element.childNodes).some(
 			(child) =>
 				!(child instanceof HTMLElement) ||
-				(!positioned.has(child) && getComputedStyle(child).float === 'none'),
+				(!positioned.has(child) &&
+					(getComputedStyle(child).float === 'none' ||
+						(hasGeneratedBoxes(child) && !leaves.includes(child)))),
 		)
 	)
 		return null;
