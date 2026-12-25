@@ -1586,6 +1586,12 @@ export const processNode = async ({
 				return panelFilter && panelFilter !== 'none';
 			})
 		) {
+			// Absolutely positioned children can give an empty mask nonempty
+			// subtree bounds. Its border box still clips all of their paint.
+			if (rasterDimensions.width <= 0 || rasterDimensions.height <= 0) {
+				return {type: 'skip-children'};
+			}
+
 			const bounds = getBiggestBoundingClientRect(
 				element,
 				{includePaintOutsets: true, scope: 'root', filterRoot: null},

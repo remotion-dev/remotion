@@ -105,26 +105,30 @@ test(
 	},
 );
 
-test('a distant child cannot black out a tilted gradient mask', async () => {
-	const render = async (frame: number) =>
-		(
-			await renderStillOnWeb({
-				composition: tiltedMask,
-				allowHtmlInCanvas: false,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-			})
-		).blob({format: 'png'});
-	const control = await render(2);
-	for (const frame of [0, 1]) {
-		const actual = await render(frame);
-		const comparison = await compareNativePixels(control, actual);
-		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
-			0,
-		);
-	}
-});
+test.each([0, 3])(
+	'a distant child cannot black out a tilted gradient mask at frame %i',
+	async (start) => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: tiltedMask,
+					allowHtmlInCanvas: false,
+					frame,
+					inputProps: {},
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const control = await render(start + 2);
+		for (const frame of [start, start + 1]) {
+			const actual = await render(frame);
+			const comparison = await compareNativePixels(control, actual);
+			expect(
+				comparison.mismatchedPixels,
+				comparison.evidence ?? undefined,
+			).toBe(0);
+		}
+	},
+);
 
 test('renders rotated preserve-3d scenes and perspective', async () => {
 	await page.viewport(1280, 720);

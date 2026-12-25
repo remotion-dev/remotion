@@ -18,8 +18,10 @@ const TiltedMask = () => {
 					position: 'absolute',
 					left: 24,
 					top: 16,
-					width: 160,
-					height: 80,
+					width: frame === 4 ? 0 : 160,
+					height: frame === 3 ? 'auto' : 80,
+					outline: frame >= 3 ? '0px solid transparent' : undefined,
+					display: frame === 5 ? 'none' : 'block',
 					background: 'navy',
 					transformOrigin: '0 0',
 					transform: 'translateZ(150px) rotateY(28deg)',
@@ -40,7 +42,7 @@ const TiltedMask = () => {
 					<div
 						style={{
 							position: 'absolute',
-							left: frame === 0 ? 17920 : -17920,
+							left: frame === 1 ? -17920 : 17920,
 							top: 0,
 							width: 32,
 							height: 32,
@@ -58,6 +60,6 @@ export const tiltedMask = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 6,
 	component: TiltedMask,
 } as const;
