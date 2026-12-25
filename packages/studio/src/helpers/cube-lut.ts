@@ -25,9 +25,8 @@ export const parseCubeLut = (text: string): CubeLut => {
 			continue;
 		}
 
-		const titleMatch = line.match(/^TITLE\s+"([^"]*)"\s*(?:#.*)?$/);
-		const [keyword, ...values] = line.replace(/#.*$/, '').trim().split(/\s+/);
-		const numbers = values.map(Number);
+		const withoutComment = line.replace(/#.*$/, '').trim();
+		const [keyword, ...values] = withoutComment.split(/\s+/);
 		const isHeader = /^[A-Z][A-Z0-9_]*$/.test(keyword);
 
 		if (isHeader) {
@@ -42,11 +41,13 @@ export const parseCubeLut = (text: string): CubeLut => {
 			headers.add(keyword);
 		}
 
-		if (keyword === 'TITLE' && titleMatch) {
-			title = titleMatch[1];
+		if (keyword === 'TITLE') {
+			const quotedTitle = line.match(/^TITLE\s+"([^"]*)"\s*(?:#.*)?$/);
+			title = quotedTitle?.[1] ?? withoutComment.slice(keyword.length).trim();
 			continue;
 		}
 
+		const numbers = values.map(Number);
 		if (keyword === 'LUT_1D_SIZE' || keyword === 'LUT_3D_SIZE') {
 			if (type !== null) {
 				throw new Error('Combined 1D and 3D LUTs are not supported.');
