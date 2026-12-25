@@ -114,6 +114,34 @@ const takeMeasurement = ({
 	};
 };
 
+// A font without glyphs for the text (e.g. a Latin subset for a Persian word)
+// can have the same dimensions as the fallback font even if it is loaded.
+// Measuring Latin letters tells the two cases apart, and `document.fonts.check()`
+// catches a subset that does cover the text but is still loading.
+const isLoadedWithoutGlyphsForText = (
+	word: Omit<Word, 'fontFamily'>,
+	computedFontFamily: string,
+) => {
+	const latin = {...word, text: 'abcdefghijklm'};
+	const withFont = takeMeasurement({
+		...latin,
+		fontFamily: computedFontFamily,
+	}).boundingBox;
+	const withFallback = takeMeasurement({
+		...latin,
+		fontFamily: null,
+	}).boundingBox;
+
+	return (
+		(withFont.width !== withFallback.width ||
+			withFont.height !== withFallback.height) &&
+		document.fonts.check(
+			`${word.fontWeight ?? 'normal'} 16px ${computedFontFamily}`,
+			word.text,
+		)
+	);
+};
+
 /*
  * @description Calculates the width and height of specified text to be used for layout calculations. Only works in the browser, not in Node.js or Bun.
  * @see [Documentation](https://remotion.dev/docs/layout-utils/measure-text)
@@ -169,7 +197,19 @@ export const measureText = ({
 		if (
 			sameAsFallbackFont &&
 			computedFallback !== computedFontFamily &&
-			new Set(text).size > 4
+			new Set(text).size > 4 &&
+			!isLoadedWithoutGlyphsForText(
+				{
+					text,
+					fontSize,
+					fontVariantNumeric,
+					fontWeight,
+					letterSpacing,
+					additionalStyles,
+					textTransform,
+				},
+				computedFontFamily,
+			)
 		) {
 			const err = [
 				`Called measureText() with "fontFamily": ${JSON.stringify(
