@@ -21,6 +21,7 @@ import {
 	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
+import {tiltedMask} from './fixtures/tilted-mask';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -353,4 +354,25 @@ test('keeps animated and generated planes behind a hidden card', async (t) => {
 		frame: 0,
 		scale: 1,
 	});
+});
+
+test('a distant child cannot black out a tilted gradient mask', async () => {
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: tiltedMask,
+				allowHtmlInCanvas: false,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	const control = await render(2);
+	for (const frame of [0, 1]) {
+		const actual = await render(frame);
+		const comparison = await compareNativePixels(control, actual);
+		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
+			0,
+		);
+	}
 });

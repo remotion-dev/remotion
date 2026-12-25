@@ -1597,6 +1597,34 @@ export const processNode = async ({
 			}
 		}
 
+		// A distant child can push a tilted texture past WebGL's size limit,
+		// turning the plane black. A border-box mask clips that overflow.
+		const mask = precompositing.needsMaskImage;
+		if (
+			is3DPrecomposition &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			mask?.type === 'layers' &&
+			mask.style.maskClip === 'border-box' &&
+			mask.layers.every((maskLayer) => maskLayer?.type === 'gradient') &&
+			!filter &&
+			!hasBackdrop &&
+			Math.max(precomposeRect.width, precomposeRect.height) * rasterScale >
+				MAX_LAYER_SIZE &&
+			Math.max(rasterDimensions.width, rasterDimensions.height) * rasterScale <=
+				MAX_LAYER_SIZE &&
+			!Array.from(element.getElementsByTagName('*')).some((descendant) => {
+				const panelFilter = getComputedStyle(descendant).backdropFilter;
+				return panelFilter && panelFilter !== 'none';
+			})
+		) {
+			const bounds = getBiggestBoundingClientRect(
+				element,
+				{includePaintOutsets: true, scope: 'root', filterRoot: null},
+				true,
+			);
+			precomposeRect = roundToExpandRect(plane?.toRaster(bounds) ?? bounds);
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
