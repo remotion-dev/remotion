@@ -1100,7 +1100,12 @@ export const drawElement = async ({
 									context.save();
 									try {
 										context.setTransform(transform);
-										paintDecoration();
+										const restore = clipBox(context, element, internalState);
+										try {
+											paintDecoration();
+										} finally {
+											restore?.();
+										}
 									} finally {
 										context.restore();
 									}

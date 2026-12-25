@@ -30,7 +30,7 @@ import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
 import {hasPixelAlignedShadow} from './filter-outsets';
-import {hasGeneratedBoxes} from './generated-boxes';
+import {decorationPhase, hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	boundFilterRaster,
@@ -800,7 +800,9 @@ export const processNode = async ({
 						!hidden &&
 						!splitAcrossPaint &&
 						totalMatrix.is2D &&
-						element.hasChildNodes()
+						element.hasChildNodes() &&
+						// A shadow capture can absorb the leaf fill, but not its parent's decoration.
+						!decorationPhase(element, computedStyle)
 							? internalState.visibility
 							: null,
 					element,

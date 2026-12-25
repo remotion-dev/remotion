@@ -3,6 +3,58 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
+	if (frame >= 6) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::${frame === 8 ? 'before' : 'after'}{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
+				<div
+					style={{
+						position: 'relative',
+						width: frame === 7 ? 200 : 360,
+						height: 240,
+						overflow: frame === 7 ? 'clip' : 'visible',
+					}}
+				>
+					<div
+						className={className}
+						style={{
+							position: 'absolute',
+							width: 360,
+							height: 240,
+							backgroundColor: 'white',
+							...(frame === 6
+								? {
+										overflow: 'hidden',
+										borderRadius: 16,
+										boxShadow: '2px 2px white',
+									}
+								: {}),
+							textAlign: 'center',
+							lineHeight: '240px',
+						}}
+					>
+						{frame === 8 ? (
+							<span style={{display: 'contents', position: 'relative'}}>
+								Title
+							</span>
+						) : (
+							<div
+								style={{
+									position: frame === 7 ? 'fixed' : 'absolute',
+									left: 40,
+									top: 20,
+									width: 260,
+									height: 200,
+									backgroundColor: 'lime',
+								}}
+							/>
+						)}
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>{`.${className}::${frame === 2 || frame === 5 ? 'after' : 'before'}{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
@@ -38,5 +90,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 9,
 } as const;

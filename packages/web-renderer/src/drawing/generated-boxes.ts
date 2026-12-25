@@ -192,7 +192,11 @@ export const decorationPhase = (
 			(style.display === 'flex' && (paint.order !== '0' || box.order !== '0'))
 		)
 			return null;
-		if (first && (paint.position !== 'static' || createsStackingContext(child)))
+		if (
+			first &&
+			paint.display !== 'contents' &&
+			(paint.position !== 'static' || createsStackingContext(child))
+		)
 			return 'before';
 	}
 
