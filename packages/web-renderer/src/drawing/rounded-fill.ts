@@ -2,6 +2,7 @@ import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
+import {needsPremultipliedGradient} from './parse-linear-gradient';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
@@ -95,13 +96,35 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
+	// When a zoom lands between device pixels, keep the gradient in
+	// local CSS pixels just like a rotated layer. Let drawImage apply the
+	// transform once, without rounding the gradient endpoints.
+	const fractionalZoom =
+		matrix.a > 0 &&
+		matrix.a === matrix.d &&
+		!Number.isInteger(matrix.a) &&
+		(!Number.isInteger(left * matrix.a + matrix.e) ||
+			!Number.isInteger(top * matrix.d + matrix.f) ||
+			!Number.isInteger(width * matrix.a) ||
+			!Number.isInteger(height * matrix.d));
+	const localGradient =
+		(matrix.b !== 0 || matrix.c !== 0 || fractionalZoom) &&
+		!slices &&
+		!outlined &&
+		!bordered &&
+		style.borderRadius === '0px' &&
+		style.backgroundClip === 'border-box' &&
+		style.backgroundSize === 'auto' &&
+		style.backgroundPosition === '0% 0%' &&
+		needsPremultipliedGradient(style.backgroundImage);
 	if (
-		matrix.a <= 0 ||
-		matrix.d !== matrix.a ||
-		matrix.b !== 0 ||
-		matrix.c !== 0 ||
-		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
-		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
+		!localGradient &&
+		(matrix.a <= 0 ||
+			matrix.d !== matrix.a ||
+			matrix.b !== 0 ||
+			matrix.c !== 0 ||
+			(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
+			(!slices && !Number.isInteger(top * matrix.d + matrix.f)))
 	)
 		return false;
 
@@ -143,8 +166,8 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	const w = slices || localGradient ? width : paintWidth * matrix.a;
+	const h = slices || localGradient ? height : paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||

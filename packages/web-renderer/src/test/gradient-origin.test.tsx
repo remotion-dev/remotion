@@ -366,3 +366,61 @@ test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
 		).toBe(0);
 	},
 );
+
+test('interpolates translucent stops inside transformed panels', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 2,
+		cases: [
+			{transform: 'translateZ(12px)', width: 68, backgroundSize: '17px 100%'},
+			{transform: 'scale(2)', width: 68, backgroundSize: '8.5px 100%'},
+			{
+				transform: 'translateX(32px) rotate(90deg)',
+				width: 17,
+				backgroundSize: 'auto',
+			},
+			{
+				transform: 'translateY(17px) rotate(-90deg)',
+				width: 17,
+				backgroundSize: 'auto',
+			},
+			// The gradient spans 51 device pixels. Its bottom falls halfway
+			// through a pixel below the visible frame.
+			{transform: 'scale(1.5)', width: 34, height: 41, backgroundSize: 'auto'},
+		].map(({transform, width, height = 32, backgroundSize}, i) => ({
+			composition: {
+				id: 'GradientPanel' + i,
+				width: 160,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 46,
+								top: 24,
+								width,
+								height,
+								transformOrigin: width === 68 ? 'center' : '0 0',
+								transform,
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									backgroundImage:
+										'linear-gradient(90deg, #ff0000cc, #0000ff66)',
+									backgroundSize,
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+		})),
+	});
+});

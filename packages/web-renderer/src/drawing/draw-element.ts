@@ -786,12 +786,12 @@ export const drawElement = async ({
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
 		(hasRepeatingGradient(backgroundImage)
-			? computedStyle.backgroundClip
+			? !hasCssTransform &&
+				computedStyle.backgroundClip
 					.split(',')
 					.every((clip) => clip.trim() === 'border-box')
 			: computedStyle.backgroundClip === 'border-box' &&
