@@ -54,6 +54,8 @@ The `background-repeat` property is <a style={{color: 'green'}}>supported</a> fo
 The `background-clip` property is <a style={{color: 'green'}}>supported</a>.  
 Other `background-image` values and other `background-*` properties are <a style={{color: 'red'}}>not supported</a>.
 
+An empty `<div>` can use linear, radial and conic gradient backgrounds on `::before` and `::after` with `content: ""`. Repeating gradients and layers made entirely of gradients are supported. Fixed backgrounds and layers containing URLs are unsupported on these pseudo-elements. Colors can differ slightly from native browser output.
+
 ### Borders and border radius
 
 The `border`, `border-style`, `border-color`, `border-width` properties are <a style={{color: 'green'}}>supported</a>.  

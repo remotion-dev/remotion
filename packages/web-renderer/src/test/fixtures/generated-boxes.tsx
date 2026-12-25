@@ -1,6 +1,34 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 163 || frame === 164) {
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>{`
+					.generated-bands::before, .generated-bands::after {
+						content: "";
+						position: absolute;
+						inset: 0;
+					}
+					.generated-bands::before {
+						background: linear-gradient(90deg, red ${frame === 163 ? 25 : 75}%, blue 0) center top / 320px 140px no-repeat;
+					}
+					.generated-bands::after {
+						background: repeating-linear-gradient(90deg, lime 0 20px, transparent 20px 40px),
+							linear-gradient(black,black);
+						background-size: 320px 40px;
+						background-position: center bottom;
+						background-repeat: no-repeat;
+					}
+				`}</style>
+				<div
+					className="generated-bands"
+					style={{position: 'absolute', inset: 20}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 155) {
 		return (
 			<AbsoluteFill style={{background: 'white', padding: 50}}>
@@ -727,5 +755,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 163,
+	durationInFrames: 165,
 } as const;

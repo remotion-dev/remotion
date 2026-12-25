@@ -13,6 +13,17 @@ import {drawPaddedDecorations, type DecorationFace} from './padded-decorations';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
+// Only copy self-contained images into the isolated SVG. A mixed stack
+// with a URL still needs external resource loading.
+const hasSupportedBackground = (style: CSSStyleDeclaration) =>
+	style.backgroundImage === 'none' ||
+	(splitAtTopLevel(style.backgroundImage, ',').every(
+		(layer) =>
+			layer === 'none' ||
+			/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(layer),
+	) &&
+		!style.backgroundAttachment.includes('fixed'));
+
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // CSS applies the individual rotate and scale before the transform list.
@@ -400,7 +411,7 @@ export const drawGeneratedBoxes = async ({
 			if (
 				pseudo.content !== '""' ||
 				Number(pseudo.zIndex) < 0 ||
-				pseudo.backgroundImage !== 'none' ||
+				!hasSupportedBackground(pseudo) ||
 				pseudo.position === 'fixed' ||
 				pseudo.position === 'sticky' ||
 				pseudo.filter !== 'none' ||
@@ -453,6 +464,12 @@ export const drawGeneratedBoxes = async ({
 				'border-radius',
 				'corner-shape',
 				'background-color',
+				'background-image',
+				'background-size',
+				'background-position',
+				'background-repeat',
+				'background-origin',
+				'background-blend-mode',
 				'background-clip',
 				'box-shadow',
 				'outline-style',

@@ -205,3 +205,50 @@ test('applies wrapper opacity once to a projected generated face', async (t) => 
 		}
 	}
 });
+
+test('updates gradient stops and repeated layers on pseudo-elements after seeking', async (t) => {
+	const frames = [163, 164];
+	const results = await renderFramesOnWeb({
+		composition: generatedBoxes,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
+		const actual = await results[index].blob({format: 'png'});
+		// WebKit dithers gradients in SVG images even on flat color stops.
+		// Keep its exact pixels instead of allowing a channel tolerance.
+		if (t.task.file.projectName === 'webkit') {
+			await testImage({
+				blob: actual,
+				testId: `generated-bands-${frame}`,
+				threshold: 0,
+				allowedMismatchedPixelRatio: 0,
+			});
+			continue;
+		}
+
+		const canvas = new OffscreenCanvas(
+			generatedBoxes.width,
+			generatedBoxes.height,
+		);
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = 'white';
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.fillStyle = 'blue';
+		ctx.fillRect(20, 20, 320, 140);
+		ctx.fillStyle = 'red';
+		ctx.fillRect(20, 20, frame === 163 ? 80 : 240, 140);
+		ctx.fillStyle = 'black';
+		ctx.fillRect(20, 180, 320, 40);
+		ctx.fillStyle = 'lime';
+		for (let x = 20; x < 340; x += 40) ctx.fillRect(x, 180, 20, 40);
+		const expected = await canvas.convertToBlob();
+
+		expect(
+			(await compareNativePixels(expected, actual)).mismatchedPixels,
+			`frame ${frame}`,
+		).toBe(0);
+	}
+});
