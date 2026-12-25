@@ -961,7 +961,6 @@ export const drawElement = async ({
 			// gradient is their only background layer.
 			if (
 				!decorated &&
-				!outlined &&
 				(needsGradientRaster(layer.backgroundImage) ||
 					(layers &&
 						computedStyle.borderWidth === '0px' &&

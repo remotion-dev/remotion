@@ -66,10 +66,32 @@ const GradientLayers = () => {
 
 	const url = 'url("' + stripes + '")';
 	if (frame >= 27) {
-		const backgroundImage = frame >= 29 ? conic : conic + ', ' + url;
+		const framed = frame >= 31;
+		const backgroundImage = framed
+			? 'repeating-linear-gradient(90deg, black 0px 24px, blue 24px 48px)'
+			: frame >= 29
+				? conic
+				: conic + ', ' + url;
+		const frameStyle = framed
+			? ({
+					position: 'absolute',
+					left: 8,
+					top: 8,
+					border: '8px solid green',
+					outline: '4px solid red',
+					boxSizing: 'content-box',
+					width: 288,
+					height: 148,
+				} as const)
+			: {};
+		const paint = {...frameStyle, backgroundImage};
 		return (
 			<AbsoluteFill
-				style={{backgroundImage: frame % 2 === 0 ? backgroundImage : 'none'}}
+				style={{
+					backgroundColor: framed ? 'white' : undefined,
+					backgroundImage:
+						frame === 28 || frame === 30 ? backgroundImage : undefined,
+				}}
 			>
 				<canvas
 					ref={(canvas) => {
@@ -78,9 +100,9 @@ const GradientLayers = () => {
 						ctx.fillStyle = 'red';
 						ctx.fillRect(120, 60, 80, 60);
 					}}
-					width={320}
-					height={180}
-					style={{backgroundImage: frame % 2 === 1 ? backgroundImage : 'none'}}
+					width={framed ? 288 : 320}
+					height={framed ? 148 : 180}
+					style={frame % 2 === 1 ? paint : frameStyle}
 				/>
 			</AbsoluteFill>
 		);
@@ -460,5 +482,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 31,
+	durationInFrames: 32,
 } as const;

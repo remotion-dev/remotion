@@ -100,7 +100,7 @@ export const drawRoundedFill = async ({
 	// background-origin and background-clip without painting them twice.
 	const bordered = style.borderWidth !== '0px';
 	const layerBorder = Boolean(background) && bordered;
-	const outlined = style.outlineStyle !== 'none';
+	const outlined = !background && style.outlineStyle !== 'none';
 	// The canvas applies the transform after rasterization. A CSS-only fill
 	// has no canvas fallback if its destination is off the pixel grid.
 	const rasterOnly =
@@ -111,6 +111,7 @@ export const drawRoundedFill = async ({
 		!(
 			element instanceof HTMLDivElement ||
 			element instanceof HTMLSpanElement ||
+			(background && rasterOnly && element instanceof HTMLElement) ||
 			// A single layer is followed by the normal content pass. Only
 			// whole-box replacement would discard the element's bitmap.
 			(element instanceof HTMLElement &&
@@ -272,7 +273,7 @@ export const drawRoundedFill = async ({
 							borderColor: layerBorder ? 'transparent' : style.borderColor,
 						}
 					: {}),
-				outline: style.outline,
+				outline: outlined ? style.outline : undefined,
 				outlineOffset: style.outlineOffset,
 				backgroundImage: fill.backgroundImage,
 				backgroundSize: fill.backgroundSize,
