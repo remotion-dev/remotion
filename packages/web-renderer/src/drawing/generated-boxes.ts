@@ -24,6 +24,46 @@ const hasSupportedBackground = (style: CSSStyleDeclaration) =>
 	) &&
 		!style.backgroundAttachment.includes('fixed'));
 
+// Pseudo-elements do not expose clientWidth. Measure an empty scroll box
+// in the source document because an SVG image can use classic scrollbars
+// even when the document uses overlay scrollbars.
+const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
+	box.style.overflow = pseudo.overflow;
+	box.style.scrollbarGutter = pseudo.scrollbarGutter;
+	box.style.scrollbarWidth = pseudo.scrollbarWidth;
+	if (pseudo.scrollbarWidth === 'none' || !/auto|scroll/.test(pseudo.overflow))
+		return;
+	const probe = box.ownerDocument.createElement('div');
+	probe.style.cssText =
+		'all:initial;display:block;visibility:hidden;position:fixed;contain:strict;width:100px;height:100px';
+	probe.style.overflow = pseudo.overflow;
+	probe.style.scrollbarGutter = pseudo.scrollbarGutter;
+	probe.style.scrollbarWidth = pseudo.scrollbarWidth;
+	box.ownerDocument.body.appendChild(probe);
+	try {
+		if (
+			probe.clientWidth === probe.offsetWidth &&
+			probe.clientHeight === probe.offsetHeight
+		) {
+			box.style.scrollbarWidth = 'none';
+			return;
+		}
+
+		// Resolved content-box dimensions can already exclude the gutter.
+		// Restore that space before the replica reserves it again.
+		if (pseudo.boxSizing !== 'content-box') return;
+		const measured = getComputedStyle(probe);
+		for (const axis of ['width', 'height'] as const) {
+			const gutter = 100 - parseFloat(measured[axis]);
+			if (gutter > 0 && pseudo[axis].endsWith('px')) {
+				box.style[axis] = parseFloat(pseudo[axis]) + gutter + 'px';
+			}
+		}
+	} finally {
+		probe.remove();
+	}
+};
+
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // CSS applies the individual rotate and scale before the transform list.
@@ -509,9 +549,7 @@ export const drawGeneratedBoxes = async ({
 			if (pseudo.backgroundImage !== 'none') {
 				if (pseudo.backgroundAttachment.includes('local'))
 					box.style.backgroundAttachment = pseudo.backgroundAttachment;
-				box.style.overflow = pseudo.overflow;
-				box.style.scrollbarGutter = pseudo.scrollbarGutter;
-				box.style.scrollbarWidth = pseudo.scrollbarWidth;
+				copyScrollGeometry(box, pseudo);
 			}
 
 			// Flex lines are collected before shrinking. A replacement frozen at

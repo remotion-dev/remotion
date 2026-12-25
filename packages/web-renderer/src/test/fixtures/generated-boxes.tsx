@@ -115,6 +115,7 @@ const Component = () => {
 .generated-gutter[data-frame="161"]::-webkit-scrollbar{width:15px}
 .generated-gutter[data-frame="162"]::-webkit-scrollbar{width:22px}
 .generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}
+.generated-gutter[data-frame="139"]::before{overflow:scroll;background-image:linear-gradient(transparent,transparent);background-origin:content-box}
 `}</style>
 				<div
 					className="generated-gutter"
