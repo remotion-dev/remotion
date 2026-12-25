@@ -508,6 +508,7 @@ export const processNode = async ({
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		clipSurface: {scale, x: parentRect.x, y: parentRect.y},
 		layoutTranslation: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,

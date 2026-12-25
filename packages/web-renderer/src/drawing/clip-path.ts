@@ -325,15 +325,130 @@ export const getInnerClip = (node: Element, value: string) => {
 		: null;
 };
 
+const insetRadius = / round ([0-9.]+)px\)$/;
+
+// Drawing a zoomed video or canvas into an intermediate bitmap resamples it
+// before scaling. Keep a single canvas on the destination grid when the clip
+// can be represented by one circular radius.
+const canClipCanvas = (element: HTMLElement, clipPath: string) => {
+	const parent = element.parentElement;
+	const canvas = element.firstChild;
+	const match = insetRadius.exec(clipPath);
+	if (
+		!(canvas instanceof HTMLCanvasElement) ||
+		canvas.nextSibling ||
+		!parent ||
+		!match ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return false;
+	const style = getComputedStyle(element);
+	if (
+		style.transform === 'none' ||
+		// Canvas zoom can snap an overflow host after we measure its bounds.
+		// Keep the mask unless those bounds will drive the clip unchanged.
+		style.overflowX !== 'visible' ||
+		style.overflowY !== 'visible' ||
+		style.position !== 'absolute' ||
+		style.scale !== 'none' ||
+		style.translate !== 'none' ||
+		style.rotate !== 'none' ||
+		style.offsetPath !== 'none' ||
+		style.opacity !== '1' ||
+		style.filter !== 'none' ||
+		style.maskImage !== 'none' ||
+		style.mixBlendMode !== 'normal' ||
+		style.backdropFilter !== 'none' ||
+		style.borderWidth !== '0px' ||
+		style.backgroundImage !== 'none' ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		style.boxShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		element.currentCSSZoom !== 1
+	)
+		return false;
+	const m = new DOMMatrixReadOnly(style.transform);
+	if (
+		!m.is2D ||
+		m.a !== m.d ||
+		m.a <= 1 ||
+		m.b !== 0 ||
+		m.c !== 0 ||
+		element.offsetParent !== parent ||
+		getComputedStyle(parent).overflowY !== 'hidden'
+	)
+		return false;
+	// Only the straight part of the wipe can intersect the parent. Keep
+	// the mask for visible corners and allow for rounded layout metrics.
+	const radius = Number(match[1]);
+	const height = element.offsetHeight;
+	const inset = parseInset(
+		clipPath.slice(6, -1),
+		new DOMRect(0, 0, element.offsetWidth, height),
+	);
+	// A direct canvas clip snaps fractional edges in software Chromium.
+	// Preserve the mask when any visible edge needs partial coverage.
+	const bounds = element.getBoundingClientRect();
+	const viewport = parent.getBoundingClientRect();
+	if (
+		getComputedStyle(parent).overflowX !== 'hidden' ||
+		Math.abs(bounds.width - element.offsetWidth * m.a) > 0.001 ||
+		Math.abs(bounds.height - height * m.d) > 0.001
+	)
+		return false;
+	// CSSOM bounds already include ancestor transforms. Only translations
+	// preserve the local inset axes and edge order used below.
+	for (let node: Element | null = parent; node; node = node.parentElement) {
+		const ancestor = getComputedStyle(node);
+		if (
+			ancestor.scale !== 'none' ||
+			ancestor.rotate !== 'none' ||
+			ancestor.offsetPath !== 'none' ||
+			ancestor.perspective !== 'none'
+		)
+			return false;
+		if (ancestor.transform === 'none') continue;
+		const matrix = new DOMMatrixReadOnly(ancestor.transform);
+		if (
+			!matrix.is2D ||
+			matrix.a !== 1 ||
+			matrix.d !== 1 ||
+			matrix.b !== 0 ||
+			matrix.c !== 0
+		)
+			return false;
+	}
+
+	const left = bounds.left + inset.left * m.a;
+	const right = bounds.right - inset.right * m.a;
+	const aligned = (x: number) =>
+		x <= viewport.left ||
+		x >= viewport.right ||
+		Math.abs(x - Math.round(x)) < 0.0001;
+	return (
+		aligned(left) &&
+		aligned(right) &&
+		bounds.top + (inset.top + radius + 1) * m.d <= viewport.top &&
+		bounds.bottom - (inset.bottom + radius + 1) * m.d >= viewport.bottom
+	);
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
 	filteredSvg: boolean,
+	surface: {scale: number; x: number; y: number} | null,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
 		clipPath.startsWith('inset(') &&
-		clipPath.includes(' round ')
+		clipPath.includes(' round ') &&
+		// A translated opacity layer can start between device pixels even at 1x.
+		((surface !== null &&
+			(!Number.isInteger(surface.scale) ||
+				!Number.isInteger(surface.x * surface.scale) ||
+				!Number.isInteger(surface.y * surface.scale))) ||
+			!canClipCanvas(element, clipPath))
 	)
 		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;
@@ -489,7 +604,9 @@ export function setClipPath({
 			// Canvas draws negative dimensions in reverse. Opposing CSS
 			// insets that meet or cross leave an empty clip instead.
 			if (width > 0 && height > 0) {
-				ctx.rect(x, y, width, height);
+				const radius = insetRadius.exec(clipPath);
+				if (radius) ctx.roundRect(x, y, width, height, Number(radius[1]));
+				else ctx.rect(x, y, width, height);
 			}
 
 			ctx.clip();
