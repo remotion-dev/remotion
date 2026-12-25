@@ -1,7 +1,13 @@
 import {resolveLengthPercentage} from '../background-image-rect';
-import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
+import {
+	getNarrowerRect,
+	getWiderRectAndExpand,
+} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {isColorTransparent} from '../get-background-fill';
 import {hasStackingHintOrAnimation} from '../isolation';
+import {roundToExpandRect} from '../round-to-expand-rect';
+import {transformDOMRect} from '../transform-rect-with-matrix';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
 import {hasClampedLines} from './has-clamped-lines';
@@ -86,6 +92,32 @@ const copyText = (target: HTMLElement, text: string) => {
 	target.append(text.slice(start));
 };
 
+type TextMask = 'alpha' | DOMRect | null;
+
+// Reject runs with separate paints before changing scaffold visibility.
+const hasOnlyMaskRuns = (block: HTMLElement) => {
+	for (const child of block.querySelectorAll('*')) {
+		const style = getComputedStyle(child);
+		if (
+			!child.matches('span,strong,em,b,i,small') ||
+			!isColorTransparent(style.backgroundColor) ||
+			!isColorTransparent(style.webkitTextFillColor) ||
+			style.borderWidth !== '0px' ||
+			style.outlineStyle !== 'none' ||
+			style.textDecorationLine !== 'none' ||
+			style.textShadow !== 'none' ||
+			style.textEmphasisStyle !== 'none' ||
+			parseFloat(style.webkitTextStrokeWidth) !== 0 ||
+			style.opacity !== '1' ||
+			style.backgroundImage !== 'none' ||
+			style.boxShadow !== 'none'
+		)
+			return false;
+	}
+
+	return true;
+};
+
 const inlineRuns = new Set([
 	'span',
 	'strong',
@@ -108,6 +140,7 @@ const copyRuns = (
 	source: HTMLElement,
 	target: HTMLElement,
 	horizontal: boolean,
+	textMask: TextMask,
 ): boolean => {
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
@@ -154,7 +187,13 @@ const copyRuns = (
 		const run = target.ownerDocument.createElement(
 			semanticRuns.has(child.localName) ? child.localName : 'span',
 		);
+		if (textMask && style.visibility !== 'visible') return false;
 		copyTypography(run, style);
+		if (textMask === 'alpha') {
+			run.style.color = 'black';
+			run.style.webkitTextFillColor = 'black';
+		}
+
 		if (semanticRuns.has(child.localName)) run.style.display = style.display;
 		if (child.localName === 'rt' || child.localName === 'ruby') {
 			for (const property of [
@@ -190,7 +229,7 @@ const copyRuns = (
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
 		if (child.hasAttribute('lang')) run.lang = child.lang;
-		if (!copyRuns(child, run, horizontal)) return false;
+		if (!copyRuns(child, run, horizontal, textMask)) return false;
 		target.append(run);
 	}
 
@@ -356,6 +395,7 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	textMask,
 	layerOrigin = null,
 	precedingFloats,
 	rootElement,
@@ -365,6 +405,9 @@ export const drawTextWithSvg = async ({
 	overflow,
 	snapTranslation,
 }: {
+	// An alpha mask is filled by the background painter. A transformed
+	// text box includes its fill so glyphs are rasterized only once.
+	textMask: TextMask;
 	layerOrigin?: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
@@ -378,6 +421,8 @@ export const drawTextWithSvg = async ({
 	parentRect: DOMRect;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }): Promise<boolean> => {
+	if (textMask && block.childElementCount && !hasOnlyMaskRuns(block))
+		return false;
 	const style = getComputedStyle(block);
 	const horizontal = style.writingMode === 'horizontal-tb';
 	// A block fragmented by an ancestor's columns has several independent
@@ -388,10 +433,38 @@ export const drawTextWithSvg = async ({
 			hasPrecedingFloat(block, rootElement, precedingFloats))
 	)
 		return false;
-	const rect = block.getBoundingClientRect();
+	const fillBox = textMask === 'alpha' ? null : textMask;
+	const rect = fillBox ?? block.getBoundingClientRect();
+	// A mask is drawn in the local box. A rotation or reflection can
+	// preserve its measured size while changing the glyph coordinates.
+	if (textMask === 'alpha') {
+		if (
+			Math.round(rect.width) !== block.offsetWidth ||
+			Math.round(rect.height) !== block.offsetHeight
+		)
+			return false;
+		for (
+			let node: HTMLElement | null = block;
+			node;
+			node = node.parentElement
+		) {
+			const css = getComputedStyle(node);
+			if (
+				css.rotate !== 'none' ||
+				css.scale !== 'none' ||
+				css.offsetPath !== 'none'
+			)
+				return false;
+			if (css.transform === 'none') continue;
+			const m = new DOMMatrixReadOnly(css.transform);
+			if (!m.is2D || m.a !== 1 || m.b !== 0 || m.c !== 0 || m.d !== 1)
+				return false;
+		}
+	}
+
 	const range = block.ownerDocument.createRange();
 	range.selectNodeContents(block);
-	let bounds = range.getBoundingClientRect();
+	let bounds = textMask ? rect : range.getBoundingClientRect();
 	if (!bounds.width || !bounds.height) return false;
 	// Include glyph overhangs and shadows. Keep an integer image origin while
 	// preserving the fractional position of the text within it.
@@ -419,6 +492,12 @@ export const drawTextWithSvg = async ({
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
+	if (textMask === 'alpha') {
+		textBlock.style.color = 'black';
+		textBlock.style.webkitTextFillColor = 'black';
+		textBlock.style.textShadow = 'none';
+	}
+
 	textBlock.style.alignContent = style.alignContent;
 	if (hasClampedLines(block, style)) {
 		textBlock.style.display = '-webkit-box';
@@ -441,7 +520,7 @@ export const drawTextWithSvg = async ({
 	if (
 		!withScaffoldVisible(block, () => {
 			textBlock.style.visibility = getComputedStyle(block).visibility;
-			return copyRuns(block, textBlock, horizontal);
+			return copyRuns(block, textBlock, horizontal, textMask);
 		})
 	)
 		return false;
@@ -529,8 +608,38 @@ export const drawTextWithSvg = async ({
 		outer.style.mixBlendMode = 'multiply';
 	}
 
-	svg.setAttribute('width', String(width + inset));
-	svg.setAttribute('height', String(height));
+	let outputX = left;
+	let outputY = top;
+	if (fillBox) {
+		// Crop in device pixels, but lay out at the original CSS width. Applying
+		// the transform inside the SVG keeps the glyphs and ellipsis sharp.
+		const transform = contextToDraw.getTransform();
+		const crop = getNarrowerRect({
+			firstRect: roundToExpandRect(transformDOMRect({rect, matrix: transform})),
+			secondRect: new DOMRect(
+				0,
+				0,
+				contextToDraw.canvas.width,
+				contextToDraw.canvas.height,
+			),
+		});
+		if (crop.width <= 0 || crop.height <= 0) return false;
+		outputX = crop.x;
+		outputY = crop.y;
+		svg.setAttribute('width', String(crop.width));
+		svg.setAttribute('height', String(crop.height));
+		const fillMatrix = transform.translate(rect.left, rect.top);
+		fillMatrix.e -= crop.x;
+		fillMatrix.f -= crop.y;
+		textBlock.style.background = style.background;
+		textBlock.style.backgroundClip = 'text';
+		textBlock.style.transformOrigin = '0 0';
+		textBlock.style.transform = fillMatrix.toString();
+	} else {
+		svg.setAttribute('width', String(width + inset));
+		svg.setAttribute('height', String(height));
+	}
+
 	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
 	carrier.setAttribute('width', '100%');
 	carrier.setAttribute('height', '100%');
@@ -552,8 +661,12 @@ export const drawTextWithSvg = async ({
 
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
-		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
+		left: fillBox
+			? '0'
+			: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
+		top: fillBox
+			? '0'
+			: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
 		width: size('width'),
 		height: size('height'),
 	});
@@ -666,6 +779,16 @@ export const drawTextWithSvg = async ({
 		}
 	}
 
-	contextToDraw.drawImage(image, left, top);
+	if (fillBox) {
+		contextToDraw.save();
+		contextToDraw.resetTransform();
+	}
+
+	try {
+		contextToDraw.drawImage(image, outputX, outputY);
+	} finally {
+		if (fillBox) contextToDraw.restore();
+	}
+
 	return true;
 };

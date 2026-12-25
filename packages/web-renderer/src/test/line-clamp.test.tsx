@@ -87,6 +87,7 @@ test.runIf(server.browser === 'chromium')(
 		try {
 			const draw = () =>
 				drawTextWithSvg({
+					textMask: null,
 					block,
 					rootElement: document.body,
 					precedingFloats: new WeakMap(),

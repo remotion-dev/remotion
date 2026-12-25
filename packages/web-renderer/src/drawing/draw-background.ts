@@ -15,6 +15,8 @@ import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {drawTextWithSvg} from './text/draw-text-with-svg';
+import {hasTruncatedLine, mayHaveClampedLines} from './text/has-clamped-lines';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -41,6 +43,28 @@ const hasAncestorDecoration = (element: Element) => {
 	}
 
 	return false;
+};
+
+export const canPaintTruncatedFill = (
+	element: Element,
+	computedStyle: CSSStyleDeclaration,
+): element is HTMLElement => {
+	const {backgroundImage} = computedStyle;
+	return (
+		element instanceof HTMLElement &&
+		(hasTruncatedLine(element, computedStyle) ||
+			mayHaveClampedLines(element, computedStyle)) &&
+		computedStyle.backgroundAttachment === 'scroll' &&
+		(backgroundImage === 'none' ||
+			(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(backgroundImage) &&
+				splitAtTopLevel(backgroundImage, ',').length === 1)) &&
+		computedStyle.textShadow === 'none' &&
+		computedStyle.textDecorationLine === 'none' &&
+		parseFloat(computedStyle.webkitTextStrokeWidth) === 0 &&
+		isColorTransparent(computedStyle.webkitTextFillColor) &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		!hasAncestorDecoration(element)
+	);
 };
 
 const isVisibleCanvas = (element: Element, state: InternalState) => {
@@ -307,6 +331,30 @@ export const drawBackground = async ({
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
 		return;
 	}
+
+	// A transformed mask would resample the glyphs after layout. Paint the
+	// truncated run and its fill together directly on the output pixel grid.
+	if (
+		textMatrix?.is2D &&
+		(textMatrix.a !== 1 ||
+			textMatrix.d !== 1 ||
+			textMatrix.b !== 0 ||
+			textMatrix.c !== 0) &&
+		!fillClip &&
+		computedStyle.backgroundImage === backgroundImage &&
+		canPaintTruncatedFill(element, computedStyle) &&
+		(await drawTextWithSvg({
+			textMask: rect,
+			block: element,
+			rootElement: internalState.layoutRoot ?? element,
+			precedingFloats: new WeakMap(),
+			contextToDraw: context,
+			parentRect: rect,
+			snapTranslation: null,
+			overflow: null,
+		}))
+	)
+		return;
 
 	// Defer a single transparent text run until its final glyph transform
 	// is available. Multiple runs and layered backgrounds still need one

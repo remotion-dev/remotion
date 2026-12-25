@@ -23,6 +23,7 @@ import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
+import {canPaintTruncatedFill} from './draw-background';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -79,6 +80,7 @@ import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {drawSvgFilterImage} from './svg-filter-image';
+import {drawTextWithSvg} from './text/draw-text-with-svg';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -800,6 +802,54 @@ export const processNode = async ({
 		plainOpacity &&
 		precompositing.needsIsolation &&
 		/Chrome\/|Chromium\//.test(userAgent);
+	// A single clipped fill can take the group opacity in one draw. Keep
+	// the ordinary isolation path if SVG capture declines the text.
+	if (
+		unfilteredOpacity &&
+		precompositing.needsIsolation &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!hidden &&
+		drawContent &&
+		totalMatrix.is2D &&
+		(totalMatrix.b !== 0 || totalMatrix.c !== 0) &&
+		computedStyle.backgroundClip === 'text' &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.borderImageSource === 'none' &&
+		computedStyle.textEmphasisStyle === 'none' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.outlineStyle === 'none' &&
+		computedStyle.boxShadow === 'none' &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.filter === 'none' &&
+		computedStyle.backdropFilter === 'none' &&
+		computedStyle.contentVisibility === 'visible' &&
+		computedStyle.mixBlendMode === 'normal' &&
+		!internalState.fillClips.has(element) &&
+		element !== rootElement &&
+		canPaintTruncatedFill(element, computedStyle)
+	) {
+		context.save();
+		try {
+			setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+			context.globalAlpha *= opacity;
+			if (
+				await drawTextWithSvg({
+					textMask: rect,
+					block: element,
+					rootElement: internalState.layoutRoot ?? rootElement,
+					precedingFloats: new WeakMap(),
+					contextToDraw: context,
+					parentRect,
+					snapTranslation: null,
+					overflow: null,
+				})
+			)
+				return {type: 'captured-subtree'};
+		} finally {
+			context.restore();
+		}
+	}
+
 	const applyOpacityToFill = canDistributeOpacity && singleFill;
 	const applyOpacityToChild =
 		canDistributeOpacity &&
