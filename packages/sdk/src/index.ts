@@ -174,6 +174,10 @@ export type {
 	TimelineEffectDuplicationOptions,
 	TimelineEffectDuplicationReason,
 } from './effects';
+export {getAssetType} from './asset-type';
+export type {AssetType} from './asset-type';
+export {getLayerAddition} from './layer-addition';
+export type {LayerAddition} from './layer-addition';
 export {
 	getTimelineDuplicatedSelection,
 	getTimelineLayerDuplication,

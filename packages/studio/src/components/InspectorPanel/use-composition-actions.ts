@@ -387,7 +387,7 @@ export const useCompositionActions = () => {
 
 			setIsAddingComposition(true);
 			try {
-				const {compositionFile} = await resolveInsertionTarget();
+				const {compositionFile, videoConfig} = await resolveInsertionTarget();
 				const resolvedLocation = composition.stack
 					? await getOriginalLocationFromStack(composition.stack)
 					: null;
@@ -406,7 +406,9 @@ export const useCompositionActions = () => {
 					composition: compositionDragData,
 					compositionFile,
 					compositionId: currentCompositionId,
+					destinationDimensions: null,
 					dropPosition: null,
+					fps: videoConfig.fps,
 					from: null,
 					preferCompositionStart: null,
 				});

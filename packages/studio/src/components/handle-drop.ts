@@ -12,7 +12,7 @@ import {
 } from './drop-handler-data';
 import {getElementDragData} from './element-drag-and-drop';
 import {enqueueElementInstallRequest} from './element-install-request';
-import type {AssetInsertion} from './import-assets';
+import type {AssetInsertion, InsertElementDropPosition} from './import-assets';
 import {
 	getElementPositionForDrop,
 	hasSvgFile,
@@ -22,7 +22,6 @@ import {
 	insertComposition,
 	insertExistingAssets,
 	insertRemoteAudio,
-	type InsertElementDropPosition,
 } from './import-assets';
 import type {SvgImportMode} from './SvgImportDialog';
 
@@ -138,7 +137,9 @@ export const handleDrop = async ({
 			composition,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});
@@ -176,7 +177,9 @@ export const handleDrop = async ({
 			component: component.component,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});

@@ -1,0 +1,126 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-layer-addition.png
+title: getLayerAddition()
+crumb: '@remotion/sdk'
+---
+
+# getLayerAddition()
+
+Returns the element and the start frame for adding a [layer](/docs/sdk/layers) to a composition, for example after a file was dropped on the canvas or the timeline. Pass both to [`addElement()`](/docs/codemods/add-element).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="add-media.ts"
+// @moduleResolution: bundler
+import {addElement, type CodemodProject} from '@remotion/codemods';
+import {getLayerAddition, type AssetType} from '@remotion/sdk';
+
+type Media = {
+  url: string;
+  assetType: AssetType;
+  dimensions: {width: number; height: number} | null;
+  durationInSeconds: number | null;
+};
+
+export const addMediaToCanvas = ({
+  project,
+  media,
+  pointer,
+  playhead,
+}: {
+  project: CodemodProject;
+  media: Media;
+  pointer: {x: number; y: number};
+  playhead: number;
+}) => {
+  const {element, from} = getLayerAddition({
+    element: {
+      type: 'asset',
+      assetType: media.assetType,
+      src: media.url,
+      srcType: 'remote',
+      dimensions: media.dimensions,
+      durationInSeconds: media.durationInSeconds,
+    },
+    compositionDimensions: {width: 1920, height: 1080},
+    fps: 30,
+    dropPosition: {centerX: pointer.x, centerY: pointer.y},
+    frame: playhead,
+    preferCompositionStart: true,
+  });
+
+  return addElement({
+    project,
+    element,
+    from,
+    target: {type: 'composition', compositionFile: 'src/Root.tsx', compositionId: 'MyComposition'},
+  });
+};
+```
+
+For a drop on the timeline, pass the center of the composition as `dropPosition`, the frame under the pointer as `frame`, and `preferCompositionStart: false`.
+
+## Parameters
+
+An object with the following properties.
+
+### element
+
+A [descriptor for `addElement()`](/docs/codemods/add-element#element) of the type `'asset'`, `'svg'`, `'component'` or `'composition'`, without `position`. It has the same fields, except for the following.
+
+#### dimensions
+
+The `width` and `height` in pixels, or `null` if they are not known. Required for an asset, an SVG and a component. A composition has `width` and `height` instead.
+
+#### durationInSeconds
+
+The length of an asset, or `null` if it is not known. It replaces `durationInFrames`. It is ignored for an asset with the `assetType` `'image'`.
+
+### compositionDimensions
+
+The `width` and `height` of the composition that gets the layer, or `null` if they are not known. Ignored for a component and a composition.
+
+### fps
+
+The frame rate of the composition that gets the layer. Only used to convert the length of an asset.
+
+### dropPosition
+
+The point on which a layer with known dimensions is centered, as `{centerX, centerY}` in pixels of the composition. `null` writes no position.
+
+An asset or an SVG in the size of the composition gets no position, so that it fills the composition. Audio has no position.
+
+### frame
+
+The frame at which the layer starts, as a nonnegative integer, or `null` to write no start.
+
+### preferCompositionStart
+
+If `true`, the layer starts with the composition and `frame` is only used if the layer would already be over by then. This way, a new layer is visible at the playhead. Remotion Studio uses `true` for drops on the canvas and `false` for drops on the timeline.
+
+## Return value
+
+A `LayerAddition` object with the following properties.
+
+### element
+
+The descriptor for the `element` option of [`addElement()`](/docs/codemods/add-element#element), with a `position`. The `durationInFrames` of an asset is rounded to two decimals and is `null` if the length is not known.
+
+### from
+
+The value for the [`from`](/docs/codemods/add-element#from) option of `addElement()`: `frame`, or `null` if the layer starts with the composition.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/layer-addition.ts)
+- [`getAssetType()`](/docs/sdk/get-asset-type)
+- [`addElement()`](/docs/codemods/add-element)
+- [Adding elements](/docs/sdk/adding-elements)

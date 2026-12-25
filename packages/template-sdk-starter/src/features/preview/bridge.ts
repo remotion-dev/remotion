@@ -90,6 +90,13 @@ export const previewClipboardEventSchema = z.discriminatedUnion("type", [
 
 export type PreviewClipboardEvent = z.infer<typeof previewClipboardEventSchema>;
 
+export const previewMediaDropSchema = z.object({
+  url: z.string().nullable(),
+  dropPosition: z.object({ centerX: z.number(), centerY: z.number() }),
+});
+
+export type PreviewMediaDrop = z.infer<typeof previewMediaDropSchema>;
+
 export type PreviewMediaRenderRequest = {
   kind: "media";
   container: WebRendererContainer;
@@ -323,6 +330,7 @@ export const previewMessageSchema = z.union([
     type: z.literal("clipboard"),
     event: previewClipboardEventSchema,
   }),
+  z.object({ type: z.literal("media-drop"), drop: previewMediaDropSchema }),
   /** Ends moving layers with the arrow keys that arrived as "key-down". */
   z.object({ type: z.literal("arrow-key-released") }),
   z.object({
