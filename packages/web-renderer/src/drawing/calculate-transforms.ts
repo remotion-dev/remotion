@@ -4,7 +4,7 @@ import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
-import {getSvgClipForPrecompositing} from './clip-path';
+import {getSvgClipForPrecompositing, usesCssClipMask} from './clip-path';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
@@ -1069,6 +1069,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 
 export const calculateTransforms = ({
 	layoutTranslation: inheritedTranslation,
+	clipHandled = false,
 	filterHandled,
 	textMeasurement,
 	element,
@@ -1081,6 +1082,7 @@ export const calculateTransforms = ({
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
 	layoutTranslation: InternalState['layoutTranslation'] | null;
+	clipHandled?: boolean;
 	filterHandled: boolean | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
@@ -1177,9 +1179,10 @@ export const calculateTransforms = ({
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
 
-			svgClip = filterHandled
-				? null
-				: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
+			svgClip =
+				filterHandled || clipHandled
+					? null
+					: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
 			blendMode = getBlendMode(computedStyle.mixBlendMode);
 			if (
 				!filterHandled &&
@@ -1257,8 +1260,8 @@ export const calculateTransforms = ({
 			// on a leaf and the value inherited by its children.
 			const deferHtmlClip =
 				filterHandled !== null &&
-				filterForPrecompositing &&
 				typeof svgClip === 'string' &&
+				(filterForPrecompositing || usesCssClipMask(svgClip)) &&
 				element instanceof HTMLElement;
 			if (svgClip && !deferHtmlClip) {
 				overrides.push(['clip-path', 'none']);

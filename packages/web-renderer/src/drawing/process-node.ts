@@ -19,7 +19,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {setClipPath, usesCssClipMask} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
@@ -510,6 +510,7 @@ export const processNode = async ({
 	using transforms = calculateTransforms({
 		layoutTranslation: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,
+		clipHandled: internalState.promotedClip === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -606,8 +607,15 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
+	// The direct fill uses already zoomed bounds, but CSS mask lengths
+	// are measured before zoom. Use the mask viewport to apply zoom once.
+	const resource = precompositing.needsSvgClip;
+	const cssMask = typeof resource === 'string' && usesCssClipMask(resource);
+	const zoomedMask = cssMask && (element.currentCSSZoom ?? 1) !== 1;
 	const scaledInsetPaint =
-		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+		scaledInset && !zoomedMask && opacity === 1
+			? getInsetPaint(element, computedStyle)
+			: null;
 	// Keep the mask and the blur on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
@@ -1207,6 +1215,7 @@ export const processNode = async ({
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
+			!zoomedMask &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1977,7 +1986,9 @@ export const processNode = async ({
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
 								promotedClip:
-									filter && precompositing.needsSvgClip ? element : null,
+									(filter || cssMask) && precompositing.needsSvgClip
+										? element
+										: null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,

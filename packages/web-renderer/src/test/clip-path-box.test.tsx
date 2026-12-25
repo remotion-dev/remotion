@@ -75,3 +75,66 @@ test('a percentage shape still clips a filtered panel', async (t) => {
 	);
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });
+
+for (const zoomed of [true, false]) {
+	test(
+		zoomed
+			? 'resolves content-box padding at the effective CSS zoom'
+			: 'retains stylesheet selectors on a clipped HTML group',
+		async () => {
+			const output = await renderStillOnWeb({
+				composition: {
+					...clipPathBox,
+					component: () => (
+						<div style={{width: 320, height: 160, backgroundColor: 'white'}}>
+							{zoomed ? (
+								<div
+									style={{
+										zoom: 2,
+										boxSizing: 'border-box',
+										width: 100,
+										height: 80,
+										padding: 20,
+										background: 'red',
+										clipPath: 'content-box',
+									}}
+								/>
+							) : (
+								<>
+									<style>
+										{
+											'.clip-panel:not([style]) {height: 40px; background: red; clip-path: border-box}'
+										}
+									</style>
+									<div className="clip-panel">
+										<div style={{background: 'blue', width: 40, height: 20}} />
+									</div>
+								</>
+							)}
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+			expected.fillStyle = 'white';
+			expected.fillRect(0, 0, 320, 160);
+			expected.fillStyle = 'red';
+			if (zoomed) expected.fillRect(40, 40, 120, 80);
+			else {
+				expected.fillRect(0, 0, 320, 40);
+				expected.fillStyle = 'blue';
+				expected.fillRect(0, 0, 40, 20);
+			}
+
+			const result = await compareNativePixels(
+				await expected.canvas.convertToBlob(),
+				await output.blob({format: 'png'}),
+			);
+			expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+		},
+	);
+}
