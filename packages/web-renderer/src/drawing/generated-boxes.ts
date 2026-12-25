@@ -512,6 +512,7 @@ export const drawGeneratedBoxes = async ({
 				box.style.backgroundAttachment = pseudo.backgroundAttachment;
 				box.style.overflow = pseudo.overflow;
 				box.style.scrollbarGutter = pseudo.scrollbarGutter;
+				box.style.scrollbarWidth = pseudo.scrollbarWidth;
 			}
 
 			// Flex lines are collected before shrinking. A replacement frozen at
