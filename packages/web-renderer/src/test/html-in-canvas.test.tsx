@@ -38,6 +38,7 @@ import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
+import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
 import {
 	offsetCanvas,
 	portraitCanvasFit,
@@ -607,7 +608,7 @@ test('uses the DOM composer by default', async () => {
 	}
 });
 
-test('uses native HTML-in-canvas only when explicitly enabled', async () => {
+test('uses native HTML-in-canvas when explicitly enabled with a URL mask', async () => {
 	if (!supportsNativeHtmlInCanvas()) {
 		return;
 	}
@@ -619,12 +620,19 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	try {
 		const result = await renderStillOnWeb({
 			allowHtmlInCanvas: true,
-			composition: backgroundColor,
+			composition: maskImageUrlSizing,
 			frame: 0,
 			inputProps: {},
 			licenseKey: 'free-license',
 		});
-		await result.canvas();
+		const context = (await result.canvas()).getContext('2d')!;
+		// Sample the opaque and transparent halves of the first mask tile.
+		expect(Array.from(context.getImageData(30, 30, 1, 1).data)).toEqual([
+			229, 72, 77, 255,
+		]);
+		expect(Array.from(context.getImageData(50, 30, 1, 1).data)).toEqual([
+			238, 238, 238, 255,
+		]);
 
 		expect(
 			warn.mock.calls.some((call) =>
