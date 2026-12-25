@@ -483,21 +483,35 @@ const RotatedClip = () => (
 	/>
 );
 test.runIf(server.browser === 'chromium')(
-	'clips flat, rotated and scaled glass after sampling the entire panel',
+	'clips flat, transformed and fading glass after sampling the entire panel',
 	async () => {
+		const cases = [
+			RotatedClip,
+			ZoomClip,
+			InsetBlur,
+			RoundInsetBlur,
+			PolygonBlur,
+			CircleBlur,
+		].map((component) => ({component, id: component.name}));
+		const fades = [2 / 3, 0.8].flatMap((opacity) =>
+			[
+				'inset(0 0 50% round 6px)',
+				'inset(0 0 50%)',
+				'circle(32px)',
+				'polygon(0 0, 100% 0, 100% 50%, 0 50%)',
+			].map((clipPath, i) => ({
+				id: 'fade-' + i + '-' + Math.round(opacity * 100),
+				component: () => (
+					<ClippedBlur transform={null} opacity={opacity} clipPath={clipPath} />
+				),
+			})),
+		);
 		await expectNativePixels({
-			columns: 2,
-			cases: [
-				RotatedClip,
-				ZoomClip,
-				InsetBlur,
-				RoundInsetBlur,
-				PolygonBlur,
-				CircleBlur,
-			].map((component) => ({
+			columns: 7,
+			cases: [...cases, ...fades].map(({component, id}) => ({
 				composition: {
 					component,
-					id: component.name,
+					id,
 					width: 88,
 					height: 64,
 					durationInFrames: 1,
@@ -505,38 +519,6 @@ test.runIf(server.browser === 'chromium')(
 				},
 				frame: 0,
 			})),
-		});
-	},
-);
-test.runIf(server.browser === 'chromium')(
-	'preserves fading clipped glass',
-	async () => {
-		await expectNativePixels({
-			columns: 4,
-			cases: [2 / 3, 0.8].flatMap((opacity) =>
-				[
-					'inset(0 0 50% round 6px)',
-					'inset(0 0 50%)',
-					'circle(32px)',
-					'polygon(0 0, 100% 0, 100% 50%, 0 50%)',
-				].map((clipPath, i) => ({
-					composition: {
-						id: 'fade-' + i + '-' + Math.round(opacity * 100),
-						component: () => (
-							<ClippedBlur
-								transform={null}
-								opacity={opacity}
-								clipPath={clipPath}
-							/>
-						),
-						width: 88,
-						height: 64,
-						durationInFrames: 1,
-						fps: 30,
-					},
-					frame: 0,
-				})),
-			),
 		});
 	},
 );
