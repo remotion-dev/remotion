@@ -42,11 +42,17 @@ test('absolute decorations respect child paint order and group opacity', async (
 		} else {
 			layer.fillStyle = 'lime';
 			if (frame < 6) layer.fillRect(0, 0, 180, 200);
-			else if (frame !== 8 && frame !== 14) layer.fillRect(40, 20, 260, 200);
+			else if (frame !== 8 && frame !== 14 && frame !== 16)
+				layer.fillRect(40, 20, 260, 200);
 			layer.fillStyle = 'blue';
 			// Only ::before with a positioned child is covered on the left.
 			const left = frame === 1 || frame === 4 ? 180 : 24;
-			layer.fillRect(left, 60, (frame === 7 ? 200 : 336) - left, 120);
+			layer.fillRect(
+				left,
+				60,
+				(frame === 15 ? 40 : frame === 7 ? 200 : 336) - left,
+				120,
+			);
 		}
 
 		if (frame === 14 && 'filter' in ctx) ctx.filter = 'opacity(0.4)';

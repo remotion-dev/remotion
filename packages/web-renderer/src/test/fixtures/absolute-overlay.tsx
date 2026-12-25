@@ -3,7 +3,33 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
-	if (frame >= 13) {
+	if (frame === 16) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<svg width={0} height={0}>
+					<defs>
+						<filter id="visible-decoration">
+							<feOffset dx="0" dy="0" />
+						</filter>
+					</defs>
+				</svg>
+				<style>{`.${className}::after{content:"";position:absolute;inset:60px 24px;background:blue;visibility:visible}`}</style>
+				<div
+					className={className}
+					style={{
+						position: 'absolute',
+						inset: 0,
+						visibility: 'hidden',
+						filter: 'url(#visible-decoration)',
+					}}
+				>
+					Hidden
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 13 || frame === 14) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
@@ -37,7 +63,7 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame >= 9) {
+	if (frame >= 9 && frame <= 12) {
 		// The ordinary child must paint below ::before, even when the transformed
 		// child comes first in the tree.
 		const raised = (
@@ -85,15 +111,16 @@ const Overlay = () => {
 	}
 
 	if (frame >= 6) {
+		const clipped = frame === 7 || frame === 15;
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				<style>{`.${className}::${frame === 8 ? 'before' : 'after'}{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
+				<style>{`.${className}::${frame === 8 || frame === 15 ? 'before' : 'after'}{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
 				<div
 					style={{
 						position: 'relative',
-						width: frame === 7 ? 200 : 360,
+						width: clipped ? 200 : 360,
 						height: 240,
-						overflow: frame === 7 ? 'clip' : 'visible',
+						overflow: clipped ? 'clip' : 'visible',
 					}}
 				>
 					<div
@@ -103,6 +130,7 @@ const Overlay = () => {
 							width: 360,
 							height: 240,
 							backgroundColor: 'white',
+							boxShadow: frame === 15 ? '2px 2px white' : 'none',
 							...(frame === 6
 								? {
 										overflow: 'hidden',
@@ -121,7 +149,7 @@ const Overlay = () => {
 						) : (
 							<div
 								style={{
-									position: frame === 7 ? 'fixed' : 'absolute',
+									position: clipped ? 'fixed' : 'absolute',
 									left: 40,
 									top: 20,
 									width: 260,
@@ -171,5 +199,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 17,
 } as const;

@@ -840,9 +840,8 @@ export const drawElement = async ({
 		scale,
 	});
 
-	const restoreBoxClip = shadowBox
-		? null
-		: clipBox(context, element, internalState);
+	const restoreBoxClip =
+		shadowBox && !decorated ? null : clipBox(context, element, internalState);
 	const outlined = computedStyle.outlineStyle !== 'none';
 	const filtered =
 		internalState.filteredLayer === element &&

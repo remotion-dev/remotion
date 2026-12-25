@@ -30,7 +30,11 @@ import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
 import {hasPixelAlignedShadow} from './filter-outsets';
-import {decorationPhase, hasGeneratedBoxes} from './generated-boxes';
+import {
+	decorationPhase,
+	hasGeneratedBoxes,
+	hasGeneratedPaint,
+} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	boundFilterRaster,
@@ -132,7 +136,7 @@ const hasEmptyOutlinePadding = (
 // Generated boxes have no DOM nodes. A hidden host can still paint a
 // decoration that restores visibility, including inside another hidden group.
 const hasVisibleDecoration = (element: Element) =>
-	hasGeneratedBoxes(element) &&
+	hasGeneratedPaint(element, getComputedStyle(element)) &&
 	['::before', '::after'].some((pseudo) => {
 		const style = getComputedStyle(element, pseudo);
 		return (
