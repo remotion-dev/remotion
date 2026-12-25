@@ -87,6 +87,9 @@ For flex resizing without a `viewBox`, set both `width` and `height` to fixed nu
 `style:empty` and `style[media]` selectors are <a style={{color: 'orange'}}>partially supported</a>.
 Selectors may match differently in stylesheets that use `@import` or `@scope`.
 
+Inline SVG shapes and groups support CSS fills, strokes, 2D transforms, clips and filters.
+External paint styles on templates referenced by `<use>` are unsupported.
+
 ### Web fonts inside SVG
 
 Remotion automatically embeds fonts loaded through [`@remotion/fonts`](/docs/fonts-api) or [`@remotion/google-fonts`](/docs/google-fonts) for SVG `<text>`, `<tspan>` and `<textPath>` elements.
