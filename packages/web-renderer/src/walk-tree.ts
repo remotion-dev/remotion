@@ -253,7 +253,7 @@ export const createPaintOrderTraversal = ({
 		let firstLayerOrder = Infinity;
 		const levels = new Map<
 			Node,
-			{level: number; order: number; inFlow: boolean; run?: number}
+			{level: number; order: number; inFlow: boolean; run: number | null}
 		>();
 		for (const child of children) {
 			if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
@@ -289,7 +289,7 @@ export const createPaintOrderTraversal = ({
 				firstLayerOrder = Math.min(firstLayerOrder, order);
 			}
 
-			levels.set(child, {level, order, inFlow});
+			levels.set(child, {level, order, inFlow, run: null});
 		}
 
 		// Direct text participates in normal flow, including anonymous flex items.
@@ -451,7 +451,7 @@ export const createPaintOrderTraversal = ({
 					if (!ordinary) {
 						const level = getStackLevel(child, paint);
 						if (outsideContext && level < 0) return false;
-						levels.set(child, {level, order, inFlow: false});
+						levels.set(child, {level, order, inFlow: false, run: null});
 					}
 
 					if (!append(child, order, ordinary ? group : null)) return false;
