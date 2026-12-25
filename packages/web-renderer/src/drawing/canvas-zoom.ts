@@ -1,3 +1,4 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {calculateTransforms} from './calculate-transforms';
 import {isColorTransparent} from './get-background-fill';
 import {hasHardImageEdges} from './has-hard-image-edges';
@@ -10,7 +11,7 @@ type Transforms = ReturnType<typeof calculateTransforms>;
 // Cover and contain use a percentage of the space left after fitting.
 const canZoomCanvas = (
 	style: CSSStyleDeclaration,
-	transforms: Transforms | null,
+	transforms: Pick<Transforms, 'hasMatrixTranslation'> | null,
 ) =>
 	(style.objectFit === 'fill' ||
 		(transforms !== null &&
@@ -20,17 +21,59 @@ const canZoomCanvas = (
 	style.padding === '0px' &&
 	style.borderWidth === '0px';
 
+const hasGeneratedContent = (element: Element) =>
+	getComputedStyle(element, '::before').content !== 'none' ||
+	getComputedStyle(element, '::after').content !== 'none';
+
+// A flat overlay shares the video's paint surface. Text or a filter can
+// change how Chromium samples the underlying bitmap.
+const hasSimpleOverlay = (host: Element) => {
+	if (
+		host.childNodes.length !== 2 ||
+		!(host.firstChild instanceof HTMLCanvasElement)
+	)
+		return false;
+	const overlay = host.lastChild;
+	if (
+		!(overlay instanceof HTMLDivElement) ||
+		overlay.hasChildNodes() ||
+		overlay.shadowRoot
+	)
+		return false;
+	const style = getComputedStyle(overlay);
+	return (
+		style.position === 'absolute' &&
+		(style.backgroundImage === 'none' ||
+			(style.backgroundImage.startsWith('linear-gradient(') &&
+				splitAtTopLevel(style.backgroundImage, ',').length === 1)) &&
+		style.transform === 'none' &&
+		style.translate === 'none' &&
+		style.scale === 'none' &&
+		style.rotate === 'none' &&
+		style.filter === 'none' &&
+		style.backdropFilter === 'none' &&
+		style.clipPath === 'none' &&
+		style.maskImage === 'none' &&
+		style.mixBlendMode === 'normal' &&
+		style.willChange === 'auto' &&
+		!hasGeneratedContent(overlay)
+	);
+};
+
 // A zoomed opacity group rasterizes its children in a separate canvas.
 // Keep the layout origin of a lone bitmap even through plain wrappers.
-const findCanvas = (
+export const findCanvas = (
 	root: Element,
-	transforms: Transforms | null,
+	transforms: Pick<Transforms, 'hasMatrixTranslation'> | null,
+	scope: 'direct' | 'wrapped' = transforms === null ? 'wrapped' : 'direct',
 ): HTMLCanvasElement | null => {
+	const overlayHost =
+		scope === 'wrapped' && transforms && hasSimpleOverlay(root) ? root : null;
 	let node = root;
-	while (node.childNodes.length === 1) {
+	while (node.childNodes.length === 1 || node === overlayHost) {
 		const child = node.firstElementChild;
 		if (!child) return null;
-		if (transforms !== null && !(child instanceof HTMLCanvasElement))
+		if (scope === 'direct' && !(child instanceof HTMLCanvasElement))
 			return null;
 		const style = getComputedStyle(child);
 		if (
@@ -58,6 +101,16 @@ const findCanvas = (
 		}
 
 		if (!isPlainBox(child, style) || !isColorTransparent(style.backgroundColor))
+			return null;
+		// A clipped bitmap can inherit the painted zoom through layout-only
+		// wrappers. A new clip or generated content can change its surface.
+		if (
+			transforms &&
+			(style.overflow !== 'visible' ||
+				style.contain !== 'none' ||
+				style.offsetPath !== 'none' ||
+				hasGeneratedContent(child))
+		)
 			return null;
 		node = child;
 	}

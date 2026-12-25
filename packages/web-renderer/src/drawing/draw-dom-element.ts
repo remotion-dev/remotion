@@ -525,6 +525,7 @@ const drawReplacedElement = async ({
 	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
+	clipHost,
 }: {
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
@@ -536,6 +537,7 @@ const drawReplacedElement = async ({
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
+	clipHost: Element | null;
 }) => {
 	// object-fit and object-position both use the content box. Leave the
 	// padding and border to the surrounding box paint.
@@ -645,12 +647,13 @@ const drawReplacedElement = async ({
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
+	const paintedZoom = parentZoom || clipHost !== null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
 		canvasLayout !== null &&
 		// A sibling overlay can flatten the canvas into the parent surface,
 		// where the existing draw already supplies the edge coverage.
-		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
+		((paintedZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const snapOrigin = snappedCover
@@ -693,12 +696,18 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		parentZoom &&
+		paintedZoom &&
 		isChromium &&
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
 		computedStyle.imageRendering === 'auto' &&
-		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+		drawPaintedZoom(
+			contextToDraw,
+			drawable,
+			result,
+			imageCropBuffer,
+			clipHost ?? drawable.parentElement,
+		)
 	)
 		return;
 
@@ -852,7 +861,7 @@ const drawReplacedElement = async ({
 		// Leave transparent parents on the existing bitmap sampling path.
 		!(
 			projectedFit &&
-			parentZoom &&
+			paintedZoom &&
 			hasHardImageEdges() &&
 			drawable.parentElement &&
 			!isColorTransparent(
@@ -901,11 +910,12 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
+	state: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
 ) => {
+	const {visibility, imageCropBuffer, layoutRoot, layoutTranslation} = state;
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
 		dimensions,
@@ -933,6 +943,10 @@ export const drawDomElement = (
 		// Handle replaced elements (img, canvas) with object-fit support
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
+				const clipHost =
+					state.clippedCanvas?.canvas === node
+						? state.clippedCanvas.host
+						: null;
 				await drawReplacedElement({
 					snappedCover,
 					canvasLayout,
@@ -944,6 +958,7 @@ export const drawDomElement = (
 					dimensions,
 					computedStyle,
 					contextToDraw,
+					clipHost,
 				});
 			} catch (err) {
 				if (node instanceof HTMLImageElement) {

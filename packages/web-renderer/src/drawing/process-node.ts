@@ -11,6 +11,7 @@ import {
 } from './calculate-transforms';
 import {
 	drawZoomedOpacityGroup,
+	findCanvas,
 	getCanvasZoom,
 	groupsRotatedCanvas,
 	hasMatchingCanvasClip,
@@ -606,6 +607,18 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
+	// A rounded inset starts a new transform walk. Remember the
+	// fitted bitmap so it still samples the painted parent's zoom.
+	const clippedCanvas =
+		scaledInset &&
+		scale === 1 &&
+		measured.a > 1 &&
+		measured.a < 2 &&
+		opacity === 1 &&
+		typeof precompositing.needsSvgClip === 'string' &&
+		precompositing.needsSvgClip.startsWith('inset(')
+			? findCanvas(element, transforms, 'wrapped')
+			: null;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
 	// Keep the mask and the blur on the same local surface, including
@@ -1937,6 +1950,7 @@ export const processNode = async ({
 				logLevel,
 				internalState:
 					filter ||
+					clippedCanvas ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
@@ -1980,6 +1994,9 @@ export const processNode = async ({
 									filter && precompositing.needsSvgClip ? element : null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
+								clippedCanvas: clippedCanvas
+									? {canvas: clippedCanvas, host: element}
+									: null,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
 									scrollRoot:
