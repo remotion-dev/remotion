@@ -9,7 +9,8 @@ import {
 	isSingleAxisRepeat,
 } from './mask-image';
 import {isWebKit} from './opacity';
-import {getRasterImage} from './raster-image-loader';
+import {getUrlImageResource} from './raster-image-loader';
+import {svgBackground} from './svg-background';
 import {createSvgClipMask} from './svg-clip-mask';
 
 export const getPrecomposeRectForMask = (
@@ -227,12 +228,48 @@ export const handleMask = async ({
 		maskRect.height * scale,
 	);
 
-	const image = await getRasterImage({
+	const resource = await getUrlImageResource({
 		src: maskImageInfo.src,
 		sourceProperty: 'mask-image',
 		state: internalState.rasterImageLoaderState,
 	});
 	const {maskSize, maskRepeat, maskPosition} = maskImageInfo;
+	if (!resource.image) {
+		// A single border-box mask uses only source alpha. Lay out the SVG
+		// like a background rather than assuming an intrinsic bitmap size.
+		if (!maskRect.width || !maskRect.height) {
+			tempContext.clearRect(
+				0,
+				0,
+				tempContext.canvas.width,
+				tempContext.canvas.height,
+			);
+			return;
+		}
+
+		const vector = await svgBackground({
+			source: resource.vector,
+			state: internalState.rasterImageLoaderState,
+			backgroundPosition: maskPosition,
+			backgroundSize: maskSize,
+			backgroundRepeat: maskRepeat,
+			positioningArea: maskRect,
+			boundingRect: maskRect,
+			pixelated: false,
+			colorScheme: maskImageInfo.colorScheme,
+		});
+		tempContext.globalCompositeOperation = 'destination-in';
+		tempContext.drawImage(
+			vector,
+			rectToFill.left,
+			rectToFill.top,
+			rectToFill.width,
+			rectToFill.height,
+		);
+		return;
+	}
+
+	const {image} = resource;
 	const tile = getBackgroundImageRect({
 		backgroundSize: maskSize,
 		backgroundPosition: maskPosition,

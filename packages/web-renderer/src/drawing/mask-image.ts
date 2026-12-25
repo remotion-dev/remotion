@@ -14,6 +14,7 @@ export type UrlMaskImageInfo = {
 	maskPosition: string;
 	maskOrigin: string;
 	usesCustomBox: boolean;
+	colorScheme: string;
 };
 
 type SingleMaskImageInfo =
@@ -23,6 +24,7 @@ type SingleMaskImageInfo =
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
+	| 'colorScheme'
 	| 'padding'
 	| 'borderWidth'
 	| 'borderRadius'
@@ -274,6 +276,7 @@ const validateUrlMaskImageStyle = (
 		maskRepeat,
 		maskPosition,
 		maskOrigin,
+		colorScheme: computedStyle.colorScheme,
 		usesCustomBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
 	} as const;
 };
@@ -379,6 +382,7 @@ export const parseMaskImage = (
 		composite: getMaskComposite(computedStyle),
 		style: {
 			padding: computedStyle.padding,
+			colorScheme: computedStyle.colorScheme,
 			borderWidth: computedStyle.borderWidth,
 			// The content has its outer radius already. Only the inner clip
 			// needs the radius to compute the inset curves.

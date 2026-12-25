@@ -10,7 +10,8 @@ import {
 	parseLinearGradient,
 	resolveColorStops,
 } from './parse-linear-gradient';
-import {getRasterImage} from './raster-image-loader';
+import {getUrlImageResource} from './raster-image-loader';
+import {svgBackground} from './svg-background';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const isColorTransparent = (color: string) => {
@@ -410,6 +411,7 @@ const getSolidBands = ({
 
 export const getBackgroundFill = async ({
 	pixelated,
+	colorScheme,
 	backgroundImage,
 	backgroundPosition,
 	backgroundSize,
@@ -423,6 +425,7 @@ export const getBackgroundFill = async ({
 }: {
 	backgroundImage: string;
 	pixelated: boolean;
+	colorScheme: string;
 	backgroundPosition: string;
 	backgroundSize: string;
 	backgroundRepeat: string;
@@ -437,17 +440,36 @@ export const getBackgroundFill = async ({
 	| {bands: {rect: DOMRect; color: string}[]}
 	| CanvasPattern
 	| {pattern: CanvasPattern; clip: DOMRect}
-	| {image: ImageBitmap; rects: Iterable<DOMRect>}
+	| {image: ImageBitmap | HTMLImageElement; rects: Iterable<DOMRect>}
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
 		const url = parseUrlFunction(backgroundImage);
 		if (url !== null) {
-			const image = await getRasterImage({
+			const resource = await getUrlImageResource({
 				src: url,
 				state: internalState.rasterImageLoaderState,
 				sourceProperty: 'background-image',
 			});
+			if (!resource.image) {
+				if (boundingRect.width <= 0 || boundingRect.height <= 0) return null;
+				return {
+					image: await svgBackground({
+						source: resource.vector,
+						state: internalState.rasterImageLoaderState,
+						backgroundPosition,
+						backgroundSize,
+						backgroundRepeat,
+						positioningArea,
+						boundingRect,
+						pixelated,
+						colorScheme,
+					}),
+					rects: [boundingRect],
+				};
+			}
+
+			const {image} = resource;
 			const rect = getBackgroundImageRect({
 				backgroundPosition,
 				backgroundSize,

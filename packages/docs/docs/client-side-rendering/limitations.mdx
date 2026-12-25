@@ -38,7 +38,7 @@ See [Z-indexing](#z-indexing) for stacking order.
 
 `background-color`, `background-size`, `background-position` and `background-clip` are <a style={{color: 'green'}}>supported</a>.
 
-`background-image` supports linear and radial gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
+`background-image` supports linear and radial gradients and raster or self-contained SVG images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
 With normal blending, you can stack linear gradients, raster images and `none`.
 
 `background-repeat` and `background-origin` are <a style={{color: 'green'}}>supported</a> for raster images and linear gradients.
@@ -105,13 +105,13 @@ Rounded corners can show a one-pixel seam, and blurred edges may differ from the
 
 ## Masks
 
-`mask-image` supports gradients, SVG masks in the same document and raster images from same-origin, `data:` or `blob:` URLs.
+`mask-image` supports gradients, SVG masks in the same document and raster or self-contained SVG images from same-origin, `data:` or `blob:` URLs.
 Unsupported functions such as `image-set()` cause an export error.
 
 With [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas), a frame may render before an image referenced by `mask-image` or `background-image` has loaded.
 To prevent flickering, [render an offscreen `<Img>` with the same URL](/docs/troubleshooting/background-image#workaround).
 
-Raster masks support both `alpha` and `luminance` for `mask-mode`.
+Raster and self-contained SVG masks support both `alpha` and `luminance` for `mask-mode`.
 
 `mask-size`, `mask-position` and `mask-repeat` are <a style={{color: 'orange'}}>partially supported</a>.
 Raster mask positions must resolve to two values, and repeats can use `round` or `space`.

@@ -1,5 +1,9 @@
 import type {InternalState} from '../internal-state';
-import {getBackgroundImageRect} from './background-image-rect';
+import {
+	getBackgroundImageRect,
+	parseLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {
 	applyMaskComposite,
@@ -7,7 +11,7 @@ import {
 	isBoxClippedTiledMask,
 } from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
-import {getEmbeddedRasterImage} from './raster-image-loader';
+import {getEmbeddedMaskImage} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -31,7 +35,7 @@ export const createCssMask = async ({
 	internalState: InternalState;
 }) => {
 	const resources = new Set<SVGElement>();
-	const intrinsicSizes: ImageBitmap[] = [];
+	const intrinsicSizes: (ImageBitmap | null)[] = [];
 	const images = await Promise.all(
 		maskImageInfo.layers.map(async (layer, index) => {
 			if (layer === null) return 'none';
@@ -42,7 +46,7 @@ export const createCssMask = async ({
 				return `url("#${encodeURIComponent(layer.resource.id)}")`;
 			}
 
-			const {src, image} = await getEmbeddedRasterImage({
+			const {src, image} = await getEmbeddedMaskImage({
 				src: layer.src,
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
@@ -89,11 +93,20 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
-	// Chromium skips a zero-sized raster tile inside a foreignObject,
-	// leaving the target unmasked if every raster layer is empty.
+	// Chromium skips a zero-sized image tile inside a foreignObject,
+	// leaving the target unmasked if every image layer is empty.
 	const empty = maskImageInfo.layers.every((layer, index) => {
 		if (layer === null) return true;
 		if (layer.type !== 'url') return false;
+		const intrinsicSize = intrinsicSizes[index];
+		if (!intrinsicSize) {
+			// An SVG can lack intrinsic dimensions, but either explicit zero
+			// axis makes the tile empty regardless of the other axis.
+			return splitAtTopLevel(layer.maskSize, ' ').some(
+				(axis) => parseLengthPercentage(axis)?.value === 0,
+			);
+		}
+
 		// Even a zero-width origin can repeat an intrinsically sized tile
 		// across a wider clip. Resolve auto and aspect ratios before testing.
 		const tile = getBackgroundImageRect({
@@ -106,7 +119,7 @@ export const createCssMask = async ({
 				layer.maskOrigin,
 				1,
 			),
-			intrinsicSize: intrinsicSizes[index],
+			intrinsicSize,
 		});
 		return tile.width === 0 || tile.height === 0;
 	});
