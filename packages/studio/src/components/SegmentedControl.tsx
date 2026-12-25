@@ -62,7 +62,7 @@ const sidebarContainer: React.CSSProperties = {
 
 const sidebarItem: React.CSSProperties = {
 	...mediumItem,
-	flex: '1 1 auto',
+	minWidth: 0,
 	padding: '2px 0',
 	borderRadius: WORKSPACE_CORNER_RADIUS,
 };
