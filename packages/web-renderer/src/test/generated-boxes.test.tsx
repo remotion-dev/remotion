@@ -214,6 +214,16 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	document.body.appendChild(probe);
 	const scrollbarWidth =
 		probe.clientWidth === probe.offsetWidth ? 'none' : 'auto';
+	// Firefox can hide scrollbar tracks on real elements while still
+	// reserving space in an auto-height pseudo-element. Read the live
+	// layout independently of the renderer's computed-style measurement.
+	probe.style.cssText = 'position:fixed;width:320px';
+	const root = probe.attachShadow({mode: 'closed'});
+	const rule = document.createElement('style');
+	rule.textContent =
+		'div::before{content:"";display:block;overflow:scroll;padding:10px}';
+	root.append(rule, document.createElement('div'));
+	const autoHeight = probe.offsetHeight;
 	probe.remove();
 	const frames = [163, 164, 165, 166, 167, 168, 169, 170];
 	const results = await renderFramesOnWeb({
@@ -238,7 +248,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		if (t.task.file.projectName === 'webkit' || frame >= 168) {
 			const boxes =
 				frame === 170
-					? `<div style="overflow:scroll;scrollbar-width:${scrollbarWidth};padding:10px;background:linear-gradient(red,red)"></div><div style="height:20px;background:lime"></div>`
+					? `<div style="box-sizing:border-box;height:${autoHeight}px;overflow:scroll;scrollbar-width:${scrollbarWidth};padding:10px;background:linear-gradient(red,red)"></div><div style="height:20px;background:lime"></div>`
 					: frame >= 168
 						? `<div style="width:320px;height:200px;box-sizing:border-box;direction:rtl;overflow:scroll;scrollbar-width:${scrollbarWidth};scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>`
 						: frame >= 165
