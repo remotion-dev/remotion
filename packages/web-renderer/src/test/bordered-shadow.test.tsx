@@ -17,3 +17,10 @@ test.runIf(server.browser === 'chromium').each([13, 17])(
 		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
 	},
 );
+
+test.runIf(server.browser === 'chromium').each([26, 29, 33])(
+	'keeps a spread shadow aligned with a fractional card at frame %i',
+	async (frame) => {
+		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
+	},
+);

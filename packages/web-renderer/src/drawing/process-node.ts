@@ -750,8 +750,15 @@ export const processNode = async ({
 							: null,
 					element,
 					style: computedStyle,
+					// For borderless cards, snap fractional positions without resizing
+					// the box or moving the origin used to measure clipped children.
 					dimensions:
-						computedStyle.borderWidth !== '0px' && !transforms.hasCssTransform
+						!transforms.hasCssTransform &&
+						(computedStyle.borderWidth !== '0px' ||
+							(computedStyle.overflow === 'visible' &&
+								Number.isInteger(dimensions.width) &&
+								Number.isInteger(dimensions.height) &&
+								(element.currentCSSZoom ?? 1) === 1))
 							? transforms.snapGradientBox(
 									dimensions,
 									new DOMRect(),

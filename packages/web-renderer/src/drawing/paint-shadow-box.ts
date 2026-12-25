@@ -105,7 +105,8 @@ export const prepareShadowBox = async ({
 	// translation or a different pivot needs the general transform path.
 	if (
 		scaled &&
-		(!bordered ||
+		(!chromium ||
+			zoom !== 1 ||
 			!Number.isFinite(factor) ||
 			!totalMatrix.is2D ||
 			customCorners ||
@@ -216,6 +217,7 @@ export const prepareShadowBox = async ({
 	// Child offsets are measured from the border edge, but absolute children
 	// of the replayed box start at its padding edge. Paint them separately.
 	const fill =
+		!scaled &&
 		!bordered &&
 		visibility &&
 		style.overflow === 'hidden' &&
