@@ -490,7 +490,8 @@ const useMenuStructureBase = ({
 	);
 
 	const mobileLayout = useMobileLayout();
-	const compactMenu = getStudioExperimentalNewLayout()
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const compactMenu = experimentalLayout
 		? placement === 'toolbar'
 		: mobileLayout;
 	const structure = useMemo((): Structure => {
@@ -1183,11 +1184,14 @@ const useMenuStructureBase = ({
 			},
 		].filter(Internals.truthy);
 		if (compactMenu) {
+			const submenus = struct
+				.slice(1)
+				.filter((menu) => !experimentalLayout || menu.id !== 'composition');
 			struct = [
 				{
 					...struct[0],
 					items: [
-						...struct.slice(1).map((s) => {
+						...submenus.map((s) => {
 							return {
 								...s,
 								keyHint: null,
@@ -1231,6 +1235,7 @@ const useMenuStructureBase = ({
 		isFullscreenSupported,
 		remotion_packageManager,
 		compactMenu,
+		experimentalLayout,
 		placement,
 		newCompositionShortcut,
 		defaultEditorId,

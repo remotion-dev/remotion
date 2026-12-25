@@ -8,12 +8,14 @@ test.for([0, 1, 2, 3])(
 	'samples a scaled gradient caption at device resolution on frame %i',
 	async (frame, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const reference = await captureNativeReference(scaledTextMask, frame, {
+		// The largest scale (1.375) expands the 160×120 line to 220×165.
+		const composition = {...scaledTextMask, width: 256, height: 192};
+		const reference = await captureNativeReference(composition, frame, {
 			omitBackground: true,
 		});
 		const actual = await (
 			await renderStillOnWeb({
-				composition: scaledTextMask,
+				composition,
 				frame,
 				licenseKey: 'free-license',
 				inputProps: {},
