@@ -90,7 +90,10 @@ const readBoxes = (
 		if (!(child instanceof HTMLDivElement)) return null;
 		const paint = getComputedStyle(child);
 		if (paint.display === 'none') continue;
-		if (hasGeneratedBoxes(child)) return null;
+		// The replay uses measured rectangles but copies CSS lengths such as
+		// borders and padding. A zoomed child needs the regular paint path.
+		if ((child.currentCSSZoom ?? 1) !== 1 || hasGeneratedBoxes(child))
+			return null;
 		if (paint.visibility !== 'visible') {
 			if (child.hasChildNodes()) return null;
 			continue;

@@ -189,3 +189,37 @@ test('nested geometry clips each capture their own uncut source once', async () 
 		},
 	);
 });
+
+test('a clipped panel preserves a zoomed child border', async () => {
+	await expectClip(
+		() => (
+			<div
+				style={{
+					position: 'relative',
+					width: 320,
+					height: 160,
+					backgroundColor: 'white',
+					clipPath: 'border-box',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 10,
+						width: 100,
+						height: 60,
+						boxSizing: 'border-box',
+						zoom: 2,
+						border: '5px solid red',
+					}}
+				/>
+			</div>
+		),
+		(ctx) => {
+			ctx.fillRect(20, 20, 200, 120);
+			ctx.fillStyle = 'white';
+			ctx.fillRect(30, 30, 180, 100);
+		},
+	);
+});
