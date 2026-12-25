@@ -81,6 +81,7 @@ import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
+import {getProjectionTextureLimit} from './transform-in-3d';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 // Only opacity groups containing a WebKit SVG fallback need the extra
@@ -465,6 +466,38 @@ const gradientDepth = (
 	const gradient = parseLinearGradient(style.backgroundImage);
 	if (!gradient || gradient.angle % 90 !== 0) return null;
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
+};
+
+// The mask clips the final result, but a descendant can sample backdrop
+// pixels outside it. Include the whole panel and any panels behind it.
+const getMaskedPlaneBounds = (
+	element: Element,
+	box: DOMRect,
+	toRaster: ((rect: DOMRect) => DOMRect) | undefined,
+) => {
+	let bounds = roundToExpandRect(box);
+	const panels = new Set<DOMRect>();
+	const descendants = element.getElementsByTagName('*');
+	for (let index = 0; index < descendants.length; index++) {
+		const descendant = descendants[index];
+		const panelFilter = getComputedStyle(descendant).backdropFilter;
+		if (!panelFilter || panelFilter === 'none') continue;
+		const rect = descendant.getBoundingClientRect();
+		panels.add(toRaster?.(rect) ?? rect);
+	}
+
+	let expanded = panels.size > 0;
+	while (expanded) {
+		expanded = false;
+		for (const panel of panels) {
+			if (!doRectsIntersect(bounds, panel)) continue;
+			panels.delete(panel);
+			bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: panel});
+			expanded = true;
+		}
+	}
+
+	return bounds;
 };
 
 export const processNode = async ({
@@ -1568,7 +1601,7 @@ export const processNode = async ({
 		// A distant child can push a tilted texture past WebGL's size limit,
 		// turning the plane black. Box-clipped masks discard that overflow.
 		const mask = precompositing.needsMaskImage;
-		let cropMaskToViewport = false;
+		let maskCrop: 'box' | 'viewport' | null = null;
 		if (
 			is3DPrecomposition &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
@@ -1576,14 +1609,9 @@ export const processNode = async ({
 			(mask.type !== 'layers' ||
 				!mask.layers.some((maskLayer) => maskLayer?.type === 'svg-mask')) &&
 			!filter &&
-			!hasBackdrop &&
 			!opacityCanvas &&
 			Math.max(rasterDimensions.width, rasterDimensions.height) * scale <=
-				MAX_LAYER_SIZE &&
-			!Array.from(element.getElementsByTagName('*')).some((descendant) => {
-				const panelFilter = getComputedStyle(descendant).backdropFilter;
-				return panelFilter && panelFilter !== 'none';
-			})
+				MAX_LAYER_SIZE
 		) {
 			const clips = splitAtTopLevel(
 				computedStyle.maskClip || computedStyle.webkitMaskClip,
@@ -1603,7 +1631,12 @@ export const processNode = async ({
 
 				// A box-clipped mask cannot paint outline or shadow outsets.
 				// Use the same texture grid with and without overflowing children.
-				precomposeRect = roundToExpandRect(rasterDimensions);
+				precomposeRect = getMaskedPlaneBounds(
+					element,
+					rasterDimensions,
+					plane?.toRaster,
+				);
+				maskCrop = 'box';
 				// Project the same bounds we capture. Otherwise an invisible child
 				// changes the WebGL viewport and the interpolation at mask edges.
 				visibleRect = transformDOMRect({
@@ -1614,7 +1647,7 @@ export const processNode = async ({
 					return {type: 'skip-children'};
 			} else {
 				// A no-clip layer can reveal children beyond the box.
-				cropMaskToViewport = true;
+				maskCrop = 'viewport';
 			}
 		}
 
@@ -1698,7 +1731,7 @@ export const processNode = async ({
 		// viewport crop. Keep the original texture grid for smaller planes.
 		const oversizedPlane =
 			is3DPrecomposition &&
-			(cropMaskToViewport || (filter && !filter.includes('url('))) &&
+			(maskCrop !== null || (filter && !filter.includes('url('))) &&
 			Math.max(fullLayer.rect.width, fullLayer.rect.height) * fullLayer.scale >
 				MAX_LAYER_SIZE;
 		const clipToParent =
@@ -1731,8 +1764,8 @@ export const processNode = async ({
 			context.canvas.width / scale,
 			context.canvas.height / scale,
 		);
-		const visibleLayer =
-			clipToParent || oversizedPlane
+		let visibleLayer =
+			clipToParent || (oversizedPlane && maskCrop !== 'box')
 				? getVisibleLayerGeometry({
 						element,
 						layer: fullLayer,
@@ -1742,6 +1775,30 @@ export const processNode = async ({
 					})
 				: fullLayer;
 		if (!visibleLayer) return {type: 'skip-children'};
+		if (maskCrop === 'viewport' && oversizedPlane) {
+			const expanded = getMaskedPlaneBounds(
+				element,
+				visibleLayer.rect,
+				plane?.toRaster,
+			);
+			const maskBounds = getNarrowerRect({
+				firstRect: fullLayer.rect,
+				secondRect: expanded,
+			});
+			visibleLayer = {...fullLayer, rect: maskBounds, drawRect: maskBounds};
+		}
+
+		// A wide backdrop can fit the same pixel budget as a square layer.
+		// Reducing its density can move the blur off its original pixel grid.
+		const widthPx = Math.ceil(visibleLayer.rect.width * visibleLayer.scale);
+		const heightPx = Math.ceil(visibleLayer.rect.height * visibleLayer.scale);
+		const keepMaskDensity =
+			maskCrop !== null &&
+			oversizedPlane &&
+			Math.max(widthPx, heightPx) > MAX_LAYER_SIZE &&
+			widthPx * heightPx <= MAX_LAYER_SIZE ** 2 &&
+			Math.max(widthPx, heightPx) <=
+				getProjectionTextureLimit(internalState.helperCanvasState);
 		const strips =
 			filter &&
 			!filter.includes('url(') &&
@@ -1766,7 +1823,8 @@ export const processNode = async ({
 					pixelWidth: strips.pixelWidth,
 					pixelHeight: strips.pixelHeight,
 				}
-			: oversizedPlane || (boundedFilter && !is3DPrecomposition)
+			: (oversizedPlane && !keepMaskDensity) ||
+				  (boundedFilter && !is3DPrecomposition)
 				? boundFilterRaster(visibleLayer, totalMatrix, scale, context.canvas)
 				: visibleLayer;
 		const {

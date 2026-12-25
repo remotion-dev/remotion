@@ -18,6 +18,13 @@ const cases: React.CSSProperties[] = [
 		maskClip: 'content-box, border-box',
 	},
 	{maskClip: 'no-clip'},
+	{
+		background: 'rgba(0,0,128,0.2)',
+		borderRadius: 12,
+		backdropFilter: 'blur(4px)',
+	},
+	{background: 'linear-gradient(to right,black 40px,white 40px)'},
+	{background: 'linear-gradient(to right,black 40px,white 40px)'},
 ];
 
 const TiltedMask = () => {
@@ -30,7 +37,10 @@ const TiltedMask = () => {
 				position: 'relative',
 				width: 320,
 				height: 180,
-				background: 'white',
+				background:
+					frame >= 21
+						? 'linear-gradient(to right,black 80px,white 80px)'
+						: 'white',
 				perspective: 600,
 				perspectiveOrigin: '0 0',
 			}}
@@ -55,9 +65,11 @@ const TiltedMask = () => {
 						position: 'absolute',
 						left: 16,
 						top: 16,
-						width: 32,
-						height: 32,
-						backgroundColor: 'red',
+						width: frame >= 27 ? 4500 : frame >= 24 ? 80 : 32,
+						height: frame >= 24 ? 48 : 32,
+						backgroundColor: frame >= 21 ? 'transparent' : 'red',
+						borderRadius: frame >= 24 ? 8 : 0,
+						backdropFilter: frame >= 24 ? 'blur(4px)' : 'none',
 					}}
 				/>
 				{variant.maskClip === 'no-clip' ? (

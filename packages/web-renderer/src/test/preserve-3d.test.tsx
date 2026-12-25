@@ -115,7 +115,7 @@ const renderTiltedMask = (start: number) =>
 		licenseKey: 'free-license',
 	});
 
-test.each([0, 3, 6, 9, 12, 15])(
+test.each([0, 3, 6, 9, 12, 15, 21, 24, 27])(
 	'a distant child cannot black out a tilted mask at frame %i',
 	async (start) => {
 		const [right, left, withoutChild] = await renderTiltedMask(start);
@@ -127,6 +127,24 @@ test.each([0, 3, 6, 9, 12, 15])(
 				comparison.mismatchedPixels,
 				comparison.evidence ?? undefined,
 			).toBe(0);
+		}
+	},
+);
+
+// A missing blur in both frames would also pass an exact control comparison.
+test.runIf(server.browser === 'chromium').each([21, 24, 27])(
+	'retains the blurred edge in a tilted mask at frame %i',
+	async (start) => {
+		const [result] = await renderTiltedMask(start);
+		const bitmap = await createImageBitmap(await result.blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
+			ctx.drawImage(bitmap, 0, 0);
+			const red = ctx.getImageData(start === 21 ? 80 : 75, 70, 1, 1).data[0];
+			expect(red).toBeGreaterThan(0);
+			expect(red).toBeLessThan(start === 21 ? 204 : 255);
+		} finally {
+			bitmap.close();
 		}
 	},
 );
