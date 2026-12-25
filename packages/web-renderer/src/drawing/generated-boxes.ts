@@ -27,7 +27,12 @@ const hasSupportedBackground = (style: CSSStyleDeclaration) =>
 // Pseudo-elements do not expose clientWidth. Measure an empty scroll box
 // in the source document because an SVG image can use classic scrollbars
 // even when the document uses overlay scrollbars.
-const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
+const copyScrollGeometry = (
+	box: HTMLElement,
+	pseudo: CSSStyleDeclaration,
+	element: HTMLElement,
+	selector: string,
+) => {
 	box.style.direction = pseudo.direction;
 	box.style.writingMode = pseudo.writingMode;
 	box.style.overflow = pseudo.overflow;
@@ -63,15 +68,21 @@ const copyScrollGeometry = (box: HTMLElement, pseudo: CSSStyleDeclaration) => {
 			return;
 		}
 
-		// Resolved content-box dimensions can already exclude the gutter.
-		// Restore that space before the replica reserves it again.
+		// A computed content size clamps at zero when the gutter is wider
+		// than the box. Measure without scrollbars instead of adding a
+		// full gutter back to a possibly clamped value.
 		if (pseudo.boxSizing !== 'content-box') return;
-		const measured = getComputedStyle(probe);
-		for (const axis of ['width', 'height'] as const) {
-			const gutter = 100 - parseFloat(measured[axis]);
-			if (gutter > 0 && pseudo[axis].endsWith('px')) {
-				box.style[axis] = parseFloat(pseudo[axis]) + gutter + 'px';
-			}
+		const frame = {scrollbarWidth: 'none'};
+		const animation = element.animate([frame, frame], {
+			pseudoElement: selector,
+			duration: Infinity,
+		});
+		try {
+			const measured = getComputedStyle(element, selector);
+			box.style.width = measured.width;
+			box.style.height = measured.height;
+		} finally {
+			animation.cancel();
 		}
 	} finally {
 		host.remove();
@@ -563,7 +574,7 @@ export const drawGeneratedBoxes = async ({
 			if (pseudo.backgroundImage !== 'none') {
 				if (pseudo.backgroundAttachment.includes('local'))
 					box.style.backgroundAttachment = pseudo.backgroundAttachment;
-				copyScrollGeometry(box, pseudo);
+				copyScrollGeometry(box, pseudo, element, selector);
 			}
 
 			// Flex lines are collected before shrinking. A replacement frozen at
@@ -578,20 +589,23 @@ export const drawGeneratedBoxes = async ({
 				const axis = style.flexDirection.startsWith('column')
 					? 'height'
 					: 'width';
-				// Compare the two resolved content sizes before restoring the
-				// scrollbar gutter that the replica will reserve a second time.
-				const used = parseFloat(pseudo[axis]);
-				const gutter = parseFloat(box.style[axis]) - used;
+				const used = parseFloat(box.style[axis]);
 				const shrink = pseudo.flexShrink;
-				const frame = {flexShrink: '0', flexGrow: '0'};
+				const frame = {
+					flexShrink: '0',
+					flexGrow: '0',
+					...(pseudo.backgroundImage !== 'none' &&
+					pseudo.boxSizing === 'content-box'
+						? {scrollbarWidth: 'none'}
+						: {}),
+				};
 				const animation = element.animate([frame, frame], {
 					pseudoElement: selector,
 					duration: Infinity,
 				});
 				try {
 					const basis = parseFloat(getComputedStyle(element, selector)[axis]);
-					if (basis > used)
-						box.style.flex = '0 ' + shrink + ' ' + (basis + gutter) + 'px';
+					if (basis > used) box.style.flex = '0 ' + shrink + ' ' + basis + 'px';
 				} finally {
 					animation.cancel();
 				}

@@ -115,6 +115,9 @@ const Component = () => {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
 				<style>{`
+.generated-narrow::before,.generated-narrow::after{content:"";position:absolute;top:0;height:8px;overflow:hidden;scrollbar-gutter:stable;background:linear-gradient(transparent,transparent) red border-box}
+.generated-narrow::before{left:0;width:0}
+.generated-narrow::after{left:36px;width:6px}
 .generated-wrap-scroll::before{content:"";width:0;height:24px}
 .generated-wrap-scroll::after{content:"";width:110px;height:24px;overflow:hidden;scrollbar-gutter:stable;background:linear-gradient(transparent,transparent) lime content-box}
 .generated-gutter[data-frame="161"]::-webkit-scrollbar{width:15px}
@@ -143,6 +146,18 @@ const Component = () => {
 							width: 100,
 							display: 'flex',
 							flexWrap: 'wrap',
+						}}
+					/>
+				) : null}
+				{frame === 139 ? (
+					<div
+						className="generated-narrow"
+						style={{
+							position: 'absolute',
+							top: 40,
+							left: 0,
+							width: 100,
+							height: 8,
 						}}
 					/>
 				) : null}
