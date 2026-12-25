@@ -2692,6 +2692,7 @@ export const processNode = async ({
 				internalState.disableTextSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
+				rotated: !totalMatrix.isIdentity,
 				element,
 				tinted,
 				// The clip is measured in viewport coordinates before the child cutout.
@@ -2808,12 +2809,25 @@ export const processNode = async ({
 		});
 		context.save();
 		try {
-			context.resetTransform();
-			context.drawImage(
-				layer.canvas,
-				Math.round((backdrop.x - parentRect.x) * scale),
-				Math.round((backdrop.y - parentRect.y) * scale),
-			);
+			// Child filters have sampled the isolated foreground in panel
+			// coordinates. Rotate the finished layer once, with its parent.
+			if (!totalMatrix.isIdentity) {
+				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
+				context.drawImage(
+					layer.canvas,
+					backdrop.x - parentRect.x,
+					backdrop.y - parentRect.y,
+					backdrop.width,
+					backdrop.height,
+				);
+			} else {
+				context.resetTransform();
+				context.drawImage(
+					layer.canvas,
+					Math.round((backdrop.x - parentRect.x) * scale),
+					Math.round((backdrop.y - parentRect.y) * scale),
+				);
+			}
 		} finally {
 			context.restore();
 			layer.canvas.width = 0;

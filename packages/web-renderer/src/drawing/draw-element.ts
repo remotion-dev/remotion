@@ -75,6 +75,7 @@ const clipBox = (
 // A child filter samples the current backdrop root's foreground, including
 // previous siblings, but never the already filtered scene behind the root.
 const nestedBounds = ({
+	rotated,
 	element,
 	parent,
 	state,
@@ -85,6 +86,7 @@ const nestedBounds = ({
 	parent: DOMRect;
 	state: InternalState;
 	scale: number;
+	rotated: boolean;
 	getPaintBox: () => DOMRect;
 }) => {
 	if (!element.firstElementChild) return null;
@@ -128,26 +130,26 @@ const nestedBounds = ({
 	// its translation is applied, even if the root itself is integral.
 	const outset = scale > 1 ? 0.5 : 0;
 	const root = getPaintBox();
-	const x = Math.max(
-		0,
-		Math.floor(Math.min(bounds.left - outset - parent.left, root.left) * scale),
+	let x = Math.floor(
+		Math.min(bounds.left - outset - parent.left, root.left) * scale,
 	);
-	const y = Math.max(
-		0,
-		Math.floor(Math.min(bounds.top - outset - parent.top, root.top) * scale),
+	let y = Math.floor(
+		Math.min(bounds.top - outset - parent.top, root.top) * scale,
 	);
-	const right = Math.ceil(
-		Math.min(
-			Math.max(bounds.right + outset - parent.left, root.right),
-			parent.width,
-		) * scale,
+	let right = Math.ceil(
+		Math.max(bounds.right + outset - parent.left, root.right) * scale,
 	);
-	const bottom = Math.ceil(
-		Math.min(
-			Math.max(bounds.bottom + outset - parent.top, root.bottom),
-			parent.height,
-		) * scale,
+	let bottom = Math.ceil(
+		Math.max(bounds.bottom + outset - parent.top, root.bottom) * scale,
 	);
+	// Rotation can move offscreen foreground back into the viewport.
+	if (!rotated) {
+		x = Math.max(0, x);
+		y = Math.max(0, y);
+		right = Math.min(right, Math.ceil(parent.width * scale));
+		bottom = Math.min(bottom, Math.ceil(parent.height * scale));
+	}
+
 	const width = right - x;
 	const height = bottom - y;
 	if (
@@ -327,13 +329,18 @@ export const drawElement = async ({
 			computedStyle.borderWidth === '0px' &&
 			!shadowBox;
 		const nested =
-			chromiumBackdrop && totalMatrix.isIdentity && plainBackdrop
+			chromiumBackdrop &&
+			(totalMatrix.isIdentity ||
+				(rotated && !plane && computedStyle.borderRadius === '0px')) &&
+			plainBackdrop
 				? nestedBounds({
+						rotated: Boolean(rotated),
 						element,
 						parent: parentRect,
 						state: internalState,
 						scale,
-						getPaintBox: () => (hasCssTransform ? rect : snapGradientBox(rect)),
+						getPaintBox: () =>
+							hasCssTransform && !rotated ? rect : snapGradientBox(rect),
 					})
 				: null;
 		const bounds = nested?.cutout ?? null;
@@ -348,11 +355,14 @@ export const drawElement = async ({
 			: null;
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
+		// A rotated backdrop is already in local coordinates during its
+		// foreground pass. The ancestor still owns a CSS transform.
 		const panel =
 			scaledPanel ??
 			projectedPanel ??
 			nested?.panel ??
-			(!hasCssTransform &&
+			((!hasCssTransform ||
+				(internalState.backdropRoot?.rotated && totalMatrix.isIdentity)) &&
 			(scale === 1 ||
 				(internalState.backdropRoot &&
 					colorFilter &&
