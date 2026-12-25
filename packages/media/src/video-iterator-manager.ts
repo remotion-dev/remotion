@@ -4,6 +4,7 @@ import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
+	OnVideoFrame,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {
@@ -81,7 +82,7 @@ export const videoIteratorManager = async ({
 	delayPlaybackHandleIfNotPremounting: () => DelayPlaybackIfNotPremounting;
 	context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
 	canvas: OffscreenCanvas | HTMLCanvasElement | null;
-	getOnVideoFrameCallback: () => null | ((frame: CanvasImageSource) => void);
+	getOnVideoFrameCallback: () => OnVideoFrame | null;
 	logLevel: LogLevel;
 	drawDebugOverlay: () => void;
 	getLoopSegmentMediaEndTimestamp: () => number;
@@ -189,7 +190,7 @@ export const videoIteratorManager = async ({
 
 	const paintFrame = async (
 		frame: WrappedCanvas,
-		mediaTime: number | null,
+		mediaTime: number,
 		nonce: Nonce | null,
 	): Promise<boolean> => {
 		if (destroyed) {
@@ -272,6 +273,28 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
+	const notifyFramePainted = (frame: WrappedCanvas, mediaTime: number) => {
+		framesRendered++;
+		drawDebugOverlay();
+		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement) {
+			onCanvasUpdated(canvas);
+		}
+
+		const callback = getOnVideoFrameCallback();
+		if (callback) {
+			const source = frame.canvas;
+			const now = performance.now();
+			callback(source, now, {
+				mediaTime,
+				width: source.width,
+				height: source.height,
+				presentedFrames: framesRendered,
+				presentationTime: now,
+				expectedDisplayTime: now,
+			});
+		}
+	};
+
 	const drawFrame = async (
 		frame: WrappedCanvas,
 		mediaTime: number,
@@ -290,15 +313,7 @@ export const videoIteratorManager = async ({
 			return false;
 		}
 
-		framesRendered++;
-
-		drawDebugOverlay();
-		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement)
-			onCanvasUpdated(canvas);
-		const callback = getOnVideoFrameCallback();
-		if (callback) {
-			callback(frame.canvas);
-		}
+		notifyFramePainted(frame, mediaTime);
 
 		Internals.Log.trace(
 			{logLevel, tag: '@remotion/media'},
@@ -308,7 +323,9 @@ export const videoIteratorManager = async ({
 	};
 
 	const redrawCurrentFrame = async (): Promise<void> => {
-		if (!lastDrawnFrame) {
+		const frame = lastDrawnFrame;
+		const mediaTime = lastDrawnMediaTime;
+		if (!frame || mediaTime === null) {
 			return;
 		}
 
@@ -317,34 +334,26 @@ export const videoIteratorManager = async ({
 			// though the initial paint already used the current effects. Skip it
 			// so that onVideoFrame does not report the same frame twice.
 			const effects = getEffects();
-			const chainState = getFrameEffectState(lastDrawnFrame);
+			const chainState = getFrameEffectState(frame);
 			if (
 				effects === lastPaintedEffects &&
 				chainState === lastPaintedEffectChainState &&
-				(effects.length === 0 ||
-					lastCompletedEffectPaint?.frame === lastDrawnFrame)
+				(effects.length === 0 || lastCompletedEffectPaint?.frame === frame)
 			) {
 				return;
 			}
 		}
 
-		const painted = await paintFrame(lastDrawnFrame, lastDrawnMediaTime, null);
+		const painted = await paintFrame(frame, mediaTime, null);
 		if (!painted || destroyed) {
 			return;
 		}
 
-		framesRendered++;
-		drawDebugOverlay();
-		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement)
-			onCanvasUpdated(canvas);
-		const callback = getOnVideoFrameCallback();
-		if (callback) {
-			callback(lastDrawnFrame.canvas);
-		}
+		notifyFramePainted(frame, mediaTime);
 
 		Internals.Log.trace(
 			{logLevel, tag: '@remotion/media'},
-			`[MediaPlayer] Redrew frame ${lastDrawnFrame.timestamp.toFixed(3)}s with updated effects`,
+			`[MediaPlayer] Redrew frame ${frame.timestamp.toFixed(3)}s with updated effects`,
 		);
 	};
 

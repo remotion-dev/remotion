@@ -3,6 +3,7 @@ import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
+	OnVideoFrame,
 	ScheduleAudioNodeResult,
 	useBufferState,
 } from 'remotion';
@@ -97,8 +98,7 @@ export class MediaPlayer {
 
 	private nonceManager: NonceManager;
 
-	private onVideoFrameCallback: null | ((frame: CanvasImageSource) => void) =
-		null;
+	private onVideoFrameCallback: OnVideoFrame | null = null;
 
 	private onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null = null;
 
@@ -169,7 +169,7 @@ export class MediaPlayer {
 		isPremounting: boolean;
 		isPostmounting: boolean;
 		durationInFrames: number;
-		onVideoFrameCallback: null | ((frame: CanvasImageSource) => void);
+		onVideoFrameCallback: OnVideoFrame | null;
 		playing: boolean;
 		sequenceOffset: number;
 		credentials: RequestCredentials | undefined;
@@ -1196,9 +1196,7 @@ export class MediaPlayer {
 		});
 	};
 
-	public setVideoFrameCallback(
-		callback: null | ((frame: CanvasImageSource) => void),
-	) {
+	public setVideoFrameCallback(callback: OnVideoFrame | null) {
 		this.onVideoFrameCallback = callback;
 	}
 

@@ -7,6 +7,7 @@ import {
 	useState,
 } from 'react';
 import {MotionBlurContext} from './motion-blur-context.js';
+import type {OnVideoFrame} from './video/props.js';
 
 type ForwardedCanvasRef = {
 	ref: React.Ref<HTMLCanvasElement> | null;
@@ -48,7 +49,7 @@ export const useMotionBlurCanvas = ({
 	sourceKey: string;
 	contentKey: string;
 	forwardedRef: React.Ref<HTMLCanvasElement> | null;
-	onVideoFrame: ((frame: CanvasImageSource) => void) | null;
+	onVideoFrame: OnVideoFrame | null;
 }) => {
 	const motionBlur = useContext(MotionBlurContext);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,14 +70,13 @@ export const useMotionBlurCanvas = ({
 	const latestFrameRef = useRef<{
 		contentKey: string;
 		canvas: HTMLCanvasElement;
+		args: Parameters<OnVideoFrame>;
 	} | null>(null);
 	const publishRef = useRef<
 		((canvas: HTMLCanvasElement | null) => void) | null
 	>(null);
 	const redrawRef = useRef<(() => void) | null>(null);
-	const publishFrameRef = useRef<((frame: CanvasImageSource) => void) | null>(
-		null,
-	);
+	const publishFrameRef = useRef<OnVideoFrame | null>(null);
 	useLayoutEffect(() => {
 		setForwardedRef(forwardedRefRef.current, forwardedRef, canvasRef.current);
 	}, [forwardedRef]);
@@ -98,7 +98,7 @@ export const useMotionBlurCanvas = ({
 				registrations: new Map(),
 				primary: null,
 				canvas: null,
-				frame: null,
+				frameArgs: null,
 			};
 			sources.push(shared);
 		}
@@ -108,7 +108,8 @@ export const useMotionBlurCanvas = ({
 			setPrimary,
 			setHasFrameCallbacks,
 			onVideoFrame: hasFrameCallback
-				? (frame: CanvasImageSource) => frameCallbackRef.current?.(frame)
+				? (...args: Parameters<OnVideoFrame>) =>
+						frameCallbackRef.current?.(...args)
 				: null,
 			draw: (source: HTMLCanvasElement | null) => {
 				const canvas = canvasRef.current;
@@ -141,14 +142,14 @@ export const useMotionBlurCanvas = ({
 				latestCanvasRef.current?.contentKey === contentKey
 					? latestCanvasRef.current.canvas
 					: null;
-			shared.frame =
+			shared.frameArgs =
 				latestFrameRef.current?.contentKey === contentKey
-					? latestFrameRef.current.canvas
+					? latestFrameRef.current.args
 					: null;
 			for (const subscriber of shared.registrations.values()) {
 				if (subscriber !== registration) {
 					subscriber.draw(shared.canvas);
-					if (shared.frame) subscriber.onVideoFrame?.(shared.frame);
+					if (shared.frameArgs) subscriber.onVideoFrame?.(...shared.frameArgs);
 				}
 			}
 		}
@@ -158,7 +159,7 @@ export const useMotionBlurCanvas = ({
 		);
 		if (!callbacks && shared.primary === registration) {
 			latestFrameRef.current = null;
-			shared.frame = null;
+			shared.frameArgs = null;
 		}
 
 		for (const subscriber of shared.registrations.values()) {
@@ -171,10 +172,11 @@ export const useMotionBlurCanvas = ({
 		}
 
 		const current = shared;
-		if (current.frame && registration.onVideoFrame) {
+		if (current.frameArgs && registration.onVideoFrame) {
 			queueMicrotask(() => {
 				if (current.registrations.get(sampleIndex) !== registration) return;
-				if (current.frame) registration.onVideoFrame?.(current.frame);
+				if (current.frameArgs)
+					registration.onVideoFrame?.(...current.frameArgs);
 			});
 		}
 
@@ -194,7 +196,7 @@ export const useMotionBlurCanvas = ({
 			}
 		};
 
-		publishFrameRef.current = (frame) => {
+		publishFrameRef.current = (frame, ...timing) => {
 			if (current.primary !== registration) return;
 			const width =
 				'displayWidth' in frame
@@ -226,13 +228,17 @@ export const useMotionBlurCanvas = ({
 				if (context) {
 					context.clearRect(0, 0, width, height);
 					context.drawImage(frame, 0, 0);
-					latestFrameRef.current = {contentKey, canvas};
-					current.frame = canvas;
+					current.frameArgs = [canvas, ...timing];
+					latestFrameRef.current = {
+						contentKey,
+						canvas,
+						args: current.frameArgs,
+					};
 				}
 			}
 
 			for (const subscriber of current.registrations.values()) {
-				subscriber.onVideoFrame?.(frame);
+				subscriber.onVideoFrame?.(frame, ...timing);
 			}
 		};
 
@@ -249,7 +255,7 @@ export const useMotionBlurCanvas = ({
 
 			if (current.primary === registration) {
 				current.canvas = null;
-				current.frame = null;
+				current.frameArgs = null;
 				current.primary = current.registrations.values().next().value!;
 				for (const subscriber of current.registrations.values()) {
 					subscriber.draw(null);
@@ -283,8 +289,8 @@ export const useMotionBlurCanvas = ({
 	const onCanvasUpdated = useCallback((canvas: HTMLCanvasElement | null) => {
 		publishRef.current?.(canvas);
 	}, []);
-	const onSharedVideoFrame = useCallback((frame: CanvasImageSource) => {
-		publishFrameRef.current?.(frame);
+	const onSharedVideoFrame = useCallback<OnVideoFrame>((...args) => {
+		publishFrameRef.current?.(...args);
 	}, []);
 
 	return {

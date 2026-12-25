@@ -446,9 +446,14 @@ Customize the [number of retries](/docs/delay-render#retrying) of the [`delayRen
 
 ### `onVideoFrame?`
 
-A callback function that gets called when a frame is extracted from the video.  
-Useful for [video manipulation](/docs/videos/video-manipulation).
-The callback is called with a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource) object, more specifically, either an `ImageBitmap` or a `VideoFrame`.
+Called with the extracted frame as a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource). Useful for [video manipulation](/docs/videos/video-manipulation).
+
+From v4.0.552, Remotion calls `onVideoFrame(frame, now, metadata)` when it paints or redraws a frame on the preview canvas.
+`metadata.mediaTime` is the position in the source video in seconds, accounting for [`trimBefore`](#trimbefore) and [`playbackRate`](#playbackrate). Use it to keep a crop or transform in sync with the visible frame while scrubbing.
+
+`now` is the callback time in milliseconds. For canvas previews, `metadata.presentationTime` and `metadata.expectedDisplayTime` both use this timestamp.
+
+Check that `metadata` is defined before reading it. During rendering and on the initial call in the [native video fallback](/docs/media/fallback), the callback receives only `frame`.
 
 ### `audioStreamIndex?`
 

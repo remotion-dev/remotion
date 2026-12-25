@@ -14,6 +14,7 @@ import type {
 	EffectDefinitionAndStack,
 	LogLevel,
 	LoopVolumeCurveBehavior,
+	OnVideoFrame,
 	SequenceControls,
 	StaticFile,
 	VolumeProp,
@@ -72,7 +73,7 @@ type VideoForPreviewProps = NativeVideoProps & {
 	readonly muted: boolean;
 	readonly volume: VolumeProp;
 	readonly loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
-	readonly onVideoFrame: undefined | ((frame: CanvasImageSource) => void);
+	readonly onVideoFrame: OnVideoFrame | undefined;
 	readonly onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null;
 	readonly showInTimeline: boolean;
 	readonly loop: boolean;
@@ -236,9 +237,9 @@ const VideoForPreviewAssertedShowing: React.FC<
 	onCanvasUpdatedRef.current = onCanvasUpdated;
 	const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const fallbackVideoRef = useRef<HTMLVideoElement | null>(null);
-	const handleFallbackVideoFrame = useCallback(
-		(image: CanvasImageSource) => {
-			onVideoFrame?.(image);
+	const handleFallbackVideoFrame = useCallback<OnVideoFrame>(
+		(image, ...frameTiming) => {
+			onVideoFrame?.(image, ...frameTiming);
 			if (
 				onCanvasUpdated === null ||
 				!(image instanceof HTMLVideoElement) ||
