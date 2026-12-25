@@ -217,18 +217,6 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	});
 	for (const [index, frame] of frames.entries()) {
 		const actual = await results[index].blob({format: 'png'});
-		// WebKit dithers gradients in SVG images even on flat color stops.
-		// Keep its exact pixels instead of allowing a channel tolerance.
-		if (t.task.file.projectName === 'webkit') {
-			await testImage({
-				blob: actual,
-				testId: `generated-bands-${frame}`,
-				threshold: 0,
-				allowedMismatchedPixelRatio: 0,
-			});
-			continue;
-		}
-
 		const canvas = new OffscreenCanvas(
 			generatedBoxes.width,
 			generatedBoxes.height,
@@ -236,14 +224,32 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		const ctx = canvas.getContext('2d')!;
 		ctx.fillStyle = 'white';
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
-		ctx.fillStyle = 'blue';
-		ctx.fillRect(20, 20, 320, 140);
-		ctx.fillStyle = 'red';
-		ctx.fillRect(20, 20, frame === 163 ? 80 : 240, 140);
-		ctx.fillStyle = 'black';
-		ctx.fillRect(20, 180, 320, 40);
-		ctx.fillStyle = 'lime';
-		for (let x = 20; x < 340; x += 40) ctx.fillRect(x, 180, 20, 40);
+		// WebKit dithers SVG gradients differently across machines. Rasterize
+		// ordinary boxes in this browser, without pseudo-elements or the renderer.
+		if (t.task.file.projectName === 'webkit') {
+			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">
+				<foreignObject width="320" height="200">
+					<div xmlns="http://www.w3.org/1999/xhtml">
+						<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
+						<div style="margin-top:20px;height:40px;background:repeating-linear-gradient(to right,lime 0 20px,transparent 20px 40px),linear-gradient(black,black)"></div>
+					</div>
+				</foreignObject>
+			</svg>`;
+			const image = new Image();
+			image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+			await image.decode();
+			ctx.drawImage(image, 20, 20);
+		} else {
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(20, 20, 320, 140);
+			ctx.fillStyle = 'red';
+			ctx.fillRect(20, 20, frame === 163 ? 80 : 240, 140);
+			ctx.fillStyle = 'black';
+			ctx.fillRect(20, 180, 320, 40);
+			ctx.fillStyle = 'lime';
+			for (let x = 20; x < 340; x += 40) ctx.fillRect(x, 180, 20, 40);
+		}
+
 		const expected = await canvas.convertToBlob();
 
 		expect(
