@@ -584,7 +584,9 @@ export const movingBackdrop = {
 
 const RotatedGlass = () => {
 	const frame = useCurrentFrame();
-	const degrees = [90, -90, 180, 90, 7, 30, 30, 30, 30][frame];
+	const degrees = [
+		90, -90, 180, 90, 7, 30, 30, 30, 30, 90, -90, 180, 7, 30, -15, -30, 15,
+	][frame];
 	return (
 		<AbsoluteFill style={{background: '#152344'}}>
 			<div
@@ -621,7 +623,11 @@ const RotatedGlass = () => {
 								: frame === 3
 									? 'invert(1)'
 									: 'blur(8px)',
-					background: frame === 1 ? '#fff4' : 'transparent',
+					borderRadius: frame >= 9 ? 16 : 0,
+					background:
+						frame === 1 || frame === 10 || frame === 11 || frame >= 13
+							? '#fff4'
+							: 'transparent',
 					transform:
 						frame === 7
 							? 'translate(-50%, -50%) rotate(30deg)'
@@ -637,7 +643,7 @@ export const rotatedGlass = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 9,
+	durationInFrames: 17,
 	component: RotatedGlass,
 } as const;
 
