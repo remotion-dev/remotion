@@ -439,8 +439,13 @@ export const drawRoundedBackdrop = async ({
 			// Software composites the tint after the clipped blur reaches its
 			// destination. Accelerated Chromium blends both on the same layer.
 			if (software || !layer) context.drawImage(paint.canvas, left, top);
-			if (layer && (tinted || paintCaption))
+			if (layer && (tinted || paintCaption)) {
+				// In a rotated layer the blur replaces the unfiltered sample.
+				// Software draws the foreground separately, over that result.
+				if (software && context.globalCompositeOperation === 'copy')
+					context.globalCompositeOperation = 'source-over';
 				context.drawImage(layer, left - x - dx, top - y - dy);
+			}
 		} finally {
 			context.restore();
 		}

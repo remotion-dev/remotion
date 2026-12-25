@@ -273,7 +273,10 @@ export const drawElement = async ({
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
-		computedStyle.borderRadius === '0px' &&
+		(computedStyle.borderRadius === '0px' ||
+			(backdropFilter.includes('blur(') &&
+				!plane &&
+				computedStyle.boxShadow === 'none')) &&
 		totalMatrix.is2D &&
 		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
 		totalMatrix.a === totalMatrix.d &&

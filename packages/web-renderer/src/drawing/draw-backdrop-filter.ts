@@ -886,7 +886,17 @@ export const drawRotatedBackdrop = async (
 		// The source is already present on the destination canvas. Keep only
 		// the filtered result here to avoid blending translucent pixels twice.
 		ctx.globalCompositeOperation = 'copy';
-		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
+		// The normal text pass applies the panel transform. Drawing the
+		// caption here would instead use its position in the parent canvas.
+		if (
+			!(await drawBackdropBlur({
+				...options,
+				paintCaption: null,
+				context: ctx,
+				left: 0,
+				top: 0,
+			}))
+		)
 			return false;
 		context.save();
 		try {

@@ -104,6 +104,7 @@ test.runIf(server.browser === 'chromium')(
 				),
 				// The 180° panel fits the landscape grid. The quarter turns are portrait.
 				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
+				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 11},
 			],
 		});
 	},
@@ -795,7 +796,7 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 3,
-			cases: [0, 1, 3].map((frame) => ({
+			cases: [0, 1, 3, 9, 10].map((frame) => ({
 				composition: crop(rotatedGlass, [122, 18, 76, 144]),
 				frame,
 			})),
