@@ -119,3 +119,21 @@ test('positions the clipped child relative to the inside of a gradient border', 
 	);
 	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 });
+
+test.each([19, 20, 21])(
+	'keeps the raster tile under a repeating gradient at frame %i',
+	async (frame) => {
+		const [stacked, separate] = await renderFramesOnWeb({
+			composition: gradientLayers,
+			frames: [frame, frame + 3],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const diff = await compareNativePixels(
+			await separate.blob({format: 'png'}),
+			await stacked.blob({format: 'png'}),
+		);
+		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+	},
+);

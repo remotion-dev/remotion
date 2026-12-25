@@ -65,6 +65,21 @@ const GradientLayers = () => {
 	}, [tileWidth]);
 
 	const url = 'url("' + stripes + '")';
+	if (frame >= 19) {
+		const overlay = [
+			'repeating-linear-gradient(90deg, #ffba35 0px 8px, transparent 8px 32px)',
+			'repeating-radial-gradient(circle, #ffba35 0px 8px, transparent 8px 32px)',
+			'repeating-conic-gradient(#ffba35 0deg 8deg, transparent 8deg 30deg)',
+		][(frame - 19) % 3];
+		if (frame >= 22)
+			return (
+				<AbsoluteFill style={{backgroundImage: url}}>
+					<AbsoluteFill style={{backgroundImage: overlay}} />
+				</AbsoluteFill>
+			);
+		return <AbsoluteFill style={{backgroundImage: overlay + ', ' + url}} />;
+	}
+
 	if (frame === 17 || frame === 18) {
 		const child = (
 			<div
@@ -404,5 +419,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 19,
+	durationInFrames: 25,
 } as const;
