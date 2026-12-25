@@ -215,6 +215,22 @@ export const getPrecomposedLayerGeometry = ({
 					rect: aligned,
 					drawRect: aligned,
 					backdropOrigin: alignBackdrop ? {x, y} : null,
+					// A front-facing layer on the output grid only needs translation.
+					// Projecting it as two triangles can expose a seam as the crop moves.
+					projectedRect:
+						!alignBackdrop &&
+						!gradientDepth &&
+						totalMatrix.m13 === 0 &&
+						totalMatrix.m23 === 0 &&
+						Number.isInteger(planeX) &&
+						Number.isInteger(planeY)
+							? new DOMRect(
+									x + parentRect.x * scale,
+									y + parentRect.y * scale,
+									w,
+									h,
+								)
+							: null,
 					scale: density,
 					pixelWidth: null,
 					pixelHeight: null,
