@@ -248,6 +248,13 @@ export const drawBackground = async ({
 		(context.getTransform().d !== scale ||
 			Math.abs(internalState.textPivotOffsetX) >= 1 ||
 			Math.abs(internalState.textPivotOffsetY) >= 1);
+	// A precomposited filter runs after the source is painted. Snap the
+	// source mask and its gradient together, just like unfiltered text.
+	const snapMask =
+		clipText &&
+		!hasCssTransform &&
+		(computedStyle.filter === 'none' ||
+			internalState.filteredLayer === element);
 	const backgroundBox = scaledMask
 		? new DOMRect(
 				rect.x + internalState.textPivotOffsetX,
@@ -257,7 +264,7 @@ export const drawBackground = async ({
 			)
 		: aligned
 			? snapTextBox(rect, 1)
-			: clipText && !hasCssTransform && computedStyle.filter === 'none'
+			: snapMask
 				? snapTextBox(rect, scale)
 				: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
