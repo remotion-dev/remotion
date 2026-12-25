@@ -8,6 +8,13 @@ let cancellationVersion = 0;
 
 export const getPointerSessionCancellationVersion = () => cancellationVersion;
 
+export const onPointerSessionCancellation = (cancel: () => void) => {
+	activeSessions.add(cancel);
+	return () => {
+		activeSessions.delete(cancel);
+	};
+};
+
 export const cancelActivePointerSessions = () => {
 	cancellationVersion++;
 	for (const cancel of [...activeSessions]) cancel();
