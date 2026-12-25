@@ -1,4 +1,8 @@
-type RasterImageResource = {image: ImageBitmap; blob: Blob; dataUrl?: string};
+type RasterImageResource = {
+	image: ImageBitmap;
+	blob: Blob;
+	dataUrl: string | null;
+};
 
 type CacheEntry = {
 	promise: Promise<RasterImageResource>;
@@ -129,7 +133,7 @@ const loadRasterImage = async ({
 			);
 		}
 
-		return {image: await createImageBitmap(blob), blob};
+		return {image: await createImageBitmap(blob), blob, dataUrl: null};
 	})();
 	operation.then(
 		(resource) => {

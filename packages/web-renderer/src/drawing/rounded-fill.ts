@@ -40,7 +40,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	rasterState,
-	textMask = false,
+	textMask,
 	slices,
 	ctx,
 	element,
@@ -50,8 +50,8 @@ export const drawRoundedFill = async ({
 	filtered,
 }: {
 	slices: readonly DOMRect[] | null;
-	rasterState?: RasterImageLoaderState;
-	textMask?: boolean;
+	rasterState: RasterImageLoaderState | null;
+	textMask: boolean | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;

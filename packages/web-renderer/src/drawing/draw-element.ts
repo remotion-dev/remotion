@@ -871,6 +871,7 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			textMask: false,
 			rasterState: internalState.rasterImageLoaderState,
 			slices,
 			ctx: context,
