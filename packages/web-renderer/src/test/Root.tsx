@@ -280,6 +280,7 @@ import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {canvasTint} from './fixtures/solid-opacity';
 import {
+	autoLayers,
 	mixedLayers,
 	positiveLayers,
 	stackingContextSiblings,
@@ -677,6 +678,7 @@ export const Root: React.FC = () => {
 			<Composition {...referencedShape} />
 			<Composition {...instanceVisibility} />
 			<Composition {...stackingContextSiblings} />
+			<Composition {...autoLayers} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />
 				<Composition {...maskImageTransformedVisibility} />

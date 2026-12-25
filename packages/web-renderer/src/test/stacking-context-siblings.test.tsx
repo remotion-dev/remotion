@@ -5,6 +5,7 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
+	autoLayers,
 	clippedLayer,
 	mixedLayers,
 	nestedOrder,
@@ -116,12 +117,16 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 	}
 });
 
-test('keeps the overflow clip when ordering a single positioned child', async () => {
+test('orders positioned children inside static and clipped wrappers', async () => {
 	await expectNativePixels({
-		columns: 4,
-		cases: Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
-			composition: clippedLayer,
-			frame,
-		})),
+		columns: 5,
+		cases: [
+			{composition: autoLayers, frame: 0},
+			{composition: autoLayers, frame: 1},
+			...Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
+				composition: clippedLayer,
+				frame,
+			})),
+		],
 	});
 });

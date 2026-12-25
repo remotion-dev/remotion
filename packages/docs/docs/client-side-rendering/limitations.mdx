@@ -179,7 +179,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context.
+`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context, including positioned children of static wrappers.
 If nested elements overlap incorrectly, [order your elements from back to front](/docs/layers).
 
 ```tsx twoslash title="The label is drawn on top of the image"

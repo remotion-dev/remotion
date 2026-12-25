@@ -984,3 +984,236 @@ export const clippedLayer = {
 	fps: 30,
 	durationInFrames: clipModes.length,
 } as const;
+
+type LayerCase = {
+	readonly name: string;
+	readonly icon: 'marker' | 'inside' | 'panel' | 'sibling' | null;
+	readonly markerStyle: CSSProperties;
+	readonly clipped: boolean | null;
+	readonly nested: boolean | null;
+	readonly panelStyle: CSSProperties | null;
+};
+
+const raisedPanel = {position: 'relative', zIndex: 1} as const;
+const defaults = {clipped: null, nested: null, icon: null, panelStyle: null};
+const layerCases: LayerCase[] = [
+	{...defaults, name: 'absolute', markerStyle: {position: 'absolute'}},
+	{
+		...defaults,
+		name: 'nested-zero',
+		markerStyle: {position: 'relative', zIndex: 0},
+		nested: true,
+	},
+	{
+		...defaults,
+		name: 'transformed',
+		markerStyle: {transform: 'translateX(0px)'},
+	},
+	{
+		...defaults,
+		name: 'positioned-panel',
+		markerStyle: {position: 'relative'},
+		panelStyle: {position: 'relative'},
+	},
+	{
+		...defaults,
+		name: 'clipped-relative',
+		clipped: true,
+		markerStyle: {position: 'relative'},
+	},
+	{
+		...defaults,
+		name: 'clipped-above',
+		clipped: true,
+		markerStyle: {position: 'relative', zIndex: 2},
+		panelStyle: raisedPanel,
+	},
+	{
+		...defaults,
+		name: 'clipped-transform',
+		clipped: true,
+		markerStyle: {transform: 'translateX(0px)'},
+	},
+	{
+		...defaults,
+		name: 'clipped-behind',
+		clipped: true,
+		markerStyle: {position: 'relative'},
+		panelStyle: raisedPanel,
+	},
+	{
+		...defaults,
+		name: 'svg-marker',
+		markerStyle: {position: 'relative', zIndex: 2},
+		icon: 'marker',
+		panelStyle: raisedPanel,
+	},
+	{
+		...defaults,
+		name: 'svg-inside',
+		markerStyle: {position: 'relative'},
+		icon: 'inside',
+	},
+	{
+		...defaults,
+		name: 'svg-panel',
+		markerStyle: {position: 'relative'},
+		icon: 'panel',
+	},
+	{
+		...defaults,
+		name: 'svg-sibling',
+		markerStyle: {position: 'relative'},
+		icon: 'sibling',
+	},
+];
+
+const AutoLayer = ({
+	markerStyle,
+	clipped,
+	nested,
+	panelStyle,
+	icon,
+}: LayerCase) => {
+	const graphic = (
+		<svg
+			width={12}
+			height={16}
+			style={{display: 'block', ...(icon === 'marker' ? markerStyle : {})}}
+		>
+			<rect width={12} height={16} fill="#18c" />
+		</svg>
+	);
+	const marker =
+		icon === 'marker' ? (
+			graphic
+		) : (
+			<div style={{width: 22, height: 20, background: '#fc3', ...markerStyle}}>
+				{icon === 'inside' ? graphic : null}
+			</div>
+		);
+	return (
+		<AbsoluteFill style={{isolation: 'isolate', display: 'block'}}>
+			<div
+				style={{
+					height: 24,
+					width: clipped ? 16 : 24,
+					background: clipped ? 'transparent' : '#246',
+					overflow: clipped ? 'hidden' : 'visible',
+				}}
+			>
+				{nested ? <div>{marker}</div> : marker}
+			</div>
+			<div
+				style={{
+					background: '#a23',
+					height: 16,
+					marginTop: -16,
+					...panelStyle,
+				}}
+			>
+				{icon === 'panel' ? graphic : null}
+			</div>
+			{icon === 'sibling' ? graphic : null}
+		</AbsoluteFill>
+	);
+};
+
+const OrderedCaptions = () => (
+	<>
+		{['grid', 'flex'].map((display, row) =>
+			[2, 0, 2, 2].map((order, column) => {
+				const nested = column >= 2;
+				const zIndex = column === 3 ? 2 : 0;
+				const item = {
+					width: 36,
+					height: 40,
+					...(display === 'grid'
+						? {gridArea: '1 / 1'}
+						: {flexShrink: 0, marginRight: -36}),
+				};
+				return (
+					<div
+						key={`${display}-${order}-${nested}-${zIndex}`}
+						style={{
+							position: 'absolute',
+							left: column * 36,
+							top: row * 40,
+							width: 36,
+							height: 40,
+							display,
+							isolation: 'isolate',
+						}}
+					>
+						<div
+							style={{
+								...item,
+								display: nested ? display : 'block',
+								order,
+								background: 'navy',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 10,
+									zIndex,
+									background: 'red',
+								}}
+							/>
+						</div>
+						<div
+							style={{
+								...item,
+								position: 'relative',
+								order: 1,
+								background: 'green',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 5,
+									zIndex,
+									background: 'blue',
+								}}
+							/>
+						</div>
+					</div>
+				);
+			}),
+		)}
+	</>
+);
+
+const AutoLayers = () => {
+	if (useCurrentFrame() === 1) return <OrderedCaptions />;
+	return (
+		<>
+			{layerCases.map((item, frame) => (
+				<div
+					key={item.name}
+					style={{
+						position: 'absolute',
+						left: (frame % 6) * 24,
+						top: Math.floor(frame / 6) * 40,
+						width: 24,
+						height: 40,
+						isolation: 'isolate',
+					}}
+				>
+					<AutoLayer {...item} />
+				</div>
+			))}
+		</>
+	);
+};
+
+export const autoLayers = {
+	component: AutoLayers,
+	id: 'auto-layers',
+	width: 144,
+	height: 81,
+	fps: 30,
+	durationInFrames: 2,
+} as const;
