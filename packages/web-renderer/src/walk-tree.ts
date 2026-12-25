@@ -160,6 +160,8 @@ export const createPaintOrderTraversal = ({
 	// An already ordered wrapper can also be a candidate at every level
 	// above it. Reuse the descendant classification within this traversal.
 	type Layers = 'flow' | 'zero' | 'nonzero' | 'unsupported';
+	const webKit = isWebKit(navigator.userAgent);
+	const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
 	const layerCache = new WeakMap<Element, Layers>();
 	const nestedLayers = (wrapper: Element): Layers => {
 		const cached = layerCache.get(wrapper);
@@ -244,12 +246,14 @@ export const createPaintOrderTraversal = ({
 		if (!preserve3d && children.length === 1 && children[0] instanceof Text)
 			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
+		const splitsOrder = (node: HTMLElement) =>
+			chromium && flexOrGrid && isFlexOrGridContainer(node);
 		const wrappers: HTMLElement[] = [];
 		let lastFlow: Node | null = null;
 		let firstLayerOrder = Infinity;
 		const levels = new Map<
 			Node,
-			{level: number; order: number; inFlow: boolean}
+			{level: number; order: number; inFlow: boolean; run?: number}
 		>();
 		for (const child of children) {
 			if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
@@ -289,7 +293,7 @@ export const createPaintOrderTraversal = ({
 		}
 
 		// Direct text participates in normal flow, including anonymous flex items.
-		const unordered = {level: 0, order: 0, inFlow: !preserve3d};
+		const unordered = {run: 0, level: 0, order: 0, inFlow: !preserve3d};
 		const compare = (a: Node, b: Node) => {
 			const first = levels.get(a) ?? unordered;
 			const second = levels.get(b) ?? unordered;
@@ -297,7 +301,10 @@ export const createPaintOrderTraversal = ({
 				first.level - second.level ||
 				// Normal flow precedes positioned auto and zero layers.
 				Number(second.inFlow) - Number(first.inFlow) ||
-				(flexOrGrid ? first.order - second.order : 0)
+				(first.run ?? 0) - (second.run ?? 0) ||
+				(flexOrGrid && (!webKit || first.inFlow || preserve3d)
+					? first.order - second.order
+					: 0)
 			);
 		};
 
@@ -330,9 +337,7 @@ export const createPaintOrderTraversal = ({
 				// WebKit keeps lifted layers in DOM order.
 				if (
 					wrapper === lastFlow &&
-					(item.order <= firstLayerOrder ||
-						isFlexOrGridContainer(wrapper) ||
-						isWebKit(navigator.userAgent))
+					(item.order <= firstLayerOrder || splitsOrder(wrapper) || webKit)
 				)
 					continue;
 			}
@@ -350,6 +355,7 @@ export const createPaintOrderTraversal = ({
 			// Collect ordinary backgrounds with their nearest positioned box.
 			// Keep positioned children in preorder so ties respect DOM order.
 			const groups: Node[][] = [];
+			let layerRun = 0;
 			const split: HTMLElement[] = [];
 			const append = (
 				node: Node,
@@ -394,7 +400,7 @@ export const createPaintOrderTraversal = ({
 					if (createsStackingContext(only) || positionedLeaf) {
 						const level = getStackLevel(only, paint);
 						if (outsideContext && level < 0) return false;
-						levels.set(node, {level, order, inFlow: false});
+						levels.set(node, {level, order, inFlow: false, run: layerRun});
 						return true;
 					}
 				}
@@ -438,7 +444,7 @@ export const createPaintOrderTraversal = ({
 					if (!ordinary) {
 						const level = getStackLevel(child, paint);
 						if (outsideContext && level < 0) return false;
-						levels.set(child, {level, order, inFlow: false});
+						levels.set(child, {level, order, inFlow: false, run: layerRun});
 					}
 
 					if (!append(child, order, ordinary ? group : null)) return false;
@@ -447,13 +453,25 @@ export const createPaintOrderTraversal = ({
 				return true;
 			};
 
-			for (const child of children)
-				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
+			for (const child of children) {
+				const item = levels.get(child);
+				if (item && !item.inFlow) item.run = layerRun;
+				// In Chromium a static flex or grid container starts an independent
+				// order for its layers. Don't compare item orders across it.
+				const separate =
+					item?.inFlow &&
+					child instanceof HTMLElement &&
+					splitsOrder(child) &&
+					nestedLayers(child) !== 'flow';
+				if (separate) layerRun++;
+				if (!append(child, item?.order ?? 0, null)) return null;
+				if (separate) layerRun++;
+			}
+
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
 			// WebKit breaks ties between lifted layers in DOM order, even
 			// when a flex or grid item wrapping a layer has its own order.
-			const webKit = isWebKit(navigator.userAgent);
 			sorted = groups
 				.sort(([a], [b]) => {
 					const order = compare(a, b);

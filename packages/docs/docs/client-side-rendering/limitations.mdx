@@ -236,7 +236,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 `z-index` and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> inside a 2D stacking context. Direct siblings can be stacking contexts or non-floating HTML elements containing only static, non-floating HTML descendants that do not create stacking contexts. Under a parent without a stacking context, siblings must also have an effective stacking level of zero. This includes an absolutely positioned caption with inline text above an in-flow image.
 
-Positioned descendants inside wrappers that participate in an ancestor's stacking context can still paint out of order.
+A positioned caption inside a static wrapper can paint above a later in-flow sibling. The renderer also handles overlapping flex and grid items with positioned captions at the same stacking level. More complex cases, including wrappers with painted overflow clips or floating descendants, can still paint out of order.
 
 To control the order of the elements, [order your elements from back to front](/docs/layers).
 

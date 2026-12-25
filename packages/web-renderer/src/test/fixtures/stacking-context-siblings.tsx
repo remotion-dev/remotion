@@ -1122,33 +1122,42 @@ const AutoLayer = ({
 const OrderedCaptions = () => (
 	<>
 		{['grid', 'flex'].map((display, row) =>
-			[2, 0].map((order, column) => {
+			[2, 0, 2, 2].map((order, column) => {
+				const nested = column >= 2;
+				const zIndex = column === 3 ? 2 : 0;
 				const item = {
-					width: 72,
+					width: 36,
 					height: 40,
 					...(display === 'grid'
 						? {gridArea: '1 / 1'}
-						: {flexShrink: 0, marginRight: -72}),
+						: {flexShrink: 0, marginRight: -36}),
 				};
 				return (
 					<div
-						key={display + order}
+						key={`${display}-${order}-${nested}-${zIndex}`}
 						style={{
 							position: 'absolute',
-							left: column * 72,
+							left: column * 36,
 							top: row * 40,
-							width: 72,
+							width: 36,
 							height: 40,
 							display,
 							isolation: 'isolate',
 						}}
 					>
-						<div style={{...item, order, background: 'navy'}}>
+						<div
+							style={{
+								...item,
+								display: nested ? display : 'block',
+								order,
+								background: 'navy',
+							}}
+						>
 							<div
 								style={{
 									position: 'absolute',
 									inset: 10,
-									zIndex: 0,
+									zIndex,
 									background: 'red',
 								}}
 							/>
@@ -1165,7 +1174,7 @@ const OrderedCaptions = () => (
 								style={{
 									position: 'absolute',
 									inset: 5,
-									zIndex: 0,
+									zIndex,
 									background: 'blue',
 								}}
 							/>
