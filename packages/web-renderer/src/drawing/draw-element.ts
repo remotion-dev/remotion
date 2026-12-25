@@ -957,13 +957,9 @@ export const drawElement = async ({
 				continue;
 			}
 
-			// Paint a CSS-only fill after the outer shadow, or a gradient on
-			// its own when a raster URL needs the normal image loader.
+			// Replaced elements need the normal content pass even when the
+			// gradient is their only background layer.
 			if (
-				(layers ||
-					hasCssTransform ||
-					computedStyle.boxShadow !== 'none' ||
-					computedStyle.borderWidth !== '0px') &&
 				!decorated &&
 				!outlined &&
 				(needsGradientRaster(layer.backgroundImage) ||

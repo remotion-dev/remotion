@@ -157,17 +157,20 @@ test.each([0.5, 1.5])(
 	},
 );
 
-test('paints a conic layer over a raster URL behind canvas content', async () => {
-	const [canvas, parent] = await renderFramesOnWeb({
-		composition: gradientLayers,
-		frames: [27, 28],
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	const diff = await compareNativePixels(
-		await parent.blob({format: 'png'}),
-		await canvas.blob({format: 'png'}),
-	);
-	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
-});
+test.each([27, 29])(
+	'paints stacked and standalone conic backgrounds behind canvas content at frame %i',
+	async (frame) => {
+		const [canvas, parent] = await renderFramesOnWeb({
+			composition: gradientLayers,
+			frames: [frame, frame + 1],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const diff = await compareNativePixels(
+			await parent.blob({format: 'png'}),
+			await canvas.blob({format: 'png'}),
+		);
+		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+	},
+);
