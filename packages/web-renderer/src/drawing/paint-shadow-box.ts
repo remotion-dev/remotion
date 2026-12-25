@@ -42,9 +42,7 @@ const getClippedFill = (
 		style.zIndex !== 'auto' ||
 		style.zoom !== '1' ||
 		style.content !== 'normal' ||
-		child.shadowRoot !== null ||
-		getComputedStyle(child, '::before').content !== 'none' ||
-		getComputedStyle(child, '::after').content !== 'none'
+		child.shadowRoot !== null
 	)
 		return null;
 	const area = child.getBoundingClientRect();
