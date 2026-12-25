@@ -282,7 +282,6 @@ export const textDecorationWavy = {
 
 const UnderlineInk = () => {
 	const frame = useCurrentFrame();
-	const inline = {position: 'absolute', font: '24px/48px Arial'} as const;
 	return (
 		<AbsoluteFill
 			style={{
@@ -293,13 +292,13 @@ const UnderlineInk = () => {
 			}}
 		>
 			<div style={{textDecoration: 'underline'}}>
-				{frame !== 1 ? 'playing jazz' : <div>playing jazz</div>}
+				{frame === 0 ? 'playing jazz' : <div>playing jazz</div>}
 			</div>
 			<div dir="rtl" style={{textDecoration: 'underline'}}>
 				שלום (עולם)
 			</div>
 			<div style={{textDecoration: 'underline double'}}>
-				{frame !== 1 ? (
+				{frame === 0 ? (
 					'Fly high'
 				) : (
 					<>
@@ -307,64 +306,6 @@ const UnderlineInk = () => {
 					</>
 				)}
 			</div>
-			{/* The RTL row leaves space on the left, the other rows on the right. */}
-			{frame !== 1 ? (
-				<>
-					<div style={{...inline, left: 200, top: 8}}>
-						A{' '}
-						<span style={{textDecoration: 'underline wavy #d13131 2px'}}>
-							glyph
-						</span>
-					</div>
-					{frame === 0 ? (
-						<div
-							style={{
-								...inline,
-								left: 12,
-								top: 56,
-								width: 120,
-								font: 'bold 14px/24px Arial',
-								textAlign: 'center',
-							}}
-						>
-							Try{' '}
-							<span
-								style={{
-									background: '#ffde36',
-									boxDecorationBreak: 'clone',
-									padding: '1px 2px',
-									border: '1px solid red',
-									boxShadow: '2px 2px #254060',
-								}}
-							>
-								something new
-							</span>{' '}
-							today
-						</div>
-					) : null}
-					{frame >= 2 ? (
-						<div style={{...inline, left: 16, top: 56}}>
-							Was{' '}
-							<strong
-								style={{
-									textDecoration:
-										frame === 2
-											? 'line-through double #2b9a66 2px'
-											: 'line-through #2b9a66 2px',
-								}}
-							>
-								$60
-							</strong>
-						</div>
-					) : null}
-					<div style={{...inline, left: 160, top: 104}}>
-						A{' '}
-						<span style={{textDecoration: 'overline dotted #1976d2 3px'}}>
-							label
-						</span>
-					</div>
-				</>
-			) : null}
 		</AbsoluteFill>
 	);
 };
@@ -374,7 +315,7 @@ export const underlineInk = {
 	width: 320,
 	height: 168,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 2,
 	component: UnderlineInk,
 } as const;
 

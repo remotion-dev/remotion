@@ -1,11 +1,6 @@
-import {
-	resolveLengthPercentage,
-	splitAtTopLevel,
-} from '../background-image-rect';
+import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
-import {getShadowOutsets} from '../draw-box-shadow';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
-import {parseFilterOutsets} from '../filter-outsets';
 import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
@@ -35,6 +30,7 @@ const textProperties = [
 	'overflow-wrap',
 	'paint-order',
 	'ruby-align',
+	'ruby-overhang',
 	'ruby-position',
 	'tab-size',
 	'text-align',
@@ -106,41 +102,6 @@ const inlineRuns = new Set([
 // Ruby bases and annotations must retain their roles in the inline layout.
 const semanticRuns = new Set(['br', 'ruby', 'rt', 'rp']);
 
-// Only self-contained effects can be copied into an SVG image. Keep URL
-// references and layers that depend on the page on the regular paint path.
-const canCopyInlineEffects = (
-	style: CSSStyleDeclaration,
-	horizontal: boolean,
-) => {
-	if (!horizontal)
-		return (
-			style.backgroundImage === 'none' &&
-			style.clipPath === 'none' &&
-			style.filter === 'none' &&
-			style.boxShadow === 'none'
-		);
-	if (
-		style.clipPath !== 'none' &&
-		!/^(inset|circle|ellipse|polygon|path)\(/.test(style.clipPath)
-	)
-		return false;
-	if (
-		style.filter !== 'none' &&
-		(!style.filter.startsWith('drop-shadow(') ||
-			splitAtTopLevel(style.filter, ' ').length !== 1)
-	)
-		return false;
-	if (style.backgroundImage === 'none') return true;
-	return (
-		style.backgroundClip === 'text' &&
-		style.backgroundAttachment === 'scroll' &&
-		/^(repeating-)?(linear|radial|conic)-gradient\(/.test(
-			style.backgroundImage,
-		) &&
-		splitAtTopLevel(style.backgroundImage, ',').length === 1
-	);
-};
-
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (
@@ -181,7 +142,8 @@ const copyRuns = (
 				!(child.localName === 'ruby' && style.display === 'ruby') &&
 				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
-			!canCopyInlineEffects(style, horizontal) ||
+			style.backgroundImage !== 'none' ||
+			style.filter !== 'none' ||
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
 			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
@@ -191,7 +153,9 @@ const copyRuns = (
 				style.viewTransitionName !== 'none') ||
 			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
-			style.maskImage !== 'none'
+			style.maskImage !== 'none' ||
+			style.clipPath !== 'none' ||
+			style.boxShadow !== 'none'
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
@@ -212,23 +176,8 @@ const copyRuns = (
 			}
 		}
 
-		if (style.backgroundImage !== 'none') {
-			for (const property of [
-				'background-image',
-				'background-position',
-				'background-size',
-				'background-origin',
-				'background-repeat',
-				'background-blend-mode',
-			])
-				run.style.setProperty(property, style.getPropertyValue(property));
-		}
-
 		for (const property of [
 			'vertical-align',
-			'box-shadow',
-			'filter',
-			'clip-path',
 			'background-color',
 			'background-clip',
 			'box-decoration-break',
@@ -372,34 +321,24 @@ function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
 
 // Only inspect inline runs that copyRuns can reproduce. Block descendants
 // decide independently when the walker reaches them.
-const hasInlineAnnotations = (
+export const hasTextAnnotations = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
 ) => {
-	// Preserve the canvas path for underlines that explicitly run through ink.
-	// For other decorations the browser places lines relative to the glyphs.
-	if (
-		style.textDecorationLine !== 'none' &&
-		(style.textDecorationLine !== 'underline' ||
-			style.textDecorationSkipInk !== 'none')
-	)
-		return true;
 	if (style.textEmphasisStyle && style.textEmphasisStyle !== 'none')
 		return true;
 	for (const child of block.children) {
-		if (child.localName === 'ruby') return true;
+		if (
+			child.localName === 'ruby' &&
+			getComputedStyle(child).display !== 'none'
+		)
+			return true;
 		if (!(child instanceof HTMLElement) || !inlineRuns.has(child.localName))
 			continue;
 		const childStyle = getComputedStyle(child);
 		if (
 			childStyle.display === 'inline' &&
-			(hasInlineAnnotations(child, childStyle) ||
-				((childStyle.clipPath !== 'none' ||
-					childStyle.backgroundClip === 'text' ||
-					childStyle.boxShadow !== 'none' ||
-					childStyle.filter.startsWith('drop-shadow(') ||
-					childStyle.borderWidth !== '0px') &&
-					child.getClientRects().length > 1))
+			hasTextAnnotations(child, childStyle)
 		)
 			return true;
 	}
@@ -407,12 +346,12 @@ const hasInlineAnnotations = (
 	return false;
 };
 
-export const hasTextAnnotations = (
+export const hasUnderlineGaps = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
 ) => {
-	if (hasInlineAnnotations(block, style)) return true;
 	if (style.textDecorationSkipInk === 'none') return false;
+	if (style.textDecorationLine.includes('underline')) return true;
 	for (const ancestor of decoratingAncestors(block, style)) {
 		if (ancestor.textDecorationLine.includes('underline')) return true;
 	}
@@ -477,16 +416,6 @@ export const drawTextWithSvg = async ({
 	for (const run of block.querySelectorAll('*')) {
 		const runStyle = getComputedStyle(run);
 		if (runStyle.display === 'none') continue;
-		if (runStyle.boxShadow !== 'none' || runStyle.filter !== 'none') {
-			const box = getShadowOutsets(runStyle.boxShadow, 'ordinary');
-			const filter = parseFilterOutsets(runStyle.filter);
-			pad = Math.max(
-				pad,
-				Math.max(...Object.values(box)) +
-					Math.ceil(Math.max(...Object.values(filter))),
-			);
-		}
-
 		const outline =
 			parseFloat(runStyle.outlineWidth) + parseFloat(runStyle.outlineOffset);
 		pad = Math.max(pad, getTextPadding(runStyle), Math.ceil(outline));
