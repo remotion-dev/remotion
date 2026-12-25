@@ -2,18 +2,33 @@ import {roundedRect, text, textInRow} from './primitives';
 import {drawStudioIcon} from './studio-icons';
 
 const BACKGROUND = '#1f2428';
-const LIGHT_TEXT = '#a6a7a9';
+const LIGHT_TEXT = '#bcbdbf';
+const SELECTED_BACKGROUND = '#383b3d';
 const FOREGROUND = '#d2d3d4';
 const BLUE = '#0b84f3';
 const TRACK_BACKGROUND = '#15181b';
 const ROW_SCALE = 1340 / 2700;
 const DURATION = 1294;
 const TIMELINE_ITEM_GAP = 1;
+const TIMELINE_LABELS_WIDTH = 240;
+const TIMELINE_PADDING = 16;
 
 export const studioAssetUrls: Record<string, string> = {
 	studioFilmstrip:
 		'https://remotion.media/homepage/whats-new-timeline-capture-693f4bc1679c.png',
 };
+
+const sidebarLabel = {
+	fontFamily: null,
+	fontStyle: null,
+	weight: null,
+	align: null,
+	color: LIGHT_TEXT,
+	size: 13,
+	height: 24,
+};
+const fieldLabel = {...sidebarLabel, color: FOREGROUND, size: 12, height: 22};
+const toolbarLabel = {...sidebarLabel, size: 12, top: 0, height: 40};
 
 const clip = (
 	ctx: CanvasRenderingContext2D,
@@ -161,83 +176,81 @@ export const drawStudio = (
 	},
 ) => {
 	const height = 748;
-	const timelineHeight = 582 * ROW_SCALE + 12;
-	const topPanelHeight = height - 30 - 3 - timelineHeight;
-	const canvasHeight = topPanelHeight - 40;
-	// Keep the fully open panel widths while sliding them behind the window edges.
-	const leftWidth = 215;
-	const rightWidth = 297;
-	const leftOccupied = (leftWidth + 3) * (1 - responsivenessProgress);
-	const rightOccupied = (rightWidth + 3) * (1 - responsivenessProgress);
-	const canvasWidth = Math.max(17, width - leftOccupied - rightOccupied);
-	const toolbarY = 30 + canvasHeight;
-	const timelineY = 30 + topPanelHeight + 3;
+	const headerHeight = 30;
+	const timelineHeight = 300;
+	const timelineY = height - timelineHeight;
+	const toolbarY = timelineY - 41;
+	const canvasHeight = toolbarY - headerHeight;
+	const leftWidth = 288;
+	const rightWidth = 322;
+	const leftOccupied = leftWidth * (1 - responsivenessProgress);
+	const rightOccupied = rightWidth * (1 - responsivenessProgress);
+	const workspaceWidth = width - leftOccupied;
+	const canvasWidth = workspaceWidth - rightOccupied;
 
 	ctx.save();
 	clip(ctx, 0, 0, width, height);
-	roundedRect(ctx, 0, 0, width, height, 0, BACKGROUND);
-	roundedRect(ctx, 0, 29, width, 1, 0, '#000');
+	roundedRect(ctx, 0, 0, width, height, 0, TRACK_BACKGROUND);
 	for (const side of ['left', 'right'] as const) {
-		const x = side === 'left' ? 10 : width - 26;
-		roundedRect(ctx, x + 0.5, 7, 15, 15, 2.5, null, '#d8d8d8');
-		const dividerX = side === 'left' ? x + 5.75 : x + 10.25;
-		roundedRect(ctx, dividerX, 7.5, 1, 14, 0, '#d8d8d8');
+		const x = side === 'left' ? 12 : width - 26;
+		const dividerX = x + (side === 'left' ? 5 : 10);
 		ctx.save();
+		roundedRect(ctx, x + 0.5, 7.5, 15, 15, 4, null, LIGHT_TEXT);
+		ctx.clip();
+		ctx.fillStyle = LIGHT_TEXT;
+		ctx.fillRect(dividerX, 7, 1, 16);
 		ctx.globalAlpha *= 1 - responsivenessProgress;
-		roundedRect(
-			ctx,
-			side === 'left' ? x + 1 : x + 10.25,
-			7.5,
-			4.75,
-			14,
-			0,
-			'#d8d8d8',
-		);
+		ctx.fillRect(side === 'left' ? x : dividerX + 1, 7, 5, 16);
 		ctx.restore();
 	}
 
-	drawStudioIcon(ctx, 'RemotionGlyph', 42, 7.5, 14, '#d8d8d8');
-	textInRow(ctx, 'announcements / WhatsNew', {
-		x: 72,
-		top: 0,
-		height: 29,
-		size: 13,
-		color: '#cccccc',
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
+	const menuX = Math.max(36, leftOccupied + 1);
+	drawStudioIcon(ctx, 'RemotionGlyph', menuX + 6, 8, 14, LIGHT_TEXT);
+	const tabX = menuX + 29;
+	roundedRect(ctx, tabX, 3, 123, 24, 5, SELECTED_BACKGROUND);
+	drawStudioIcon(ctx, 'VideoIcon', tabX + 8, 8, 14, '#fff');
+	textInRow(ctx, 'WhatsNew', {
+		...sidebarLabel,
+		x: tabX + 27,
+		top: 3,
+		color: '#fff',
 	});
-	const breadcrumbIconX =
-		79 + ctx.measureText('announcements / WhatsNew').width;
-	drawStudioIcon(ctx, 'VscodeIcon', breadcrumbIconX, 6.5, 16, '#1594f6');
-	caret(ctx, breadcrumbIconX + 25, 8, 10, true, '#5a6065');
-	drawStudioIcon(ctx, 'SettingsIcon', width - 50, 6.5, 16, '#d8d8d8');
+	drawStudioIcon(ctx, 'CloseIcon', tabX + 105, 10, 10, LIGHT_TEXT);
 
-	// The sidebars slide behind their clipping bounds while the canvas expands.
 	ctx.save();
-	clip(ctx, 0, 30, leftOccupied, canvasHeight);
-	ctx.translate(-responsivenessProgress * (leftWidth + 3), 30);
-	roundedRect(ctx, 0, 0, 109, 2, 0, BLUE);
-	text(ctx, 'Compositions', 10, 11, 13, '#fff');
-	roundedRect(ctx, 109, 0, leftWidth - 109, 34, 0, '#2f363d');
-	text(ctx, 'Assets', 119, 11, 13, LIGHT_TEXT);
-	roundedRect(ctx, 0, 68, leftWidth, 1, 0, '#000');
-	roundedRect(ctx, 8, 38, leftWidth - 40, 26, 4, 'rgba(255,255,255,0.06)');
-	drawStudioIcon(ctx, 'SearchIcon', 19, 44, 14, '#8d9296');
-	textInRow(ctx, 'Search...', {
-		x: 40,
-		top: 38,
-		height: 26,
-		size: 12,
-		color: LIGHT_TEXT,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
+	ctx.globalAlpha *= 0.5;
+	drawStudioIcon(ctx, 'UndoIcon', width - 73, 8, 14, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'RedoIcon', width - 49, 8, 14, LIGHT_TEXT);
+	ctx.restore();
+
+	ctx.save();
+	clip(ctx, 0, headerHeight, leftOccupied, height - headerHeight);
+	ctx.translate(leftOccupied - leftWidth, headerHeight);
+	textInRow(ctx, 'announcements', {
+		...sidebarLabel,
+		x: 12,
+		top: 4,
+		weight: 700,
 	});
-	text(ctx, '⌘+K', leftWidth - 67, 46, 11, '#72777c');
-	text(ctx, '…', leftWidth - 23, 38, 16, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'VscodeIcon', leftWidth - 101, 7, 18, '#1594f6');
+	caret(ctx, leftWidth - 75, 10, 10, true, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'SearchIcon', leftWidth - 54, 8, 16, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'SettingsIcon', leftWidth - 26, 8, 16, LIGHT_TEXT);
+	const segments = ['Compositions', 'Assets', 'Renders'];
+	const controlWidth = leftWidth - 10;
+	const segmentWidth = controlWidth / segments.length;
+	roundedRect(ctx, 5, 37, controlWidth, 24, 5, 'rgba(0,0,0,0.4)');
+	roundedRect(ctx, 5, 37, segmentWidth, 24, 5, SELECTED_BACKGROUND);
+	for (const [index, label] of segments.entries()) {
+		textInRow(ctx, label, {
+			...sidebarLabel,
+			x: 5 + (index + 0.5) * segmentWidth,
+			top: 37,
+			align: 'center',
+			color: index === 0 ? '#fff' : LIGHT_TEXT,
+		});
+	}
+
 	for (const [index, name] of [
 		'Logo',
 		'Showcases',
@@ -246,10 +259,12 @@ export const drawStudio = (
 		'Endcard',
 		'VideoElements',
 	].entries()) {
-		const y = 73 + index * 29;
+		const y = 71 + index * 29;
 		const isComposition = index === 3 || index === 4;
+		const x = isComposition ? 23 : 12;
+		const color = index === 3 ? '#fff' : LIGHT_TEXT;
 		if (index === 3) {
-			roundedRect(ctx, 8, y, leftWidth - 12, 28, 4, 'rgba(255,255,255,0.06)');
+			roundedRect(ctx, 5, y, leftWidth - 10, 28, 5, SELECTED_BACKGROUND);
 		}
 
 		drawStudioIcon(
@@ -259,35 +274,51 @@ export const drawStudio = (
 				: index === 2
 					? 'FolderOpenIcon'
 					: 'FolderIcon',
-			isComposition ? 28 : 20,
+			x,
 			y + 5,
 			18,
-			index === 3 ? '#fff' : LIGHT_TEXT,
+			color,
 		);
 		textInRow(ctx, name, {
-			x: isComposition ? 54 : 46,
+			...sidebarLabel,
+			x: x + 26,
 			top: y,
 			height: 28,
-			size: 13,
-			color: index === 3 ? '#fff' : LIGHT_TEXT,
-			fontFamily: null,
-			weight: null,
-			align: null,
-			fontStyle: null,
+			color,
 		});
 	}
 
-	roundedRect(ctx, leftWidth, 0, 3, canvasHeight, 0, '#000');
+	const bottomCrop = 16;
+	const footerTop = height - headerHeight - bottomCrop - 36;
+	ctx.translate(0, footerTop);
+	ctx.fillStyle = 'rgba(255,255,255,0.08)';
+	ctx.fillRect(0, 0, leftWidth, 1);
+	drawStudioIcon(ctx, 'PlusIcon', 12, 10.5, 16, LIGHT_TEXT);
+	textInRow(ctx, 'New', {...sidebarLabel, x: 34, top: 6.5});
+	caret(ctx, 66, 13.5, 10, true, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'SortIcon', leftWidth - 25, 10.5, 16, LIGHT_TEXT);
 	ctx.restore();
+
+	ctx.translate(leftOccupied, 0);
+	roundedRect(
+		ctx,
+		0,
+		headerHeight,
+		workspaceWidth + 5,
+		height - headerHeight,
+		5,
+		BACKGROUND,
+	);
+	ctx.clip();
 
 	const previewScale = Math.min(
 		(canvasWidth - 16) / 1920,
-		(canvasHeight - 15) / 1080,
+		(canvasHeight - 16) / 1080,
 	);
 	const previewWidth = 1920 * previewScale;
 	const previewHeight = 1080 * previewScale;
-	const previewX = leftOccupied + (canvasWidth - previewWidth) / 2;
-	const previewY = 30 + (canvasHeight - previewHeight) / 2;
+	const previewX = (canvasWidth - previewWidth) / 2;
+	const previewY = headerHeight + (canvasHeight - previewHeight) / 2;
 	const {endcard} = assets;
 	if (endcard) {
 		ctx.drawImage(endcard, previewX, previewY, previewWidth, previewHeight);
@@ -304,203 +335,136 @@ export const drawStudio = (
 		BLUE,
 		2,
 	);
+
 	ctx.save();
-	clip(ctx, width - rightOccupied, 30, rightOccupied, canvasHeight);
-	ctx.translate(width - rightOccupied, 30);
-	roundedRect(ctx, 0, 0, 3, canvasHeight, 0, '#000');
-	ctx.translate(3, 0);
-	roundedRect(ctx, 0, 0, rightWidth / 2, 2, 0, BLUE);
-	text(ctx, 'Sequence', 10, 11, 13, '#fff');
-	roundedRect(ctx, rightWidth / 2, 0, rightWidth / 2, 34, 0, '#2f363d');
-	text(ctx, 'Jobs', rightWidth / 2 + 10, 11, 13, LIGHT_TEXT);
-	textInRow(ctx, 'Endcard', {
-		x: 10,
-		top: 38,
-		height: 28,
-		size: 13,
-		color: '#fff',
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	drawStudioIcon(ctx, 'BracesIcon', 10, 71, 18, LIGHT_TEXT);
-	textInRow(ctx, 'EndCard.tsx:49', {
-		x: 36,
-		top: 66,
-		height: 28,
-		size: 13,
-		color: LIGHT_TEXT,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	for (const section of [
-		{label: 'Controls', y: 98, expanded: true},
-		{label: 'Transform', y: 166, expanded: false},
-		{label: 'Crop', y: 198, expanded: false},
-		{label: 'Effects', y: 230, expanded: false},
-		{label: 'Actions', y: 262, expanded: true},
-	]) {
-		textInRow(ctx, section.label, {
-			x: 10,
-			top: section.y,
-			height: 28,
-			size: 12,
-			color: LIGHT_TEXT,
-			fontFamily: null,
-			weight: 600,
-			align: null,
-			fontStyle: null,
+	clip(ctx, canvasWidth, headerHeight, rightOccupied, canvasHeight);
+	ctx.translate(canvasWidth, headerHeight);
+	for (const [title, y] of [
+		['<EndCard>', 16],
+		['Controls', 88],
+		['Transform', 172],
+		['Crop', 358],
+	] as const) {
+		textInRow(ctx, title, {
+			...fieldLabel,
+			x: 11,
+			top: y - 11,
+			color: 'rgba(255,255,255,0.4)',
+			weight: 700,
 		});
-		if (section.label === 'Effects') {
-			roundedRect(ctx, rightWidth - 25, section.y + 13.5, 13, 1, 0, FOREGROUND);
-			roundedRect(ctx, rightWidth - 19, section.y + 7.5, 1, 13, 0, FOREGROUND);
-		} else {
-			caret(
-				ctx,
-				16 + ctx.measureText(section.label).width,
-				section.y + 10,
-				8,
-				section.expanded,
-				LIGHT_TEXT,
-			);
+	}
+
+	caret(ctx, 45, 354, 8, false, LIGHT_TEXT);
+	textInRow(ctx, 'Endcard', {...sidebarLabel, x: 11, top: 38, size: 14});
+	drawStudioIcon(ctx, 'BracesIcon', 254, 40, 20, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'ClipboardIcon', 289, 41, 18, LIGHT_TEXT);
+	textInRow(ctx, 'Platform', {...fieldLabel, x: 50, top: 104});
+	roundedRect(ctx, 174, 105, 60, 20, 4, '#2f363d', TRACK_BACKGROUND);
+	textInRow(ctx, 'youtube', {
+		...fieldLabel,
+		x: 179,
+		top: 104,
+		size: 11,
+		color: '#fff',
+	});
+	caret(ctx, 222, 111, 8, true, LIGHT_TEXT);
+
+	for (const [name, value, y] of [
+		['Playback rate', '1.0', 137],
+		['Origin', '50%   50%', 235],
+		['Offset', '0px   0px', 257],
+		['Scale', '1.000    1.000', 279],
+		['Rotation', '0°', 301],
+		['Opacity', '1.00', 323],
+	] as const) {
+		drawStudioIcon(ctx, 'KeyframeDiamondIcon', 21, y - 6, 12, LIGHT_TEXT);
+		textInRow(ctx, name, {...fieldLabel, x: 50, top: y - 11});
+		textInRow(ctx, value, {...fieldLabel, x: 175, top: y - 11, color: BLUE});
+	}
+
+	roundedRect(ctx, 254, 271, 16, 16, 2, 'rgba(0,0,0,0.4)');
+	drawStudioIcon(ctx, 'LinkIcon', 255, 272, 14, '#fff');
+	for (const vertical of [false, true]) {
+		for (const alignment of [-1, 0, 1]) {
+			ctx.save();
+			ctx.translate((vertical ? 153 : 48) + alignment * 28, 200);
+			if (vertical) {
+				ctx.rotate(Math.PI / 2);
+			}
+
+			ctx.fillStyle = LIGHT_TEXT;
+			ctx.fillRect(alignment * 5 - 0.5, -6, 1, 12);
+			ctx.fillRect(-4.5, -3, 9, 2);
+			ctx.fillRect(alignment - 3.5, 1, 7, 2);
+			ctx.restore();
 		}
 	}
 
-	textInRow(ctx, 'Platform', {
-		x: 10,
-		top: 126,
-		height: 28,
-		size: 12,
-		color: LIGHT_TEXT,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	roundedRect(ctx, rightWidth - 89.4, 129, 79.4, 22, 4, '#2f363d', '#13161b');
-	textInRow(ctx, 'youtube', {
-		x: rightWidth - 81.4,
-		top: 126,
-		height: 28,
-		size: 12,
-		color: '#fff',
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	caret(ctx, rightWidth - 25, 136, 8, true, '#fff');
-	for (const [index, action] of (
-		[
-			{label: 'Duplicate', icon: 'DuplicateIcon'},
-			{label: 'Delete', icon: 'TrashIcon'},
-		] as const
-	).entries()) {
-		const top = 290 + index * 28;
-		drawStudioIcon(ctx, action.icon, 8, top + 3, 22, LIGHT_TEXT);
-		textInRow(ctx, action.label, {
-			x: 36,
-			top,
-			height: 28,
-			size: 13,
-			color: LIGHT_TEXT,
-			fontFamily: null,
-			weight: null,
-			align: null,
-			fontStyle: null,
-		});
-	}
-
+	drawStudioIcon(ctx, 'CubeIcon', 223, 193, 14, LIGHT_TEXT);
 	ctx.restore();
 
-	roundedRect(ctx, 0, toolbarY, width, 1, 0, 'rgba(0,0,0,0.5)');
-	const toolbarOpacity = Math.max(
-		0,
-		Math.min(1, (0.6 - responsivenessProgress) / 0.2),
-	);
+	const center = Math.floor(workspaceWidth / 2);
 	ctx.save();
-	ctx.globalAlpha *= toolbarOpacity;
-	drawStudioIcon(ctx, 'CanvasFitIcon', 20, toolbarY + 10, 20, FOREGROUND);
-	textInRow(ctx, 'Fit', {
-		x: 44,
-		top: toolbarY,
-		height: 40,
-		size: 12,
-		color: FOREGROUND,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	caret(ctx, 80, toolbarY + 15, 10, true, FOREGROUND);
-	drawStudioIcon(ctx, 'PlaybackRateIcon', 114, toolbarY + 10, 20, FOREGROUND);
-	textInRow(ctx, '1x', {
-		x: 138,
-		top: toolbarY,
-		height: 40,
-		size: 12,
-		color: FOREGROUND,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	caret(ctx, 172, toolbarY + 15, 10, true, FOREGROUND);
-	const center = width / 2;
-	for (const button of [
-		{name: 'LoopIcon', x: -170, size: 18, color: BLUE},
-		{name: 'VolumeIcon', x: -146, size: 21, color: FOREGROUND},
-		{name: 'InPointIcon', x: -113, size: 16, color: FOREGROUND},
-		{name: 'OutPointIcon', x: -95, size: 16, color: FOREGROUND},
-		{name: 'JumpToStartIcon', x: -51, size: 18, color: FOREGROUND},
-		{name: 'StepBackIcon', x: -26, size: 16, color: FOREGROUND},
-		{name: 'StepForwardIcon', x: 16, size: 16, color: FOREGROUND},
-		{name: 'CheckerboardIcon', x: 64, size: 18, color: BLUE},
-		{name: 'MagnetIcon', x: 90, size: 18, color: BLUE},
-		{name: 'FullscreenIcon', x: 152, size: 18, color: FOREGROUND},
-	] as const) {
-		drawStudioIcon(
-			ctx,
-			button.name,
-			center + button.x,
-			toolbarY + (40 - button.size) / 2,
-			button.size,
-			button.color,
-		);
+	ctx.translate(0, toolbarY);
+	const compact = Math.round(workspaceWidth) < 800;
+	if (compact) {
+		drawStudioIcon(ctx, 'EllipsisIcon', 21, 13, 14, LIGHT_TEXT);
+		drawStudioIcon(ctx, 'VolumeIcon', 57, 10, 20, LIGHT_TEXT);
+		drawStudioIcon(ctx, 'RocketIcon', workspaceWidth - 58, 11, 18, LIGHT_TEXT);
+	} else {
+		drawStudioIcon(ctx, 'CanvasFitIcon', 20, 10, 20, LIGHT_TEXT);
+		textInRow(ctx, 'Fit', {...toolbarLabel, x: 44});
+		caret(ctx, 80, 15, 10, true, LIGHT_TEXT);
+		drawStudioIcon(ctx, 'PlaybackRateIcon', 114, 10, 20, LIGHT_TEXT);
+		textInRow(ctx, '1x', {...toolbarLabel, x: 138});
+		caret(ctx, 172, 15, 10, true, LIGHT_TEXT);
+		for (const button of [
+			{name: 'LoopIcon', x: -166, size: 18, color: BLUE},
+			{name: 'VolumeIcon', x: -137, size: 20, color: LIGHT_TEXT},
+			{name: 'InPointIcon', x: -103, size: 16, color: LIGHT_TEXT},
+			{name: 'OutPointIcon', x: -85, size: 16, color: LIGHT_TEXT},
+			{name: 'JumpToStartIcon', x: -41, size: 18, color: LIGHT_TEXT},
+			{name: 'StepBackIcon', x: -16, size: 16, color: LIGHT_TEXT},
+			{name: 'StepForwardIcon', x: 32, size: 16, color: LIGHT_TEXT},
+			{name: 'CheckerboardIcon', x: 80, size: 18, color: BLUE},
+			{name: 'MagnetIcon', x: 106, size: 18, color: BLUE},
+			{name: 'FullscreenIcon', x: 167, size: 18, color: LIGHT_TEXT},
+		] as const) {
+			drawStudioIcon(
+				ctx,
+				button.name,
+				center + button.x,
+				(40 - button.size) / 2,
+				button.size,
+				button.color,
+			);
+		}
+
+		caret(ctx, center + 133, 15, 10, true, LIGHT_TEXT);
+		drawStudioIcon(ctx, 'RocketIcon', workspaceWidth - 104, 11, 18, LIGHT_TEXT);
+		textInRow(ctx, 'Render', {...toolbarLabel, x: workspaceWidth - 80});
 	}
 
-	caret(ctx, center + 115, toolbarY + 15, 10, true, FOREGROUND);
-	ctx.restore();
-	drawStudioIcon(ctx, 'PlayIcon', width / 2 - 7, toolbarY + 13, 14, FOREGROUND);
-	drawStudioIcon(ctx, 'RocketIcon', width - 105, toolbarY + 11, 18, FOREGROUND);
-	textInRow(ctx, 'Render', {
-		x: width - 81,
-		top: toolbarY,
-		height: 40,
-		size: 12,
-		color: FOREGROUND,
-		fontFamily: null,
-		weight: null,
-		align: null,
-		fontStyle: null,
-	});
-	caret(
+	drawStudioIcon(
 		ctx,
-		width - 81 + ctx.measureText('Render').width + 8,
-		toolbarY + 14,
-		12,
-		true,
-		'#9ba0a4',
+		'PlayIcon',
+		center + (compact ? -7 : 9),
+		13,
+		14,
+		LIGHT_TEXT,
 	);
-	roundedRect(ctx, 0, timelineY - 3, width, 3, 0, '#000');
+	caret(ctx, workspaceWidth - 28, 15, 10, true, LIGHT_TEXT);
+	ctx.restore();
 
 	ctx.save();
 	ctx.translate(0, timelineY);
-	roundedRect(ctx, 0, 0, width, timelineHeight, 0, TRACK_BACKGROUND);
-	roundedRect(ctx, 0, 0, 198, timelineHeight, 0, '#202428');
+	ctx.fillStyle = TRACK_BACKGROUND;
+	ctx.fillRect(
+		TIMELINE_LABELS_WIDTH,
+		40,
+		workspaceWidth - TIMELINE_LABELS_WIDTH,
+		timelineHeight - 40,
+	);
 	const labels = [
 		{
 			label: 'Chapters',
@@ -548,22 +512,42 @@ export const drawStudio = (
 			indent: 60,
 		},
 	];
-	roundedRect(ctx, 0, labels[0].top - 1, 198, 1, 0, '#171b1e');
+	roundedRect(
+		ctx,
+		0,
+		labels[0].top - 1,
+		TIMELINE_LABELS_WIDTH,
+		1,
+		0,
+		TRACK_BACKGROUND,
+	);
 	for (const row of labels) {
+		if (row.selected) {
+			roundedRect(ctx, 0, row.top, workspaceWidth, row.height, 0, '#3b3f42');
+		}
+
 		roundedRect(
 			ctx,
 			0,
-			row.top,
-			198,
-			row.height,
+			row.top + row.height - 1,
+			TIMELINE_LABELS_WIDTH,
+			1,
 			0,
-			row.selected ? '#3b3f42' : '#202428',
+			TRACK_BACKGROUND,
 		);
-		roundedRect(ctx, 0, row.top + row.height - 1, 198, 1, 0, '#171b1e');
+		roundedRect(
+			ctx,
+			10,
+			row.top + (row.height - 16) / 2,
+			16,
+			16,
+			2,
+			'rgba(0,0,0,0.4)',
+		);
 		drawStudioIcon(
 			ctx,
 			'EyeIcon',
-			8,
+			12,
 			row.top + (row.height - 12) / 2,
 			12,
 			FOREGROUND,
@@ -597,7 +581,7 @@ export const drawStudio = (
 				align: null,
 				fontStyle: null,
 			},
-			198 - row.indent - 8,
+			TIMELINE_LABELS_WIDTH - row.indent - 8,
 		);
 		if (row.asset) {
 			textInRow(
@@ -614,7 +598,7 @@ export const drawStudio = (
 					align: null,
 					fontStyle: null,
 				},
-				198 - row.indent - 8,
+				TIMELINE_LABELS_WIDTH - row.indent - 8,
 			);
 		}
 	}
@@ -651,7 +635,7 @@ export const drawStudio = (
 		fontStyle: null,
 	});
 	textInRow(ctx, '1.00', {
-		x: 176,
+		x: TIMELINE_LABELS_WIDTH - 22,
 		top: volumeRowTop,
 		height: volumeRowHeight,
 		size: 12,
@@ -661,8 +645,10 @@ export const drawStudio = (
 		align: 'right',
 		fontStyle: null,
 	});
-	const zoom = Math.max(1, width - 200 - 32) / DURATION;
-	const trackX = 216;
+	const trackX = TIMELINE_LABELS_WIDTH + 1 + TIMELINE_PADDING;
+	const scrollbarWidth = 6;
+	const zoom =
+		(workspaceWidth - trackX - TIMELINE_PADDING - scrollbarWidth) / DURATION;
 	const filmstrip = assets.studioFilmstrip;
 	let brightenedFilmstrip = filmstrip
 		? brightenedFilmstrips.get(filmstrip)
@@ -957,27 +943,27 @@ export const drawStudio = (
 		ctx.restore();
 	}
 
-	roundedRect(ctx, 0, 0, width, 40, 0, BACKGROUND);
-	text(ctx, '00:41.04', 8, 6.5, 14, FOREGROUND, {
+	text(ctx, '00:41.04', 12, 8, 13, LIGHT_TEXT, {
 		fontFamily: 'monospace',
 		weight: null,
 		align: null,
 	});
-	text(ctx, '1234', 8, 21.5, 10, LIGHT_TEXT, {
+	text(ctx, '1234', 12, 23, 9, LIGHT_TEXT, {
 		fontFamily: 'monospace',
 		weight: null,
 		align: null,
 	});
-	drawStudioIcon(ctx, 'CanvasZoomOutIcon', 109, 10, 17, LIGHT_TEXT);
-	roundedRect(ctx, 131, 17, 40, 4, 4, '#353a3e');
-	roundedRect(ctx, 146, 14, 10, 10, 5, '#fff');
-	drawStudioIcon(ctx, 'CanvasZoomIcon', 176, 10, 17, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'CanvasZoomOutIcon', 103, 9, 20, LIGHT_TEXT);
+	roundedRect(ctx, 131, 16, 80, 6, 3, '#353a3e');
+	roundedRect(ctx, 131, 11.5, 15, 15, 7.5, '#fff');
+	drawStudioIcon(ctx, 'CanvasZoomIcon', 219, 9, 20, LIGHT_TEXT);
 	const seconds = [
 		1, 2, 5, 10, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600,
 	];
+	const tickLabelWidth = 8 * 12 * 0.6;
 	const labelSeconds =
 		seconds.find(
-			(interval) => interval >= (8 + 8 * 12 * 0.6 + 16) / (zoom * 30),
+			(interval) => interval >= (8 + tickLabelWidth + 16) / (zoom * 30),
 		) ?? 3600;
 	const majorInterval = labelSeconds * 30;
 	const frameIntervals = [1, 2, 3, 5, 6, 10, 15];
@@ -1000,8 +986,24 @@ export const drawStudio = (
 					interval % (minorSeconds ?? labelSeconds) === 0 &&
 					labelSeconds % interval === 0,
 			) ?? labelSeconds) * 30;
+	roundedRect(
+		ctx,
+		TIMELINE_LABELS_WIDTH,
+		0,
+		1,
+		timelineHeight,
+		0,
+		TRACK_BACKGROUND,
+	);
 	ctx.save();
-	clip(ctx, 200, 0, width - 200, 40);
+	clip(
+		ctx,
+		TIMELINE_LABELS_WIDTH + 1,
+		0,
+		workspaceWidth - TIMELINE_LABELS_WIDTH - 1,
+		40,
+	);
+	const playheadX = trackX + 1234 * zoom;
 	for (let tick = 0; tick < DURATION; tick++) {
 		if (tick % majorInterval !== 0 && tick % minorInterval !== 0) {
 			continue;
@@ -1015,7 +1017,11 @@ export const drawStudio = (
 					? 5
 					: 2;
 		roundedRect(ctx, x, 0, 1, tickHeight, 0, '#3b4145');
-		if (tick > 0 && tick % majorInterval === 0) {
+		if (
+			tick > 0 &&
+			tick % majorInterval === 0 &&
+			x + 8 + tickLabelWidth < playheadX - 8
+		) {
 			text(
 				ctx,
 				`00:${String(tick / 30).padStart(2, '0')}.00`,
@@ -1028,7 +1034,6 @@ export const drawStudio = (
 	}
 
 	ctx.restore();
-	const playheadX = trackX + 1234 * zoom;
 	roundedRect(ctx, playheadX, 0, 1, timelineHeight, 0, '#f02c00');
 	ctx.beginPath();
 	ctx.moveTo(playheadX - 8, 3);
