@@ -7,6 +7,7 @@ import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
 	hasUnderlineGaps,
+	hasTextAnnotations,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
 import {mayHaveClampedLines} from './drawing/text/has-clamped-lines';
@@ -32,7 +33,7 @@ const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) =>
 
 // Measuring and painting one word at a time loses the browser's fractional
 // glyph positions and justification across soft wraps. Keep the text in one
-// layout when there are no nested runs or generated siblings to reconstruct.
+// layout when there are no nested runs to reconstruct.
 const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
 	if (mayHaveClampedLines(node, style)) return true;
 
@@ -60,12 +61,7 @@ const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
 	const range = node.ownerDocument.createRange();
 	range.selectNodeContents(node.firstChild);
 	const rects = range.getClientRects();
-	return (
-		rects.length > 1 &&
-		rects[0].top !== rects[rects.length - 1].top &&
-		getComputedStyle(node, '::before').content === 'none' &&
-		getComputedStyle(node, '::after').content === 'none'
-	);
+	return rects.length > 1 && rects[0].top !== rects[rects.length - 1].top;
 };
 
 export const walkOverNode = async ({
@@ -134,11 +130,6 @@ export const walkOverNode = async ({
 			drawContent: async (args) => {
 				if (paintedText) return;
 				if (args.backdrop) {
-					if (
-						getComputedStyle(node, '::before').content !== 'none' ||
-						getComputedStyle(node, '::after').content !== 'none'
-					)
-						return;
 					const bounds = node.getBoundingClientRect();
 					bounds.x += args.backdrop.dx;
 					bounds.y += args.backdrop.dy;
@@ -168,7 +159,8 @@ export const walkOverNode = async ({
 					(args.computedStyle.writingMode !== 'horizontal-tb' ||
 						hasTruncatedLine(node, args.computedStyle) ||
 						isWrappedText(node, args.computedStyle) ||
-						hasUnderlineGaps(node, args.computedStyle))
+						hasUnderlineGaps(node, args.computedStyle) ||
+						hasTextAnnotations(node, args.computedStyle))
 				) {
 					const transform =
 						args.computedStyle.writingMode === 'horizontal-tb'
