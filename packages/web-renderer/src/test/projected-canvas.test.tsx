@@ -7,6 +7,7 @@ import {
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
+import {flatZoom} from './fixtures/flat-zoom';
 import {tiltedOverlay} from './fixtures/tilted-overlay';
 
 test('projects canvas detail before reducing it to CSS pixels', async (t) => {
@@ -85,6 +86,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			frame: 0,
 		})),
 	};
+	for (const frame of [0, 1]) grid.cases.push({composition: flatZoom, frame});
 	for (const frame of [0, 1])
 		grid.cases.push({composition: tiltedOverlay, frame});
 	await expectNativePixels(grid);

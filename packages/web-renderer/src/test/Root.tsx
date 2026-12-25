@@ -111,6 +111,7 @@ import {
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
 import {filteredBackdrop} from './fixtures/filtered-backdrop';
+import {flatZoom} from './fixtures/flat-zoom';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
@@ -503,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
+			<Composition {...flatZoom} />
 			<Composition {...roundedChart} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
