@@ -260,15 +260,49 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
+const FadingBlur = ({
+	opacity,
+	turn,
+}: {
+	readonly opacity: number;
+	readonly turn: boolean;
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				...(turn
+					? {
+							left: 20.25,
+							top: 8.25,
+							width: 48,
+							height: 48,
+							transform: 'rotate(90deg)',
+						}
+					: {inset: 8}),
+				backdropFilter: 'blur(4px)',
+				opacity,
+				borderRadius: 8,
+			}}
+		>
+			<div
+				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+			/>
+		</div>
+	</div>
+);
+const TurningBlur = () => <FadingBlur opacity={2 / 3} turn />;
+const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} turn={false} />;
+const OneThirdBlur = () => <FadingBlur opacity={1 / 3} turn={false} />;
 const HiddenPanel = () => (
 	<>
-		<style>
-			{
-				'.hidden-panel::before {content:"";flex:none;width:24px;height:40px;background:gold;}'
-			}
-		</style>
 		<div
-			className="hidden-panel"
 			style={{
 				position: 'absolute',
 				left: 4,
@@ -280,15 +314,11 @@ const HiddenPanel = () => (
 				backdropFilter: 'invert(1)',
 			}}
 		>
+			<div style={{flex: 'none', width: 24, height: 40, background: 'gold'}} />
 			<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
 		</div>
-		{/* The 40px sibling puts the baseline at y=40. The gold decoration
+		{/* The 40px sibling puts the baseline at y=40. The gold box
 		    starts at y=30, entirely outside this visible strip. */}
-		<style>
-			{
-				'.baseline-panel::before {content:"";flex:none;width:24px;height:10px;background:gold;}'
-			}
-		</style>
 		<div
 			style={{
 				position: 'absolute',
@@ -300,7 +330,6 @@ const HiddenPanel = () => (
 			}}
 		>
 			<div
-				className="baseline-panel"
 				style={{
 					display: 'flex',
 					alignItems: 'baseline',
@@ -308,6 +337,9 @@ const HiddenPanel = () => (
 					backdropFilter: 'invert(1)',
 				}}
 			>
+				<div
+					style={{flex: 'none', width: 24, height: 10, background: 'gold'}}
+				/>
 				<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
 			</div>
 		</div>
@@ -552,6 +584,11 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					TranslatedPanel,
 					HiddenPanel,
+					// Software Chromium uses a different alpha rounding path
+					// when fading the sampled backdrop with the foreground.
+					...(hasHardImageEdges()
+						? []
+						: [TwoThirdsBlur, OneThirdBlur, TurningBlur]),
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
@@ -974,6 +1011,107 @@ test.runIf(server.browser === 'chromium')(
 				),
 			},
 			frame: 0,
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
+	'translates the rounded tint and child together across half-pixel edges',
+	async () => {
+		const {blob} = await renderStillOnWeb({
+			composition: {
+				id: 'moving-glass',
+				fps: 30,
+				durationInFrames: 1,
+				width: 88,
+				height: 64,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 8,
+								transform: 'translateX(0.5px)',
+								opacity: 2 / 3,
+								borderRadius: 8,
+								backdropFilter: 'blur(4px)',
+								background: 'red',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: '18px 8px',
+									background: 'lime',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const image = await createImageBitmap(await blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(88, 64).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			// Native Chrome covers half of each edge pixel at 2/3 opacity.
+			for (const x of [8, 80, 16, 72]) {
+				const {data} = ctx.getImageData(x, 28, 1, 8);
+				const expected =
+					x === 8 || x === 80 ? [85, 0, 0, 255] : [85, 85, 0, 255];
+				expect(Array.from(data)).toEqual(Array(8).fill(expected).flat());
+			}
+		} finally {
+			image.close();
+		}
+	},
+);
+
+// As for the 2D fade cases, software Chromium rounds group alpha differently.
+test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
+	'preserves backdrop blur during a projected fade',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				id: 'projected-fade',
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'linear-gradient(90deg,black 50%,white 50%)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 8,
+								opacity: 2 / 3,
+								transform: 'translateZ(1px)',
+								backdropFilter: 'blur(4px) contrast(3)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: '18px 8px',
+									background: 'red',
+								}}
+							/>
+						</div>
+					</div>
+				),
+				width: 88,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+			},
+			frame: 0,
+			scale: 1,
 		});
 	},
 );

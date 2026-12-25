@@ -405,6 +405,34 @@ export const makeColorFilter = (ownerDocument: Document, value: string) => {
 	return {filter, [Symbol.dispose]: () => svg.remove()};
 };
 
+const sampleFadingPanel = (
+	plane: NonNullable<BackdropOptions['plane']>,
+	target: OffscreenCanvas,
+) => {
+	const inverse = plane.matrix.inverse();
+	if (!Number.isFinite(inverse.a)) return null;
+	const canvas = new OffscreenCanvas(target.width, target.height);
+	const ctx = canvas.getContext('2d');
+	if (!ctx) return null;
+	ctx.translate(-plane.rect.x, -plane.rect.y);
+	ctx.transform(
+		inverse.a,
+		inverse.b,
+		inverse.c,
+		inverse.d,
+		inverse.e,
+		inverse.f,
+	);
+	ctx.drawImage(plane.canvas, plane.parent.x, plane.parent.y);
+	return {
+		canvas,
+		[Symbol.dispose]: () => {
+			canvas.width = 0;
+			canvas.height = 0;
+		},
+	};
+};
+
 const projectBackdrop = (
 	plane: BackdropOptions['plane'],
 	state: InternalState | null,
@@ -603,9 +631,16 @@ export const drawBackdropBlur = async ({
 				plane.matrix.translate(0, 0, -plane.matrix.m43).isIdentity))
 			? plane
 			: null;
+	// A flat fading panel only needs the inverse affine transform. Keep
+	// its sample local to the cutout without uploading a full WebGL texture.
+	using projected =
+		!parent && plane?.fading && plane.matrix.is2D && scale === 1
+			? sampleFadingPanel(plane, context.canvas)
+			: null;
 	const background = parent
 		? parent.canvas
-		: projectBackdrop(plane, colorState, context.canvas, scale);
+		: (projected?.canvas ??
+			projectBackdrop(plane, colorState, context.canvas, scale));
 	// If projection fails, earlier local paint can still be blurred.
 	if (!background && !plane?.includeLocalPaint) return false;
 	const combine = plane?.includeLocalPaint && background;
