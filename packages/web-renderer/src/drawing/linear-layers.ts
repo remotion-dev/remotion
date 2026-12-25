@@ -1,4 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {parseImageSource} from './image-source';
 
 export type Layer = Pick<
 	CSSStyleDeclaration,
@@ -26,7 +27,9 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 			(image) =>
 				image === 'none' ||
 				image.startsWith('linear-gradient(') ||
-				image.startsWith('url('),
+				image.startsWith('url(') ||
+				(image.startsWith('image-set(') &&
+					parseImageSource(image, window.devicePixelRatio) !== null),
 		) ||
 		style.backgroundBlendMode
 			.split(',')

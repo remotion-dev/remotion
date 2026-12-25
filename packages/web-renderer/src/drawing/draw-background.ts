@@ -10,9 +10,9 @@ import {
 	getChromiumContentBox,
 } from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {parseImageSource} from './image-source';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
-import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
 
@@ -447,7 +447,7 @@ export const drawBackground = async ({
 		};
 		if (
 			computedStyle.imageRendering === 'pixelated' &&
-			parseUrlFunction(backgroundImage) !== null
+			parseImageSource(backgroundImage, window.devicePixelRatio) !== null
 		) {
 			target.imageSmoothingEnabled = false;
 		}

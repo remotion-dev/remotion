@@ -36,6 +36,9 @@ See [Z-indexing](#z-indexing) for stacking order.
 
 ### Backgrounds
 
+`image-set()` supports raster URLs with positive resolution descriptors for backgrounds and masks.
+Selection uses the device pixel ratio, and `type()` hints are unsupported.
+
 `background-color`, `background-size`, `background-position` and `background-clip` are <a style={{color: 'green'}}>supported</a>.
 
 `background-image` supports linear and radial gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
@@ -106,7 +109,7 @@ Rounded corners can show a one-pixel seam, and blurred edges may differ from the
 ## Masks
 
 `mask-image` supports gradients, SVG masks in the same document and raster images from same-origin, `data:` or `blob:` URLs.
-Unsupported functions such as `image-set()` cause an export error.
+Unsupported mask functions cause an export error.
 
 With [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas), a frame may render before an image referenced by `mask-image` or `background-image` has loaded.
 To prevent flickering, [render an offscreen `<Img>` with the same URL](/docs/troubleshooting/background-image#workaround).

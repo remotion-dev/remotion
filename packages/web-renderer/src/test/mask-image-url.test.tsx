@@ -5,7 +5,11 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {makeNativeGrid} from './expect-native-pixels';
 import {legacyMaskComposites} from './fixtures/mask-image-legacy-composite';
 import '../symbol-dispose';
-import {unsupportedMaskImages} from './fixtures/mask-image-unsupported';
+import {
+	maskImageSets,
+	maskImageSet,
+	maskImageSetScene,
+} from './fixtures/mask-image-set';
 import {maskImageUrl} from './fixtures/mask-image-url';
 import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -200,24 +204,37 @@ test('loads a PNG URL containing gradient syntax through the raster loader', asy
 });
 
 // Computed legacy keywords must survive SVG serialization.
-test('preserves supported legacy mask composite operators', async (t) => {
-	const cases = legacyMaskComposites.filter(({composite}) =>
-		CSS.supports('-webkit-mask-composite', composite),
-	);
+test('preserves legacy mask composites and scaled image-set edges', async (t) => {
+	const cases = legacyMaskComposites
+		.filter(({composite}) => CSS.supports('-webkit-mask-composite', composite))
+		.map(({composition: scene}) => ({composition: scene, frame: 0}));
+	const hasLegacyCases = cases.length > 0;
+	// Include the interpolated edge at the center of a resized tile. A
+	// plain URL control can have the same rounding error as image-set().
+	if (CSS.supports('mask-image', `image-set(url("${rasterMask}") 2x)`)) {
+		cases.push({
+			composition: {...maskImageSet, width: 32, height: 16},
+			frame: 1,
+		});
+	}
+
 	if (!cases.length) {
 		t.skip();
 		return;
 	}
 
-	// Keep the transparent backdrop so the comparison includes the alpha channel.
+	// Legacy masks need a transparent backdrop to compare alpha. Firefox
+	// only runs the opaque tile and cannot capture a transparent screenshot.
 	const composition = makeNativeGrid(
 		{
 			columns: cases.length,
-			cases: cases.map((entry) => ({composition: entry.composition, frame: 0})),
+			cases,
 		},
 		'transparent',
 	);
-	const native = await captureNativeReference(composition);
+	const native = await captureNativeReference(composition, 0, {
+		omitBackground: hasLegacyCases,
+	});
 	const actual = await renderStillOnWeb({
 		composition,
 		frame: 0,
@@ -232,22 +249,57 @@ test('preserves supported legacy mask composite operators', async (t) => {
 	expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(0);
 });
 
-// KINO-7771: nested gradient text must not admit unsupported source functions.
-for (const {composition, maskImage} of unsupportedMaskImages) {
-	test(`rejects ${composition.id}`, async (t) => {
-		if (!CSS.supports('mask-image', maskImage)) {
-			t.skip();
+const renderMask = async (composition: typeof maskImageSet, frame: number) => {
+	const result = await renderStillOnWeb({
+		composition,
+		frame,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	return result.blob({format: 'png'});
+};
+
+for (const {composition, maskImage, reference} of maskImageSets) {
+	test(composition.id, async (t) => {
+		if (!CSS.supports('mask-image', maskImage)) return t.skip();
+		const actual = renderMask(composition, 0);
+		if (!reference) {
+			await expect(actual).rejects.toThrow(
+				composition.id.includes('cross-origin')
+					? /same-origin/
+					: /Unsupported mask-image/,
+			);
 			return;
 		}
 
-		await expect(
-			renderStillOnWeb({
-				composition,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			}),
-		).rejects.toThrow(/mask-image/);
+		const rendered = await actual;
+		const expected = await renderMask(
+			{
+				...composition,
+				component: () => (
+					<AbsoluteFill
+						style={{backgroundColor: 'red', maskImage: reference}}
+					/>
+				),
+			},
+			0,
+		);
+		expect(
+			(await compareNativePixels(expected, rendered)).mismatchedPixels,
+		).toBe(0);
 	});
 }
+
+test.for([0, 1])(
+	'renders a 2x mask with automatic or explicit sizing at frame %i',
+	async (frame, t) => {
+		if (!CSS.supports('mask-image', `image-set(url("${rasterMask}") 2x)`))
+			return t.skip();
+		const expected = await renderMask(maskImageSetScene(true), frame);
+		const rendered = await renderMask(maskImageSet, frame);
+		expect(
+			(await compareNativePixels(expected, rendered)).mismatchedPixels,
+		).toBe(0);
+	},
+);

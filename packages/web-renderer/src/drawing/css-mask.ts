@@ -31,7 +31,7 @@ export const createCssMask = async ({
 	internalState: InternalState;
 }) => {
 	const resources = new Set<SVGElement>();
-	const intrinsicSizes: ImageBitmap[] = [];
+	const intrinsicSizes: {width: number; height: number}[] = [];
 	const images = await Promise.all(
 		maskImageInfo.layers.map(async (layer, index) => {
 			if (layer === null) return 'none';
@@ -47,8 +47,14 @@ export const createCssMask = async ({
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
 			});
-			intrinsicSizes[index] = image;
-			return `url("${src}")`;
+			intrinsicSizes[index] = {
+				width: image.width / layer.density,
+				height: image.height / layer.density,
+			};
+			// Preserve the selected density for CSS auto sizing without exposing
+			// unselected candidates to the isolated SVG.
+			const url = `url("${src}")`;
+			return layer.density === 1 ? url : `image-set(${url} ${layer.density}x)`;
 		}),
 	);
 	const firstLayer = maskImageInfo.layers[0];
