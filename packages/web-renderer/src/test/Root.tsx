@@ -252,7 +252,7 @@ import {
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
-import {radialLayer} from './fixtures/radial-layer';
+import {radialDetail, radialLayer} from './fixtures/radial-layer';
 import {rasterLayers} from './fixtures/raster-layers';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
@@ -787,6 +787,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
 				<Composition {...radialLayer} />
+				<Composition {...radialDetail} />
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />

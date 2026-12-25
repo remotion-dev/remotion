@@ -31,3 +31,44 @@ export const radialLayer = {
 	fps: 30,
 	durationInFrames: 16,
 } as const;
+
+const RadialDetail = () => {
+	const frame = useCurrentFrame();
+	const size = frame === 0 ? 512 : 10000;
+	return (
+		<AbsoluteFill style={{background: '#152453'}}>
+			{[20, size - 10].map((center) => (
+				<div
+					key={center}
+					style={{
+						width: 100,
+						height: 100,
+						backgroundImage: `radial-gradient(circle 10px at ${center}px ${center}px, red 10px, blue 10px)`,
+						backgroundSize: `${size}px ${size}px`,
+						backgroundPosition: '20px 20px',
+						backgroundRepeat: 'repeat',
+					}}
+				/>
+			))}
+			<div
+				style={{
+					width: 100,
+					height: 100,
+					boxSizing: 'border-box',
+					border: '10px solid transparent',
+					backgroundImage:
+						'radial-gradient(circle 8px at 20% 20%, red 8px, blue 8px)',
+					backgroundOrigin:
+						frame === 0 ? 'border-box, padding-box' : 'border-box',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const radialDetail = {
+	...radialLayer,
+	id: 'radial-detail',
+	durationInFrames: 2,
+	component: RadialDetail,
+} as const;

@@ -420,7 +420,8 @@ export const drawBackground = async ({
 	const positioningArea = getBoxBasedOnBackgroundClip(
 		paintBox,
 		computedStyle,
-		backgroundImage.startsWith('linear-gradient(')
+		backgroundImage.startsWith('linear-gradient(') ||
+			backgroundImage.startsWith('radial-gradient(')
 			? layer.backgroundOrigin.split(',')[0].trim()
 			: layer.backgroundOrigin,
 		zoom,
