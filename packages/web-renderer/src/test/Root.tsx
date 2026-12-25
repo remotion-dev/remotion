@@ -111,6 +111,7 @@ import {
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
 import {filteredBackdrop} from './fixtures/filtered-backdrop';
+import {filteredCard} from './fixtures/filtered-card';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {gradientOrigin} from './fixtures/gradient-origin';
@@ -725,6 +726,7 @@ export const Root: React.FC = () => {
 			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
+			<Composition {...filteredCard} />
 			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">

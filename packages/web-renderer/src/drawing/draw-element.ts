@@ -779,9 +779,18 @@ export const drawElement = async ({
 		? null
 		: clipBox(context, element, internalState);
 	const outlined = computedStyle.outlineStyle !== 'none';
+	// A precomposited filter consumes the unfiltered source. Paint its solid
+	// rounded background with the same edge coverage as an unfiltered card.
 	const filtered =
 		internalState.filteredLayer === element &&
-		computedStyle.filter.includes('blur(');
+		(computedStyle.filter.includes('blur(') ||
+			(!computedStyle.filter.includes('url(') &&
+				computedStyle.borderRadius !== '0px' &&
+				computedStyle.backgroundImage === 'none' &&
+				computedStyle.borderWidth === '0px' &&
+				!outlined &&
+				!hasCssTransform &&
+				computedStyle.filter !== 'opacity(1)'));
 	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
