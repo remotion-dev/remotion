@@ -850,7 +850,7 @@ export const drawElement = async ({
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!decorated &&
+		(!decorated || phase !== null) &&
 		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&

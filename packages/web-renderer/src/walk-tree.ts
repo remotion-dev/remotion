@@ -4,7 +4,7 @@ import {
 	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
-import {hasGeneratedBoxes} from './drawing/generated-boxes';
+import {decorationPhase, hasGeneratedBoxes} from './drawing/generated-boxes';
 import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
@@ -230,19 +230,12 @@ export const createPaintOrderTraversal = ({
 			});
 		}
 
-		// Plain floats paint below positioned siblings. Keep the existing
-		// fallback when inline content or wrappers need additional phases.
-		if (
-			hasFloat &&
-			children.some((child) => {
-				if (!(child instanceof HTMLElement) || child.childElementCount)
-					return true;
-				return (
-					levels.get(child)?.inFlow && getComputedStyle(child).float === 'none'
-				);
-			})
-		)
-			return null;
+		// A float's own positioned decorations can interleave with siblings.
+		// Only reorder floats when the host schedules that paint separately.
+		if (hasFloat) {
+			const phase = decorationPhase(parent, style);
+			if (!phase || typeof phase !== 'object') return null;
+		}
 
 		// Direct text participates in normal flow, including anonymous flex items.
 		const unordered = {level: 0, order: 0, inFlow: !preserve3d};

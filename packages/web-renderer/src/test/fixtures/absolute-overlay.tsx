@@ -3,6 +3,57 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
+	if (frame === 25) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::after{content:"";display:block;position:relative;width:120px;height:120px;background:lime}`}</style>
+				<div style={{position: 'absolute', inset: 0}}>
+					<div
+						style={{
+							position: 'relative',
+							width: 120,
+							height: 120,
+							marginBottom: -120,
+							backgroundColor: 'red',
+						}}
+					/>
+					<div
+						className={className}
+						style={{float: 'left', width: 120, height: 120}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 26) {
+		const paint = {
+			position: 'absolute',
+			inset: 0,
+			backgroundImage: 'repeating-radial-gradient(blue 0 10px,red 10px 20px)',
+		} as const;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::after{content:"";position:absolute;width:80px;height:80px;top:0;left:0;background:lime}`}</style>
+				<div className={frame === 26 ? className : undefined} style={paint}>
+					<div style={{width: 120, height: 120, backgroundColor: 'magenta'}} />
+					{frame === 27 ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 0,
+								top: 0,
+								width: 80,
+								height: 80,
+								backgroundColor: 'lime',
+							}}
+						/>
+					) : null}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 22) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -313,5 +364,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 25,
+	durationInFrames: 28,
 } as const;

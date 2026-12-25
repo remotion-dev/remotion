@@ -62,6 +62,16 @@ test('absolute decorations respect child paint order and group opacity', async (
 		allowHtmlInCanvas: false,
 	});
 	for (const frame of frames) {
+		if (frame === 27) continue;
+		if (frame === 26) {
+			await expectExactPixels(
+				generatedOverlay,
+				await results[27].blob({format: 'png'}),
+				await results[26].blob({format: 'png'}),
+			);
+			continue;
+		}
+
 		if (frame === 19) {
 			await expectExactPixels(
 				generatedOverlay,
@@ -77,7 +87,10 @@ test('absolute decorations respect child paint order and group opacity', async (
 		ctx.fillRect(0, 0, 360, 240);
 		// Composite both rectangles as one layer so the browser rounds opacity.
 		const layer = new OffscreenCanvas(360, 240).getContext('2d')!;
-		if (frame >= 20) {
+		if (frame === 25) {
+			layer.fillStyle = 'lime';
+			layer.fillRect(0, 0, 120, 120);
+		} else if (frame >= 20) {
 			layer.fillStyle = 'red';
 			layer.fillRect(0, 0, 200, 200);
 			if (frame === 21) {
