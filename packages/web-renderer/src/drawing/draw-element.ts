@@ -898,6 +898,7 @@ export const drawElement = async ({
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			textMask: false,
+			paintOutline: !decorated,
 			rasterState: internalState.rasterImageLoaderState,
 			slices,
 			ctx: context,
@@ -1103,7 +1104,7 @@ export const drawElement = async ({
 	}
 
 	const drawBoxOutline =
-		!hidden && !paintedRoundedFill && !shadowBox && outlined;
+		!hidden && (!paintedRoundedFill || decorated) && !shadowBox && outlined;
 	let paintedInset = false;
 	if (decorated && element instanceof HTMLDivElement) {
 		paintedInset =

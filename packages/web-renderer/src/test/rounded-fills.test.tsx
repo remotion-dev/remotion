@@ -72,6 +72,7 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 			drawRoundedFill({
 				rasterState: null,
 				textMask: false,
+				paintOutline: true,
 				slices: null,
 				filtered: null,
 				ctx,

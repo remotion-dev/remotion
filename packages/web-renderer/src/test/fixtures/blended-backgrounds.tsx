@@ -27,6 +27,44 @@ const tint = 'linear-gradient(to right, cyan 50%, magenta 50%)';
 const BlendedBackgrounds: React.FC = () => {
 	const backdrop = useMemo(makeBackdrop, []);
 	const frame = useCurrentFrame();
+	if (frame === 3 || frame === 4) {
+		const fill = {
+			width: 200,
+			height: 120,
+			backgroundImage: 'radial-gradient(circle, red, blue)',
+			backgroundColor: 'cyan',
+			backgroundBlendMode: 'multiply',
+		} as const;
+		const edge = {outline: '8px solid lime', outlineOffset: -8};
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>
+					{
+						'.blend-inset::before{content:"";display:block;width:100px;height:120px;background:red}'
+					}
+				</style>
+				{frame === 3 ? (
+					<div className="blend-inset" style={{...fill, ...edge}} />
+				) : (
+					<>
+						<div style={fill} />
+						<div
+							style={{
+								position: 'absolute',
+								width: 100,
+								height: 120,
+								backgroundColor: 'red',
+							}}
+						/>
+						<div
+							style={{position: 'absolute', width: 200, height: 120, ...edge}}
+						/>
+					</>
+				)}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame > 0) {
 		const pattern =
 			frame === 1
@@ -159,7 +197,7 @@ export const blendedBackgrounds = {
 	width: 640,
 	height: 480,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 5,
 } as const;
 
 export const gradientTitle = {

@@ -90,3 +90,18 @@ test('blends each repeat with the underlying image', async () => {
 	);
 	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 });
+
+test('keeps the inset outline above in-flow decorations on blended gradients', async () => {
+	const [decorated, separate] = await renderFramesOnWeb({
+		composition: blendedBackgrounds,
+		frames: [3, 4],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const diff = await compareNativePixels(
+		await separate.blob({format: 'png'}),
+		await decorated.blob({format: 'png'}),
+	);
+	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+});

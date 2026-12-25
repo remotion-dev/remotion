@@ -437,6 +437,7 @@ export const drawBackground = async ({
 				slices: null,
 				rasterState: internalState.rasterImageLoaderState,
 				textMask: true,
+				paintOutline: false,
 			}))
 		)
 			return;

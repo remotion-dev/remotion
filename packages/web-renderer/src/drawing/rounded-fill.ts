@@ -41,6 +41,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 export const drawRoundedFill = async ({
 	rasterState,
 	textMask,
+	paintOutline,
 	slices,
 	ctx,
 	element,
@@ -52,6 +53,7 @@ export const drawRoundedFill = async ({
 	slices: readonly DOMRect[] | null;
 	rasterState: RasterImageLoaderState | null;
 	textMask: boolean | null;
+	paintOutline: boolean;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -84,7 +86,7 @@ export const drawRoundedFill = async ({
 
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
-	const outlined = !textMask && style.outlineStyle !== 'none';
+	const outlined = paintOutline && !textMask && style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -265,7 +267,7 @@ export const drawRoundedFill = async ({
 				border: bordered ? style.border : undefined,
 				// Borders affect the gradient origin but are painted outside the glyph mask.
 				borderColor: bordered && textMask ? 'transparent' : undefined,
-				outline: textMask ? undefined : style.outline,
+				outline: outlined ? style.outline : undefined,
 				outlineOffset: style.outlineOffset,
 				backgroundImage,
 				backgroundSize: style.backgroundSize,

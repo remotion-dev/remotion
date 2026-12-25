@@ -196,6 +196,7 @@ export const drawPaddedPlane = async (
 				!(await drawRoundedFill({
 					rasterState: null,
 					textMask: false,
+					paintOutline: true,
 					slices: null,
 					filtered: null,
 					ctx: source,
