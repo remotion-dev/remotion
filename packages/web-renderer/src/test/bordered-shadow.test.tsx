@@ -11,7 +11,7 @@ test.runIf(server.browser === 'chromium').each([0, 2, 5, 11])(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([13, 17])(
+test.runIf(server.browser === 'chromium').each([13, 16, 17, 18, 19])(
 	'keeps the shadow and border aligned through a centered scale at frame %i',
 	async (frame) => {
 		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
