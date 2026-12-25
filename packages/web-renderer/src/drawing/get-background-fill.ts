@@ -1,7 +1,7 @@
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
+import {backgroundSource} from './background-source';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
-import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
@@ -441,10 +441,10 @@ export const getBackgroundFill = async ({
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
-		const url = parseUrlFunction(backgroundImage);
-		if (url !== null) {
+		const source = backgroundSource(backgroundImage, window.devicePixelRatio);
+		if (source !== null) {
 			const image = await getRasterImage({
-				src: url,
+				src: source.url,
 				state: internalState.rasterImageLoaderState,
 				sourceProperty: 'background-image',
 			});
@@ -453,7 +453,10 @@ export const getBackgroundFill = async ({
 				backgroundSize,
 				backgroundRepeat,
 				positioningArea,
-				intrinsicSize: image,
+				intrinsicSize: {
+					width: image.width / source.density,
+					height: image.height / source.density,
+				},
 			});
 			if (rect.width === 0 || rect.height === 0) return null;
 			const [repeatX, repeatY = repeatX] = backgroundRepeat.split(/\s+/);

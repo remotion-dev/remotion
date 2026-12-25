@@ -22,6 +22,7 @@ import {
 	pixelatedBackgroundSampler,
 	pixelatedBackgroundSamplerControl,
 } from './fixtures/background-image-pixelated-sampler-lifetime';
+import {backgroundImageSet} from './fixtures/background-image-set';
 import {
 	spaceTextMaskTransparent,
 	spaceTextMaskWhite,
@@ -509,6 +510,7 @@ export const Root: React.FC = () => {
 			<Composition {...coverZoom} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
+			<Composition {...backgroundImageSet} />
 			<Composition {...backgroundImageUrl} />
 			<Composition {...backgroundImageContain} />
 			<Composition {...backgroundImageSpace} />

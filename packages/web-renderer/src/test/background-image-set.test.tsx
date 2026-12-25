@@ -1,0 +1,64 @@
+import {expect, test} from 'vitest';
+import '../symbol-dispose';
+import {backgroundSource} from '../drawing/background-source';
+import {renderStillOnWeb} from '../render-still-on-web';
+import {backgroundImageSet} from './fixtures/background-image-set';
+import {spaceRaster32} from './fixtures/background-image-url-space';
+import {rasterMask} from './fixtures/mask-image-url-sizing';
+import {compareNativePixels} from './native-reference';
+
+test('selects URL candidates by density without splitting quoted commas', () => {
+	const set =
+		'image-set(url("large") 192dpi, url("a, b).png") 1x, url("other") 2dppx)';
+	expect(backgroundSource(set, 1)).toEqual({url: 'a, b).png', density: 1});
+	for (const ratio of [1.25, 2, 3])
+		expect(backgroundSource(set, ratio)).toEqual({url: 'large', density: 2});
+	expect(
+		backgroundSource('image-set(url("file") type("image/png") 1x)', 1),
+	).toBeNull();
+	expect(
+		backgroundSource('image-set(linear-gradient(red,blue) 1x)', 1),
+	).toBeNull();
+});
+
+test('image-set paints the selected image at its CSS intrinsic size', async (t) => {
+	if (!CSS.supports('background-image', 'image-set(url("test.png") 1x)'))
+		return t.skip();
+	for (const frame of [0, 1]) {
+		const high = frame === 0 && window.devicePixelRatio > 1;
+		const options = {
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			frame,
+		} as const;
+		const output = await renderStillOnWeb({
+			...options,
+			composition: backgroundImageSet,
+		});
+		const reference = await renderStillOnWeb({
+			...options,
+			composition: {
+				...backgroundImageSet,
+				component: () => (
+					<div
+						style={{
+							width: 320,
+							height: 160,
+							backgroundColor: '#ffbb40',
+							backgroundImage:
+								'url("' + (high ? rasterMask : spaceRaster32) + '")',
+							backgroundSize: frame === 0 ? '80px 80px' : '16px 16px',
+							imageRendering: 'pixelated',
+						}}
+					/>
+				),
+			},
+		});
+		const diff = await compareNativePixels(
+			await reference.blob({format: 'png'}),
+			await output.blob({format: 'png'}),
+		);
+		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+	}
+});
