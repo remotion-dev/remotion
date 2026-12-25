@@ -1,6 +1,7 @@
 type CleanupAfterChildrenFn = {
 	element: Node;
 	cleanupFn: () => void;
+	wholeGroup: boolean;
 };
 
 export const createTreeWalkerCleanupAfterChildren = (
@@ -25,10 +26,12 @@ export const createTreeWalkerCleanupAfterChildren = (
 		}
 	};
 
+	// Moving to the next plane releases the previous plane's clips, but
+	// the blend surface must survive until traversal leaves its group.
 	const cleanUpWithin = (root: Node) => {
 		for (let i = 0; i < cleanupAfterChildren.length; ) {
 			const cleanup = cleanupAfterChildren[i];
-			if (root.contains(cleanup.element)) {
+			if (root.contains(cleanup.element) && !cleanup.wholeGroup) {
 				cleanup.cleanupFn();
 				cleanupAfterChildren.splice(i, 1);
 			} else {
@@ -37,12 +40,17 @@ export const createTreeWalkerCleanupAfterChildren = (
 		}
 	};
 
-	const addCleanup = (element: Node, cleanupFn: () => void) => {
+	const register = (
+		element: Node,
+		cleanupFn: () => void,
+		wholeGroup: boolean,
+	) => {
 		// Last registered must be cleaned up first
 
 		cleanupAfterChildren.unshift({
 			element,
 			cleanupFn,
+			wholeGroup,
 		});
 	};
 
@@ -55,7 +63,10 @@ export const createTreeWalkerCleanupAfterChildren = (
 	return {
 		checkCleanUpAtBeginningOfIteration,
 		cleanUpWithin,
-		addCleanup,
+		addCleanup: (element: Node, cleanupFn: () => void) =>
+			register(element, cleanupFn, false),
+		addGroupCleanup: (element: Node, cleanupFn: () => void) =>
+			register(element, cleanupFn, true),
 		[Symbol.dispose]: cleanupInTheEndOfTheIteration,
 	};
 };

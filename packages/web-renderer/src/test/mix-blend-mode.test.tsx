@@ -1,10 +1,14 @@
 import {expect, test} from 'vitest';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {server} from 'vitest/browser';
+import {getElementsNeedingIsolation} from '../drawing/isolation';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
+import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	blendModes,
 	blendModesBackdrop,
 	blendModesSource,
+	blendedCard,
 	mixBlendModeAllModes,
 	mixBlendModeGroups,
 } from './fixtures/mix-blend-mode';
@@ -74,3 +78,63 @@ test('should blend groups and respect isolation', async () => {
 	// red screened with gray
 	expectPixel(getPixel(context, 650, 50), [255, 128, 128, 255]);
 });
+
+test.runIf(server.browser === 'chromium')(
+	'keeps blended faces in the card’s 3D context and isolates them from the page',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			// The nested faces must not blend with the outer red background.
+			cases: [0, 1, 6, 7].map((frame) => ({composition: blendedCard, frame})),
+		});
+	},
+);
+
+// Each visible face blends against a transparent card, so screen must
+// preserve the same orientation and colors as normal compositing.
+test.each([0, 1])('isolates a flipped card at frame %i', async (frame) => {
+	const [blend, normal] = await renderFramesOnWeb({
+		composition: blendedCard,
+		frames: [frame, frame + 3],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	await expectExactPixels(
+		blendedCard,
+		await normal.blob({format: 'png'}),
+		await blend.blob({format: 'png'}),
+	);
+});
+
+test.each(['root', 'descendant'])(
+	'retains backdrop input for a filtered %s in a blended 3D group',
+	(location) => {
+		const root = document.createElement('div');
+		const card = document.createElement('div');
+		card.style.transformStyle = 'preserve-3d';
+		card.style.transform = 'rotateY(30deg)';
+		const face = document.createElement('div');
+		face.style.mixBlendMode = 'screen';
+		const panel = document.createElement('div');
+		card.append(face, panel);
+		root.append(card);
+		document.body.append(root);
+		try {
+			const filtered = location === 'root' ? card : panel;
+			filtered.style.backdropFilter = 'blur(8px)';
+			const projectedGroups = new Set<Node>();
+			const isolated = getElementsNeedingIsolation({
+				rootElement: root,
+				interleavedGroups: new WeakSet(),
+				projectedGroups,
+				visibility: null,
+				acceptNode: () => NodeFilter.FILTER_ACCEPT,
+			});
+			expect(isolated.has(card)).toBe(true);
+			expect(projectedGroups.has(card)).toBe(false);
+		} finally {
+			root.remove();
+		}
+	},
+);

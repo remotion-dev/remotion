@@ -195,6 +195,7 @@ import {
 } from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
+	blendedCard,
 	mixBlendModeAllModes,
 	mixBlendModeGroups,
 } from './fixtures/mix-blend-mode';
@@ -685,6 +686,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageOverflowHidden} />
 				<Composition {...mixBlendModeAllModes} />
 				<Composition {...mixBlendModeGroups} />
+				<Composition {...blendedCard} />
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
 				<Composition {...rasterMaskTiles} />
