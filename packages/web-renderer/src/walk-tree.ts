@@ -4,8 +4,6 @@ import {
 	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
-import {hasGeneratedBoxes} from './drawing/generated-boxes';
-import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
@@ -13,6 +11,7 @@ import {
 	hasTransformCssValue,
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
+import {isHiddenInComposition} from './drawing/is-hidden-in-composition';
 import {
 	hasApplicableAnimation,
 	getStackLevel,
@@ -22,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
+import {getProjectedFill} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -38,10 +37,7 @@ const hasIndependentFace = (element: HTMLElement | SVGElement) => {
 	if (!canApplyCssTransforms({element, computedStyle: style})) return false;
 	if (preserves3d(element, style) || hasTransformCssValue(style)) return true;
 	// A perspective container may project an independently visible descendant.
-	if (
-		style.perspective !== 'none' &&
-		(element.childElementCount > 0 || hasGeneratedBoxes(element))
-	)
+	if (style.perspective !== 'none' && element.childElementCount > 0)
 		return true;
 	// Firefox also promotes individual transforms and motion paths.
 	const firefox = /Firefox\//.test(navigator.userAgent);
@@ -272,13 +268,10 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const level =
-				childStyle.zIndex === 'auto'
-					? preserve3d || atomic
-						? 0
-						: getStackLevel(child, childStyle)
-					: childStyle.position === 'static' && !flexOrGrid
-						? 0
-						: Number(childStyle.zIndex);
+				childStyle.zIndex === 'auto' ||
+				(childStyle.position === 'static' && !flexOrGrid)
+					? 0
+					: Number(childStyle.zIndex);
 			// A negative layer can paint behind the parent's background. Positive
 			// levels still sort above zero among these siblings, even when the
 			// parent does not establish its own stacking context.
@@ -386,7 +379,6 @@ export const createPaintOrderTraversal = ({
 					!only.nextSibling &&
 					hasPlainBoxPaint(node, layout) &&
 					isColorTransparent(layout.backgroundColor) &&
-					!hasGeneratedBoxes(node) &&
 					!isolatedElements.has(node) &&
 					(visibility.get(node) ?? layout.visibility) === 'visible'
 				) {
@@ -397,8 +389,7 @@ export const createPaintOrderTraversal = ({
 						paint.display !== 'contents' &&
 						paint.display !== 'none' &&
 						(paint.position === 'relative' || paint.position === 'absolute') &&
-						!only.childElementCount &&
-						!hasGeneratedBoxes(only);
+						!only.childElementCount;
 					if (createsStackingContext(only) || positionedLeaf) {
 						const level = getStackLevel(only, paint);
 						if (outsideContext && level < 0) return false;
@@ -548,23 +539,9 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
-			// The transparent host contributes only its decoration. Sort the
-			// same projected rectangle that processNode will paint.
-			const plane =
-				preserve3d &&
-				element instanceof HTMLDivElement &&
-				transforms.precompositing.needs3DTransformViaWebGL &&
-				transforms.opacity === 1
-					? (generatedPlane(
-							element,
-							style,
-							transforms.dimensions,
-							transforms.totalMatrix,
-						) ?? fill)
-					: fill;
 			const {left, top, right, bottom} =
-				plane?.dimensions ?? transforms.dimensions;
-			const matrix = plane?.matrix ?? transforms.totalMatrix;
+				fill?.dimensions ?? transforms.dimensions;
+			const matrix = fill?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

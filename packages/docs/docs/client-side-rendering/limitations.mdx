@@ -108,6 +108,9 @@ Rounded corners can show a one-pixel seam, and blurred edges may differ from the
 `mask-image` supports gradients, SVG masks in the same document and raster images from same-origin, `data:` or `blob:` URLs.
 Unsupported functions such as `image-set()` cause an export error.
 
+With [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas), a frame may render before an image referenced by `mask-image` or `background-image` has loaded.
+To prevent flickering, [render an offscreen `<Img>` with the same URL](/docs/troubleshooting/background-image#workaround).
+
 Raster masks support both `alpha` and `luminance` for `mask-mode`.
 
 `mask-size`, `mask-position` and `mask-repeat` are <a style={{color: 'orange'}}>partially supported</a>.
@@ -165,6 +168,9 @@ In Chromium, `backdrop-filter` is <a style={{color: 'orange'}}>partially support
 Blurred edges may look different with transforms, masks, rounded corners or [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas).
 
 ## Unsupported styles
+
+CSS pseudo-elements such as `::before` and `::after` are <a style={{color: 'red'}}>out of scope</a> for the built-in DOM renderer.
+Use regular JSX elements such as `<div>` or `<span>` for decorations and labels.
 
 All styles not explicitly mentioned are <a style={{color: 'red'}}>not supported</a>.
 
