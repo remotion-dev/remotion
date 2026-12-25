@@ -97,7 +97,7 @@ describe('GSAP renderer parity', () => {
 	) => {
 		const frames = new Map<number, Buffer>();
 
-		await renderFrames({
+		const {cleanup} = await renderFrames({
 			serveUrl,
 			composition: targetComposition,
 			inputProps: {},
@@ -115,6 +115,7 @@ describe('GSAP renderer parity', () => {
 			logLevel: 'warn',
 		});
 
+		cleanup();
 		return frames;
 	};
 
@@ -123,7 +124,7 @@ describe('GSAP renderer parity', () => {
 		async () => {
 			const sequenceFrames = new Map<number, Buffer>();
 
-			await renderFrames({
+			const {cleanup} = await renderFrames({
 				serveUrl,
 				composition,
 				inputProps: {},
@@ -140,6 +141,8 @@ describe('GSAP renderer parity', () => {
 				},
 				logLevel: 'warn',
 			});
+
+			cleanup();
 
 			const directFrames = new Map<number, Buffer>();
 			for (const frame of [...shuffledFrames, 87]) {
