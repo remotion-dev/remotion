@@ -365,6 +365,16 @@ const makeDefaultGlobalCSS = () => {
       --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_35};
     }
 
+    .__remotion-canvas-tab[data-selected="false"] + .__remotion-canvas-tab[data-selected="false"]::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      inset-block: 20%;
+      width: 1px;
+      background-color: ${WHITE_ALPHA_15};
+      pointer-events: none;
+    }
+
     #remotion-explorer-panel .__remotion-vertical-scrollbar::-webkit-scrollbar {
       width: 5px;
     }

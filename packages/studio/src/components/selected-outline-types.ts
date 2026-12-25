@@ -1,4 +1,5 @@
 import type {
+	CanvasLayerScale,
 	CanvasOutlineCrop,
 	CanvasOutlineLayoutTarget,
 	CanvasSelectableOutline,
@@ -14,6 +15,17 @@ import type {
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import type {SelectedOutlineMove} from './selected-outline-move';
 import type {KeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
+
+export type {SelectedOutlineScaleDragState} from '@remotion/sdk';
+
+export type SelectedOutlineScale = {
+	readonly scale: CanvasLayerScale;
+	readonly clientId: string;
+};
+
+export type GetSelectedOutlineScale = (
+	keys: readonly string[],
+) => SelectedOutlineScale | null;
 
 export type SelectedOutlineContextMenuOpenResult =
 	| false
@@ -36,7 +48,7 @@ export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
 	readonly canCrop: boolean;
 	readonly pathDrag: SelectedOutlinePathDragTarget | null;
 	readonly cropDrag: SelectedOutlineCropDragTarget | null;
-	readonly scaleDrag: SelectedOutlineScaleDragTarget | null;
+	readonly canScale: boolean;
 	readonly rotationDrag: SelectedOutlineRotationDragTarget | null;
 	readonly transformOriginDrag: SelectedOutlineTransformOriginDragTarget | null;
 };
@@ -159,28 +171,10 @@ export type SelectedOutlineTransformOriginDragTarget = {
 	readonly translateValue: string;
 };
 
-export type ScaleFieldSchema = Extract<
-	InteractivitySchemaField,
-	{type: 'scale'}
->;
 export type RotationFieldSchema = Extract<
 	InteractivitySchemaField,
 	{type: 'rotation-css'}
 >;
-
-export type SelectedOutlineScaleDragTarget = {
-	readonly propStatus:
-		| CanUpdateSequencePropStatusStatic
-		| CanUpdateSequencePropStatusKeyframed;
-	readonly clientId: string;
-	readonly fieldDefault: number | string | undefined;
-	readonly fieldSchema: ScaleFieldSchema;
-	readonly keyframeDisplayOffset: number;
-	readonly keyframePlaybackRate: number;
-	readonly linked: boolean;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly schema: InteractivitySchema;
-};
 
 export type SelectedOutlineRotationDragTarget = {
 	readonly propStatus:
@@ -195,16 +189,6 @@ export type SelectedOutlineRotationDragTarget = {
 	readonly schema: InteractivitySchema;
 	readonly transform3DMode: boolean;
 	readonly transformOriginValue: string;
-};
-
-export type SelectedOutlineScaleDragState = {
-	readonly defaultValue: string | null;
-	readonly key: string;
-	readonly sourceFrame: number;
-	readonly startX: number;
-	readonly startY: number;
-	readonly startZ: number;
-	readonly target: SelectedOutlineScaleDragTarget;
 };
 
 export type SelectedOutlineRotationDragState = {

@@ -576,10 +576,12 @@ export const drawBackground = async ({
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
 		const x = boundingRect.left - offsetLeft;
 		const y = boundingRect.top - offsetTop;
-		// Chromium applies clip coverage on a transparent surface before
-		// blending with the backdrop. A direct fill rounds the channels differently.
-		if (fillClip) {
-			const m = contextToDraw.getTransform();
+		// A scale composites the clipped fill on a transparent layer. Pure
+		// translations blend directly into the backdrop; a second surface
+		// rounds translucent pixels and edge coverage twice.
+		const m = fillClip ? contextToDraw.getTransform() : null;
+		const softwareClip = m && hasHardImageEdges();
+		if (fillClip && m && (m.a !== scale || softwareClip)) {
 			const left = Math.max(0, Math.floor(x * m.a + m.e));
 			const top = Math.max(0, Math.floor(y * m.d + m.f));
 			const width =
@@ -593,7 +595,7 @@ export const drawBackground = async ({
 					Math.ceil((y + boundingRect.height) * m.d + m.f),
 				) - top;
 			if (width <= 0 || height <= 0) return;
-			const clipped = hasHardImageEdges()
+			const clipped = softwareClip
 				? await getClippedFill({
 						element,
 						clip: fillClip,
@@ -611,6 +613,18 @@ export const drawBackground = async ({
 						]),
 					})
 				: null;
+			if (clipped && m.a === scale) {
+				contextToDraw.save();
+				try {
+					contextToDraw.resetTransform();
+					contextToDraw.drawImage(clipped, left, top);
+				} finally {
+					contextToDraw.restore();
+				}
+
+				return;
+			}
+
 			const surface = new OffscreenCanvas(width, height).getContext('2d');
 			if (surface) {
 				contextToDraw.save();
