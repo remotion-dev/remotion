@@ -39,6 +39,7 @@ import {
 	parseOverflowClipMargin,
 } from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {getSvgFilterGeometry} from './svg-filter-geometry';
 import {parseTextShadow} from './text/parse-text-shadow';
 import {getTextDecorations, roundUnderlineOffset} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -650,6 +651,20 @@ const measureClip = (box: Element) => {
 	const rect = new DOMRect(0, 0, box.offsetWidth, box.offsetHeight);
 	const clip = parseClipPath(style.clipPath, rect);
 	let local: DOMRect | null = null;
+	if (clip.type === 'polygon') {
+		// Signed areas can cancel for a self-crossing polygon that still paints.
+		// Only discard a polygon if all its vertices lie on the same line.
+		const [a] = clip.points;
+		const b = clip.points.find((pt) => pt.x !== a.x || pt.y !== a.y);
+		if (
+			!b ||
+			clip.points.every(
+				(pt) => (pt.x - a.x) * (b.y - a.y) === (pt.y - a.y) * (b.x - a.x),
+			)
+		)
+			return {overflow, filter, path: new DOMRect()};
+	}
+
 	if (clip.type === 'inset') local = getInsetRect(rect, clip);
 	if (clip.type === 'circle' || clip.type === 'ellipse') {
 		const rx = clip.type === 'circle' ? clip.radius : clip.rx;
@@ -768,10 +783,25 @@ const intersectsOverflow = (
 
 // A structural wrapper has no paint of its own, regardless of its tag.
 // Descendant text and boxes are inspected separately.
-const hasBackgroundArea = (style: CSSStyleDeclaration, node: Element | null) =>
-	style.backgroundClip.split(',').some((value) => {
-		const clip = value.trim();
-		if (clip === 'text') return false;
+const paintsBackground = (
+	style: CSSStyleDeclaration,
+	node: Element | null,
+	text: boolean,
+) => {
+	const color = !isColorTransparent(style.backgroundColor);
+	if (!color && style.backgroundImage === 'none') return false;
+	const clips = style.backgroundClip.split(',');
+	const layers = splitAtTopLevel(style.backgroundImage, ',');
+	return layers.some((value, index) => {
+		const clip = clips[index % clips.length].trim();
+		if ((clip === 'text') !== text) return false;
+		// The background color shares the clip of the bottom image only.
+		if (
+			!(color && index === layers.length - 1) &&
+			(value.trim() === 'none' || hasTransparentMask(value, null))
+		)
+			return false;
+		if (text) return true;
 		if (!(node instanceof HTMLElement) || clip === 'border-box') return true;
 		// CSSOM exposes the used content size directly, without rounding
 		// fractional padding through offsetWidth and offsetHeight.
@@ -785,11 +815,10 @@ const hasBackgroundArea = (style: CSSStyleDeclaration, node: Element | null) =>
 		);
 		return area.width > 0 && area.height > 0;
 	});
+};
+
 const paintsBox = (style: CSSStyleDeclaration, node: Element | null) =>
-	((!isColorTransparent(style.backgroundColor) ||
-		(style.backgroundImage !== 'none' &&
-			!hasTransparentMask(style.backgroundImage, null))) &&
-		hasBackgroundArea(style, node)) ||
+	paintsBackground(style, node, false) ||
 	style.backdropFilter !== 'none' ||
 	style.borderImageSource !== 'none' ||
 	(style.borderWidth !== '0px' &&
@@ -811,9 +840,7 @@ const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 	style.backgroundClip.includes('text') &&
 	(!(node instanceof HTMLElement) ||
 		(node.offsetWidth > 0 && node.offsetHeight > 0)) &&
-	(!isColorTransparent(style.backgroundColor) ||
-		(style.backgroundImage !== 'none' &&
-			!hasTransparentMask(style.backgroundImage, null)));
+	paintsBackground(style, node, true);
 
 const graphicSelector =
 	'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject';
@@ -872,10 +899,51 @@ const hasVisibleGraphic = (
 				))
 		)
 			continue;
-		if (child.getClientRects().length > 0) return true;
+		if (!child.getClientRects().length) continue;
+		let current: Element | null = child;
+		while (current && current !== svg) {
+			const style = getComputedStyle(current);
+			if (style.opacity === '0' || hasZeroOpacity(style.filter)) break;
+			current = current.parentElement;
+		}
+
+		if (current === svg) return true;
 	}
 
 	return false;
+};
+
+// A terminal flood paints even with an empty source. Its primitive
+// subregion defaults to the filter region and cannot extend beyond it.
+const floodBounds = (node: Element, filter: string) => {
+	if (!(node instanceof HTMLElement) || !filter.includes('url(')) return null;
+	const geometry = getSvgFilterGeometry({
+		filter,
+		ownerDocument: node.ownerDocument,
+		width: node.offsetWidth,
+		height: node.offsetHeight,
+		zoom: 1,
+	});
+	const last = geometry?.primitives.at(-1);
+	if (!geometry || !(last instanceof SVGFEFloodElement)) return null;
+	const flood = getComputedStyle(last);
+	if (flood.floodOpacity === '0' || isColorTransparent(flood.floodColor))
+		return null;
+	const {rect} = geometry;
+	const length = (key: 'x' | 'y' | 'width' | 'height') =>
+		last.hasAttribute(key) ? last[key].baseVal.value : rect[key];
+	const x = length('x');
+	const y = length('y');
+	const left = Math.max(rect.left, x);
+	const top = Math.max(rect.top, y);
+	const right = Math.min(rect.right, x + length('width'));
+	const bottom = Math.min(rect.bottom, y + length('height'));
+	if (right <= left || bottom <= top) return null;
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(left, top, right - left, bottom - top),
+	);
 };
 
 // A painted overlay can flatten the canvas into the parent. Use rendered
@@ -929,6 +997,8 @@ const inspectCanvasParent = (
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
 				if (visible && style.display !== 'contents') {
+					const flood = floodBounds(node, style.filter);
+					if (flood) painted.push({element: node, bounds: flood});
 					const bitmap = overflowingBitmap(node, style);
 					if (bitmap) painted.push({element: node, bounds: bitmap});
 					const shadows =

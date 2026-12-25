@@ -22,7 +22,8 @@ const CaptionedCanvas = () => {
 	const frame =
 		[
 			25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12, 12, 12,
-			12, 12, 25, 25, 25, 28, 82, 82, 25, 25, 25, 25, 25, 25,
+			12, 12, 25, 25, 25, 28, 82, 82, 25, 25, 25, 25, 25, 25, 25, 25, 12, 12,
+			12, 12, 25, 25,
 		][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
@@ -84,6 +85,72 @@ const CaptionedCanvas = () => {
 								: 'cover',
 					}}
 				/>
+				{index === 118 || index === 119 ? (
+					<svg
+						width="32"
+						height="32"
+						style={{position: 'absolute', left: 20, top: 10}}
+					>
+						{index === 119 ? (
+							<g opacity="0">
+								<rect width="32" height="32" />
+							</g>
+						) : null}
+					</svg>
+				) : null}
+				{index === 120 || index === 121 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 10,
+							width: 80,
+							height: 30,
+							clipPath: 'polygon(0 0,0 0,0 0)',
+						}}
+					>
+						{index === 121 ? 'Hidden' : null}
+					</div>
+				) : null}
+				{index === 122 || index === 123 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 10,
+							width: 80,
+							height: 30,
+							color: 'transparent',
+							backgroundImage:
+								'linear-gradient(transparent,transparent),linear-gradient(red,red)',
+							backgroundClip: 'text,border-box',
+						}}
+					>
+						{index === 123 ? 'Hidden' : null}
+					</div>
+				) : null}
+				{index === 124 || index === 125 ? (
+					<>
+						<svg width="0" height="0">
+							<defs>
+								<filter id="canvas-flood">
+									<feFlood floodColor="red" />
+								</filter>
+							</defs>
+						</svg>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								top: 10,
+								width: 80,
+								height: 30,
+								background: index === 124 ? 'red' : 'transparent',
+								filter: 'url(#canvas-flood)',
+							}}
+						/>
+					</>
+				) : null}
 				{tile ? (
 					<Img
 						src={tile}
@@ -972,6 +1039,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 118,
+	durationInFrames: 126,
 	component: CaptionedCanvas,
 } as const;

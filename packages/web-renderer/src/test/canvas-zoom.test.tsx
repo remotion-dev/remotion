@@ -598,7 +598,9 @@ test.runIf(server.browser === 'chromium')(
 			await render(10),
 			await render(11),
 		);
-		for (const first of [66, 68, 70, 72, 74, 76, 78, 80, 84]) {
+		for (const first of [
+			66, 68, 70, 72, 74, 76, 78, 80, 84, 118, 120, 122, 124,
+		]) {
 			await expectExactPixels(
 				captionedCanvas,
 				await render(first),
