@@ -399,12 +399,3 @@ export const parseMaskImage = (
 		layers,
 	};
 };
-
-export const hasUrlMaskImage = (style: CSSStyleDeclaration) => {
-	const value = getMaskImageValue(style);
-	return value
-		? splitAtTopLevel(value, ',').some((layer) =>
-				layer.toLowerCase().startsWith('url('),
-			)
-		: false;
-};
