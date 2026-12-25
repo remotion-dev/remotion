@@ -94,6 +94,7 @@ import {
 } from './fixtures/clip-path-shape-review';
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
+import {conicGradient} from './fixtures/conic-gradient';
 import {coverZoom} from './fixtures/cover-zoom';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
@@ -785,6 +786,7 @@ export const Root: React.FC = () => {
 				<Composition {...lineHeight} />
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
+				<Composition {...conicGradient} />
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
