@@ -165,7 +165,7 @@ export const decorationPhase = (
 		!(element instanceof HTMLDivElement) ||
 		element.childNodes.length !== 1 ||
 		style.position === 'static' ||
-		style.display !== 'block' ||
+		(style.display !== 'block' && style.display !== 'flex') ||
 		style.contentVisibility === 'hidden' ||
 		style.perspective !== 'none' ||
 		style.transformStyle === 'preserve-3d' ||
@@ -186,7 +186,12 @@ export const decorationPhase = (
 	const child = element.firstElementChild;
 	if (child) {
 		const paint = getComputedStyle(child);
-		if (child.childElementCount || paint.zIndex !== 'auto') return null;
+		if (
+			child.childElementCount ||
+			paint.zIndex !== 'auto' ||
+			(style.display === 'flex' && (paint.order !== '0' || box.order !== '0'))
+		)
+			return null;
 		if (first && (paint.position !== 'static' || createsStackingContext(child)))
 			return 'before';
 	}

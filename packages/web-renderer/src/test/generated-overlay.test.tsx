@@ -5,7 +5,7 @@ import {expectExactPixels} from './expect-native-pixels';
 import {generatedOverlay} from './fixtures/absolute-overlay';
 
 test('absolute decorations respect child paint order and group opacity', async () => {
-	const frames = [0, 1, 2, 3];
+	const frames = [0, 1, 2, 3, 4, 5];
 	const results = await renderFramesOnWeb({
 		composition: generatedOverlay,
 		frames,
@@ -24,7 +24,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 		layer.fillRect(0, 0, 180, 200);
 		layer.fillStyle = 'blue';
 		// Only ::before with a positioned child is covered on the left.
-		const left = frame === 1 ? 180 : 24;
+		const left = frame === 1 || frame === 4 ? 180 : 24;
 		layer.fillRect(left, 60, 336 - left, 120);
 		ctx.globalAlpha = frame === 3 ? 0.4 : 1;
 		ctx.drawImage(layer.canvas, 0, 0);
