@@ -50,7 +50,7 @@ The `background-size` and `background-position` properties are <a style={{color:
 
 `image-rendering: pixelated` is <a style={{color: 'green'}}>supported</a> for raster URL backgrounds, including CSS scaling. Backgrounds requiring opacity or filter compositing can still differ from native output.
 
-The DOM renderer supports a single `image-set()` background with raster `url()` candidates and positive resolution descriptors, such as `image-set(url("tile.png") 1x, url("tile@2x.png") 2x)`. It uses the device pixel ratio to select a candidate and divides its dimensions by its density for automatic sizing. Export scale does not select a different source. Format hints such as `type()`, gradients inside `image-set()` and `image-set()` masks are unsupported.
+The DOM renderer supports `image-set()` on its own or in normally blended stacks with linear gradients, raster URLs and `none`. Use raster `url()` candidates and positive resolution descriptors, such as `image-set(url("tile.png") 1x, url("tile@2x.png") 2x)`. It uses the device pixel ratio to select a candidate and divides its dimensions by its density for automatic sizing. Export scale does not select a different source. Format hints such as `type()`, gradients inside `image-set()` and `image-set()` masks are unsupported.
 
 The `background-repeat` property is <a style={{color: 'green'}}>supported</a> for raster `url()` backgrounds.  
 The `background-clip` property is <a style={{color: 'green'}}>supported</a>.  

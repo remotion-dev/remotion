@@ -4,8 +4,8 @@ import {rasterMask} from './mask-image-url-sizing';
 
 const Component = () => {
 	const frame = useCurrentFrame();
-	const backgroundImage =
-		frame === 0
+	const source =
+		frame % 2 === 0
 			? 'image-set(url("' +
 				rasterMask +
 				'") 2x, url("' +
@@ -16,8 +16,13 @@ const Component = () => {
 		<AbsoluteFill
 			style={{
 				backgroundColor: '#ffbb40',
-				backgroundImage,
-				backgroundSize: frame === 0 ? '80px 80px' : 'auto',
+				backgroundImage:
+					frame < 2
+						? source
+						: 'linear-gradient(90deg, #ac50ff 25%, transparent 25%), ' + source,
+				backgroundSize:
+					(frame < 2 ? '' : 'auto, ') +
+					(frame % 2 === 0 ? '80px 80px' : 'auto'),
 				imageRendering: 'pixelated',
 			}}
 		/>
@@ -30,5 +35,5 @@ export const backgroundImageSet = {
 	width: 320,
 	height: 160,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 } as const;

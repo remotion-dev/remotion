@@ -24,8 +24,8 @@ test('selects URL candidates by density without splitting quoted commas', () => 
 test('image-set paints the selected image at its CSS intrinsic size', async (t) => {
 	if (!CSS.supports('background-image', 'image-set(url("test.png") 1x)'))
 		return t.skip();
-	for (const frame of [0, 1]) {
-		const high = frame === 0 && window.devicePixelRatio > 1;
+	for (const frame of [0, 1, 2, 3]) {
+		const high = frame % 2 === 0 && window.devicePixelRatio > 1;
 		const options = {
 			licenseKey: 'free-license',
 			inputProps: {},
@@ -45,13 +45,27 @@ test('image-set paints the selected image at its CSS intrinsic size', async (t) 
 						style={{
 							width: 320,
 							height: 160,
+							position: 'relative',
 							backgroundColor: '#ffbb40',
 							backgroundImage:
 								'url("' + (high ? rasterMask : spaceRaster32) + '")',
-							backgroundSize: frame === 0 ? '80px 80px' : '16px 16px',
+							backgroundSize: frame % 2 === 0 ? '80px 80px' : '16px 16px',
 							imageRendering: 'pixelated',
 						}}
-					/>
+					>
+						{frame >= 2 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width: 80,
+									height: 160,
+									backgroundColor: '#ac50ff',
+								}}
+							/>
+						) : null}
+					</div>
 				),
 			},
 		});
