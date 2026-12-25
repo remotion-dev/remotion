@@ -91,7 +91,7 @@ test('blends each repeat with the underlying image', async () => {
 	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 });
 
-test('keeps the inset outline above in-flow decorations on blended gradients', async () => {
+test('keeps the inset outline above a blended gradient', async () => {
 	const [decorated, separate] = await renderFramesOnWeb({
 		composition: blendedBackgrounds,
 		frames: [3, 4],
