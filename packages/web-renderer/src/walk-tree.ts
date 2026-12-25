@@ -1,3 +1,5 @@
+import {scalePixelLengths} from './drawing/background-image-rect';
+import {getInsetBorderRadius, parseBorderRadius} from './drawing/border-radius';
 import {
 	calculateTransforms,
 	type TransformStyleCache,
@@ -5,6 +7,7 @@ import {
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
 import {isColorTransparent} from './drawing/get-background-fill';
+import {getBoxBasedOnBackgroundClip} from './drawing/get-padding-box';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
 	canApplyCssTransforms,
@@ -20,7 +23,11 @@ import {
 	preserves3d,
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
-import {needsOverflowClip} from './drawing/overflow-clip';
+import {
+	hasPaintContainment,
+	parseOverflowClipMargin,
+	needsOverflowClip,
+} from './drawing/overflow-clip';
 import {getProjectedFill} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -84,7 +91,135 @@ export function skipToNextNonDescendant(
 	return false;
 }
 
+const projectRect = (
+	left: number,
+	top: number,
+	right: number,
+	bottom: number,
+	matrix: DOMMatrix,
+) => {
+	const corners = [
+		[left, top],
+		[right, top],
+		[right, bottom],
+		[left, bottom],
+	].map(([x, y]) => {
+		const point = matrix.transformPoint({x, y});
+		return [point.x, point.y, point.z, point.w];
+	});
+	// The part of a plane behind the viewer is not visible.
+	return splitPolygon(
+		corners,
+		corners.map((corner) => corner[3] - 1e-4),
+	).front.map(([x, y, z, w]) => [x / w, y / w, z / w]);
+};
+
+const containmentBounds = (
+	rect: DOMRect,
+	style: CSSStyleDeclaration,
+	zoom: number,
+) => {
+	const {box, margin} = parseOverflowClipMargin(style, 'clip');
+	const bounds = getBoxBasedOnBackgroundClip(rect, style, box, zoom);
+	const inset = margin * zoom;
+	return inset
+		? new DOMRect(
+				bounds.left - inset,
+				bounds.top - inset,
+				bounds.width + 2 * inset,
+				bounds.height + 2 * inset,
+			)
+		: bounds;
+};
+
+// Chromium captures a tilted paint container as a layer, but culls
+// parallel child planes against the original view before flattening.
+// In layer coordinates the eye is inverse * (0, 0, 1, 0). Intersect
+// rays from the clip edges to that eye with the child's depth plane.
+const samplingClip = (eye: DOMMatrix, bounds: DOMRect, child: DOMMatrix) => {
+	if (
+		!child.m43 ||
+		child.m13 ||
+		child.m23 ||
+		child.m14 ||
+		child.m24 ||
+		child.m44 !== 1 ||
+		!Number.isFinite(eye.m33) ||
+		Math.abs(eye.m33) < 1e-8
+	)
+		return null;
+	const depth = child.m43 / eye.m33;
+	const factor = 1 - depth * eye.m34;
+	const left = Math.floor(bounds.left * factor + depth * eye.m31);
+	const top = Math.floor(bounds.top * factor + depth * eye.m32);
+	const right = Math.ceil(bounds.right * factor + depth * eye.m31);
+	const bottom = Math.ceil(bounds.bottom * factor + depth * eye.m32);
+	const path = new Path2D();
+	if (factor > 0 && right > left && bottom > top)
+		path.rect(left, top, right - left, bottom - top);
+	return path;
+};
+
+// Depth sorting separates a containing box from its children. Project
+// the clip with the box's matrix, before applying child depth.
+const projectContainment = (
+	rect: DOMRect,
+	style: CSSStyleDeclaration,
+	matrix: DOMMatrix,
+	zoom: number,
+) => {
+	const bounds = containmentBounds(rect, style, zoom);
+	const path = new Path2D();
+	if (bounds.width <= 0 || bounds.height <= 0) return path;
+	// A front-facing plane has constant homogeneous depth even under
+	// perspective. Its rounded clip can be transformed as a 2D path.
+	const w = matrix.m44;
+	if (
+		style.borderRadius !== '0px' &&
+		!parseOverflowClipMargin(style, 'clip').margin &&
+		!matrix.m14 &&
+		!matrix.m24 &&
+		w > 1e-4
+	) {
+		const radii = getInsetBorderRadius(
+			rect,
+			bounds,
+			parseBorderRadius({
+				width: rect.width,
+				height: rect.height,
+				borderRadius: scalePixelLengths(style.borderRadius, zoom),
+			}),
+		);
+		const local = new Path2D();
+		local.roundRect(
+			bounds.left,
+			bounds.top,
+			bounds.width,
+			bounds.height,
+			[radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft].map(
+				(c) => ({x: c.horizontal, y: c.vertical}),
+			),
+		);
+		path.addPath(local, {
+			a: matrix.a / w,
+			b: matrix.b / w,
+			c: matrix.c / w,
+			d: matrix.d / w,
+			e: matrix.e / w,
+			f: matrix.f / w,
+		});
+		return path;
+	}
+
+	const {left, top, right, bottom} = bounds;
+	for (const [x, y] of projectRect(left, top, right, bottom, matrix))
+		path.lineTo(x, y);
+	path.closePath();
+	return path;
+};
+
 type Fragment = {
+	containment: Path2D[];
 	face: GroupFace | null;
 	projected: boolean;
 	node: Node;
@@ -93,6 +228,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	containmentCameras,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -104,6 +240,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	containmentCameras: WeakMap<Element, DOMMatrix>;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -394,11 +531,16 @@ export const createPaintOrderTraversal = ({
 		return sorted;
 	};
 
+	const eye = containmentCameras.get(rootElement);
+	let samplingBounds: DOMRect | null = null;
 	const collectPlanes = (
 		element: HTMLElement | SVGElement,
 		planes: Plane<Fragment>[],
+		containment: Path2D[],
 	) => {
-		const preserve3d = is3dContext(element);
+		let clips = containment;
+		let descendantClips = containment;
+		let preserve3d = is3dContext(element);
 		let hideContent: boolean;
 		let polygon: number[][];
 		let projected: boolean;
@@ -433,6 +575,46 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const style = transforms.computedStyle;
+			const view = transforms.totalMatrix;
+			if (
+				preserve3d &&
+				element !== rootElement &&
+				element instanceof HTMLElement &&
+				hasPaintContainment(style) &&
+				(Math.abs(view.m14) > 1e-10 || Math.abs(view.m24) > 1e-10)
+			) {
+				isolatedElements.add(element);
+				preserve3d = false;
+				containmentCameras.set(element, view.inverse());
+			}
+
+			if (eye && element.parentElement === rootElement) {
+				samplingBounds ??= containmentBounds(
+					rootElement.getBoundingClientRect(),
+					getComputedStyle(rootElement),
+					rootElement.currentCSSZoom ?? 1,
+				);
+				const clip = samplingClip(eye, samplingBounds, view);
+				if (clip) {
+					clips = [...containment, clip];
+					descendantClips = clips;
+				}
+			}
+
+			if (
+				preserve3d &&
+				element instanceof HTMLElement &&
+				hasPaintContainment(style)
+			)
+				descendantClips = [
+					...clips,
+					projectContainment(
+						transforms.dimensions,
+						style,
+						transforms.totalMatrix,
+						element.currentCSSZoom ?? 1,
+					),
+				];
 			hideContent =
 				preserve3d &&
 				style.backfaceVisibility === 'hidden' &&
@@ -459,20 +641,7 @@ export const createPaintOrderTraversal = ({
 			const matrix = fill?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
-			const corners = [
-				[left, top],
-				[right, top],
-				[right, bottom],
-				[left, bottom],
-			].map(([x, y]) => {
-				const point = matrix.transformPoint({x, y});
-				return [point.x, point.y, point.z, point.w];
-			});
-			// The part of a plane behind the viewer is not visible.
-			polygon = splitPolygon(
-				corners,
-				corners.map((corner) => corner[3] - 1e-4),
-			).front.map(([x, y, z, w]) => [x / w, y / w, z / w]);
+			polygon = projectRect(left, top, right, bottom, matrix);
 		}
 
 		planes.push({
@@ -481,6 +650,7 @@ export const createPaintOrderTraversal = ({
 				face,
 				node: element,
 				ownBoxOnly: preserve3d,
+				containment: clips,
 				paintedBackdrop: false,
 			},
 			polygon,
@@ -493,7 +663,7 @@ export const createPaintOrderTraversal = ({
 		for (const child of children ?? []) {
 			if (child instanceof HTMLElement || child instanceof SVGElement) {
 				if (!hideContent || hasIndependentFace(child))
-					collectPlanes(child, planes);
+					collectPlanes(child, planes, descendantClips);
 			} else if (!hideContent) {
 				planes.push({
 					item: {
@@ -501,6 +671,7 @@ export const createPaintOrderTraversal = ({
 						projected: false,
 						node: child,
 						ownBoxOnly: false,
+						containment: descendantClips,
 						paintedBackdrop: false,
 					},
 					polygon,
@@ -512,6 +683,7 @@ export const createPaintOrderTraversal = ({
 
 	const contexts: {root: Node; planes: Plane<Fragment>[]; index: number}[] = [];
 	let enteredPlane: {
+		containment: Path2D[];
 		faces: GroupFace[] | null;
 		root: Node;
 		clip: ClipLine[];
@@ -525,6 +697,7 @@ export const createPaintOrderTraversal = ({
 			faces: null,
 			root: context.root,
 			clip: plane.clip,
+			containment: plane.item.containment,
 			paintedBackdrop: plane.item.paintedBackdrop,
 		};
 	};
@@ -582,18 +755,19 @@ export const createPaintOrderTraversal = ({
 		const node = treeWalker.currentNode;
 		if (is3dContext(node)) {
 			const planes: Plane<Fragment>[] = [];
-			collectPlanes(node, planes);
+			collectPlanes(node, planes, []);
 			// A transparent wrapper contributes no dividing surface. Clipping
 			// descendants against it twice leaves seams on antialiased edges.
 			// Keep the existing partition for older software compositors and depth shears.
 			const rootStyle = getComputedStyle(node);
 			const sorted =
-				planes.some(({item}) => item.projected) &&
-				supportsProjectedGroups(
-					node.ownerDocument.defaultView?.navigator.userAgent ?? '',
-				) &&
-				rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
-				isPlainBox(node, rootStyle)
+				(eye && node === rootElement) ||
+				(planes.some(({item}) => item.projected) &&
+					supportsProjectedGroups(
+						node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+					) &&
+					rootStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+					isPlainBox(node, rootStyle))
 					? [planes[0], ...sortPlanes(planes.slice(1))]
 					: sortPlanes(planes);
 			if (sorted.length > planes.length) markPaintedBackdrops(planes);
@@ -617,7 +791,12 @@ export const createPaintOrderTraversal = ({
 			) {
 				const faces: GroupFace[] = [];
 				for (const {item, clip} of sorted.slice(1)) {
-					if (!item.face || clip.length || item.node.parentNode !== node)
+					if (
+						!item.face ||
+						item.containment.length ||
+						clip.length ||
+						item.node.parentNode !== node
+					)
 						return true;
 					faces.push(item.face);
 				}

@@ -6,6 +6,7 @@ import {isSingleBackgroundFill} from './opacity';
 import {
 	hasScrollableOverflow,
 	needsOverflowClip,
+	hasPaintContainment,
 	clipsSubtree,
 	parseOverflowClipMargin,
 } from './overflow-clip';
@@ -27,26 +28,34 @@ const extent = (
 };
 
 const applyOverflow = ({
+	element,
 	ctx,
 	rect,
 	borderRadius,
 	computedStyle,
 }: {
+	element: HTMLElement | SVGElement;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 }) => {
+	const zoom = element.currentCSSZoom ?? 1;
 	if (
 		computedStyle.overflow !== 'hidden' &&
 		!hasScrollableOverflow(computedStyle)
 	) {
-		const clipX = computedStyle.overflowX === 'clip';
-		const clipY = computedStyle.overflowY === 'clip';
+		const paint = hasPaintContainment(computedStyle);
+		const clipX = paint || computedStyle.overflowX === 'clip';
+		const clipY = paint || computedStyle.overflowY === 'clip';
 		// Chromium applies the clip margin and corner radii only when
 		// both axes clip. A single clipped axis ends at the padding edge.
 		if (clipX && clipY) {
-			const {box, margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			const {box, margin: cssMargin} = parseOverflowClipMargin(
+				computedStyle,
+				'clip',
+			);
+			const margin = cssMargin * zoom;
 			const expanded = margin
 				? new DOMRect(
 						rect.x - margin,
@@ -60,7 +69,7 @@ const applyOverflow = ({
 				vertical: getOutsetRadius(corner.vertical, margin),
 			});
 			return setBorderRadius({
-				zoom: 1,
+				zoom,
 				ctx,
 				rect: expanded,
 				borderRadius: margin
@@ -77,7 +86,7 @@ const applyOverflow = ({
 			});
 		}
 
-		const padding = getPaddingBox(rect, computedStyle, 1);
+		const padding = getPaddingBox(rect, computedStyle, zoom);
 		const x = clipX
 			? {start: padding.left, size: padding.width}
 			: extent(ctx, true);
@@ -92,7 +101,7 @@ const applyOverflow = ({
 	}
 
 	return setBorderRadius({
-		zoom: 1,
+		zoom,
 		ctx,
 		rect,
 		borderRadius,
@@ -105,14 +114,12 @@ const applyOverflow = ({
 export const setOverflow = ({
 	fillClips,
 	overflowClips,
-	element,
 	...options
 }: Parameters<typeof applyOverflow>[0] & {
-	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
 	fillClips: InternalState['fillClips'];
 }) => {
-	const {ctx, computedStyle} = options;
+	const {ctx, computedStyle, element} = options;
 	const hidden = computedStyle.overflow === 'hidden';
 	if (!hidden && !needsOverflowClip(computedStyle)) return () => {};
 	const mayClipFills =

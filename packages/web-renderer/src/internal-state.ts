@@ -80,6 +80,7 @@ export const makeInternalState = ({
 		textPivotRoot: null as Element | null,
 		textPivotY: null as number | null,
 		projectedOrigin: null as ProjectedOrigin | null,
+		containmentCameras: new WeakMap<Element, DOMMatrix>(),
 		flatProjection: null as {
 			root: Element;
 			solid: {rect: DOMRect; color: string} | null;

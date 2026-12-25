@@ -1,4 +1,4 @@
-import {canApplyCssTransforms} from './has-transform';
+import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 
 const nonOverflowClippingDisplays = new Set([
 	'inline',
@@ -58,6 +58,23 @@ export const canApplyOverflowClip = (
 	return true;
 };
 
+// Layout and paint containment require a principal box and do not
+// apply to non-atomic inlines or internal table boxes other than cells.
+export const canContainPaint = (element: Element, display: string) => {
+	if (display === 'inline')
+		return element instanceof SVGSVGElement || isReplacedElement(element);
+	if (display.startsWith('table-'))
+		return display === 'table-cell' || display === 'table-caption';
+	return display !== 'none' && display !== 'contents';
+};
+
+// Paint containment clips both axes without changing computed overflow.
+// Layout containment alone only establishes the containing block.
+export const hasPaintContainment = (style: CSSStyleDeclaration) =>
+	style.contentVisibility === 'auto' ||
+	style.contentVisibility === 'hidden' ||
+	/\b(?:paint|strict|content)\b/.test(style.contain);
+
 export const establishesFixedContainingBlock = (
 	node: Element,
 	style: CSSStyleDeclaration,
@@ -77,7 +94,8 @@ export const establishesFixedContainingBlock = (
 	if (
 		(style.filter && style.filter !== 'none') ||
 		(style.backdropFilter && style.backdropFilter !== 'none') ||
-		/\b(?:paint|layout|strict|content)\b/.test(style.contain)
+		((hasPaintContainment(style) || /\blayout\b/.test(style.contain)) &&
+			canContainPaint(node, style.display))
 	) {
 		return true;
 	}
@@ -184,7 +202,8 @@ export const clipsSubtree = (
 export const needsOverflowClip = (style: CSSStyleDeclaration) =>
 	style.overflowX === 'clip' ||
 	style.overflowY === 'clip' ||
-	hasScrollableOverflow(style);
+	hasScrollableOverflow(style) ||
+	hasPaintContainment(style);
 
 export const hasClippedOverflow = (
 	element: Element,

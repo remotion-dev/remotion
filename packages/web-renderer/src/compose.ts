@@ -155,6 +155,8 @@ export const compose = async ({
 	} else if (element.hasAttribute('data-remotion-scaffold')) {
 		// A skipped subtree (for example display:none) never enters isolation.
 		// Keep markers for nested layers, but never inherit a previous frame's paint.
+		// Camera transforms are valid for this frame only.
+		internalState.containmentCameras = new WeakMap();
 		internalState.visibility.visibleInstances = new WeakSet<Element>();
 		// A delayed transition can keep a visible child hidden during the
 		// synchronous read. Cancel only transitions caused by our own toggle.
@@ -202,6 +204,7 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		containmentCameras: internalState.containmentCameras,
 		projectedOrigin:
 			internalState.projectedOrigin?.root === element
 				? internalState.projectedOrigin
@@ -233,9 +236,21 @@ export const compose = async ({
 		const plane = takeEnteredPlane();
 		if (plane) cleanUpWithin(plane.root);
 		checkCleanUpAtBeginningOfIteration();
-		if (plane && plane.clip.length > 0) {
+		if (plane && (plane.clip.length > 0 || plane.containment.length > 0)) {
 			const transform = context.getTransform();
 			context.save();
+			if (plane.containment.length) {
+				context.setTransform(
+					scale,
+					0,
+					0,
+					scale,
+					-parentRect.x * scale,
+					-parentRect.y * scale,
+				);
+				for (const path of plane.containment) context.clip(path);
+			}
+
 			context.resetTransform();
 			for (const line of plane.clip) {
 				clipPlane(context, line, parentRect, scale);
