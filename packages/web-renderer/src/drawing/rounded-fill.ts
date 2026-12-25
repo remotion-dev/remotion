@@ -103,8 +103,7 @@ export const drawRoundedFill = async ({
 	const outlined = !background && style.outlineStyle !== 'none';
 	// The canvas applies the transform after rasterization. A CSS-only fill
 	// has no canvas fallback if its destination is off the pixel grid.
-	const rasterOnly =
-		!outlined && !slices && needsGradientRaster(fill.backgroundImage);
+	const rasterOnly = !outlined && needsGradientRaster(fill.backgroundImage);
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -144,7 +143,7 @@ export const drawRoundedFill = async ({
 				fill.backgroundImage.startsWith('linear-gradient(')
 			)) ||
 		(!rasterOnly && !filtered && style.filter !== 'none') ||
-		style.backdropFilter !== 'none' ||
+		(!rasterOnly && style.backdropFilter !== 'none') ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
 		(!rasterOnly && !/^rgba?\(/.test(fill.backgroundColor)) ||

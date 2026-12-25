@@ -348,23 +348,39 @@ const GradientLayers = () => {
 				<div
 					style={{
 						position: 'absolute',
-						left: 8,
+						left: 170,
 						top: 32,
 						width: 100,
-						font: '0px/8px Arial',
+						height: 12,
+						backdropFilter: 'blur(2px)',
+						backgroundImage: 'conic-gradient(lime 50%, blue 0deg)',
 					}}
-				>
-					<span
+				/>
+				{[8, 24].map((left) => (
+					<div
+						key={left}
 						style={{
-							padding: '2px 0',
-							boxShadow: '0 0 0 transparent',
-							backgroundImage: 'conic-gradient(blue 50%,red 0deg)',
+							position: 'absolute',
+							left,
+							transformOrigin: 'top left',
+							transform: left === 8 ? 'none' : 'rotate(90deg)',
+							top: 32,
+							width: 100,
+							font: '0px/8px Arial',
 						}}
 					>
-						<span style={{display: 'inline-block', width: 80}} />
-						<span style={{display: 'inline-block', width: 60}} />
-					</span>
-				</div>
+						<span
+							style={{
+								padding: '2px 0',
+								boxShadow: left === 8 ? '0 0 0 transparent' : 'none',
+								backgroundImage: 'conic-gradient(blue 50%,red 0deg)',
+							}}
+						>
+							<span style={{display: 'inline-block', width: 80}} />
+							<span style={{display: 'inline-block', width: 60}} />
+						</span>
+					</div>
+				))}
 				{[
 					{
 						backgroundImage: 'conic-gradient(#ffba35 50%, #162651 0deg)',
