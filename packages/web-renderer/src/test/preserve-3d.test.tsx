@@ -2,7 +2,7 @@ import {expect, test} from 'vitest';
 import {page, server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	expectExactPixels,
@@ -105,23 +105,23 @@ test(
 	},
 );
 
-const renderTiltedMask = async (frame: number) =>
-	(
-		await renderStillOnWeb({
-			composition: tiltedMask,
-			allowHtmlInCanvas: false,
-			frame,
-			inputProps: {},
-			licenseKey: 'free-license',
-		})
-	).blob({format: 'png'});
+// Compare frames within a single export so both sides use the same WebGL context.
+const renderTiltedMask = (start: number) =>
+	renderFramesOnWeb({
+		composition: tiltedMask,
+		allowHtmlInCanvas: false,
+		frames: [start, start + 1, start + 2],
+		inputProps: {},
+		licenseKey: 'free-license',
+	});
 
 test.each([0, 3, 6, 9, 12, 15])(
 	'a distant child cannot black out a tilted mask at frame %i',
 	async (start) => {
-		const control = await renderTiltedMask(start + 2);
-		for (const frame of [start, start + 1]) {
-			const actual = await renderTiltedMask(frame);
+		const [right, left, withoutChild] = await renderTiltedMask(start);
+		const control = await withoutChild.blob({format: 'png'});
+		for (const frame of [right, left]) {
+			const actual = await frame.blob({format: 'png'});
 			const comparison = await compareNativePixels(control, actual);
 			expect(
 				comparison.mismatchedPixels,
@@ -132,8 +132,8 @@ test.each([0, 3, 6, 9, 12, 15])(
 );
 
 test('a distant child leaves visible overflow intact with mask-clip no-clip', async () => {
-	for (const frame of [18, 19, 20]) {
-		const bitmap = await createImageBitmap(await renderTiltedMask(frame));
+	for (const frame of await renderTiltedMask(18)) {
+		const bitmap = await createImageBitmap(await frame.blob({format: 'png'}));
 		try {
 			const ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
 			ctx.drawImage(bitmap, 0, 0);
