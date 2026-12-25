@@ -1,5 +1,5 @@
 import {expect, test} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -105,22 +105,23 @@ test(
 	},
 );
 
-test.each([0, 3])(
-	'a distant child cannot black out a tilted gradient mask at frame %i',
+const renderTiltedMask = async (frame: number) =>
+	(
+		await renderStillOnWeb({
+			composition: tiltedMask,
+			allowHtmlInCanvas: false,
+			frame,
+			inputProps: {},
+			licenseKey: 'free-license',
+		})
+	).blob({format: 'png'});
+
+test.each([0, 3, 6, 9, 12, 15])(
+	'a distant child cannot black out a tilted mask at frame %i',
 	async (start) => {
-		const render = async (frame: number) =>
-			(
-				await renderStillOnWeb({
-					composition: tiltedMask,
-					allowHtmlInCanvas: false,
-					frame,
-					inputProps: {},
-					licenseKey: 'free-license',
-				})
-			).blob({format: 'png'});
-		const control = await render(start + 2);
+		const control = await renderTiltedMask(start + 2);
 		for (const frame of [start, start + 1]) {
-			const actual = await render(frame);
+			const actual = await renderTiltedMask(frame);
 			const comparison = await compareNativePixels(control, actual);
 			expect(
 				comparison.mismatchedPixels,
@@ -129,6 +130,26 @@ test.each([0, 3])(
 		}
 	},
 );
+
+test('a distant child leaves visible overflow intact with mask-clip no-clip', async () => {
+	for (const frame of [18, 19, 20]) {
+		const bitmap = await createImageBitmap(await renderTiltedMask(frame));
+		try {
+			const ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
+			ctx.drawImage(bitmap, 0, 0);
+			// The no-child control paints white here in WebKit and lime in
+			// Chromium and Firefox. Adding a distant child must preserve it.
+			expect([...ctx.getImageData(202, 60, 1, 1).data]).toEqual(
+				server.browser === 'webkit' ? [255, 255, 255, 255] : [0, 255, 0, 255],
+			);
+			expect([...ctx.getImageData(62, 60, 1, 1).data]).toEqual([
+				255, 0, 0, 255,
+			]);
+		} finally {
+			bitmap.close();
+		}
+	}
+});
 
 test('renders rotated preserve-3d scenes and perspective', async () => {
 	await page.viewport(1280, 720);

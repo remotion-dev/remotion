@@ -1566,14 +1566,15 @@ export const processNode = async ({
 		}
 
 		// A distant child can push a tilted texture past WebGL's size limit,
-		// turning the plane black. A border-box mask clips that overflow.
+		// turning the plane black. Box-clipped masks discard that overflow.
 		const mask = precompositing.needsMaskImage;
+		let cropMaskToViewport = false;
 		if (
 			is3DPrecomposition &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
-			mask?.type === 'layers' &&
-			mask.style.maskClip === 'border-box' &&
-			mask.layers.every((maskLayer) => maskLayer?.type === 'gradient') &&
+			mask &&
+			(mask.type !== 'layers' ||
+				!mask.layers.some((maskLayer) => maskLayer?.type === 'svg-mask')) &&
 			!filter &&
 			!hasBackdrop &&
 			!opacityCanvas &&
@@ -1586,18 +1587,32 @@ export const processNode = async ({
 				return panelFilter && panelFilter !== 'none';
 			})
 		) {
-			// Absolutely positioned children can give an empty mask nonempty
-			// subtree bounds. Its border box still clips all of their paint.
-			if (rasterDimensions.width <= 0 || rasterDimensions.height <= 0) {
-				return {type: 'skip-children'};
-			}
-
-			const bounds = getBiggestBoundingClientRect(
-				element,
-				{includePaintOutsets: true, scope: 'root', filterRoot: null},
-				true,
+			const clips = splitAtTopLevel(
+				computedStyle.maskClip || computedStyle.webkitMaskClip,
+				',',
 			);
-			precomposeRect = roundToExpandRect(plane?.toRaster(bounds) ?? bounds);
+			const boxClipped =
+				clips.length > 0 &&
+				clips.every((maskBox) =>
+					['border-box', 'content-box', 'padding-box'].includes(maskBox),
+				);
+			if (boxClipped) {
+				// Absolutely positioned children can give an empty mask nonempty
+				// subtree bounds. Its border box still clips all of their paint.
+				if (rasterDimensions.width <= 0 || rasterDimensions.height <= 0) {
+					return {type: 'skip-children'};
+				}
+
+				const bounds = getBiggestBoundingClientRect(
+					element,
+					{includePaintOutsets: true, scope: 'root', filterRoot: null},
+					true,
+				);
+				precomposeRect = roundToExpandRect(plane?.toRaster(bounds) ?? bounds);
+			} else {
+				// A no-clip layer can reveal children beyond the box.
+				cropMaskToViewport = true;
+			}
 		}
 
 		// The mask is applied before rotating the bitmap. Rasterize both at
@@ -1680,8 +1695,7 @@ export const processNode = async ({
 		// viewport crop. Keep the original texture grid for smaller planes.
 		const oversizedPlane =
 			is3DPrecomposition &&
-			filter &&
-			!filter.includes('url(') &&
+			(cropMaskToViewport || (filter && !filter.includes('url('))) &&
 			Math.max(fullLayer.rect.width, fullLayer.rect.height) * fullLayer.scale >
 				MAX_LAYER_SIZE;
 		const clipToParent =
