@@ -3,7 +3,6 @@ import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
-	OnVideoFrame,
 	ScheduleAudioNodeResult,
 	useBufferState,
 } from 'remotion';
@@ -35,7 +34,7 @@ import {
 	isSequentialMediaTimeAdvance,
 	videoIteratorManager,
 } from './video-iterator-manager';
-import type {MaxCanvasSinkFrameSize} from './video/props';
+import type {MaxCanvasSinkFrameSize, OnVideoFrame} from './video/props';
 
 export type MediaPlayerInitResult =
 	| {type: 'success'; durationInSeconds: number}

@@ -9,7 +9,6 @@ import type {
 	InteractivePremountProps,
 	LogLevel,
 	LoopVolumeCurveBehavior,
-	OnVideoFrame,
 	VolumeProp,
 } from 'remotion';
 import type {MediaOnError} from '../on-error';
@@ -19,6 +18,11 @@ import type {ToneFrequency} from '../validate-tone-frequency';
 export type MediaErrorEvent = {
 	error: Error;
 };
+
+export type OnVideoFrame = (
+	frame: CanvasImageSource,
+	metadata: {mediaTime: number},
+) => void;
 
 export type VideoObjectFit =
 	| 'fill'

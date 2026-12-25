@@ -1,11 +1,20 @@
 import {createContext} from 'react';
-import type {OnVideoFrame} from './video/props.js';
+
+export type MotionBlurFrame = {
+	canvas: HTMLCanvasElement;
+	metadata: {mediaTime: number};
+};
+
+export type MotionBlurFrameCallback = (
+	frame: CanvasImageSource,
+	metadata: MotionBlurFrame['metadata'],
+) => void;
 
 type MotionBlurCanvasRegistration = {
 	isPrimarySample: boolean;
 	setPrimary: (primary: boolean) => void;
 	setHasFrameCallbacks: (hasFrameCallbacks: boolean) => void;
-	onVideoFrame: OnVideoFrame | null;
+	onVideoFrame: MotionBlurFrameCallback | null;
 	draw: (canvas: HTMLCanvasElement | null) => void;
 };
 
@@ -13,7 +22,7 @@ type MotionBlurCanvas = {
 	registrations: Map<string, MotionBlurCanvasRegistration>;
 	primary: MotionBlurCanvasRegistration | null;
 	canvas: HTMLCanvasElement | null;
-	frameArgs: Parameters<OnVideoFrame> | null;
+	frame: MotionBlurFrame | null;
 };
 
 export type MotionBlurRegistry = {

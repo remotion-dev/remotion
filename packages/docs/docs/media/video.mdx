@@ -448,12 +448,19 @@ Customize the [number of retries](/docs/delay-render#retrying) of the [`delayRen
 
 Called with the extracted frame as a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource). Useful for [video manipulation](/docs/videos/video-manipulation).
 
-From v4.0.552, Remotion calls `onVideoFrame(frame, now, metadata)` when it paints or redraws a frame on the preview canvas.
-`metadata.mediaTime` is the position in the source video in seconds, accounting for [`trimBefore`](#trimbefore) and [`playbackRate`](#playbackrate). Use it to keep a crop or transform in sync with the visible frame while scrubbing.
+#### Frame metadata<AvailableFrom v="4.0.552" />
 
-`now` is the callback time in milliseconds. For canvas previews, `metadata.presentationTime` and `metadata.expectedDisplayTime` both use this timestamp.
+The second argument is an object with a `mediaTime` field. It gives the frame's position in the source video in seconds, accounting for [`trimBefore`](#trimbefore), [`playbackRate`](#playbackrate) and [`loop`](#loop).
 
-Check that `metadata` is defined before reading it. During rendering and on the initial call in the [native video fallback](/docs/media/fallback), the callback receives only `frame`.
+During scrubbing, [`useCurrentFrame()`](/docs/use-current-frame) can advance before the video paints the next frame. Use `mediaTime` to keep a crop or transform in sync with the visible picture.
+
+```ts twoslash title="on-video-frame.ts"
+import type {OnVideoFrame} from '@remotion/media';
+
+export const onVideoFrame: OnVideoFrame = (frame, {mediaTime}) => {
+  console.log(`Frame at ${mediaTime} seconds`, frame);
+};
+```
 
 ### `audioStreamIndex?`
 

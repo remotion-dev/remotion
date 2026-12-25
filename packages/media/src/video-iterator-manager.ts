@@ -4,7 +4,6 @@ import type {
 	EffectChainState,
 	EffectDefinitionAndStack,
 	LogLevel,
-	OnVideoFrame,
 } from 'remotion';
 import {Internals} from 'remotion';
 import {
@@ -19,7 +18,7 @@ import type {Nonce} from './nonce-manager';
 import {makePrewarmedVideoIteratorCache} from './prewarm-iterator-for-looping';
 import type {PreviewFrameResize} from './resize-preview-sample';
 import {shouldAdvanceVideoIterator} from './should-advance-video-iterator';
-import type {MaxCanvasSinkFrameSize} from './video/props';
+import type {MaxCanvasSinkFrameSize, OnVideoFrame} from './video/props';
 import {
 	createVideoIterator,
 	type VideoIterator,
@@ -280,19 +279,7 @@ export const videoIteratorManager = async ({
 			onCanvasUpdated(canvas);
 		}
 
-		const callback = getOnVideoFrameCallback();
-		if (callback) {
-			const source = frame.canvas;
-			const now = performance.now();
-			callback(source, now, {
-				mediaTime,
-				width: source.width,
-				height: source.height,
-				presentedFrames: framesRendered,
-				presentationTime: now,
-				expectedDisplayTime: now,
-			});
-		}
+		getOnVideoFrameCallback()?.(frame.canvas, {mediaTime});
 	};
 
 	const drawFrame = async (

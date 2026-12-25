@@ -12,7 +12,6 @@ import type {
 	EffectDefinitionAndStack,
 	LogLevel,
 	LoopVolumeCurveBehavior,
-	OnVideoFrame,
 	VolumeProp,
 } from 'remotion';
 import {
@@ -34,6 +33,7 @@ import type {ToneFrequency} from '../validate-tone-frequency';
 import type {
 	FallbackOffthreadVideoProps,
 	NativeVideoProps,
+	OnVideoFrame,
 	VideoObjectFit,
 } from './props';
 import {warnAboutObjectFitInStyleOrClassName} from './warn-object-fit-css';
@@ -149,9 +149,25 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
+	const [replaceWithOffthreadVideo, setReplaceWithOffthreadVideo] =
+		useState<FallbackToOffthreadVideo | null>(null);
+	const emitVideoFrame = useCallback(
+		(image: CanvasImageSource, durationInSeconds: number | null) => {
+			onVideoFrame?.(image, {
+				mediaTime:
+					((trimBeforeValue ?? 0) +
+						timing.positionAt(outputFrame, durationInSeconds).sourceFrame) /
+					fps,
+			});
+		},
+		[fps, onVideoFrame, outputFrame, timing, trimBeforeValue],
+	);
 	const handleFallbackVideoFrame = useCallback(
 		(image: CanvasImageSource) => {
-			onVideoFrame?.(image);
+			emitVideoFrame(
+				image,
+				replaceWithOffthreadVideo?.durationInSeconds ?? null,
+			);
 			if (onCanvasUpdated === null || !(image instanceof HTMLImageElement)) {
 				return;
 			}
@@ -170,11 +186,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 				onCanvasUpdated(canvas);
 			}
 		},
-		[onCanvasUpdated, onVideoFrame],
+		[emitVideoFrame, onCanvasUpdated, replaceWithOffthreadVideo],
 	);
-	const [replaceWithOffthreadVideo, setReplaceWithOffthreadVideo] = useState<
-		FallbackToOffthreadVideo | false
-	>(false);
 	const [initialRequestInit] = useState(requestInit);
 
 	const audioEnabled = Internals.useAudioEnabled();
@@ -375,7 +388,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 				if (renderFrame) {
 					try {
-						onVideoFrame?.(renderFrame);
+						emitVideoFrame(renderFrame, result.durationInSeconds);
 						const context = canvasRef.current?.getContext('2d', {
 							alpha: true,
 						});
@@ -466,6 +479,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		logLevel,
 		loop,
 		shouldUseAudio,
+		emitVideoFrame,
 		onVideoFrame,
 		onCanvasUpdated,
 		registerRenderAsset,

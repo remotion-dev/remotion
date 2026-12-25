@@ -14,7 +14,7 @@ import type {
 	EffectDefinitionAndStack,
 	LogLevel,
 	LoopVolumeCurveBehavior,
-	OnVideoFrame,
+	OnVideoFrame as NativeOnVideoFrame,
 	SequenceControls,
 	StaticFile,
 	VolumeProp,
@@ -43,6 +43,7 @@ import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
 	NativeVideoProps,
+	OnVideoFrame,
 	VideoObjectFit,
 } from './props';
 import {cacheVideoFrame, getCachedVideoFrame} from './video-frame-cache';
@@ -237,14 +238,16 @@ const VideoForPreviewAssertedShowing: React.FC<
 	onCanvasUpdatedRef.current = onCanvasUpdated;
 	const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const fallbackVideoRef = useRef<HTMLVideoElement | null>(null);
-	const handleFallbackVideoFrame = useCallback<OnVideoFrame>(
-		(image, ...frameTiming) => {
-			onVideoFrame?.(image, ...frameTiming);
-			if (
-				onCanvasUpdated === null ||
-				!(image instanceof HTMLVideoElement) ||
-				image.readyState < 2
-			) {
+	const handleFallbackVideoFrame = useCallback<NativeOnVideoFrame>(
+		(image, _now, metadata) => {
+			if (!(image instanceof HTMLVideoElement)) {
+				return;
+			}
+
+			onVideoFrame?.(image, {
+				mediaTime: metadata?.mediaTime ?? image.currentTime,
+			});
+			if (onCanvasUpdated === null || image.readyState < 2) {
 				return;
 			}
 
