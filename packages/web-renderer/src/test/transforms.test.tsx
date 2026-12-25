@@ -952,6 +952,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
 			beforeChild: new Map(),
+			canReplayDecoration: () => false,
 			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {

@@ -3,13 +3,19 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
-	if (frame === 25 || frame === 29) {
+	if (frame === 25 || frame >= 29) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";display:block;position:relative;width:120px;height:120px;background:lime}`}</style>
-				<style>{`.${className}-hidden::before {content:"";position:absolute;display:none}`}</style>
+				<style>{`.${className}-shown::before {content:"";position:absolute;top:0;left:160px;width:40px;height:40px;background:blue} .${className}-hidden::before {content:"";position:absolute;display:none}`}</style>
 				<div
-					className={frame === 29 ? className + '-hidden' : undefined}
+					className={
+						frame === 30
+							? className + '-shown'
+							: frame === 29
+								? className + '-hidden'
+								: undefined
+					}
 					style={{position: 'absolute', inset: 0}}
 				>
 					<div
@@ -23,7 +29,12 @@ const Overlay = () => {
 					/>
 					<div
 						className={className}
-						style={{float: 'left', width: 120, height: 120}}
+						style={{
+							float: 'left',
+							width: 120,
+							height: frame === 30 ? 240 : 120,
+							outline: frame === 30 ? '1px solid black' : 'none',
+						}}
 					/>
 				</div>
 			</AbsoluteFill>
@@ -377,5 +388,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 30,
+	durationInFrames: 31,
 } as const;

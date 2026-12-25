@@ -98,6 +98,7 @@ type Fragment = {
 
 export const createPaintOrderTraversal = ({
 	beforeChild,
+	canReplayDecoration,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -110,6 +111,7 @@ export const createPaintOrderTraversal = ({
 	isolatedElements,
 }: {
 	beforeChild: ReadonlyMap<Node, () => void>;
+	canReplayDecoration: (element: Element) => boolean;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -209,7 +211,12 @@ export const createPaintOrderTraversal = ({
 			const atomic = !preserve3d && createsStackingContext(child);
 			if (!preserve3d && !atomic) {
 				if (!(child instanceof HTMLElement)) return null;
-				if (!flexOrGrid && childStyle.float !== 'none') hasFloat = true;
+				if (!flexOrGrid && childStyle.float !== 'none') {
+					if (hasGeneratedBoxes(child) && !canReplayDecoration(child))
+						return null;
+					hasFloat = true;
+				}
+
 				if (child.childElementCount > 0) wrappers.push(child);
 			}
 

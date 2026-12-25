@@ -203,6 +203,8 @@ export const compose = async ({
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
 		beforeChild: internalState.beforeChild,
+		canReplayDecoration: (leaf) =>
+			internalState.positionedDecorations.has(leaf),
 		projectedOrigin:
 			internalState.projectedOrigin?.root === element
 				? internalState.projectedOrigin
