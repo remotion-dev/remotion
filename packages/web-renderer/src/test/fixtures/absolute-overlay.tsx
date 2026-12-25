@@ -145,11 +145,11 @@ const Overlay = () => {
 				<div
 					style={{
 						position: 'absolute',
-						width: 80,
+						// Keep the wrapper fractional but project the decoration onto
+						// integral edges. With rotateY(60deg), x = 0.5 + 82/4 + 160/2.
+						width: projected ? 82 : 80,
 						height: 100,
-						// Avoid the half-pixel tie at a projected edge. Firefox CI
-						// can round adjacent rows one channel level apart there.
-						left: projected ? 0.25 : 0,
+						left: projected ? 0.5 : 0,
 						transform: projected ? 'rotateY(60deg)' : 'none',
 					}}
 				>
