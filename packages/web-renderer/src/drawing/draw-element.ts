@@ -186,6 +186,7 @@ export const drawElement = async ({
 	drawContent,
 	totalMatrix,
 	hasCssTransform,
+	hasOwnTransform,
 	snapGradientBox,
 	parentRect,
 	logLevel,
@@ -203,6 +204,7 @@ export const drawElement = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
+	hasOwnTransform: boolean;
 	snapGradientBox: (box: DOMRect) => DOMRect;
 	draw: DrawFn;
 	drawContent: DrawFn | null;
@@ -822,6 +824,7 @@ export const drawElement = async ({
 	// Snap a solid leaf to the layer grid before rasterizing the rounded edge.
 	const snapLayerFill =
 		hasCssTransform &&
+		!hasOwnTransform &&
 		computedStyle.borderRadius !== '0px' &&
 		internalState.layoutRoot !== null &&
 		totalMatrix.isIdentity &&

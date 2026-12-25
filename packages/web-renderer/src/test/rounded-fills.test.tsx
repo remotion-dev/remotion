@@ -99,7 +99,7 @@ test('aligns transformed rounded fills at fractional positions', async (t) => {
 
 	await expectNativePixels({
 		columns: 2,
-		cases: [9, 10, 11, 12].map((frame) => ({
+		cases: [9, 10, 11, 12, 13, 14].map((frame) => ({
 			composition: {...roundedFills, width: 256, height: 256},
 			frame,
 		})),

@@ -2745,6 +2745,7 @@ export const processNode = async ({
 			: null,
 		totalMatrix: alignedGeometry?.matrix ?? paintMatrix,
 		hasCssTransform: transforms.hasCssTransform,
+		hasOwnTransform: transforms.filterRoot === element,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
 				box,
