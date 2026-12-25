@@ -77,6 +77,7 @@ import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
+import {skipsContents} from './skips-contents';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
@@ -2822,10 +2823,7 @@ export const processNode = async ({
 		return {type: 'captured-subtree'};
 	}
 
-	if (
-		computedStyle.contentVisibility === 'hidden' &&
-		computedStyle.display !== 'contents'
-	) {
+	if (skipsContents(element, computedStyle)) {
 		cleanupAfterChildren?.();
 		return {type: 'captured-subtree'};
 	}

@@ -115,6 +115,7 @@ import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
+import {hiddenContent} from './fixtures/hidden-content';
 import {
 	canvasBackdrop,
 	nativeBackdropCases,
@@ -491,6 +492,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
 			<Composition {...overflowClip} />
+			<Composition {...hiddenContent} />
 			<Composition {...scaledOverflow} />
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />

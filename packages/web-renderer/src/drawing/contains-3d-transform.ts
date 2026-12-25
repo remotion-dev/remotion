@@ -10,6 +10,7 @@ import {
 	establishesFixedContainingBlock,
 	parseOverflowClipMargin,
 } from './overflow-clip';
+import {skipsContents} from './skips-contents';
 
 const hasNode3dTransform = (
 	node: HTMLElement | SVGElement,
@@ -245,7 +246,7 @@ export const contains3dTransform = (element: HTMLElement) => {
 		}
 
 		const style = readStyle(node);
-		return style.display !== 'contents' && style.contentVisibility === 'hidden';
+		return skipsContents(node, style);
 	};
 
 	const isHiddenInClosedDetails = (candidate: Element) => {
