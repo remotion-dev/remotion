@@ -827,8 +827,8 @@ export const Root: React.FC = () => {
 				<Composition {...independentPlane} />
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
-				<Composition {...wideFlatPlane} />
 				<Composition {...tiltedMask} />
+				<Composition {...wideFlatPlane} />
 				<Composition {...flattenedOpacityGroups} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...depthEdges} />
