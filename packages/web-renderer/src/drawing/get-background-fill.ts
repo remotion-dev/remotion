@@ -563,10 +563,12 @@ export const getBackgroundFill = async ({
 					`linear-gradient(${parts.slice(hasShape ? 1 : 0).join(',')})`,
 				);
 				if (stops) {
+					const layerRepeat = backgroundRepeat.split(',')[0].trim();
 					const rect = getBackgroundImageRect({
 						backgroundPosition,
 						backgroundSize,
-						positioningArea: boundingRect,
+						backgroundRepeat: layerRepeat,
+						positioningArea,
 						intrinsicSize: null,
 					});
 					if (!(rect.width > 0 && rect.height > 0)) {
@@ -638,6 +640,14 @@ export const getBackgroundFill = async ({
 						Number.isFinite(inverse.d) &&
 						Number.isFinite(inverse.e) &&
 						Number.isFinite(inverse.f);
+					// Repeating a viewport crop changes both the tile period and its phase.
+					const repeat = getPatternRepeat(layerRepeat);
+					const tileX =
+						(repeat === 'repeat' || repeat === 'repeat-x') &&
+						(rect.left > boundingRect.left || rect.right < boundingRect.right);
+					const tileY =
+						(repeat === 'repeat' || repeat === 'repeat-y') &&
+						(rect.top > boundingRect.top || rect.bottom < boundingRect.bottom);
 					const crop = hasValidInverse
 						? getNarrowerRect({
 								firstRect: positionedRect,
@@ -652,6 +662,16 @@ export const getBackgroundFill = async ({
 								}),
 							})
 						: positionedRect;
+					if (tileX) {
+						crop.x = positionedRect.x;
+						crop.width = positionedRect.width;
+					}
+
+					if (tileY) {
+						crop.y = positionedRect.y;
+						crop.height = positionedRect.height;
+					}
+
 					if (!(crop.width > 0 && crop.height > 0)) {
 						return null;
 					}
@@ -702,7 +722,16 @@ export const getBackgroundFill = async ({
 						);
 					}
 
-					const pattern = contextToDraw.createPattern(canvas, 'no-repeat');
+					const pattern = contextToDraw.createPattern(
+						canvas,
+						tileX
+							? tileY
+								? 'repeat'
+								: 'repeat-x'
+							: tileY
+								? 'repeat-y'
+								: 'no-repeat',
+					);
 					pattern?.setTransform(
 						new DOMMatrix()
 							.translate(crop.left, crop.top)
