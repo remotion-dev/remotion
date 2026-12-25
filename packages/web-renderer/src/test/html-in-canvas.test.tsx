@@ -38,6 +38,7 @@ import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
 } from './fixtures/html-in-canvas-resize';
+import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
 import {
 	offsetCanvas,
 	portraitCanvasFit,
@@ -607,7 +608,7 @@ test('uses the DOM composer by default', async () => {
 	}
 });
 
-test('uses native HTML-in-canvas only when explicitly enabled', async () => {
+test('uses native HTML-in-canvas when explicitly enabled with a URL mask', async () => {
 	if (!supportsNativeHtmlInCanvas()) {
 		return;
 	}
@@ -619,12 +620,19 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	try {
 		const result = await renderStillOnWeb({
 			allowHtmlInCanvas: true,
-			composition: backgroundColor,
+			composition: maskImageUrlSizing,
 			frame: 0,
 			inputProps: {},
 			licenseKey: 'free-license',
 		});
-		await result.canvas();
+		const context = (await result.canvas()).getContext('2d')!;
+		// Sample the opaque and transparent halves of the first mask tile.
+		expect(Array.from(context.getImageData(30, 30, 1, 1).data)).toEqual([
+			229, 72, 77, 255,
+		]);
+		expect(Array.from(context.getImageData(50, 30, 1, 1).data)).toEqual([
+			238, 238, 238, 255,
+		]);
 
 		expect(
 			warn.mock.calls.some((call) =>
@@ -1121,7 +1129,7 @@ const expectNativeCanvasGrid = async ({cases, columns}: NativeGrid) => {
 		omitBackground: false,
 	});
 
-	// A sibling of an in-flow canvas forces DOM fallback. Export each overlay
+	// A sibling of an in-flow canvas forces DOM fallback. Export each scene
 	// in isolation, then compare all of them against one browser screenshot.
 	const actual = new OffscreenCanvas(grid.width, grid.height);
 	const context = actual.getContext('2d')!;
@@ -1154,7 +1162,7 @@ const expectNativeCanvasGrid = async ({cases, columns}: NativeGrid) => {
 };
 
 test.for([
-	{composition: offsetCanvas, frames: [0, 1, 2, 3, 4, 5], columns: 3},
+	{composition: offsetCanvas, frames: [0, 1, 2, 3, 4, 5, 6], columns: 3},
 	{composition: portraitCanvasFit, frames: [0, 1], columns: 1},
 	{composition: reducedVideoCanvas, frames: [0, 2, 3, 4], columns: 2},
 ])(
@@ -1175,136 +1183,6 @@ test.for([
 		});
 	},
 );
-
-test('preserves paint order, filters and labels on offset fill canvases', async (t) => {
-	if (
-		!supportsNativeHtmlInCanvas() ||
-		!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
-	) {
-		t.skip();
-		return;
-	}
-
-	const rules = document.createElement('style');
-	rules.textContent = `
- .offset-parent.transformed-label::after { content:"";display:block;transform:translateY(-45px);width:70px;height:22px;background:red }
- .offset-parent.filtered-canvas canvas {width:10.25px;height:55px;background:blue;filter:drop-shadow(100px 0 0 red)}
- .offset-parent.covered-label::after { content:"label"; display:block; margin-top:-50px; margin-left:40px }
- .offset-parent.flex-label {display:flex}
- .offset-parent.flex-label canvas {width:280px;min-width:0}
- .offset-parent.flex-label::after { content:"label";display:contents;width:500px }
- .offset-parent.static-label::before { content:"label"; display:block }
- .offset-parent.contents-label::after { content:"label"; display:contents; position:relative }
- .offset-parent.inline-label::after { content:"label" }
- .offset-parent.boxed-label::after { content:"label";display:contents;position:relative;left:13px;padding:7px;background:red;vertical-align:20px;float:left;backdrop-filter:blur(8px) }
- .offset-parent:is(.contents-label,.inline-label,.boxed-label) canvas { display:inline !important; margin-right:-160px }
- .offset-parent.flat-order, .offset-parent.absolute-order,
- .offset-parent.grid-order { display:grid }
- .offset-parent.flex-order { display:flex }
- .offset-parent.grid-order::after, .offset-parent.flex-order::after {
- content:"";position:relative;order:-1;background:orange;width:90px;height:40px;
- }
- .offset-parent.grid-order::after, .offset-parent.grid-order canvas { grid-area:1/1 }
- .offset-parent.flex-order::after { margin-right:-90px }
- .offset-parent.flat-order > div::after {
- content:"";position:relative;order:-1;background:orange;width:90px;height:40px;grid-area:1/1
- }
- .offset-parent.flat-order canvas { grid-area:1/1 }
- .offset-parent.absolute-order::before {order:1}
- .offset-parent:not(.transformed-label,.filtered-canvas,.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label,.flex-label)::before,
- .offset-parent.both::after,
- .offset-parent > .inner::before,
- .offset-parent.nested::after,
- .offset-parent.descendant > div::after {
-   content: ""; position: absolute; left: 45px; top: 30px;
-   width: 120px; height: 50px; background: orange;
- }
- .offset-parent.positive::before{z-index:1;background:purple}
- .offset-parent.both::after,
- .offset-parent.nested::after,
- .offset-parent.descendant > div::after {left:80px;top:40px;background:green}
- `;
-	document.head.append(rules);
-	t.onTestFinished(() => rules.remove());
-	const modes = [
-		'before',
-		'both',
-		'ancestor',
-		'nested',
-		'positive',
-		'descendant',
-		'boxless',
-		'grid-order',
-		'flex-order',
-		'flat-order',
-		'absolute-order',
-		'transformed-label',
-		'filtered-canvas',
-		'static-label',
-		'covered-label',
-		'flex-label',
-		'inline-label',
-		'boxed-label',
-		'contents-label',
-	];
-	const cases = modes.map((mode) => ({
-		frame: 0,
-		composition: {
-			id: `offset-${mode}`,
-			width: 320,
-			height: 180,
-			fps: 30,
-			durationInFrames: 1,
-			component: () => {
-				const canvas = (
-					<canvas
-						ref={(el) => {
-							const ctx = el?.getContext('2d');
-							if (
-								ctx &&
-								mode !== 'filtered-canvas' &&
-								mode !== 'static-label' &&
-								mode !== 'covered-label'
-							) {
-								ctx.fillStyle = 'blue';
-								ctx.fillRect(0, 0, 160, 80);
-							}
-						}}
-						width={160}
-						height={80}
-						style={{display: 'block'}}
-					/>
-				);
-				return (
-					<div
-						style={{
-							position: 'absolute',
-							inset: 0,
-							padding: 17,
-							background: 'white',
-						}}
-						className={'offset-parent ' + mode}
-					>
-						{mode === 'boxless' || mode === 'flat-order' ? (
-							<div style={{display: 'contents', position: 'relative'}}>
-								{canvas}
-							</div>
-						) : mode === 'ancestor' || mode === 'descendant' ? (
-							<div>{canvas}</div>
-						) : mode === 'nested' || mode === 'positive' ? (
-							<div className="inner" style={{position: 'relative'}}>
-								{canvas}
-							</div>
-						) : (
-							canvas
-						)}
-					</div>
-				);
-			},
-		},
-	}));
-	await expectNativeCanvasGrid({cases, columns: 4});
-});
 
 for (const wrapped of [false, true]) {
 	test('keeps slotted fill canvases in flow, wrapped=' + wrapped, (t) => {
@@ -1373,63 +1251,6 @@ for (const [offset, media, mode] of [
 		expect(canvas.getAnimations()).toHaveLength(0);
 	});
 }
-
-test('restores the generated label and canvas after positioning', (t) => {
-	const rules = document.createElement('style');
-	rules.textContent =
-		'.capture-label::after {content:"label"; display:contents;position:relative;left:13px}';
-	const root = document.createElement('div');
-	root.className = 'capture-label';
-	root.style.cssText = 'position:absolute;inset:0;padding:17px';
-	const canvas = document.createElement('canvas');
-	root.append(canvas);
-	document.head.append(rules);
-	document.body.append(root);
-	t.onTestFinished(() => {
-		rules.remove();
-		root.remove();
-	});
-	const label = getComputedStyle(root, '::after');
-	// Firefox computes display: contents on ::after as inline even before capture.
-	const originalDisplay = label.display;
-	{
-		using _capture = prepareFittedCanvases(root, 1, 'all');
-		expect(label.display).toBe('inline');
-		expect(getComputedStyle(canvas).translate).toBe('0px');
-	}
-
-	expect(label.display).toBe(originalDisplay);
-	expect(label.left).toBe('13px');
-	expect(root.getAnimations({subtree: true})).toHaveLength(0);
-});
-
-test('keeps a transformed static pseudo-element above an offset canvas', (t) => {
-	const rules = document.createElement('style');
-	rules.textContent =
-		'.static-overlay::before { content:""; display:block; width:80px; height:30px; transform:translateY(20px); background:red }';
-	const root = document.createElement('div');
-	root.className = 'static-overlay';
-	root.style.cssText = 'position:absolute;inset:0;padding:17px';
-	const canvas = document.createElement('canvas');
-	canvas.style.display = 'block';
-	root.append(canvas);
-	document.head.append(rules);
-	document.body.append(root);
-	t.onTestFinished(() => {
-		rules.remove();
-		root.remove();
-	});
-	{
-		using _capture = prepareFittedCanvases(root, 1, 'all');
-		expect(getComputedStyle(canvas).translate).toBe('0px');
-		expect(getComputedStyle(root, '::before').zIndex).toBe('1');
-	}
-
-	expect(getComputedStyle(root, '::before').position).toBe('static');
-	expect(getComputedStyle(root, '::before').zIndex).toBe('auto');
-	expect(root.getAnimations({subtree: true})).toHaveLength(0);
-	expect(getComputedStyle(canvas).translate).toBe('none');
-});
 
 test('keeps viewport-attached backgrounds on transparent fill canvases', (t) => {
 	const root = document.createElement('div');

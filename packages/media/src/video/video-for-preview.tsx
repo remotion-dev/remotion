@@ -14,6 +14,7 @@ import type {
 	EffectDefinitionAndStack,
 	LogLevel,
 	LoopVolumeCurveBehavior,
+	OnVideoFrame as NativeOnVideoFrame,
 	SequenceControls,
 	StaticFile,
 	VolumeProp,
@@ -42,6 +43,7 @@ import type {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
 	NativeVideoProps,
+	OnVideoFrame,
 	VideoObjectFit,
 } from './props';
 import {cacheVideoFrame, getCachedVideoFrame} from './video-frame-cache';
@@ -72,7 +74,7 @@ type VideoForPreviewProps = NativeVideoProps & {
 	readonly muted: boolean;
 	readonly volume: VolumeProp;
 	readonly loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
-	readonly onVideoFrame: undefined | ((frame: CanvasImageSource) => void);
+	readonly onVideoFrame: OnVideoFrame | undefined;
 	readonly onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null;
 	readonly showInTimeline: boolean;
 	readonly loop: boolean;
@@ -232,18 +234,23 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const initialTrimBeforeRef = useRef(trimBefore);
 	const initialTrimAfterRef = useRef(trimAfter);
 	const initialOnVideoFrameRef = useRef(onVideoFrame);
+	const localFrameRef = useRef(clock.frame);
+	localFrameRef.current = clock.frame;
 	const onCanvasUpdatedRef = useRef(onCanvasUpdated);
 	onCanvasUpdatedRef.current = onCanvasUpdated;
 	const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const fallbackVideoRef = useRef<HTMLVideoElement | null>(null);
-	const handleFallbackVideoFrame = useCallback(
-		(image: CanvasImageSource) => {
-			onVideoFrame?.(image);
-			if (
-				onCanvasUpdated === null ||
-				!(image instanceof HTMLVideoElement) ||
-				image.readyState < 2
-			) {
+	const handleFallbackVideoFrame = useCallback<NativeOnVideoFrame>(
+		(image, _now, metadata) => {
+			if (!(image instanceof HTMLVideoElement)) {
+				return;
+			}
+
+			onVideoFrame?.(image, {
+				localFrame: localFrameRef.current,
+				mediaTime: metadata?.mediaTime ?? image.currentTime,
+			});
+			if (onCanvasUpdated === null || image.readyState < 2) {
 				return;
 			}
 
@@ -566,6 +573,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				globalPlaybackRate: initialGlobalPlaybackRate.current,
 				durationInFrames: initialSequenceDuration.current,
 				onVideoFrameCallback: initialOnVideoFrameRef.current ?? null,
+				getLocalFrame: () => localFrameRef.current,
 				playing: initialPlaying.current,
 				sequenceOffset: initialSequenceOffset.current,
 				credentials,
@@ -886,9 +894,14 @@ const VideoForPreviewAssertedShowing: React.FC<
 			return;
 		}
 
-		mediaPlayer.redrawVideoEffects().catch(() => {
-			// Player may have been disposed between layout and the async redraw.
-		});
+		mediaPlayer
+			.redrawVideoEffects({
+				localFrame: localFrameRef.current,
+				mediaTime: mediaTimeRef.current,
+			})
+			.catch(() => {
+				// Player may have been disposed between layout and the async redraw.
+			});
 	}, [
 		currentTime,
 		timelineFrame,

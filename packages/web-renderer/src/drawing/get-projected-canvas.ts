@@ -80,11 +80,6 @@ export const getProjectedCanvas = (
 		style.height !== height + 'px'
 	)
 		return null;
-	if (
-		getComputedStyle(host, '::before').content !== 'none' ||
-		getComputedStyle(host, '::after').content !== 'none'
-	)
-		return null;
 	if (!direct) {
 		const box = host.getBoundingClientRect();
 		const child = canvas.getBoundingClientRect();
