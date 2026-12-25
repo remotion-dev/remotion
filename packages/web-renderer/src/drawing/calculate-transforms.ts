@@ -1901,6 +1901,9 @@ export const calculateTransforms = ({
 			!transforms[0].translate,
 		dimensions: snapReplacedBox ? paintBox : dimensions,
 
+		// Foreground text is measured against the layout box even if the
+		// panel itself has already snapped to a paint box.
+		layoutDimensions: dimensions,
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
 		canSnapLayer,
