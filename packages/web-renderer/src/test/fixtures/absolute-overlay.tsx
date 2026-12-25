@@ -31,12 +31,33 @@ const Overlay = () => {
 	}
 
 	if (frame >= 20) {
+		const sibling = (
+			<div
+				style={{
+					position: 'relative',
+					width: 80,
+					height: 100,
+					marginBottom: -100,
+					backgroundColor: 'magenta',
+				}}
+			/>
+		);
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::before{content:"";position:absolute;inset:60px 24px;background:blue}
- .${className} > div::after{content:"";display:block;position:${frame === 20 ? 'relative' : 'static'};width:120px;height:120px;background:lime}`}</style>
+ .${className} > .leaf::after{content:"";display:block;position:${frame === 21 ? 'static' : 'relative'};width:120px;height:120px;background:lime}`}</style>
 				<div className={className} style={{position: 'absolute', inset: 0}}>
-					<div style={{width: 200, height: 200, backgroundColor: 'red'}} />
+					{frame === 23 ? sibling : null}
+					<div
+						className="leaf"
+						style={{
+							width: 200,
+							height: 200,
+							marginBottom: -200,
+							backgroundColor: 'red',
+						}}
+					/>
+					{frame === 24 ? sibling : null}
 				</div>
 			</AbsoluteFill>
 		);
@@ -292,5 +313,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 23,
+	durationInFrames: 25,
 } as const;

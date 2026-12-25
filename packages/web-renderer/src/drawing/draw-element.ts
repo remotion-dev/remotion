@@ -1198,25 +1198,36 @@ export const drawElement = async ({
 		});
 	}
 
-	// Paint ::before at the first visited positioned child. If all of them
-	// are skipped, the host cleanup paints it after ordinary content instead.
+	// Static leaves are visited first. Replay their positioned decorations
+	// in tree order alongside the real positioned siblings.
 	if (phase && typeof phase === 'object' && drawOverlay) {
-		const pending: Array<() => void> = [];
-		for (const leaf of phase.leaves)
-			internalState.positionedDecorations.set(leaf, pending);
-		const paint: () => void = drawOverlay;
-		drawOverlay = () => {
-			for (const child of phase.positioned)
-				internalState.beforeChild.delete(child);
-			for (const leaf of phase.leaves)
-				internalState.positionedDecorations.delete(leaf);
-			drawOverlay = null;
-			paint();
-			for (const drawLeaf of pending) drawLeaf();
+		const {leaves, positioned} = phase;
+		const pending = internalState.positionedDecorations;
+		for (const leaf of leaves) pending.set(leaf, []);
+		let paint: (() => void) | null = drawOverlay;
+		let next = 0;
+		const flushBefore = (child: Node | null) => {
+			paint?.();
+			paint = null;
+			while (next < leaves.length) {
+				const leaf = leaves[next];
+				if (
+					child &&
+					child.compareDocumentPosition(leaf) & Node.DOCUMENT_POSITION_FOLLOWING
+				)
+					break;
+				for (const drawLeaf of pending.get(leaf) ?? []) drawLeaf();
+				pending.delete(leaf);
+				next++;
+			}
 		};
 
-		for (const child of phase.positioned)
-			internalState.beforeChild.set(child, drawOverlay);
+		for (const child of positioned)
+			internalState.beforeChild.set(child, () => flushBefore(child));
+		drawOverlay = () => {
+			for (const child of positioned) internalState.beforeChild.delete(child);
+			flushBefore(null);
+		};
 	}
 
 	const finishOverflow = hiddenClip ?? applyOverflow();

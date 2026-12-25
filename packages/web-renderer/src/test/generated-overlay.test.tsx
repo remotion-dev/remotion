@@ -91,6 +91,11 @@ test('absolute decorations respect child paint order and group opacity', async (
 				layer.fillStyle = 'lime';
 				layer.fillRect(0, 0, 120, 120);
 			}
+
+			if (frame === 24) {
+				layer.fillStyle = 'magenta';
+				layer.fillRect(0, 0, 80, 100);
+			}
 		} else if (frame === 18) {
 			layer.fillStyle = 'lime';
 			layer.fillRect(0, 0, 40, 20);
