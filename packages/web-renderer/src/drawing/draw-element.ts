@@ -358,7 +358,7 @@ export const drawElement = async ({
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		(computedStyle.opacity === '1' || plane?.masked) &&
+		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
@@ -567,6 +567,7 @@ export const drawElement = async ({
 			scale !== 1;
 		const alignEdges =
 			(plane?.masked && !plane.matrix.isIdentity) ||
+			plane?.fading ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&

@@ -674,7 +674,25 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
-	if (transformedMask && !uniformScale) {
+	// Keep the panel transform available to project the parent backdrop
+	// into local coordinates, even when the panel also contains text.
+	const fadingBlur =
+		unfilteredOpacity &&
+		precompositing.needsIsolation &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		scale === 1 &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.clip === 'auto' &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		element.getClientRects().length === 1;
+	const fadingPanel =
+		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+	// The local sample is already pixel aligned. Use the snapped pivot
+	// without moving the foreground a second time.
+	if (
+		(fadingPanel && totalMatrix.b !== 0) ||
+		(transformedMask && !uniformScale)
+	) {
 		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
 	}
 
@@ -1544,6 +1562,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!fadingPanel &&
 			!transformedMask &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
@@ -1597,13 +1616,32 @@ export const processNode = async ({
 			}
 		}
 
+		// Keep the blur and foreground on one local grid. Applying the
+		// translation during capture would snap the tint independently of
+		// the children. Leave a transparent texel for bilinear sampling.
+		const translateBackdrop =
+			fadingPanel &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			!totalMatrix.b &&
+			!totalMatrix.c &&
+			(!Number.isInteger(totalMatrix.e) || !Number.isInteger(totalMatrix.f)) &&
+			parseFloat(computedStyle.borderRadius) > 0 &&
+			rasterScale === 1;
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
-			precomposeRect,
-			totalMatrix,
+			precomposeRect: translateBackdrop
+				? new DOMRect(
+						precomposeRect.x - 1,
+						precomposeRect.y - 1,
+						precomposeRect.width + 2,
+						precomposeRect.height + 2,
+					)
+				: precomposeRect,
+			totalMatrix: translateBackdrop ? new DOMMatrix() : totalMatrix,
 			parentRect: rasterParent,
 			scale: rasterScale,
 			// A stretched filter surface can soften hard edges between children
@@ -1816,6 +1854,11 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
+		// A fading panel blurs the paint behind it before the group
+		// opacity is applied to both the blur and its children.
+		const fadingBackdrop = Boolean(
+			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
+		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			computedStyle.clip === 'auto' &&
@@ -1829,11 +1872,12 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop)
+			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
 						element,
+						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -2396,6 +2440,9 @@ export const processNode = async ({
 				(finalOpacity ||
 					rasterizeInDeviceSpace ||
 					(plainOpacity &&
+						// For a blurred backdrop, drawImage preserves the sampled
+						// channels better than the pattern used for plain groups.
+						!fadingBackdrop &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
 						(element.childElementCount > 0 ||
