@@ -1093,7 +1093,7 @@ export const drawElement = async ({
 		paintedInset =
 			(await drawGeneratedBoxes({
 				defer:
-					phase === 'after'
+					phase && phase !== 'before'
 						? (paintDecoration) => {
 								const transform = context.getTransform();
 								drawOverlay = () => {
@@ -1193,6 +1193,20 @@ export const drawElement = async ({
 			backdrop: null,
 			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
 		});
+	}
+
+	// Paint ::before at the first visited positioned child. If all of them
+	// are skipped, the host cleanup paints it after ordinary content instead.
+	if (phase instanceof Set && drawOverlay) {
+		const paint: () => void = drawOverlay;
+		drawOverlay = () => {
+			for (const child of phase) internalState.beforeChild.delete(child);
+			drawOverlay = null;
+			paint();
+		};
+
+		for (const child of phase)
+			internalState.beforeChild.set(child, drawOverlay);
 	}
 
 	const finishOverflow = hiddenClip ?? applyOverflow();

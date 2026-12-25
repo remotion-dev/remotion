@@ -5,6 +5,7 @@ type CleanupAfterChildrenFn = {
 
 export const createTreeWalkerCleanupAfterChildren = (
 	treeWalker: TreeWalker,
+	beforeChild: Map<Node, () => void>,
 ) => {
 	const cleanupAfterChildren: CleanupAfterChildrenFn[] = [];
 
@@ -23,6 +24,10 @@ export const createTreeWalkerCleanupAfterChildren = (
 				i++;
 			}
 		}
+
+		// The previous sibling's overflow and transform must be unwound before
+		// painting a decoration that belongs between siblings.
+		if (beforeChild.size) beforeChild.get(treeWalker.currentNode)?.();
 	};
 
 	const cleanUpWithin = (root: Node) => {

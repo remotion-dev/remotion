@@ -163,7 +163,7 @@ export const decorationPhase = (
 ) => {
 	if (
 		!(element instanceof HTMLDivElement) ||
-		element.childNodes.length !== 1 ||
+		!element.hasChildNodes() ||
 		style.position === 'static' ||
 		(style.display !== 'block' && style.display !== 'flex') ||
 		style.contentVisibility === 'hidden' ||
@@ -183,8 +183,8 @@ export const decorationPhase = (
 		(box.zIndex !== 'auto' && box.zIndex !== '0')
 	)
 		return null;
-	const child = element.firstElementChild;
-	if (child) {
+	const positioned = new Set<Node>();
+	for (const child of element.children) {
 		const paint = getComputedStyle(child);
 		if (
 			child.childElementCount ||
@@ -197,10 +197,12 @@ export const decorationPhase = (
 			paint.display !== 'contents' &&
 			(paint.position !== 'static' || createsStackingContext(child))
 		)
-			return 'before';
+			positioned.add(child);
 	}
 
-	return 'after';
+	if (!positioned.size) return 'after' as const;
+	if (positioned.size === element.childNodes.length) return 'before' as const;
+	return positioned;
 };
 
 // Computed pseudo styles expose a rounded matrix, with no Typed OM.

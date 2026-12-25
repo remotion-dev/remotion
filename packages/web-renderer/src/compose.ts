@@ -225,7 +225,10 @@ export const compose = async ({
 		}
 	}
 
-	using treeWalkerClean = createTreeWalkerCleanupAfterChildren(treeWalker);
+	using treeWalkerClean = createTreeWalkerCleanupAfterChildren(
+		treeWalker,
+		internalState.beforeChild,
+	);
 	const {checkCleanUpAtBeginningOfIteration, cleanUpWithin, addCleanup} =
 		treeWalkerClean;
 
