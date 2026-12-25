@@ -722,8 +722,8 @@ export const processNode = async ({
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
+		totalMatrix.a > 0 &&
+		totalMatrix.d === totalMatrix.a &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
 		!precompositing.needs3DTransformViaWebGL &&

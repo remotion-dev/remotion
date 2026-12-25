@@ -3,6 +3,13 @@ import {useCurrentFrame} from 'remotion';
 const BorderedShadow: React.FC = () => {
 	const frame = useCurrentFrame();
 	const step = frame % 4;
+	const factor =
+		frame < 12
+			? 1
+			: [
+					1.09, 1.18, 1.27, 1.25, 0.75, 0.875, 0.9, 1.125, 1.05, 1.12, 1.22,
+					1.3,
+				][frame - 12];
 	return (
 		<div
 			style={{
@@ -24,8 +31,9 @@ const BorderedShadow: React.FC = () => {
 					borderRadius: 22,
 					font: 'bold 20px/84px Arial',
 					textAlign: 'center',
+					transform: frame < 12 ? undefined : 'scale(' + factor + ')',
 					boxShadow:
-						frame < 4
+						frame < 4 || frame >= 12
 							? '0 8px 15px #0006'
 							: frame < 8
 								? 'inset 4px 8px #0006'
@@ -45,5 +53,5 @@ export const borderedShadow = {
 	width: 264,
 	height: 180,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 24,
 } as const;

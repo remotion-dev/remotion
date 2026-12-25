@@ -99,6 +99,25 @@ export const prepareShadowBox = async ({
 	const customCorners =
 		shape && shape !== 'round' && shape !== 'superellipse(1)';
 	const bordered = style.borderWidth !== '0px';
+	const factor = totalMatrix.a;
+	const scaled = factor !== 1;
+	// Replay only a scale about the measured box center. An additional
+	// translation or a different pivot needs the general transform path.
+	if (
+		scaled &&
+		(!bordered ||
+			!Number.isFinite(factor) ||
+			!totalMatrix.is2D ||
+			customCorners ||
+			filter ||
+			opacity !== 1 ||
+			style.boxShadow.includes('inset') ||
+			!Number.isInteger(parentRect.x) ||
+			!Number.isInteger(parentRect.y) ||
+			totalMatrix.e !== (1 - factor) * (dimensions.left + width / 2) ||
+			totalMatrix.f !== (1 - factor) * (dimensions.top + height / 2))
+	)
+		return null;
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
 	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
@@ -109,7 +128,8 @@ export const prepareShadowBox = async ({
 		height <= 0 ||
 		// Ordinary zoomed shadows use the canvas path. It only draws round corners.
 		(zoom !== 1 && !customCorners && !style.borderRadius.includes('(')) ||
-		![width, height, left, top].every(Number.isInteger) ||
+		![width, height].every(Number.isInteger) ||
+		(!scaled && ![left, top].every(Number.isInteger)) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
 		(bordered &&
@@ -131,16 +151,32 @@ export const prepareShadowBox = async ({
 	// leaving percentages relative to the measured border box.
 	const boxShadow = scalePixelLengths(style.boxShadow, zoom);
 	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
-	const w = width + x + right;
-	const h = height + y + bottom;
+	// Chromium snaps both edges in layout space before applying the scale.
+	// Keep the original fractional position for CSS to resolve the pivot.
+	const originX = scaled
+		? Math.floor((Math.round(dimensions.left) - x) * factor + totalMatrix.e) -
+			parentRect.x
+		: left - x;
+	const originY = scaled
+		? Math.floor((Math.round(dimensions.top) - y) * factor + totalMatrix.f) -
+			parentRect.y
+		: top - y;
+	// Allow a partial pixel at each end of the scaled image.
+	const w = scaled
+		? Math.ceil((width + x + right) * factor) + 1
+		: width + x + right;
+	const h = scaled
+		? Math.ceil((height + y + bottom) * factor) + 1
+		: height + y + bottom;
 	if (w > 4096 || h > 4096) return null;
 	const box = document.createElement('div');
 	Object.assign(box.style, {
 		position: 'absolute',
 		boxSizing: 'border-box',
 		border: bordered ? style.border : undefined,
-		left: x + 'px',
-		top: y + 'px',
+		transform: scaled ? 'scale(' + factor + ')' : undefined,
+		left: (scaled ? dimensions.left - parentRect.x - originX : x) + 'px',
+		top: (scaled ? dimensions.top - parentRect.y - originY : y) + 'px',
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
@@ -214,7 +250,7 @@ export const prepareShadowBox = async ({
 	}
 
 	return {
-		draw: () => ctx.drawImage(image, left - x, top - y),
+		draw: () => ctx.drawImage(image, originX, originY),
 		includesChild: fill !== null,
 	};
 };
