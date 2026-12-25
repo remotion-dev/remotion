@@ -66,32 +66,10 @@ const GradientLayers = () => {
 
 	const url = 'url("' + stripes + '")';
 	if (frame >= 27) {
-		const framed = frame >= 31;
-		const backgroundImage = framed
-			? 'repeating-linear-gradient(90deg, black 0px 24px, blue 24px 48px)'
-			: frame >= 29
-				? conic
-				: conic + ', ' + url;
-		const frameStyle = framed
-			? ({
-					position: 'absolute',
-					left: 8,
-					top: 8,
-					border: '8px solid green',
-					outline: '4px solid red',
-					boxSizing: 'content-box',
-					width: 288,
-					height: 148,
-				} as const)
-			: {};
-		const paint = {...frameStyle, backgroundImage};
+		const backgroundImage = frame >= 29 ? conic : conic + ', ' + url;
 		return (
 			<AbsoluteFill
-				style={{
-					backgroundColor: framed ? 'white' : undefined,
-					backgroundImage:
-						frame === 28 || frame === 30 ? backgroundImage : undefined,
-				}}
+				style={{backgroundImage: frame % 2 === 0 ? backgroundImage : 'none'}}
 			>
 				<canvas
 					ref={(canvas) => {
@@ -100,9 +78,9 @@ const GradientLayers = () => {
 						ctx.fillStyle = 'red';
 						ctx.fillRect(120, 60, 80, 60);
 					}}
-					width={framed ? 288 : 320}
-					height={framed ? 148 : 180}
-					style={frame % 2 === 1 ? paint : frameStyle}
+					width={320}
+					height={180}
+					style={{backgroundImage: frame % 2 === 1 ? backgroundImage : 'none'}}
 				/>
 			</AbsoluteFill>
 		);
@@ -299,6 +277,25 @@ const GradientLayers = () => {
 	if (frame === 3)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = 'red';
+						ctx.fillRect(32, 4, 32, 8);
+					}}
+					width={96}
+					height={16}
+					style={{
+						position: 'absolute',
+						left: 12,
+						top: 120,
+						border: '4px solid green',
+						outline: '2px solid red',
+						backgroundImage:
+							'repeating-linear-gradient(90deg, black 0px 12px, blue 12px 24px)',
+					}}
+				/>
 				<div
 					style={{
 						position: 'absolute',
@@ -531,5 +528,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 32,
+	durationInFrames: 31,
 } as const;

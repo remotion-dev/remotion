@@ -11,7 +11,7 @@ test.each([0, 1])('paints smooth gradients at frame %i', async (frame) => {
 	await expectNativePixels({composition: gradientLayers, frame, scale: 1});
 });
 
-test('paints rotated and fractional conic gradients and slices wrapped URL layers', async () => {
+test('paints rotated and fractional conics, wrapped URL layers and framed canvas stripes', async () => {
 	await expectNativePixels({
 		cases: [2, 3].map((frame) => ({composition: gradientLayers, frame})),
 		columns: 2,
@@ -174,37 +174,3 @@ test.each([27, 29])(
 		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 	},
 );
-
-test('paints stripes beneath an outlined canvas inside its border', async () => {
-	const [actual] = await renderFramesOnWeb({
-		composition: gradientLayers,
-		frames: [31],
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	const reference = new OffscreenCanvas(320, 180);
-	const ctx = reference.getContext('2d')!;
-	// Rasterize the ordinary box in this browser so WebKit applies the
-	// same gradient dithering. Draw the canvas bitmap separately.
-	const image = new Image();
-	image.src =
-		'data:image/svg+xml;charset=utf-8,' +
-		encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="304" height="164">
-		<foreignObject width="304" height="164">
-			<div xmlns="http://www.w3.org/1999/xhtml" style="width:288px;height:148px;border:8px solid green;background:repeating-linear-gradient(90deg, black 0px 24px, blue 24px 48px)"></div>
-		</foreignObject>
-	</svg>`);
-	await image.decode();
-	ctx.fillStyle = 'white';
-	ctx.fillRect(0, 0, 320, 180);
-	ctx.fillStyle = 'red';
-	ctx.fillRect(4, 4, 312, 172);
-	ctx.drawImage(image, 8, 8);
-	ctx.fillRect(136, 76, 80, 60);
-	const diff = await compareNativePixels(
-		await reference.convertToBlob(),
-		await actual.blob({format: 'png'}),
-	);
-	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
-});
