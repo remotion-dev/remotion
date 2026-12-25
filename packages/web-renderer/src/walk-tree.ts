@@ -97,6 +97,30 @@ type Fragment = {
 	paintedBackdrop: boolean;
 };
 
+// These containers paint their own box separately from their descendants.
+// Keep controls, replaced content and table layouts out of the split traversal.
+const wrapperTags = new Set([
+	'div',
+	'span',
+	'section',
+	'article',
+	'main',
+	'header',
+	'footer',
+	'aside',
+	'nav',
+	'figure',
+	'figcaption',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'p',
+	'a',
+]);
+
 export const createPaintOrderTraversal = ({
 	projectedOrigin,
 	interleavedGroups,
@@ -334,11 +358,9 @@ export const createPaintOrderTraversal = ({
 				// Paint the wrapper's background, border and shadows in its original
 				// group. Only the overflow clip follows the raised descendants.
 				if (
-					!(
-						node instanceof HTMLDivElement || node instanceof HTMLSpanElement
-					) ||
-					layout.backgroundClip !== 'border-box' ||
-					layout.outlineStyle !== 'none' ||
+					!wrapperTags.has(node.localName) ||
+					layout.display.includes('table') ||
+					layout.backgroundClip.includes('text') ||
 					layout.clipPath !== 'none' ||
 					layout.backdropFilter !== 'none' ||
 					layout.willChange !== 'auto' ||

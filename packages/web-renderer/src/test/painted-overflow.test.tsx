@@ -135,7 +135,14 @@ test('restores painted overflow clips on either side of an intervening sibling',
 
 	// The red panel fits inside the rounded padding box. Moving it into the
 	// wrapper keeps its pixels and stacking level, but avoids splitting the clip.
-	for (const border of [0, 4]) {
+	for (const [Wrapper, border, backgroundClip, outline] of [
+		['div', 0, 'border-box', 'none'],
+		['div', 4, 'border-box', 'none'],
+		['section', 0, 'border-box', 'none'],
+		['div', 4, 'padding-box', 'none'],
+		['article', 4, 'content-box', '2px solid red'],
+		['div', 0, 'border-box', '2px solid black'],
+	] as const) {
 		const inset = 12 - border;
 		const middle = (offset: number) => (
 			<div
@@ -152,14 +159,17 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		);
 		const card = (nested: boolean) => () => (
 			<div style={{...box, isolation: 'isolate', background: 'white'}}>
-				<div
+				<Wrapper
 					style={{
 						...box,
 						width: 80,
 						boxSizing: 'border-box',
 						borderRadius: 16,
+						outline,
+						outlineOffset: '-3px',
 						border: border + 'px solid #135',
 						background: border ? 'linear-gradient(#456, #789)' : '#246',
+						backgroundClip,
 						boxShadow: border ? '2px 0 4px black' : 'none',
 						overflow: 'hidden',
 					}}
@@ -174,7 +184,7 @@ test('restores painted overflow clips on either side of an intervening sibling',
 							zIndex: 3,
 						}}
 					/>
-				</div>
+				</Wrapper>
 				{nested ? null : middle(12)}
 			</div>
 		);
