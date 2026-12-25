@@ -409,7 +409,11 @@ export const drawRoundedFill = async ({
 		// Rasterize the gradient once before cropping it. WebKit dithers
 		// each line independently when sampling the SVG directly.
 		// Integer density keeps every source crop on a pixel boundary.
-		const density = Math.max(1, Math.ceil(rasterScale));
+		// Inline layout can use an identity matrix for the shared CSS strip.
+		// Sample the destination transform separately for WebKit's bitmap.
+		const {a, b, c, d} = ctx.getTransform();
+		const density =
+			a === d && b === 0 && c === 0 ? Math.max(1, Math.ceil(a)) : 1;
 		const strip =
 			local &&
 			needsCssGradient(fill.backgroundImage) &&
