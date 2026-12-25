@@ -1,4 +1,5 @@
 import type {LogLevel} from 'remotion';
+import {scalePixelLengths} from './drawing/background-image-rect';
 import {parseBorderRadius} from './drawing/border-radius';
 import {
 	calculateTransforms,
@@ -270,7 +271,10 @@ export const compose = async ({
 					height,
 				),
 				borderRadius: parseBorderRadius({
-					borderRadius: computedStyle.borderRadius,
+					borderRadius: scalePixelLengths(
+						computedStyle.borderRadius,
+						wrapper.currentCSSZoom ?? 1,
+					),
 					width,
 					height,
 				}),

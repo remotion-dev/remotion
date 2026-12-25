@@ -195,6 +195,39 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		);
 	}
 
+	// The negative child needs its clip before the transparent wrapper paints.
+	const zoomedClip = (zoom: number) => () => (
+		<div style={{...box, isolation: 'isolate', background: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 120 / zoom,
+					height: 64 / zoom,
+					borderRadius: 32 / zoom,
+					overflow: 'hidden',
+					zoom,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						zIndex: -1,
+						background: '#fc3',
+					}}
+				/>
+				<div
+					style={{position: 'absolute', inset: 20 / zoom, background: '#246'}}
+				/>
+			</div>
+		</div>
+	);
+	await expectExactPixels(
+		{...base, component: zoomedClip(2)},
+		await render(zoomedClip(1)),
+		await render(zoomedClip(2)),
+	);
+
 	// The negative layer paints before the background but still has to
 	// respect the clip. Neither its center nor its overhang should be visible.
 	const behind = (negative: boolean) => () => (
