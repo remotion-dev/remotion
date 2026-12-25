@@ -5,8 +5,8 @@ import {
 	BLACK_ALPHA_60,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
-	SELECTED_BACKGROUND,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {INPUT_HOVER_CLASS_NAME} from '../../helpers/hoverable';
 import {useMobileLayout} from '../../helpers/mobile-layout';
@@ -294,7 +294,7 @@ export const Combobox: React.FC<{
 			alignItems: 'center',
 			'--remotion-studio-input-idle-icon': unhoveredIconColor,
 			borderColor: opened
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: `var(--remotion-studio-input-hover-border, ${BLACK_ALPHA_60})`,
 		} as React.CSSProperties;
 	}, [controlSize, customStyle, opened, unhoveredIconColor]);

@@ -17,7 +17,7 @@ export const INPUT_BACKGROUND = 'var(--remotion-studio-input-background)';
 export const TAB_HOVER_BACKGROUND =
 	'var(--remotion-studio-tab-hover-background)';
 export const LIGHT_COLOR = 'var(--remotion-studio-light-color)';
-export const SELECTED_BACKGROUND = 'var(--remotion-studio-white-alpha-15)';
+export const SELECTED_BACKGROUND = 'var(--remotion-studio-selected-background)';
 export const TEXT_SELECTION_BACKGROUND =
 	'var(--remotion-studio-text-selection-background)';
 export const LIGHT_TEXT = 'var(--remotion-studio-light-text)';
@@ -63,15 +63,11 @@ export const BLUE_DISABLED = 'var(--remotion-studio-blue-disabled)';
 export const UNSELECTED_GUIDE = 'var(--remotion-studio-unselected-guide)';
 export const SELECTED_GUIDE = 'var(--remotion-studio-selected-guide)';
 export const LINE_COLOR = 'var(--remotion-studio-line-color)';
-// The experimental layout uses one divider color. Each fallback preserves the classic theme.
+export const SPLITTER_COLOR = 'var(--remotion-studio-splitter-color)';
+export const TIMELINE_TRACK_SEPARATOR =
+	'var(--remotion-studio-timeline-track-separator)';
 export const getDividerColor = (classicColor: string) =>
 	`var(--remotion-studio-divider-color, ${classicColor})`;
-export const SPLITTER_COLOR = getDividerColor(
-	'var(--remotion-studio-splitter-color)',
-);
-export const TIMELINE_TRACK_SEPARATOR = getDividerColor(
-	'var(--remotion-studio-timeline-track-separator)',
-);
 
 export const LIGHT_GRAY = 'var(--remotion-studio-light-gray)';
 export const NOTIFICATION_BACKGROUND =

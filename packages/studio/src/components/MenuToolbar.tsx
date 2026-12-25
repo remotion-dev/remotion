@@ -1,7 +1,6 @@
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BACKGROUND,
@@ -23,12 +22,12 @@ import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
-import {Row} from './layout';
+import {Row, SIDEBAR_OVERLAY_WIDTH, Spacing} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
-import {MenuBuildIndicator} from './MenuBuildIndicator';
-import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
+import {MenuBuildIndicator, MenuBuildLine} from './MenuBuildIndicator';
+import {ProjectBar} from './ProjectBar';
 import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
@@ -64,6 +63,7 @@ const classicRow: React.CSSProperties = {
 
 const experimentalRow: React.CSSProperties = {
 	...row,
+	position: 'relative',
 	paddingLeft: 0,
 	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
@@ -122,10 +122,9 @@ const DeclareLicenseButton: React.FC = () => {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-	readonly showUpdates: boolean;
-}> = ({readOnlyStudio, showUpdates}) => {
+}> = ({readOnlyStudio}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
-	const {selectedSidebarPanel} = useContext(SidebarContext);
+	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
@@ -137,21 +136,27 @@ const StudioNavigation: React.FC<{
 			style={{
 				display: 'flex',
 				alignItems: 'center',
-				gap: 2,
-				height: MENU_TOOLBAR_HEIGHT,
-				width:
-					leftSidebarStatus === 'expanded' &&
-					collapsedDuringDrag !== 'left' &&
-					position
-						? position.positionInPixels + SPLITTER_HANDLE_SIZE
-						: undefined,
-				minWidth: 'max-content',
-				padding: '0 6px',
-				flexShrink: 0,
-				backgroundColor: TIMELINE_BACKGROUND_COLOR,
+				flex: 1,
+				minWidth: 0,
 			}}
 		>
-			<SidebarCollapserControl side="left" />
+			<div
+				style={{
+					display: 'flex',
+					boxSizing: 'border-box',
+					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
+					padding: '0 4px 0 8px',
+					width: leftSidebarOverlayOpen
+						? SIDEBAR_OVERLAY_WIDTH
+						: leftSidebarStatus === 'expanded' &&
+							  collapsedDuringDrag !== 'left' &&
+							  position
+							? position.positionInPixels + SPLITTER_HANDLE_SIZE
+							: undefined,
+				}}
+			>
+				<SidebarCollapserControl side="left" />
+			</div>
 			<MenuItem
 				id={menu.id}
 				label={menu.label}
@@ -164,11 +169,9 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<QuickSwitcherButton
-				variant="toolbar"
-				mode={selectedSidebarPanel === 'assets' ? 'assets' : 'compositions'}
-			/>
-			<SettingsButton showUpdates={showUpdates} />
+			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
+				<CanvasTabs />
+			</div>
 		</nav>
 	);
 };
@@ -300,11 +303,6 @@ export const MenuToolbar: React.FC<{
 	const sourceAvailable =
 		previewServerState.type === 'connected' &&
 		(!readOnlyStudio || browserStudioOperations !== null);
-	const showUpdates = canShowUpdates({
-		connectionStatus: previewServerState.type,
-		isBrowserStudio: browserStudioOperations !== null,
-		readOnlyStudio,
-	});
 	const showDeclareLicenseButton =
 		ENABLE_DECLARE_LICENSE_BUTTON &&
 		canEditStudioConfig({
@@ -351,19 +349,13 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation
-					readOnlyStudio={readOnlyStudio}
-					showUpdates={showUpdates}
-				/>
-				<div style={{flex: 1, minWidth: 0}}>
-					<CanvasTabs />
-				</div>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-					<MenuBuildIndicator mobileLayout={mobileLayout} />
 					<SidebarCollapserControl side="right" />
 				</div>
+				<MenuBuildLine />
 			</Row>
 		);
 	}
@@ -383,12 +375,15 @@ export const MenuToolbar: React.FC<{
 				/>
 			</div>
 			{mobileLayout ? null : <div style={flex} />}
-			<MenuBuildIndicator mobileLayout={mobileLayout} />
+			<Spacing x={mobileLayout ? 1 : 2} />
+			<ProjectBar>
+				<MenuBuildIndicator reserveSpace={!mobileLayout} />
+			</ProjectBar>
 			<div style={flex} />
 			<div style={fixedWidthRight}>
 				<UndoRedoButtons sourceAvailable={sourceAvailable} />
 				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-				<SettingsButton showUpdates={showUpdates} />
+				<SettingsButton />
 				<SidebarCollapserControl side="right" />
 			</div>
 		</Row>

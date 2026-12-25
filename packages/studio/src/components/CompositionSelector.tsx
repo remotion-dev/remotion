@@ -23,6 +23,7 @@ import {
 	useOptimisticCompositionOperations,
 } from '../helpers/optimistic-composition-operations';
 import {ExpandedFoldersContext} from '../helpers/persist-open-folders';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {FolderContext} from '../state/folders';
 import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
@@ -33,6 +34,7 @@ import {
 } from './composition-selector-drag-data';
 import {CompositionSelectorItem} from './CompositionSelectorItem';
 import {ContextMenuForTarget} from './ContextMenu';
+import {CompositionPanelFooter} from './ExplorerPanelFooter';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
 import {ExplorerQuickSwitcherTrigger} from './QuickSwitcher/ExplorerQuickSwitcherTrigger';
@@ -160,6 +162,7 @@ const getAutoScrollSpeed = ({
 export const CompositionSelector: React.FC<{
 	readonly onCompositionSelected: (() => void) | null;
 }> = ({onCompositionSelected}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {compositions, canvasContent, folders} = useContext(
 		Internals.CompositionManager,
 	);
@@ -176,7 +179,7 @@ export const CompositionSelector: React.FC<{
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const connectionStatus = useContext(StudioServerConnectionCtx)
 		.previewServerState.type;
-	const getRootContextMenuItems = useCallback(() => {
+	const menuItems = useMemo(() => {
 		return getRootCompositionMenuItems({
 			connectionStatus,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
@@ -190,6 +193,10 @@ export const CompositionSelector: React.FC<{
 		setCompositionSortOrder,
 		setSelectedModal,
 	]);
+	const getRootContextMenuItems = useCallback(
+		() => menuItems.allItems,
+		[menuItems],
+	);
 	const [rootDragHovered, setRootDragHovered] = useState(false);
 	const [folderDropTarget, setFolderDropTarget] = useState<string | null>(null);
 	const listStyle = useMemo((): React.CSSProperties => {
@@ -407,10 +414,12 @@ export const CompositionSelector: React.FC<{
 				triggerRef={listRef}
 				getItems={getRootContextMenuItems}
 			/>
-			<ExplorerQuickSwitcherTrigger
-				mode="compositions"
-				getActions={getRootContextMenuItems}
-			/>
+			{experimentalLayout ? null : (
+				<ExplorerQuickSwitcherTrigger
+					mode="compositions"
+					getActions={getRootContextMenuItems}
+				/>
+			)}
 			<div
 				ref={listRef}
 				className="__remotion-vertical-scrollbar"
@@ -451,6 +460,12 @@ export const CompositionSelector: React.FC<{
 					<div data-composition-root-reorder-line style={rootReorderLine} />
 				) : null}
 			</div>
+			{experimentalLayout ? (
+				<CompositionPanelFooter
+					menuItems={menuItems}
+					sortOrder={compositionSortOrder}
+				/>
+			) : null}
 		</div>
 	);
 };

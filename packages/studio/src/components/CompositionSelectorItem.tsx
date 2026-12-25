@@ -65,7 +65,7 @@ import {useOpenInMenuApps} from './use-open-in-menu-apps';
 const rowControlStyle: React.CSSProperties = {
 	appearance: 'none',
 	border: 'none',
-	borderRadius: 4,
+	borderRadius: 'inherit',
 	display: 'flex',
 	alignItems: 'center',
 	flex: 1,

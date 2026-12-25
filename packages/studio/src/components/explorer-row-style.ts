@@ -1,43 +1,41 @@
 import type React from 'react';
+import {selectableHoverStyle} from '../helpers/hoverable';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {
-	LIGHT_TEXT,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_06,
-} from '../helpers/colors';
-import {hoverableStyle} from '../helpers/hoverable';
-import {COMPACT_CONTROL_ROW_HEIGHT, SPACING_UNIT} from './layout';
+	COMPACT_CONTROL_ROW_HEIGHT,
+	SPACING_UNIT,
+	WORKSPACE_CORNER_RADIUS,
+} from './layout';
 
-export const getExplorerRowStyle = (
-	selected: boolean,
-): React.CSSProperties => ({
-	fontSize: 13,
-	display: 'flex',
-	textDecoration: 'none',
-	cursor: 'default',
-	alignItems: 'center',
-	marginBottom: 1,
-	marginLeft: 4,
-	appearance: 'none',
-	border: 'none',
-	borderRadius: 4,
-	width: 'calc(100% - 4px)',
-	textAlign: 'left',
-	height: COMPACT_CONTROL_ROW_HEIGHT,
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-	...hoverableStyle({
-		idleBackground: selected ? WHITE_ALPHA_06 : TRANSPARENT,
-		hoverBackground: WHITE_ALPHA_06,
-		idleColor: selected ? WHITE : LIGHT_TEXT,
-		hoverColor: WHITE,
-	}),
-});
+export const EXPLORER_ROW_MARGIN_LEFT = 5;
+
+export const getExplorerRowStyle = (selected: boolean): React.CSSProperties => {
+	const newLayout = getStudioExperimentalNewLayout();
+	const marginLeft = newLayout ? EXPLORER_ROW_MARGIN_LEFT : 4;
+	return {
+		fontSize: 13,
+		display: 'flex',
+		textDecoration: 'none',
+		cursor: 'default',
+		alignItems: 'center',
+		marginBottom: 1,
+		marginLeft,
+		appearance: 'none',
+		border: 'none',
+		borderRadius: newLayout ? WORKSPACE_CORNER_RADIUS : 4,
+		width: `calc(100% - ${marginLeft}px)`,
+		textAlign: 'left',
+		height: COMPACT_CONTROL_ROW_HEIGHT,
+		userSelect: 'none',
+		WebkitUserSelect: 'none',
+		...selectableHoverStyle(selected),
+	};
+};
 
 export const getExplorerRowPadding = (level: number): React.CSSProperties => ({
 	paddingTop: 5,
 	paddingBottom: 5,
-	paddingLeft: 12 + level * 11,
+	paddingLeft: (getStudioExperimentalNewLayout() ? 7 : 12) + level * 11,
 });
 
 export const explorerRowIconStyle: React.CSSProperties = {

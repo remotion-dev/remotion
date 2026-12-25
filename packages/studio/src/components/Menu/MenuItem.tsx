@@ -1,16 +1,11 @@
 import {PlayerInternals} from '@remotion/player';
 import type {SetStateAction} from 'react';
-import React, {useCallback, useMemo, useRef} from 'react';
+import React, {useCallback, useLayoutEffect, useMemo, useRef} from 'react';
 import ReactDOM from 'react-dom';
-import {
-	WHITE,
-	LIGHT_TEXT,
-	getBackgroundFromHoverState,
-} from '../../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
+	selectableHoverStyle,
 } from '../../helpers/hoverable';
 import {
 	isPointerSessionRelease,
@@ -18,7 +13,7 @@ import {
 } from '../../helpers/pointer-session';
 import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
-import {navigationIconButtonStyle} from '../layout';
+import {navigationIconButtonStyle, WORKSPACE_CORNER_RADIUS} from '../layout';
 import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
@@ -40,7 +35,6 @@ const container: React.CSSProperties = {
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	border: 'none',
-	borderRadius: 3,
 };
 
 export type MenuId =
@@ -91,25 +85,21 @@ export const MenuItem: React.FC<{
 	});
 	const {tabIndex, getPortal} = useZIndex();
 	const experimentalLayout = getStudioExperimentalNewLayout();
+	const refreshSize = size?.refresh;
+	useLayoutEffect(() => {
+		if (selected) {
+			refreshSize?.();
+		}
+	}, [selected, refreshSize]);
 
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
 			...container,
+			borderRadius: id === 'remotion' ? WORKSPACE_CORNER_RADIUS : 3,
 			...(experimentalLayout && id === 'remotion'
 				? navigationIconButtonStyle
 				: null),
-			...hoverableStyle({
-				idleBackground: getBackgroundFromHoverState({
-					hovered: false,
-					selected,
-				}),
-				hoverBackground: getBackgroundFromHoverState({
-					hovered: true,
-					selected,
-				}),
-				idleColor: selected ? WHITE : LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
+			...selectableHoverStyle(selected),
 		};
 	}, [experimentalLayout, id, selected]);
 
@@ -121,9 +111,12 @@ export const MenuItem: React.FC<{
 		return {
 			...menuContainerTowardsBottom,
 			left: size.left,
+			transform: experimentalLayout
+				? `translateX(min(0px, calc(${size.windowSize.width - size.left}px - 100%)))`
+				: undefined,
 			top: size.top + size.height + MENU_ITEM_VERTICAL_MARGIN,
 		};
-	}, [selected, size]);
+	}, [experimentalLayout, selected, size]);
 
 	// Not for styling (which is done via CSS :hover), but for switching
 	// between menus when a menu is already open.

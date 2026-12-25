@@ -5,6 +5,7 @@ import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, useZIndex} from '../state/z-index';
 import {ExplorerPanel} from './ExplorerPanel';
+import {SIDEBAR_OVERLAY_WIDTH} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
 const overlay: React.CSSProperties = {
@@ -19,7 +20,7 @@ const panel: React.CSSProperties = {
 	position: 'fixed',
 	top: MENU_TOOLBAR_HEIGHT,
 	left: 0,
-	width: 'min(290px, calc(100% - 50px))',
+	width: SIDEBAR_OVERLAY_WIDTH,
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
 	overflow: 'hidden',
 	outline: 'none',

@@ -58,7 +58,7 @@ export type SegmentedButtonSegment = SegmentedButtonSegmentCommon &
 		  }
 	);
 
-const SEGMENTED_BUTTON_BORDER_RADIUS = 6;
+const SEGMENTED_BUTTON_BORDER_RADIUS = 5;
 
 const containerStyle: React.CSSProperties = {
 	alignItems: 'center',

@@ -23,6 +23,8 @@ import {MenuContent} from './NewComposition/MenuContent';
 
 // Some duplicate state with ContextMenu.tsx
 
+type DropdownPlacement = 'cursor' | 'top-left' | 'top-right';
+
 type OpenState =
 	| {
 			type: 'not-open';
@@ -41,12 +43,14 @@ const container: React.CSSProperties = {
 
 const InlineDropdownMenu = ({
 	triggerRef,
+	placement,
 	opened,
 	values,
 	menuTreeId,
 	onHide,
 }: {
 	readonly triggerRef: React.RefObject<HTMLDivElement | null>;
+	readonly placement: DropdownPlacement;
 	readonly opened: Extract<OpenState, {type: 'open'}>;
 	readonly values: ComboboxValue[];
 	readonly menuTreeId: number;
@@ -81,6 +85,16 @@ const InlineDropdownMenu = ({
 			return;
 		}
 
+		if (placement !== 'cursor') {
+			return {
+				...menuContainerTowardsTop,
+				bottom: size.windowSize.height - size.top + 4,
+				...(placement === 'top-left'
+					? {left: size.left}
+					: {right: size.windowSize.width - size.left - size.width}),
+			};
+		}
+
 		const spaceToRight = size.windowSize.width - size.left;
 		const spaceToLeft = size.left + size.width;
 
@@ -110,7 +124,7 @@ const InlineDropdownMenu = ({
 						right: canOpenOnLeft ? size.windowSize.width - opened.left : 0,
 					}),
 		};
-	}, [opened, size, isMobileLayout, spaceToTop, spaceToBottom]);
+	}, [opened, placement, size, isMobileLayout, spaceToTop, spaceToBottom]);
 
 	if (!portalStyle) {
 		return null;
@@ -149,12 +163,14 @@ const InlineDropdownMenu = ({
 };
 
 export const InlineDropdown = ({
+	placement,
 	values,
 	getItems,
 	onOpenChange,
 	unhoveredColor,
 	...props
 }: Omit<InlineActionProps, 'onClick'> & {
+	readonly placement: DropdownPlacement;
 	readonly values?: ComboboxValue[];
 	readonly getItems?: () => ComboboxValue[];
 	readonly onOpenChange?: (open: boolean) => void;
@@ -214,6 +230,7 @@ export const InlineDropdown = ({
 			{opened.type === 'open' ? (
 				<InlineDropdownMenu
 					triggerRef={ref}
+					placement={placement}
 					opened={opened}
 					values={opened.values ?? values ?? []}
 					menuTreeId={menuTreeId}

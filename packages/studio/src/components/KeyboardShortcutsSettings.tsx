@@ -484,6 +484,7 @@ export const KeyboardShortcutsSettings: React.FC<{
 											</span>
 											<span style={actionCell}>
 												<InlineDropdown
+													placement="cursor"
 													renderAction={(color) => <CaretDown color={color} />}
 													aria-label={`Actions for ${shortcut.action}`}
 													values={shortcutMenuItems}

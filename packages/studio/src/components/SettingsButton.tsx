@@ -3,6 +3,7 @@ import {Internals} from 'remotion';
 import {LIGHT_TEXT, WARNING_COLOR} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {GearIcon} from '../icons/gear';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
@@ -10,27 +11,27 @@ import {navigationIconButtonStyle} from './layout';
 import {useUpdateStatus} from './UpdateStatusContext';
 import {useOpenSettings} from './use-open-settings';
 
-export const SettingsButton: React.FC<{
-	readonly showUpdates: boolean;
-}> = ({showUpdates}) => {
+export const SettingsButton: React.FC = () => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const settingsOpen = canvasContent?.type === 'settings';
 	const openSettings = useOpenSettings();
+	const {setLeftSidebarOverlayOpen} = useContext(SidebarContext);
 	const {info, knownBugs} = useUpdateStatus();
-	const updateAvailable =
-		showUpdates &&
-		Boolean(info?.updateAvailable || info?.skillsUpdateAvailable);
-	const hasBugfixesAvailable =
-		showUpdates &&
-		Boolean(info?.updateAvailable && knownBugs && knownBugs.length > 0);
+	const updateAvailable = Boolean(
+		info?.updateAvailable || info?.skillsUpdateAvailable,
+	);
+	const hasBugfixesAvailable = Boolean(
+		info?.updateAvailable && knownBugs && knownBugs.length > 0,
+	);
 	const onClick = useCallback(() => {
 		if (settingsOpen) {
+			setLeftSidebarOverlayOpen(false);
 			return;
 		}
 
 		openSettings(updateAvailable ? 'updates' : null, null);
-	}, [openSettings, settingsOpen, updateAvailable]);
+	}, [openSettings, settingsOpen, setLeftSidebarOverlayOpen, updateAvailable]);
 
 	const renderGearIcon: RenderInlineAction = useCallback((color) => {
 		return <GearIcon color={color} width={16} height={16} />;

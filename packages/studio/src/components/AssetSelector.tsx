@@ -7,6 +7,7 @@ import {BACKGROUND, LIGHT_TEXT, WHITE_ALPHA_06} from '../helpers/colors';
 import {buildAssetFolderStructure} from '../helpers/create-folder-tree';
 import {toggleBooleanMapKey} from '../helpers/persist-boolean-map';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import useAssetDragEvents, {
 	getRenderOutputDragData,
 	isAssetUploadDragEvent,
@@ -14,6 +15,7 @@ import useAssetDragEvents, {
 import {FolderContext} from '../state/folders';
 import {useZIndex} from '../state/z-index';
 import {AssetFolderTree} from './AssetSelectorItem';
+import {AssetPanelFooter} from './ExplorerPanelFooter';
 import {pickFilesToImport} from './import-assets';
 import {inlineCodeSnippet} from './Menu/styles';
 import type {ComboboxValue} from './NewComposition/ComboBox';
@@ -33,6 +35,7 @@ const container: React.CSSProperties = {
 const emptyState: React.CSSProperties = {
 	display: 'flex',
 	flex: 1,
+	overflowY: 'auto',
 	justifyContent: 'center',
 	alignItems: 'center',
 	textAlign: 'center',
@@ -45,7 +48,8 @@ const label: React.CSSProperties = {
 	fontSize: 14,
 };
 
-const baseList: React.CSSProperties = {
+const list: React.CSSProperties = {
+	flex: 1,
 	overflowY: 'auto',
 	paddingTop: 4,
 	paddingBottom: 4,
@@ -54,6 +58,7 @@ const baseList: React.CSSProperties = {
 export const AssetSelector: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({readOnlyStudio}) => {
+	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {tabIndex} = useZIndex();
 	const {assetFoldersExpanded, setAssetFoldersExpanded} =
 		useContext(FolderContext);
@@ -63,13 +68,6 @@ export const AssetSelector: React.FC<{
 	const shouldAllowUpload =
 		getBrowserStudioOperations() !== null ||
 		(connectionStatus === 'connected' && !readOnlyStudio);
-
-	const list: React.CSSProperties = useMemo(() => {
-		return {
-			...baseList,
-			height: '100%',
-		};
-	}, []);
 
 	const staticFiles = useStaticFiles();
 	const publicFolderExists = window.remotion_publicFolderExists;
@@ -218,6 +216,7 @@ export const AssetSelector: React.FC<{
 		},
 		[writeFilesToPublicFolder],
 	);
+	const uploadToRoot = useCallback(() => uploadAssets(null), [uploadAssets]);
 	const getAssetActions = useCallback((): ComboboxValue[] => {
 		return [
 			{
@@ -225,7 +224,7 @@ export const AssetSelector: React.FC<{
 				keyHint: null,
 				label: 'Upload...',
 				leftItem: null,
-				onClick: () => uploadAssets(null),
+				onClick: uploadToRoot,
 				quickSwitcherLabel: 'Upload assets...',
 				subMenu: null,
 				type: 'item',
@@ -233,7 +232,7 @@ export const AssetSelector: React.FC<{
 				disabled: !shouldAllowUpload,
 			},
 		];
-	}, [shouldAllowUpload, uploadAssets]);
+	}, [shouldAllowUpload, uploadToRoot]);
 
 	return (
 		<div
@@ -242,10 +241,12 @@ export const AssetSelector: React.FC<{
 			onDragOver={shouldAllowUpload ? onDragOver : undefined}
 			onDrop={shouldAllowUpload ? onDrop : undefined}
 		>
-			<ExplorerQuickSwitcherTrigger
-				mode="assets"
-				getActions={getAssetActions}
-			/>
+			{experimentalLayout ? null : (
+				<ExplorerQuickSwitcherTrigger
+					mode="assets"
+					getActions={getAssetActions}
+				/>
+			)}
 			{staticFiles.length === 0 ? (
 				publicFolderExists ? (
 					<div style={emptyState}>
@@ -288,6 +289,12 @@ export const AssetSelector: React.FC<{
 					/>
 				</div>
 			)}
+			{experimentalLayout ? (
+				<AssetPanelFooter
+					onUpload={uploadToRoot}
+					disabled={!shouldAllowUpload}
+				/>
+			) : null}
 		</div>
 	);
 };

@@ -15,7 +15,7 @@ import {
 	useIsStill,
 	useIsVideoComposition,
 } from '../helpers/is-current-selected-still';
-import {useMobileLayout} from '../helpers/mobile-layout';
+import {MOBILE_LAYOUT_BREAKPOINT} from '../helpers/mobile-layout';
 import {TIMELINE_PADDING} from '../helpers/timeline-layout';
 import {loadLoopOption, loopSetterRef} from '../state/loop';
 import {AddMarkerShortcut} from './AddMarkerShortcut';
@@ -118,7 +118,8 @@ export const PreviewToolbar: React.FC<{
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
 	});
-	const width = Math.round(size?.width ?? 0);
+	const width = Math.round(size?.width ?? window.innerWidth);
+	const isNarrow = width < MOBILE_LAYOUT_BREAKPOINT;
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
 			...container,
@@ -149,18 +150,6 @@ export const PreviewToolbar: React.FC<{
 	useImperativeHandle(loopSetterRef, () => setLoop, [setLoop]);
 
 	const isFullscreenSupported = checkFullscreenSupport();
-	const isMobileLayout = useMobileLayout();
-	const playPause = (
-		<PreviewToolbarControl>
-			<PlayPause
-				bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}
-				loop={loop}
-				playbackRate={playbackRate}
-				muted={playerMuted}
-				hideNavigationControls={isMobileLayout}
-			/>
-		</PreviewToolbarControl>
-	);
 
 	return (
 		<div
@@ -178,12 +167,12 @@ export const PreviewToolbar: React.FC<{
 			</div>
 			<div style={sideContainer}>
 				<div style={padding} />
-				{isMobileLayout ? null : (
+				{isNarrow ? null : (
 					<PreviewToolbarControl>
 						<SizeSelector />
 					</PreviewToolbarControl>
 				)}
-				{!isMobileLayout && (isStill || isVideoComposition) ? (
+				{!isNarrow && (isStill || isVideoComposition) ? (
 					<>
 						<Spacing x={2} />
 						<PreviewToolbarControl>
@@ -194,7 +183,7 @@ export const PreviewToolbar: React.FC<{
 						</PreviewToolbarControl>
 					</>
 				) : null}
-				{isMobileLayout ? (
+				{isNarrow ? (
 					<>
 						<PreviewToolbarControl>
 							<PreviewToolbarOverflowButton
@@ -212,7 +201,7 @@ export const PreviewToolbar: React.FC<{
 						<Spacing x={1.5} />
 					</>
 				) : null}
-				{isVideoComposition && isMobileLayout ? (
+				{isVideoComposition && isNarrow ? (
 					<PreviewToolbarControl>
 						<MuteToggle muted={playerMuted} setMuted={setPlayerMuted} />
 					</PreviewToolbarControl>
@@ -220,10 +209,7 @@ export const PreviewToolbar: React.FC<{
 			</div>
 			<Flex />
 
-			{isVideoComposition && isMobileLayout ? (
-				<div style={playButtonStyle}>{playPause}</div>
-			) : null}
-			{isVideoComposition && !isMobileLayout ? (
+			{isVideoComposition && !isNarrow ? (
 				<>
 					<Spacing x={2} />
 					<PreviewToolbarControl>
@@ -233,30 +219,42 @@ export const PreviewToolbar: React.FC<{
 						<MuteToggle muted={playerMuted} setMuted={setPlayerMuted} />
 					</PreviewToolbarControl>
 					<Spacing x={1} />
+				</>
+			) : null}
+			{isVideoComposition ? (
+				<>
 					<PreviewToolbarControl>
-						<TimelineInOutPointToggle />
+						<TimelineInOutPointToggle hidden={isNarrow} />
 					</PreviewToolbarControl>
 					<AddMarkerShortcut />
-					<Spacing x={3} />
-					{playPause}
-					<Spacing x={3} />
+					{isNarrow ? null : <Spacing x={3} />}
+					<div style={isNarrow ? playButtonStyle : toolbarControl}>
+						<PreviewToolbarControl>
+							<PlayPause
+								bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}
+								loop={loop}
+								playbackRate={playbackRate}
+								muted={playerMuted}
+								hideNavigationControls={isNarrow}
+							/>
+						</PreviewToolbarControl>
+					</div>
+					{isNarrow ? null : <Spacing x={3} />}
 				</>
 			) : null}
 			{showCanvasViewControls ? (
 				<>
-					{isMobileLayout ? null : (
+					{isNarrow ? null : (
 						<PreviewToolbarControl>
 							<CheckboardToggle />
 						</PreviewToolbarControl>
 					)}
-					{readOnlyStudio ||
-					isMobileLayout ||
-					!showCompositionControls ? null : (
+					{readOnlyStudio || isNarrow || !showCompositionControls ? null : (
 						<PreviewToolbarControl>
 							<SnappingToggle />
 						</PreviewToolbarControl>
 					)}
-					{isMobileLayout ? null : (
+					{isNarrow ? null : (
 						<PreviewToolbarControl>
 							<PreviewViewOptionsDropdown
 								showCompositionControls={showCompositionControls}
@@ -268,19 +266,19 @@ export const PreviewToolbar: React.FC<{
 			<Spacing x={2} />
 			{canvasContent && isFullscreenSupported ? (
 				<PreviewToolbarControl>
-					<FullScreenToggle hidden={isMobileLayout} />
+					<FullScreenToggle hidden={isNarrow} />
 				</PreviewToolbarControl>
 			) : null}
 			<Flex />
 			<div style={sideContainer}>
 				<Flex />
-				{isMobileLayout ? null : <FpsCounter playbackSpeed={playbackRate} />}
+				{isNarrow ? null : <FpsCounter playbackSpeed={playbackRate} />}
 				<Spacing x={2} />
 				<PreviewToolbarControl>
 					<RenderButton
 						readOnlyStudio={readOnlyStudio}
 						size="compact"
-						narrow={isMobileLayout}
+						narrow={isNarrow}
 					/>
 				</PreviewToolbarControl>
 				<div style={renderRightSpacing} />

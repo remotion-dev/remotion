@@ -11,9 +11,9 @@ import React, {
 import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
 import {
-	BACKGROUND,
 	BLUE,
 	LIGHT_TEXT,
+	SELECTED_BACKGROUND,
 	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
@@ -208,7 +208,7 @@ const canvasContainer: React.CSSProperties = {
 const titleBarTabsStyle: React.CSSProperties = {
 	justifyContent: 'flex-start',
 	gap: 1,
-	padding: '3px 2px 3px 0',
+	paddingBlock: 3,
 };
 
 const tabWrapperStyle: React.CSSProperties = {
@@ -238,6 +238,11 @@ const tabStyle: React.CSSProperties = {
 	position: 'relative',
 	width: '100%',
 	boxSizing: 'border-box',
+};
+
+const selectedTabStyle: React.CSSProperties = {
+	...tabStyle,
+	backgroundColor: SELECTED_BACKGROUND,
 };
 
 const titleBarTabStyle: React.CSSProperties = {
@@ -647,7 +652,7 @@ const CanvasTab: React.FC<{
 					}}
 					style={{
 						...titleBarTabStyle,
-						backgroundColor: selected ? BACKGROUND : TRANSPARENT,
+						backgroundColor: selected ? SELECTED_BACKGROUND : TRANSPARENT,
 					}}
 				>
 					{tabLabel}
@@ -656,7 +661,7 @@ const CanvasTab: React.FC<{
 				<Tab
 					selected={selected}
 					onClick={selected ? noop : () => onSelect(tab, false)}
-					style={tabStyle}
+					style={selected ? selectedTabStyle : tabStyle}
 				>
 					{tabLabel}
 				</Tab>

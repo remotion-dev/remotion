@@ -6,11 +6,12 @@ import {
 	WHITE,
 } from '../helpers/colors';
 import {SidebarContext} from '../state/sidebar';
+import {EXPLORER_ROW_MARGIN_LEFT} from './explorer-row-style';
 import {RenderQueueContext} from './RenderQueue/context';
-import {SegmentedControl} from './SegmentedControl';
+import {SidebarSegmentedControl} from './SegmentedControl';
 
 const header: React.CSSProperties = {
-	padding: '5px 32px 5px 6px',
+	padding: `5px ${EXPLORER_ROW_MARGIN_LEFT}px`,
 	borderBottom: DIVIDER_BORDER,
 };
 
@@ -41,9 +42,7 @@ export const SidebarPanelButtons: React.FC<{
 
 	return (
 		<div style={header}>
-			<SegmentedControl
-				size="compact"
-				needsWrapping={false}
+			<SidebarSegmentedControl
 				items={[
 					{
 						key: 'compositions',
