@@ -1,10 +1,16 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {isReplacedElement} from './has-transform';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
+
+export const isConicBackground = (image: string) =>
+	image.startsWith('conic-gradient(') &&
+	splitAtTopLevel(image, ',').length === 1;
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -51,13 +57,16 @@ export const drawRoundedFill = async ({
 	}
 
 	const {width, height, left, top} = rect;
+	const conic = isConicBackground(style.backgroundImage);
 	const bordered = style.borderWidth !== '0px';
 	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
 		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+			element instanceof HTMLDivElement ||
+			element instanceof HTMLSpanElement ||
+			(conic && element instanceof HTMLElement && !isReplacedElement(element))
 		) ||
 		(bordered &&
 			(style.borderStyle !== 'solid' ||
@@ -82,7 +91,8 @@ export const drawRoundedFill = async ({
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		(!hasRepeatingGradient(style.backgroundImage) &&
+		(!conic &&
+			!hasRepeatingGradient(style.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			)) ||
