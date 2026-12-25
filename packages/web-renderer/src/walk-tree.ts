@@ -11,6 +11,7 @@ import {
 	hasTransformCssValue,
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
+import {isHiddenInComposition} from './drawing/is-hidden-in-composition';
 import {
 	hasApplicableAnimation,
 	getStackLevel,
@@ -20,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
+import {getProjectedFill} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
