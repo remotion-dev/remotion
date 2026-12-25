@@ -92,8 +92,9 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
-	// Whole-pixel translation preserves the coverage of the image.
-	const matrix = ctx.getTransform();
+	// Inline fragments share a strip rasterized in CSS pixels. The destination
+	// applies its transform when each fragment is drawn from that strip.
+	const matrix = slices ? new DOMMatrix() : ctx.getTransform();
 
 	if (
 		matrix.a <= 0 ||
