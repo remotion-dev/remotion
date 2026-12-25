@@ -223,3 +223,68 @@ test('a clipped panel preserves a zoomed child border', async () => {
 		},
 	);
 });
+
+test('keeps isolated blend groups inside a geometry clip', async () => {
+	await expectClip(
+		() => (
+			<div
+				style={{
+					position: 'relative',
+					width: 320,
+					height: 160,
+					background: 'red',
+					clipPath: 'border-box',
+				}}
+			>
+				<div style={{position: 'absolute', inset: 0, isolation: 'isolate'}}>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'blue',
+							mixBlendMode: 'screen',
+						}}
+					/>
+				</div>
+			</div>
+		),
+		(ctx) => {
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(0, 0, 320, 160);
+		},
+	);
+});
+
+test('keeps RTL flex items in a scaled geometry clip', async () => {
+	await expectClip(
+		() => (
+			<div
+				style={{
+					position: 'relative',
+					width: 160,
+					height: 80,
+					clipPath: 'border-box',
+					transform: 'scale(2)',
+					transformOrigin: 'top left',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						display: 'flex',
+						direction: 'rtl',
+					}}
+				>
+					<div style={{width: 80, height: 80, background: 'red'}} />
+					<div style={{width: 80, height: 80, background: 'blue'}} />
+				</div>
+			</div>
+		),
+		(ctx) => {
+			ctx.fillRect(160, 0, 160, 160);
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(0, 0, 160, 160);
+		},
+	);
+});

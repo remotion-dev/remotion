@@ -609,13 +609,13 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
-	// The direct fill uses already zoomed bounds, but CSS mask lengths
-	// are measured before zoom. Use the mask viewport to apply zoom once.
+	// Paint geometry-box and shape() clips from the live layout. Replaying
+	// child boxes would lose CSS zoom, isolation and writing direction.
 	const resource = precompositing.needsSvgClip;
 	const cssMask = typeof resource === 'string' && usesCssClipMask(resource);
-	const zoomedMask = cssMask && (element.currentCSSZoom ?? 1) !== 1;
+
 	const scaledInsetPaint =
-		scaledInset && !zoomedMask && opacity === 1
+		scaledInset && !cssMask && opacity === 1
 			? getInsetPaint(element, computedStyle)
 			: null;
 	// Keep the mask and the blur on the same local surface, including
@@ -1217,7 +1217,7 @@ export const processNode = async ({
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
-			!zoomedMask &&
+			!cssMask &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
