@@ -204,6 +204,19 @@ const projectsToRect = (m: DOMMatrix) =>
 	[m.a, m.d, m.e, m.f].every(Number.isFinite) &&
 	Number.isFinite(m.inverse().m11);
 
+// The minimum w is at a corner since w is affine on this rectangle.
+const crossesCameraPlane = ({
+	matrix,
+	dimensions,
+}: {
+	matrix: DOMMatrixReadOnly;
+	dimensions: DOMRectReadOnly;
+}) => {
+	const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;
+	const y = matrix.m24 < 0 ? dimensions.bottom : dimensions.top;
+	return matrix.transformPoint({x, y}).w <= 0;
+};
+
 // Depth partitioning and painting must use the same plane. Otherwise
 // the split can cut through the wrong card after snapping a layer origin.
 export const getProjectedFill = (
@@ -256,15 +269,8 @@ export const getProjectedFill = (
 	}
 
 	const geometry = transforms.getProjectedFillGeometry(origin);
-	if (opacity !== 1 || origin) {
-		// drawPerspectiveFill rejects a face crossing the camera plane. Use
-		// layout bounds for both the fallback texture and depth splitting.
-		// The minimum w is at a corner since w is affine on this rectangle.
-		const {matrix, dimensions} = geometry;
-		const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;
-		const y = matrix.m24 < 0 ? dimensions.bottom : dimensions.top;
-		if (matrix.transformPoint({x, y}).w <= 0) return null;
-	}
+	// Keep the fallback texture and depth split in layout space at the camera.
+	if ((opacity !== 1 || origin) && crossesCameraPlane(geometry)) return null;
 
 	return {in3DGroup, ...geometry, opacity, color};
 };
@@ -312,10 +318,11 @@ const rebaseProjectedOrigin = (
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
-const getTexturePlacement = (
+export const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 	origin: ProjectedOrigin | null,
+	preserve3d: boolean,
 ) => {
 	const {precompositing, dimensions, totalMatrix} = transforms;
 	const mask = precompositing.needsMaskImage;
@@ -338,13 +345,22 @@ const getTexturePlacement = (
 		!Number.isInteger(dimensions.width) ||
 		!Number.isInteger(dimensions.height) ||
 		!(element instanceof HTMLDivElement) ||
-		hasPreserve3dParent(element) ||
 		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return null;
+	const group = preserve3d || hasPreserve3dParent(element);
+	if (
+		group &&
+		(origin ||
+			!precompositing.needs3DTransformViaWebGL ||
+			transforms.computedStyle.borderRadius === '0px' ||
+			!supportsProjectedGroups(navigator.userAgent))
 	)
 		return null;
 	const projected = transforms.getProjectedFillGeometry(origin);
 	// Motion paths and fractional scrollers retain the original measurement.
 	if (projected.dimensions === dimensions) return null;
+	if (group && crossesCameraPlane(projected)) return null;
 	const left = Math.round(projected.dimensions.x);
 	const top = Math.round(projected.dimensions.y);
 	const dx = left - dimensions.x;
@@ -588,8 +604,8 @@ export const processNode = async ({
 				}
 			: null);
 	const plane =
-		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
-			? getTexturePlacement(element, transforms, alignment)
+		scale === 1 && precompositing.needs3DTransformViaWebGL
+			? getTexturePlacement(element, transforms, alignment, preserve3d)
 			: null;
 	// A solid face can snap to this grid without needing a texture.
 	const grid = plane ? alignment : origin;

@@ -268,6 +268,7 @@ import {
 } from './fixtures/rotated-canvas';
 import {rotatedCaption} from './fixtures/rotated-caption';
 import {roundedChart} from './fixtures/rounded-chart';
+import {roundedPlanes} from './fixtures/rounded-planes';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
@@ -503,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
+			<Composition {...roundedPlanes} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
 			<Composition {...coverZoom} />

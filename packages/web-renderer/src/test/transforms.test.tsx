@@ -928,7 +928,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 	expect(plan.getProjectedFillGeometry(null).dimensions.top).toBe(119.5);
 });
 
-test('intersecting solid cards split at the painted axis', (t) => {
+test('intersecting solid and rounded cards split at the painted axis', (t) => {
 	if (!supportsProjectedGroups(navigator.userAgent)) {
 		t.skip();
 		return;
@@ -954,6 +954,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	t.onTestFinished(() => root.remove());
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
+			snapTextures: true,
 			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {
@@ -982,6 +983,11 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	const snapped = getSplits();
 	expect(snapped.length).toBeGreaterThan(0);
 	for (const x of snapped) expect(x).toBeCloseTo(244, 4);
+	for (const child of Array.from(group.children) as HTMLElement[])
+		child.style.borderRadius = '8px';
+	const rounded = getSplits();
+	expect(rounded.length).toBeGreaterThan(0);
+	for (const x of rounded) expect(x).toBeCloseTo(244, 4);
 	// With one edge behind the camera the texture pass uses unsnapped geometry.
 	root.style.perspective = '20px';
 	root.style.width = '160px';
