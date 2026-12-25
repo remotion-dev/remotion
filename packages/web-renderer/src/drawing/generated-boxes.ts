@@ -572,7 +572,10 @@ export const drawGeneratedBoxes = async ({
 				const axis = style.flexDirection.startsWith('column')
 					? 'height'
 					: 'width';
-				const used = box.style[axis];
+				// Compare the two resolved content sizes before restoring the
+				// scrollbar gutter that the replica will reserve a second time.
+				const used = parseFloat(pseudo[axis]);
+				const gutter = parseFloat(box.style[axis]) - used;
 				const shrink = pseudo.flexShrink;
 				const frame = {flexShrink: '0', flexGrow: '0'};
 				const animation = element.animate([frame, frame], {
@@ -580,9 +583,9 @@ export const drawGeneratedBoxes = async ({
 					duration: Infinity,
 				});
 				try {
-					const basis = getComputedStyle(element, selector)[axis];
-					if (parseFloat(basis) > parseFloat(used))
-						box.style.flex = '0 ' + shrink + ' ' + basis;
+					const basis = parseFloat(getComputedStyle(element, selector)[axis]);
+					if (basis > used)
+						box.style.flex = '0 ' + shrink + ' ' + (basis + gutter) + 'px';
 				} finally {
 					animation.cancel();
 				}

@@ -112,6 +112,8 @@ const Component = () => {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
 				<style>{`
+.generated-wrap-scroll::before{content:"";width:0;height:24px}
+.generated-wrap-scroll::after{content:"";width:110px;height:24px;overflow:hidden;scrollbar-gutter:stable;background:linear-gradient(transparent,transparent) lime content-box}
 .generated-gutter[data-frame="161"]::-webkit-scrollbar{width:15px}
 .generated-gutter[data-frame="162"]::-webkit-scrollbar{width:22px}
 .generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}
@@ -129,6 +131,18 @@ const Component = () => {
 						scrollbarGutter: 'stable',
 					}}
 				/>
+				{frame === 139 ? (
+					<div
+						className="generated-wrap-scroll"
+						style={{
+							position: 'absolute',
+							top: 48,
+							width: 100,
+							display: 'flex',
+							flexWrap: 'wrap',
+						}}
+					/>
+				) : null}
 			</AbsoluteFill>
 		);
 	}

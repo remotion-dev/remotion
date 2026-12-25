@@ -210,7 +210,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	// An SVG image can use classic scrollbars on an overlay-scrollbar system.
 	const probe = document.createElement('div');
 	probe.style.cssText =
-		'position:fixed;width:100px;height:100px;overflow:scroll';
+		'position:fixed;width:320px;height:200px;overflow:scroll;direction:rtl;scrollbar-gutter:stable';
 	document.body.appendChild(probe);
 	const scrollbarWidth =
 		probe.clientWidth === probe.offsetWidth ? 'none' : 'auto';
