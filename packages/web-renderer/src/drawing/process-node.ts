@@ -1636,6 +1636,9 @@ export const processNode = async ({
 		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
+			// Keep the projection pass for translucent groups. Chromium applies
+			// opacity after projection with different rounding from drawImage().
+			directProjection: zoom !== null && !hasBackdrop && opacity === 1,
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,

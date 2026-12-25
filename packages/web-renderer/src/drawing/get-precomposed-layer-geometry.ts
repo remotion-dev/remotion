@@ -22,6 +22,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	directProjection,
 	alignBackdrop,
 	gradientDepth,
 	preserveGradientDensity,
@@ -33,6 +34,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	directProjection: boolean;
 	alignBackdrop: boolean;
 	perspectiveShadow: boolean;
 	gradientDepth: number | null;
@@ -218,7 +220,7 @@ export const getPrecomposedLayerGeometry = ({
 					// A front-facing layer on the output grid only needs translation.
 					// Projecting it as two triangles can expose a seam as the crop moves.
 					projectedRect:
-						!alignBackdrop &&
+						directProjection &&
 						!gradientDepth &&
 						totalMatrix.m13 === 0 &&
 						totalMatrix.m23 === 0 &&
