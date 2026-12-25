@@ -1100,44 +1100,51 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each(['blur(4px)', 'invert(1)'])(
-	'preserves the outer filter %s of a hinted backdrop root',
-	async (filter) => {
+test.runIf(server.browser === 'chromium')(
+	'preserves the outer filter of a hinted backdrop root',
+	async () => {
 		const box = {position: 'absolute', inset: 0} as const;
 		await expectNativePixels({
-			scale: 1,
-			frame: 0,
-			composition: {
-				id: 'outer-blur',
-				width: 88,
-				height: 64,
-				durationInFrames: 1,
-				fps: 30,
-				component: () => (
-					<div
-						style={{
-							...box,
-							background: 'linear-gradient(90deg,black 50%,white 50%)',
-						}}
-					>
+			columns: 2,
+			cases: [
+				'blur(4px)',
+				'invert(1)',
+				'brightness(0.5) blur(4px)',
+				'blur(4px) brightness(0.5)',
+			].map((filter, index) => ({
+				frame: 0,
+				composition: {
+					id: 'outer-filter-' + index,
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
 						<div
 							style={{
 								...box,
-								willChange: 'opacity',
-								backdropFilter: filter,
+								background: 'linear-gradient(90deg,black 50%,white 50%)',
 							}}
 						>
 							<div
 								style={{
 									...box,
-									inset: '8px 66px 8px 8px',
-									backdropFilter: 'blur(4px)',
+									willChange: 'opacity',
+									backdropFilter: filter,
 								}}
-							/>
+							>
+								<div
+									style={{
+										...box,
+										inset: '8px 66px 8px 8px',
+										backdropFilter: 'blur(4px)',
+									}}
+								/>
+							</div>
 						</div>
-					</div>
-				),
-			},
+					),
+				},
+			})),
 		});
 	},
 );

@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur, isBackdropColorFilter} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	isBackdropColorFilter,
+	splitBackdropBlur,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -1766,8 +1770,10 @@ export const processNode = async ({
 		// The group opacity is applied after the completed layer is clipped.
 		const simpleBackdropGroup =
 			precompositing.needsIsolation &&
-			(backdropBlur ||
-				(hasBackdrop && isBackdropColorFilter(computedStyle.backdropFilter))) &&
+			hasBackdrop &&
+			(isBackdropColorFilter(computedStyle.backdropFilter) ||
+				(computedStyle.backdropFilter.includes('blur(') &&
+					splitBackdropBlur(computedStyle.backdropFilter) !== null)) &&
 			totalMatrix.isIdentity &&
 			scale === 1 &&
 			layerScale === 1 &&
