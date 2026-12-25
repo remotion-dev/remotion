@@ -3,6 +3,18 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
+	if (frame >= 20) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`.${className}::before{content:"";position:absolute;inset:60px 24px;background:blue}
+ .${className} > div::after{content:"";display:block;position:${frame === 20 ? 'relative' : 'static'};width:120px;height:120px;background:lime}`}</style>
+				<div className={className} style={{position: 'absolute', inset: 0}}>
+					<div style={{width: 200, height: 200, backgroundColor: 'red'}} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 18) {
 		const projected = frame === 19;
 		return (
@@ -253,5 +265,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 20,
+	durationInFrames: 22,
 } as const;

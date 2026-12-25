@@ -1089,13 +1089,14 @@ export const drawElement = async ({
 		!hidden && !paintedRoundedFill && !shadowBox && outlined;
 	let paintedInset = false;
 	if (decorated && element instanceof HTMLDivElement) {
+		const pending = internalState.positionedDecorations.get(element);
 		paintedInset =
 			(await drawGeneratedBoxes({
 				defer:
-					phase && phase !== 'before'
+					pending || (phase && phase !== 'before')
 						? (paintDecoration) => {
 								const transform = context.getTransform();
-								drawOverlay = () => {
+								const drawLater = () => {
 									context.save();
 									try {
 										context.setTransform(transform);
@@ -1109,6 +1110,9 @@ export const drawElement = async ({
 										context.restore();
 									}
 								};
+
+								if (pending) pending.push(drawLater);
+								else drawOverlay = drawLater;
 							}
 						: null,
 				paintInsetOutline:
@@ -1196,15 +1200,22 @@ export const drawElement = async ({
 
 	// Paint ::before at the first visited positioned child. If all of them
 	// are skipped, the host cleanup paints it after ordinary content instead.
-	if (phase instanceof Set && drawOverlay) {
+	if (phase && typeof phase === 'object' && drawOverlay) {
+		const pending: Array<() => void> = [];
+		for (const leaf of phase.leaves)
+			internalState.positionedDecorations.set(leaf, pending);
 		const paint: () => void = drawOverlay;
 		drawOverlay = () => {
-			for (const child of phase) internalState.beforeChild.delete(child);
+			for (const child of phase.positioned)
+				internalState.beforeChild.delete(child);
+			for (const leaf of phase.leaves)
+				internalState.positionedDecorations.delete(leaf);
 			drawOverlay = null;
 			paint();
+			for (const drawLeaf of pending) drawLeaf();
 		};
 
-		for (const child of phase)
+		for (const child of phase.positioned)
 			internalState.beforeChild.set(child, drawOverlay);
 	}
 

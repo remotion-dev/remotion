@@ -97,6 +97,7 @@ export const makeInternalState = ({
 		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		beforeChild: new Map<Node, () => void>(),
+		positionedDecorations: new WeakMap<Element, Array<() => void>>(),
 		fillClips: new WeakMap<Element, DOMRect>(),
 		overflowClips: new Set<
 			(

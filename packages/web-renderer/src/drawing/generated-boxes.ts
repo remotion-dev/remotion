@@ -184,6 +184,7 @@ export const decorationPhase = (
 	)
 		return null;
 	const positioned = new Set<Node>();
+	const leaves: Element[] = [];
 	for (const child of element.children) {
 		const paint = getComputedStyle(child);
 		if (
@@ -196,13 +197,36 @@ export const decorationPhase = (
 			first &&
 			paint.display !== 'contents' &&
 			(paint.position !== 'static' || createsStackingContext(child))
-		)
+		) {
 			positioned.add(child);
+		} else if (
+			first &&
+			paint.overflow === 'visible' &&
+			paint.outlineStyle === 'none' &&
+			hasGeneratedBoxes(child)
+		) {
+			// A static leaf paints its background in flow. Its generated image
+			// can move above the parent's ::before if all its boxes are positioned.
+			const boxes = ['::before', '::after']
+				.map((selector) => getComputedStyle(child, selector))
+				.filter(
+					(pseudo) => pseudo.content === '""' && pseudo.display !== 'none',
+				);
+			if (
+				boxes.length &&
+				boxes.every(
+					(pseudo) =>
+						pseudo.position === 'relative' &&
+						(pseudo.zIndex === 'auto' || pseudo.zIndex === '0'),
+				)
+			)
+				leaves.push(child);
+		}
 	}
 
-	if (!positioned.size) return 'after' as const;
+	if (!positioned.size && !leaves.length) return 'after' as const;
 	if (positioned.size === element.childNodes.length) return 'before' as const;
-	return positioned;
+	return {positioned, leaves};
 };
 
 // Fast paths that flatten or replay real children must account for
