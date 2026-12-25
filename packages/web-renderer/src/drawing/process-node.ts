@@ -739,6 +739,10 @@ export const processNode = async ({
 				!element.hasChildNodes())) &&
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
+					translation:
+						totalMatrix.a === 1 || !transforms.hasIndividualTranslation()
+							? null
+							: transforms.getLayoutTranslation(),
 					ctx: context,
 					filter: precompositing.needsFilterPrecompositing,
 					visibility:

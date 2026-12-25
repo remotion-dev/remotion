@@ -70,6 +70,7 @@ const getClippedFill = (
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
 export const prepareShadowBox = async ({
+	translation,
 	filter,
 	ctx,
 	element,
@@ -80,6 +81,7 @@ export const prepareShadowBox = async ({
 	opacity,
 	visibility,
 }: {
+	translation: {x: number; y: number} | null;
 	filter: string | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -154,12 +156,17 @@ export const prepareShadowBox = async ({
 	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
 	// Chromium snaps both edges in layout space before applying the scale.
 	// Keep the original fractional position for CSS to resolve the pivot.
+	// Reapply individual translations after snapping both layout edges.
+	const tx = translation?.x ?? 0;
+	const ty = translation?.y ?? 0;
+	const layoutX = dimensions.left - tx;
+	const layoutY = dimensions.top - ty;
 	const originX = scaled
-		? Math.floor((Math.round(dimensions.left) - x) * factor + totalMatrix.e) -
+		? Math.floor((Math.round(layoutX) + tx - x) * factor + totalMatrix.e) -
 			parentRect.x
 		: left - x;
 	const originY = scaled
-		? Math.floor((Math.round(dimensions.top) - y) * factor + totalMatrix.f) -
+		? Math.floor((Math.round(layoutY) + ty - y) * factor + totalMatrix.f) -
 			parentRect.y
 		: top - y;
 	// Allow a partial pixel at each end of the scaled image.
@@ -175,9 +182,10 @@ export const prepareShadowBox = async ({
 		position: 'absolute',
 		boxSizing: 'border-box',
 		border: bordered ? style.border : undefined,
+		translate: tx || ty ? tx + 'px ' + ty + 'px' : undefined,
 		transform: scaled ? 'scale(' + factor + ')' : undefined,
-		left: (scaled ? dimensions.left - parentRect.x - originX : x) + 'px',
-		top: (scaled ? dimensions.top - parentRect.y - originY : y) + 'px',
+		left: (scaled ? layoutX - parentRect.x - originX : x) + 'px',
+		top: (scaled ? layoutY - parentRect.y - originY : y) + 'px',
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,

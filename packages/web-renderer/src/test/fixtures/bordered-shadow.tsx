@@ -14,6 +14,26 @@ const getShadow = (frame: number) => {
 const BorderedShadow: React.FC = () => {
 	const frame = useCurrentFrame();
 	const step = frame % 4;
+	if (frame >= 36) {
+		return (
+			<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 88,
+						top: 62,
+						width: 88,
+						height: 56,
+						background: 'red',
+						translate: frame === 36 ? '0.625px -0.5px' : '-0.625px 0.5px',
+						transform: 'scale(2)',
+						boxShadow: '4px 8px 0 2px blue',
+					}}
+				/>
+			</div>
+		);
+	}
+
 	const factor =
 		frame >= 32
 			? scales[step]
@@ -58,5 +78,5 @@ export const borderedShadow = {
 	width: 264,
 	height: 180,
 	fps: 30,
-	durationInFrames: 36,
+	durationInFrames: 38,
 } as const;
