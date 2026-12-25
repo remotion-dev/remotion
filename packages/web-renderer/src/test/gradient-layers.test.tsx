@@ -137,3 +137,22 @@ test.each([19, 20, 21])(
 		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 	},
 );
+
+test.each([0.5, 1.5])(
+	'repeats stripes at a fractional raster width at scale %s',
+	async (scale) => {
+		const [repeat, explicit] = await renderFramesOnWeb({
+			composition: gradientLayers,
+			frames: [25, 26],
+			scale,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const diff = await compareNativePixels(
+			await explicit.blob({format: 'png'}),
+			await repeat.blob({format: 'png'}),
+		);
+		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+	},
+);

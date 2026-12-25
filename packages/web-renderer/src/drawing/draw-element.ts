@@ -970,9 +970,7 @@ export const drawElement = async ({
 					(layers &&
 						computedStyle.borderWidth === '0px' &&
 						computedStyle.borderRadius === '0px' &&
-						/^(radial|repeating-linear)-gradient\(/.test(
-							layer.backgroundImage,
-						))) &&
+						layer.backgroundImage.startsWith('radial-gradient('))) &&
 				(await drawRoundedFill({
 					background: {
 						index: i,

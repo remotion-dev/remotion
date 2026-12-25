@@ -11,7 +11,7 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 
 // These images have no equivalent canvas fill in drawBackground.
 export const needsGradientRaster = (image: string) =>
-	/^(conic|repeating-(radial|conic))-gradient\(/.test(image);
+	/^(conic|repeating-(linear|radial|conic))-gradient\(/.test(image);
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
 export const hasLocalLayers = (image: string) =>

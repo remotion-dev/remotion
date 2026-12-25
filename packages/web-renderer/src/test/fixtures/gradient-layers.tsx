@@ -65,6 +65,26 @@ const GradientLayers = () => {
 	}, [tileWidth]);
 
 	const url = 'url("' + stripes + '")';
+	if (frame >= 25) {
+		// The 128px control spells out four stripes and spans the entire 101px box.
+		// Both layers then use the same sampling at the fractional right edge.
+		const overlay =
+			frame === 25
+				? 'repeating-linear-gradient(90deg, #ffba35 0px 8px, transparent 8px 32px)'
+				: 'repeating-linear-gradient(90deg, #ffba35 0px 8px, transparent 8px 32px, #ffba35 32px 40px, transparent 40px 64px, #ffba35 64px 72px, transparent 72px 96px, #ffba35 96px 104px, transparent 104px 128px)';
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						width: 101,
+						height: 100,
+						backgroundImage: overlay + ', ' + url,
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 19) {
 		const overlay = [
 			'repeating-linear-gradient(90deg, #ffba35 0px 8px, transparent 8px 32px)',
@@ -419,5 +439,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 25,
+	durationInFrames: 27,
 } as const;
