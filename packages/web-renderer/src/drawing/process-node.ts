@@ -1838,7 +1838,7 @@ export const processNode = async ({
 
 		const shadowInput =
 			projectedDropShadow &&
-			!oversizedPlane &&
+			!oversizedTexture &&
 			!perspectiveShadow &&
 			!fullLayer.projectedRect &&
 			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
@@ -2561,8 +2561,8 @@ export const processNode = async ({
 				drawable,
 				0,
 				0,
-				oversizedPlane ? drawable.width : (layerPixelWidth ?? drawable.width),
-				oversizedPlane
+				oversizedTexture ? drawable.width : (layerPixelWidth ?? drawable.width),
+				oversizedTexture
 					? drawable.height
 					: (layerPixelHeight ?? drawable.height),
 				left,
