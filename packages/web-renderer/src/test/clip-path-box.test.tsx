@@ -76,65 +76,116 @@ test('a percentage shape still clips a filtered panel', async (t) => {
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });
 
-for (const zoomed of [true, false]) {
-	test(
-		zoomed
-			? 'resolves content-box padding at the effective CSS zoom'
-			: 'retains stylesheet selectors on a clipped HTML group',
-		async () => {
-			const output = await renderStillOnWeb({
-				composition: {
-					...clipPathBox,
-					component: () => (
-						<div style={{width: 320, height: 160, backgroundColor: 'white'}}>
-							{zoomed ? (
-								<div
-									style={{
-										zoom: 2,
-										boxSizing: 'border-box',
-										width: 100,
-										height: 80,
-										padding: 20,
-										background: 'red',
-										clipPath: 'content-box',
-									}}
-								/>
-							) : (
-								<>
-									<style>
-										{
-											'.clip-panel:not([style]) {height: 40px; background: red; clip-path: border-box}'
-										}
-									</style>
-									<div className="clip-panel">
-										<div style={{background: 'blue', width: 40, height: 20}} />
-									</div>
-								</>
-							)}
-						</div>
-					),
-				},
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			});
-			const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
-			expected.fillStyle = 'white';
-			expected.fillRect(0, 0, 320, 160);
-			expected.fillStyle = 'red';
-			if (zoomed) expected.fillRect(40, 40, 120, 80);
-			else {
-				expected.fillRect(0, 0, 320, 40);
-				expected.fillStyle = 'blue';
-				expected.fillRect(0, 0, 40, 20);
-			}
+const expectClip = async (
+	component: React.FC,
+	paint: (ctx: OffscreenCanvasRenderingContext2D) => void,
+) => {
+	const output = await renderStillOnWeb({
+		composition: {...clipPathBox, component},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+	expected.fillStyle = 'white';
+	expected.fillRect(0, 0, 320, 160);
+	expected.fillStyle = 'red';
+	paint(expected);
+	const result = await compareNativePixels(
+		await expected.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+};
 
-			const result = await compareNativePixels(
-				await expected.canvas.convertToBlob(),
-				await output.blob({format: 'png'}),
+test('retains stylesheet selectors on a clipped HTML group', async () => {
+	await expectClip(
+		() => (
+			<div style={{width: 320, height: 160, backgroundColor: 'white'}}>
+				<style>
+					{
+						'.clip-panel:not([style]) {height: 40px; background: red; clip-path: border-box}'
+					}
+				</style>
+				<div className="clip-panel">
+					<div style={{background: 'blue', width: 40, height: 20}} />
+				</div>
+			</div>
+		),
+		(ctx) => {
+			ctx.fillRect(0, 0, 320, 40);
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(0, 0, 40, 20);
+		},
+	);
+});
+
+for (const scale of [1, 2]) {
+	test(
+		'resolves content-box at CSS zoom 2 and transform scale ' + scale,
+		async () => {
+			// Exercise both direct fill paths. The scaled panel inherits its zoom.
+			const parentZoom = scale === 2 ? 2 : 1;
+			await expectClip(
+				() => (
+					<div
+						style={{
+							width: 320 / parentZoom,
+							height: 160 / parentZoom,
+							backgroundColor: 'white',
+							zoom: parentZoom,
+						}}
+					>
+						<div
+							style={{
+								zoom: 2 / parentZoom,
+								boxSizing: 'border-box',
+								width: 100 / scale,
+								height: 80 / scale,
+								padding: 20 / scale,
+								background: 'red',
+								clipPath: 'content-box',
+								transformOrigin: 'top left',
+								transform: scale === 2 ? 'scale(2)' : 'none',
+							}}
+						/>
+					</div>
+				),
+				(ctx) => ctx.fillRect(40, 40, 120, 80),
 			);
-			expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 		},
 	);
 }
+
+test('nested geometry clips each capture their own uncut source once', async () => {
+	const box = {
+		boxSizing: 'border-box',
+		clipPath: 'border-box',
+		border: '8px solid red',
+	} as const;
+	await expectClip(
+		() => (
+			<div style={{...box, width: 320, height: 160, backgroundColor: 'white'}}>
+				<div
+					style={{
+						...box,
+						width: 160,
+						height: 80,
+						borderColor: 'blue',
+						backgroundColor: 'red',
+					}}
+				/>
+			</div>
+		),
+		(ctx) => {
+			ctx.fillRect(0, 0, 320, 160);
+			ctx.fillStyle = 'white';
+			ctx.fillRect(8, 8, 304, 144);
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(8, 8, 160, 80);
+			ctx.fillStyle = 'red';
+			ctx.fillRect(16, 16, 144, 64);
+		},
+	);
+});

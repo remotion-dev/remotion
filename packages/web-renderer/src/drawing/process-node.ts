@@ -1948,6 +1948,7 @@ export const processNode = async ({
 				logLevel,
 				internalState:
 					filter ||
+					cssMask ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
