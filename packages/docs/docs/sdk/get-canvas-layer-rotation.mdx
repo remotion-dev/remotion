@@ -1,0 +1,132 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-rotation.png
+title: getCanvasLayerRotation()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerRotation()
+
+Checks which [layers](/docs/sdk/layers) can be rotated by changing their `style.rotate` prop, and reads the rotation that they start from. Pass the result to [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag), which rotates them while a corner of their outline is dragged.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example checks whether the corners of a layer should be shown. A layer whose prop status is not known yet keeps its corners, because the status can arrive without a new render. The press calls the function again, and no drag starts while the status is still not known.
+
+```ts twoslash title="show-rotation-corners.ts"
+// @moduleResolution: bundler
+import {getCanvasLayerRotation, type EditorLayer, type EditorSequencePropStatusResolver} from '@remotion/sdk';
+
+export const showRotationCorners = ({
+  layer,
+  playhead,
+  getSequencePropStatuses,
+}: {
+  layer: EditorLayer;
+  playhead: number;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+}) => {
+  const {reasons} = getCanvasLayerRotation({
+    layers: [layer],
+    frame: playhead,
+    getSequencePropStatuses,
+    getOptimisticValues: null,
+    getTransform3DMode: null,
+  });
+  return reasons[0] === null || reasons[0] === 'status-unknown';
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers to rotate, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers), or as targets of [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). Pass them as they are, not as copies of some of their fields. Inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`.
+
+### frame
+
+The frame of the composition at which the layers are rotated, for example the position of the playhead. The function reads an animated rotation at this frame, and the drag adds a keyframe at it.
+
+### getSequencePropStatuses
+
+An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. The function calls it with the `nodePathInfo` of a layer and the keys of the props to read. It returns how these props are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be rotated.
+
+Besides `style.rotate`, the function reads `style.transformOrigin`, `style.translate` and `style.scale`, to find the point that the layer turns around and whether it is transformed in 3D.
+
+### getOptimisticValues
+
+A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The layers then start from these values instead of from the source code. Pass `null` if none are set.
+
+The controller does not return the values it was given. If a rotation can start before the previous one is written and mounted, keep the values that you pass to [`set()`](/docs/sdk/create-editor-controller#set) until you clear them, and return them here. Otherwise the layer jumps back to its rotation in the source code.
+
+### getTransform3DMode
+
+A function that returns whether your editor shows a layer in 3D. It receives `{nodePathInfo}` of the layer. Pass `null` if your editor has no such setting.
+
+A layer is also rotated in 3D if its rotation turns around another axis than z, or if its `style.translate`, `style.scale` or `style.transformOrigin` has a third value other than `0` (or `1` for the scale).
+
+## Return value
+
+A `CanvasLayerRotation` object with the following properties. Call the function once when a rotation starts and keep the object until it ends. Use it in the window or frame that called the function. For a layer inside a [speed ramp](/docs/speed-ramps), it contains functions and cannot be sent with `postMessage()`.
+
+### layers
+
+The layers that rotate, for [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag). It is empty if no layer can be rotated. Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry, so the drag writes the prop once for each of them. Each entry has the following properties, and others that `startCanvasLayerRotationDrag()` reads:
+
+#### nodePathInfo
+
+The `SequenceNodePathInfo` of the layer.
+
+#### startValue
+
+The rotation before the drag, as it is written in CSS, for example `'20deg'` or `'0.5turn'`.
+
+#### startDegrees
+
+The rotation before the drag around the z axis, in degrees.
+
+#### transformOrigin
+
+The `transform-origin` that the layer rotates around, for example `'50% 50%'`. Pass it to [`getCanvasLayerRotationPivot()`](/docs/sdk/get-canvas-layer-rotation-pivot).
+
+#### transform3DMode
+
+Whether the layer is rotated in 3D. A drag then keeps its rotation around the x and y axis, and writes the rotation as an axis and an angle, for example `'0.543846 -0.145723 0.826436 35.92772deg'`.
+
+### reasons
+
+An array with one entry for each of the [`layers`](#layers) that were passed, in the same order. An entry is `null` if the layer rotates, or a code that says why it cannot be rotated. Other layers still rotate.
+
+The codes are not meant to be shown to users. The application writes the text. Their type is exported as `CanvasLayerRotationReason`.
+
+| Code                    | The layer cannot be rotated because                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                                               |
+| `no-rotate-prop`        | Its component has no `style.rotate` field in its [schema](/docs/interactivity-schema), or not with the current values of its props, for example a `<Sequence>` with `layout="none"`. |
+| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the rotation.                                                                                                           |
+| `computed`              | The rotation is computed in the source code, for example by a function call or from a variable.                                                                                      |
+| `unsupported-keyframes` | The rotation is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                            |
+
+If several reasons apply, the function returns the first one in the order of this table.
+
+## Known issues
+
+- A `transform-origin` that is computed in the source code is read as `'50% 50%'`, so the layer does not turn around the point that the pointer turns around. [Issue #14831](https://github.com/remotion-dev/remotion/issues/14831)
+- If a layer and one of its children are passed, both are rotated, so the child is rotated twice. [Issue #14748](https://github.com/remotion-dev/remotion/issues/14748)
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-rotation.ts)
+- [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag)
+- [`getCanvasLayerRotationPivot()`](/docs/sdk/get-canvas-layer-rotation-pivot)
+- [`getCanvasLayerScale()`](/docs/sdk/get-canvas-layer-scale)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)

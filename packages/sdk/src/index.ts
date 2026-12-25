@@ -88,6 +88,15 @@ export type {
 	CanvasLayerScaledLayers,
 	CanvasOutlineEdge,
 } from './canvas-layer-scale';
+export {
+	getCanvasLayerRotation,
+	getCanvasLayerRotationPivot,
+	startCanvasLayerRotationDrag,
+} from './canvas-layer-rotation';
+export type {
+	CanvasLayerRotation,
+	CanvasLayerRotationReason,
+} from './canvas-layer-rotation';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {
 	CanvasOutlines,
@@ -271,4 +280,5 @@ export type {
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
+	SelectedOutlineRotationDragState,
 } from './editor-internals';

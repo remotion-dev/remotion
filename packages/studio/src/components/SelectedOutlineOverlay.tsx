@@ -2,6 +2,7 @@ import {PlayerInternals} from '@remotion/player';
 import {
 	EditorInternals,
 	getCanvasLayerMove,
+	getCanvasLayerRotation,
 	getCanvasLayerScale,
 	getCanvasSelectableOutlines,
 	useCanvasOutlines,
@@ -59,6 +60,7 @@ import {
 	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
+	type GetSelectedOutlineRotation,
 	type GetSelectedOutlineScale,
 	type SelectedOutlineCropDragTarget,
 	type SelectedOutlineCropFieldKey,
@@ -80,17 +82,18 @@ import {
 	withKeyframeTiming,
 } from './Timeline/sequence-keyframe-timing';
 import {
+	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelection,
 	type TimelineSelection,
 	type TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
-import {propStatusHas3DTransformValue} from './Timeline/transform-3d-mode';
 
 const {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasVisibleOutlineTargets,
 	getCanvasOutlineActivity,
+	getTransformOriginValueForRotation,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -388,20 +391,12 @@ const calculateOutlineTargets = ({
 		const transformOriginFieldSchema = activeSchema?.[transformOriginFieldKey];
 		const transformOriginPropStatus =
 			nodePropStatuses?.[transformOriginFieldKey];
-		const transformOriginValueForRotation =
-			transformOriginFieldSchema?.type === 'transform-origin' &&
-			(transformOriginPropStatus?.status === 'static' ||
-				transformOriginPropStatus?.status === 'keyframed')
-				? String(
-						Internals.getEffectiveVisualModeValue({
-							propStatus: transformOriginPropStatus ?? null,
-							dragOverrideValue: dragOverrides[transformOriginFieldKey],
-							defaultValue: transformOriginFieldSchema.default,
-							frame: localFrame,
-							shouldResortToDefaultValueIfUndefined: true,
-						}) ?? transformOriginFieldSchema.default,
-					)
-				: '50% 50%';
+		const transformOriginValueForRotation = getTransformOriginValueForRotation({
+			transformOriginFieldSchema,
+			transformOriginPropStatus,
+			dragOverrideValue: dragOverrides[transformOriginFieldKey],
+			frame: localFrame,
+		});
 		const layoutTarget: SelectedOutlineLayoutTarget = {
 			...canvasLayoutTarget,
 			crop,
@@ -421,10 +416,6 @@ const calculateOutlineTargets = ({
 			cropValues,
 			propStatuses: nodePropStatuses,
 		});
-		const canRotationDragStatus =
-			rotationPropStatus?.status === 'static' ||
-			(rotationPropStatus?.status === 'keyframed' &&
-				rotationPropStatus.interpolationFunction === 'interpolate');
 		const canScale =
 			previewInteractive &&
 			getCanvasLayerScale({
@@ -434,25 +425,16 @@ const calculateOutlineTargets = ({
 				getOptimisticValues: () => dragOverrides,
 				getLinked: null,
 			}).reasons[0] === null;
-		const canRotationDrag =
-			previewInteractive &&
-			controls !== null &&
-			rotationFieldSchema?.type === 'rotation-css' &&
-			canRotationDragStatus;
-		const transform3DMode =
-			manuallyEnabled3DTransformSequenceKeys.has(key) ||
-			[
-				'style.translate',
-				'style.scale',
-				'style.rotate',
-				'style.transformOrigin',
-			].some((fieldKey) =>
-				propStatusHas3DTransformValue({
-					fieldKey,
-					propStatus: nodePropStatuses?.[fieldKey],
-					runtimeValue: runtimeValues[fieldKey],
-				}),
-			);
+		const rotationDrag = previewInteractive
+			? (getCanvasLayerRotation({
+					layers: [canvasLayoutTarget],
+					frame: targetTimelinePosition,
+					getSequencePropStatuses: () => sourcePropStatuses ?? null,
+					getOptimisticValues: () => dragOverrides,
+					getTransform3DMode: () =>
+						manuallyEnabled3DTransformSequenceKeys.has(key),
+				}).layers[0] ?? null)
+			: null;
 		const transformOriginLocalFrame = getLocalFrame(
 			selectedTransformOriginInfo?.displayFrame ?? targetTimelinePosition,
 		);
@@ -535,24 +517,7 @@ const calculateOutlineTargets = ({
 						}
 					: null,
 				canScale,
-				rotationDrag: canRotationDrag
-					? {
-							propStatus: rotationPropStatus,
-							clientId: connectedClientId,
-							fieldDefault: rotationFieldSchema.default,
-							fieldSchema: rotationFieldSchema,
-							keyframePlaybackRate,
-							keyframeDisplayOffset: getKeyframeDisplayOffset({
-								propStatus: rotationPropStatus,
-								keyframeDisplayOffset,
-								keyframePlaybackRate,
-							}),
-							nodePath,
-							schema: controls.schema,
-							transform3DMode,
-							transformOriginValue: transformOriginValueForRotation,
-						}
-					: null,
+				rotationDrag,
 				transformOriginDrag: canTransformOriginDrag
 					? {
 							clientId: connectedClientId,
@@ -657,6 +622,7 @@ type ActiveSelectedOutlineOverlayProps = Omit<
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly getSelectableOutlines: (
 		timelinePosition: number | null,
@@ -681,6 +647,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 	draggingOutline,
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
+	getOutlineRotation,
 	getOutlineScale,
 	getSelectableOutlines,
 	measureAllOutlines,
@@ -737,6 +704,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 			dragging={draggingOutline}
 			getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 			getOutlineMove={getOutlineMove}
+			getOutlineRotation={getOutlineRotation}
 			getOutlineScale={getOutlineScale}
 			hoveredNodePathKey={hoveredNodePathKey}
 			outlineTargets={outlineTargets}
@@ -1136,6 +1104,48 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			propStatuses,
 		],
 	);
+	const getOutlineRotation = useCallback<GetSelectedOutlineRotation>(
+		(keys) => {
+			if (
+				previewServerState.type !== 'connected' ||
+				!isStudioInteractivityEnabled()
+			) {
+				return null;
+			}
+
+			const outlines = getSelectableOutlinesAtFrame(getCurrentFrame());
+			return {
+				rotation: getCanvasLayerRotation({
+					layers: keys.flatMap(
+						(key) => outlines.find((candidate) => candidate.key === key) ?? [],
+					),
+					frame: getTimelineFrame(),
+					getSequencePropStatuses: ({sequenceSubscriptionKey}) =>
+						Internals.getPropStatusesCtx(
+							propStatuses,
+							sequenceSubscriptionKey,
+						) ?? null,
+					getOptimisticValues: ({sequenceSubscriptionKey}) =>
+						dragOverridesRef.current.getDragOverrides(
+							sequenceSubscriptionKey,
+						) ?? {},
+					getTransform3DMode: ({nodePathInfo}) =>
+						manuallyEnabledSequenceKeys.has(
+							getTimelineSequenceSelectionKey(nodePathInfo),
+						),
+				}),
+				clientId: previewServerState.clientId,
+			};
+		},
+		[
+			dragOverridesRef,
+			getCurrentFrame,
+			getSelectableOutlinesAtFrame,
+			manuallyEnabledSequenceKeys,
+			previewServerState,
+			propStatuses,
+		],
+	);
 	const onDraggingChange = useCallback(
 		(dragging: boolean) => {
 			setDraggingOutline(dragging);
@@ -1183,6 +1193,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 					draggingOutline={draggingOutline}
 					getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 					getOutlineMove={getOutlineMove}
+					getOutlineRotation={getOutlineRotation}
 					getOutlineScale={getOutlineScale}
 					getSelectableOutlines={getSelectableOutlinesForCanvas}
 					measureAllOutlines={measureAllOutlines}

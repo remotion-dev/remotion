@@ -1,0 +1,281 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-canvas-layer-rotation-drag.png
+title: startCanvasLayerRotationDrag()
+crumb: '@remotion/sdk'
+---
+
+# startCanvasLayerRotationDrag()
+
+Rotates a [layer](/docs/sdk/layers) while a corner of its outline is dragged, by changing its `style.rotate` prop. The layer turns by the angle that the pointer turns around the [pivot](/docs/sdk/get-canvas-layer-rotation-pivot). If the layer is selected, every selected layer that can be rotated turns by the same angle.
+
+Call the function from the `pointerdown` handler of a corner. While the pointer moves, the function previews the new rotation on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the pointer is released, it reports the changes for the application to save.
+
+[`<Canvas>`](/docs/sdk/canvas) draws no corners to rotate. Use this function to draw them over the outlines of `<Canvas>`.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This component draws the four corners of every selected layer that can be rotated, or whose [prop status](/docs/sdk/get-canvas-layer-rotation#reasons) is not known yet. It goes into an element that covers the `<Player>` exactly, next to a `<Canvas>` that selects the layers.
+
+```tsx twoslash title="LayerRotationCorners.tsx"
+// @moduleResolution: bundler
+import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import type {PlayerRef} from '@remotion/player';
+import {
+  getCanvasLayerRotation,
+  getCanvasLayerRotationPivot,
+  getCanvasSelectableOutlines,
+  startCanvasLayerRotationDrag,
+  useCanvasOutlines,
+  useEditorSelection,
+  type CanvasOutlineLayoutTarget,
+  type EditorController,
+  type EditorSequencePropChange,
+  type EditorSequencePropStatusResolver,
+} from '@remotion/sdk';
+
+const noCrop = {left: 0, right: 0, top: 0, bottom: 0};
+
+// Outside of the component, so that it is the same function on every render
+const getTargets = ({targets}: {targets: readonly CanvasOutlineLayoutTarget[]}) => {
+  return targets.map((target) => ({...target, crop: noCrop}));
+};
+
+export const LayerRotationCorners: React.FC<{
+  controller: EditorController;
+  player: PlayerRef;
+  // The element of the <Player>, from player.getContainerNode()
+  container: HTMLElement;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+  // Your function: writes the changes into the source code and clears the optimistic values once the new code is mounted
+  persist: (changes: readonly EditorSequencePropChange[]) => void;
+}> = ({controller, player, container, getSequencePropStatuses, persist}) => {
+  const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
+  const {selectedItems} = useEditorSelection(controller.selection);
+  const [frame, setFrame] = useState(() => player.getCurrentFrame());
+  useEffect(() => {
+    const onFrame = (event: {detail: {frame: number}}) => setFrame(event.detail.frame);
+    player.addEventListener('frameupdate', onFrame);
+    player.addEventListener('seeked', onFrame);
+    return () => {
+      player.removeEventListener('frameupdate', onFrame);
+      player.removeEventListener('seeked', onFrame);
+    };
+  }, [player]);
+
+  const cancelDrag = useRef<(() => void) | null>(null);
+  // Keeps the outlines in their order while a rotation makes them overlap
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    return () => cancelDrag.current?.();
+  }, []);
+
+  const selectableOutlines = useMemo(() => {
+    return getCanvasSelectableOutlines({layers, frame: null, resolveSequenceNodePathInfo: null});
+  }, [layers]);
+  const sequences = useMemo(() => layers.map((layer) => layer.sequence), [layers]);
+  const {outlines, targetsByKey} = useCanvasOutlines({
+    contentRoot: container,
+    selectableOutlines,
+    sequences,
+    frame,
+    selectedItems,
+    hoverController: controller.hover,
+    measureAll: false,
+    freezeOrder: dragging,
+    clearStaleCanvasHover: false,
+    runtimeValueLayers: 'active',
+    getTargets,
+  });
+
+  const getRotation = (targets: readonly CanvasOutlineLayoutTarget[]) => {
+    return getCanvasLayerRotation({
+      // Optimistic values are set on the source node
+      layers: targets.map((target) => ({...target, nodePathInfo: target.registeredNodePathInfo})),
+      frame: player.getCurrentFrame(),
+      getSequencePropStatuses,
+      getOptimisticValues: null,
+      getTransform3DMode: null,
+    });
+  };
+
+  return (
+    <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none'}}>
+      {outlines.flatMap((outline) => {
+        const target = targetsByKey.get(outline.key);
+        if (!target?.selected) {
+          return [];
+        }
+
+        // A status that is not known yet can arrive without a new render. The press reads it again.
+        const rotation = getRotation([target]);
+        const [reason] = rotation.reasons;
+        if (reason !== null && reason !== 'status-unknown') {
+          return [];
+        }
+
+        return outline.points.map((corner, index) => {
+          const onPointerDown = (event: React.PointerEvent<SVGCircleElement>) => {
+            // The outlines are in pixels of the container, the pointer in pixels of the screen
+            const pivot = getCanvasLayerRotationPivot({
+              points: outline.uncroppedPoints ?? outline.points,
+              dimensions: outline.dimensions,
+              transformOrigin: getRotation([target]).layers[0]?.transformOrigin ?? '50% 50%',
+            });
+            const rect = container.getBoundingClientRect();
+            cancelDrag.current = startCanvasLayerRotationDrag({
+              event,
+              captureTarget: event.currentTarget,
+              pivot: {x: rect.left + pivot.x, y: rect.top + pivot.y},
+              selected: true,
+              containsSelection: false,
+              onSelect: ({mode}) => {
+                controller.selection.select({
+                  item: target.selection,
+                  mode,
+                  allSelectableItems: selectableOutlines.map((selectable) => ({
+                    type: 'sequence',
+                    nodePathInfo: selectable.nodePathInfo,
+                  })),
+                });
+              },
+              getRotation: () => getRotation([...targetsByKey.values()].filter((selected) => selected.selected)),
+              snapping: true,
+              optimisticValues: controller.optimisticValues,
+              onDragStart: () => setDragging(true),
+              onRotationChange: null,
+              onDragEnd: ({changes}) => {
+                cancelDrag.current = null;
+                setDragging(false);
+                if (changes.length > 0) {
+                  persist(changes);
+                }
+              },
+            });
+          };
+
+          return (
+            <circle
+              key={`${outline.key}-${index}`}
+              cx={corner.x}
+              cy={corner.y}
+              r={6}
+              fill="white"
+              stroke="#0b84f3"
+              strokeWidth={2}
+              onPointerDown={onPointerDown}
+              style={{cursor: 'grab', pointerEvents: 'all', touchAction: 'none'}}
+            />
+          );
+        });
+      })}
+    </svg>
+  );
+};
+```
+
+## What a press does
+
+| Press                                                        | Selection                                       | Dragging rotates                        |
+| ------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------- |
+| On a layer that is not selected                              | The layer is selected at once.                  | The layer                               |
+| On a selected layer                                          | Does not change.                                | All selected layers that can be rotated |
+| On a layer that [contains the selection](#containsselection) | Does not change.                                | The layer                               |
+| With Command or Ctrl                                         | `onSelect()` is called with `{mode: 'toggle'}`. | Nothing                                 |
+
+Shift does not select a range: it snaps the rotation, see below. Only the primary button is handled. The function calls `preventDefault()` and `stopPropagation()` of the event in this case.
+
+The drag starts once the pointer has moved by 4 pixels on the screen. Every layer turns by the angle that the pointer turned around the pivot since the press, also by more than one turn. A rotation is rounded to the decimals of the `step` of the field in the [schema](/docs/interactivity-schema), or to 1 decimal. A layer that is [rotated in 3D](/docs/sdk/get-canvas-layer-rotation#transform3dmode) turns around its z axis and is written with at least 6 decimals.
+
+While Shift is held, the rotation of the first layer snaps to multiples of 15 degrees, and the other layers turn by the same angle. Pressing or releasing Shift updates the rotation also while the pointer rests.
+
+Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
+
+## Parameters
+
+An object with the following properties:
+
+### event
+
+The `PointerEvent` of the press, or the event that React passes to `onPointerDown`.
+
+### captureTarget
+
+The element that captures the pointer until it is released, usually the corner that was pressed.
+
+### pivot
+
+The point that the layers turn around, from [`getCanvasLayerRotationPivot()`](/docs/sdk/get-canvas-layer-rotation-pivot), in the coordinates in which the pointer moves, usually pixels on the screen. All layers turn around the same pivot.
+
+### selected
+
+Whether the pressed layer is selected.
+
+### containsSelection
+
+Whether a prop, an effect or a keyframe of the pressed layer is selected although the layer is not. The press then rotates only this layer and keeps the selection. It has no effect if [`selected`](#selected) is `true`.
+
+### onSelect
+
+Called with `{mode}` when the pressed layer should be selected. `mode` is `'replace'` or `'toggle'`, as in [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+
+### getRotation
+
+Returns where the layers start, as the return value of [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is rotated, or `'selected'` for all selected layers. Its type is exported as `CanvasLayerScaledLayers`, the same type as the argument of `getScale()` in [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag#getscale).
+
+The function calls it at most once, after [`onSelect()`](#onselect) if the press selects the layer. If your application has input that is not saved yet, this is the place to save it. No drag starts if no layer can be rotated.
+
+### snapping
+
+Whether Shift snaps the rotation to steps of 15 degrees.
+
+### optimisticValues
+
+The [`optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) of the `EditorController` that previews the composition.
+
+### onDragStart
+
+Called once the pointer has moved far enough, or `null`.
+
+### onRotationChange
+
+Called on every update of the drag with the angle in degrees that the layers turned since the press, after snapping, or `null`. Use it for example to turn the cursor.
+
+### onDragEnd
+
+Called once when the pointer is released or the drag is cancelled, also after a click. It is not called if the function returned `null`. It receives an object with the following properties:
+
+#### changes
+
+One `EditorSequencePropChange` for every rotated layer whose rotation changed, as in [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`. A static rotation is replaced, and an animated rotation gets a keyframe at the [`frame`](/docs/sdk/get-canvas-layer-rotation#frame) that was passed to `getCanvasLayerRotation()`. Write them into the source code as one undo step, and clear the optimistic values once the new code is mounted.
+
+The array is empty after a click, if the layers returned to the start, or if the drag was cancelled. After a drag, the function clears the optimistic values of every rotated layer that has no change here, for example a layer whose rotation rounds back to the value in the source code.
+
+#### dragged
+
+Whether the pointer moved far enough to start a drag.
+
+## Return value
+
+A function that cancels the drag, or `null` if the press cannot become a drag. Call it when the corner is unmounted.
+
+## Known issues
+
+- A rotation that is written in another unit than `deg`, for example `'0.5turn'`, is written in `deg` after a drag, also if the drag returns to the start. [Issue #14830](https://github.com/remotion-dev/remotion/issues/14830)
+- If a layer and one of its children are selected, both are rotated, so the child is rotated twice. [Issue #14748](https://github.com/remotion-dev/remotion/issues/14748)
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-rotation.ts)
+- [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation)
+- [`getCanvasLayerRotationPivot()`](/docs/sdk/get-canvas-layer-rotation-pivot)
+- [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)
+- [Outlines](/docs/sdk/outlines)
