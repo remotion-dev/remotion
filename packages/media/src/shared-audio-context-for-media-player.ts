@@ -3,7 +3,7 @@ import type {ScheduleAudioNodeOptions, ScheduleAudioNodeResult} from 'remotion';
 export type SharedAudioContextForMediaPlayer = {
 	audioContext: AudioContext;
 	gainNode: GainNode;
-	audioSyncAnchor: {value: number};
+	audioSyncAnchor: {value: number; advancing: boolean | null};
 	scheduleAudioNode: (
 		options: ScheduleAudioNodeOptions,
 	) => ScheduleAudioNodeResult;

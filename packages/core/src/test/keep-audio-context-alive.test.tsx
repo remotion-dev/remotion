@@ -230,6 +230,44 @@ test('keep-alive mode queues nodes scheduled while silenced', async () => {
 			await Promise.resolve();
 		});
 		expect(startedWhileSilenced).toEqual([2]);
+
+		// The Player can publish a new position before an async seek cleans up its old nodes.
+		value.audioSyncAnchor.advancing = false;
+		await value.suspend();
+		const stale: number[] = [];
+		const aligned: number[] = [];
+		scheduleAt(value, makeNode(stale), 2);
+		await value.resume();
+		expect(stale).toEqual([]);
+		const subscription = value.audioSyncAnchorEmitter.subscribe(() => {
+			scheduleAt(value, makeNode(aligned), 3);
+		});
+		value.audioSyncAnchor.advancing = true;
+		value.audioSyncAnchorEmitter.dispatch('changed');
+		value.startAudioSchedule();
+		expect(stale).toEqual([]);
+		expect(aligned).toEqual([3]);
+		subscription.remove();
+
+		// An OS interruption can queue nodes while the Player's schedule stays active.
+		const native = contexts[contexts.length - 1];
+		for (const alreadyRecovered of [false, true]) {
+			native.state = 'interrupted';
+			const started: number[] = [];
+			scheduleAt(value, makeNode(started), 4);
+			expect(started).toEqual([]);
+			if (alreadyRecovered) {
+				native.state = 'running';
+			}
+
+			const gainEvents = gainValues.length;
+			await value.resume();
+			await value.resume();
+			expect(started).toEqual([4]);
+			expect(gainValues.length).toBe(gainEvents);
+		}
+
+		await value.suspend();
 	});
 });
 
