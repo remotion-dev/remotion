@@ -19,7 +19,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {setClipPath, usesCssClipMask} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
@@ -440,7 +440,10 @@ export const processNode = async ({
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
+		// The outer group applies both effects, including when it only has a clip.
+		filterHandled:
+			internalState.filteredLayer === element ||
+			internalState.promotedClip === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -537,8 +540,15 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
+	// Paint geometry-box and shape() clips from the live layout. Replaying
+	// child boxes would lose CSS zoom, isolation and writing direction.
+	const resource = precompositing.needsSvgClip;
+	const cssMask = typeof resource === 'string' && usesCssClipMask(resource);
+
 	const scaledInsetPaint =
-		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+		scaledInset && !cssMask && opacity === 1
+			? getInsetPaint(element, computedStyle)
+			: null;
 	// Keep the mask and the blur on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
@@ -1130,6 +1140,7 @@ export const processNode = async ({
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
+			!cssMask &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1159,8 +1170,8 @@ export const processNode = async ({
 					? parentRect
 					: precomposeRect;
 			const image = await createSvgClipMask({
+				element,
 				zoom: null,
-				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
 				precomposeRect: paintRect,
@@ -1848,6 +1859,7 @@ export const processNode = async ({
 				logLevel,
 				internalState:
 					filter ||
+					cssMask ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
@@ -1885,7 +1897,9 @@ export const processNode = async ({
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
 								promotedClip:
-									filter && precompositing.needsSvgClip ? element : null,
+									(filter || cssMask) && precompositing.needsSvgClip
+										? element
+										: null,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
@@ -2033,8 +2047,9 @@ export const processNode = async ({
 			clip.endsWith(')') &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
-			// Path coordinates are unitless but still need the mask's CSS zoom.
-			!clip.startsWith('path(') &&
+			// Only promote percentage shapes that setClipPath can draw.
+			// path() needs CSS zoom and shape() needs the browser's parser.
+			/^(?:inset|circle|ellipse|polygon)\(/.test(clip) &&
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;

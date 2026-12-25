@@ -1,17 +1,19 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {getClipTemplate, getInnerClip} from './clip-path';
+import {getClipTemplate, getInnerClip, hasGeometryBox} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
-const createInsetDrawable = ({
+const createCssClipDrawable = ({
+	element,
 	clipPath,
 	fill,
 	...layout
 }: Omit<Parameters<typeof createNativeMaskSvg>[0], 'paintCapturePadding'> & {
 	clipPath: string;
+	element: Element;
 	fill: InsetPaint | null;
 }) => {
 	const {svg, target} = createNativeMaskSvg({
@@ -23,7 +25,26 @@ const createInsetDrawable = ({
 		target.style.backgroundColor = fill.background;
 	}
 
-	target.style.clipPath = clipPath;
+	if (hasGeometryBox(clipPath)) {
+		const style = getComputedStyle(element);
+		// Keep the painted layer in border-box coordinates. The wrapper
+		// supplies the reference box without resizing or shifting the paint.
+		const box = target.cloneNode(false) as HTMLDivElement;
+		Object.assign(box.style, {
+			clipPath,
+			boxSizing: 'border-box',
+			borderStyle: 'solid',
+			borderColor: 'transparent',
+			borderWidth: style.borderWidth,
+			padding: style.padding,
+			borderRadius: !clipPath.includes('(') ? style.borderRadius : '',
+			backgroundColor: 'transparent',
+		});
+		target.replaceWith(box);
+		box.append(target);
+		target.style.left = '-' + style.borderLeftWidth;
+		target.style.top = '-' + style.borderTopWidth;
+	} else target.style.clipPath = clipPath;
 	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };
 
@@ -83,8 +104,8 @@ const restoreClipSelectors = (root: SVGSVGElement | null) => {
 };
 
 export const createSvgClipMask = ({
+	element,
 	zoom: cssZoom,
-	ownerDocument,
 	fill,
 	resource,
 	maskRect,
@@ -94,8 +115,8 @@ export const createSvgClipMask = ({
 	height,
 	scale,
 }: {
+	element: Element;
 	zoom: number | null;
-	ownerDocument: Document;
 	resource: SVGClipPathElement | string;
 	fill: InsetPaint | null;
 	maskRect: DOMRect;
@@ -119,8 +140,9 @@ export const createSvgClipMask = ({
 						rect.height / zoom,
 					);
 
-		return createInsetDrawable({
-			ownerDocument,
+		return createCssClipDrawable({
+			element,
+			ownerDocument: element.ownerDocument,
 			maskRect: toLayout(maskRect),
 			precomposeRect: toLayout(precomposeRect),
 			referenceRect: toLayout(referenceRect),

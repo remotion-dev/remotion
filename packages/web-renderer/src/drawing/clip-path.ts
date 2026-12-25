@@ -325,11 +325,19 @@ export const getInnerClip = (node: Element, value: string) => {
 		: null;
 };
 
+export const hasGeometryBox = (clip: string) =>
+	/(?:^| )(?:border|padding|content|fill|stroke|view)-box$/.test(clip);
+
+export const usesCssClipMask = (clip: string) =>
+	clip.startsWith('shape(') || hasGeometryBox(clip);
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
 	filteredSvg: boolean,
 ): SVGClipPathElement | string | null => {
+	if (element instanceof HTMLElement && usesCssClipMask(clipPath))
+		return clipPath;
 	if (
 		element instanceof HTMLElement &&
 		clipPath.startsWith('inset(') &&
