@@ -15,15 +15,9 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {
-	drawInlineOutline,
-	drawOutline,
-	parseOutlineWidth,
-	parseOutlineOffset,
-} from './draw-outline';
+import {drawInlineOutline, drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
@@ -78,36 +72,6 @@ const clipBox = (
 	};
 };
 
-// The leading flex item paints before the child filter. Its position and
-// size must not depend on the sibling omitted by the generated-box painter.
-const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
-	if (
-		!(element instanceof HTMLDivElement) ||
-		style.contentVisibility === 'hidden' ||
-		style.display !== 'flex' ||
-		style.flexDirection !== 'row' ||
-		style.flexWrap !== 'nowrap' ||
-		!['normal', 'flex-start', 'start'].includes(style.justifyContent) ||
-		element.childNodes.length !== 1 ||
-		!element.firstElementChild
-	)
-		return false;
-	const before = getComputedStyle(element, '::before');
-	return (
-		before.content === '""' &&
-		// A sibling can move the shared flex baseline in either direction.
-		!(
-			before.alignSelf === 'auto' ? style.alignItems : before.alignSelf
-		).includes('baseline') &&
-		before.flexGrow === '0' &&
-		before.flexShrink === '0' &&
-		before.position === 'static' &&
-		before.order === '0' &&
-		getComputedStyle(element.firstElementChild).order === '0' &&
-		getComputedStyle(element, '::after').content === 'none'
-	);
-};
-
 // A child filter samples the current backdrop root's foreground, including
 // previous siblings, but never the already filtered scene behind the root.
 const nestedBounds = ({
@@ -157,19 +121,6 @@ const nestedBounds = ({
 	}
 
 	if (!bounds) return null;
-	// Generated flex items can extend below a max-height without adding
-	// any DOM rectangles to the subtree measurement.
-	if (
-		element instanceof HTMLElement &&
-		getComputedStyle(element).overflowY === 'visible' &&
-		element.scrollHeight > element.clientHeight
-	) {
-		const paintBottom =
-			element.getBoundingClientRect().bottom +
-			(element.scrollHeight - element.clientHeight) *
-				(element.currentCSSZoom ?? 1);
-		bounds.height = Math.max(bounds.height, paintBottom - bounds.top);
-	}
 
 	// Include the root's snapped layout edges as well as overflowing paint.
 	// At double resolution a half CSS pixel can add a whole device column.
@@ -305,11 +256,6 @@ export const drawElement = async ({
 		typeof compose
 	>[0]['waitForPageResponsiveness'];
 }) => {
-	// A pseudo-element may explicitly restore visibility on a hidden host.
-	const decorated =
-		hasGeneratedBoxes(element) ||
-		(internalState.backdropRoot?.element === element &&
-			hasLeadingDecoration(element, computedStyle));
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
@@ -320,9 +266,7 @@ export const drawElement = async ({
 			}
 		}
 
-		// Continue through the transform and overflow clip for generated boxes, text and children.
-		if (!decorated && !element.hasChildNodes())
-			return {cleanupAfterChildren: null};
+		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
 	}
 
 	if (
@@ -333,7 +277,6 @@ export const drawElement = async ({
 	)
 		rect = snapGradientBox(rect);
 	const layoutRect = rect;
-	const matchCanvas = encloseCanvas && !decorated;
 	// Snap in layout space before painting. The border, background and
 	// overflow clip need the same edges even when the border is dashed.
 	if (
@@ -341,7 +284,7 @@ export const drawElement = async ({
 		computedStyle.borderRadius !== '0px' &&
 		!hasCssTransform &&
 		scale === 1 &&
-		!matchCanvas &&
+		!encloseCanvas &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		![rect.left, rect.top, rect.right, rect.bottom].every(Number.isInteger)
 	) {
@@ -398,7 +341,7 @@ export const drawElement = async ({
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		(computedStyle.opacity === '1' || plane?.masked) &&
+		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
@@ -584,6 +527,7 @@ export const drawElement = async ({
 		const alignEdges =
 			plane?.filtered ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
+			plane?.fading ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
@@ -767,7 +711,6 @@ export const drawElement = async ({
 
 	// Canvas clips snap rectangular edges to pixels. For a plain color
 	// fill, draw the intersection directly to retain fractional coverage.
-	// An inset must clip the generated paint as well as the background.
 	let fillRect: DOMRect | null = null;
 	let circle: Extract<
 		ReturnType<typeof parseClipPath>,
@@ -775,7 +718,6 @@ export const drawElement = async ({
 	> | null = null;
 	if (
 		internalState.promotedClip !== element &&
-		!decorated &&
 		(computedStyle.clipPath.startsWith('inset(') ||
 			computedStyle.clipPath.startsWith('circle(')) &&
 		!computedStyle.clipPath.includes('round') &&
@@ -861,7 +803,6 @@ export const drawElement = async ({
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!decorated &&
 		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
@@ -880,10 +821,7 @@ export const drawElement = async ({
 		: computedStyle.borderRadius !== '0px' ||
 			computedStyle.backgroundImage !== 'none';
 	const lines =
-		inlineFragments &&
-		inlineFragments.length > 1 &&
-		!decorated &&
-		needsInlinePath
+		inlineFragments && inlineFragments.length > 1 && needsInlinePath
 			? Array.from(inlineFragments, (line) =>
 					snapGradientBox(
 						new DOMRect(
@@ -901,11 +839,10 @@ export const drawElement = async ({
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
-		// Generated children can cover inset outlines. Keep their paint order
-		// in the generated box pass.
 		(nativeGradient ||
 			slices ||
-			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
+			outlined ||
+			computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
@@ -926,7 +863,7 @@ export const drawElement = async ({
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const hardCanvas = matchCanvas && hasHardImageEdges();
+	const hardCanvas = encloseCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -1098,59 +1035,15 @@ export const drawElement = async ({
 
 	const drawBoxOutline =
 		!hidden && !paintedRoundedFill && !shadowBox && outlined;
-	let paintedInset = false;
-	if (decorated && element instanceof HTMLDivElement) {
-		paintedInset =
-			(await drawGeneratedBoxes({
-				paintInsetOutline:
-					drawBoxOutline && parseOutlineOffset(computedStyle.outlineOffset) < 0,
-				generatedOpacity: internalState.generatedOpacity,
-				projectedFill: internalState.projectedFill,
-				parentRect,
-				hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,
-				element,
-				context,
-				style: computedStyle,
-				rect,
-				layoutRect,
-				scale,
-			})) === true;
-	}
-
 	// Negative offsets can cover glyphs. Paint after the children in this element's coordinate space.
 	const outlineTransform =
 		drawBoxOutline && outlineLines ? context.getTransform() : null;
-	if (drawBoxOutline && !outlineLines) {
-		const outline = () =>
-			drawOutline({ctx: context, rect, borderRadius, computedStyle});
-		if (!paintedInset) outline();
-		else {
-			// The replica ends at the border box. Paint only the portion of
-			// a partially inset outline that extends outside that box.
-			const width = parseOutlineWidth(computedStyle.outlineWidth);
-			if (width + parseOutlineOffset(computedStyle.outlineOffset) > 0) {
-				const exterior = new Path2D();
-				exterior.rect(
-					rect.left - width,
-					rect.top - width,
-					rect.width + 2 * width,
-					rect.height + 2 * width,
-				);
-				exterior.rect(rect.left, rect.top, rect.width, rect.height);
-				context.save();
-				try {
-					context.clip(exterior, 'evenodd');
-					outline();
-				} finally {
-					context.restore();
-				}
-			}
-		}
-	}
+	if (drawBoxOutline && !outlineLines)
+		drawOutline({ctx: context, rect, borderRadius, computedStyle});
 
 	restoreBoxClip?.();
 
-	if (matchCanvas) {
+	if (encloseCanvas) {
 		overflowRect = snapCanvasBox(
 			overflowRect,
 			context.getTransform(),
