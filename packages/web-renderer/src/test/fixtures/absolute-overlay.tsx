@@ -21,11 +21,30 @@ const Overlay = () => {
 				<style>{`.${className}::${frame === 11 ? 'after' : 'before'}{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
 				<div
 					className={className}
-					style={{position: 'absolute', inset: 0, display: 'flex'}}
+					style={{
+						position: 'absolute',
+						inset: 0,
+						display: 'flex',
+						opacity: frame === 12 ? 0.4 : 1,
+					}}
 				>
 					{frame === 10 ? raised : null}
 					<div style={{width: 160, height: 200, backgroundColor: 'red'}} />
+					{/* A skipped child must not consume the pending decoration. */}
+					{frame === 12 ? (
+						<div style={{position: 'relative', display: 'none'}} />
+					) : null}
 					{frame !== 10 ? raised : null}
+					{frame === 12 ? (
+						<div
+							style={{
+								position: 'relative',
+								width: 70,
+								height: 200,
+								backgroundColor: 'red',
+							}}
+						/>
+					) : null}
 				</div>
 			</AbsoluteFill>
 		);
@@ -118,5 +137,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 13,
 } as const;

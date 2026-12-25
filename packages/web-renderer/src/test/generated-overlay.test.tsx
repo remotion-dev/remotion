@@ -5,7 +5,10 @@ import {expectExactPixels} from './expect-native-pixels';
 import {generatedOverlay} from './fixtures/absolute-overlay';
 
 test('absolute decorations respect child paint order and group opacity', async () => {
-	const frames = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+	const frames = Array.from(
+		{length: generatedOverlay.durationInFrames},
+		(_, frame) => frame,
+	);
 	const results = await renderFramesOnWeb({
 		composition: generatedOverlay,
 		frames,
@@ -32,6 +35,10 @@ test('absolute decorations respect child paint order and group opacity', async (
 			layer.fillStyle = 'blue';
 			layer.fillRect(24, 60, 312, 120);
 			if (frame !== 11) raised();
+			if (frame === 12) {
+				layer.fillStyle = 'red';
+				layer.fillRect(260, 0, 70, 200);
+			}
 		} else {
 			layer.fillStyle = 'lime';
 			if (frame < 6) layer.fillRect(0, 0, 180, 200);
@@ -42,7 +49,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 			layer.fillRect(left, 60, (frame === 7 ? 200 : 336) - left, 120);
 		}
 
-		ctx.globalAlpha = frame === 3 ? 0.4 : 1;
+		ctx.globalAlpha = frame === 3 || frame === 12 ? 0.4 : 1;
 		ctx.drawImage(layer.canvas, 0, 0);
 		await expectExactPixels(
 			generatedOverlay,
