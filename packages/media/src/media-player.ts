@@ -98,6 +98,7 @@ export class MediaPlayer {
 	private nonceManager: NonceManager;
 
 	private onVideoFrameCallback: OnVideoFrame | null = null;
+	private getLocalFrame: (() => number) | null;
 
 	private onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null = null;
 
@@ -138,6 +139,7 @@ export class MediaPlayer {
 		isPostmounting,
 		durationInFrames,
 		onVideoFrameCallback,
+		getLocalFrame,
 		playing,
 		sequenceOffset,
 		credentials,
@@ -169,6 +171,7 @@ export class MediaPlayer {
 		isPostmounting: boolean;
 		durationInFrames: number;
 		onVideoFrameCallback: OnVideoFrame | null;
+		getLocalFrame: (() => number) | null;
 		playing: boolean;
 		sequenceOffset: number;
 		credentials: RequestCredentials | undefined;
@@ -209,6 +212,7 @@ export class MediaPlayer {
 		this.sequenceDurationInFrames = durationInFrames;
 		this.nonceManager = makeNonceManager();
 		this.onVideoFrameCallback = onVideoFrameCallback;
+		this.getLocalFrame = getLocalFrame;
 		this.playing = playing;
 		this.isPremounting = isPremounting;
 		this.isPostmounting = isPostmounting;
@@ -439,6 +443,7 @@ export class MediaPlayer {
 		startTimeUnresolved: number,
 		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
+		const localFrame = this.getLocalFrame?.() ?? startTimeUnresolved * this.fps;
 		using _ = this.delayPlaybackHandleIfNotPremounting();
 		try {
 			if (this.isDisposalError()) {
@@ -574,6 +579,7 @@ export class MediaPlayer {
 						: Promise.resolve(),
 					this.videoIteratorManager?.startVideoIterator({
 						time: startTime,
+						localFrame,
 						nonce,
 						seekRevision,
 						catchUp:
@@ -629,12 +635,14 @@ export class MediaPlayer {
 		unloopedNewTime: number,
 		continuesPlayback: boolean,
 	) => {
+		const localFrame = this.getLocalFrame?.() ?? unloopedNewTime * this.fps;
 		const nonce = this.nonceManager.createAsyncOperation();
 		this.videoIteratorManager?.cancelStaleEffect(false);
 		const seek = this.seekPromiseChain.then(() =>
 			this.seekToDoNotCallDirectly(
 				newTime,
 				unloopedNewTime,
+				localFrame,
 				nonce,
 				continuesPlayback,
 			),
@@ -702,6 +710,7 @@ export class MediaPlayer {
 	private async seekToDoNotCallDirectly(
 		newTime: number,
 		unloopedNewTime: number,
+		localFrame: number,
 		nonce: Nonce,
 		continuesPlayback: boolean,
 	): Promise<void> {
@@ -730,6 +739,7 @@ export class MediaPlayer {
 			await Promise.all([
 				this.videoIteratorManager?.seek({
 					newTime,
+					localFrame,
 					nonce,
 					fps: this.fps,
 					isPlaying: this.playing,

@@ -234,6 +234,8 @@ const VideoForPreviewAssertedShowing: React.FC<
 	const initialTrimBeforeRef = useRef(trimBefore);
 	const initialTrimAfterRef = useRef(trimAfter);
 	const initialOnVideoFrameRef = useRef(onVideoFrame);
+	const localFrameRef = useRef(clock.frame);
+	localFrameRef.current = clock.frame;
 	const onCanvasUpdatedRef = useRef(onCanvasUpdated);
 	onCanvasUpdatedRef.current = onCanvasUpdated;
 	const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -245,6 +247,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 			}
 
 			onVideoFrame?.(image, {
+				localFrame: localFrameRef.current,
 				mediaTime: metadata?.mediaTime ?? image.currentTime,
 			});
 			if (onCanvasUpdated === null || image.readyState < 2) {
@@ -570,6 +573,7 @@ const VideoForPreviewAssertedShowing: React.FC<
 				globalPlaybackRate: initialGlobalPlaybackRate.current,
 				durationInFrames: initialSequenceDuration.current,
 				onVideoFrameCallback: initialOnVideoFrameRef.current ?? null,
+				getLocalFrame: () => localFrameRef.current,
 				playing: initialPlaying.current,
 				sequenceOffset: initialSequenceOffset.current,
 				credentials,

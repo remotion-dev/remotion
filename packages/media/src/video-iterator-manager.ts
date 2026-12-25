@@ -53,9 +53,16 @@ export const isSequentialMediaTimeAdvance = ({
 
 type IteratorStart = {
 	time: number;
+	localFrame: number;
 	nonce: Nonce;
 	seekRevision: number;
 	catchUp: boolean;
+};
+
+type DrawnFrame = {
+	frame: WrappedCanvas;
+	localFrame: number;
+	mediaTime: number;
 };
 
 export const videoIteratorManager = async ({
@@ -100,8 +107,7 @@ export const videoIteratorManager = async ({
 	let videoFrameIterator: VideoIterator | null = null;
 	let framesRendered = 0;
 	let currentDelayHandle: {unblock: () => void} | null = null;
-	let lastDrawnFrame: WrappedCanvas | null = null;
-	let lastDrawnMediaTime: number | null = null;
+	let lastDrawnFrame: DrawnFrame | null = null;
 	let lastPlainFrameTime: number | null | undefined;
 	let currentSeek: number | null = null;
 	let lastPaintedEffects: EffectDefinitionAndStack<unknown>[] = [];
@@ -134,7 +140,6 @@ export const videoIteratorManager = async ({
 
 	const clearLastDrawnFrame = () => {
 		lastDrawnFrame = null;
-		lastDrawnMediaTime = null;
 		if (lastPlainFrameTime !== undefined) {
 			lastPlainFrameTime = null;
 		}
@@ -272,35 +277,34 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
-	const notifyFramePainted = (frame: WrappedCanvas, mediaTime: number) => {
+	const notifyFramePainted = ({frame, localFrame, mediaTime}: DrawnFrame) => {
 		framesRendered++;
 		drawDebugOverlay();
 		if (onCanvasUpdated !== null && canvas instanceof HTMLCanvasElement) {
 			onCanvasUpdated(canvas);
 		}
 
-		getOnVideoFrameCallback()?.(frame.canvas, {mediaTime});
+		getOnVideoFrameCallback()?.(frame.canvas, {localFrame, mediaTime});
 	};
 
 	const drawFrame = async (
-		frame: WrappedCanvas,
-		mediaTime: number,
+		picture: DrawnFrame,
 		nonce: Nonce | null,
 	): Promise<boolean> => {
+		const {frame, mediaTime} = picture;
 		const painted = await paintFrame(frame, mediaTime, nonce);
 		if (destroyed || nonce?.isStale()) {
 			return false;
 		}
 
-		lastDrawnFrame = frame;
-		lastDrawnMediaTime = mediaTime;
+		lastDrawnFrame = picture;
 		if (!painted) {
 			// The replacement redraw will use this decoded frame.
 			currentSeek = mediaTime;
 			return false;
 		}
 
-		notifyFramePainted(frame, mediaTime);
+		notifyFramePainted(picture);
 
 		Internals.Log.trace(
 			{logLevel, tag: '@remotion/media'},
@@ -310,12 +314,12 @@ export const videoIteratorManager = async ({
 	};
 
 	const redrawCurrentFrame = async (): Promise<void> => {
-		const frame = lastDrawnFrame;
-		const mediaTime = lastDrawnMediaTime;
-		if (!frame || mediaTime === null) {
+		const picture = lastDrawnFrame;
+		if (!picture) {
 			return;
 		}
 
+		const {frame, mediaTime} = picture;
 		if (context && canvas) {
 			// Once the player becomes ready, an effects redraw is requested even
 			// though the initial paint already used the current effects. Skip it
@@ -336,7 +340,7 @@ export const videoIteratorManager = async ({
 			return;
 		}
 
-		notifyFramePainted(frame, mediaTime);
+		notifyFramePainted(picture);
 
 		Internals.Log.trace(
 			{logLevel, tag: '@remotion/media'},
@@ -349,7 +353,7 @@ export const videoIteratorManager = async ({
 	let pendingStart: {controller: AbortController; time: number} | null = null;
 	let scrubIdleTimer: ReturnType<typeof setTimeout> | undefined;
 	const startVideoIterator = async (
-		{time, nonce, seekRevision, catchUp}: IteratorStart,
+		{time, localFrame, nonce, seekRevision, catchUp}: IteratorStart,
 		retryReclaimed: boolean,
 		initialFrame: 'draw' | 'advance',
 	): Promise<void> => {
@@ -408,12 +412,16 @@ export const videoIteratorManager = async ({
 		// Draw it anyway so the preview updates while dragging.
 		currentSeek = time;
 		if (iterator.initialFrame) {
-			await drawFrame(iterator.initialFrame, time, null);
+			await drawFrame(
+				{frame: iterator.initialFrame, localFrame, mediaTime: time},
+				null,
+			);
 		}
 	};
 
 	const seek = async ({
 		newTime,
+		localFrame,
 		nonce,
 		fps,
 		isPlaying,
@@ -421,6 +429,7 @@ export const videoIteratorManager = async ({
 		seekRevision,
 	}: {
 		newTime: number;
+		localFrame: number;
 		nonce: Nonce;
 		fps: number;
 		isPlaying: boolean;
@@ -430,7 +439,7 @@ export const videoIteratorManager = async ({
 		const catchUp = isPlaying && getCatchesUp();
 		const restartIterator = (retryReclaimed: boolean) =>
 			startVideoIterator(
-				{time: newTime, nonce, seekRevision, catchUp},
+				{time: newTime, localFrame, nonce, seekRevision, catchUp},
 				retryReclaimed,
 				'draw',
 			);
@@ -471,14 +480,25 @@ export const videoIteratorManager = async ({
 
 			// A loop can map a new composition frame to the same media time
 			// while its effect parameters or output size have changed.
+			const {frame} = lastDrawnFrame;
+			const frameChanged = lastDrawnFrame.localFrame !== localFrame;
+			if (frameChanged) {
+				lastDrawnFrame = {frame, localFrame, mediaTime: newTime};
+			}
+
 			const effects = getEffects();
-			const chainState = canvas ? getFrameEffectState(lastDrawnFrame) : null;
+			const chainState = canvas ? getFrameEffectState(frame) : null;
 			if (
 				(effects !== lastPaintedEffects ||
 					chainState !== lastPaintedEffectChainState) &&
 				(effects.length > 0 || lastPaintedEffects.length > 0)
 			) {
 				await redrawCurrentFrame();
+			} else if (frameChanged) {
+				getOnVideoFrameCallback()?.(frame.canvas, {
+					localFrame,
+					mediaTime: newTime,
+				});
 			}
 
 			return;
@@ -497,7 +517,7 @@ export const videoIteratorManager = async ({
 			prewarmedVideoIteratorCache.hasPrewarmed(loopStart);
 		if (advanceFromLoopStart) {
 			await startVideoIterator(
-				{time: loopStart, nonce, seekRevision, catchUp},
+				{time: loopStart, localFrame, nonce, seekRevision, catchUp},
 				true,
 				'advance',
 			);
@@ -598,8 +618,7 @@ export const videoIteratorManager = async ({
 				}
 
 				const painted = await drawFrame(
-					result.frame,
-					newTime,
+					{frame: result.frame, localFrame, mediaTime: newTime},
 					catchUp ? nonce : null,
 				);
 				if (painted) {

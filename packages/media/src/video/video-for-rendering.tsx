@@ -126,7 +126,12 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		Internals.RenderAssetManager,
 	);
 
-	const {timing, absoluteFrame, outputFrame} = useMediaTiming({
+	const {
+		timing,
+		absoluteFrame,
+		outputFrame,
+		frame: localFrame,
+	} = useMediaTiming({
 		component: 'Video',
 		playbackRate: playbackRate ?? 1,
 		toneFrequency: toneFrequency ?? 1,
@@ -154,13 +159,14 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	const emitVideoFrame = useCallback(
 		(image: CanvasImageSource, durationInSeconds: number | null) => {
 			onVideoFrame?.(image, {
+				localFrame,
 				mediaTime:
 					((trimBeforeValue ?? 0) +
 						timing.positionAt(outputFrame, durationInSeconds).sourceFrame) /
 					fps,
 			});
 		},
-		[fps, onVideoFrame, outputFrame, timing, trimBeforeValue],
+		[fps, localFrame, onVideoFrame, outputFrame, timing, trimBeforeValue],
 	);
 	const handleFallbackVideoFrame = useCallback(
 		(image: CanvasImageSource) => {

@@ -2,7 +2,7 @@ import {createContext} from 'react';
 
 export type MotionBlurFrame = {
 	canvas: HTMLCanvasElement;
-	metadata: {mediaTime: number};
+	metadata: {localFrame: number; mediaTime: number};
 };
 
 export type MotionBlurFrameCallback = (

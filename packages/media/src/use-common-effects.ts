@@ -204,6 +204,7 @@ export const useCommonEffects = ({
 	const lastRequest = useRef<{
 		player: MediaPlayer;
 		time: number;
+		frame: number;
 		revision: number | null;
 		isPremounting: boolean;
 		muted: boolean;
@@ -223,6 +224,7 @@ export const useCommonEffects = ({
 		if (
 			previous?.player === mediaPlayer &&
 			previous.time === currentTime &&
+			previous.frame === frame &&
 			previous.revision === revision &&
 			previous.isPremounting === isPremounting &&
 			previous.muted === effectiveMuted
@@ -233,6 +235,7 @@ export const useCommonEffects = ({
 		lastRequest.current = {
 			player: mediaPlayer,
 			time: currentTime,
+			frame,
 			revision,
 			isPremounting,
 			muted: effectiveMuted,
@@ -251,6 +254,7 @@ export const useCommonEffects = ({
 		);
 	}, [
 		currentTime,
+		frame,
 		effectiveMuted,
 		isPremounting,
 		logLevel,
