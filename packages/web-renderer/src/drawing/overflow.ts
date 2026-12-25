@@ -72,6 +72,7 @@ const applyOverflow = ({
 						}
 					: borderRadius,
 				forceClipEvenWhenZero: true,
+				trackOverflow: true,
 				computedStyle,
 				backgroundClip: box,
 			});
@@ -97,6 +98,7 @@ const applyOverflow = ({
 		rect,
 		borderRadius,
 		forceClipEvenWhenZero: true,
+		trackOverflow: true,
 		computedStyle,
 		backgroundClip: 'padding-box',
 	});

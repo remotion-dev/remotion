@@ -348,6 +348,9 @@ export const drawBackground = async ({
 	}
 
 	if (clipText) {
+		// With no glyphs there is no mask. Painting the empty box with
+		// background-clip reset would turn its own fill into the mask.
+		if (!element.hasChildNodes()) return;
 		// An empty layer would composite the glyph mask itself on disposal.
 		if (
 			backgroundImage === 'none' &&

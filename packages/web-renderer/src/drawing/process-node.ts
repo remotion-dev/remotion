@@ -19,7 +19,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
@@ -2733,7 +2733,40 @@ export const processNode = async ({
 					(element === internalState.rotatedCanvas &&
 						computedStyle.objectFit !== 'fill'),
 				snappedCanvas ? transforms.dimensions : null,
-				snappedCanvas && transforms.hasCanvasParentZoom(),
+				canvasGeometry !== null &&
+					element instanceof HTMLCanvasElement &&
+					transforms.hasCanvasParentZoom()
+					? {
+							rootElement,
+							cutout: parentRect,
+							matrix: totalMatrix,
+							isCulled: (candidate, style) => {
+								// Transform measurement can temporarily clear a rounded inset.
+								const {clipPath} = style;
+								using sibling = calculateTransforms({
+									layoutTranslation: internalState.layoutTranslation,
+									filterHandled: internalState.filteredLayer === candidate,
+									textMeasurement: null,
+									element: candidate,
+									rootElement,
+									transformStyleCache,
+									isolated: isolatedElements.has(candidate),
+								});
+								if (
+									style.backfaceVisibility === 'hidden' &&
+									sibling.totalMatrix.inverse().m33 < 0
+								)
+									return true;
+								const clip = parseClipPath(clipPath, sibling.dimensions);
+								if (clip.type === 'circle') return clip.radius === 0;
+								if (clip.type === 'ellipse')
+									return clip.rx === 0 || clip.ry === 0;
+								if (clip.type !== 'inset') return false;
+								const inset = getInsetRect(sibling.dimensions, clip);
+								return inset.width === 0 || inset.height === 0;
+							},
+						}
+					: null,
 			),
 		drawContent: drawContent
 			? (args) =>

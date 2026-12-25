@@ -1,24 +1,47 @@
-import type {InternalState} from '../internal-state';
+import type {CanvasPaint, InternalState} from '../internal-state';
+import {splitAtTopLevel} from './background-image-rect';
+import {
+	outsideRoundedCorner,
+	parseBorderRadius,
+	getOutsetRadius,
+	clampBorderRadius,
+} from './border-radius';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {
 	calculateObjectFit,
 	getVisibleOverflow,
 	parseObjectFit,
 } from './calculate-object-fit';
+import {getInsetRect, parseClipPath} from './clip-path';
+import {parseBoxShadow, getBoxShadowBlurMargin} from './draw-box-shadow';
 import {
 	drawCroppedImage,
 	drawPaintedZoom,
 	drawRoundedCanvas,
 	fitsCropBudget,
 } from './draw-cropped-image';
+import {parseOutlineWidth, parseOutlineOffset} from './draw-outline';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {isColorTransparent} from './get-background-fill';
-import {getContentBox} from './get-padding-box';
+import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
+import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {makeDOMMatrix} from './make-dom-matrix';
+import {getMaskMode} from './mask-image';
+import {
+	clipsSubtree,
+	needsOverflowClip,
+	parseOverflowClipMargin,
+} from './overflow-clip';
+import {parseLinearGradient} from './parse-linear-gradient';
+import {getSvgFilterGeometry} from './svg-filter-geometry';
+import {parseTextShadow} from './text/parse-text-shadow';
+import {getTextDecorations, roundUnderlineOffset} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -289,6 +312,918 @@ const getCanvasSpans = ({
 	return spans;
 };
 
+const hasTransparentMask = (image: string, mask: CSSStyleDeclaration | null) =>
+	Boolean(
+		image &&
+		image !== 'none' &&
+		splitAtTopLevel(image, ',').every((layer, index) => {
+			if (!layer.trim().startsWith('linear-gradient(')) return false;
+			const luminance = mask && getMaskMode(mask, index) === 'luminance';
+			// CSSOM serializes sRGB black as rgb() or rgba(). It contributes
+			// no luminance even when the alpha channel is fully opaque.
+			return parseLinearGradient(layer.trim())?.colorStops.every(
+				({color}) =>
+					isColorTransparent(color) ||
+					(luminance && /^rgba?\(0,\s*0,\s*0[,)]/.test(color)),
+			);
+		}),
+	);
+
+type CanvasZoom = {
+	rootElement: Element;
+	cutout: DOMRect;
+	matrix: DOMMatrix;
+	isCulled: IsCulled;
+};
+
+type IsCulled = (
+	element: HTMLElement | SVGElement,
+	style: CSSStyleDeclaration,
+) => boolean;
+
+const localTransform = (
+	{rotate, scale, transform}: CSSStyleDeclaration,
+	pathAngle: string | null,
+) => {
+	const matrix = new DOMMatrix();
+	if (rotate && rotate !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`rotate(${rotate})`));
+	if (scale && scale !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`scale(${scale})`));
+	// The motion path follows individual properties and precedes transform.
+	if (pathAngle) matrix.multiplySelf(makeDOMMatrix(`rotate(${pathAngle})`));
+	if (transform !== 'none') matrix.multiplySelf(makeDOMMatrix(transform));
+	return matrix;
+};
+
+const boxTransform = (box: Element) => {
+	// Range and client rectangles already include the effective CSS zoom.
+	const matrix = new DOMMatrix().scaleSelf(box.currentCSSZoom ?? 1);
+	for (let el: Element | null = box; el; el = el.parentElement) {
+		const style = getComputedStyle(el);
+		if (!canApplyCssTransforms({element: el, computedStyle: style})) continue;
+		// CSSOM exposes fixed angles directly. Auto and reverse also need the path tangent.
+		const angle =
+			style.offsetPath && style.offsetPath !== 'none' ? style.offsetRotate : '';
+		const pathAngle =
+			angle && !angle.includes('auto') && !angle.includes('reverse')
+				? angle
+				: null;
+		if (
+			style.transform !== 'none' ||
+			style.rotate !== 'none' ||
+			style.scale !== 'none' ||
+			pathAngle
+		)
+			matrix.preMultiplySelf(localTransform(style, pathAngle));
+	}
+
+	return matrix;
+};
+
+// Translate a local box relative to the center of the border box. The
+// measured center already accounts for transform-origin and translations.
+const projectBox = (box: HTMLElement, rect: DOMRect, local: DOMRect) => {
+	const matrix = boxTransform(box);
+	const dx = local.x + (local.width - box.offsetWidth) / 2;
+	const dy = local.y + (local.height - box.offsetHeight) / 2;
+	const {a, b, c, d} = matrix;
+	const width = Math.abs(a) * local.width + Math.abs(c) * local.height;
+	const height = Math.abs(b) * local.width + Math.abs(d) * local.height;
+	return new DOMRect(
+		rect.x + (rect.width - width) / 2 + a * dx + c * dy,
+		rect.y + (rect.height - height) / 2 + b * dx + d * dy,
+		width,
+		height,
+	);
+};
+
+// A fitted bitmap may extend beyond its border box. Compute its local
+// destination before applying the same projection as the other paint bounds.
+const overflowingBitmap = (node: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(
+			node instanceof HTMLImageElement ||
+			node instanceof HTMLCanvasElement ||
+			node instanceof HTMLVideoElement
+		)
+	)
+		return null;
+	const visibleOverflow = getVisibleOverflow(style, navigator.userAgent);
+	if (!visibleOverflow) return null;
+	const intrinsicSize =
+		node instanceof HTMLImageElement
+			? {width: node.naturalWidth, height: node.naturalHeight}
+			: node instanceof HTMLVideoElement
+				? {width: node.videoWidth, height: node.videoHeight}
+				: {width: node.width, height: node.height};
+	if (!intrinsicSize.width || !intrinsicSize.height) return null;
+	const containerSize = getContentBox(
+		new DOMRect(0, 0, node.offsetWidth, node.offsetHeight),
+		style,
+		1,
+	);
+	if (containerSize.width <= 0 || containerSize.height <= 0) return null;
+	const fit = calculateObjectFit({
+		visibleOverflow,
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		containerSize,
+		intrinsicSize,
+		quantizePosition: null,
+		snapOrigin: null,
+		contentOffset: null,
+		zoom: 1,
+	});
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(fit.destX, fit.destY, fit.destWidth, fit.destHeight),
+	);
+};
+
+const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
+	const rect = box.getBoundingClientRect();
+	if (!(box instanceof HTMLElement)) return rect;
+	// The painter applies the clip margin only when both axes clip.
+	const {box: reference, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	if (
+		!margin &&
+		(reference === 'border-box' ||
+			(reference === 'padding-box' && style.borderWidth === '0px'))
+	)
+		return rect;
+	const {offsetWidth, offsetHeight} = box;
+	if (!offsetWidth || !offsetHeight) return rect;
+	const edge = getBoxBasedOnBackgroundClip(
+		new DOMRect(0, 0, offsetWidth, offsetHeight),
+		style,
+		reference,
+		1,
+	);
+	return projectBox(
+		box,
+		rect,
+		new DOMRect(
+			edge.x - margin,
+			edge.y - margin,
+			Math.max(0, edge.width + 2 * margin),
+			Math.max(0, edge.height + 2 * margin),
+		),
+	);
+};
+
+// The transform walk measures ranges with the parent zoom removed.
+// Map the output cutout back into that same layout space.
+const visibleCanvasArea = ({cutout, matrix}: CanvasZoom) => {
+	if (!matrix.is2D || matrix.b || matrix.c || matrix.a <= 0 || matrix.d <= 0)
+		return null;
+	return new DOMRect(
+		(cutout.x - matrix.e) / matrix.a,
+		(cutout.y - matrix.f) / matrix.d,
+		cutout.width / matrix.a,
+		cutout.height / matrix.d,
+	);
+};
+
+// Check the local edges and corners as well as the axis-aligned bounds.
+// A fragment inside the viewport bounds can still miss a rotated box.
+const localClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
+	const matrix = boxTransform(box);
+	if (!matrix.b && !matrix.c && style.borderRadius === '0px') return null;
+	const {offsetWidth: width, offsetHeight: height} = box;
+	const rect = box.getBoundingClientRect();
+	const inverse = matrix.inverse();
+	const {box: reference, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	const edge = getBoxBasedOnBackgroundClip(
+		new DOMRect(0, 0, width, height),
+		style,
+		reference,
+		1,
+	);
+	const corners = parseBorderRadius({
+		width,
+		height,
+		borderRadius: style.borderRadius,
+	});
+	for (const key of [
+		'topLeft',
+		'topRight',
+		'bottomLeft',
+		'bottomRight',
+	] as const) {
+		const corner = corners[key];
+		const insetX = key.endsWith('Left') ? edge.left : width - edge.right;
+		const insetY = key.startsWith('top') ? edge.top : height - edge.bottom;
+		corner.horizontal = Math.max(
+			0,
+			getOutsetRadius(corner.horizontal, margin) - insetX,
+		);
+		corner.vertical = Math.max(
+			0,
+			getOutsetRadius(corner.vertical, margin) - insetY,
+		);
+	}
+
+	const radii = clampBorderRadius({
+		borderRadius: corners,
+		width: edge.width + 2 * margin,
+		height: edge.height + 2 * margin,
+	});
+	return (left: number, top: number, right: number, bottom: number) => {
+		const {a, b, c, d} = inverse;
+		const x = (left + right - rect.left - rect.right) / 2;
+		const y = (top + bottom - rect.top - rect.bottom) / 2;
+		const cx = width / 2 + a * x + c * y;
+		const cy = height / 2 + b * x + d * y;
+		const dx =
+			(Math.abs(a) * (right - left) + Math.abs(c) * (bottom - top)) / 2;
+		const dy =
+			(Math.abs(b) * (right - left) + Math.abs(d) * (bottom - top)) / 2;
+		const l = cx + dx - edge.left + margin;
+		const r = edge.right + margin - cx + dx;
+		const t = cy + dy - edge.top + margin;
+		const bottomGap = edge.bottom + margin - cy + dy;
+		return (
+			Math.min(l, r, t, bottomGap) <= 0 ||
+			outsideRoundedCorner(radii, [l, r, t, bottomGap])
+		);
+	};
+};
+
+const measureOverflow = (box: Element, style: CSSStyleDeclaration) => {
+	if (style.display === 'contents' || style.display === 'inline') return null;
+	const branches = new Map<Node, 'mixed' | 'outside'>();
+	if (
+		style.overflow !== 'hidden' &&
+		(!needsOverflowClip(style) ||
+			(!clipsSubtree(box, style, branches) && !branches.size))
+	)
+		return null;
+	const x = style.overflowX !== 'visible';
+	const y = style.overflowY !== 'visible';
+	// For a one-axis clip the visible strip extends indefinitely along the
+	// other local axis. Project onto the strip normal when it is rotated.
+	if (x !== y && box instanceof HTMLElement) {
+		const {a, b, c, d} = boxTransform(box);
+		if (!a && !d && b && c)
+			return {branches, bounds: getOverflowBounds(box, style), x: y, y: x};
+		if (x ? c : b) {
+			const rect = box.getBoundingClientRect();
+			const edge = getBoxBasedOnBackgroundClip(
+				new DOMRect(0, 0, box.offsetWidth, box.offsetHeight),
+				style,
+				'padding-box',
+				1,
+			);
+			const det = a * d - b * c;
+			const nx = x ? d : -b;
+			const ny = x ? -c : a;
+			const offset = x
+				? edge.x + (edge.width - box.offsetWidth) / 2
+				: edge.y + (edge.height - box.offsetHeight) / 2;
+			const center =
+				nx * (rect.left + rect.width / 2) +
+				ny * (rect.top + rect.height / 2) +
+				det * offset;
+			const radius = (Math.abs(det) * (x ? edge.width : edge.height)) / 2;
+			return {branches, strip: {nx, ny, center, radius}};
+		}
+	}
+
+	const bounds = getOverflowBounds(box, style);
+	return {
+		bounds,
+		outsideLocalClip:
+			x && y && box instanceof HTMLElement ? localClip(box, style) : null,
+		x,
+		y,
+		branches,
+	};
+};
+
+// A filter affects the entire subtree, including transparent wrappers.
+// Convert outsets to viewport vectors before combining nested filters.
+const getFilterOutsets = (node: Element, filter: string) => {
+	const {left, top, right, bottom} = parseFilterOutsets(filter);
+	if (!left && !top && !right && !bottom) return null;
+	const {a, b, c, d} = boxTransform(node);
+	const x1 = -a * left;
+	const x2 = a * right;
+	const x3 = -c * top;
+	const x4 = c * bottom;
+	const y1 = -b * left;
+	const y2 = b * right;
+	const y3 = -d * top;
+	const y4 = d * bottom;
+	return new DOMRect(
+		Math.min(x1, x2) + Math.min(x3, x4),
+		Math.min(y1, y2) + Math.min(y3, y4),
+		Math.abs(x2 - x1) + Math.abs(x4 - x3),
+		Math.abs(y2 - y1) + Math.abs(y4 - y3),
+	);
+};
+
+// Clip paths apply to the whole subtree, including positioned descendants
+// that escape overflow. Keep conservative bounds for curved reveals.
+const measureClip = (box: Element) => {
+	const style = getComputedStyle(box);
+	const overflow = measureOverflow(box, style);
+	const filter =
+		(box instanceof HTMLElement || box instanceof SVGSVGElement) &&
+		style.display !== 'contents' &&
+		style.filter !== 'none'
+			? getFilterOutsets(box, style.filter)
+			: null;
+	if (
+		!(box instanceof HTMLElement) ||
+		style.display === 'contents' ||
+		style.display === 'inline' ||
+		style.clipPath === 'none'
+	)
+		return {overflow, filter, path: null};
+	const rect = new DOMRect(0, 0, box.offsetWidth, box.offsetHeight);
+	const clip = parseClipPath(style.clipPath, rect);
+	let local: DOMRect | null = null;
+	if (clip.type === 'polygon') {
+		// Signed areas can cancel for a self-crossing polygon that still paints.
+		// Only discard a polygon if all its vertices lie on the same line.
+		const [a] = clip.points;
+		const b = clip.points.find((pt) => pt.x !== a.x || pt.y !== a.y);
+		if (
+			!b ||
+			clip.points.every(
+				(pt) => (pt.x - a.x) * (b.y - a.y) === (pt.y - a.y) * (b.x - a.x),
+			)
+		)
+			return {overflow, filter, path: new DOMRect()};
+	}
+
+	if (clip.type === 'inset') local = getInsetRect(rect, clip);
+	if (clip.type === 'circle' || clip.type === 'ellipse') {
+		const rx = clip.type === 'circle' ? clip.radius : clip.rx;
+		const ry = clip.type === 'circle' ? clip.radius : clip.ry;
+		local = new DOMRect(clip.cx - rx, clip.cy - ry, 2 * rx, 2 * ry);
+	}
+
+	return {
+		overflow,
+		filter,
+		path: local ? projectBox(box, box.getBoundingClientRect(), local) : null,
+	};
+};
+
+type ClipCache = {
+	root: Element;
+	area: DOMRect | null;
+	clips: Map<Element, ReturnType<typeof measureClip>>;
+};
+
+const clipsPaint = (
+	box: Element,
+	branches: Map<Node, 'mixed' | 'outside'>,
+	target: Node,
+) => {
+	if (!branches.size) return true;
+	for (
+		let child: Node | null = target;
+		child && child !== box;
+		child = child.parentElement
+	) {
+		if (branches.get(child) === 'outside') return false;
+	}
+
+	return true;
+};
+
+// A range has layout even if the entire fragment falls outside a clipped box.
+const intersectsOverflow = (
+	rect: DOMRect,
+	target: Node,
+	{root, area, clips}: ClipCache,
+	canvasBounds: DOMRect | null,
+) => {
+	// A blur can extend existing paint, but cannot create ink from an empty source.
+	if (rect.width <= 0 || rect.height <= 0) return false;
+	let {left, right, top, bottom} = rect;
+	for (
+		let box = target instanceof Element ? target : target.parentElement;
+		box;
+		box = box.parentElement
+	) {
+		let measured = clips.get(box);
+		if (!measured) {
+			measured = measureClip(box);
+			clips.set(box, measured);
+		}
+
+		const {path, overflow: entry} = measured;
+		if (box !== target && entry && clipsPaint(box, entry.branches, target)) {
+			if (entry.strip) {
+				const {nx, ny, center, radius} = entry.strip;
+				const distance =
+					(nx * (left + right)) / 2 + (ny * (top + bottom)) / 2 - center;
+				const extent =
+					(Math.abs(nx) * (right - left) + Math.abs(ny) * (bottom - top)) / 2;
+				if (Math.abs(distance) >= radius + extent) return false;
+			} else {
+				const clip = entry.bounds;
+				if (entry.x) {
+					left = Math.max(left, clip.left);
+					right = Math.min(right, clip.right);
+				}
+
+				if (entry.y) {
+					top = Math.max(top, clip.top);
+					bottom = Math.min(bottom, clip.bottom);
+				}
+
+				if (left >= right || top >= bottom) return false;
+				if (entry.outsideLocalClip?.(left, top, right, bottom)) return false;
+			}
+		}
+
+		// Overflow clips the filter source. The filter output is then
+		// subject to this box's clip path and its ancestors' clipping.
+		if (measured.filter) {
+			left += measured.filter.left;
+			right += measured.filter.right;
+			top += measured.filter.top;
+			bottom += measured.filter.bottom;
+		}
+
+		if (path) {
+			left = Math.max(left, path.left);
+			right = Math.min(right, path.right);
+			top = Math.max(top, path.top);
+			bottom = Math.min(bottom, path.bottom);
+			if (left >= right || top >= bottom) return false;
+		}
+
+		if (box === root) break;
+	}
+
+	for (const limit of [canvasBounds, area]) {
+		if (!limit) continue;
+		left = Math.max(left, limit.left);
+		top = Math.max(top, limit.top);
+		right = Math.min(right, limit.right);
+		bottom = Math.min(bottom, limit.bottom);
+		if (left >= right || top >= bottom) return false;
+	}
+
+	return true;
+};
+
+// A structural wrapper has no paint of its own, regardless of its tag.
+// Descendant text and boxes are inspected separately.
+const paintsBackground = (
+	style: CSSStyleDeclaration,
+	node: Element | null,
+	text: boolean,
+) => {
+	const color = !isColorTransparent(style.backgroundColor);
+	if (!color && style.backgroundImage === 'none') return false;
+	const clips = style.backgroundClip.split(',');
+	const layers = splitAtTopLevel(style.backgroundImage, ',');
+	return layers.some((value, index) => {
+		const clip = clips[index % clips.length].trim();
+		if ((clip === 'text') !== text) return false;
+		// The background color shares the clip of the bottom image only.
+		if (
+			!(color && index === layers.length - 1) &&
+			(value.trim() === 'none' || hasTransparentMask(value, null))
+		)
+			return false;
+		if (text) return true;
+		if (!(node instanceof HTMLElement) || clip === 'border-box') return true;
+		// CSSOM exposes the used content size directly, without rounding
+		// fractional padding through offsetWidth and offsetHeight.
+		if (clip === 'content-box' && style.boxSizing === 'content-box')
+			return style.width !== '0px' && style.height !== '0px';
+		const area = getBoxBasedOnBackgroundClip(
+			new DOMRect(0, 0, node.offsetWidth, node.offsetHeight),
+			style,
+			clip,
+			1,
+		);
+		return area.width > 0 && area.height > 0;
+	});
+};
+
+const paintsBox = (style: CSSStyleDeclaration, node: Element | null) =>
+	paintsBackground(style, node, false) ||
+	style.backdropFilter !== 'none' ||
+	style.borderImageSource !== 'none' ||
+	(style.borderWidth !== '0px' &&
+		(['Top', 'Right', 'Bottom', 'Left'] as const).some(
+			(side) =>
+				style[`border${side}Width`] !== '0px' &&
+				!isColorTransparent(style[`border${side}Color`]),
+		));
+
+// Standard CSS filters cannot restore alpha after opacity(0). A URL
+// filter can generate new pixels, so only trust a final zero in that case.
+const hasZeroOpacity = (filter: string) =>
+	filter.includes('url(')
+		? /(?:^| )opacity\(0%?\)$/.test(filter)
+		: /(?:^| )opacity\(0%?\)(?: |$)/.test(filter);
+
+const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
+	style.display !== 'contents' &&
+	style.backgroundClip.includes('text') &&
+	(!(node instanceof HTMLElement) ||
+		(node.offsetWidth > 0 && node.offsetHeight > 0)) &&
+	paintsBackground(style, node, true);
+
+const graphicSelector =
+	'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject';
+
+// A hidden use supplies inherited visibility, but a declaration on the
+// referenced shape or its group can override it. A definition's own
+// computed visibility alone includes ancestors outside the instance.
+const restoresVisibility = (
+	svg: SVGSVGElement,
+	use: SVGUseElement,
+	visibility: InternalState['visibility'],
+) => {
+	const id = getLocalSvgFragmentId(use.href.baseVal, use);
+	const target = id && svg.getElementById(id);
+	if (!(target instanceof SVGElement)) return false;
+	const snapshot = visibility.svgInstances?.get(svg);
+	const pending = [{element: target, visible: false}];
+	while (pending.length) {
+		const {element, visible} = pending.pop()!;
+		if (
+			element.matches('defs, clipPath, mask, marker, pattern') ||
+			(getComputedStyle(element).display === 'none' &&
+				!(element instanceof SVGSymbolElement))
+		)
+			continue;
+		const index = snapshot?.authoredElements?.indexOf(element) ?? -1;
+		const value =
+			snapshot?.visibilityOverrides.get(index) ??
+			(element.style.visibility || element.getAttribute('visibility'));
+		const painted =
+			!value || value === 'inherit' || value === 'unset'
+				? visible
+				: visibility.get(element) === 'visible';
+		if (painted && element.matches(graphicSelector)) return true;
+		for (const child of element.children)
+			if (child instanceof SVGElement)
+				pending.push({element: child, visible: painted});
+	}
+
+	return false;
+};
+
+// The SVG is serialized as one image. Descendants can restore visibility
+// even when the outer viewport is hidden.
+const hasVisibleGraphic = (
+	svg: SVGSVGElement,
+	visibility: InternalState['visibility'],
+) => {
+	for (const child of svg.querySelectorAll(graphicSelector)) {
+		if (
+			child.closest('defs, symbol, clipPath, mask, marker, pattern') ||
+			(visibility.get(child) !== 'visible' &&
+				!(
+					child instanceof SVGUseElement &&
+					restoresVisibility(svg, child, visibility)
+				))
+		)
+			continue;
+		if (!child.getClientRects().length) continue;
+		let current: Element | null = child;
+		while (current && current !== svg) {
+			const style = getComputedStyle(current);
+			if (style.opacity === '0' || hasZeroOpacity(style.filter)) break;
+			current = current.parentElement;
+		}
+
+		if (current === svg) return true;
+	}
+
+	return false;
+};
+
+// A terminal flood paints even with an empty source. Its primitive
+// subregion defaults to the filter region and cannot extend beyond it.
+const floodBounds = (node: Element, filter: string) => {
+	if (!(node instanceof HTMLElement) || !filter.includes('url(')) return null;
+	const geometry = getSvgFilterGeometry({
+		filter,
+		ownerDocument: node.ownerDocument,
+		width: node.offsetWidth,
+		height: node.offsetHeight,
+		zoom: 1,
+	});
+	const last = geometry?.primitives.at(-1);
+	if (!geometry || !(last instanceof SVGFEFloodElement)) return null;
+	const flood = getComputedStyle(last);
+	if (flood.floodOpacity === '0' || isColorTransparent(flood.floodColor))
+		return null;
+	const {rect} = geometry;
+	const length = (key: 'x' | 'y' | 'width' | 'height') =>
+		last.hasAttribute(key) ? last[key].baseVal.value : rect[key];
+	const x = length('x');
+	const y = length('y');
+	const left = Math.max(rect.left, x);
+	const top = Math.max(rect.top, y);
+	const right = Math.min(rect.right, x + length('width'));
+	const bottom = Math.min(rect.bottom, y + length('height'));
+	if (right <= left || bottom <= top) return null;
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(left, top, right - left, bottom - top),
+	);
+};
+
+// A painted overlay can flatten the canvas into the parent. Use rendered
+// text so hidden captions and metadata do not change the edge sampling.
+const inspectCanvasParent = (
+	parent: Element,
+	visibility: InternalState['visibility'],
+	zoom: CanvasZoom,
+	clips: ClipCache,
+) => {
+	const painted: CanvasPaint[] = [];
+
+	// The background belongs to the clipping element, but its mask also
+	// paints descendant text whose own fill can be transparent.
+	const textClips = new WeakSet<Node>();
+	if (paintsThroughText(parent, getComputedStyle(parent)))
+		textClips.add(parent);
+	const walker = parent.ownerDocument.createTreeWalker(
+		parent,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+		{
+			acceptNode(node) {
+				if (node instanceof Text) return NodeFilter.FILTER_ACCEPT;
+				if (!(node instanceof Element)) return NodeFilter.FILTER_SKIP;
+				const style = getComputedStyle(node);
+				if (
+					style.display === 'none' ||
+					(style.display !== 'contents' &&
+						(hasTransparentMask(style.maskImage, style) ||
+							((style.backfaceVisibility === 'hidden' ||
+								style.clipPath !== 'none') &&
+								(node instanceof HTMLElement || node instanceof SVGElement) &&
+								zoom.isCulled(node, style)) ||
+							style.opacity === '0' ||
+							hasZeroOpacity(style.filter)))
+				)
+					return NodeFilter.FILTER_REJECT;
+				if (
+					(node.parentNode && textClips.has(node.parentNode)) ||
+					((visibility.get(node) ?? 'visible') === 'visible' &&
+						paintsThroughText(node, style))
+				)
+					textClips.add(node);
+				// The walker inspects descendants separately. A comment or hidden
+				// child does not make a transparent wrapper paint.
+				const visible = (visibility.get(node) ?? 'visible') === 'visible';
+				const graphic =
+					node instanceof SVGSVGElement && hasVisibleGraphic(node, visibility);
+				if (graphic && (!visible || style.display === 'contents'))
+					painted.push({element: node, bounds: null});
+				// Visibility can be restored by descendants. Skip the hidden box but
+				// keep looking for visible overlays as well as text below it.
+				if (visible && style.display !== 'contents') {
+					const flood = floodBounds(node, style.filter);
+					if (flood) painted.push({element: node, bounds: flood});
+					const bitmap = overflowingBitmap(node, style);
+					if (bitmap) painted.push({element: node, bounds: bitmap});
+					const shadows =
+						style.boxShadow === 'none'
+							? []
+							: parseBoxShadow(style.boxShadow).filter(
+									({color}) => !isColorTransparent(color),
+								);
+					if (
+						graphic ||
+						(!bitmap && isReplacedElement(node)) ||
+						paintsBox(style, node) ||
+						// A sharp, unshifted inset with no spread cuts out the
+						// entire padding box when the corners are square.
+						shadows.some(
+							({inset, offsetX, offsetY, blurRadius, spreadRadius}) =>
+								inset &&
+								(offsetX !== 0 ||
+									offsetY !== 0 ||
+									blurRadius !== 0 ||
+									spreadRadius > 0 ||
+									style.borderRadius !== '0px'),
+						)
+					) {
+						painted.push({element: node, bounds: null});
+					}
+
+					if (node instanceof HTMLElement) {
+						// projectBox applies effective CSS zoom to local lengths.
+						const stroke = parseOutlineWidth(style.outlineWidth);
+						if (
+							stroke > 0 &&
+							style.outlineStyle !== 'none' &&
+							style.outlineStyle !== 'hidden' &&
+							!isColorTransparent(style.outlineColor)
+						) {
+							// Test the four strips separately. A canvas can sit entirely
+							// inside the unpainted center of an outline.
+							const outset = stroke + parseOutlineOffset(style.outlineOffset);
+							const x = -outset;
+							const w = node.offsetWidth + 2 * outset;
+							const h = node.offsetHeight + 2 * outset;
+							const box = node.getBoundingClientRect();
+							for (const local of [
+								new DOMRect(x, x, w, stroke),
+								new DOMRect(x, x + h - stroke, w, stroke),
+								new DOMRect(x, x, stroke, h),
+								new DOMRect(x + w - stroke, x, stroke, h),
+							]) {
+								if (local.width > 0 && local.height > 0)
+									painted.push({
+										element: node,
+										bounds: projectBox(node, box, local),
+									});
+							}
+						}
+
+						for (const shadow of shadows) {
+							if (shadow.inset) continue;
+							// A zero-offset outset shadow inside the border box is knocked out.
+							if (
+								!shadow.offsetX &&
+								!shadow.offsetY &&
+								!shadow.blurRadius &&
+								shadow.spreadRadius <= 0
+							)
+								continue;
+							const extent =
+								getBoxShadowBlurMargin(shadow.blurRadius) + shadow.spreadRadius;
+							const local = new DOMRect(
+								shadow.offsetX - extent,
+								shadow.offsetY - extent,
+								node.offsetWidth + 2 * extent,
+								node.offsetHeight + 2 * extent,
+							);
+							if (local.width > 0 && local.height > 0)
+								painted.push({
+									element: node,
+									bounds: projectBox(node, node.getBoundingClientRect(), local),
+								});
+						}
+					}
+				}
+
+				// A drawable canvas can have real text ranges. Only its bitmap paints.
+				return node instanceof HTMLCanvasElement ||
+					node instanceof SVGSVGElement
+					? NodeFilter.FILTER_REJECT
+					: NodeFilter.FILTER_SKIP;
+			},
+		},
+	);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const host = node.parentElement;
+		if (
+			!node.nodeValue ||
+			!(host instanceof HTMLElement) ||
+			(visibility.get(host) ?? 'visible') !== 'visible'
+		)
+			continue;
+		const text = getComputedStyle(host);
+		// Preserved spaces can carry decorations even without glyph ink.
+		const glyphs = Boolean(node.nodeValue.trim());
+		const stroke =
+			glyphs &&
+			text.webkitTextStrokeWidth !== '0px' &&
+			!isColorTransparent(text.webkitTextStrokeColor)
+				? parseFloat(text.webkitTextStrokeWidth) / 2
+				: 0;
+		const ink =
+			glyphs &&
+			(!isColorTransparent(text.webkitTextFillColor) ||
+				stroke > 0 ||
+				textClips.has(host));
+		let decorations: ReturnType<typeof getTextDecorations> | undefined;
+		const shadows = !glyphs
+			? []
+			: parseTextShadow(text.textShadow).filter(
+					(shadow) => !isColorTransparent(shadow.color),
+				);
+
+		const range = parent.ownerDocument.createRange();
+		range.selectNodeContents(node);
+		for (const rect of range.getClientRects()) {
+			if (!rect.width || !rect.height) continue;
+			if (ink && intersectsOverflow(rect, node, clips, null)) return 'caption';
+			decorations ??= getTextDecorations({
+				span: host,
+				computedStyle: text,
+				onlyBackgroundClipText: false,
+			});
+			if (
+				!ink &&
+				decorations.after.some(({color}) => !isColorTransparent(color)) &&
+				intersectsOverflow(rect, node, clips, null)
+			)
+				return 'caption';
+			if (!shadows.length && !stroke && !decorations.before.length) continue;
+			// Transform outsets as vectors since the range is in viewport coordinates.
+			const {a, b, c, d} = boxTransform(host);
+			const xScale = Math.abs(a) + Math.abs(c);
+			const yScale = Math.abs(b) + Math.abs(d);
+			// The baseline falls within the range. Shift that bound by the
+			// underline offset rather than counting a transparent glyph as ink.
+			for (const line of decorations.before) {
+				if (isColorTransparent(line.color)) continue;
+				const offset = roundUnderlineOffset(line.underlineOffset ?? 0);
+				const thickness =
+					line.style === 'double'
+						? 2 * line.thickness + line.doubleUnderlineGap
+						: line.thickness;
+				const underline = new DOMRect(
+					rect.x + c * offset + Math.min(0, c * thickness),
+					rect.y + d * offset + Math.min(0, d * thickness),
+					rect.width + Math.abs(c) * thickness,
+					rect.height + Math.abs(d) * thickness,
+				);
+				if (intersectsOverflow(underline, node, clips, null)) return 'caption';
+			}
+
+			if (stroke) {
+				const x = xScale * stroke;
+				const y = yScale * stroke;
+				const outline = new DOMRect(
+					rect.x - x,
+					rect.y - y,
+					rect.width + 2 * x,
+					rect.height + 2 * y,
+				);
+				if (intersectsOverflow(outline, node, clips, null)) return 'caption';
+			}
+
+			for (const {offsetX, offsetY, blurRadius} of shadows) {
+				const margin = getBoxShadowBlurMargin(blurRadius) + stroke;
+				const dx = xScale * margin;
+				const dy = yScale * margin;
+				const shadow = new DOMRect(
+					rect.x + a * offsetX + c * offsetY - dx,
+					rect.y + b * offsetX + d * offsetY - dy,
+					rect.width + 2 * dx,
+					rect.height + 2 * dy,
+				);
+				if (intersectsOverflow(shadow, node, clips, null)) return 'caption';
+			}
+		}
+	}
+
+	return painted;
+};
+
+// Cache painted children so each canvas can exclude itself
+// without walking the same parent again during this frame.
+const canvasLayer = (
+	canvas: HTMLCanvasElement,
+	visibility: InternalState['visibility'],
+	zoom: CanvasZoom,
+) => {
+	const parent = canvas.parentElement;
+	if (!parent) return 'alone';
+	if (parent.childNodes.length === 1) return 'alone';
+	const clips: ClipCache = {
+		root: zoom.rootElement,
+		area: visibleCanvasArea(zoom),
+		clips: new Map(),
+	};
+	let layer = visibility.canvasLayers.get(parent);
+	if (layer === undefined) {
+		layer = inspectCanvasParent(parent, visibility, zoom, clips);
+		visibility.canvasLayers.set(parent, layer);
+	}
+
+	if (layer === 'caption') return layer;
+	let bounds: DOMRect | undefined;
+	for (const sibling of layer) {
+		if (sibling.element === canvas) continue;
+		bounds ??= canvas.getBoundingClientRect();
+		sibling.bounds ??= sibling.element.getBoundingClientRect();
+		// A box clips its descendants, not its own background and border.
+		const box = sibling.bounds;
+		if (intersectsOverflow(box, sibling.element, clips, bounds)) return 'flat';
+	}
+
+	return 'alone';
+};
+
 const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
@@ -515,6 +1450,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	visibility,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -526,9 +1462,10 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	visibility: InternalState['visibility'];
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
-	parentZoom: boolean | null;
+	parentZoom: CanvasZoom | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	layerTranslation: InternalState['layoutTranslation'] | null;
 	drawable: HTMLImageElement | HTMLCanvasElement;
@@ -645,12 +1582,15 @@ const drawReplacedElement = async ({
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
+	const layer =
+		parentZoom && drawable instanceof HTMLCanvasElement
+			? canvasLayer(drawable, visibility, parentZoom)
+			: null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
-		canvasLayout !== null &&
-		// A sibling overlay can flatten the canvas into the parent surface,
-		// where the existing draw already supplies the edge coverage.
-		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
+		(canvasLayout !== null || defaultFill) &&
+		(layer === 'caption' ||
+			(layer === 'alone' && !defaultFill) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const snapOrigin = snappedCover
@@ -694,11 +1634,18 @@ const drawReplacedElement = async ({
 
 	if (
 		parentZoom &&
+		layer !== 'caption' &&
 		isChromium &&
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
 		computedStyle.imageRendering === 'auto' &&
-		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+		drawPaintedZoom(
+			contextToDraw,
+			drawable,
+			result,
+			imageCropBuffer,
+			layer === 'flat',
+		)
 	)
 		return;
 
@@ -904,7 +1851,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
-	parentZoom: boolean | null,
+	zoom: CanvasZoom | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -934,9 +1881,10 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					visibility,
 					snappedCover,
 					canvasLayout,
-					parentZoom,
+					parentZoom: zoom,
 					imageCropBuffer,
 					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,

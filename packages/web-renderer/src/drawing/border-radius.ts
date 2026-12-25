@@ -167,12 +167,46 @@ export function parseBorderRadius({
 	});
 }
 
+// Distances from each edge to the far side of the ink rectangle.
+export const outsideRoundedCorner = (
+	radii: BorderRadiusCorners,
+	[l, r, t, bottomGap]: [number, number, number, number],
+) => {
+	const outside = (
+		{horizontal: rx, vertical: ry}: typeof radii.topLeft,
+		u: number,
+		v: number,
+	) =>
+		rx > 0 &&
+		ry > 0 &&
+		u < rx &&
+		v < ry &&
+		(1 - u / rx) ** 2 + (1 - v / ry) ** 2 > 1;
+	return (
+		outside(radii.topLeft, l, t) ||
+		outside(radii.topRight, r, t) ||
+		outside(radii.bottomLeft, l, bottomGap) ||
+		outside(radii.bottomRight, r, bottomGap)
+	);
+};
+
+type ActiveClip = {
+	rect: DOMRect;
+	radii: BorderRadiusCorners;
+	inverse: DOMMatrix;
+};
+export const roundedOverflow = new WeakMap<
+	OffscreenCanvasRenderingContext2D,
+	ActiveClip
+>();
+
 export function setBorderRadius({
 	zoom,
 	ctx,
 	rect,
 	borderRadius,
 	forceClipEvenWhenZero = false,
+	trackOverflow,
 	computedStyle,
 	backgroundClip,
 }: {
@@ -180,6 +214,7 @@ export function setBorderRadius({
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	forceClipEvenWhenZero: boolean;
+	trackOverflow: boolean | null;
 	zoom: number;
 	computedStyle: CSSStyleDeclaration;
 	backgroundClip: string;
@@ -294,6 +329,26 @@ export function setBorderRadius({
 	}
 
 	ctx.clip();
+	if (
+		trackOverflow &&
+		Object.values(actualBorderRadius).some((c) => c.horizontal && c.vertical)
+	) {
+		const previous = roundedOverflow.get(ctx);
+		roundedOverflow.set(ctx, {
+			rect: boundingRect,
+			radii: clampBorderRadius({
+				borderRadius: actualBorderRadius,
+				width: boundingRect.width,
+				height: boundingRect.height,
+			}),
+			inverse: ctx.getTransform().inverse(),
+		});
+		return () => {
+			if (previous) roundedOverflow.set(ctx, previous);
+			else roundedOverflow.delete(ctx);
+			ctx.restore();
+		};
+	}
 
 	return () => {
 		ctx.restore();

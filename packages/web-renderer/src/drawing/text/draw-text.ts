@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
+import {outsideRoundedCorner, roundedOverflow} from '../border-radius';
 import {
 	getScrollOffset,
 	snapTextOffset,
@@ -366,6 +367,53 @@ export const drawText = ({
 					});
 				}
 			};
+
+			// Even a fully clipped glyph can change how Chromium batches earlier
+			// antialiased edges. Skip only simple fills with provably disjoint ink.
+			const clip = roundedOverflow.get(contextToDraw);
+			if (
+				clip &&
+				!hasStroke &&
+				!before.length &&
+				!after.length &&
+				!gradient &&
+				!onlyBackgroundClipText &&
+				!textShadows.length &&
+				tokens.length === 1 &&
+				!tokens[0].mirror &&
+				contextToDraw.filter === 'none' &&
+				contextToDraw.globalCompositeOperation === 'source-over'
+			) {
+				const local = clip.inverse.multiply(ctm);
+				if (
+					local.b === 0 &&
+					local.c === 0 &&
+					local.a > 0 &&
+					local.d > 0 &&
+					Math.hypot(ctm.a, ctm.b) >= 1 &&
+					Math.hypot(ctm.c, ctm.d) >= 1
+				) {
+					const token = tokens[0];
+					const ink = contextToDraw.measureText(token.text);
+					const x =
+						local.e +
+						local.a *
+							((isRTL ? token.rect.right : token.rect.left) - parentRect.x);
+					const y = local.f + local.d * baseline(token);
+					// Allow for glyph hinting and antialiasing.
+					if (
+						outsideRoundedCorner(clip.radii, [
+							x + local.a * (ink.actualBoundingBoxRight + 2) - clip.rect.left,
+							clip.rect.right - x + local.a * (ink.actualBoundingBoxLeft + 2),
+							y + local.d * (ink.actualBoundingBoxDescent + 2) - clip.rect.top,
+							clip.rect.bottom -
+								y +
+								local.d * (ink.actualBoundingBoxAscent + 2),
+						])
+					)
+						return;
+				}
+			}
 
 			const originalDirection = contextToDraw.direction;
 			const paint = (token: Token, stroke: boolean) => {

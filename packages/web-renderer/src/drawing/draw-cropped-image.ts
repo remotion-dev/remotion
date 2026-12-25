@@ -431,7 +431,7 @@ const drawZoomEdges = (
 	return true;
 };
 
-// With a painted parent, Chromium can rasterize a zoomed canvas at twice
+// With a painted parent or overlapping graphic, Chromium can rasterize a zoomed canvas at twice
 // its layout size before compositing. Keep the full fitted bitmap on this
 // grid so that a cover crop doesn't change the sampling phase.
 export const drawPaintedZoom = (
@@ -439,6 +439,7 @@ export const drawPaintedZoom = (
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
 	buffers: ImageCropBuffer,
+	hasOverlay: boolean,
 ) => {
 	const {a, b, c, d, e, f} = ctx.getTransform();
 	const parent = canvas.parentElement;
@@ -461,7 +462,7 @@ export const drawPaintedZoom = (
 	if (hasHardImageEdges()) return false;
 
 	const style = getComputedStyle(parent);
-	if (isColorTransparent(style.backgroundColor)) return false;
+	if (!hasOverlay && isColorTransparent(style.backgroundColor)) return false;
 	const x = Math.fround(a * fit.destX + e);
 	const y = Math.fround(d * fit.destY + f);
 	const edges = [x, y, x + a * fit.destWidth, y + d * fit.destHeight];

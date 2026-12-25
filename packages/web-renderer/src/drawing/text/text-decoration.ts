@@ -209,6 +209,8 @@ export const getTextDecorations = ({
 	return {before, after};
 };
 
+export const roundUnderlineOffset = (offset: number) =>
+	Math.sign(offset) * Math.round(Math.abs(offset));
 const getTextDecorationY = ({
 	underlineOffset,
 	line,
@@ -238,8 +240,7 @@ const getTextDecorationY = ({
 		if (underlineOffset !== null) {
 			// Chrome rounds half pixels away from zero. CSS positions the top edge,
 			// while the canvas stroke is centered on its path.
-			const offset =
-				Math.sign(underlineOffset) * Math.round(Math.abs(underlineOffset));
+			const offset = roundUnderlineOffset(underlineOffset);
 			return y + offset + thickness / 2;
 		}
 
