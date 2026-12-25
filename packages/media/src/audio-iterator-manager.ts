@@ -38,6 +38,11 @@ type ScheduleAudioNode = (
 	sourceDurationInSeconds: number,
 ) => ScheduleAudioNodeResult;
 
+// A main-thread stall can consume two seconds of scheduled audio in any
+// Player, even without a keep-alive wait. Retain one extra second so a
+// resync just before the start of that queue can still reuse the decoder.
+const KEEP_PLAYED_AUDIO_SECONDS = 3;
+
 export const MINIMUM_AUDIO_BUFFERING_TIME_SECONDS = 0.1;
 
 export const hasEnoughAudioToStartPlayback = (bufferedDuration: number) => {
@@ -479,6 +484,13 @@ export const audioIteratorManager = ({
 			startFromSecond,
 			iterator: source,
 			unscheduleAudioNode,
+			// The horizon counts audio clock time. Before it lets playback start, a
+			// new iterator also reads a minimum of source, which at a low rate is
+			// more.
+			keepPlayedSeconds: Math.max(
+				KEEP_PLAYED_AUDIO_SECONDS * Math.abs(playbackRate),
+				MINIMUM_AUDIO_BUFFERING_TIME_SECONDS,
+			),
 			scheduleChunk: (chunk: PreparedAudioChunk) => {
 				if (muted) return null;
 				const node = sharedAudioContext.audioContext.createBufferSource();
@@ -668,6 +680,14 @@ export const audioIteratorManager = ({
 				processNext();
 				// The iterator has either advanced beyond the current time, meaning
 				// the gap is known silence, or is less than 1 second behind. Let it run.
+				return;
+			}
+
+			// A busy main thread or keep-alive wait can let scheduled audio play out
+			// before the resync arrives. Reschedule from kept chunks rather than
+			// starting a new iterator that holds playback again.
+			if (audioBufferIterator.rescheduleAudio(timeToCheck)) {
+				processNext();
 				return;
 			}
 		}
