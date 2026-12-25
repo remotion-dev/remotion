@@ -2,6 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
+import {setBorderRadius, type BorderRadiusCorners} from './border-radius';
 import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
@@ -15,6 +16,7 @@ import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {drawRoundedFill, needsBlendedGradient} from './rounded-fill';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -121,6 +123,8 @@ export const drawBackground = async ({
 	maskTransform,
 	inlineFragments,
 	layer,
+	blended,
+	borderRadius,
 	blurred,
 	hasCssTransform,
 	snapGradientBox,
@@ -139,6 +143,8 @@ export const drawBackground = async ({
 }: {
 	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
+	blended: Layer[] | null;
+	borderRadius: BorderRadiusCorners;
 	inlineFragments: DOMRectList | null;
 	blurred: boolean;
 	hasCssTransform: boolean;
@@ -415,26 +421,47 @@ export const drawBackground = async ({
 		element.style.webkitBackgroundClip = originalWebkitBackgroundClip;
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
+		if (
+			(needsBlendedGradient(computedStyle) ||
+				computedStyle.backgroundImage.includes('conic-gradient(')) &&
+			computedStyle.backgroundClip
+				.split(',')
+				.every((clip) => clip.trim() === 'text') &&
+			(await drawRoundedFill({
+				ctx: contextToDraw,
+				element,
+				style: computedStyle,
+				rect: new DOMRect(0, 0, boundingRect.width, boundingRect.height),
+				corners: borderRadius,
+				filtered: false,
+				slices: null,
+				rasterState: internalState.rasterImageLoaderState,
+				textMask: true,
+				paintOutline: false,
+			}))
+		)
+			return;
 	}
 
-	const positioningArea = getBoxBasedOnBackgroundClip(
-		paintBox,
-		computedStyle,
-		backgroundImage.startsWith('linear-gradient(')
-			? layer.backgroundOrigin.split(',')[0].trim()
-			: layer.backgroundOrigin,
-		zoom,
-	);
+	const positioningArea = (image: Layer) =>
+		getBoxBasedOnBackgroundClip(
+			paintBox,
+			computedStyle,
+			image.backgroundImage.startsWith('linear-gradient(')
+				? image.backgroundOrigin.split(',')[0].trim()
+				: image.backgroundOrigin,
+			zoom,
+		);
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,
 		fill: Awaited<ReturnType<typeof getBackgroundFill>>,
-		originX: number,
-		originY: number,
+		{left: originX, top: originY}: {left: number; top: number},
+		image: Layer,
 	) => {
 		if (!fill) return;
 		const previousQuality =
-			backgroundImage.startsWith('linear-gradient(') &&
-			layer.backgroundRepeat.includes('space')
+			image.backgroundImage.startsWith('linear-gradient(') &&
+			image.backgroundRepeat.includes('space')
 				? target.imageSmoothingQuality
 				: null;
 		const previousSmoothing = target.imageSmoothingEnabled;
@@ -447,7 +474,7 @@ export const drawBackground = async ({
 		};
 		if (
 			computedStyle.imageRendering === 'pixelated' &&
-			parseUrlFunction(backgroundImage) !== null
+			parseUrlFunction(image.backgroundImage) !== null
 		) {
 			target.imageSmoothingEnabled = false;
 		}
@@ -523,10 +550,11 @@ export const drawBackground = async ({
 		target.fillStyle = previous;
 	};
 
-	const blendMode = getBlendMode(computedStyle.backgroundBlendMode);
+	const blendMode = getBlendMode(layer.backgroundBlendMode);
 	if (
 		backgroundImage !== 'none' &&
-		(blendMode ||
+		(blended ||
+			blendMode ||
 			contextToDraw !== context ||
 			(!isColorTransparent(backgroundColor) &&
 				typeof context.filter === 'string' &&
@@ -541,28 +569,73 @@ export const drawBackground = async ({
 		if (!backgroundContext)
 			throw new Error('Could not create background compositing context');
 		backgroundContext.scale(scale, scale);
-		backgroundContext.fillStyle = backgroundColor;
-		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
-		const groupFill = await getBackgroundFill({
-			pixelated: computedStyle.imageRendering === 'pixelated',
-			backgroundImage,
-			backgroundRepeat: layer.backgroundRepeat,
-			internalState,
-			positioningArea,
-			backgroundPosition: layer.backgroundPosition,
-			backgroundSize: layer.backgroundSize,
-			contextToDraw: backgroundContext,
-			boundingRect,
-			offsetLeft: aligned ? offsetLeft : boundingRect.left,
-			offsetTop: aligned ? offsetTop : boundingRect.top,
-		});
-		backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
-		paintFill(
-			backgroundContext,
-			groupFill,
-			boundingRect.left,
-			boundingRect.top,
-		);
+
+		// CSS lists the topmost image first. The color and all lower
+		// backgrounds form the backdrop, excluding the page and children.
+		const stack = blended ?? [layer];
+		for (let index = stack.length - 1; index >= 0; index--) {
+			const image = stack[index];
+			// The last layer clips the color even when its image is none.
+			const separateClip = blended && image.backgroundClip !== backgroundClip;
+			let finishClip;
+			if (separateClip) {
+				const box = getBoxBasedOnBackgroundClip(
+					paintBox,
+					computedStyle,
+					image.backgroundClip,
+					zoom,
+				);
+				if (box.width <= 0 || box.height <= 0) continue;
+				finishClip = setBorderRadius({
+					ctx: backgroundContext,
+					rect: new DOMRect(
+						paintBox.left - boundingRect.left,
+						paintBox.top - boundingRect.top,
+						paintBox.width,
+						paintBox.height,
+					),
+					computedStyle,
+					zoom,
+					borderRadius,
+					backgroundClip: image.backgroundClip,
+					forceClipEvenWhenZero: true,
+				});
+			}
+
+			using _clip = finishClip ? {[Symbol.dispose]: finishClip} : null;
+			if (index === stack.length - 1) {
+				backgroundContext.fillStyle = backgroundColor;
+				backgroundContext.fillRect(
+					0,
+					0,
+					boundingRect.width,
+					boundingRect.height,
+				);
+			}
+
+			if (image.backgroundImage === 'none') continue;
+			const groupFill = await getBackgroundFill({
+				pixelated: computedStyle.imageRendering === 'pixelated',
+				backgroundImage: image.backgroundImage,
+				backgroundRepeat: image.backgroundRepeat,
+				internalState,
+				positioningArea: positioningArea(image),
+				backgroundPosition: image.backgroundPosition,
+				backgroundSize: image.backgroundSize,
+				contextToDraw: backgroundContext,
+				boundingRect,
+				offsetLeft: aligned ? offsetLeft : boundingRect.left,
+				offsetTop: aligned ? offsetTop : boundingRect.top,
+			});
+			// Chrome paints the bottom image and color together inside
+			// the text mask before blending the remaining images.
+			backgroundContext.globalCompositeOperation =
+				clipText && blended && index === stack.length - 1
+					? 'source-over'
+					: (getBlendMode(image.backgroundBlendMode) ?? 'source-over');
+			paintFill(backgroundContext, groupFill, boundingRect, image);
+		}
+
 		contextToDraw.drawImage(
 			backgroundCanvas,
 			aligned ? 0 : boundingRect.left - offsetLeft,
@@ -722,7 +795,7 @@ export const drawBackground = async ({
 		backgroundImage,
 		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
-		positioningArea,
+		positioningArea: positioningArea(layer),
 		backgroundPosition: layer.backgroundPosition,
 		backgroundSize: layer.backgroundSize,
 		contextToDraw,
@@ -730,7 +803,12 @@ export const drawBackground = async ({
 		offsetLeft,
 		offsetTop,
 	});
-	paintFill(contextToDraw, backgroundFill, offsetLeft, offsetTop);
+	paintFill(
+		contextToDraw,
+		backgroundFill,
+		{left: offsetLeft, top: offsetTop},
+		layer,
+	);
 
 	// Clip children to the same snapped edges as the borderless fill.
 	// Scaling a fractional clip can expose a strip of the background.

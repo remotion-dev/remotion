@@ -1,16 +1,47 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
+import {
+	getEmbeddedRasterImage,
+	type RasterImageLoaderState,
+} from './raster-image-loader';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
+
+// Prefer the canvas path for ordinary linear tints. Replaying CSS handles
+// non-linear blends, independent curved clips and WebKit's blend rounding.
+export const needsBlendedGradient = (style: CSSStyleDeclaration) => {
+	if (
+		style.backgroundBlendMode === 'normal' ||
+		!style.backgroundBlendMode
+			.split(',')
+			.some((mode) => mode.trim() !== 'normal')
+	)
+		return false;
+	const image = style.backgroundImage;
+	if (!image.includes('),') && !image.startsWith('none,')) return false;
+	return (
+		splitAtTopLevel(image, ',').some((layer) =>
+			/^(repeating-(linear|radial|conic)|radial|conic)-gradient\(/.test(layer),
+		) ||
+		(image.includes('url(') &&
+			(isWebKit(navigator.userAgent) ||
+				(style.borderRadius !== '0px' && style.backgroundClip.includes(','))))
+	);
+};
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
+	rasterState,
+	textMask,
+	paintOutline,
 	slices,
 	ctx,
 	element,
@@ -20,6 +51,9 @@ export const drawRoundedFill = async ({
 	filtered,
 }: {
 	slices: readonly DOMRect[] | null;
+	rasterState: RasterImageLoaderState | null;
+	textMask: boolean | null;
+	paintOutline: boolean;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -52,19 +86,21 @@ export const drawRoundedFill = async ({
 
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
-	const outlined = style.outlineStyle !== 'none';
+	const outlined = paintOutline && !textMask && style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
 		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+			element instanceof HTMLDivElement ||
+			element instanceof HTMLSpanElement ||
+			(textMask && element instanceof HTMLElement)
 		) ||
 		(bordered &&
 			(style.borderStyle !== 'solid' ||
 				style.borderImageSource !== 'none' ||
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
-		style.boxShadow !== 'none' ||
+		(!textMask && style.boxShadow !== 'none') ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
@@ -76,13 +112,15 @@ export const drawRoundedFill = async ({
 				style.borderRadius === '0px' &&
 				style.backgroundImage.startsWith('linear-gradient(')
 			)) ||
-		(!filtered && style.filter !== 'none') ||
+		(!textMask && !filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
-		style.maskImage !== 'none' ||
+		(!textMask && style.maskImage !== 'none') ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		(!hasRepeatingGradient(style.backgroundImage) &&
+			!textMask &&
+			!needsBlendedGradient(style) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			)) ||
@@ -107,16 +145,40 @@ export const drawRoundedFill = async ({
 
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
+	let {backgroundImage} = style;
 	const gradient = style.backgroundImage !== 'none';
 	if (gradient) {
 		if (
-			style.backgroundClip.includes('text') ||
-			!hasLocalLayers(style.backgroundImage) ||
+			(!textMask && style.backgroundClip.includes('text')) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
 		)
 			return false;
+		if (!hasLocalLayers(backgroundImage)) {
+			// SVG image documents cannot load external URLs. Reuse the same validated
+			// raster bytes as the canvas path to paint the blended corners in one pass.
+			if (!rasterState || style.imageRendering !== 'auto') return false;
+			if (!needsBlendedGradient(style)) return false;
+			const stack = splitAtTopLevel(backgroundImage, ',');
+			const images = [];
+			for (const layer of stack) {
+				const src = parseUrlFunction(layer);
+				if (src === null) {
+					if (!hasLocalLayers(layer)) return false;
+					images.push(layer);
+				} else {
+					const raster = await getEmbeddedRasterImage({
+						src,
+						state: rasterState,
+						sourceProperty: 'background-image',
+					});
+					images.push('url("' + raster.src + '")');
+				}
+			}
+
+			backgroundImage = images.join(', ');
+		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
@@ -143,8 +205,18 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	// A scaled text layer can end between pixels. Keep its mask at the
+	// requested size while giving the CSS image an integral backing store.
+	const w = slices
+		? width
+		: textMask
+			? Math.ceil(paintWidth * matrix.a)
+			: paintWidth * matrix.a;
+	const h = slices
+		? height
+		: textMask
+			? Math.ceil(paintHeight * matrix.a)
+			: paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
@@ -169,6 +241,19 @@ export const drawRoundedFill = async ({
 	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
 	// Keep the box in normal flow with room for the outline inside foreignObject.
 	const local = cssBox && isWebKit(navigator.userAgent);
+	let modes = style.backgroundBlendMode;
+	// As on the canvas path, paint the bottom layer normally before
+	// blending the other layers and applying the glyph mask.
+	if (textMask) {
+		const modesList = modes.split(',');
+		const stack = splitAtTopLevel(style.backgroundImage, ',');
+		modes = stack
+			.map((_, i) =>
+				i === stack.length - 1 ? 'normal' : modesList[i % modesList.length],
+			)
+			.join(',');
+	}
+
 	const layers = cssBox
 		? {
 				...(local
@@ -180,15 +265,17 @@ export const drawRoundedFill = async ({
 						}),
 				color: style.color,
 				border: bordered ? style.border : undefined,
-				outline: style.outline,
+				// Borders affect the gradient origin but are painted outside the glyph mask.
+				borderColor: bordered && textMask ? 'transparent' : undefined,
+				outline: outlined ? style.outline : undefined,
 				outlineOffset: style.outlineOffset,
-				backgroundImage: style.backgroundImage,
+				backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,
-				backgroundBlendMode: style.backgroundBlendMode,
+				backgroundBlendMode: modes,
 				backgroundOrigin: style.backgroundOrigin,
-				backgroundClip: style.backgroundClip,
+				backgroundClip: textMask ? 'border-box' : style.backgroundClip,
 				padding: style.padding,
 				boxSizing: 'border-box',
 			}
@@ -260,7 +347,7 @@ export const drawRoundedFill = async ({
 
 		const viewBoxOrigin =
 			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" ${textMask ? 'preserveAspectRatio="none" ' : ''}viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {

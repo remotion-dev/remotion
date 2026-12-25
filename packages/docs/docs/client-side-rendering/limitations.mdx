@@ -132,7 +132,8 @@ Browsers that accept `-webkit-mask-composite` can also use its legacy operators.
 All values of `mix-blend-mode` are <a style={{color: 'green'}}>supported</a>.
 Stacking contexts created by properties such as `opacity`, `transform` or `isolation: isolate` limit what an element blends with, as in the browser.
 
-The `background-blend-mode` property is <a style={{color: 'green'}}>supported</a> for a single linear gradient blended with the element's background color.
+`background-blend-mode` is <a style={{color: 'orange'}}>partially supported</a> for gradients and raster images.
+For radial, conic or repeating gradients, use pixel-aligned boxes without shadows or transforms.
 
 ## Supported elements
 
