@@ -142,7 +142,7 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
-		if (hasUrlMaskImage(style))
+		if (hasUrlMaskImage(style, node))
 			return {
 				reason:
 					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',

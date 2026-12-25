@@ -2808,3 +2808,194 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	stage.style.backgroundClip = 'content-box';
 	expect(getCapturePlan(root, 1)).toBeNull();
 });
+
+test('keeps inline SVG masks on HTML-in-Canvas', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+
+	const composition = {
+		id: 'inline-svg-mask-native',
+		width: 160,
+		height: 80,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'white',
+				}}
+			>
+				<svg
+					width={160}
+					height={80}
+					style={{position: 'absolute', left: 0, top: 0}}
+				>
+					<defs>
+						<linearGradient id="inline-mask-grad" x1="0" y1="0" x2="1" y2="0">
+							<stop offset="0%" stopColor="white" />
+							<stop offset="100%" stopColor="black" />
+						</linearGradient>
+						<rect
+							id="inline-mask-shape"
+							x={0}
+							y={0}
+							width={40}
+							height={80}
+							fill="white"
+						/>
+						<mask id="inline-html-mask">
+							<use href="#inline-mask-shape" />
+							<rect
+								x={40}
+								y={0}
+								width={40}
+								height={80}
+								fill="url(#inline-mask-grad)"
+							/>
+						</mask>
+						<mask id="inline-svg-mask">
+							<rect x={80} y={0} width={40} height={80} fill="white" />
+						</mask>
+					</defs>
+					<rect
+						x={80}
+						y={0}
+						width={80}
+						height={80}
+						fill="rgb(40, 120, 220)"
+						mask="url(#inline-svg-mask)"
+					/>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						left: 0,
+						top: 0,
+						width: 80,
+						height: 80,
+						backgroundColor: 'rgb(220, 40, 40)',
+						maskImage: 'url(#inline-html-mask)',
+					}}
+				/>
+			</div>
+		),
+	};
+
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).toHaveBeenCalledOnce();
+
+	const actual = await result.blob({format: 'png'});
+	const expected = await captureNativeReference(composition, 0);
+	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('keeps URL masks with external resources on the DOM composer', async (t) => {
+	const dataPng =
+		'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0XQAAAAASUVORK5CYII=';
+	const svgNs = 'http://www.w3.org/2000/svg';
+	const root = document.createElement('div');
+	root.style.cssText = 'position:absolute;inset:0;width:120px;height:120px';
+	const svg = document.createElementNS(svgNs, 'svg');
+	svg.innerHTML = `
+		<defs>
+			<mask id="pure-local-mask"><rect width="60" height="60" fill="white" /></mask>
+			<mask id="cyclic-local-mask"><use href="#cyclic-local-mask" /><rect width="60" height="60" fill="white" /></mask>
+			<mask id="image-local-mask"><image href="${dataPng}" width="60" height="60" /></mask>
+			<g id="external-group"><image href="${dataPng}" width="60" height="60" /></g>
+			<mask id="use-external-mask"><use href="#external-group" /></mask>
+			<pattern id="external-pattern" width="10" height="10" patternUnits="userSpaceOnUse"><image href="${dataPng}" width="10" height="10" /></pattern>
+			<mask id="pattern-external-mask"><rect width="60" height="60" fill="url(#external-pattern)" /></mask>
+			<filter id="external-filter"><feImage href="${dataPng}" /></filter>
+			<mask id="filter-external-mask"><rect width="60" height="60" filter="url(#external-filter)" /></mask>
+			<mask id="foreign-object-mask"><foreignObject width="60" height="60"><div></div></foreignObject></mask>
+		</defs>
+	`;
+	const box = document.createElement('div');
+	box.style.cssText = 'width:60px;height:60px;background:red';
+	root.append(svg, box);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+
+	for (const maskImage of [
+		'url(#pure-local-mask)',
+		'url(#cyclic-local-mask)',
+		'linear-gradient(black, transparent), url(#pure-local-mask)',
+		'url(#missing-mask-id)',
+	]) {
+		box.style.maskImage = maskImage;
+		expect(getCapturePlan(root, 1), maskImage).toBeNull();
+	}
+
+	for (const maskImage of [
+		`url("${dataPng}")`,
+		'url(#pure-local-mask), url("/shine.png")',
+		'url(#image-local-mask)',
+		'url(#use-external-mask)',
+		'url(#pattern-external-mask)',
+		'url(#filter-external-mask)',
+		'url(#foreign-object-mask)',
+	]) {
+		box.style.maskImage = maskImage;
+		expect(getCapturePlan(root, 1)?.retryNative, maskImage).toBe(false);
+	}
+
+	if (!supportsNativeHtmlInCanvas()) {
+		return;
+	}
+
+	const draw = spyOnNativeDraw();
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+
+	await renderStillOnWeb({
+		composition: {
+			id: 'svg-mask-with-external-image',
+			width: 80,
+			height: 80,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					<svg width={0} height={0} style={{position: 'absolute'}}>
+						<defs>
+							<mask id="external-image-mask-render">
+								<image href={dataPng} width={80} height={80} />
+							</mask>
+						</defs>
+					</svg>
+					<div
+						style={{
+							width: 80,
+							height: 80,
+							backgroundColor: 'red',
+							maskImage: 'url(#external-image-mask-render)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: true,
+	});
+	expect(draw).not.toHaveBeenCalled();
+});

@@ -396,11 +396,123 @@ export const parseMaskImage = (
 	};
 };
 
-export const hasUrlMaskImage = (style: CSSStyleDeclaration) => {
+const cssUrlPattern =
+	/url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\.|[^)\\])*)\)/gi;
+
+const svgResourceUrlProperties = [
+	'mask',
+	'mask-image',
+	'-webkit-mask-image',
+	'fill',
+	'stroke',
+	'filter',
+	'clip-path',
+	'marker-start',
+	'marker-mid',
+	'marker-end',
+] as const;
+
+const hasExternalSvgResourceReference = (
+	resource: Element,
+	visited: Set<Element>,
+): boolean => {
+	if (visited.has(resource)) {
+		return false;
+	}
+
+	visited.add(resource);
+
+	for (const node of [resource, ...resource.querySelectorAll('*')]) {
+		if (
+			!(node instanceof SVGElement) ||
+			node instanceof SVGForeignObjectElement
+		) {
+			return true;
+		}
+
+		if (
+			node instanceof SVGStyleElement &&
+			node.textContent &&
+			/@import/i.test(node.textContent)
+		) {
+			return true;
+		}
+
+		if (!(node instanceof SVGAElement)) {
+			const href =
+				node.getAttribute('href') ??
+				node.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+			if (href && href.trim()) {
+				const id = getLocalSvgFragmentId(href, node);
+				if (id === null) {
+					return true;
+				}
+
+				const target = getFragmentTarget(node, id);
+				if (target && hasExternalSvgResourceReference(target, visited)) {
+					return true;
+				}
+			}
+		}
+
+		const style = getComputedStyle(node);
+		for (const property of svgResourceUrlProperties) {
+			const value = style.getPropertyValue(property);
+			if (!value || !value.toLowerCase().includes('url(')) {
+				continue;
+			}
+
+			for (const match of value.matchAll(cssUrlPattern)) {
+				const url = parseUrlFunction(match[0]);
+				if (!url) {
+					return true;
+				}
+
+				const id = getLocalSvgFragmentId(url, node);
+				if (id === null) {
+					return true;
+				}
+
+				const target = getFragmentTarget(node, id);
+				if (target && hasExternalSvgResourceReference(target, visited)) {
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+};
+
+export const hasUrlMaskImage = (
+	style: CSSStyleDeclaration,
+	element: Element,
+) => {
 	const value = getMaskImageValue(style);
-	return value
-		? splitAtTopLevel(value, ',').some((layer) =>
-				layer.toLowerCase().startsWith('url('),
-			)
-		: false;
+	if (!value) {
+		return false;
+	}
+
+	const visited = new Set<Element>();
+	return splitAtTopLevel(value, ',').some((layer) => {
+		if (!layer.toLowerCase().startsWith('url(')) {
+			return false;
+		}
+
+		const url = parseUrlFunction(layer);
+		if (!url) {
+			return true;
+		}
+
+		const id = getLocalSvgFragmentId(url, element);
+		if (id === null) {
+			return true;
+		}
+
+		const target = getFragmentTarget(element, id);
+		return (
+			target instanceof SVGMaskElement &&
+			hasExternalSvgResourceReference(target, visited)
+		);
+	});
 };
