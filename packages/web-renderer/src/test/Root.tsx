@@ -113,6 +113,7 @@ import {filterImage} from './fixtures/filter-image';
 import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {glassPill} from './fixtures/glass-pill';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -503,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
+			<Composition {...glassPill} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
 			<Composition {...coverZoom} />
