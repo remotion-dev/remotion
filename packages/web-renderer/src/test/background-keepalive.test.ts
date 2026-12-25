@@ -83,6 +83,7 @@ test.for(['ready', 'abort'] as const)(
 		let result: 'pending' | 'ready' | string = 'pending';
 		try {
 			const waiting = waitForReady({
+				imageRoot: null,
 				timeoutInMilliseconds: 30000,
 				scope,
 				signal: controller.signal,
@@ -180,6 +181,7 @@ test.for(['url', 'constructor', 'start'] as const)(
 			};
 			let ready = false;
 			const waiting = waitForReady({
+				imageRoot: null,
 				timeoutInMilliseconds: 30000,
 				scope,
 				signal: null,

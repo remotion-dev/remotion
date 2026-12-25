@@ -35,6 +35,7 @@ test('shares the input across overlapping tags and a same-commit cut, then evict
 		const renderFrame = async (frame: number) => {
 			scaffold.timeUpdater.current!.update(frame);
 			await waitForReady({
+				imageRoot: null,
 				timeoutInMilliseconds,
 				scope: scaffold.delayRenderScope,
 				signal: null,

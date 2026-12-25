@@ -123,6 +123,7 @@ test('times out via deadline timer even when requestAnimationFrame and keepalive
 		},
 	};
 	const waiting = waitForReady({
+		imageRoot: null,
 		timeoutInMilliseconds: 1000,
 		scope: state,
 		signal: null,

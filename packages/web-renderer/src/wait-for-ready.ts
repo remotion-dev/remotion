@@ -25,7 +25,7 @@ const hasPendingImages = (root: HTMLElement | null) => {
 };
 
 export const waitForReady = ({
-	imageRoot = null,
+	imageRoot,
 	timeoutInMilliseconds,
 	scope,
 	signal,
@@ -33,7 +33,7 @@ export const waitForReady = ({
 	internalState,
 	keepalive,
 }: {
-	imageRoot?: HTMLElement | null;
+	imageRoot: HTMLElement | null;
 	timeoutInMilliseconds: number;
 	scope: WebRenderScope;
 	signal: AbortSignal | null;
