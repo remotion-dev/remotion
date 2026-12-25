@@ -207,7 +207,7 @@ test('applies wrapper opacity once to a projected generated face', async (t) => 
 });
 
 test('updates gradient stops and repeated layers on pseudo-elements after seeking', async (t) => {
-	const frames = [163, 164];
+	const frames = [163, 164, 165];
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
 		frames,
@@ -227,11 +227,15 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		// WebKit dithers SVG gradients differently across machines. Rasterize
 		// ordinary boxes in this browser, without pseudo-elements or the renderer.
 		if (t.task.file.projectName === 'webkit') {
+			const boxes =
+				frame === 165
+					? '<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(blue,blue) 0 0 / 120px 80px no-repeat local border-box"></div>'
+					: `<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
+						<div style="margin-top:20px;height:40px;background:repeating-linear-gradient(to right,lime 0 20px,transparent 20px 40px),linear-gradient(black,black)"></div>`;
 			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">
 				<foreignObject width="320" height="200">
 					<div xmlns="http://www.w3.org/1999/xhtml">
-						<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
-						<div style="margin-top:20px;height:40px;background:repeating-linear-gradient(to right,lime 0 20px,transparent 20px 40px),linear-gradient(black,black)"></div>
+						${boxes}
 					</div>
 				</foreignObject>
 			</svg>`;
@@ -239,6 +243,10 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 			image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 			await image.decode();
 			ctx.drawImage(image, 20, 20);
+		} else if (frame === 165) {
+			// The 20px border clips the start of the local tile.
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(40, 40, 100, 60);
 		} else {
 			ctx.fillStyle = 'blue';
 			ctx.fillRect(20, 20, 320, 140);

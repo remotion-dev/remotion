@@ -504,6 +504,16 @@ export const drawGeneratedBoxes = async ({
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
 			}
 
+			// A local background uses the scrolling area, even with hidden scrollbars.
+			if (
+				pseudo.backgroundImage !== 'none' &&
+				pseudo.backgroundAttachment.includes('local')
+			) {
+				box.style.backgroundAttachment = pseudo.backgroundAttachment;
+				box.style.overflow = pseudo.overflow;
+				box.style.scrollbarGutter = pseudo.scrollbarGutter;
+			}
+
 			// Flex lines are collected before shrinking. A replacement frozen at
 			// its used width can fit on the previous line even though the original
 			// item wrapped. Measure the unshrunk size without rewriting selectors.
