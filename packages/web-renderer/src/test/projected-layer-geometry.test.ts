@@ -8,6 +8,7 @@ import {
 } from '../drawing/projected-shadow';
 
 test.each([
+	{width: 160, height: 80, projectedWidth: 240, expected: 1.5},
 	{width: 128, height: 96, projectedWidth: 160.0005, expected: 1.25},
 	{width: 128, height: 96, projectedWidth: 160.002, expected: 1},
 	// The other edge must also project to a whole number of pixels.
@@ -26,12 +27,15 @@ test.each([
 			parentRect: new DOMRect(0, 0, 5000, 5000),
 			scale: 1,
 			is3DPrecomposition: true,
+			directProjection: false,
 			alignBackdrop: false,
 			gradientDepth: null,
 			preserveGradientDensity: null,
 			perspectiveShadow: false,
 		});
 		expect(layer.scale).toBe(expected);
+		// Aligned textures must still use group compositing unless direct projection is requested.
+		expect(layer.projectedRect ?? null).toBeNull();
 	},
 );
 
@@ -119,6 +123,7 @@ test.each([0, 150])(
 			parentRect: new DOMRect(0, 0, 400, 400),
 			scale: 1,
 			is3DPrecomposition: true,
+			directProjection: false,
 			alignBackdrop: false,
 			preserveGradientDensity: false,
 			gradientDepth: null,
@@ -144,6 +149,7 @@ test('keeps the original texture when the filter guard pixel crosses the camera'
 		parentRect: new DOMRect(0, 0, 400, 400),
 		scale: 1,
 		is3DPrecomposition: true,
+		directProjection: false,
 		alignBackdrop: false,
 		preserveGradientDensity: false,
 		gradientDepth: null,

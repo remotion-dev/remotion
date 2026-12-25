@@ -33,6 +33,7 @@ import {hasPixelAlignedShadow} from './filter-outsets';
 import {
 	boundFilterRaster,
 	getFilterStrips,
+	getFrontFacingZoom,
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
@@ -1406,14 +1407,11 @@ export const processNode = async ({
 		const hasBackdrop = Boolean(
 			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
 		);
+		const roundedBackdrop =
+			hasBackdrop && parseFloat(computedStyle.borderRadius) > 0;
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
-		if (
-			is3DPrecomposition &&
-			scale === 1 &&
-			hasBackdrop &&
-			parseFloat(computedStyle.borderRadius) > 0
-		) {
+		if (is3DPrecomposition && scale === 1 && roundedBackdrop) {
 			const expanded = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
@@ -1505,6 +1503,47 @@ export const processNode = async ({
 			}
 		}
 
+		// The last device pixel can extend past the CSS cutout at a fractional scale.
+		const destination = new DOMRect(
+			rasterParent.x,
+			rasterParent.y,
+			context.canvas.width / scale,
+			context.canvas.height / scale,
+		);
+		// Filter and mask bounds can add distant descendants back after
+		// the 3D viewport crop. Choose the texture density from the visible
+		// source and its filter halo before applying the layer size limit.
+		const zoom =
+			is3DPrecomposition &&
+			!hasBackdrop &&
+			(filter || precompositing.needsMaskImage) &&
+			!filter?.includes('url(')
+				? getFrontFacingZoom(totalMatrix)
+				: null;
+		if (
+			zoom !== null &&
+			Math.max(precomposeRect.width, precomposeRect.height) *
+				rasterScale *
+				zoom >
+				MAX_LAYER_SIZE
+		) {
+			const clipped = getVisibleLayerGeometry({
+				preserveBackdropScale: true,
+				element,
+				filter,
+				totalMatrix,
+				parentRect: destination,
+				layer: {
+					rect: precomposeRect,
+					drawRect: precomposeRect,
+					scale: rasterScale,
+					pixelWidth: null,
+					pixelHeight: null,
+				},
+			});
+			if (clipped) precomposeRect = clipped.drawRect;
+		}
+
 		// Keep the blur and foreground on one local grid. Applying the
 		// translation during capture would snap the tint independently of
 		// the children. Leave a transparent texel for bilinear sampling.
@@ -1518,6 +1557,9 @@ export const processNode = async ({
 			parseFloat(computedStyle.borderRadius) > 0 &&
 			rasterScale === 1;
 		const fullLayer = getPrecomposedLayerGeometry({
+			// Keep the projection pass for translucent groups. Chromium applies
+			// opacity after projection with different rounding from drawImage().
+			directProjection: zoom !== null && opacity === 1,
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,
@@ -1599,16 +1641,10 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		// The last device pixel can extend past the CSS cutout at a fractional scale.
-		const destination = new DOMRect(
-			rasterParent.x,
-			rasterParent.y,
-			context.canvas.width / scale,
-			context.canvas.height / scale,
-		);
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
+						preserveBackdropScale: false,
 						element,
 						layer: fullLayer,
 						filter,

@@ -1,8 +1,8 @@
 import {expect, test} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	expectExactPixels,
@@ -11,7 +11,7 @@ import {
 } from './expect-native-pixels';
 import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
-import {wideFlatPlane} from './fixtures/oversized-flat-plane';
+import {wideFlatPlane, zoomedPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
 	flattenedOpacityGroups,
@@ -358,3 +358,55 @@ test('keeps animated and rotated planes behind a hidden card', async (t) => {
 		scale: 1,
 	});
 });
+
+test.each([0, 1])(
+	'keeps the projected density with an offscreen child at frame %i',
+	async (frame) => {
+		const [distant, control] = await renderFramesOnWeb({
+			composition: zoomedPlane,
+			frames: [frame, frame + 2],
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const comparison = await compareNativePixels(
+			await control.blob({format: 'png'}),
+			await distant.blob({format: 'png'}),
+		);
+		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
+			0,
+		);
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([4, 6, 8])(
+	'retains backdrop blur beyond the projected capture limit at frame %i',
+	async (frame) => {
+		const [control, panel] = await renderFramesOnWeb({
+			composition: zoomedPlane,
+			frames: [frame, frame + 1],
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const png = await panel.blob({format: 'png'});
+		const comparison = await compareNativePixels(
+			await control.blob({format: 'png'}),
+			png,
+		);
+		expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(
+			0,
+		);
+		// Both images would also match if neither panel blurred the black/white edge.
+		const image = await createImageBitmap(png);
+		try {
+			const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+			ctx.drawImage(image, -159, -90);
+			const red = ctx.getImageData(0, 0, 1, 1).data[0];
+			expect(red).toBeGreaterThan(0);
+			expect(red).toBeLessThan(255);
+		} finally {
+			image.close();
+		}
+	},
+);
