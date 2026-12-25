@@ -37,8 +37,9 @@ _object_
 
 ### `assetsInfo`
 
-Information about the frames and audio mix. This is part of the return value of [`renderFrames()`](/docs/renderer/render-frames#return-value).  
-The data structure is not stable between Remotion versions.
+Pass the `assetsInfo` returned by [`renderFrames()`](/docs/renderer/render-frames#assetsinfo). You can inspect the frames before stitching.
+
+Stitching releases the temporary files associated with `assetsInfo`, even if encoding fails. If you skip stitching, call [`cleanup()`](/docs/renderer/render-frames#cleanup) yourself.
 
 ### `outputLocation?`
 

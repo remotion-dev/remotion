@@ -73,7 +73,7 @@ const onFrameUpdate = (framesRendered: number, frame: number, timeToRenderInMill
 A `string` specifying the directory (absolute path) to which frames should be saved. Pass `null` to this option and use the `onFrameBuffer` callback instead to get a `Buffer` of the frame rather than to write it to any location.
 
 Files that are already in the directory it are not removed.  
-A directory is created if it does not exist.   
+A directory is created if it does not exist.
 
 ### `inputProps`
 
@@ -105,10 +105,11 @@ Default: `element-[frame].[ext]`
 **Example:**
 
 ```js
-renderFrames({
+const {cleanup} = await renderFrames({
   ...otherOptions,
   imageSequencePattern: 'frame_[frame]_custom.[ext]',
 });
+cleanup();
 // Produces: frame_0001_custom.jpeg, frame_0002_custom.jpeg, ...
 ```
 
@@ -142,13 +143,15 @@ Pass an array of ranges to render discontinuous sections. The ranges must be ord
 import {renderFrames} from '@remotion/renderer';
 declare const options: Parameters<typeof renderFrames>[0];
 // ---cut---
-await renderFrames({
-	...options,
+const {cleanup} = await renderFrames({
+  ...options,
   frameRange: [
     [0, 100],
     [150, 200],
   ],
 });
+
+cleanup();
 ```
 
 Cannot be combined with [`frames`](#frames).
@@ -422,7 +425,37 @@ A promise resolving to an object containing the following properties:
 
 ### `assetsInfo`
 
-`RenderAssetInfo` - information that can be passed to `stitchFramesToVideo()` to mix audio. The shape of this object should be considered as Remotion internals and may change across Remotion versions.
+`RenderAssetInfo` - pass this object unchanged to [`stitchFramesToVideo()`](/docs/renderer/stitch-frames-to-video) to encode the frames and mix audio. You can inspect or process the frames asynchronously before stitching.
+
+### `cleanup()`
+
+Call `cleanup()` if you skip stitching. It synchronously removes the temporary files Remotion created for encoding and preserves the frames in [`outputDir`](#outputdir).
+
+[`stitchFramesToVideo()`](/docs/renderer/stitch-frames-to-video) cleans up automatically when it finishes, including on failure or cancellation. Each `assetsInfo` can be used for one stitch. Calling `cleanup()` before stitching makes `assetsInfo` unusable.
+
+When sampling stills with [`frames`](#frames), Remotion cleans up automatically after rendering.
+
+It is safe to call `cleanup()` more than once. A `finally` block also covers errors while inspecting the frames.
+
+```ts twoslash title="render-frames.ts"
+import {renderFrames, stitchFramesToVideo} from '@remotion/renderer';
+declare const options: Parameters<typeof renderFrames>[0];
+declare const outputDir: string;
+declare const outputLocation: string;
+// ---cut---
+import {readdir} from 'node:fs/promises';
+
+const {assetsInfo, cleanup} = await renderFrames({...options, outputDir});
+
+try {
+  console.log(await readdir(outputDir));
+
+  const {fps, width, height} = options.composition;
+  await stitchFramesToVideo({assetsInfo, fps, width, height, outputLocation});
+} finally {
+  cleanup();
+}
+```
 
 ## Compatibility
 
