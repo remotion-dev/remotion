@@ -11,10 +11,10 @@ export const interactivityOption = {
 	cliFlag,
 	description: () => (
 		<>
-			Enable or disable interactive editing in the Remotion Studio. When
-			disabled, the Studio keeps previewing and source navigation available, but
-			disables preview outlines, the sequence inspector, timeline selection and
-			timeline editing gestures.
+			Enable or disable interactive editing in Remotion Studio. When disabled,
+			previewing and source navigation remain available. Studio disables preview
+			outlines, the sequence inspector, timeline selection and editing, and
+			dropping or pasting assets onto the canvas.
 		</>
 	),
 	ssrName: null,

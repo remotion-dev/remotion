@@ -6,6 +6,7 @@ import type {SelectedOutline} from './selected-outline-geometry';
 import type {GetSelectedOutlineMove} from './selected-outline-move';
 import type {orderOutlinesForRendering} from './selected-outline-order';
 import type {
+	GetSelectedOutlineScale,
 	SelectedOutlineContextMenuOpenHandler,
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
@@ -46,6 +47,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly hoveredNodePathKey: string | null;
 	readonly outlineTargets: readonly SelectedOutlineLayoutTarget[];
 	readonly outlinesByKey: ReadonlyMap<string, SelectedOutline>;
@@ -64,6 +66,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 	dragging,
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
+	getOutlineScale,
 	hoveredNodePathKey,
 	outlineTargets,
 	outlinesByKey,
@@ -175,7 +178,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 			}),
 		[getOutlineMove],
 	);
-	const getAllScaleDragTargets = useCallback(
+	const getAllScaleDragKeys = useCallback(
 		() =>
 			targetsRef.current.flatMap((target) => {
 				const outline = outlinesByKeyRef.current.get(target.key);
@@ -184,10 +187,10 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					return [];
 				}
 
-				const scaleDrag = target.selected
-					? (getLatestOutlineTargetByKey(target.key)?.scaleDrag ?? null)
-					: null;
-				return scaleDrag === null ? [] : [scaleDrag];
+				return target.selected &&
+					getLatestOutlineTargetByKey(target.key)?.canScale
+					? [target.key]
+					: [];
 			}),
 		[getLatestOutlineTargetByKey],
 	);
@@ -272,8 +275,9 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					key={`${outline.key}-editing-handles`}
 					dragging={dragging}
 					getAllRotationDragTargets={getAllRotationDragTargets}
-					getAllScaleDragTargets={getAllScaleDragTargets}
+					getAllScaleDragKeys={getAllScaleDragKeys}
 					getContextMenuOpenByKey={getContextMenuOpenByKey}
+					getOutlineScale={getOutlineScale}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
 					layoutTarget={targetsByKey.get(outline.key)}
 					onContextMenuOpenChange={onContextMenuOpenChange}

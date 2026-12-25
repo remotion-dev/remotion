@@ -235,13 +235,16 @@ export const SplitterHandle: React.FC<{
 			const getCollapsedSide = (ev: PointerEvent) => {
 				const collapse = latest.current.allowToCollapse;
 				const unclamped = getNewValue(ev, false);
-				if (collapse === 'left' && unclamped < dragContext.minFlex / 2) {
+				if (
+					collapse === 'left' &&
+					unclamped < Math.min(dragContext.minFlex, minFlex) / 2
+				) {
 					return 'left';
 				}
 
 				if (
 					collapse === 'right' &&
-					1 - unclamped < (1 - dragContext.maxFlex) / 2
+					1 - unclamped < (1 - Math.max(dragContext.maxFlex, maxFlex)) / 2
 				) {
 					return 'right';
 				}
