@@ -818,6 +818,18 @@ export const drawElement = async ({
 			: null;
 	const outlineLines = outlined ? lines : null;
 	const slices = outlined ? null : lines;
+	// The enclosing layer applies its transform after painting these boxes.
+	// Snap a solid leaf to the layer grid before rasterizing the rounded edge.
+	const snapLayerFill =
+		hasCssTransform &&
+		computedStyle.borderRadius !== '0px' &&
+		internalState.layoutRoot !== null &&
+		totalMatrix.isIdentity &&
+		computedStyle.backgroundImage === 'none' &&
+		computedStyle.borderWidth === '0px' &&
+		!outlined &&
+		!element.hasChildNodes() &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
 	const paintedRoundedFill =
 		!outlineLines &&
 		!shadowBox &&
@@ -836,7 +848,7 @@ export const drawElement = async ({
 			filtered,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
-				!hasCssTransform &&
+				(!hasCssTransform || snapLayerFill) &&
 				scale === 1 &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
