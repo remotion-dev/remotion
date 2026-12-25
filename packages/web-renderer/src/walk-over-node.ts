@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import type {SplitOverflow} from './drawing/overflow';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
@@ -77,6 +78,7 @@ export const walkOverNode = async ({
 	precedingFloats,
 	isolatedElements,
 	splitAcrossPaint,
+	splitOverflow,
 }: {
 	node: Node;
 	context: OffscreenCanvasRenderingContext2D;
@@ -91,9 +93,11 @@ export const walkOverNode = async ({
 	precedingFloats: WeakMap<Element, boolean>;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
+	splitOverflow: SplitOverflow | null;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
 		const options = {
+			splitOverflow,
 			element: node,
 			splitAcrossPaint,
 			context,

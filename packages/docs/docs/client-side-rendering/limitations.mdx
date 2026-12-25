@@ -22,6 +22,7 @@ These CSS limitations apply to the built-in DOM renderer. With [HTML-in-canvas c
 Properties such as `margin`, `left`, `display`, `width`, `height`, `flex`, `flex-direction` affect the position and size of the element. Those are all <a style={{color: 'green'}}>supported</a> because Remotion uses [`.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect) to obtain the position and size of the element.
 
 `overflow`, `object-fit` and `object-position` are <a style={{color: 'green'}}>supported</a>.
+Rounded overflow clips also apply to positioned children, though antialiasing may differ.
 
 `image-rendering: pixelated` is <a style={{color: 'green'}}>supported</a> for images, canvases and raster backgrounds.
 

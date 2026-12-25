@@ -96,6 +96,7 @@ export const handleTextNode = async ({
 		if (gradient) internalState.textGradients.delete(node);
 		return await processNode({
 			splitAcrossPaint: false,
+			splitOverflow: null,
 			textMeasurement,
 			context,
 			element: span,

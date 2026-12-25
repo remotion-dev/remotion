@@ -22,6 +22,7 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
+import type {SplitOverflow} from './overflow';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
@@ -174,6 +175,7 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	splitOverflow,
 	encloseCanvas,
 	inlineFragments,
 	getBackdropState,
@@ -194,6 +196,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	splitOverflow: SplitOverflow | null;
 	encloseCanvas: boolean;
 	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
@@ -1036,7 +1039,9 @@ export const drawElement = async ({
 
 	const applyOverflow = () =>
 		setOverflow({
+			splitOverflow,
 			fillClips: internalState.fillClips,
+			overflowSurfaces: internalState.overflowSurfaces,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
 			rect: overflowRect,
@@ -1062,6 +1067,7 @@ export const drawElement = async ({
 	}
 
 	const finishOverflow = hiddenClip ?? applyOverflow();
+
 	finishTransform();
 
 	return {

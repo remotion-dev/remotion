@@ -789,7 +789,15 @@ export const getBiggestBoundingClientRect = (
 			else yClipAncestor = currentElement;
 		}
 
-		if ((xClipAncestor && yClipAncestor) || clipped || hiddenOverflow) {
+		// A hidden SVG viewport clips its own graphics. Only HTML wrappers
+		// can have mixed branches in the deferred overflow painter.
+		if (
+			(xClipAncestor && yClipAncestor) ||
+			clipped ||
+			(hiddenOverflow &&
+				(!(currentElement instanceof HTMLElement) ||
+					clipsSubtree(currentElement, computedStyle, null)))
+		) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}

@@ -35,6 +35,7 @@ test('processNode skips children of a canvas with layoutSubtree enabled', async 
 		const result = await processNode({
 			textMeasurement: null,
 			splitAcrossPaint: false,
+			splitOverflow: null,
 			element: layoutCanvas,
 			context,
 			drawContent: null,

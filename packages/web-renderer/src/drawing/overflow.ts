@@ -102,7 +102,16 @@ const applyOverflow = ({
 	});
 };
 
+// Scoped to a single paint traversal. A lifted child may be visited after
+// its original clip was unwound to paint an intervening sibling.
+export type SplitOverflow = {
+	element: HTMLElement;
+	replay: (() => (() => void) | null) | null;
+};
+
 export const setOverflow = ({
+	overflowSurfaces,
+	splitOverflow,
 	fillClips,
 	overflowClips,
 	element,
@@ -110,6 +119,8 @@ export const setOverflow = ({
 }: Parameters<typeof applyOverflow>[0] & {
 	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
+	overflowSurfaces: InternalState['overflowSurfaces'];
+	splitOverflow: SplitOverflow | null;
 	fillClips: InternalState['fillClips'];
 }) => {
 	const {ctx, computedStyle} = options;
@@ -125,15 +136,24 @@ export const setOverflow = ({
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	if (hidden && !mayClipFills) return applyOverflow(options);
+	// Leaf content still needs the hidden clip while drawing the element itself.
+	if (
+		hidden &&
+		!splitOverflow &&
+		(!(element instanceof HTMLElement) || !element.childElementCount)
+	)
+		return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
-	const whole = hidden || clipsSubtree(element, computedStyle, branches);
-	if (whole && !mayClipFills) return applyOverflow(options);
+	const whole = clipsSubtree(element, computedStyle, branches);
+	if (!splitOverflow && whole && !mayClipFills) return applyOverflow(options);
 	if (!whole && !branches.size) return () => {};
 
 	const transform = ctx.getTransform();
-	if (whole) {
+	if (whole && splitOverflow) {
+		// The clip must follow the child even when a sibling interrupts this subtree.
+		branches.set(element, 'mixed');
+	} else if (whole) {
 		// A rectangular canvas clip discards fractional coverage. Defer it
 		// to each branch so solid fills can intersect the box before painting.
 		if (
@@ -160,7 +180,7 @@ export const setOverflow = ({
 		scope: 'box' | 'subtree',
 	) => {
 		if (
-			context !== ctx ||
+			(context !== ctx && whole) ||
 			active ||
 			(scope === 'box' ? branches.get(node) !== 'mixed' : branches.has(node))
 		)
@@ -172,6 +192,7 @@ export const setOverflow = ({
 		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
 		if (
 			whole &&
+			mayClipFills &&
 			scope === 'subtree' &&
 			node.parentNode === element &&
 			node instanceof HTMLDivElement &&
@@ -198,20 +219,44 @@ export const setOverflow = ({
 			}
 		}
 
-		const previous = ctx.getTransform();
-		ctx.setTransform(transform);
-		const restore = applyOverflow(options);
+		let matrix = transform;
+		if (context !== ctx) {
+			// Opacity layers paint in layout coordinates. The outer transform
+			// is applied when the completed layer is drawn back to the parent.
+			// An intervening transform would itself contain the positioned child.
+			const source = overflowSurfaces.get(ctx);
+			const target = overflowSurfaces.get(context);
+			if (!source || !target) return null;
+			matrix = new DOMMatrix()
+				.scale(target.scale)
+				.translate(
+					source.parentRect.x - target.parentRect.x,
+					source.parentRect.y - target.parentRect.y,
+				);
+		}
+
+		const previous = context.getTransform();
+		context.setTransform(matrix);
+		const restore = applyOverflow({...options, ctx: context});
 		active = true;
-		ctx.setTransform(previous);
+		context.setTransform(previous);
 		return () => {
 			active = false;
 			restore();
-			ctx.setTransform(previous);
+			context.setTransform(previous);
 		};
 	};
 
-	overflowClips.add(clip);
-	return () => {
-		overflowClips.delete(clip);
+	const register = () => {
+		overflowClips.add(clip);
+		return () => {
+			overflowClips.delete(clip);
+		};
 	};
+
+	// Reuse the original transform and branch classification when a layer
+	// returns after its wrapper has been unwound. Never register it twice.
+	if (splitOverflow)
+		splitOverflow.replay = () => (overflowClips.has(clip) ? null : register());
+	return register();
 };

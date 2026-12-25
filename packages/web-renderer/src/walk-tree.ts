@@ -20,7 +20,8 @@ import {
 	preserves3d,
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
-import {needsOverflowClip} from './drawing/overflow-clip';
+import type {SplitOverflow} from './drawing/overflow';
+import {clipsSubtree, needsOverflowClip} from './drawing/overflow-clip';
 import {getProjectedFill} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -92,6 +93,30 @@ type Fragment = {
 	paintedBackdrop: boolean;
 };
 
+// These containers paint their own box separately from their descendants.
+// Keep controls, replaced content and table layouts out of the split traversal.
+const wrapperTags = new Set([
+	'div',
+	'span',
+	'section',
+	'article',
+	'main',
+	'header',
+	'footer',
+	'aside',
+	'nav',
+	'figure',
+	'figcaption',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'p',
+	'a',
+]);
+
 export const createPaintOrderTraversal = ({
 	projectedOrigin,
 	interleavedGroups,
@@ -122,6 +147,7 @@ export const createPaintOrderTraversal = ({
 		preserves3d(node);
 
 	const orderedChildren = new WeakMap<Node, Node[] | null>();
+	const splitClips = new WeakMap<Node, SplitOverflow>();
 	const paintParents = new WeakMap<Node, Node>();
 	const collectBoxChildren = (parent: Node, children: Node[]): Node[] => {
 		for (const child of parent.childNodes) {
@@ -274,10 +300,12 @@ export const createPaintOrderTraversal = ({
 			// Keep positioned children in preorder so ties respect DOM order.
 			const groups: Node[][] = [];
 			const split: HTMLElement[] = [];
+			const clipped: HTMLElement[] = [];
 			const append = (
 				node: Node,
 				order: number,
 				flow: Node[] | null,
+				insideClip: boolean,
 			): boolean => {
 				const group = flow ?? [];
 				if (!flow) groups.push(group);
@@ -288,17 +316,18 @@ export const createPaintOrderTraversal = ({
 					createsStackingContext(node)
 				)
 					return true;
-				// A split wrapper cannot carry a clip or a compositing effect
-				// across intervening siblings.
+				// Keep indivisible layers together when the wrapper has no paint.
 				const layout = getComputedStyle(node);
 				// A transparent clip with one positioned layer can move as a unit.
 				// Sorting the wrapper retains the overflow clip on the child.
 				const only = node.firstChild;
 				if (
 					!flow &&
+					!insideClip &&
 					(layout.overflow === 'hidden' || needsOverflowClip(layout)) &&
 					only instanceof HTMLElement &&
 					!only.nextSibling &&
+					clipsSubtree(node, layout, null) &&
 					hasPlainBoxPaint(node, layout) &&
 					isColorTransparent(layout.backgroundColor) &&
 					!isolatedElements.has(node) &&
@@ -318,15 +347,29 @@ export const createPaintOrderTraversal = ({
 					}
 				}
 
+				// Paint the wrapper's background, border and shadows in its original
+				// group. Only the overflow clip follows the raised descendants.
 				if (
-					!isPlainBox(node, layout) ||
-					layout.overflow !== 'visible' ||
+					!wrapperTags.has(node.localName) ||
+					layout.display.includes('table') ||
+					layout.backgroundClip.includes('text') ||
+					layout.clipPath !== 'none' ||
+					layout.backdropFilter !== 'none' ||
+					layout.willChange !== 'auto' ||
 					layout.clip !== 'auto' ||
 					layout.writingMode !== 'horizontal-tb' ||
 					(visibility.get(node) ?? layout.visibility) !== 'visible' ||
 					isolatedElements.has(node)
 				)
 					return false;
+
+				const clip = layout.overflow !== 'visible';
+				if (clip) {
+					if (layout.overflow !== 'hidden' && !needsOverflowClip(layout))
+						return false;
+					clipped.push(node);
+				}
+
 				split.push(node);
 				// Visit each wrapper in its own order-modified document order.
 				// The stable stack-level sort then keeps that order for ties without
@@ -360,16 +403,22 @@ export const createPaintOrderTraversal = ({
 						levels.set(child, {level, order, inFlow: false});
 					}
 
-					if (!append(child, order, ordinary ? group : null)) return false;
+					if (
+						!append(child, order, ordinary ? group : null, insideClip || clip)
+					)
+						return false;
 				}
 
 				return true;
 			};
 
 			for (const child of children)
-				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
+				if (!append(child, levels.get(child)?.order ?? 0, null, false))
+					return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
+			for (const wrapper of clipped)
+				splitClips.set(wrapper, {element: wrapper, replay: null});
 			// WebKit breaks ties between lifted layers in DOM order, even
 			// when a flex or grid item wrapping a layer has its own order.
 			const webKit = isWebKit(navigator.userAgent);
@@ -671,6 +720,30 @@ export const createPaintOrderTraversal = ({
 
 	arrive();
 	return {
+		splitClips,
+		restoreClips: (
+			node: Node,
+			addCleanup: (element: Node, fn: () => void) => void,
+			measureClip: (clip: SplitOverflow) => () => void,
+		) => {
+			const parent = paintParents.get(node);
+			if (!parent) return;
+			const clips: SplitOverflow[] = [];
+			for (
+				let ancestor = node.parentNode;
+				ancestor && ancestor !== parent;
+				ancestor = ancestor.parentNode
+			) {
+				const clip = splitClips.get(ancestor);
+				if (clip) clips.push(clip);
+			}
+
+			// Apply outer clips first. Cleanup runs in reverse order.
+			for (const clip of clips.reverse()) {
+				const restore = clip.replay ? clip.replay() : measureClip(clip);
+				if (restore) addCleanup(node, restore);
+			}
+		},
 		skipChildren: (capturedSubtree: boolean) => {
 			// Culling an individual back face must keep its front-facing descendants.
 			if (!capturedSubtree) return skipChildren();
