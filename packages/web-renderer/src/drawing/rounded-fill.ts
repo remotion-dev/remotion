@@ -52,6 +52,8 @@ export const drawRoundedFill = async ({
 
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
+	// CSSOM leaves the border shorthand empty when the sides differ.
+	const sideBorders = bordered && !style.border;
 	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
@@ -60,9 +62,10 @@ export const drawRoundedFill = async ({
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
 		(bordered &&
-			(style.borderStyle !== 'solid' ||
+			(!style.borderStyle
+				.split(' ')
+				.every((side) => side === 'solid' || side === 'none') ||
 				style.borderImageSource !== 'none' ||
-				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
 		style.boxShadow !== 'none' ||
 		(outlined &&
@@ -82,7 +85,8 @@ export const drawRoundedFill = async ({
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		(!hasRepeatingGradient(style.backgroundImage) &&
+		(!sideBorders &&
+			!hasRepeatingGradient(style.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			)) ||
@@ -179,7 +183,9 @@ export const drawRoundedFill = async ({
 							top: top / zoom + 'px',
 						}),
 				color: style.color,
-				border: bordered ? style.border : undefined,
+				borderWidth: bordered ? style.borderWidth : undefined,
+				borderStyle: bordered ? style.borderStyle : undefined,
+				borderColor: bordered ? style.borderColor : undefined,
 				outline: style.outline,
 				outlineOffset: style.outlineOffset,
 				backgroundImage: style.backgroundImage,
