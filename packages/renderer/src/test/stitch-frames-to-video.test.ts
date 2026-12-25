@@ -289,7 +289,7 @@ test(
 	{timeout: 15_000},
 );
 
-test('A failed stitch does not keep the download map from being cleaned up', async () => {
+test('A failed stitch cleans up the temporary assets', async () => {
 	const downloadMap = makeDownloadMap(48000);
 
 	const failure = await stitchFramesToVideo({
@@ -323,8 +323,6 @@ test('A failed stitch does not keep the download map from being cleaned up', asy
 	expect(failure).toBeInstanceOf(Error);
 	expect((failure as Error).message).toContain('neither audio nor video');
 
-	// closeServer() calls this after a failed render
-	cleanDownloadMap(downloadMap);
 	const leftBehind = fs.existsSync(downloadMap.assetDir);
 	if (leftBehind) {
 		downloadMap.allowCleanup();

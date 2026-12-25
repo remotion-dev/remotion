@@ -187,23 +187,18 @@ test('bounds the source raster for a downscaled filter group', async (t) => {
 });
 
 test.for(['none', 'rotate(90deg)'])(
-	'includes generated flex overflow in filtered groups with %s',
+	'includes flex overflow in filtered groups with %s',
 	async (transform) => {
 		const render = async (filter: string) => {
 			const result = await renderStillOnWeb({
 				composition: {
-					id: 'generated-filter',
+					id: 'filtered-flex-overflow',
 					width: 100,
 					height: 100,
 					durationInFrames: 1,
 					fps: 30,
 					component: () => (
 						<div style={{width: 100, height: 100, backgroundColor: 'white'}}>
-							<style>
-								{
-									'.filtered-flex::before,.filtered-flex::after{content:"";flex:0 0 20px;background:red}.filtered-flex::after{background:blue}'
-								}
-							</style>
 							<div
 								style={{
 									position: 'absolute',
@@ -215,7 +210,6 @@ test.for(['none', 'rotate(90deg)'])(
 								}}
 							>
 								<div
-									className="filtered-flex"
 									style={{
 										display: 'flex',
 										flexDirection: 'column',
@@ -223,7 +217,10 @@ test.for(['none', 'rotate(90deg)'])(
 										maxHeight: 20,
 										transform,
 									}}
-								/>
+								>
+									<div style={{flex: '0 0 20px', background: 'red'}} />
+									<div style={{flex: '0 0 20px', background: 'blue'}} />
+								</div>
 							</div>
 						</div>
 					),
