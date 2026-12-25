@@ -220,3 +220,33 @@ export const mixedLuminanceMask = {
 	durationInFrames: 24,
 	component: MixedLuminanceMask,
 };
+
+const SingleMaskTile = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 80,
+					top: 50,
+					width: 160,
+					height: 80,
+					backgroundColor: 'black',
+					maskImage: frame === 3 ? 'none' : 'url("' + rasterMask + '")',
+					maskSize: frame % 2 === 0 ? '160px 80px' : '320px 160px',
+					maskRepeat: frame === 2 ? 'no-repeat' : 'repeat',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const singleMaskTile = {
+	id: 'single-mask-tile',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 4,
+	component: SingleMaskTile,
+} as const;

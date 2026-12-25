@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {createMaskImageLayersGridFixture} from './fixtures/mask-image-layers';
@@ -13,6 +13,7 @@ import {
 	maskImageUrlSizing,
 	rasterMask,
 	rasterMaskTiles,
+	singleMaskTile,
 	unclippedRasterMask,
 	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
@@ -913,3 +914,23 @@ test('paints intrinsic single-axis tiles even with an empty content box', async 
 	});
 	await expectNativePixels({columns: 2, cases: cells});
 });
+
+test.each([0, 1])(
+	'clamps a single raster mask tile at frame %i',
+	async (frame) => {
+		// The 16×8 mask is opaque on its left half. At double the box size,
+		// the visible source is exactly those eight opaque columns.
+		const [actual, control] = await renderFramesOnWeb({
+			composition: singleMaskTile,
+			frames: [frame, frame + 2],
+			allowHtmlInCanvas: false,
+			inputProps: {},
+			licenseKey: 'free-license',
+		});
+		const result = await compareNativePixels(
+			await control.blob({format: 'png'}),
+			await actual.blob({format: 'png'}),
+		);
+		expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+	},
+);
