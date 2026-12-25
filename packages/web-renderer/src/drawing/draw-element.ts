@@ -526,6 +526,9 @@ export const drawElement = async ({
 		const scaledPlane =
 			plane?.matrix.is2D && plane.matrix.a === scale && scale !== 1;
 		const alignEdges =
+			// A rotating text layer can have a fractional capture origin.
+			// The blur requires integer sample bounds in the local texture.
+			(plane?.matrix.is2D && plane.matrix.b !== 0) ||
 			scaledPlane ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||

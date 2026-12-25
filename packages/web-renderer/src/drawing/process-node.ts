@@ -1055,8 +1055,14 @@ export const processNode = async ({
 				precomposeRect = roundToExpandRect(captureRect);
 				precomposeRect.x += dx;
 				precomposeRect.y += dy;
-				totalMatrix.e -= dx;
-				totalMatrix.f -= dy;
+				// A clipped backdrop already uses the snapped rotation pivot.
+				// Undo the capture offset in panel space, before rotating it.
+				if (transformedInset) {
+					totalMatrix.translateSelf(-dx, -dy);
+				} else {
+					totalMatrix.e -= dx;
+					totalMatrix.f -= dy;
+				}
 			} else {
 				// A plain opacity group is rounded to the parent's device grid by
 				// getPrecomposedLayerGeometry. Rounding to layout pixels first can

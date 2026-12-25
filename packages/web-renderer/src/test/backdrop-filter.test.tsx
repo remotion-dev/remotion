@@ -475,6 +475,35 @@ const ZoomClip = () => (
 		clipPath="inset(0 50% 0 0 round 5px)"
 	/>
 );
+const MovingClip = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				left: 20.375,
+				top: 8.625,
+				width: 48,
+				height: 48,
+				transform: 'rotate(90deg)',
+				clipPath: 'inset(0 round 6px)',
+				backdropFilter: 'blur(4px)',
+				textAlign: 'center',
+				lineHeight: '14px',
+				fontFamily: 'monospace',
+				fontSize: '12px',
+				color: 'black',
+			}}
+		>
+			01
+		</div>
+	</div>
+);
 const RotatedClip = () => (
 	<ClippedBlur
 		opacity={null}
@@ -508,7 +537,11 @@ test.runIf(server.browser === 'chromium')(
 		);
 		await expectNativePixels({
 			columns: 7,
-			cases: [...cases, ...fades].map(({component, id}) => ({
+			cases: [
+				...cases,
+				...fades,
+				{component: MovingClip, id: 'MovingClip'},
+			].map(({component, id}) => ({
 				composition: {
 					component,
 					id,
