@@ -6,7 +6,11 @@ import {
 	useRef,
 	useState,
 } from 'react';
-import {MotionBlurContext} from './motion-blur-context.js';
+import {
+	MotionBlurContext,
+	type MotionBlurFrame,
+	type MotionBlurFrameCallback,
+} from './motion-blur-context.js';
 
 type ForwardedCanvasRef = {
 	ref: React.Ref<HTMLCanvasElement> | null;
@@ -48,7 +52,7 @@ export const useMotionBlurCanvas = ({
 	sourceKey: string;
 	contentKey: string;
 	forwardedRef: React.Ref<HTMLCanvasElement> | null;
-	onVideoFrame: ((frame: CanvasImageSource) => void) | null;
+	onVideoFrame: MotionBlurFrameCallback | null;
 }) => {
 	const motionBlur = useContext(MotionBlurContext);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,17 +70,14 @@ export const useMotionBlurCanvas = ({
 		contentKey: string;
 		canvas: HTMLCanvasElement;
 	} | null>(null);
-	const latestFrameRef = useRef<{
-		contentKey: string;
-		canvas: HTMLCanvasElement;
-	} | null>(null);
+	const latestFrameRef = useRef<
+		(MotionBlurFrame & {contentKey: string}) | null
+	>(null);
 	const publishRef = useRef<
 		((canvas: HTMLCanvasElement | null) => void) | null
 	>(null);
 	const redrawRef = useRef<(() => void) | null>(null);
-	const publishFrameRef = useRef<((frame: CanvasImageSource) => void) | null>(
-		null,
-	);
+	const publishFrameRef = useRef<MotionBlurFrameCallback | null>(null);
 	useLayoutEffect(() => {
 		setForwardedRef(forwardedRefRef.current, forwardedRef, canvasRef.current);
 	}, [forwardedRef]);
@@ -108,7 +109,8 @@ export const useMotionBlurCanvas = ({
 			setPrimary,
 			setHasFrameCallbacks,
 			onVideoFrame: hasFrameCallback
-				? (frame: CanvasImageSource) => frameCallbackRef.current?.(frame)
+				? (...args: Parameters<MotionBlurFrameCallback>) =>
+						frameCallbackRef.current?.(...args)
 				: null,
 			draw: (source: HTMLCanvasElement | null) => {
 				const canvas = canvasRef.current;
@@ -143,12 +145,17 @@ export const useMotionBlurCanvas = ({
 					: null;
 			shared.frame =
 				latestFrameRef.current?.contentKey === contentKey
-					? latestFrameRef.current.canvas
+					? latestFrameRef.current
 					: null;
 			for (const subscriber of shared.registrations.values()) {
 				if (subscriber !== registration) {
 					subscriber.draw(shared.canvas);
-					if (shared.frame) subscriber.onVideoFrame?.(shared.frame);
+					if (shared.frame) {
+						subscriber.onVideoFrame?.(
+							shared.frame.canvas,
+							shared.frame.metadata,
+						);
+					}
 				}
 			}
 		}
@@ -174,7 +181,12 @@ export const useMotionBlurCanvas = ({
 		if (current.frame && registration.onVideoFrame) {
 			queueMicrotask(() => {
 				if (current.registrations.get(sampleIndex) !== registration) return;
-				if (current.frame) registration.onVideoFrame?.(current.frame);
+				if (current.frame) {
+					registration.onVideoFrame?.(
+						current.frame.canvas,
+						current.frame.metadata,
+					);
+				}
 			});
 		}
 
@@ -194,7 +206,7 @@ export const useMotionBlurCanvas = ({
 			}
 		};
 
-		publishFrameRef.current = (frame) => {
+		publishFrameRef.current = (frame, metadata) => {
 			if (current.primary !== registration) return;
 			const width =
 				'displayWidth' in frame
@@ -226,13 +238,13 @@ export const useMotionBlurCanvas = ({
 				if (context) {
 					context.clearRect(0, 0, width, height);
 					context.drawImage(frame, 0, 0);
-					latestFrameRef.current = {contentKey, canvas};
-					current.frame = canvas;
+					latestFrameRef.current = {contentKey, canvas, metadata};
+					current.frame = latestFrameRef.current;
 				}
 			}
 
 			for (const subscriber of current.registrations.values()) {
-				subscriber.onVideoFrame?.(frame);
+				subscriber.onVideoFrame?.(frame, metadata);
 			}
 		};
 
@@ -283,9 +295,12 @@ export const useMotionBlurCanvas = ({
 	const onCanvasUpdated = useCallback((canvas: HTMLCanvasElement | null) => {
 		publishRef.current?.(canvas);
 	}, []);
-	const onSharedVideoFrame = useCallback((frame: CanvasImageSource) => {
-		publishFrameRef.current?.(frame);
-	}, []);
+	const onSharedVideoFrame = useCallback<MotionBlurFrameCallback>(
+		(frame, metadata) => {
+			publishFrameRef.current?.(frame, metadata);
+		},
+		[],
+	);
 
 	return {
 		primary: motionBlur === null || primary,
