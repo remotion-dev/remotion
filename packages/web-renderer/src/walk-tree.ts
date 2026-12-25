@@ -362,6 +362,8 @@ export const createPaintOrderTraversal = ({
 				order: number,
 				flow: Node[] | null,
 			): boolean => {
+				const item = levels.get(node);
+				if (item && !item.inFlow) item.run = layerRun;
 				const group = flow ?? [];
 				if (!flow) groups.push(group);
 				group.push(node);
@@ -418,6 +420,11 @@ export const createPaintOrderTraversal = ({
 				// Visit each wrapper in its own order-modified document order.
 				// The stable stack-level sort then keeps that order for ties without
 				// comparing local item orders across unrelated containers.
+				// In Chromium a static flex or grid container starts an independent
+				// order for its layers. Don't compare item orders across it.
+				const separate =
+					item?.inFlow && splitsOrder(node) && nestedLayers(node) !== 'flow';
+				if (separate) layerRun++;
 				const nested = collectBoxChildren(node, []);
 				if (nested.length > 1 && isFlexOrGridContainer(node)) {
 					const orders = new Map<Node, number>();
@@ -444,30 +451,18 @@ export const createPaintOrderTraversal = ({
 					if (!ordinary) {
 						const level = getStackLevel(child, paint);
 						if (outsideContext && level < 0) return false;
-						levels.set(child, {level, order, inFlow: false, run: layerRun});
+						levels.set(child, {level, order, inFlow: false});
 					}
 
 					if (!append(child, order, ordinary ? group : null)) return false;
 				}
 
+				if (separate) layerRun++;
 				return true;
 			};
 
-			for (const child of children) {
-				const item = levels.get(child);
-				if (item && !item.inFlow) item.run = layerRun;
-				// In Chromium a static flex or grid container starts an independent
-				// order for its layers. Don't compare item orders across it.
-				const separate =
-					item?.inFlow &&
-					child instanceof HTMLElement &&
-					splitsOrder(child) &&
-					nestedLayers(child) !== 'flow';
-				if (separate) layerRun++;
-				if (!append(child, item?.order ?? 0, null)) return null;
-				if (separate) layerRun++;
-			}
-
+			for (const child of children)
+				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
 			// WebKit breaks ties between lifted layers in DOM order, even
