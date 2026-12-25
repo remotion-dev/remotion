@@ -19,9 +19,14 @@ export type MediaErrorEvent = {
 	error: Error;
 };
 
+export type VideoFrameMetadata = {
+	localFrame: number;
+	mediaTime: number;
+};
+
 export type OnVideoFrame = (
 	frame: CanvasImageSource,
-	metadata: {localFrame: number; mediaTime: number},
+	metadata: VideoFrameMetadata,
 ) => void;
 
 export type VideoObjectFit =

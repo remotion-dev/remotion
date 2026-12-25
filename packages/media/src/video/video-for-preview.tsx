@@ -894,9 +894,14 @@ const VideoForPreviewAssertedShowing: React.FC<
 			return;
 		}
 
-		mediaPlayer.redrawVideoEffects().catch(() => {
-			// Player may have been disposed between layout and the async redraw.
-		});
+		mediaPlayer
+			.redrawVideoEffects({
+				localFrame: localFrameRef.current,
+				mediaTime: mediaTimeRef.current,
+			})
+			.catch(() => {
+				// Player may have been disposed between layout and the async redraw.
+			});
 	}, [
 		currentTime,
 		timelineFrame,

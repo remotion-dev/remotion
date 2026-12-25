@@ -18,7 +18,11 @@ import type {Nonce} from './nonce-manager';
 import {makePrewarmedVideoIteratorCache} from './prewarm-iterator-for-looping';
 import type {PreviewFrameResize} from './resize-preview-sample';
 import {shouldAdvanceVideoIterator} from './should-advance-video-iterator';
-import type {MaxCanvasSinkFrameSize, OnVideoFrame} from './video/props';
+import type {
+	MaxCanvasSinkFrameSize,
+	OnVideoFrame,
+	VideoFrameMetadata,
+} from './video/props';
 import {
 	createVideoIterator,
 	type VideoIterator,
@@ -59,10 +63,8 @@ type IteratorStart = {
 	catchUp: boolean;
 };
 
-type DrawnFrame = {
+type DrawnFrame = VideoFrameMetadata & {
 	frame: WrappedCanvas;
-	localFrame: number;
-	mediaTime: number;
 };
 
 export const videoIteratorManager = async ({
@@ -313,13 +315,14 @@ export const videoIteratorManager = async ({
 		return true;
 	};
 
-	const redrawCurrentFrame = async (): Promise<void> => {
-		const picture = lastDrawnFrame;
-		if (!picture) {
+	const redrawCurrentFrame = async (
+		target: VideoFrameMetadata,
+	): Promise<void> => {
+		if (!lastDrawnFrame) {
 			return;
 		}
 
-		const {frame, mediaTime} = picture;
+		const {frame, mediaTime} = lastDrawnFrame;
 		if (context && canvas) {
 			// Once the player becomes ready, an effects redraw is requested even
 			// though the initial paint already used the current effects. Skip it
@@ -335,7 +338,15 @@ export const videoIteratorManager = async ({
 			}
 		}
 
-		const painted = await paintFrame(frame, mediaTime, null);
+		if (
+			lastDrawnFrame.localFrame !== target.localFrame &&
+			roundTo4Digits(mediaTime) === roundTo4Digits(target.mediaTime)
+		) {
+			lastDrawnFrame = {frame, ...target};
+		}
+
+		const picture = lastDrawnFrame;
+		const painted = await paintFrame(frame, picture.mediaTime, null);
 		if (!painted || destroyed) {
 			return;
 		}
@@ -481,11 +492,7 @@ export const videoIteratorManager = async ({
 			// A loop can map a new composition frame to the same media time
 			// while its effect parameters or output size have changed.
 			const {frame} = lastDrawnFrame;
-			const frameChanged = lastDrawnFrame.localFrame !== localFrame;
-			if (frameChanged) {
-				lastDrawnFrame = {frame, localFrame, mediaTime: newTime};
-			}
-
+			const target = {localFrame, mediaTime: newTime};
 			const effects = getEffects();
 			const chainState = canvas ? getFrameEffectState(frame) : null;
 			if (
@@ -493,12 +500,10 @@ export const videoIteratorManager = async ({
 					chainState !== lastPaintedEffectChainState) &&
 				(effects.length > 0 || lastPaintedEffects.length > 0)
 			) {
-				await redrawCurrentFrame();
-			} else if (frameChanged) {
-				getOnVideoFrameCallback()?.(frame.canvas, {
-					localFrame,
-					mediaTime: newTime,
-				});
+				await redrawCurrentFrame(target);
+			} else if (lastDrawnFrame.localFrame !== localFrame) {
+				lastDrawnFrame = {frame, ...target};
+				getOnVideoFrameCallback()?.(frame.canvas, target);
 			}
 
 			return;

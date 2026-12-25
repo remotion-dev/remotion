@@ -34,7 +34,11 @@ import {
 	isSequentialMediaTimeAdvance,
 	videoIteratorManager,
 } from './video-iterator-manager';
-import type {MaxCanvasSinkFrameSize, OnVideoFrame} from './video/props';
+import type {
+	MaxCanvasSinkFrameSize,
+	OnVideoFrame,
+	VideoFrameMetadata,
+} from './video/props';
 
 export type MediaPlayerInitResult =
 	| {type: 'success'; durationInSeconds: number}
@@ -1216,12 +1220,12 @@ export class MediaPlayer {
 		this.videoIteratorManager?.setCanvasUpdateCallback(callback);
 	}
 
-	public async redrawVideoEffects(): Promise<void> {
+	public async redrawVideoEffects(target: VideoFrameMetadata): Promise<void> {
 		const nonce = this.nonceManager.getCurrentNonce();
 		// A seek can recycle the source canvas once the redraw finishes.
 		const redraw = this.seekPromiseChain.then(() => {
 			if (!nonce.isStale()) {
-				return this.videoIteratorManager?.redrawCurrentFrame();
+				return this.videoIteratorManager?.redrawCurrentFrame(target);
 			}
 		});
 		this.seekPromiseChain = redraw.catch(() => undefined);
