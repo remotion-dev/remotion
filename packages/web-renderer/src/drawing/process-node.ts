@@ -58,6 +58,7 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
+import {isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
@@ -510,6 +511,28 @@ export const processNode = async ({
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	const sizeOverride = internalState.capturedSize;
+	if (sizeOverride) {
+		// A restarted walk measures the original CSS layout. Carry each snapped
+		// extent through aligned fills without stretching smaller children.
+		const {original} = sizeOverride;
+		if (sizeOverride.element === element) {
+			dimensions.width = sizeOverride.width;
+			dimensions.height = sizeOverride.height;
+		} else if (
+			measured.isIdentity &&
+			!canvasGeometry &&
+			!textMeasurement &&
+			element instanceof HTMLElement &&
+			(!isReplacedElement(element) || computedStyle.objectFit === 'fill')
+		) {
+			if (dimensions.x === original.x && dimensions.width === original.width)
+				dimensions.width = sizeOverride.width;
+			if (dimensions.y === original.y && dimensions.height === original.height)
+				dimensions.height = sizeOverride.height;
+		}
+	}
+
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -1505,6 +1528,27 @@ export const processNode = async ({
 			}
 		}
 
+		// Keep the capture padding stable as a masked layer moves between
+		// equivalent layout positions inside scaled clips.
+		if (
+			transforms.alignSurface &&
+			precompositing.needsMaskImage &&
+			!rasterizeInDeviceSpace
+		) {
+			const dx = rasterDimensions.x;
+			const dy = rasterDimensions.y;
+			precomposeRect = roundToExpandRect(
+				new DOMRect(
+					precomposeRect.x - dx,
+					precomposeRect.y - dy,
+					precomposeRect.width,
+					precomposeRect.height,
+				),
+			);
+			precomposeRect.x += dx;
+			precomposeRect.y += dy;
+		}
+
 		// Keep the blur and foreground on one local grid. Applying the
 		// translation during capture would snap the tint independently of
 		// the children. Leave a transparent texel for bilinear sampling.
@@ -1869,6 +1913,7 @@ export const processNode = async ({
 					textAncestorY !== internalState.textAncestorY ||
 					translatedTextLayer !== internalState.translatedTextLayer ||
 					hasTextEffect !== internalState.hasTextEffect ||
+					transforms.capturedSize ||
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
@@ -1881,6 +1926,8 @@ export const processNode = async ({
 								textMaskLayer,
 								// Floats outside this paint layer can still affect its line breaks.
 								layoutRoot: internalState.layoutRoot ?? rootElement,
+								// The restarted walk must paint the fill at the same size as its mask.
+								capturedSize: transforms.capturedSize ?? sizeOverride,
 								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
@@ -2675,12 +2722,16 @@ export const processNode = async ({
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
 	const alignedGeometry =
-		snappedCover || snapRounded
+		snappedCover || snapRounded || transforms.snapImageClip
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {
 		rect.x = alignedGeometry.dimensions.x - parentRect.x;
 		rect.y = alignedGeometry.dimensions.y - parentRect.y;
+		if (transforms.snapImageClip) {
+			rect.width = alignedGeometry.dimensions.width;
+			rect.height = alignedGeometry.dimensions.height;
+		}
 	}
 
 	const getBackdropState = (tinted: boolean) => {

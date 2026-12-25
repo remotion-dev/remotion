@@ -3,6 +3,7 @@ import {isColorTransparent} from './get-background-fill';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 type Crop = {
+	software: boolean;
 	cached: {
 		image: HTMLImageElement;
 		src: string;
@@ -37,13 +38,13 @@ export const releaseCrop = (buffers: ImageCropBuffer, image: Source) => {
 const acquireCrop = (
 	buffers: ImageCropBuffer,
 	image: Source,
-	width: number,
-	height: number,
+	{width, height, software}: {width: number; height: number; software: boolean},
 ) => {
 	const existing = buffers.get(image);
 	if (existing) {
 		const {canvas} = existing.current;
 		if (
+			existing.software === software &&
 			canvas.width === width &&
 			canvas.height === height &&
 			!existing.current.isContextLost()
@@ -65,9 +66,12 @@ const acquireCrop = (
 		releaseCrop(buffers, key);
 	}
 
-	const context = new OffscreenCanvas(width, height).getContext('2d');
+	const context = new OffscreenCanvas(width, height).getContext(
+		'2d',
+		software ? {willReadFrequently: true} : undefined,
+	);
 	if (!context) return null;
-	const crop: Crop = {current: context, cached: null};
+	const crop: Crop = {current: context, cached: null, software};
 	buffers.set(image, crop);
 	return crop;
 };
@@ -201,7 +205,11 @@ export const drawRoundedCanvas = ({
 	const h = Math.ceil(height);
 	if (!fitsCropBudget(w, h)) return false;
 	if (typeof ctx.isContextLost !== 'function') return false;
-	const layer = acquireCrop(buffers, canvas, w, h)?.current;
+	const layer = acquireCrop(buffers, canvas, {
+		width: w,
+		height: h,
+		software: false,
+	})?.current;
 	if (!layer) return false;
 	// Only reuse the backing allocation. A canvas can change every frame.
 	layer.clearRect(0, 0, w, h);
@@ -273,7 +281,7 @@ export const drawCroppedImage = async ({
 	if (!fitsCropBudget(width, height)) return false;
 	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
 	if (typeof ctx.isContextLost !== 'function') return false;
-	const scratch = acquireCrop(buffers, image, width, height);
+	const scratch = acquireCrop(buffers, image, {width, height, software: false});
 	if (!scratch) return false;
 	const buffer = scratch.current;
 	const src = image.currentSrc;
@@ -358,12 +366,13 @@ export const drawCroppedImage = async ({
 // A cropped drawImage can snap fractional edges to whole pixels. Paint the
 // same bitmap through a rectangle to preserve partial pixel coverage.
 // Clamp the outer samples with a one-layout-pixel gutter at 2x resolution.
-const drawZoomEdges = (
+export const drawZoomEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
-	canvas: HTMLCanvasElement,
+	canvas: Source,
 	fit: ObjectFitResult,
 	buffers: ImageCropBuffer,
 ) => {
+	if (typeof ctx.isContextLost !== 'function') return false;
 	const width = fit.destWidth * 2;
 	const height = fit.destHeight * 2;
 	if (
@@ -372,9 +381,16 @@ const drawZoomEdges = (
 		!fitsCropBudget(width + 4, height + 4)
 	)
 		return false;
-	const layer = acquireCrop(buffers, canvas, width + 4, height + 4)?.current;
+	// A software copy keeps the image's original texels for the pattern.
+	const image = canvas instanceof HTMLImageElement;
+	const layer = acquireCrop(buffers, canvas, {
+		width: width + 4,
+		height: height + 4,
+		software: image,
+	})?.current;
 	if (!layer) return false;
 	layer.clearRect(0, 0, width + 4, height + 4);
+	if (image) layer.imageSmoothingEnabled = false;
 	layer.save();
 	try {
 		const clip = new Path2D();
@@ -478,7 +494,11 @@ export const drawPaintedZoom = (
 	const width = Math.round(fit.bitmap.width * 2);
 	const height = Math.round(fit.bitmap.height * 2);
 	if (!fitsCropBudget(width, height)) return false;
-	const layer = acquireCrop(buffers, canvas, width, height)?.current;
+	const layer = acquireCrop(buffers, canvas, {
+		width,
+		height,
+		software: false,
+	})?.current;
 	if (!layer) return false;
 	layer.clearRect(0, 0, width, height);
 	layer.drawImage(canvas, 0, 0, width, height);

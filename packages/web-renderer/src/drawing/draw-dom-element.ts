@@ -7,6 +7,7 @@ import {
 } from './calculate-object-fit';
 import {
 	drawCroppedImage,
+	drawZoomEdges,
 	drawPaintedZoom,
 	drawRoundedCanvas,
 	fitsCropBudget,
@@ -515,6 +516,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	clippedImage,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -526,6 +528,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	clippedImage: boolean;
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -816,6 +819,12 @@ const drawReplacedElement = async ({
 			}
 		}
 
+		if (
+			chromiumImage &&
+			clippedImage &&
+			drawZoomEdges(contextToDraw, drawable, result, imageCropBuffer)
+		)
+			return;
 		contextToDraw.drawImage(
 			drawable,
 			result.destX,
@@ -901,7 +910,13 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
+	{
+		visibility,
+		imageCropBuffer,
+		fillClips,
+		layoutRoot,
+		layoutTranslation,
+	}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -934,6 +949,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					clippedImage: node instanceof HTMLImageElement && fillClips.has(node),
 					snappedCover,
 					canvasLayout,
 					parentZoom,

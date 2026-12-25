@@ -271,6 +271,7 @@ import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
+import {scaledBorder} from './fixtures/scaled-border';
 import {scaledOpacity} from './fixtures/scaled-opacity';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
@@ -611,6 +612,7 @@ export const Root: React.FC = () => {
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
+			<Composition {...scaledBorder} />
 			<Composition {...scaledWrappedCaption} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...scaledFade} />

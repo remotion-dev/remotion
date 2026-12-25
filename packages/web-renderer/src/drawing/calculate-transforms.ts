@@ -178,6 +178,7 @@ const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 };
 
 type Transform = {
+	clipsOverflow: boolean | null;
 	insets: ReturnType<typeof contentInsets>;
 	perspective: boolean;
 	translate: string | null;
@@ -190,6 +191,7 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
+	| 'overflow'
 	| 'backgroundClip'
 	| 'position'
 	| 'display'
@@ -208,6 +210,7 @@ type TransformStyle = Pick<
 	preserves3d: boolean;
 	hasTransitions: boolean;
 	subtreeFilter: boolean | null;
+	fractionalBorder: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -363,6 +366,8 @@ const snapshotTransformStyle = (
 	element: Element,
 	hasTransitions: boolean,
 ): TransformStyle => {
+	const leftBorder = parseFloat(computedStyle.borderLeftWidth);
+	const topBorder = parseFloat(computedStyle.borderTopWidth);
 	return {
 		hasTransitions,
 		backgroundClip: computedStyle.backgroundClip,
@@ -382,6 +387,12 @@ const snapshotTransformStyle = (
 		translate: computedStyle.translate,
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
+		overflow: computedStyle.overflow,
+		fractionalBorder:
+			!Number.isInteger(leftBorder) ||
+			!Number.isInteger(topBorder) ||
+			!Number.isInteger(parseFloat(computedStyle.borderRightWidth)) ||
+			!Number.isInteger(parseFloat(computedStyle.borderBottomWidth)),
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -714,7 +725,7 @@ const composeTransforms = ({
 	inherited: offset,
 }: {
 	transforms: Transform[];
-	snapLayers: boolean;
+	snapLayers: boolean | 'edges';
 	text: TextMeasurement | null;
 	scrollBetween: ((child: Element, parent: Element | null) => number) | null;
 	inherited: {x: number; y: number} | ProjectedOrigin | null;
@@ -724,6 +735,8 @@ const composeTransforms = ({
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
+	let edgeWidth: number | null = null;
+	let edgeHeight: number | null = null;
 	let top = baseY;
 	let textParent: DOMRect | null = null;
 	let parentLayer: Element | null = null;
@@ -807,8 +820,17 @@ const composeTransforms = ({
 				precise || pendingY || !Number.isInteger(parentY * 64)
 					? snapTextOffset
 					: Math.round;
-			left += snapX(bounds.left - parentX - pendingX) + pendingX;
-			top += snapY(bounds.top - parentY - pendingY) + pendingY;
+			const startX = snapX(bounds.left - parentX - pendingX);
+			const startY = snapY(bounds.top - parentY - pendingY);
+			// Adjacent fills share a snapped edge even when each has a half-
+			// pixel remainder. Rounding widths separately leaves a seam.
+			if (i === 0 && snapLayers === 'edges') {
+				edgeWidth = snapX(bounds.right - parentX - pendingX) - startX;
+				edgeHeight = snapY(bounds.bottom - parentY - pendingY) - startY;
+			}
+
+			left += startX + pendingX;
+			top += startY + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -864,8 +886,8 @@ const composeTransforms = ({
 		? new DOMRect(
 				left,
 				top,
-				Math.round(sourceRect.width),
-				Math.round(sourceRect.height),
+				edgeWidth ?? Math.round(sourceRect.width),
+				edgeHeight ?? Math.round(sourceRect.height),
 			)
 		: sourceRect;
 	return {matrix, dimensions};
@@ -1075,7 +1097,7 @@ export const calculateTransforms = ({
 	let opacity = 1;
 	let hasCssTransform = false;
 	let filterRoot: Element | null = null;
-	let hasMotionPath = false;
+	let outermostPath = -1;
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
@@ -1379,6 +1401,7 @@ export const calculateTransforms = ({
 				transforms.push({
 					element: parent,
 					perspective: true,
+					clipsOverflow: null,
 					insets: null,
 					translate: null,
 					unresolved: null,
@@ -1405,7 +1428,7 @@ export const calculateTransforms = ({
 			computedStyle: transformStyle,
 			element: parent,
 		});
-		hasMotionPath ||= transformable && motionPath;
+		if (transformable && motionPath) outermostPath = transforms.length;
 		const hasApplicableTransformCssValue =
 			transformable &&
 			(hasAnyTransformCssValue(transformStyle) ||
@@ -1558,6 +1581,9 @@ export const calculateTransforms = ({
 			transforms.push({
 				element: parent,
 				perspective: false,
+				clipsOverflow:
+					transformStyle.overflow === 'hidden' ||
+					transformStyle.overflow === 'clip',
 				insets: transformStyle.insets,
 				transformOrigin: transformStyle.transformOrigin,
 				unresolved:
@@ -1642,6 +1668,7 @@ export const calculateTransforms = ({
 	const translatedLayer = (inherited: boolean) =>
 		(hasCssTransform || inherited) &&
 		transforms.every((t) => getTranslation(t.matrices) !== null);
+	const hasMotionPath = outermostPath >= 0;
 	const canSnapLayer = (upscaled: boolean | null, inherited: boolean) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
@@ -1714,22 +1741,158 @@ export const calculateTransforms = ({
 		(canvas || outerSvg) &&
 		(!Number.isInteger(layoutPixels(dimensions.width)) ||
 			!Number.isInteger(layoutPixels(dimensions.height)));
-	const snapReplacedBox =
-		(outerSvg ||
+	// Blink rounds the layout origin of a scaled overflow clip before
+	// applying the scale. Keep the border and clip on that same grid.
+	// Replaced elements position their bitmaps separately in object-fit.
+	// Walk inward so a rotated inner box cannot invalidate its outer clip.
+	// Once a clip establishes the snapped grid, a scaled wrapper inside it
+	// also moves its descendants, even when the wrapper does not clip.
+	// A zoomed descendant keeps its own CSS pixel grid. Only carry the
+	// displacement of a clip outside the zoomed subtree.
+	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
+	const capturesSurface =
+		needsEffectPrecomposition ||
+		element instanceof HTMLVideoElement ||
+		canvas ||
+		zoomed ||
+		(outerSvg && fractionalSize) ||
+		transforms.some((t) => t.matrices.some((m) => !m.is2D));
+	let scaledClipIndex = -1;
+	let fractionalInset = false;
+	let insideZoom = false;
+	if (!textMeasurement && (element instanceof HTMLElement || outerSvg)) {
+		// A captured surface keeps its own local geometry. Only ancestor
+		// clips contribute a displacement to the finished bitmap.
+		// The motion path already positions the descendant. Move it by
+		// the displacement of the enclosing clip without snapping the path.
+		const firstClip = hasMotionPath
+			? outermostPath + 1
+			: capturesSurface
+				? 1
+				: 0;
+		for (let index = transforms.length - 1; index >= firstClip; index--) {
+			const t = transforms[index];
+			// A child can cancel its wrapper's zoom. Keep the wrapper and its
+			// descendants on one local grid, even when the leaf is back at 1x.
+			if (scaledClipIndex >= 0) {
+				// Zoom alone does not create a transform entry. Include the DOM
+				// ancestors skipped between consecutive transform owners.
+				const outside = transforms[index + 1].element;
+				for (
+					let node: Element | null = t.element;
+					node && node !== outside;
+					node = node.parentElement
+				) {
+					// A plain wrapper has no matrix of its own. Its padding
+					// edge can still fall between CSS pixels at high DPR.
+					if (
+						node !== t.element &&
+						transformStyleCache.get(node)?.fractionalBorder
+					) {
+						fractionalInset = true;
+						break;
+					}
+
+					if ((node.currentCSSZoom ?? 1) !== 1) {
+						insideZoom = true;
+						break;
+					}
+				}
+
+				if (insideZoom || fractionalInset) break;
+			}
+
+			if (
+				// A rotated wrapper cannot establish a scale grid. It can
+				// inherit one and move its captured descendants with it.
+				!(
+					scaledClipIndex >= 0 &&
+					index > 0 &&
+					t.matrices.every((m) => m.is2D && m.a * m.d !== m.b * m.c)
+				) &&
+				!t.matrices.every(
+					(m) =>
+						// A 3D wrapper inherits the last scale grid. It cannot
+						// replace it, even when its 2D component is a translation.
+						m.is2D &&
+						m.b === 0 &&
+						m.c === 0 &&
+						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
+				)
+			)
+				break;
+			if (
+				(t.element.currentCSSZoom ?? 1) === 1 &&
+				!(t.element instanceof HTMLImageElement) &&
+				t.boundingClientRect &&
+				// Only a scaled overflow clip establishes the grid. Once
+				// established, even a translation-only wrapper snaps its origin.
+				((index > 0 && scaledClipIndex >= 0) ||
+					(t.clipsOverflow &&
+						Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
+						Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
+						t.matrices.some((m) => m.a !== 1 || m.d !== 1)))
+			) {
+				// A scrolled layer inherits the outside displacement but keeps
+				// its own fractional position, even if it clips its children.
+				if (
+					scaledClipIndex >= 0 &&
+					hasFractionalScroll(
+						t.element,
+						transforms[scaledClipIndex].element,
+						'both',
+					)
+				)
+					break;
+				scaledClipIndex = index;
+				// A HiDPI border can end between CSS pixels. Snap the outer
+				// clip but keep the padding edge and everything inside it on
+				// the same local grid, even through another scaled wrapper.
+				if (index > 0 && transformStyleCache.get(t.element)?.fractionalBorder) {
+					fractionalInset = true;
+					break;
+				}
+			}
+		}
+	}
+
+	const scaledClip = scaledClipIndex >= 0;
+	// Scroll inside the clip belongs to the descendant's local coordinates.
+	// Move it with the clip without rounding its own scroll displacement.
+	const clipElement = scaledClip ? transforms[scaledClipIndex].element : null;
+	const scrollInsideClip =
+		clipElement &&
+		clipElement !== element &&
+		hasFractionalScroll(element, clipElement, 'both');
+	const alignSurface =
+		(capturesSurface ||
+			hasMotionPath ||
+			fractionalInset ||
+			insideZoom ||
+			Boolean(scrollInsideClip)) &&
+		scaledClip;
+	const snapLayoutOrigin =
+		(scaledClip ||
+			outerSvg ||
 			(canvas &&
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
 				))) &&
-		!needsEffectPrecomposition &&
-		!hasMotionPath &&
-		(element.currentCSSZoom ?? 1) === 1 &&
-		(canvas || !fractionalSize) &&
+		(!needsEffectPrecomposition || alignSurface) &&
+		(!hasMotionPath || alignSurface) &&
+		(!zoomed || alignSurface) &&
+		(canvas || !fractionalSize || alignSurface) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		// An inherited fractional translation can make a fractional layout
 		// origin appear integral in the client rect.
 		(fractionalSize ||
+			// A fractional wrapper origin can cancel its border offset in the fill rect.
+			fractionalInset ||
+			(scaledClip &&
+				(!Number.isInteger(layoutPixels(dimensions.width)) ||
+					!Number.isInteger(layoutPixels(dimensions.height)))) ||
 			!Number.isInteger(inheritedTranslation?.x ?? 0) ||
 			!Number.isInteger(inheritedTranslation?.y ?? 0) ||
 			transforms.some(
@@ -1737,19 +1900,142 @@ export const calculateTransforms = ({
 					translate ||
 					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
 			)) &&
-		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		transforms.every(
+			(t, i) =>
+				(alignSurface && i < scaledClipIndex) ||
+				t.matrices.every((m) => m.is2D),
+		) &&
 		!hasFractionalScroll(
-			element,
+			scrollInsideClip ? clipElement : element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
+	// Align both edges of the image box before resolving object-fit.
+	const snapImageClip =
+		snapLayoutOrigin && !alignSurface && element instanceof HTMLImageElement;
+	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignSurface;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
-		snapLayers: Boolean(textLayers) || snapReplacedBox,
+		snapLayers:
+			snapPaintBox && scaledClip
+				? 'edges'
+				: Boolean(textLayers) || snapPaintBox,
 		text: textLayers,
 		scrollBetween: null,
-		inherited: snapReplacedBox ? inheritedTranslation : null,
+		inherited: snapPaintBox ? inheritedTranslation : null,
 	});
+
+	// Keep effect and canvas coordinates local. Move the completed
+	// surface with the scaled clip, leaving its local paint and mask untouched.
+	let capturedSize: InternalState['capturedSize'] = null;
+	let surfaceOffset: {x: number; y: number} | null = null;
+	if (snapLayoutOrigin && alignSurface) {
+		const ancestors = transforms.slice(scaledClipIndex);
+		// A plain wrapper snaps its own box but has no transform
+		// entry in the child's walk. Include that box as the final layout
+		// origin without snapping the captured content inside its padding.
+		// A fractional padding edge already keeps the inner wrappers
+		// on the clip's grid. Do not snap them a second time.
+		if (
+			!insideZoom &&
+			!scrollInsideClip &&
+			scaledClipIndex > 0 &&
+			!transformStyleCache.get(transforms[scaledClipIndex].element)
+				?.fractionalBorder
+		) {
+			const child = transforms[scaledClipIndex - 1].element;
+			let wrapper: HTMLElement | null = null;
+			for (
+				let node = child.parentElement;
+				node && node !== clipElement;
+				node = node.parentElement
+			) {
+				const style = transformStyleCache.get(node);
+				if (!style || style.display === 'contents') continue;
+				if ((node.currentCSSZoom ?? 1) !== 1) break;
+				// Descendants inherit the outer fractional padding edge.
+				if (!wrapper || style.fractionalBorder) wrapper = node;
+			}
+
+			if (wrapper) {
+				const node = wrapper;
+				const style = transformStyleCache.get(node)!;
+				ancestors.unshift({
+					element: node,
+					boundingClientRect: node.getBoundingClientRect(),
+					transformOrigin: style.transformOrigin,
+					insets: null,
+					perspective: false,
+					matrices: [],
+					clipsOverflow: null,
+					translate: null,
+					unresolved: null,
+				});
+			}
+		}
+
+		const projected = composeTransforms({
+			transforms: ancestors,
+			snapLayers: 'edges',
+			text: null,
+			scrollBetween: null,
+			inherited: inheritedTranslation,
+		});
+		const original = composeTransforms({
+			transforms: ancestors,
+			snapLayers: false,
+			text: null,
+			scrollBetween: null,
+			inherited: null,
+		});
+		surfaceOffset = {
+			x: original.dimensions.x - projected.dimensions.x,
+			y: original.dimensions.y - projected.dimensions.y,
+		};
+		const before = original.matrix.transformPoint(original.dimensions);
+		const after = projected.matrix.transformPoint(projected.dimensions);
+		// Apply the offset after projection so perspective cannot scale it.
+		totalMatrix.preMultiplySelf(
+			new DOMMatrix().translateSelf(after.x - before.x, after.y - before.y),
+		);
+		// A captured fill which coincides with its wrapper must still
+		// reach the same snapped far edge. Keep the mask in its local grid.
+		if (
+			scaledClipIndex === 1 &&
+			!insideZoom &&
+			!hasMotionPath &&
+			!zoomed &&
+			transforms[0].matrices.every((m) => m.isIdentity) &&
+			!transforms[0].translate &&
+			(needsEffectPrecomposition || fractionalInset)
+		) {
+			const from = original.dimensions;
+			const to = projected.dimensions;
+			// Absolutely positioned fills can span the padding box instead.
+			// Only change an axis if both edges coincide before snapping.
+			const wrapper = getComputedStyle(ancestors[0].element);
+			const left = parseFloat(wrapper.borderLeftWidth);
+			const top = parseFloat(wrapper.borderTopWidth);
+			const horizontal = left + parseFloat(wrapper.borderRightWidth);
+			const vertical = top + parseFloat(wrapper.borderBottomWidth);
+			const width =
+				from.x === dimensions.x && from.width === dimensions.width
+					? to.width
+					: from.x + left === dimensions.x &&
+						  from.width - horizontal === dimensions.width
+						? Math.max(0, to.width - horizontal)
+						: dimensions.width;
+			const height =
+				from.y === dimensions.y && from.height === dimensions.height
+					? to.height
+					: from.y + top === dimensions.y &&
+						  from.height - vertical === dimensions.height
+						? Math.max(0, to.height - vertical)
+						: dimensions.height;
+			if (width !== dimensions.width || height !== dimensions.height)
+				capturedSize = {element, width, height, original: dimensions};
+		}
+	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
 		const boundary = ancestor ?? verticalRoot;
@@ -1877,6 +2163,14 @@ export const calculateTransforms = ({
 		inherited: {x: number; y: number} | ProjectedOrigin | null,
 	) => {
 		if (!hasCssTransform || !canSnapText()) return null;
+		// Opacity and inset captures must use the same aligned origin as
+		// its border, including wrappers omitted from the transform list.
+		if (
+			surfaceOffset &&
+			(isolated ||
+				(typeof svgClip === 'string' && svgClip.startsWith('inset(')))
+		)
+			return {matrix: totalMatrix, dimensions, layerOffset: surfaceOffset};
 		const measurement = textOrigin(null);
 		return composeTransforms({
 			transforms,
@@ -1899,7 +2193,19 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapReplacedBox ? paintBox : dimensions,
+		capturedSize,
+		dimensions: capturedSize
+			? new DOMRect(
+					dimensions.x,
+					dimensions.y,
+					capturedSize.width,
+					capturedSize.height,
+				)
+			: snapPaintBox
+				? paintBox
+				: dimensions,
+		snapImageClip,
+		alignSurface: snapLayoutOrigin && alignSurface,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
@@ -2004,6 +2310,14 @@ export const calculateTransforms = ({
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
 		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+			// The clip already aligned the image background. Snapping again
+			// would round a fractional padding inset independently of the clip.
+			!(
+				origin === null &&
+				snapLayoutOrigin &&
+				alignSurface &&
+				element instanceof HTMLImageElement
+			) &&
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||
@@ -2022,10 +2336,10 @@ export const calculateTransforms = ({
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
 						transforms,
-						snapLayers: true,
+						snapLayers: snapImageClip ? 'edges' : true,
 						text: null,
 						scrollBetween: null,
-						inherited: origin,
+						inherited: origin ?? (snapImageClip ? inheritedTranslation : null),
 					})
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,

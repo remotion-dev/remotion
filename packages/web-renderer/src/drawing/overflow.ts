@@ -102,6 +102,69 @@ const applyOverflow = ({
 	});
 };
 
+// A rectangular clip discards fractional edge coverage. A single
+// undecorated image filling the padding box can paint those edges itself.
+const fittedImage = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+	ctx: OffscreenCanvasRenderingContext2D,
+) => {
+	const image = element.firstChild;
+	if (
+		!(image instanceof HTMLImageElement) ||
+		image.nextSibling ||
+		// Density descriptors can make naturalWidth smaller than the decoded bitmap.
+		image.srcset ||
+		image.currentSrc !== image.src ||
+		element.currentCSSZoom !== 1 ||
+		image.currentCSSZoom !== 1 ||
+		style.borderRadius !== '0px' ||
+		style.transform === 'none' ||
+		element.scrollLeft ||
+		element.scrollTop ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return null;
+	const {a, b, c, d, e, f} = ctx.getTransform();
+	if (a !== d || a <= 1 || a >= 2 || b !== 0 || c !== 0) return null;
+	const box = getPaddingBox(rect, style, 1);
+	if (Number.isInteger(box.x * a + e) && Number.isInteger(box.y * d + f))
+		return null;
+	const child = getComputedStyle(image);
+	if (
+		child.position !== 'absolute' ||
+		child.left !== '0px' ||
+		child.top !== '0px' ||
+		child.margin !== '0px' ||
+		child.width !== box.width + 'px' ||
+		child.height !== box.height + 'px' ||
+		child.padding !== '0px' ||
+		child.borderWidth !== '0px' ||
+		child.transform !== 'none' ||
+		child.translate !== 'none' ||
+		child.rotate !== 'none' ||
+		child.scale !== 'none' ||
+		child.offsetPath !== 'none' ||
+		// A separate surface would need its clip in local coordinates.
+		child.maskImage !== 'none' ||
+		child.mixBlendMode !== 'normal' ||
+		child.clipPath !== 'none' ||
+		child.backdropFilter !== 'none' ||
+		child.filter !== 'none' ||
+		child.boxShadow !== 'none' ||
+		child.outlineStyle !== 'none' ||
+		child.objectFit !== 'fill' ||
+		child.objectPosition !== '50% 50%' ||
+		child.opacity !== '1' ||
+		child.imageRendering !== 'auto' ||
+		image.naturalWidth !== 2 * box.width ||
+		image.naturalHeight !== 2 * box.height
+	)
+		return null;
+	return {image, box};
+};
+
 export const setOverflow = ({
 	fillClips,
 	overflowClips,
@@ -125,6 +188,32 @@ export const setOverflow = ({
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	const fitted = hidden
+		? fittedImage(element, computedStyle, options.rect, ctx)
+		: null;
+	if (fitted) {
+		// Enclose the padding box in device pixels. The fill itself supplies
+		// fractional coverage, including the final row and column.
+		const {a, d, e, f} = ctx.getTransform();
+		const {box} = fitted;
+		const left = Math.floor(box.left * a + e);
+		const top = Math.floor(box.top * d + f);
+		const bounds = new Path2D();
+		bounds.rect(
+			(left - e) / a,
+			(top - f) / d,
+			(Math.ceil(box.right * a + e) - left) / a,
+			(Math.ceil(box.bottom * d + f) - top) / d,
+		);
+		ctx.save();
+		ctx.clip(bounds);
+		fillClips.set(fitted.image, fitted.box);
+		return () => {
+			fillClips.delete(fitted.image);
+			ctx.restore();
+		};
+	}
+
 	if (hidden && !mayClipFills) return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
