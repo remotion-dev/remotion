@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {ensureBrowser} from '../index';
+import {ensureBrowser} from '../ensure-browser';
 
 test('ensureBrowser() recovers after a rejected call', async () => {
 	const first = await ensureBrowser({browserExecutable: process.execPath});
