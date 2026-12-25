@@ -38,6 +38,6 @@ Merge only when the label is present, all criteria pass and CI is green for the 
 
 ## `limitations.mdx` guidance
 
-In `packages/docs/docs/client-side-rendering/limitations.mdx`, keep recently added text to whether each property is supported and the exceptions for partial support. Preserve relevant support caveats, but omit implementation details and descriptions of testing methodology.
+In `packages/docs/docs/client-side-rendering/limitations.mdx`, use one or two short sentences per property. State whether it is supported and summarize the main limitations for partial support. When support changes, update the existing entry instead of appending another caveat. Omit implementation details, test methodology and exhaustive lists of edge cases.
 
 Only simplify recently introduced verbosity. Preserve the intro and longstanding explanations. Use the PR diff and Git history to distinguish recent additions from existing content.
