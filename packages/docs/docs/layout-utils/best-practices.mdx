@@ -205,7 +205,13 @@ export const MyComp: React.FC = () => {
 
 Starting with Remotion 5.0, `validateFontIsLoaded` defaults to `true`. Pass `validateFontIsLoaded: false` to disable the check.
 
-This takes a second measurement with the fallback font and if it produces the same measurements, it assumes the fallback font was used and will throw an error.
+From v4.0.552, the check uses the loading status of the first font family in `fontFamily` if it is a registered web font. It throws if a subset needed for the text is still loading.
+
+Missing glyphs in a loaded web font are fine. For example, if only the Latin subset of Montserrat is registered and loaded, the browser can use a fallback font for Persian text without triggering an error.
+
+For system fonts and unregistered font families, the check still compares the text dimensions with those of the default font.
+
+The check does not wait for fonts to load. With [`@remotion/google-fonts`](/docs/google-fonts), wait for [`waitUntilDone()`](/docs/google-fonts/load-font#waituntildone) to resolve before measuring.
 
 ## Match all font properties
 
