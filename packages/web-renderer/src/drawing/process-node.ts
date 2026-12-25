@@ -30,8 +30,6 @@ import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
 import {hasPixelAlignedShadow} from './filter-outsets';
-import {hasGeneratedBoxes} from './generated-boxes';
-import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	boundFilterRaster,
 	getFilterStrips,
@@ -129,34 +127,20 @@ const hasEmptyOutlinePadding = (
 	}
 };
 
-// Generated boxes have no DOM nodes. A hidden host can still paint a
-// decoration that restores visibility, including inside another hidden group.
-const hasVisibleDecoration = (element: Element) =>
-	hasGeneratedBoxes(element) &&
-	['::before', '::after'].some((pseudo) => {
-		const style = getComputedStyle(element, pseudo);
-		return (
-			style.content === '""' &&
-			style.visibility === 'visible' &&
-			style.display !== 'none'
-		);
-	});
-
 const hasVisibleFilterContent = (
 	element: Element,
 	visibility: InternalState['visibility'],
 ) => {
-	if (hasVisibleDecoration(element)) return true;
 	for (const child of element.querySelectorAll('*')) {
 		const visible =
 			(visibility.get(child) ?? getComputedStyle(child).visibility) ===
 			'visible';
-		if (!visible && !hasVisibleDecoration(child)) continue;
+		if (!visible) continue;
 		if (child.getClientRects().length) return true;
 
 		// A display:contents child has no box. Measure only its direct text
 		// so a hidden descendant or collapsed whitespace cannot activate a flood.
-		if (!visible || getComputedStyle(child).display !== 'contents') continue;
+		if (getComputedStyle(child).display !== 'contents') continue;
 		for (const node of child.childNodes) {
 			if (node.nodeType !== Node.TEXT_NODE) continue;
 			const range = child.ownerDocument.createRange();
@@ -458,8 +442,7 @@ const gradientDepth = (
 		style.boxShadow !== 'none' ||
 		style.outlineStyle !== 'none' ||
 		style.filter !== 'none' ||
-		!/Chrome\/|Chromium\//.test(navigator.userAgent) ||
-		hasGeneratedBoxes(element)
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
 	)
 		return null;
 	const gradient = parseLinearGradient(style.backgroundImage);
@@ -788,9 +771,6 @@ export const processNode = async ({
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
-		// Decorations paint separately from the shadow image. Apply opacity
-		// only after both have been drawn into the group.
-		(element === rootElement || opacity === 1 || !hasGeneratedBoxes(element)) &&
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
@@ -808,8 +788,7 @@ export const processNode = async ({
 				precompositing.needsFilterPrecompositing,
 			) &&
 				opacity === 1 &&
-				!element.hasChildNodes() &&
-				!hasGeneratedBoxes(element))) &&
+				!element.hasChildNodes())) &&
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					ctx: context,
@@ -900,32 +879,14 @@ export const processNode = async ({
 			precompositing.needsSvgClip !== null ||
 			precompositing.needsFilterPrecompositing?.includes('url(') === true;
 
-		// WebKit can omit the canvas filter API when there is no active filter.
-		const candidate =
-			!hidden &&
-			!needsGroup &&
-			precompositing.needs3DTransformViaWebGL &&
-			preserve3d &&
-			opacity === 1 &&
-			element instanceof HTMLDivElement &&
-			(context.filter ?? 'none') === 'none'
-				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
-				: null;
 		// A nested solid may use a snapped grid without allocating a texture.
 		// Cull the same projected bounds that will be painted below.
-		const generated = candidate?.radius ? null : candidate;
 		const fill =
-			(generated ? {...generated, opacity} : null) ??
-			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
+			!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms, grid)
-				: null);
-		const snappedFill =
-			origin && !plane && !candidate && fill && fill.dimensions !== dimensions
-				? fill
 				: null;
-		// WebKit's native capture still clips these decorations to host visibility.
-		const projectedFace =
-			candidate && !isWebKit(navigator.userAgent) ? candidate : snappedFill;
+		const snappedFill =
+			origin && !plane && fill && fill.dimensions !== dimensions ? fill : null;
 		const paintSolid = (childColor: string | null) => {
 			const paint = childColor
 				? {
@@ -946,9 +907,7 @@ export const processNode = async ({
 					dimensions: paint.dimensions,
 					matrix: paint.matrix,
 					parentRect:
-						generated || paint.dimensions === dimensions
-							? rasterParent
-							: projectedParent,
+						paint.dimensions === dimensions ? rasterParent : projectedParent,
 					scale,
 					color: paint.color,
 				})
@@ -965,10 +924,8 @@ export const processNode = async ({
 		}
 
 		if (precompositing.needs3DTransformViaWebGL) {
-			// A generated face can project into view while its transparent host
-			// remains outside the viewport. Cull against the face in that case.
 			const tentativePrecomposeRect =
-				projectedFace?.dimensions ??
+				snappedFill?.dimensions ??
 				getPrecomposeRectFor3DTransform({
 					projected: plane !== null,
 					filterRoot,
@@ -1205,8 +1162,8 @@ export const processNode = async ({
 		}
 
 		const visibleRect = transformDOMRect({
-			rect: projectedFace?.dimensions ?? precomposeRect,
-			matrix: projectedFace?.matrix ?? totalMatrix,
+			rect: snappedFill?.dimensions ?? precomposeRect,
+			matrix: snappedFill?.matrix ?? totalMatrix,
 		});
 		if (
 			!doRectsIntersect(
@@ -1326,7 +1283,6 @@ export const processNode = async ({
 			element instanceof HTMLDivElement &&
 			!element.hasChildNodes() &&
 			!hidden &&
-			!hasGeneratedBoxes(element) &&
 			drawDepthShear({
 				splitAcrossPaint,
 				context,
@@ -1344,7 +1300,6 @@ export const processNode = async ({
 		// the diagonal between triangles without a preserve-3d parent. Paint
 		// opaque, pixel-aligned rectangles directly in both cases.
 		const solid =
-			!candidate &&
 			opacity === 1 &&
 			!hidden &&
 			context.filter === 'none' &&
@@ -1365,30 +1320,25 @@ export const processNode = async ({
 			].every((edge) =>
 				Number.isInteger(Math.fround((edge * scale) / totalMatrix.m44)),
 			);
-		const direct = candidate?.direct
-			? candidate
-			: solid
-				? {
-						matrix: totalMatrix,
-						dimensions,
-						color: computedStyle.backgroundColor,
-					}
-				: null;
-		if (direct) {
-			const {matrix, dimensions: bounds, color} = direct;
-			const factor = scale / matrix.m44;
+		if (solid) {
+			const factor = scale / totalMatrix.m44;
 			context.save();
 			try {
 				context.setTransform(
-					matrix.a * factor,
+					totalMatrix.a * factor,
 					0,
 					0,
-					matrix.d * factor,
-					matrix.e * factor - parentRect.x * scale,
-					matrix.f * factor - parentRect.y * scale,
+					totalMatrix.d * factor,
+					totalMatrix.e * factor - parentRect.x * scale,
+					totalMatrix.f * factor - parentRect.y * scale,
 				);
-				context.fillStyle = color;
-				context.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
+				context.fillStyle = computedStyle.backgroundColor;
+				context.fillRect(
+					dimensions.left,
+					dimensions.top,
+					dimensions.width,
+					dimensions.height,
+				);
 			} finally {
 				context.restore();
 			}
@@ -1397,15 +1347,7 @@ export const processNode = async ({
 		}
 
 		if (
-			candidate &&
-			(candidate.radius || !supportsProjectedGroups(navigator.userAgent)) &&
-			scale === 1 &&
-			(await drawPaddedPlane(context, candidate, parentRect))
-		)
-			return {type: 'skip-children'};
-		if (
 			fill &&
-			!generated &&
 			origin &&
 			fill.in3DGroup &&
 			hasHardImageEdges() &&
@@ -1450,7 +1392,6 @@ export const processNode = async ({
 			computedStyle.display !== 'list-item' &&
 			!hasPreserve3dParent(element) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-			!hasGeneratedBoxes(element) &&
 			wrapsSingleFill(element, computedStyle, internalState.visibility)
 		) {
 			const style = getComputedStyle(face);
@@ -1820,28 +1761,6 @@ export const processNode = async ({
 		const disableTextSnap =
 			internalState.disableTextSnap ||
 			!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer);
-		// The inner root-only walk no longer sees the host transform.
-		const generatedHostMatrix =
-			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
-		// A transparent wrapper around a single projected face can pass its
-		// opacity to the face before edge coverage is rounded to a bitmap.
-		const child = element.firstElementChild;
-		const generatedOpacity =
-			plainOpacity &&
-			needsGroup &&
-			scale === 1 &&
-			totalMatrix.isIdentity &&
-			element.childNodes.length === 1 &&
-			child instanceof HTMLDivElement &&
-			!child.hasChildNodes() &&
-			isPlainBox(element, computedStyle) &&
-			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
-			computedStyle.overflow === 'visible' &&
-			hasGeneratedBoxes(child) &&
-			getComputedStyle(element, '::before').content === 'none' &&
-			getComputedStyle(element, '::after').content === 'none'
-				? {host: child, value: opacity, applied: false}
-				: null;
 		const cssFilter =
 			filter &&
 			!filter.includes('url(') &&
@@ -1885,6 +1804,7 @@ export const processNode = async ({
 						matrix: totalMatrix,
 					}
 				: null;
+		const child = element.firstElementChild;
 		// Only a lone child can be moved past the parent's background without
 		// changing paint order. Group effects must still see the complete texture.
 		const flatProjection: typeof internalState.flatProjection =
@@ -1910,7 +1830,6 @@ export const processNode = async ({
 			computedStyle.overflow === 'visible' &&
 			computedStyle.transformStyle === 'flat' &&
 			hasPlainBoxPaint(element, computedStyle) &&
-			!hasGeneratedBoxes(element) &&
 			context.filter === 'none' &&
 			context.globalAlpha === 1 &&
 			context.globalCompositeOperation === 'source-over' &&
@@ -1986,9 +1905,7 @@ export const processNode = async ({
 					softwareOrigin ||
 					flatProjection ||
 					internalState.flatProjection ||
-					generatedOpacity ||
 					textMaskLayer ||
-					generatedHostMatrix ||
 					projectedBackdrop ||
 					!internalState.layoutTranslation.scrollRoot ||
 					outer.x ||
@@ -2013,7 +1930,6 @@ export const processNode = async ({
 								disableTextSnap,
 								projectedBackdrop,
 								flatProjection,
-								generatedHostMatrix,
 								textMaskLayer,
 								// Floats outside this paint layer can still affect its line breaks.
 								layoutRoot: internalState.layoutRoot ?? rootElement,
@@ -2022,7 +1938,6 @@ export const processNode = async ({
 								// Only skip clips reapplied to the completed filter layer.
 								promotedClip:
 									filter && precompositing.needsSvgClip ? element : null,
-								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
@@ -2430,7 +2345,6 @@ export const processNode = async ({
 					left,
 					top,
 					scale: 1,
-					generated: false,
 					projection: totalMatrix,
 				})
 			)
@@ -2445,9 +2359,7 @@ export const processNode = async ({
 						!fadingBackdrop &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
-						(element.childElementCount > 0 ||
-							element.textContent?.trim() ||
-							hasGeneratedBoxes(element)))) &&
+						(element.childElementCount > 0 || element.textContent?.trim()))) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				(scale === 1 ||
 					(scale > 1 &&
@@ -2463,10 +2375,6 @@ export const processNode = async ({
 					left,
 					top,
 					scale,
-					// A generated decoration without a shadow shares the host's layer.
-					// Software Chrome also rounds this composite like a pattern fill.
-					generated:
-						computedStyle.boxShadow === 'none' && hasGeneratedBoxes(element),
 					projection: null,
 				})
 			)
@@ -2598,11 +2506,7 @@ export const processNode = async ({
 			needsGroup || is3DPrecomposition || finalOpacity
 				? setOpacity({
 						ctx: context,
-						opacity: finalOpacity
-							? Number(finalOpacity[1])
-							: generatedOpacity?.applied
-								? 1
-								: opacity,
+						opacity: finalOpacity ? Number(finalOpacity[1]) : opacity,
 					})
 				: () => {};
 
@@ -2820,7 +2724,6 @@ export const processNode = async ({
 		Number.isInteger(dimensions.width) &&
 		Number.isInteger(dimensions.height) &&
 		hasPlainBoxPaint(element, computedStyle) &&
-		!hasGeneratedBoxes(element) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
 	const alignedGeometry =
@@ -2968,6 +2871,14 @@ export const processNode = async ({
 			layer.canvas.width = 0;
 		}
 
+		return {type: 'captured-subtree'};
+	}
+
+	if (
+		computedStyle.contentVisibility === 'hidden' &&
+		computedStyle.display !== 'contents'
+	) {
+		cleanupAfterChildren?.();
 		return {type: 'captured-subtree'};
 	}
 

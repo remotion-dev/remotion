@@ -298,13 +298,7 @@ const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} turn={false} />;
 const OneThirdBlur = () => <FadingBlur opacity={1 / 3} turn={false} />;
 const HiddenPanel = () => (
 	<>
-		<style>
-			{
-				'.hidden-panel::before {content:"";flex:none;width:24px;height:40px;background:gold;}'
-			}
-		</style>
 		<div
-			className="hidden-panel"
 			style={{
 				position: 'absolute',
 				left: 4,
@@ -316,15 +310,11 @@ const HiddenPanel = () => (
 				backdropFilter: 'invert(1)',
 			}}
 		>
+			<div style={{flex: 'none', width: 24, height: 40, background: 'gold'}} />
 			<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
 		</div>
-		{/* The 40px sibling puts the baseline at y=40. The gold decoration
+		{/* The 40px sibling puts the baseline at y=40. The gold box
 		    starts at y=30, entirely outside this visible strip. */}
-		<style>
-			{
-				'.baseline-panel::before {content:"";flex:none;width:24px;height:10px;background:gold;}'
-			}
-		</style>
 		<div
 			style={{
 				position: 'absolute',
@@ -336,7 +326,6 @@ const HiddenPanel = () => (
 			}}
 		>
 			<div
-				className="baseline-panel"
 				style={{
 					display: 'flex',
 					alignItems: 'baseline',
@@ -344,6 +333,9 @@ const HiddenPanel = () => (
 					backdropFilter: 'invert(1)',
 				}}
 			>
+				<div
+					style={{flex: 'none', width: 24, height: 10, background: 'gold'}}
+				/>
 				<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
 			</div>
 		</div>

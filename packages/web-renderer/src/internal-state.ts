@@ -114,11 +114,6 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
-		generatedOpacity: null as {
-			host: Element;
-			value: number;
-			applied: boolean;
-		} | null,
 		projectedBackdrop: null as {
 			fading: boolean;
 			masked: boolean;
@@ -129,7 +124,6 @@ export const makeInternalState = ({
 			rect: DOMRect;
 			matrix: DOMMatrix;
 		} | null,
-		generatedHostMatrix: null as DOMMatrix | null,
 		backdropRoot: null as {
 			element: Element;
 			tinted: boolean;

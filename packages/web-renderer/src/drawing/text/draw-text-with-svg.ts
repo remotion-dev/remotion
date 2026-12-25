@@ -87,13 +87,6 @@ const copyRuns = (
 	target: HTMLElement,
 	horizontal: boolean,
 ): boolean => {
-	// Generated boxes can advance the text but are absent from childNodes.
-	if (
-		horizontal &&
-		(getComputedStyle(source, '::before').content !== 'none' ||
-			getComputedStyle(source, '::after').content !== 'none')
-	)
-		return false;
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
 			copyText(target, child.data);
