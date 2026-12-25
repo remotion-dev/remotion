@@ -576,7 +576,7 @@ export const processNode = async ({
 			!canvasGeometry &&
 			!textMeasurement &&
 			element instanceof HTMLElement &&
-			!isReplacedElement(element)
+			(!isReplacedElement(element) || computedStyle.objectFit === 'fill')
 		) {
 			if (dimensions.x === original.x && dimensions.width === original.width)
 				dimensions.width = sizeOverride.width;
@@ -1979,7 +1979,7 @@ export const processNode = async ({
 								// Floats outside this paint layer can still affect its line breaks.
 								layoutRoot: internalState.layoutRoot ?? rootElement,
 								// The restarted walk must paint the fill at the same size as its mask.
-								capturedSize: transforms.capturedSize,
+								capturedSize: transforms.capturedSize ?? sizeOverride,
 								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.

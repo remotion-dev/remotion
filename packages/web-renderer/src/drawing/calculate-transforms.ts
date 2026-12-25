@@ -2310,6 +2310,14 @@ export const calculateTransforms = ({
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
 		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+			// The clip already aligned the image background. Snapping again
+			// would round a fractional padding inset independently of the clip.
+			!(
+				origin === null &&
+				snapLayoutOrigin &&
+				alignSurface &&
+				element instanceof HTMLImageElement
+			) &&
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||

@@ -331,6 +331,30 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		// Chromium retains 3.5 CSS pixels at DPR 2 and floors to 3 at DPR 1.
 		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
 
+		const image = document.createElement('img');
+		image.style.cssText =
+			'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(white,blue)';
+		panel.append(image);
+		{
+			using plan = calculateTransforms({
+				element: image,
+				rootElement: root,
+				transformStyleCache,
+				isolated: false,
+				layoutTranslation: null,
+				filterHandled: null,
+				textMeasurement: null,
+			});
+			const {matrix, dimensions} = plan.getProjectedFillGeometry(null);
+			const pt = matrix.transformPoint(
+				new DOMPoint(dimensions.left, dimensions.top),
+			);
+			expect
+				.soft([pt.x, pt.y])
+				.toEqual([6 + borderWidth * 1.25, 7 + borderWidth * 1.25]);
+		}
+
+		image.remove();
 		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
 
 		panel.style.borderWidth = '4px 3.75px 3.75px 4px';
@@ -510,7 +534,10 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 
 test('keeps the child of a masked fill aligned with its resized padding box', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (nested: boolean) => {
+	const render = async (
+		nested: boolean,
+		kind: 'gradient' | 'filter' | 'image' = 'gradient',
+	) => {
 		const background = 'radial-gradient(white,blue)';
 		const {blob} = await renderStillOnWeb({
 			composition: {
@@ -550,10 +577,37 @@ test('keeps the child of a masked fill aligned with its resized padding box', as
 									position: 'absolute',
 									inset: 0,
 									maskImage: 'linear-gradient(black,black)',
-									background: nested ? 'transparent' : background,
+									background:
+										nested || kind !== 'gradient' ? 'transparent' : background,
 								}}
 							>
-								{nested ? (
+								{kind === 'image' ? (
+									<Img
+										src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWMQVQn+DwACagGMJ/xI2QAAAABJRU5ErkJggg=="
+										style={{
+											position: 'absolute',
+											inset: 0,
+											width: nested ? '100%' : 69,
+											height: nested ? '100%' : 53,
+											objectFit: 'fill',
+										}}
+									/>
+								) : kind === 'filter' ? (
+									<div
+										style={{
+											position: 'absolute',
+											inset: 0,
+											filter: 'brightness(2)',
+											background: nested ? 'transparent' : background,
+										}}
+									>
+										{nested ? (
+											<div
+												style={{position: 'absolute', inset: 0, background}}
+											/>
+										) : null}
+									</div>
+								) : nested ? (
 									<div style={{position: 'absolute', inset: 0, background}} />
 								) : null}
 							</div>
@@ -569,8 +623,17 @@ test('keeps the child of a masked fill aligned with its resized padding box', as
 		return blob({format: 'png'});
 	};
 
-	expect(
-		(await compareNativePixels(await render(false), await render(true)))
-			.mismatchedPixels,
-	).toBe(0);
+	for (const kind of ['gradient', 'filter', 'image'] as const) {
+		expect
+			.soft(
+				(
+					await compareNativePixels(
+						await render(false, kind),
+						await render(true, kind),
+					)
+				).mismatchedPixels,
+				kind,
+			)
+			.toBe(0);
+	}
 });
