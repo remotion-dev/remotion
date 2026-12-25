@@ -285,6 +285,7 @@ const sidebars: SidebarsConfig = {
 				'captions/serialize-srt',
 				'captions/serialize-vtt',
 				'captions/create-tiktok-style-captions',
+				'captions/concat-caption-tracks',
 			],
 		},
 		{

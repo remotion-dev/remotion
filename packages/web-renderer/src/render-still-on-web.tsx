@@ -5,7 +5,7 @@ import {
 	type CalculateMetadataFunction,
 	type LogLevel,
 } from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
+import {type CaptionTrack, NoReactInternals} from 'remotion/no-react';
 import type {$ZodObject} from 'zod/v4/core';
 import type {WebRendererOnArtifact} from './artifact';
 import {handleArtifacts} from './artifact';
@@ -79,6 +79,11 @@ export type RenderStillOnWebOptions<
 	Partial<OptionalRenderImagesOnWebOptions<Schema>> &
 	DeprecatedRenderImagesOnWebOptions &
 	InputPropsIfHasProps<Schema, Props>;
+
+export type RenderFramesOnWebResult = RenderStillOnWebResult[] & {
+	/** Captions for the selected frames in output order. */
+	readonly captionTrack: CaptionTrack;
+};
 
 export type RenderFramesOnWebOptions<
 	Schema extends $ZodObject,
@@ -163,6 +168,10 @@ async function internalRenderImagesOnWeb<
 
 	// Selected frames are sorted and unique. Keep sequential decoding for dense batches.
 	const frameSpan = frames[frames.length - 1] - frames[0] + 1;
+	const captions =
+		apiName === 'renderFramesOnWeb'
+			? NoReactInternals.createCaptionCollector(resolved, 1)
+			: null;
 	using scaffold = createScaffold({
 		frameRange: null,
 		isSparseFrameRender: frameSpan > 2 * frames.length,
@@ -274,6 +283,7 @@ async function internalRenderImagesOnWeb<
 		const {canvas} = capturedFrame;
 
 		const assets = collectAssets.current!.collectAssets();
+		captions?.addFrame(index, frame, assets);
 		if (onArtifact) {
 			await artifactsHandler.handle({
 				imageData: canvas,
@@ -286,7 +296,7 @@ async function internalRenderImagesOnWeb<
 		results.push(createRenderStillOnWebResult({canvas, internalState}));
 	}
 
-	return results;
+	return {results, captionTrack: captions?.getTrack() ?? null};
 }
 
 const renderImagesOnWeb = <
@@ -295,7 +305,7 @@ const renderImagesOnWeb = <
 >(
 	options: RenderFramesOnWebOptions<Schema, Props>,
 	apiName: 'renderStillOnWeb' | 'renderFramesOnWeb',
-): Promise<RenderStillOnWebResult[]> => {
+) => {
 	const logLevel =
 		options.logLevel ?? globalThis.window?.remotion_logLevel ?? 'info';
 	LicensingInternals.logDeprecatedStillRenderLicenseKey({
@@ -339,7 +349,7 @@ export const renderStillOnWeb = <
 	return renderImagesOnWeb<Schema, Props>(
 		{...options, frames: [options.frame]},
 		'renderStillOnWeb',
-	).then((results) => results[0]);
+	).then(({results}) => results[0]);
 };
 
 export const renderFramesOnWeb = <
@@ -347,6 +357,13 @@ export const renderFramesOnWeb = <
 	Props extends Record<string, unknown>,
 >(
 	options: RenderFramesOnWebOptions<Schema, Props>,
-): Promise<RenderStillOnWebResult[]> => {
-	return renderImagesOnWeb<Schema, Props>(options, 'renderFramesOnWeb');
+): Promise<RenderFramesOnWebResult> => {
+	return renderImagesOnWeb<Schema, Props>(options, 'renderFramesOnWeb').then(
+		({results, captionTrack}) => {
+			// Keep Object.keys() and iteration over the array limited to frames.
+			return Object.defineProperty(results, 'captionTrack', {
+				value: captionTrack,
+			}) as RenderFramesOnWebResult;
+		},
+	);
 };

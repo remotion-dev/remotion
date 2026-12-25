@@ -38,6 +38,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'createTikTokStyleCaptions()'}</strong>
 					<div>Structure the captions for TikTok-style display</div>
 				</TOCItem>
+				<TOCItem link="/docs/captions/concat-caption-tracks">
+					<strong>{'concatCaptionTracks()'}</strong>
+					<div>Join caption tracks from separately rendered chunks</div>
+				</TOCItem>
 			</Grid>
 		</div>
 	);

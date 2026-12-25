@@ -423,6 +423,13 @@ A promise resolving to an object containing the following properties:
 
 `number` - describing how many frames got rendered.
 
+### `captionTrack`<AvailableFrom v="4.0.552" />
+
+A [`CaptionTrack`](/docs/renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
+Timings start at zero for the first rendered frame. If no captions overlap the selected frames, `captionTrack.captions` is an empty array.
+
+Use [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) from [`@remotion/captions`](/docs/captions/api) to join tracks from separately rendered frame ranges.
+
 ### `assetsInfo`
 
 `RenderAssetInfo` - pass this object unchanged to [`stitchFramesToVideo()`](/docs/renderer/stitch-frames-to-video) to encode the frames and mix audio.

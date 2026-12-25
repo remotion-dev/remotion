@@ -657,6 +657,15 @@ export const articles = [
 		slug: 'captions/caption',
 	},
 	{
+		id: 'captions/concat-caption-tracks',
+		title: 'concatCaptionTracks()',
+		relativePath: 'docs/captions/concat-caption-tracks.mdx',
+		compId: 'articles-docs-captions-concat-caption-tracks',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/concat-caption-tracks',
+	},
+	{
 		id: 'captions/create-tiktok-style-captions',
 		title: 'createTikTokStyleCaptions()',
 		relativePath: 'docs/captions/create-tiktok-style-captions.mdx',

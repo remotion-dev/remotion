@@ -4,7 +4,7 @@ import path from 'node:path';
 import {inspect} from 'node:util';
 import {LicensingInternals} from '@remotion/licensing';
 import type {_InternalTypes} from 'remotion';
-import type {VideoConfig} from 'remotion/no-react';
+import type {CaptionTrack, VideoConfig} from 'remotion/no-react';
 import {NoReactInternals} from 'remotion/no-react';
 import {type RenderMediaOnDownload} from './assets/download-and-map-assets-to-file';
 import type {Bitrate} from './bitrate';
@@ -227,6 +227,8 @@ export type RenderMediaOptions = Prettify<{
 
 type RenderMediaResult = {
 	buffer: Buffer | null;
+	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
+	captionTrack: CaptionTrack;
 	slowestFrames: SlowFrame[];
 	contentType: string;
 };
@@ -864,7 +866,7 @@ const internalRenderMediaRaw = async ({
 					sampleRate,
 				});
 			})
-			.then(async ({assetsInfo}) => {
+			.then(async ({assetsInfo, captionTrack}) => {
 				await preStitcher?.finishInput();
 				await remotionSharedMemory?.destroy();
 				throwIfCancelled();
@@ -881,7 +883,7 @@ const internalRenderMediaRaw = async ({
 				}
 
 				const stitchStart = Date.now();
-				return internalStitchFramesToVideo({
+				const buffer = await internalStitchFramesToVideo({
 					width: Math.round(actualWidth),
 					height: Math.round(actualHeight),
 					fps,
@@ -937,8 +939,9 @@ const internalRenderMediaRaw = async ({
 					onLog,
 					sampleRate,
 				});
+				return {buffer, captionTrack};
 			})
-			.then((buffer) => {
+			.then(({buffer, captionTrack}) => {
 				throwIfCancelled();
 				Log.verbose(
 					{indent, logLevel},
@@ -948,6 +951,7 @@ const internalRenderMediaRaw = async ({
 				slowestFrames.sort((a, b) => b.time - a.time);
 				const result: RenderMediaResult = {
 					buffer,
+					captionTrack,
 					slowestFrames,
 					contentType:
 						mimeLookup(

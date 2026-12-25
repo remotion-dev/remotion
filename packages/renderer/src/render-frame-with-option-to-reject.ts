@@ -398,6 +398,7 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		if (!assetsOnly) {
+			assetIndex.captions.addFrame(index, frame, collectedAssets);
 			framesRenderedObj.count++;
 			onFrameUpdate?.(
 				framesRenderedObj.count,

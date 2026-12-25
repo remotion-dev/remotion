@@ -219,13 +219,17 @@ export const EnableInteractivityProvider: React.FC<{
 export const withInteractivitySchema = <
 	S extends InteractivitySchema,
 	Props extends object,
->({
-	Component,
-	componentName,
-	componentIdentity = null,
-	schema,
-	supportsEffects,
-}: WithInteractivitySchemaOptions<S, Props>): React.ComponentType<Props> => {
+>(
+	{
+		Component,
+		componentName,
+		componentIdentity = null,
+		schema,
+		supportsEffects,
+	}: WithInteractivitySchemaOptions<S, Props>,
+	ComponentForRendering: typeof Component | null = null,
+): React.ComponentType<Props> => {
+	const RenderComponent = ComponentForRendering ?? Component;
 	// Schema is static for a component, so we move this outside
 	const schemaWithSequenceName = extendSchemaWithSequenceName(schema);
 	const flatSchema = getFlatSchemaWithAllKeys(schemaWithSequenceName);
@@ -253,14 +257,17 @@ export const withInteractivitySchema = <
 			!canUseRemotionHooks ||
 			disableInteractivity
 		) {
-			return React.createElement(Component, {
-				...cleanProps,
-				controls: null,
-				ref,
-			} as Props & {
-				controls: SequenceControls | undefined;
-				ref: typeof ref;
-			});
+			return React.createElement(
+				env.isRendering ? RenderComponent : Component,
+				{
+					...cleanProps,
+					controls: null,
+					ref,
+				} as Props & {
+					controls: SequenceControls | undefined;
+					ref: typeof ref;
+				},
+			);
 		}
 
 		// eslint-disable-next-line react-hooks/rules-of-hooks
