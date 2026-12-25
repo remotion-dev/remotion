@@ -5,8 +5,9 @@ const Panel = () => {
 	// Quarter turns exercise fractional sampling and offscreen layout
 	// that rotates back into view.
 	const step = frame >= 11 ? 0 : frame % 8;
+	const caption = frame >= 13;
 	const left =
-		frame === 11
+		frame === 11 || caption
 			? 60.625
 			: frame === 12
 				? -24
@@ -40,14 +41,18 @@ const Panel = () => {
 				style={{
 					position: 'absolute',
 					left,
-					top: 48,
+					top: caption ? (frame === 13 ? 48.25 : 48.625) : 48,
 					width: 144,
 					height: 84,
 					transform: 'rotate(' + angle + 'deg)',
 					backdropFilter: frame < 8 ? 'blur(8px)' : 'brightness(1)',
 					backgroundColor: '#15234455',
+					font: '16px monospace',
+					lineHeight: '21.5px',
+					color: 'white',
 				}}
 			>
+				{caption ? 'Hello' : null}
 				<div
 					style={{position: 'absolute', inset: 12, backdropFilter: 'invert(1)'}}
 				/>
@@ -60,7 +65,7 @@ export const nestedSpin = {
 	id: 'NestedSpin',
 	width: 264,
 	height: 180,
-	durationInFrames: 13,
+	durationInFrames: 15,
 	fps: 30,
 	component: Panel,
 } as const;

@@ -2684,6 +2684,20 @@ export const processNode = async ({
 	}
 
 	const getBackdropState = (tinted: boolean) => {
+		// The foreground capture removes the panel rotation. Keep glyphs
+		// relative to its unsnapped baseline, then shift them onto the same
+		// local grid as the backdrop before rotating the finished layer.
+		const snapped =
+			scale === 1 &&
+			!totalMatrix.isIdentity &&
+			internalState.textPivotY === null
+				? transforms.snapGradientBox(
+						dimensions,
+						new DOMRect(),
+						internalState.layoutTranslation,
+						origin,
+					)
+				: null;
 		const outer = transforms.getOuterTranslation(origin);
 		// Each new transform walk must include translations above the panel.
 		return {
@@ -2704,8 +2718,21 @@ export const processNode = async ({
 						origin,
 					),
 			},
-			textAncestorY:
-				internalState.textAncestorY + transforms.getTextAncestorY(),
+			...(snapped
+				? {
+						textPivotOffsetX:
+							internalState.textPivotOffsetX + (snapped.left - dimensions.left),
+						textPivotOffsetY:
+							internalState.textPivotOffsetY + (snapped.top - dimensions.top),
+						textPivotY: dimensions.top,
+						textPivotRoot: element,
+						rotatedTextLayer: true,
+						textAncestorY: 0,
+					}
+				: {
+						textAncestorY:
+							internalState.textAncestorY + transforms.getTextAncestorY(),
+					}),
 			layoutTranslation: {
 				scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
 				x: internalState.layoutTranslation.x + outer.x,
