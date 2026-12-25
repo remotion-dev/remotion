@@ -1729,11 +1729,12 @@ export const processNode = async ({
 		const boundedFilter = spatialFilter || canvasGroup;
 		// The filter bounds can reintroduce distant children after the 3D
 		// viewport crop. Keep the original texture grid for smaller planes.
-		const oversizedPlane =
+		const oversizedTexture =
 			is3DPrecomposition &&
 			(maskCrop !== null || (filter && !filter.includes('url('))) &&
 			Math.max(fullLayer.rect.width, fullLayer.rect.height) * fullLayer.scale >
 				MAX_LAYER_SIZE;
+		const oversizedPlane = oversizedTexture && maskCrop !== 'box';
 		const clipToParent =
 			// Crop the capture only. handleMask positions its tiles against
 			// the original element dimensions, independent of the layer rect.
@@ -1764,8 +1765,8 @@ export const processNode = async ({
 			context.canvas.width / scale,
 			context.canvas.height / scale,
 		);
-		let visibleLayer =
-			clipToParent || (oversizedPlane && maskCrop !== 'box')
+		const visibleLayer =
+			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
 						element,
 						layer: fullLayer,
@@ -1775,26 +1776,27 @@ export const processNode = async ({
 					})
 				: fullLayer;
 		if (!visibleLayer) return {type: 'skip-children'};
-		if (maskCrop === 'viewport' && oversizedPlane) {
+		let captureLayer = visibleLayer;
+		if (maskCrop === 'viewport' && oversizedTexture) {
 			const expanded = getMaskedPlaneBounds(
 				element,
-				visibleLayer.rect,
+				captureLayer.rect,
 				plane?.toRaster,
 			);
 			const maskBounds = getNarrowerRect({
 				firstRect: fullLayer.rect,
 				secondRect: expanded,
 			});
-			visibleLayer = {...fullLayer, rect: maskBounds, drawRect: maskBounds};
+			captureLayer = {...fullLayer, rect: maskBounds, drawRect: maskBounds};
 		}
 
 		// A wide backdrop can fit the same pixel budget as a square layer.
 		// Reducing its density can move the blur off its original pixel grid.
-		const widthPx = Math.ceil(visibleLayer.rect.width * visibleLayer.scale);
-		const heightPx = Math.ceil(visibleLayer.rect.height * visibleLayer.scale);
+		const widthPx = Math.ceil(captureLayer.rect.width * captureLayer.scale);
+		const heightPx = Math.ceil(captureLayer.rect.height * captureLayer.scale);
 		const keepMaskDensity =
 			maskCrop !== null &&
-			oversizedPlane &&
+			oversizedTexture &&
 			Math.max(widthPx, heightPx) > MAX_LAYER_SIZE &&
 			widthPx * heightPx <= MAX_LAYER_SIZE ** 2 &&
 			Math.max(widthPx, heightPx) <=
@@ -1807,7 +1809,7 @@ export const processNode = async ({
 			!precompositing.needsSvgClip
 				? getFilterStrips({
 						destination,
-						layer: visibleLayer,
+						layer: captureLayer,
 						dimensions,
 						matrix: totalMatrix,
 						outputScale: scale,
@@ -1816,17 +1818,17 @@ export const processNode = async ({
 				: null;
 		const layer = strips
 			? {
-					...visibleLayer,
+					...captureLayer,
 					rect: strips.rect,
 					drawRect: strips.drawRect,
 					scale: strips.scale,
 					pixelWidth: strips.pixelWidth,
 					pixelHeight: strips.pixelHeight,
 				}
-			: (oversizedPlane && !keepMaskDensity) ||
+			: (oversizedTexture && !keepMaskDensity) ||
 				  (boundedFilter && !is3DPrecomposition)
-				? boundFilterRaster(visibleLayer, totalMatrix, scale, context.canvas)
-				: visibleLayer;
+				? boundFilterRaster(captureLayer, totalMatrix, scale, context.canvas)
+				: captureLayer;
 		const {
 			rect: layerRect,
 			scale: defaultScale,
