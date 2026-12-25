@@ -363,6 +363,7 @@ const AssetFolderItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}
@@ -621,6 +622,7 @@ const AssetSelectorItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}

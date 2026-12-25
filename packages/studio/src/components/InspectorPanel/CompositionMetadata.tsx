@@ -177,6 +177,7 @@ const PresetDropdown: React.FC<{
 
 	return (
 		<InlineDropdown
+			placement="cursor"
 			disabled={disabled}
 			renderAction={renderAction}
 			aria-label={ariaLabel}

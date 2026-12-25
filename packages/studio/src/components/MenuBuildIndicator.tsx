@@ -10,9 +10,7 @@ const spinner: React.CSSProperties = {
 	width: spinnerSize,
 };
 
-export const MenuBuildIndicator: React.FC<{
-	readonly reserveSpace: boolean;
-}> = ({reserveSpace}) => {
+const useIsBuilding = () => {
 	const [isBuilding, setIsBuilding] = useState(false);
 
 	useEffect(() => {
@@ -29,6 +27,27 @@ export const MenuBuildIndicator: React.FC<{
 			window.remotion_finishedBuilding = undefined;
 		};
 	}, []);
+
+	return isBuilding;
+};
+
+export const MenuBuildLine: React.FC = () => {
+	const isBuilding = useIsBuilding();
+
+	return (
+		<div
+			className="__remotion-build-line"
+			role="progressbar"
+			aria-label="Building project"
+			aria-hidden={!isBuilding}
+		/>
+	);
+};
+
+export const MenuBuildIndicator: React.FC<{
+	readonly reserveSpace: boolean;
+}> = ({reserveSpace}) => {
+	const isBuilding = useIsBuilding();
 
 	if (!isBuilding && !reserveSpace) {
 		return null;

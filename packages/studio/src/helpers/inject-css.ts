@@ -26,9 +26,9 @@ const inspectorSectionTransition = `${inspectorSectionTransitionDuration}ms cubi
 const easingGraphBackground = 'rgba(21, 21, 25, 0.32)';
 
 const makeDefaultGlobalCSS = () => {
-	const dragAreaFactor = 6;
-	const fromMiddle = 50 / dragAreaFactor;
 	const experimentalLayout = getStudioExperimentalNewLayout();
+	const dragAreaFactor = experimentalLayout ? 8 : 6;
+	const fromMiddle = 50 / dragAreaFactor;
 	const darkScrollbarSurfaces =
 		':where(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
 
@@ -150,8 +150,7 @@ const makeDefaultGlobalCSS = () => {
     }
   }
 
-  .remotion-splitter,
-  html[data-remotion-high-contrast] .remotion-splitter {
+  html .remotion-splitter {
     user-select: none;
     -webkit-user-select: none;
     background-image: linear-gradient(
@@ -161,14 +160,6 @@ const makeDefaultGlobalCSS = () => {
       ${SPLITTER_COLOR} ${50 + fromMiddle}%,
       ${TRANSPARENT} ${50 + fromMiddle}%
     );
-  }
-
-  .remotion-preview-toolbar-splitter {
-    opacity: 0;
-  }
-
-  html[data-remotion-high-contrast] .remotion-preview-toolbar {
-    --remotion-preview-toolbar-line-color: ${SPLITTER_COLOR};
   }
 
   .remotion-splitter-horizontal {
@@ -352,6 +343,70 @@ const makeDefaultGlobalCSS = () => {
   ${
 		experimentalLayout
 			? `
+    html:not([data-remotion-high-contrast]) {
+      --remotion-studio-splitter-color: ${TRANSPARENT};
+      --remotion-studio-timeline-track-separator: ${TIMELINE_BACKGROUND_COLOR};
+    }
+
+    .remotion-preview-toolbar {
+      --remotion-preview-toolbar-line-color: ${TRANSPARENT};
+    }
+
+    .remotion-splitter {
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .remotion-splitter:focus-visible,
+    .remotion-splitter[data-dragging] {
+      --remotion-studio-splitter-color: ${BLUE};
+      box-shadow: none;
+    }
+
+    @media (hover: hover) {
+      .remotion-splitter:hover {
+        --remotion-studio-splitter-color: ${BLUE};
+      }
+    }
+
+    .__remotion-build-line {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 2px;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease-out;
+    }
+
+    .__remotion-build-line[aria-hidden="false"] {
+      opacity: 1;
+    }
+
+    .__remotion-build-line::before {
+      content: "";
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, ${TRANSPARENT}, ${BLUE} 45%, ${BLUE_HOVERED} 85%, ${TRANSPARENT});
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes remotion-build-sweep {
+        from { transform: translateX(-50%); }
+        to { transform: translateX(0); }
+      }
+
+      .__remotion-build-line::before {
+        width: 200%;
+        background: linear-gradient(90deg, ${TRANSPARENT}, ${BLUE} 18%, ${BLUE_HOVERED} 34%, ${TRANSPARENT} 40%) 0 0 / 50% 100%;
+        animation: remotion-build-sweep 1.3s linear infinite paused;
+      }
+
+      .__remotion-build-line[aria-hidden="false"]::before {
+        animation-play-state: running;
+      }
+    }
+
     ${darkScrollbarSurfaces} {
       --remotion-scrollbar-track: ${TRANSPARENT};
       --remotion-scrollbar-thumb: ${WHITE_ALPHA_25};
@@ -403,7 +458,15 @@ const makeDefaultGlobalCSS = () => {
       --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
     }
   `
-			: ''
+			: `
+    .remotion-preview-toolbar-splitter {
+      opacity: 0;
+    }
+
+    html[data-remotion-high-contrast] .remotion-preview-toolbar {
+      --remotion-preview-toolbar-line-color: ${SPLITTER_COLOR};
+    }
+  `
 	}
   ${makeHoverableCSS()}
   `.trim();

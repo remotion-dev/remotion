@@ -63,15 +63,11 @@ export const BLUE_DISABLED = 'var(--remotion-studio-blue-disabled)';
 export const UNSELECTED_GUIDE = 'var(--remotion-studio-unselected-guide)';
 export const SELECTED_GUIDE = 'var(--remotion-studio-selected-guide)';
 export const LINE_COLOR = 'var(--remotion-studio-line-color)';
-// The experimental layout uses one divider color. Each fallback preserves the classic theme.
+export const SPLITTER_COLOR = 'var(--remotion-studio-splitter-color)';
+export const TIMELINE_TRACK_SEPARATOR =
+	'var(--remotion-studio-timeline-track-separator)';
 export const getDividerColor = (classicColor: string) =>
 	`var(--remotion-studio-divider-color, ${classicColor})`;
-export const SPLITTER_COLOR = getDividerColor(
-	'var(--remotion-studio-splitter-color)',
-);
-export const TIMELINE_TRACK_SEPARATOR = getDividerColor(
-	'var(--remotion-studio-timeline-track-separator)',
-);
 
 export const LIGHT_GRAY = 'var(--remotion-studio-light-gray)';
 export const NOTIFICATION_BACKGROUND =

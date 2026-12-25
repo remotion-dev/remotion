@@ -10,7 +10,6 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
@@ -33,11 +32,6 @@ const collapsedContainer: React.CSSProperties = {
 
 const containerColumn: React.CSSProperties = {
 	width: SPLITTER_HANDLE_SIZE,
-};
-
-const fullHeightSidebarHandle: React.CSSProperties = {
-	...containerColumn,
-	zIndex: 1,
 };
 
 export const SplitterHandle: React.FC<{
@@ -209,6 +203,7 @@ export const SplitterHandle: React.FC<{
 			);
 
 			dragContext.isDragging.current = start;
+			current.setAttribute('data-dragging', '');
 			forceSpecificCursor(
 				dragContext.orientation === 'horizontal' ? 'row-resize' : 'col-resize',
 			);
@@ -275,6 +270,7 @@ export const SplitterHandle: React.FC<{
 				captureTarget: current,
 				onMove: onPointerMove,
 				onEnd: (reason, endEvent) => {
+					current.removeAttribute('data-dragging');
 					if (isPointerSessionRelease(reason, endEvent)) {
 						lastFlex = getNewValue(endEvent, true);
 						lastCollapsedSide = getCollapsedSide(endEvent);
@@ -345,10 +341,7 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: context.id === 'sidebar-to-preview' &&
-							  getStudioExperimentalNewLayout()
-							? fullHeightSidebarHandle
-							: containerColumn
+						: containerColumn
 			}
 		/>
 	);

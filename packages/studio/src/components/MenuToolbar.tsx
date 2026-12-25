@@ -26,7 +26,7 @@ import {Row, SIDEBAR_OVERLAY_WIDTH, Spacing} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
-import {MenuBuildIndicator} from './MenuBuildIndicator';
+import {MenuBuildIndicator, MenuBuildLine} from './MenuBuildIndicator';
 import {ProjectBar} from './ProjectBar';
 import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
@@ -63,6 +63,7 @@ const classicRow: React.CSSProperties = {
 
 const experimentalRow: React.CSSProperties = {
 	...row,
+	position: 'relative',
 	paddingLeft: 0,
 	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
@@ -121,7 +122,8 @@ const DeclareLicenseButton: React.FC = () => {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
+	readonly sourceAvailable: boolean;
+}> = ({readOnlyStudio, sourceAvailable}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
 	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
@@ -168,6 +170,7 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
+			<UndoRedoButtons sourceAvailable={sourceAvailable} />
 			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
 				<CanvasTabs />
 			</div>
@@ -348,13 +351,15 @@ export const MenuToolbar: React.FC<{
 				style={experimentalRow}
 				onPointerDown={onPointerDown}
 			>
-				<StudioNavigation readOnlyStudio={readOnlyStudio} />
+				<StudioNavigation
+					readOnlyStudio={readOnlyStudio}
+					sourceAvailable={sourceAvailable}
+				/>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
-					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-					<MenuBuildIndicator reserveSpace={false} />
 					<SidebarCollapserControl side="right" />
 				</div>
+				<MenuBuildLine />
 			</Row>
 		);
 	}

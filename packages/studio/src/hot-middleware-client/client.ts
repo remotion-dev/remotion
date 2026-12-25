@@ -120,9 +120,9 @@ function processMessage(obj: HotMiddlewareMessage) {
 				reporter.success();
 			}
 
+			window.remotion_finishedBuilding?.();
 			if (applyUpdate) {
 				recordSequenceNodePathMutationBuild(obj.hash, obj.sourceMutationId);
-				window.remotion_finishedBuilding?.();
 				processUpdate(obj.hash, obj.modules, hotMiddlewareOptions);
 			}
 

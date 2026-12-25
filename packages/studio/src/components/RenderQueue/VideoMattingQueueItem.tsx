@@ -218,6 +218,7 @@ export const VideoMattingQueueItem: React.FC<{
 					dismissOnClick
 				>
 					<InlineDropdown
+						placement="cursor"
 						renderAction={(color) => (
 							<EllipsisIcon fill={color} svgProps={ellipsisIconStyle} />
 						)}
