@@ -50,7 +50,7 @@ The `background-size` and `background-position` properties are <a style={{color:
 
 `image-rendering: pixelated` is <a style={{color: 'green'}}>supported</a> for raster URL backgrounds, including CSS scaling. Backgrounds requiring opacity or filter compositing can still differ from native output.
 
-The DOM renderer supports `image-set()` on its own or in normally blended stacks with linear gradients, raster URLs and `none`. Use raster `url()` candidates and positive resolution descriptors, such as `image-set(url("tile.png") 1x, url("tile@2x.png") 2x)`. It uses the device pixel ratio to select a candidate and divides its dimensions by its density for automatic sizing. Export scale does not select a different source. Format hints such as `type()`, gradients inside `image-set()` and `image-set()` masks are unsupported.
+The DOM renderer supports `image-set()` on its own or in normally blended stacks with linear gradients, raster URLs and `none`. Use raster `url()` candidates and positive resolution descriptors, such as `image-set(url("tile.png") 1x, url("tile@2x.png") 2x)`. It uses the device pixel ratio to select a candidate and divides its dimensions by its density for automatic sizing. Export scale does not select a different source. Format hints such as `type()` and gradients inside `image-set()` are unsupported.
 
 The `background-repeat` property is <a style={{color: 'green'}}>supported</a> for raster `url()` backgrounds.  
 The `background-clip` property is <a style={{color: 'green'}}>supported</a>.  
@@ -142,7 +142,9 @@ Raster masks support `mask-repeat: round` and `mask-repeat: space` on either or 
 
 The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy `-webkit-mask-composite` operators are supported in browsers that accept them. Rounded edges can differ from native output.
 
-`image-set()` masks, cross-origin URLs and references to `<mask>` elements in external SVG files are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
+Raster `image-set()` masks follow the same density selection and sizing rules as backgrounds. Only the selected URL is loaded by the DOM renderer.
+
+Cross-origin URLs and references to `<mask>` elements in external SVG files are <a style={{color: 'red'}}>not supported</a>. Unsupported `mask-image` functions cause an export error.
 
 ## Filters
 

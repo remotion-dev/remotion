@@ -1,5 +1,5 @@
+import {parseUrlFunction} from './image-source';
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
-import {parseUrlFunction} from './mask-image';
 import {appendResourceDefs} from './native-mask-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
 import {

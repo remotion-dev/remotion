@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
-import {backgroundSource} from '../drawing/background-source';
+import {parseImageSource} from '../drawing/image-source';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {backgroundImageSet} from './fixtures/background-image-set';
 import {spaceRaster32} from './fixtures/background-image-url-space';
@@ -10,14 +10,14 @@ import {compareNativePixels} from './native-reference';
 test('selects URL candidates by density without splitting quoted commas', () => {
 	const set =
 		'image-set(url("large") 192dpi, url("a, b).png") 1x, url("other") 2dppx)';
-	expect(backgroundSource(set, 1)).toEqual({url: 'a, b).png', density: 1});
+	expect(parseImageSource(set, 1)).toEqual({url: 'a, b).png', density: 1});
 	for (const ratio of [1.25, 2, 3])
-		expect(backgroundSource(set, ratio)).toEqual({url: 'large', density: 2});
+		expect(parseImageSource(set, ratio)).toEqual({url: 'large', density: 2});
 	expect(
-		backgroundSource('image-set(url("file") type("image/png") 1x)', 1),
+		parseImageSource('image-set(url("file") type("image/png") 1x)', 1),
 	).toBeNull();
 	expect(
-		backgroundSource('image-set(linear-gradient(red,blue) 1x)', 1),
+		parseImageSource('image-set(linear-gradient(red,blue) 1x)', 1),
 	).toBeNull();
 });
 

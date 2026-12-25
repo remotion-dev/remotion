@@ -1,5 +1,72 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {parseUrlFunction} from './mask-image';
+export const parseUrlFunction = (value: string): string | null => {
+	const trimmed = value.trim();
+	if (!trimmed.toLowerCase().startsWith('url(')) {
+		return null;
+	}
+
+	let index = 4;
+	while (/\s/.test(trimmed[index] ?? '')) {
+		index++;
+	}
+
+	const quote =
+		trimmed[index] === '"' || trimmed[index] === "'" ? trimmed[index] : null;
+	if (quote) {
+		index++;
+	}
+
+	let url = '';
+	let closedQuote = quote === null;
+	for (; index < trimmed.length; index++) {
+		const char = trimmed[index];
+		if (char === '\\') {
+			const next = trimmed[index + 1];
+			if (next === undefined) {
+				return null;
+			}
+
+			url += next;
+			index++;
+			continue;
+		}
+
+		if (quote && char === quote) {
+			closedQuote = true;
+			index++;
+			break;
+		}
+
+		if (!quote && char === ')') {
+			break;
+		}
+
+		url += char;
+	}
+
+	if (!closedQuote) {
+		return null;
+	}
+
+	while (/\s/.test(trimmed[index] ?? '')) {
+		index++;
+	}
+
+	if (trimmed[index] !== ')') {
+		return null;
+	}
+
+	index++;
+	while (/\s/.test(trimmed[index] ?? '')) {
+		index++;
+	}
+
+	if (index !== trimmed.length) {
+		return null;
+	}
+
+	return url.trim();
+};
 
 type Source = {url: string; density: number};
 
@@ -15,7 +82,7 @@ const parseDensity = (value: string) => {
 	return number;
 };
 
-export const backgroundSource = (
+export const parseImageSource = (
 	image: string,
 	pixelRatio: number,
 ): Source | null => {

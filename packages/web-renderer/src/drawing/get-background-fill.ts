@@ -1,7 +1,7 @@
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
-import {backgroundSource} from './background-source';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
+import {parseImageSource} from './image-source';
 import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
@@ -441,7 +441,7 @@ export const getBackgroundFill = async ({
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
-		const source = backgroundSource(backgroundImage, window.devicePixelRatio);
+		const source = parseImageSource(backgroundImage, window.devicePixelRatio);
 		if (source !== null) {
 			const image = await getRasterImage({
 				src: source.url,

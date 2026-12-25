@@ -2,7 +2,6 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
-import {backgroundSource} from './background-source';
 import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
@@ -11,6 +10,7 @@ import {
 	getChromiumContentBox,
 } from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {parseImageSource} from './image-source';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {isWebKit} from './opacity';
@@ -447,7 +447,7 @@ export const drawBackground = async ({
 		};
 		if (
 			computedStyle.imageRendering === 'pixelated' &&
-			backgroundSource(backgroundImage, window.devicePixelRatio) !== null
+			parseImageSource(backgroundImage, window.devicePixelRatio) !== null
 		) {
 			target.imageSmoothingEnabled = false;
 		}

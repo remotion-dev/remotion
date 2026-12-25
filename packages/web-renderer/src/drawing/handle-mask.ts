@@ -81,15 +81,24 @@ export const handleMask = async ({
 	internalState: InternalState;
 }) => {
 	if (maskImageInfo.type === 'layers') {
+		// Chromium's software surface rounds interpolated alpha at the
+		// edges of resized raster tiles composited with a gradient.
+		const mixedRasterGradient =
+			maskImageInfo.layers.some((layer) => layer?.type === 'url') &&
+			maskImageInfo.layers.some((layer) => layer?.type === 'gradient');
+		// WebKit rounds the edge alpha again if the solid fill is
+		// composited separately from a mixed mask.
+		const paintTogether = isWebKit(navigator.userAgent) && mixedRasterGradient;
 		// Keep the hard cutoff on the non-repeating axis of a single-axis mask.
 		// Paint fractional solid edges and their mask together. Otherwise the
 		// mask snaps to whole pixels over an already antialiased fill.
 		const fill =
 			solidFill !== null &&
-			isBoxClippedTiledMask(maskImageInfo) &&
-			(isSingleAxisRepeat(maskImageInfo.style.maskRepeat) ||
-				!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
-				!Number.isInteger((maskRect.top - precomposeRect.top) * scale))
+			(paintTogether ||
+				(isBoxClippedTiledMask(maskImageInfo) &&
+					(isSingleAxisRepeat(maskImageInfo.style.maskRepeat) ||
+						!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
+						!Number.isInteger((maskRect.top - precomposeRect.top) * scale))))
 				? solidFill
 				: null;
 		const operation = fill === null ? 'destination-in' : 'copy';
@@ -197,7 +206,8 @@ export const handleMask = async ({
 				? !maskImageInfo.hasLuminanceGradientAndImage &&
 					(!singleGradient || !isTiledGradient(maskImageInfo, maskRect))
 				: !(
-						singleGradient && /Chrome\/|Chromium\//.test(navigator.userAgent)
+						(singleGradient || mixedRasterGradient) &&
+						/Chrome\/|Chromium\//.test(navigator.userAgent)
 					) &&
 					maskImageInfo.style.borderRadius === '0px' &&
 					!maskImageInfo.layers.some(
@@ -237,7 +247,10 @@ export const handleMask = async ({
 		backgroundSize: maskSize,
 		backgroundPosition: maskPosition,
 		positioningArea: maskRect,
-		intrinsicSize: image,
+		intrinsicSize: {
+			width: image.width / maskImageInfo.density,
+			height: image.height / maskImageInfo.density,
+		},
 	});
 	const {width, height} = tile;
 	const imageLeft = (tile.left - precomposeRect.left) * scale;
