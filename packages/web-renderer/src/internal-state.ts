@@ -115,6 +115,7 @@ export const makeInternalState = ({
 			visibleInstances: new WeakSet<Element>(),
 		}),
 		projectedBackdrop: null as {
+			includeLocalPaint: boolean;
 			fading: boolean;
 			masked: boolean;
 			element: Element;

@@ -621,22 +621,57 @@ export const drawBackdropBlur = async ({
 		source: context.canvas,
 	});
 	if (!plan) return false;
-	// An untransformed mask paints into an empty layer. Read the backdrop
-	// directly from the parent without a WebGL projection or another texture.
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	// Pure depth translations and untransformed masks leave the sample
+	// on the parent grid. Neither requires a WebGL texture.
+	const parent =
+		plane &&
+		scale === 1 &&
+		(plane.matrix.isIdentity ||
+			(plane.includeLocalPaint &&
+				plane.matrix.translate(0, 0, -plane.matrix.m43).isIdentity))
+			? plane
+			: null;
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
 		!parent && plane?.fading && plane.matrix.is2D && scale === 1
 			? sampleFadingPanel(plane, context.canvas)
 			: null;
-	const source = parent
+	const background = parent
 		? parent.canvas
 		: (projected?.canvas ??
 			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
-	if (!source) return false;
+	// If projection fails, earlier local paint can still be blurred.
+	if (!background && !plane?.includeLocalPaint) return false;
+	const combine = plane?.includeLocalPaint && background;
+	const sampleX = parent ? left + parent.rect.x - parent.parent.x : left;
+	const sampleY = parent ? top + parent.rect.y - parent.parent.y : top;
+	// Combine the projection and earlier local paint only in the blur input.
+	// Painting the backdrop into the wrapper itself would duplicate it on export.
+	if (
+		combine &&
+		(width > 16384 || height > 16384 || width * height > 16 * 1024 ** 2)
+	)
+		return false;
+	const sample = combine ? new OffscreenCanvas(width, height) : null;
+	using _releaseSample = sample
+		? {
+				[Symbol.dispose]: () => {
+					sample.width = 0;
+					sample.height = 0;
+				},
+			}
+		: null;
+	if (sample && combine) {
+		const ctx = sample.getContext('2d');
+		if (!ctx) return false;
+		ctx.drawImage(combine, -sampleX, -sampleY);
+		ctx.drawImage(context.canvas, -left, -top);
+	}
+
+	const source = sample ?? background ?? context.canvas;
+	const sourceLeft = sample ? 0 : sampleX;
+	const sourceTop = sample ? 0 : sampleY;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.
 	using before = chain.before

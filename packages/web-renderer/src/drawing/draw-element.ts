@@ -266,9 +266,16 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const projected = internalState.projectedBackdrop;
 	const plane =
-		chromiumBackdrop && internalState.projectedBackdrop?.element === element
-			? internalState.projectedBackdrop
+		chromiumBackdrop &&
+		projected &&
+		(projected.includeLocalPaint
+			? projected.element === element.parentElement &&
+				totalMatrix.isIdentity &&
+				backdropFilter.startsWith('blur(')
+			: projected.element === element)
+			? projected
 			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
@@ -509,6 +516,7 @@ export const drawElement = async ({
 			plane.matrix.a === scale &&
 			scale !== 1;
 		const alignEdges =
+			plane?.includeLocalPaint ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||

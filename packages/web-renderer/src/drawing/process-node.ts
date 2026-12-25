@@ -1715,12 +1715,31 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		const child = element.firstElementChild;
 		const backdropBlur = computedStyle.backdropFilter?.startsWith('blur(');
+		// A flat transform isolates the raster, but does not itself establish
+		// a backdrop root. A child can still see paint behind the wrapper.
+		const descendantBackdrop =
+			is3DPrecomposition &&
+			!hasBackdrop &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsBlendMode &&
+			child !== null &&
+			scale === 1 &&
+			opacity === 1 &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.filter === 'none' &&
+			computedStyle.mixBlendMode === 'normal' &&
+			computedStyle.willChange === 'auto';
 		const planeBackdrop =
 			is3DPrecomposition &&
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
+				(layerScale > scale && (backdropBlur || descendantBackdrop)));
 		// A fading panel blurs the paint behind it before the group
 		// opacity is applied to both the blur and its children.
 		const fadingBackdrop = Boolean(
@@ -1737,13 +1756,14 @@ export const processNode = async ({
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			hasBackdrop &&
-			!fullLayer.projectedRect &&
+			(hasBackdrop || descendantBackdrop) &&
+			(descendantBackdrop || !fullLayer.projectedRect) &&
 			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
 						element,
+						includeLocalPaint: descendantBackdrop,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
@@ -1752,7 +1772,6 @@ export const processNode = async ({
 						matrix: totalMatrix,
 					}
 				: null;
-		const child = element.firstElementChild;
 		// Only a lone child can be moved past the parent's background without
 		// changing paint order. Group effects must still see the complete texture.
 		const flatProjection: typeof internalState.flatProjection =
