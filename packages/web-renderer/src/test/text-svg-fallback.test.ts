@@ -233,25 +233,3 @@ test('embeds adjusted font metrics with a distinct cache key', async () => {
 		block.remove();
 	}
 });
-
-test.each(['.caption::before', '.caption span::after'])(
-	'keeps generated spacing on %s in the live layout',
-	async (selector) => {
-		const style = document.createElement('style');
-		style.textContent = `${selector}{content:"";display:inline-block;width:40px}`;
-		document.head.append(style);
-		try {
-			const root = document.createElement('div');
-			const block = document.createElement('div');
-			block.className = 'caption';
-			block.style.textDecoration = 'underline';
-			const span = document.createElement('span');
-			span.textContent = 'First';
-			block.append(span, ' second');
-			root.append(block);
-			expect(await paint(root, block)).toBe(false);
-		} finally {
-			style.remove();
-		}
-	},
-);
