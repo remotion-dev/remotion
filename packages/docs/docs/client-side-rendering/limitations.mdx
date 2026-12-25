@@ -28,6 +28,8 @@ The `image-rendering: pixelated` value is <a style={{color: 'green'}}>supported<
 
 The `z-index` property and flex/grid `order` are <a style={{color: 'green'}}>partially supported</a> for sibling stacking contexts. See [Z-indexing](#z-indexing).
 
+A positioned child can paint above an overlapping sibling while staying clipped to a rounded wrapper, including wrappers with borders, gradients or shadows. Antialiasing around the clip and the shadow can differ from the browser.
+
 ### Transformations
 
 Inline transform and transition priorities are <a style={{color: 'green'}}>supported</a>. Variable-based `transition` shorthands combined with individual transition overrides are <a style={{color: 'green'}}>partially supported</a>: unresolved values may be lost.

@@ -133,6 +133,58 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		}
 	}
 
+	// The red panel fits inside the rounded padding box. Moving it into the
+	// wrapper keeps its pixels and stacking level, but avoids splitting the clip.
+	for (const border of [0, 4]) {
+		const inset = 12 - border;
+		const middle = (offset: number) => (
+			<div
+				style={{
+					...box,
+					left: offset,
+					top: offset,
+					width: 52,
+					height: 38,
+					background: '#a23',
+					zIndex: 2,
+				}}
+			/>
+		);
+		const card = (nested: boolean) => () => (
+			<div style={{...box, isolation: 'isolate', background: 'white'}}>
+				<div
+					style={{
+						...box,
+						width: 80,
+						boxSizing: 'border-box',
+						borderRadius: 16,
+						border: border + 'px solid #135',
+						background: border ? 'linear-gradient(#456, #789)' : '#246',
+						boxShadow: border ? '2px 0 4px black' : 'none',
+						overflow: 'hidden',
+					}}
+				>
+					{nested ? middle(inset) : null}
+					<div
+						style={{
+							...box,
+							background: '#fc3',
+							top: 24 - border,
+							height: 48,
+							zIndex: 3,
+						}}
+					/>
+				</div>
+				{nested ? null : middle(12)}
+			</div>
+		);
+		await expectExactPixels(
+			{...base, component: card(true)},
+			await render(card(true)),
+			await render(card(false)),
+		);
+	}
+
 	// The negative layer paints before the background but still has to
 	// respect the clip. Neither its center nor its overhang should be visible.
 	const behind = (negative: boolean) => () => (

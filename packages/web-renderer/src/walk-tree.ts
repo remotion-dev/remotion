@@ -331,8 +331,17 @@ export const createPaintOrderTraversal = ({
 					}
 				}
 
+				// Paint the wrapper's background, border and shadows in its original
+				// group. Only the overflow clip follows the raised descendants.
 				if (
-					!isPlainBox(node, layout) ||
+					!(
+						node instanceof HTMLDivElement || node instanceof HTMLSpanElement
+					) ||
+					layout.backgroundClip !== 'border-box' ||
+					layout.outlineStyle !== 'none' ||
+					layout.clipPath !== 'none' ||
+					layout.backdropFilter !== 'none' ||
+					layout.willChange !== 'auto' ||
 					layout.clip !== 'auto' ||
 					layout.writingMode !== 'horizontal-tb' ||
 					(visibility.get(node) ?? layout.visibility) !== 'visible' ||
