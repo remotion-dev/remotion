@@ -25,17 +25,13 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
-import {
-	decorationTransform,
-	getGeneratedOverflow,
-	hasGeneratedBoxes,
-} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
 import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {makeDOMMatrix} from './make-dom-matrix';
 import {getMaskMode} from './mask-image';
 import {
 	clipsSubtree,
@@ -46,7 +42,6 @@ import {parseLinearGradient} from './parse-linear-gradient';
 import {parseTextShadow} from './text/parse-text-shadow';
 import {getTextDecorations, roundUnderlineOffset} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
-import {withScaffoldVisible} from './with-scaffold-visible';
 
 const getReadableImageError = (
 	err: unknown,
@@ -345,6 +340,21 @@ type IsCulled = (
 	style: CSSStyleDeclaration,
 ) => boolean;
 
+const localTransform = (
+	{rotate, scale, transform}: CSSStyleDeclaration,
+	pathAngle: string | null,
+) => {
+	const matrix = new DOMMatrix();
+	if (rotate && rotate !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`rotate(${rotate})`));
+	if (scale && scale !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`scale(${scale})`));
+	// The motion path follows individual properties and precedes transform.
+	if (pathAngle) matrix.multiplySelf(makeDOMMatrix(`rotate(${pathAngle})`));
+	if (transform !== 'none') matrix.multiplySelf(makeDOMMatrix(transform));
+	return matrix;
+};
+
 const boxTransform = (box: Element) => {
 	// Range and client rectangles already include the effective CSS zoom.
 	const matrix = new DOMMatrix().scaleSelf(box.currentCSSZoom ?? 1);
@@ -364,7 +374,7 @@ const boxTransform = (box: Element) => {
 			style.scale !== 'none' ||
 			pathAngle
 		)
-			matrix.preMultiplySelf(decorationTransform(style, pathAngle));
+			matrix.preMultiplySelf(localTransform(style, pathAngle));
 	}
 
 	return matrix;
@@ -796,35 +806,6 @@ const hasZeroOpacity = (filter: string) =>
 		? /(?:^| )opacity\(0%?\)$/.test(filter)
 		: /(?:^| )opacity\(0%?\)(?: |$)/.test(filter);
 
-// A generated box can affect layout without painting any pixels.
-const hasGeneratedPaint = (node: Element) =>
-	hasGeneratedBoxes(node) &&
-	withScaffoldVisible(node, () =>
-		['::before', '::after'].some((selector) => {
-			const box = getComputedStyle(node, selector);
-			if (
-				box.content !== '""' ||
-				box.display === 'none' ||
-				box.display === 'contents' ||
-				box.visibility !== 'visible' ||
-				box.opacity === '0' ||
-				hasZeroOpacity(box.filter)
-			)
-				return false;
-			return (
-				paintsBox(box, null) ||
-				(box.boxShadow !== 'none' &&
-					parseBoxShadow(box.boxShadow).some(
-						({color}) => !isColorTransparent(color),
-					)) ||
-				(box.outlineStyle !== 'none' &&
-					box.outlineStyle !== 'hidden' &&
-					parseOutlineWidth(box.outlineWidth) > 0 &&
-					!isColorTransparent(box.outlineColor))
-			);
-		}),
-	);
-
 const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 	style.display !== 'contents' &&
 	style.backgroundClip.includes('text') &&
@@ -833,18 +814,6 @@ const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 	(!isColorTransparent(style.backgroundColor) ||
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage, null)));
-
-const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
-	if (!(node instanceof HTMLElement)) return null;
-	// projectBox applies the host zoom to local coordinates.
-	const extra = getGeneratedOverflow(node, style) / (node.currentCSSZoom ?? 1);
-	if (!extra) return null;
-	return projectBox(
-		node,
-		node.getBoundingClientRect(),
-		new DOMRect(0, 0, node.offsetWidth, node.offsetHeight + extra),
-	);
-};
 
 const graphicSelector =
 	'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject';
@@ -952,11 +921,7 @@ const inspectCanvasParent = (
 					textClips.add(node);
 				// The walker inspects descendants separately. A comment or hidden
 				// child does not make a transparent wrapper paint.
-				// A pseudo-element can restore visibility on a hidden host.
 				const visible = (visibility.get(node) ?? 'visible') === 'visible';
-				if (style.display !== 'contents' && hasGeneratedPaint(node))
-					painted.push({element: node, bounds: generatedBounds(node, style)});
-
 				const graphic =
 					node instanceof SVGSVGElement && hasVisibleGraphic(node, visibility);
 				if (graphic && (!visible || style.display === 'contents'))
@@ -1739,11 +1704,14 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		defaultFill &&
 		isChromium &&
-		// Resampling assumes the bitmap and clip already share the layout grid.
-		Number.isInteger(borderBox.x) &&
-		Number.isInteger(borderBox.y) &&
+		drawable instanceof HTMLCanvasElement &&
+		((defaultFill &&
+			Number.isInteger(borderBox.x) &&
+			Number.isInteger(borderBox.y)) ||
+			((objectFit === 'cover' || objectFit === 'contain') &&
+				computedStyle.objectPosition === '50% 50%' &&
+				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&
 		drawRoundedCanvas({

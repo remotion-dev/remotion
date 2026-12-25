@@ -7,6 +7,7 @@ import {
 	backdropFilter,
 	borderedBackdrop,
 	shadowedBackdrop,
+	scaledBackdrop,
 	backdropCaption,
 	colorBackdropCases,
 } from './fixtures/backdrop-filter';
@@ -94,6 +95,7 @@ import {
 } from './fixtures/clip-path-shape-review';
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
+import {coverZoom} from './fixtures/cover-zoom';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
@@ -109,9 +111,9 @@ import {
 } from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
+import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
-import {generatedBoxes} from './fixtures/generated-boxes';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -270,11 +272,13 @@ import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
+import {scaledOpacity} from './fixtures/scaled-opacity';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
+import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {canvasTint} from './fixtures/solid-opacity';
 import {
 	mixedLayers,
@@ -423,6 +427,7 @@ import {threeDoverflow} from './fixtures/three-d-overflow';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
 import {threeDTransformOutOfBounds} from './fixtures/three-d-transform-out-of-bounds';
 import {threeLevelTransformOrigins} from './fixtures/three-level-transform-origins';
+import {tiltedOverlay} from './fixtures/tilted-overlay';
 import {
 	transformPrecision,
 	transformGeometric2d,
@@ -444,6 +449,7 @@ import {unwrapped} from './fixtures/unwrapped';
 import {verticalCaption} from './fixtures/vertical-caption';
 import {whiteSpaceCollapsing} from './fixtures/whitespace-collapsing';
 import {whiteSpaceCollapsing2} from './fixtures/whitespace-collapsing-2';
+import {zoomedBackdrop} from './fixtures/zoomed-backdrop';
 
 export const Root: React.FC = () => {
 	return (
@@ -498,7 +504,9 @@ export const Root: React.FC = () => {
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
+			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
+			<Composition {...coverZoom} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
 			<Composition {...backgroundImageUrl} />
@@ -619,15 +627,20 @@ export const Root: React.FC = () => {
 				<Composition {...opacityReset} />
 				<Composition {...opacityInherited} />
 				<Composition {...canvasTint} />
+				<Composition {...scaledOpacity} />
 				<Composition {...opaqueLayerOverFadingLayer} />
 				<Composition {...opaqueTargetText} />
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...filteredBackdrop} />
+				<Composition {...zoomedBackdrop} />
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
+				<Composition {...scaledBackdrop} />
 				<Composition {...backdropCaption} />
+				<Composition {...slidingBackdrop} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}
@@ -707,7 +720,6 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlCalcPosition} />
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
-				<Composition {...generatedBoxes} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>

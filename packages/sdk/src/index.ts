@@ -76,6 +76,18 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
+export {
+	getCanvasLayerScale,
+	getCanvasLayerScaleEdge,
+	startCanvasLayerScaleDrag,
+} from './canvas-layer-scale';
+export type {
+	CanvasLayerScale,
+	CanvasLayerScaleEdge,
+	CanvasLayerScaleReason,
+	CanvasLayerScaledLayers,
+	CanvasOutlineEdge,
+} from './canvas-layer-scale';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {
 	CanvasOutlines,
@@ -258,4 +270,5 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SelectedOutlineScaleDragState,
 } from './editor-internals';

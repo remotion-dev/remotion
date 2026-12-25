@@ -342,15 +342,12 @@ const NestedBackdrop = () => {
 		frame === 20 ||
 		frame === 21;
 	if (frame === 18 || frame === 19) {
+		const badge = (
+			<div style={{flex: 'none', width: 32, height: 100, background: 'gold'}} />
+		);
 		return (
 			<AbsoluteFill style={{background: '#204060'}}>
-				<style>
-					{
-						'.overflow-badge::before {content:"";flex:none;width:32px;height:100px;background:gold;}'
-					}
-				</style>
 				<div
-					className={frame === 19 ? 'overflow-badge' : undefined}
 					style={{
 						position: 'absolute',
 						left: 16,
@@ -363,11 +360,12 @@ const NestedBackdrop = () => {
 					}}
 				>
 					{frame === 18 ? (
-						<div
-							className="overflow-badge"
-							style={{display: 'flex', maxHeight: 50, width: 32}}
-						/>
-					) : null}
+						<div style={{display: 'flex', maxHeight: 50, width: 32}}>
+							{badge}
+						</div>
+					) : (
+						badge
+					)}
 					<div style={{width: 48, height: 32, backdropFilter: 'invert(1)'}} />
 				</div>
 			</AbsoluteFill>
@@ -739,6 +737,31 @@ const ScaledBackdrop = () => {
 					],
 				}}
 			/>
+			{frame < 2 ? (
+				<>
+					<div
+						style={{
+							position: 'absolute',
+							left: 18,
+							top: 0,
+							width: 16,
+							height: 200,
+							backgroundColor: '#318adc',
+						}}
+					/>
+					<div
+						style={{
+							position: 'absolute',
+							left: 0,
+							top: -8,
+							width: 48,
+							height: 192,
+							transform: frame === 1 ? 'scale(1.5)' : undefined,
+							backdropFilter: frame === 1 ? 'invert(1)' : 'blur(4px)',
+						}}
+					/>
+				</>
+			) : null}
 		</AbsoluteFill>
 	);
 };

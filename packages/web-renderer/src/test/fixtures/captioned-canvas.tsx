@@ -549,51 +549,53 @@ const CaptionedCanvas = () => {
 					</svg>
 				) : null}
 				{index === 94 ? (
-					<>
-						<style>
-							{
-								'.canvas-overflow::before{content:"";position:absolute;top:50px;left:0;width:50px;height:50px;background:red}'
-							}
-						</style>
+					<div
+						style={{
+							display: 'flex',
+							position: 'absolute',
+							top: -24,
+							left: 74,
+							width: 50,
+							height: 10,
+							maxHeight: 10,
+						}}
+					>
 						<div
-							className="canvas-overflow"
-							style={{
-								display: 'flex',
-								position: 'absolute',
-								top: -24,
-								left: 74,
-								width: 50,
-								height: 10,
-								maxHeight: 10,
-							}}
-						/>
-					</>
-				) : null}
-				{frame >= 82 ? (
-					<>
-						<style>
-							{
-								'.canvas-decoration::before{content:"";position:absolute;inset:0;background:red;display:none}.canvas-decoration.empty::before{display:block;background:transparent}.canvas-decoration.painted::before{display:block;visibility:visible}'
-							}
-						</style>
-						<div
-							className={
-								frame === 85
-									? ''
-									: 'canvas-decoration ' +
-										(frame === 83 ? 'empty' : frame === 84 ? 'painted' : '')
-							}
 							style={{
 								position: 'absolute',
-								top: 26,
-								left: 74,
+								top: 50,
+								left: 0,
 								width: 50,
 								height: 50,
-								visibility: index === 89 ? 'hidden' : undefined,
-								background: frame === 85 ? 'red' : undefined,
+								background: 'red',
 							}}
 						/>
-					</>
+					</div>
+				) : null}
+				{frame >= 82 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 26,
+							left: 74,
+							width: 50,
+							height: 50,
+							visibility: index === 89 ? 'hidden' : undefined,
+							background: frame === 85 ? 'red' : undefined,
+						}}
+					>
+						{frame <= 84 ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									display: frame === 82 ? 'none' : 'block',
+									visibility: 'visible',
+									background: frame === 83 ? 'transparent' : 'red',
+								}}
+							/>
+						) : null}
+					</div>
 				) : null}
 				{frame === 79 ? (
 					<div

@@ -41,8 +41,12 @@ export type TimelineLayerTrimReason =
 	| 'looped'
 	| 'unsupported-layer-type'
 	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static'
 	| 'no-duration-prop'
 	| 'duration-not-static'
+	| 'no-trim-before-prop'
+	| 'trim-before-not-static'
 	| 'unknown-media-duration';
 
 type EditorSequenceSplitEligibility =
@@ -308,6 +312,70 @@ export const getTimelineLayerTrimEndReason = ({
 		: 'duration-not-static';
 };
 
+export const getTimelineLayerTrimStartReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerTrimReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (sequence.isInsideSeries && !isCascadingSequence(sequence)) {
+		return 'inside-series';
+	}
+
+	if (
+		sequence.type !== 'sequence' &&
+		sequence.type !== 'image' &&
+		sequence.type !== 'audio' &&
+		sequence.type !== 'video'
+	) {
+		return 'unsupported-layer-type';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!isCascadingSequence(sequence)) {
+		if (!propStatuses.from) {
+			return 'no-from-prop';
+		}
+
+		if (propStatuses.from.status !== 'static') {
+			return 'from-not-static';
+		}
+	}
+
+	if (!propStatuses.durationInFrames) {
+		return 'no-duration-prop';
+	}
+
+	if (propStatuses.durationInFrames.status !== 'static') {
+		return 'duration-not-static';
+	}
+
+	if (!propStatuses.trimBefore) {
+		return 'no-trim-before-prop';
+	}
+
+	return propStatuses.trimBefore.status === 'static'
+		? null
+		: 'trim-before-not-static';
+};
+
 /** The actions that the source code of a layer allows. */
 export const getEditorSequenceActions = ({
 	track,
@@ -322,19 +390,12 @@ export const getEditorSequenceActions = ({
 	> | null;
 }): EditorSequenceActions => {
 	const {sequence, nodePathInfo} = track;
-	const fromCanUpdate = propStatuses?.from?.status === 'static';
-	const durationCanUpdate = propStatuses?.durationInFrames?.status === 'static';
-	const trimBeforeCanUpdate = propStatuses?.trimBefore?.status === 'static';
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
 		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
-			nodePathInfo !== null &&
-			isTimelineSequenceLeftEdgeDraggable(sequence) &&
-			(isCascadingSequence(sequence) || fromCanUpdate) &&
-			durationCanUpdate &&
-			trimBeforeCanUpdate,
+			getTimelineLayerTrimStartReason({track, propStatuses}) === null,
 		canTrimEnd: getTimelineLayerTrimEndReason({track, propStatuses}) === null,
 		canDuplicate:
 			canDelete && nodePathInfo.numberOfSequencesWithThisNodePath <= 1,

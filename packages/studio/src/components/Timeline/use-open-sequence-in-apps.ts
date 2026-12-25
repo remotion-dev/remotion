@@ -115,7 +115,6 @@ export const useOpenSequenceInApps = (
 	return {
 		getSequenceSourceDoubleClickHandler,
 		canOpenInEditor,
-		canConfigureApps,
 		codingAgentInfo,
 		editorInfo,
 		openInCodingAgent,

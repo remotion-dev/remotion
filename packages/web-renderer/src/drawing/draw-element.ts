@@ -15,15 +15,9 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {
-	drawInlineOutline,
-	drawOutline,
-	parseOutlineWidth,
-	parseOutlineOffset,
-} from './draw-outline';
+import {drawInlineOutline, drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
@@ -78,36 +72,6 @@ const clipBox = (
 	};
 };
 
-// The leading flex item paints before the child filter. Its position and
-// size must not depend on the sibling omitted by the generated-box painter.
-const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
-	if (
-		!(element instanceof HTMLDivElement) ||
-		style.contentVisibility === 'hidden' ||
-		style.display !== 'flex' ||
-		style.flexDirection !== 'row' ||
-		style.flexWrap !== 'nowrap' ||
-		!['normal', 'flex-start', 'start'].includes(style.justifyContent) ||
-		element.childNodes.length !== 1 ||
-		!element.firstElementChild
-	)
-		return false;
-	const before = getComputedStyle(element, '::before');
-	return (
-		before.content === '""' &&
-		// A sibling can move the shared flex baseline in either direction.
-		!(
-			before.alignSelf === 'auto' ? style.alignItems : before.alignSelf
-		).includes('baseline') &&
-		before.flexGrow === '0' &&
-		before.flexShrink === '0' &&
-		before.position === 'static' &&
-		before.order === '0' &&
-		getComputedStyle(element.firstElementChild).order === '0' &&
-		getComputedStyle(element, '::after').content === 'none'
-	);
-};
-
 // A child filter samples the current backdrop root's foreground, including
 // previous siblings, but never the already filtered scene behind the root.
 const nestedBounds = ({
@@ -157,19 +121,6 @@ const nestedBounds = ({
 	}
 
 	if (!bounds) return null;
-	// Generated flex items can extend below a max-height without adding
-	// any DOM rectangles to the subtree measurement.
-	if (
-		element instanceof HTMLElement &&
-		getComputedStyle(element).overflowY === 'visible' &&
-		element.scrollHeight > element.clientHeight
-	) {
-		const paintBottom =
-			element.getBoundingClientRect().bottom +
-			(element.scrollHeight - element.clientHeight) *
-				(element.currentCSSZoom ?? 1);
-		bounds.height = Math.max(bounds.height, paintBottom - bounds.top);
-	}
 
 	// Include the root's snapped layout edges as well as overflowing paint.
 	// At double resolution a half CSS pixel can add a whole device column.
@@ -265,11 +216,6 @@ export const drawElement = async ({
 		typeof compose
 	>[0]['waitForPageResponsiveness'];
 }) => {
-	// A pseudo-element may explicitly restore visibility on a hidden host.
-	const decorated =
-		hasGeneratedBoxes(element) ||
-		(internalState.backdropRoot?.element === element &&
-			hasLeadingDecoration(element, computedStyle));
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
@@ -280,9 +226,7 @@ export const drawElement = async ({
 			}
 		}
 
-		// Continue through the transform and overflow clip for generated boxes, text and children.
-		if (!decorated && !element.hasChildNodes())
-			return {cleanupAfterChildren: null};
+		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
 	}
 
 	if (
@@ -292,6 +236,21 @@ export const drawElement = async ({
 		!hasCssTransform
 	)
 		rect = snapGradientBox(rect);
+	const layoutRect = rect;
+	// Snap in layout space before painting. The border, background and
+	// overflow clip need the same edges even when the border is dashed.
+	if (
+		computedStyle.overflow === 'hidden' &&
+		computedStyle.borderRadius !== '0px' &&
+		!hasCssTransform &&
+		scale === 1 &&
+		!encloseCanvas &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		![rect.left, rect.top, rect.right, rect.bottom].every(Number.isInteger)
+	) {
+		rect = snapGradientBox(rect);
+	}
+
 	let borderBox = rect;
 	let blurred =
 		internalState.backdropRoot?.element === element &&
@@ -307,6 +266,10 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const plane =
+		chromiumBackdrop && internalState.projectedBackdrop?.element === element
+			? internalState.projectedBackdrop
+			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
@@ -320,7 +283,7 @@ export const drawElement = async ({
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
-		internalState.projectedBackdrop?.element !== element &&
+		!plane &&
 		totalMatrix.a > 0 &&
 		totalMatrix.a !== 1 &&
 		totalMatrix.a === totalMatrix.d &&
@@ -331,16 +294,18 @@ export const drawElement = async ({
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+
 	if (
 		!hidden &&
 		(colorFilter ||
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		computedStyle.opacity === '1' &&
+		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
+				(computedStyle.maskImage === 'none' || plane?.masked) &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
@@ -355,29 +320,14 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		const plane =
-			chromiumBackdrop && internalState.projectedBackdrop?.element === element
-				? internalState.projectedBackdrop
-				: null;
-		// The projection can crop a panel that extends beyond the viewport.
 		const projectedPanel =
-			plane && scale === 1 && !radius
-				? getNarrowerRect({
-						firstRect: snapGradientBox(rect),
-						secondRect: new DOMRect(
-							0,
-							0,
-							context.canvas.width,
-							context.canvas.height,
-						),
-					})
-				: null;
-		const nested =
-			chromiumBackdrop &&
-			totalMatrix.isIdentity &&
+			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
+		const plainBackdrop =
 			computedStyle.boxShadow === 'none' &&
 			computedStyle.borderWidth === '0px' &&
-			!shadowBox
+			!shadowBox;
+		const nested =
+			chromiumBackdrop && totalMatrix.isIdentity && plainBackdrop
 				? nestedBounds({
 						element,
 						parent: parentRect,
@@ -545,24 +495,90 @@ export const drawElement = async ({
 			}
 		}
 
+		// A precomposed layer can absorb the transform into its origin or scale.
+		// Align the sample edges without moving the foreground or its clip.
+		const axisAligned = chromiumBackdrop && !rotated;
+		const translated = !plane && !scaledBackdrop && !totalMatrix.isIdentity;
+		const transformedLayer =
+			internalState.layoutRoot !== null &&
+			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
+		// Rounded panels paint the tint, border and shadow into the sample itself.
+		const scaledMask =
+			plane?.masked &&
+			plane.matrix.is2D &&
+			plane.matrix.a === scale &&
+			scale !== 1;
+		const alignEdges =
+			(plane?.masked && !plane.matrix.isIdentity) ||
+			plane?.fading ||
+			scaledBackdrop ||
+			plane?.origin ||
+			(axisAligned &&
+				!bounds &&
+				(translated || transformedLayer) &&
+				(radius === 0 ||
+					(plainBackdrop &&
+						computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')));
 		const deviceBox = (region: DOMRect) => {
 			const x = (region.x + (rotated ? 0 : totalMatrix.e)) * scale;
 			const y = (region.y + (rotated ? 0 : totalMatrix.f)) * scale;
 			const width = region.width * scale;
 			const height = region.height * scale;
-			if (!scaledBackdrop) return new DOMRect(x, y, width, height);
+			if (!alignEdges) return new DOMRect(x, y, width, height);
+
+			// Chromium floors translated color samples in screen space only.
+			const snap = colorFilter && translated ? Math.floor : Math.round;
+			const deviceLeft = snap(x);
+			const deviceTop = snap(y);
 			return new DOMRect(
-				Math.round(x),
-				Math.round(y),
-				Math.round(x + width) - Math.round(x),
-				Math.round(y + height) - Math.round(y),
+				deviceLeft,
+				deviceTop,
+				snap(x + width) - deviceLeft,
+				snap(y + height) - deviceTop,
 			);
 		};
 
-		const input = deviceBox(sample);
+		let input = deviceBox(sample);
+		// The projected layer can include transparent padding outside the parent.
+		// Mirror blur samples at the last visible pixel of the backdrop.
+		if (plane?.origin && radius === 0) {
+			input = getNarrowerRect({
+				firstRect: input,
+				secondRect: new DOMRect(
+					-plane.origin.x,
+					-plane.origin.y,
+					plane.canvas.width,
+					plane.canvas.height,
+				),
+			});
+		}
+
+		// Cropping a rounded box would create new corners at the frame edge.
+		if (
+			axisAligned &&
+			(!bounds || projectedPanel) &&
+			radius === 0 &&
+			(input.left < 0 ||
+				input.top < 0 ||
+				input.right > context.canvas.width ||
+				input.bottom > context.canvas.height)
+		) {
+			input = getNarrowerRect({
+				firstRect: input,
+				secondRect: new DOMRect(
+					0,
+					0,
+					context.canvas.width,
+					context.canvas.height,
+				),
+			});
+		}
+
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
-			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			enlarged: Boolean(
+				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
@@ -678,7 +694,6 @@ export const drawElement = async ({
 
 	// Canvas clips snap rectangular edges to pixels. For a plain color
 	// fill, draw the intersection directly to retain fractional coverage.
-	// An inset must clip the generated paint as well as the background.
 	let fillRect: DOMRect | null = null;
 	let circle: Extract<
 		ReturnType<typeof parseClipPath>,
@@ -686,7 +701,6 @@ export const drawElement = async ({
 	> | null = null;
 	if (
 		internalState.promotedClip !== element &&
-		!decorated &&
 		(computedStyle.clipPath.startsWith('inset(') ||
 			computedStyle.clipPath.startsWith('circle(')) &&
 		!computedStyle.clipPath.includes('round') &&
@@ -746,7 +760,7 @@ export const drawElement = async ({
 				? 'none'
 				: computedStyle.clipPath,
 		element,
-		rect,
+		rect: layoutRect,
 	});
 
 	// Skip filters retained for inheritance. Keep the existing identity
@@ -772,7 +786,6 @@ export const drawElement = async ({
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!decorated &&
 		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
@@ -791,10 +804,7 @@ export const drawElement = async ({
 		: computedStyle.borderRadius !== '0px' ||
 			computedStyle.backgroundImage !== 'none';
 	const lines =
-		inlineFragments &&
-		inlineFragments.length > 1 &&
-		!decorated &&
-		needsInlinePath
+		inlineFragments && inlineFragments.length > 1 && needsInlinePath
 			? Array.from(inlineFragments, (line) =>
 					snapGradientBox(
 						new DOMRect(
@@ -812,11 +822,10 @@ export const drawElement = async ({
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
-		// Generated children can cover inset outlines. Keep their paint order
-		// in the generated box pass.
 		(nativeGradient ||
 			slices ||
-			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
+			outlined ||
+			computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
@@ -837,8 +846,7 @@ export const drawElement = async ({
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const matchCanvas = encloseCanvas && !decorated;
-	const hardCanvas = matchCanvas && hasHardImageEdges();
+	const hardCanvas = encloseCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -965,7 +973,12 @@ export const drawElement = async ({
 			computedStyle.objectPosition === '50% 50%' &&
 			isTranslation(context.getTransform());
 		await draw({
-			dimensions: rect,
+			// Images and canvases apply their own layout rounding in calculateObjectFit.
+			dimensions:
+				element instanceof HTMLCanvasElement ||
+				element instanceof HTMLImageElement
+					? layoutRect
+					: rect,
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
@@ -1008,58 +1021,15 @@ export const drawElement = async ({
 
 	const drawBoxOutline =
 		!hidden && !paintedRoundedFill && !shadowBox && outlined;
-	let paintedInset = false;
-	if (decorated && element instanceof HTMLDivElement) {
-		paintedInset =
-			(await drawGeneratedBoxes({
-				paintInsetOutline:
-					drawBoxOutline && parseOutlineOffset(computedStyle.outlineOffset) < 0,
-				generatedOpacity: internalState.generatedOpacity,
-				projectedFill: internalState.projectedFill,
-				parentRect,
-				hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,
-				element,
-				context,
-				style: computedStyle,
-				rect,
-				scale,
-			})) === true;
-	}
-
 	// Negative offsets can cover glyphs. Paint after the children in this element's coordinate space.
 	const outlineTransform =
 		drawBoxOutline && outlineLines ? context.getTransform() : null;
-	if (drawBoxOutline && !outlineLines) {
-		const outline = () =>
-			drawOutline({ctx: context, rect, borderRadius, computedStyle});
-		if (!paintedInset) outline();
-		else {
-			// The replica ends at the border box. Paint only the portion of
-			// a partially inset outline that extends outside that box.
-			const width = parseOutlineWidth(computedStyle.outlineWidth);
-			if (width + parseOutlineOffset(computedStyle.outlineOffset) > 0) {
-				const exterior = new Path2D();
-				exterior.rect(
-					rect.left - width,
-					rect.top - width,
-					rect.width + 2 * width,
-					rect.height + 2 * width,
-				);
-				exterior.rect(rect.left, rect.top, rect.width, rect.height);
-				context.save();
-				try {
-					context.clip(exterior, 'evenodd');
-					outline();
-				} finally {
-					context.restore();
-				}
-			}
-		}
-	}
+	if (drawBoxOutline && !outlineLines)
+		drawOutline({ctx: context, rect, borderRadius, computedStyle});
 
 	restoreBoxClip?.();
 
-	if (matchCanvas) {
+	if (encloseCanvas) {
 		overflowRect = snapCanvasBox(
 			overflowRect,
 			context.getTransform(),
