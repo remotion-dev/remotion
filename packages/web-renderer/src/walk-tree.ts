@@ -4,7 +4,7 @@ import {
 	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
-import {decorationPhase, hasGeneratedBoxes} from './drawing/generated-boxes';
+import {hasGeneratedBoxes} from './drawing/generated-boxes';
 import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
@@ -97,6 +97,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	beforeChild,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -108,6 +109,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	beforeChild: ReadonlyMap<Node, () => void>;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -232,10 +234,8 @@ export const createPaintOrderTraversal = ({
 
 		// A float's own positioned decorations can interleave with siblings.
 		// Only reorder floats when the host schedules that paint separately.
-		if (hasFloat) {
-			const phase = decorationPhase(parent, style);
-			if (!phase || typeof phase !== 'object') return null;
-		}
+		if (hasFloat && !children.some((child) => beforeChild.has(child)))
+			return null;
 
 		// Direct text participates in normal flow, including anonymous flex items.
 		const unordered = {level: 0, order: 0, inFlow: !preserve3d};

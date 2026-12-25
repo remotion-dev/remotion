@@ -3,11 +3,15 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Overlay = () => {
 	const frame = useCurrentFrame();
 	const className = 'generated-overlay-' + frame;
-	if (frame === 25) {
+	if (frame === 25 || frame === 29) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";display:block;position:relative;width:120px;height:120px;background:lime}`}</style>
-				<div style={{position: 'absolute', inset: 0}}>
+				<style>{`.${className}-hidden::before {content:"";position:absolute;display:none}`}</style>
+				<div
+					className={frame === 29 ? className + '-hidden' : undefined}
+					style={{position: 'absolute', inset: 0}}
+				>
 					<div
 						style={{
 							position: 'relative',
@@ -26,7 +30,7 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame >= 26) {
+	if (frame === 26 || frame === 27) {
 		const paint = {
 			position: 'absolute',
 			inset: 0,
@@ -81,7 +85,7 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame >= 20) {
+	if (frame >= 20 && frame < 25) {
 		const sibling = (
 			<div
 				style={{
@@ -114,7 +118,7 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame >= 18) {
+	if (frame === 18 || frame === 19) {
 		const projected = frame === 19;
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -146,13 +150,13 @@ const Overlay = () => {
 		);
 	}
 
-	if (frame === 17) {
+	if (frame === 17 || frame === 28) {
 		// The projected leaf lies entirely behind the decoration.
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`.${className}::after{content:"";position:absolute;inset:60px 24px;background:blue}`}</style>
 				<div
-					className={className}
+					className={frame === 17 ? className : undefined}
 					style={{position: 'absolute', inset: 0, transform: 'rotateY(60deg)'}}
 				>
 					<div
@@ -163,6 +167,15 @@ const Overlay = () => {
 							transform: 'rotateY(60deg)',
 						}}
 					/>
+					{frame === 28 ? (
+						<div
+							style={{
+								position: 'absolute',
+								inset: '60px 24px',
+								backgroundColor: 'blue',
+							}}
+						/>
+					) : null}
 				</div>
 			</AbsoluteFill>
 		);
@@ -364,5 +377,5 @@ export const generatedOverlay = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 28,
+	durationInFrames: 30,
 } as const;
