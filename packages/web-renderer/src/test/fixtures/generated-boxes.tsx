@@ -1,10 +1,10 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame === 165 || frame === 166) {
+	if (frame >= 165) {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
-				<style>{`.generated-local::before {content:"";position:absolute;inset:0;border:20px solid transparent;overflow:${frame === 165 ? 'hidden' : 'scroll'};scrollbar-width:none;background:linear-gradient(blue,blue) 0 0 / 120px 80px no-repeat local border-box;}`}</style>
+				<style>{`.generated-local::before {content:"";position:absolute;inset:0;border:20px solid transparent;overflow:${frame === 165 ? 'hidden' : 'scroll'};scrollbar-width:none;color:${frame === 167 ? 'red' : 'blue'};background:linear-gradient(currentColor,currentColor) 0 0 / 120px 80px no-repeat local border-box;}`}</style>
 				<div
 					className="generated-local"
 					style={{position: 'absolute', inset: 20}}
@@ -767,5 +767,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 167,
+	durationInFrames: 168,
 } as const;

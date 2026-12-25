@@ -207,7 +207,7 @@ test('applies wrapper opacity once to a projected generated face', async (t) => 
 });
 
 test('updates gradient stops and repeated layers on pseudo-elements after seeking', async (t) => {
-	const frames = [163, 164, 165, 166];
+	const frames = [163, 164, 165, 166, 167];
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
 		frames,
@@ -217,6 +217,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	});
 	for (const [index, frame] of frames.entries()) {
 		const actual = await results[index].blob({format: 'png'});
+		const localColor = frame === 167 ? 'red' : 'blue';
 		const canvas = new OffscreenCanvas(
 			generatedBoxes.width,
 			generatedBoxes.height,
@@ -229,7 +230,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		if (t.task.file.projectName === 'webkit') {
 			const boxes =
 				frame >= 165
-					? '<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(blue,blue) 0 0 / 120px 80px no-repeat local border-box"></div>'
+					? `<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(${localColor},${localColor}) 0 0 / 120px 80px no-repeat local border-box"></div>`
 					: `<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
 						<div style="margin-top:20px;height:40px;background:repeating-linear-gradient(to right,lime 0 20px,transparent 20px 40px),linear-gradient(black,black)"></div>`;
 			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">
@@ -245,7 +246,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 			ctx.drawImage(image, 20, 20);
 		} else if (frame >= 165) {
 			// The 20px border clips the start of the local tile.
-			ctx.fillStyle = 'blue';
+			ctx.fillStyle = localColor;
 			ctx.fillRect(40, 40, 100, 60);
 		} else {
 			ctx.fillStyle = 'blue';

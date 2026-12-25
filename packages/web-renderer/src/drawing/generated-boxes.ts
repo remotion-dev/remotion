@@ -463,6 +463,7 @@ export const drawGeneratedBoxes = async ({
 				'border-color',
 				'border-radius',
 				'corner-shape',
+				'color',
 				'background-color',
 				'background-image',
 				'background-size',
