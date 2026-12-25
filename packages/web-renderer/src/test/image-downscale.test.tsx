@@ -14,6 +14,7 @@ import {
 	imageDownscale,
 	makeImage,
 	magnifiedCrops,
+	transformedImageCrop,
 } from './fixtures/image-downscale';
 import type {NativeFixture} from './native-reference';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -69,20 +70,50 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 		return;
 	}
 
-	// Keep two CSS pixels of white beyond the image at (16, 16).
-	for (const [frame, crop] of magnifiedCrops.entries()) {
-		await expectNativePixels({
-			composition: {
-				...imageDownscale,
-				width: ('width' in crop ? crop.width : 160) + 18,
-				height: ('height' in crop ? crop.height : 120) + 18,
-				durationInFrames: magnifiedCrops.length,
-				component: () => <ImageDownscale magnified source={null} />,
-			},
+	// The two unscaled source crops have the same viewport. Keep two CSS
+	// pixels of white beyond the image at (16, 16) in each cell.
+	const crops = magnifiedCrops.map((crop, frame) => ({
+		composition: {
+			...imageDownscale,
+			width: ('width' in crop ? crop.width : 160) + 18,
+			height: ('height' in crop ? crop.height : 120) + 18,
+			durationInFrames: magnifiedCrops.length,
+			component: () => <ImageDownscale magnified source={null} />,
+		},
+		frame,
+	}));
+	const pair = makeNativeGrid({columns: 2, cases: crops.slice(0, 2)}, 'white');
+	await expectNativePixels({composition: pair, frame: 0, scale: 2});
+	await expectNativePixels({...crops[2], scale: 2});
+});
+
+test('fits fractional cover images before rounding the transformed crop', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 3,
+		cases: [0, 1, 2].map((frame) => ({
+			composition: transformedImageCrop,
 			frame,
-			scale: 2,
-		});
-	}
+		})),
+	});
+});
+
+test('applies the ancestor offset only once to a rotating cover image', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: transformedImageCrop,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(3), await render(4)))
+			.mismatchedPixels,
+	).toBe(0);
 });
 
 const getDrawArgs = (

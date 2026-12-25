@@ -516,7 +516,7 @@ export const canSnapCover = ({
  */
 const drawReplacedElement = async ({
 	snappedCover,
-	canvasLayout,
+	fittedLayout,
 	parentZoom,
 	imageCropBuffer,
 	layerTranslation,
@@ -527,7 +527,7 @@ const drawReplacedElement = async ({
 	contextToDraw,
 }: {
 	snappedCover: boolean;
-	canvasLayout: DOMRect | null;
+	fittedLayout: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	layerTranslation: InternalState['layoutTranslation'] | null;
@@ -542,9 +542,11 @@ const drawReplacedElement = async ({
 	const inset =
 		computedStyle.padding !== '0px' || computedStyle.borderWidth !== '0px';
 	const zoom = drawable.currentCSSZoom ?? 1;
+	const imageLayout =
+		drawable instanceof HTMLImageElement ? fittedLayout : null;
 	const content = inset
 		? getContentBox(borderBox, computedStyle, zoom)
-		: borderBox;
+		: (imageLayout ?? borderBox);
 	const userAgent =
 		drawable.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const isChromium = /Chrome\/|Chromium\//.test(userAgent);
@@ -641,13 +643,13 @@ const drawReplacedElement = async ({
 			}));
 	// Resolve the aspect ratio and percentage position before snapping the
 	// fitted edges. A rounded layout width can move a cover crop by a pixel.
-	const fitSize = canvasLayout ?? dimensions;
+	const fitSize = fittedLayout ?? dimensions;
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
-		canvasLayout !== null &&
+		fittedLayout !== null &&
 		// A sibling overlay can flatten the canvas into the parent surface,
 		// where the existing draw already supplies the edge coverage.
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
@@ -872,9 +874,10 @@ const drawReplacedElement = async ({
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
-			// Software Chromium samples the scaled layer directly. Copying
-			// the source first changes the colors along interior edges.
-			snapped: snapImage && !(layerCover && hasHardImageEdges()),
+			// Software Chromium downsamples transformed images directly, but
+			// magnified crops still need isolated edges.
+			snapped:
+				snapImage && !((imageLayout || layerCover) && hasHardImageEdges()),
 		}))
 	)
 		return;
@@ -903,7 +906,7 @@ export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
 	snappedCover: boolean,
-	canvasLayout: DOMRect | null,
+	fittedLayout: DOMRect | null,
 	parentZoom: boolean | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
@@ -935,7 +938,7 @@ export const drawDomElement = (
 			try {
 				await drawReplacedElement({
 					snappedCover,
-					canvasLayout,
+					fittedLayout,
 					parentZoom,
 					imageCropBuffer,
 					layerTranslation: layoutRoot ? layoutTranslation : null,

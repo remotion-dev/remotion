@@ -2756,6 +2756,32 @@ export const processNode = async ({
 		canvasGeometry !== null &&
 		element instanceof HTMLCanvasElement &&
 		computedStyle.objectFit !== 'fill';
+	// Apply the ancestor's layout rounding once. The clip uses the rounded
+	// box while object-fit resolves the crop before rounding either edge.
+	const imageLayer =
+		snappedCover &&
+		computedStyle.objectFit === 'cover' &&
+		computedStyle.transform === 'none' &&
+		computedStyle.scale === 'none' &&
+		computedStyle.rotate === 'none'
+			? transforms.getSnappedLayer(null)
+			: null;
+	const imageOffset = imageLayer?.layerOffset;
+	// A rotating ancestor can already have snapped the paint box. Use
+	// the original layout from the same walk that measured the offset.
+	const imageBox =
+		imageLayer && imageOffset
+			? (plane?.toRaster(imageLayer.dimensions) ?? imageLayer.dimensions)
+			: null;
+	const imageLayout =
+		imageBox && imageOffset
+			? new DOMRect(
+					imageBox.x - rasterParent.x - imageOffset.x,
+					imageBox.y - rasterParent.y - imageOffset.y,
+					rect.width,
+					rect.height,
+				)
+			: null;
 	// Chromium aligns the layout origin before applying transforms. Snap
 	// the rounded fill and its pivot together, preserving CSS translation.
 	const snapRounded =
@@ -2777,10 +2803,13 @@ export const processNode = async ({
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
 	const alignedGeometry =
-		snappedCover || snapRounded
+		(snappedCover && !imageLayout) || snapRounded
 			? transforms.getProjectedFillGeometry(null)
 			: null;
-	if (alignedGeometry) {
+	if (imageLayout) {
+		rect.x = Math.round(imageLayout.x);
+		rect.y = Math.round(imageLayout.y);
+	} else if (alignedGeometry) {
 		rect.x = alignedGeometry.dimensions.x - parentRect.x;
 		rect.y = alignedGeometry.dimensions.y - parentRect.y;
 	}
@@ -2834,7 +2863,7 @@ export const processNode = async ({
 					snappedCanvas ||
 					(element === internalState.rotatedCanvas &&
 						computedStyle.objectFit !== 'fill'),
-				snappedCanvas ? transforms.dimensions : null,
+				snappedCanvas ? transforms.dimensions : imageLayout,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
 			),
 		drawContent: drawContent
@@ -2845,7 +2874,10 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix: alignedGeometry?.matrix ?? paintMatrix,
+		totalMatrix:
+			imageOffset && imageLayer
+				? imageLayer.matrix.translate(imageOffset.x, imageOffset.y)
+				: (alignedGeometry?.matrix ?? paintMatrix),
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(

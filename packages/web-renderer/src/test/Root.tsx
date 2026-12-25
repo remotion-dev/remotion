@@ -128,7 +128,7 @@ import {
 } from './fixtures/html-in-canvas-frames';
 import {htmlInCanvasResize} from './fixtures/html-in-canvas-resize';
 import {hugeImageTransform} from './fixtures/huge-image-transform';
-import {imageDownscale} from './fixtures/image-downscale';
+import {imageDownscale, transformedImageCrop} from './fixtures/image-downscale';
 import {independentPlane} from './fixtures/independent-plane';
 import {inlineScaleAfterOutline} from './fixtures/inline-scale-after-outline';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
@@ -503,6 +503,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
+			<Composition {...transformedImageCrop} />
 			<Composition {...roundedChart} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />

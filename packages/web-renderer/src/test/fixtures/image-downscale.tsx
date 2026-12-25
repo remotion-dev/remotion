@@ -216,3 +216,102 @@ export const imageDownscale = {
 	durationInFrames:
 		cases.length + transformed.length + fractionalCovers.length + 2,
 } as const;
+
+// The crop starts between layout pixels inside a transformed parent.
+const TransformedImageCrop = () => {
+	const frame = useCurrentFrame();
+	const src = useMemo(makeImage, []);
+	if (frame >= 3) {
+		// Both positions snap to the same pivot. Crop to the central 48px
+		// so edge antialiasing cannot hide a shift in the photo itself.
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: frame === 3 ? -36 : -36.375,
+						top: -36,
+						width: 120,
+						height: 120,
+						transform: 'rotate(7deg) scale(1.18)',
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+							objectPosition: '62% center',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 2) {
+		// Show the right edge of a 400 × 320 source crop enlarged to 800 × 640.
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: -768,
+						top: 0,
+						width: 200,
+						height: 160,
+						transform: 'scale(4)',
+						transformOrigin: '0 0',
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+							objectPosition: 'left top',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: -36.625,
+					top: -36.625,
+					width: 120,
+					height: 120,
+					transform: frame === 0 ? 'scale(2)' : 'rotate(90deg)',
+				}}
+			>
+				<Img
+					src={src}
+					style={{
+						position: 'absolute',
+						left: 16.375,
+						top: 16.625,
+						width: 88,
+						height: 88,
+						objectFit: 'cover',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const transformedImageCrop = {
+	id: 'TransformedImageCrop',
+	component: TransformedImageCrop,
+	width: 48,
+	height: 48,
+	durationInFrames: 5,
+	fps: 30,
+} as const;
