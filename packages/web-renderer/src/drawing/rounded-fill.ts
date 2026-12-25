@@ -111,16 +111,17 @@ export const drawRoundedFill = async ({
 		!(
 			element instanceof HTMLDivElement ||
 			element instanceof HTMLSpanElement ||
-			// The CSS raster contains only the background. Replaced elements
-			// still need the normal content draw for their bitmap.
+			// A single layer is followed by the normal content pass. Only
+			// whole-box replacement would discard the element's bitmap.
 			(element instanceof HTMLElement &&
 				!bordered &&
 				!outlined &&
 				style.borderRadius === '0px' &&
 				needsCssGradient(fill.backgroundImage) &&
-				!element.matches(
-					'img, canvas, video, audio, iframe, object, embed, input, select, textarea',
-				))
+				(background !== null ||
+					!element.matches(
+						'img, canvas, video, audio, iframe, object, embed, input, select, textarea',
+					)))
 		) ||
 		(bordered &&
 			!layerBorder &&

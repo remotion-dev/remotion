@@ -65,6 +65,27 @@ const GradientLayers = () => {
 	}, [tileWidth]);
 
 	const url = 'url("' + stripes + '")';
+	if (frame >= 27) {
+		const backgroundImage = conic + ', ' + url;
+		return (
+			<AbsoluteFill
+				style={{backgroundImage: frame === 28 ? backgroundImage : 'none'}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = 'red';
+						ctx.fillRect(120, 60, 80, 60);
+					}}
+					width={320}
+					height={180}
+					style={{backgroundImage: frame === 27 ? backgroundImage : 'none'}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 25) {
 		// The 128px control spells out four stripes and spans the entire 101px box.
 		// Both layers then use the same sampling at the fractional right edge.
@@ -439,5 +460,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 27,
+	durationInFrames: 29,
 } as const;

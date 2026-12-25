@@ -156,3 +156,18 @@ test.each([0.5, 1.5])(
 		expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 	},
 );
+
+test('paints a conic layer over a raster URL behind canvas content', async () => {
+	const [canvas, parent] = await renderFramesOnWeb({
+		composition: gradientLayers,
+		frames: [27, 28],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const diff = await compareNativePixels(
+		await parent.blob({format: 'png'}),
+		await canvas.blob({format: 'png'}),
+	);
+	expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
+});
