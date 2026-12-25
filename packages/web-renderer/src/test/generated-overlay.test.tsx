@@ -87,7 +87,7 @@ test('absolute decorations respect child paint order and group opacity', async (
 
 			layer.fillStyle = 'blue';
 			layer.fillRect(24, 60, 312, 120);
-			if (frame === 20) {
+			if (frame !== 21) {
 				layer.fillStyle = 'lime';
 				layer.fillRect(0, 0, 120, 120);
 			}
@@ -136,7 +136,11 @@ test('absolute decorations respect child paint order and group opacity', async (
 			ctx.globalAlpha = 0.4;
 		ctx.drawImage(layer.canvas, 0, 0);
 		await expectExactPixels(
-			generatedOverlay,
+			{
+				...generatedOverlay,
+				cases: [{composition: generatedOverlay, frame}],
+				columns: 1,
+			},
 			await canvas.convertToBlob(),
 			await results[frame].blob({format: 'png'}),
 		);

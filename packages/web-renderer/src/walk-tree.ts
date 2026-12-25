@@ -192,6 +192,7 @@ export const createPaintOrderTraversal = ({
 			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
 		const wrappers: HTMLElement[] = [];
+		let hasFloat = false;
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}
@@ -205,8 +206,8 @@ export const createPaintOrderTraversal = ({
 			const childStyle = getComputedStyle(child);
 			const atomic = !preserve3d && createsStackingContext(child);
 			if (!preserve3d && !atomic) {
-				if (!(child instanceof HTMLElement) || childStyle.float !== 'none')
-					return null;
+				if (!(child instanceof HTMLElement)) return null;
+				if (!flexOrGrid && childStyle.float !== 'none') hasFloat = true;
 				if (child.childElementCount > 0) wrappers.push(child);
 			}
 
@@ -228,6 +229,20 @@ export const createPaintOrderTraversal = ({
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}
+
+		// Plain floats paint below positioned siblings. Keep the existing
+		// fallback when inline content or wrappers need additional phases.
+		if (
+			hasFloat &&
+			children.some((child) => {
+				if (!(child instanceof HTMLElement) || child.childElementCount)
+					return true;
+				return (
+					levels.get(child)?.inFlow && getComputedStyle(child).float === 'none'
+				);
+			})
+		)
+			return null;
 
 		// Direct text participates in normal flow, including anonymous flex items.
 		const unordered = {level: 0, order: 0, inFlow: !preserve3d};

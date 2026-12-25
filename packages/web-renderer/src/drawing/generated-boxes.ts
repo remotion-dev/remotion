@@ -185,8 +185,10 @@ export const decorationPhase = (
 		return null;
 	const positioned = new Set<Node>();
 	const leaves: Element[] = [];
+	let hasFloat = false;
 	for (const child of element.children) {
 		const paint = getComputedStyle(child);
+		if (style.display === 'block' && paint.float !== 'none') hasFloat = true;
 		if (
 			child.childElementCount ||
 			paint.zIndex !== 'auto' ||
@@ -226,6 +228,16 @@ export const decorationPhase = (
 
 	if (!positioned.size && !leaves.length) return 'after' as const;
 	if (positioned.size === element.childNodes.length) return 'before' as const;
+	// The walker cannot order a mix of floats and other in-flow content.
+	if (
+		hasFloat &&
+		Array.from(element.childNodes).some(
+			(child) =>
+				!(child instanceof HTMLElement) ||
+				(!positioned.has(child) && getComputedStyle(child).float === 'none'),
+		)
+	)
+		return null;
 	return {positioned, leaves};
 };
 
