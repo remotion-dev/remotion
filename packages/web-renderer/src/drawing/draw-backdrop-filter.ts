@@ -405,6 +405,34 @@ export const makeColorFilter = (ownerDocument: Document, value: string) => {
 	return {filter, [Symbol.dispose]: () => svg.remove()};
 };
 
+const sampleFadingPanel = (
+	plane: NonNullable<BackdropOptions['plane']>,
+	target: OffscreenCanvas,
+) => {
+	const inverse = plane.matrix.inverse();
+	if (!Number.isFinite(inverse.a)) return null;
+	const canvas = new OffscreenCanvas(target.width, target.height);
+	const ctx = canvas.getContext('2d');
+	if (!ctx) return null;
+	ctx.translate(-plane.rect.x, -plane.rect.y);
+	ctx.transform(
+		inverse.a,
+		inverse.b,
+		inverse.c,
+		inverse.d,
+		inverse.e,
+		inverse.f,
+	);
+	ctx.drawImage(plane.canvas, plane.parent.x, plane.parent.y);
+	return {
+		canvas,
+		[Symbol.dispose]: () => {
+			canvas.width = 0;
+			canvas.height = 0;
+		},
+	};
+};
+
 const projectBackdrop = (
 	plane: BackdropOptions['plane'],
 	state: InternalState | null,
@@ -621,9 +649,16 @@ export const drawBackdropBlur = async ({
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
 	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	// A flat fading panel only needs the inverse affine transform. Keep
+	// its sample local to the cutout without uploading a full WebGL texture.
+	using projected =
+		!parent && plane?.fading && plane.matrix.is2D && scale === 1
+			? sampleFadingPanel(plane, context.canvas)
+			: null;
 	const source = parent
 		? parent.canvas
-		: projectBackdrop(plane, colorState, context.canvas, scale);
+		: (projected?.canvas ??
+			projectBackdrop(plane, colorState, context.canvas, scale));
 	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
 	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
 	if (!source) return false;
