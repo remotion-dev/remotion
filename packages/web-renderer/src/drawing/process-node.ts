@@ -509,8 +509,10 @@ export const processNode = async ({
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
-		clipHandled: internalState.promotedClip === element,
+		// The outer group applies both effects, including when it only has a clip.
+		filterHandled:
+			internalState.filteredLayer === element ||
+			internalState.promotedClip === element,
 		textMeasurement,
 		element,
 		rootElement,

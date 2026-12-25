@@ -1069,7 +1069,6 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 
 export const calculateTransforms = ({
 	layoutTranslation: inheritedTranslation,
-	clipHandled = false,
 	filterHandled,
 	textMeasurement,
 	element,
@@ -1082,7 +1081,6 @@ export const calculateTransforms = ({
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
 	layoutTranslation: InternalState['layoutTranslation'] | null;
-	clipHandled?: boolean;
 	filterHandled: boolean | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
@@ -1179,10 +1177,9 @@ export const calculateTransforms = ({
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
 
-			svgClip =
-				filterHandled || clipHandled
-					? null
-					: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
+			svgClip = filterHandled
+				? null
+				: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
 			blendMode = getBlendMode(computedStyle.mixBlendMode);
 			if (
 				!filterHandled &&
