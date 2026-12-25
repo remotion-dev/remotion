@@ -140,6 +140,8 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		['div', 4, 'border-box', 'none'],
 		['section', 0, 'border-box', 'none'],
 		['div', 4, 'padding-box', 'none'],
+		['header', 4, 'padding-box', '2px solid black'],
+		['aside', 4, 'content-box', 'none'],
 		['article', 4, 'content-box', '2px solid red'],
 		['div', 0, 'border-box', '2px solid black'],
 	] as const) {
