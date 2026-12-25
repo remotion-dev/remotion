@@ -1186,7 +1186,7 @@ export const processNode = async ({
 			);
 		}
 
-		const visibleRect = transformDOMRect({
+		let visibleRect = transformDOMRect({
 			rect: projectedFace?.dimensions ?? precomposeRect,
 			matrix: projectedFace?.matrix ?? totalMatrix,
 		});
@@ -1609,6 +1609,14 @@ export const processNode = async ({
 					true,
 				);
 				precomposeRect = roundToExpandRect(plane?.toRaster(bounds) ?? bounds);
+				// Project the same bounds we capture. Otherwise an invisible child
+				// changes the WebGL viewport and the interpolation at mask edges.
+				visibleRect = transformDOMRect({
+					rect: precomposeRect,
+					matrix: totalMatrix,
+				});
+				if (!doRectsIntersect(visibleRect, rasterParent))
+					return {type: 'skip-children'};
 			} else {
 				// A no-clip layer can reveal children beyond the box.
 				cropMaskToViewport = true;
