@@ -252,6 +252,7 @@ import {
 	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
+import {projectedGrid} from './fixtures/projected-grid';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {rasterLayers} from './fixtures/raster-layers';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
@@ -488,6 +489,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelTransformOrigin} />
 			<Composition {...positionedSvg} />
 			<Composition {...svgLayoutOffset} />
+			<Composition {...projectedGrid} />
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />

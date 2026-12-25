@@ -75,6 +75,7 @@ import {
 	setOpacity,
 } from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {projectedSvgTranslation} from './projected-grid-offset';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
@@ -395,6 +396,7 @@ const getTexturePlacement = (
 		precompositing.needsFilterPrecompositing?.includes('url(') ||
 		// A flat child inside a projected surface still uses the plane’s pixel grid.
 		(!origin &&
+			totalMatrix.m34 === 0 &&
 			totalMatrix.m14 === 0 &&
 			totalMatrix.m24 === 0 &&
 			totalMatrix.m13 === 0 &&
@@ -507,8 +509,15 @@ export const processNode = async ({
 	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
+	const projectedSvg =
+		element instanceof SVGSVGElement &&
+		internalState.projectedOrigin?.root === rootElement
+			? internalState.projectedOrigin
+			: null;
 	using transforms = calculateTransforms({
-		layoutTranslation: internalState.layoutTranslation,
+		layoutTranslation: projectedSvg
+			? projectedSvgTranslation(projectedSvg, internalState.layoutTranslation)
+			: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,
 		element,
