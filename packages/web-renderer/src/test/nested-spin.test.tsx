@@ -19,3 +19,45 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'keeps a rotated foreground on the device pixel grid at fractional scale',
+	async () => {
+		// 44 device pixels divided by 1.2 and multiplied back round up to 45 with Math.ceil.
+		await expectNativePixels({
+			frame: 0,
+			scale: 1.2,
+			composition: {
+				id: 'FractionalSpin',
+				width: 60,
+				height: 60,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 10,
+								top: 10,
+								width: 35,
+								height: 35,
+								transform: 'rotate(90deg)',
+								backdropFilter: 'brightness(1)',
+								background: 'red',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 5,
+									backdropFilter: 'invert(1)',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+		});
+	},
+);

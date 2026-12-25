@@ -19,6 +19,7 @@ export const createLayer = async ({
 	internalState,
 	onlyBackgroundClipText,
 	cutout,
+	deviceSize,
 	transparent,
 	htmlInCanvasContext,
 	onHtmlInCanvasLayerOutcome,
@@ -32,14 +33,17 @@ export const createLayer = async ({
 	internalState: InternalState;
 	onlyBackgroundClipText: boolean;
 	cutout: DOMRect;
+	// Use known pixel extents directly. A CSS round trip can add a
+	// transparent row or column when scaling the cutout back up.
+	deviceSize?: {width: number; height: number};
 	transparent: boolean;
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
-	const scaledWidth = Math.ceil(cutout.width * scale);
-	const scaledHeight = Math.ceil(cutout.height * scale);
+	const scaledWidth = deviceSize?.width ?? Math.ceil(cutout.width * scale);
+	const scaledHeight = deviceSize?.height ?? Math.ceil(cutout.height * scale);
 	const drawDom = async (state: InternalState) => {
 		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
 		const willReadFrequently =

@@ -2824,9 +2824,11 @@ export const processNode = async ({
 
 	if (backdrop === 'painted') return {type: 'captured-subtree'};
 	if (backdrop) {
+		const {cutout, deviceSize} = backdrop;
 		const layer = await createLayer({
 			element,
-			cutout: backdrop,
+			cutout,
+			deviceSize,
 			transparent: true,
 			cssFilterSurface: false,
 			logLevel,
@@ -2847,21 +2849,16 @@ export const processNode = async ({
 					parentRect,
 					scale,
 				});
-				context.drawImage(
-					layer.canvas,
-					backdrop.x - parentRect.x,
-					backdrop.y - parentRect.y,
-					backdrop.width,
-					backdrop.height,
-				);
+				context.scale(1 / scale, 1 / scale);
 			} else {
 				context.resetTransform();
-				context.drawImage(
-					layer.canvas,
-					Math.round((backdrop.x - parentRect.x) * scale),
-					Math.round((backdrop.y - parentRect.y) * scale),
-				);
 			}
+
+			context.drawImage(
+				layer.canvas,
+				Math.round((cutout.x - parentRect.x) * scale),
+				Math.round((cutout.y - parentRect.y) * scale),
+			);
 		} finally {
 			context.restore();
 			layer.canvas.width = 0;

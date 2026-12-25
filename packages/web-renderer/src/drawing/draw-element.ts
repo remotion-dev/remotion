@@ -164,6 +164,7 @@ const nestedBounds = ({
 		return null;
 	return {
 		raw: bounds,
+		deviceSize: {width, height},
 		outset,
 		panel: root,
 		cutout: new DOMRect(
@@ -520,6 +521,9 @@ export const drawElement = async ({
 			plane.matrix.a === scale &&
 			scale !== 1;
 		const alignEdges =
+			// The local cutout origin was divided by the export scale.
+			// Snap again after converting child samples back to device pixels.
+			(internalState.backdropRoot?.rotated && axisAligned && scale !== 1) ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -679,11 +683,11 @@ export const drawElement = async ({
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
-		if (bounds && blurred)
+		if (nested && blurred)
 			return {
 				cleanupAfterChildren: null,
 				backdropMatrix,
-				backdrop: contained ? ('painted' as const) : bounds,
+				backdrop: contained ? ('painted' as const) : nested,
 			};
 	}
 
