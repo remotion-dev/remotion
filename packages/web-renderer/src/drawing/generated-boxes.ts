@@ -24,6 +24,49 @@ const hasSupportedBackground = (style: CSSStyleDeclaration) =>
 	) &&
 		!style.backgroundAttachment.includes('fixed'));
 
+// Resolved content sizes exclude classic gutters and clamp at zero.
+// Removing scrollbars to measure also changes intrinsic sizes. Instead,
+// read the border-box corner without changing layout or creating a transform.
+const scrollBoxSize = (element: HTMLElement, selector: string) => {
+	const animation = element.animate(
+		[{perspectiveOrigin: '-1px -1px'}, {perspectiveOrigin: '100% 100%'}],
+		{pseudoElement: selector, duration: 1, fill: 'both'},
+	);
+	try {
+		animation.pause();
+		animation.currentTime = 0;
+		const style = getComputedStyle(element, selector);
+		if (style.perspectiveOrigin !== '-1px -1px') return null;
+		animation.currentTime = 1;
+		const corner = getComputedStyle(element, selector).perspectiveOrigin.split(
+			' ',
+		);
+		if (!corner.every((v) => v.endsWith('px') && parseFloat(v) >= 0))
+			return null;
+		const [width, height] = corner.map(parseFloat);
+		return {
+			width: Math.max(
+				0,
+				width -
+					parseFloat(style.paddingLeft) -
+					parseFloat(style.paddingRight) -
+					parseFloat(style.borderLeftWidth) -
+					parseFloat(style.borderRightWidth),
+			),
+			height: Math.max(
+				0,
+				height -
+					parseFloat(style.paddingTop) -
+					parseFloat(style.paddingBottom) -
+					parseFloat(style.borderTopWidth) -
+					parseFloat(style.borderBottomWidth),
+			),
+		};
+	} finally {
+		animation.cancel();
+	}
+};
+
 // Pseudo-elements do not expose clientWidth. Measure an empty scroll box
 // in the source document because an SVG image can use classic scrollbars
 // even when the document uses overlay scrollbars.
@@ -68,22 +111,12 @@ const copyScrollGeometry = (
 			return;
 		}
 
-		// A computed content size clamps at zero when the gutter is wider
-		// than the box. Measure without scrollbars instead of adding a
-		// full gutter back to a possibly clamped value.
-		if (pseudo.boxSizing !== 'content-box') return;
-		const frame = {scrollbarWidth: 'none'};
-		const animation = element.animate([frame, frame], {
-			pseudoElement: selector,
-			duration: Infinity,
-		});
-		try {
-			const measured = getComputedStyle(element, selector);
-			box.style.width = measured.width;
-			box.style.height = measured.height;
-		} finally {
-			animation.cancel();
-		}
+		if (pseudo.boxSizing !== 'content-box') return false;
+		const size = scrollBoxSize(element, selector);
+		if (!size) return false;
+		box.style.width = size.width + 'px';
+		box.style.height = size.height + 'px';
+		return true;
 	} finally {
 		host.remove();
 	}
@@ -571,10 +604,13 @@ export const drawGeneratedBoxes = async ({
 			}
 
 			// Scrollbars affect the painting area even with the default attachment.
+			let classicContentBox = false;
 			if (pseudo.backgroundImage !== 'none') {
 				if (pseudo.backgroundAttachment.includes('local'))
 					box.style.backgroundAttachment = pseudo.backgroundAttachment;
-				copyScrollGeometry(box, pseudo, element, selector);
+				classicContentBox = Boolean(
+					copyScrollGeometry(box, pseudo, element, selector),
+				);
 			}
 
 			// Flex lines are collected before shrinking. A replacement frozen at
@@ -594,17 +630,18 @@ export const drawGeneratedBoxes = async ({
 				const frame = {
 					flexShrink: '0',
 					flexGrow: '0',
-					...(pseudo.backgroundImage !== 'none' &&
-					pseudo.boxSizing === 'content-box'
-						? {scrollbarWidth: 'none'}
-						: {}),
 				};
 				const animation = element.animate([frame, frame], {
 					pseudoElement: selector,
 					duration: Infinity,
 				});
 				try {
-					const basis = parseFloat(getComputedStyle(element, selector)[axis]);
+					const size = classicContentBox
+						? scrollBoxSize(element, selector)
+						: null;
+					const basis =
+						size?.[axis] ??
+						parseFloat(getComputedStyle(element, selector)[axis]);
 					if (basis > used) box.style.flex = '0 ' + shrink + ' ' + basis + 'px';
 				} finally {
 					animation.cancel();

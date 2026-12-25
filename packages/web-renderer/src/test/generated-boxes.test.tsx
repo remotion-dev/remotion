@@ -215,7 +215,7 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 	const scrollbarWidth =
 		probe.clientWidth === probe.offsetWidth ? 'none' : 'auto';
 	probe.remove();
-	const frames = [163, 164, 165, 166, 167, 168, 169];
+	const frames = [163, 164, 165, 166, 167, 168, 169, 170];
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
 		frames,
@@ -237,11 +237,13 @@ test('updates gradient stops and repeated layers on pseudo-elements after seekin
 		// ordinary boxes in this browser, without pseudo-elements or the renderer.
 		if (t.task.file.projectName === 'webkit' || frame >= 168) {
 			const boxes =
-				frame >= 168
-					? `<div style="width:320px;height:200px;box-sizing:border-box;direction:rtl;overflow:scroll;scrollbar-width:${scrollbarWidth};scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>`
-					: frame >= 165
-						? `<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(${localColor},${localColor}) 0 0 / 120px 80px no-repeat local border-box"></div>`
-						: `<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
+				frame === 170
+					? `<div style="overflow:scroll;scrollbar-width:${scrollbarWidth};padding:10px;background:linear-gradient(red,red)"></div><div style="height:20px;background:lime"></div>`
+					: frame >= 168
+						? `<div style="width:320px;height:200px;box-sizing:border-box;direction:rtl;overflow:scroll;scrollbar-width:${scrollbarWidth};scrollbar-gutter:stable;background:linear-gradient(to right,red 50%,blue 0) content-box"></div>`
+						: frame >= 165
+							? `<div style="border:20px solid transparent;height:160px;overflow:hidden;background:linear-gradient(${localColor},${localColor}) 0 0 / 120px 80px no-repeat local border-box"></div>`
+							: `<div style="height:140px;background:linear-gradient(to right,red ${frame === 163 ? 80 : 240}px,blue 0)"></div>
 						<div style="margin-top:20px;height:40px;background:repeating-linear-gradient(to right,lime 0 20px,transparent 20px 40px),linear-gradient(black,black)"></div>`;
 			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">
 				<foreignObject width="320" height="200">
