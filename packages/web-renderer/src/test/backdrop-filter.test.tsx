@@ -344,9 +344,11 @@ const HiddenPanel = () => (
 
 const BlurWithMask = ({
 	rounded,
+	chain,
 	transform,
 	opacity,
 }: {
+	readonly chain?: string;
 	readonly rounded: boolean;
 	readonly transform: 'rotate(90deg)' | 'scale(2)' | null;
 	readonly opacity: number;
@@ -370,7 +372,8 @@ const BlurWithMask = ({
 					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
 				transform: transform ?? undefined,
 				borderRadius: rounded ? (transform === 'scale(2)' ? 6 : 12) : 0,
-				backdropFilter: transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)',
+				backdropFilter:
+					chain ?? (transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)'),
 				opacity,
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
@@ -393,22 +396,40 @@ const RotatedMask = () => (
 const ScaledMask = () => (
 	<BlurWithMask transform="scale(2)" rounded opacity={1} />
 );
+const InvertedMask = () => (
+	<BlurWithMask
+		transform={null}
+		rounded={false}
+		opacity={1}
+		chain="invert(1)"
+	/>
+);
+const DarkenedMask = () => (
+	<BlurWithMask
+		transform="scale(2)"
+		rounded={false}
+		opacity={1}
+		chain="brightness(0.5) blur(2px)"
+	/>
+);
 test.runIf(server.browser === 'chromium')(
-	'samples the parent before applying a rotated or scaled mask',
+	'samples the parent before applying a mask to transformed or color-filtered panels',
 	async () => {
 		await expectNativePixels({
-			columns: 2,
-			cases: [RotatedMask, ScaledMask].map((component) => ({
-				composition: {
-					id: component.name,
-					component,
-					width: 88,
-					height: 64,
-					fps: 30,
-					durationInFrames: 1,
-				},
-				frame: 0,
-			})),
+			columns: 4,
+			cases: [RotatedMask, ScaledMask, InvertedMask, DarkenedMask].map(
+				(component) => ({
+					composition: {
+						id: component.name,
+						component,
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+					},
+					frame: 0,
+				}),
+			),
 		});
 	},
 );

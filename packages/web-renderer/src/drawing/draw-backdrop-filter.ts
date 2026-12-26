@@ -484,6 +484,25 @@ const projectBackdrop = (
 	}
 };
 
+// A flat mask already rasterized at its CSS zoom maps one layer pixel
+// to one parent pixel. Read the parent directly, including at unit scale.
+const maskedOrigin = (plane: BackdropOptions['plane'], scale: number) => {
+	if (!plane?.masked) return null;
+	const {matrix, rect, parent} = plane;
+	if (
+		!matrix.is2D ||
+		matrix.a !== scale ||
+		matrix.d !== scale ||
+		matrix.b !== 0 ||
+		matrix.c !== 0
+	)
+		return null;
+	return {
+		x: Math.round(rect.x * scale + matrix.e - parent.x),
+		y: Math.round(rect.y * scale + matrix.f - parent.y),
+	};
+};
+
 export const drawBackdropColor = async ({
 	plane,
 	colorState,
@@ -515,7 +534,13 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	const origin = maskedOrigin(plane, scale);
+	const source =
+		origin && plane
+			? plane.canvas
+			: projectBackdrop(plane, colorState, context.canvas, scale);
+	const sx = left + (origin?.x ?? 0);
+	const sy = top + (origin?.y ?? 0);
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
@@ -527,7 +552,7 @@ export const drawBackdropColor = async ({
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(source, left, top, width, height, 0, 0, width, height);
+		paint.drawImage(source, sx, sy, width, height, 0, 0, width, height);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
@@ -541,7 +566,7 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(source, left + x, top + y, 1, 1, index, 0, 1, 1);
+						pixels.drawImage(source, sx + x, sy + y, 1, 1, index, 0, 1, 1);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
@@ -571,7 +596,7 @@ export const drawBackdropColor = async ({
 };
 
 // Keep native capture eligibility separate from DOM-only filter chains.
-const splitBackdropBlur = (filter: string) => {
+export const splitBackdropBlur = (filter: string) => {
 	if (!filter.includes(' ')) return {before: '', blur: filter, after: ''};
 	const parts = filter.split(' ');
 	const index = parts.findIndex((part) => part.startsWith('blur('));
@@ -623,7 +648,11 @@ export const drawBackdropBlur = async ({
 	if (!plan) return false;
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const origin =
+		plane && plane.matrix.isIdentity && scale === 1
+			? {x: plane.rect.x - plane.parent.x, y: plane.rect.y - plane.parent.y}
+			: maskedOrigin(plane, scale);
+	const parent = origin ? plane : null;
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
@@ -634,8 +663,8 @@ export const drawBackdropBlur = async ({
 		? parent.canvas
 		: (projected?.canvas ??
 			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
+	const sourceLeft = left + (origin?.x ?? 0);
+	const sourceTop = top + (origin?.y ?? 0);
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.

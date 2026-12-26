@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	isBackdropColorFilter,
+	splitBackdropBlur,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -539,11 +543,19 @@ export const processNode = async ({
 		!precompositing.needsBlendMode;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
-	// Keep the mask and the blur on the same local surface, including
+	const maskFilter =
+		precompositing.needsMaskImage &&
+		computedStyle.backdropFilter &&
+		computedStyle.backdropFilter !== 'none' &&
+		(computedStyle.backdropFilter.startsWith('blur(') ||
+			(/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				(isBackdropColorFilter(computedStyle.backdropFilter) ||
+					(computedStyle.backdropFilter.includes('blur(') &&
+						splitBackdropBlur(computedStyle.backdropFilter) !== null))));
+	// Keep the mask and the filter on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
-		precompositing.needsMaskImage &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		maskFilter &&
 		opacity === 1 &&
 		scale === 1 &&
 		measured.is2D &&
@@ -1727,9 +1739,8 @@ export const processNode = async ({
 			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
 		);
 		const maskedBackdrop =
-			precompositing.needsMaskImage &&
+			maskFilter &&
 			computedStyle.clip === 'auto' &&
-			backdropBlur &&
 			(totalMatrix.isIdentity || transformedMask) &&
 			scale === 1 &&
 			(layerScale === scale ||
