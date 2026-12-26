@@ -646,6 +646,7 @@ export type TextMeasurement = {
 	scrollRoot: Element | null;
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
+	pivotX?: number | null;
 	pivotY: number | null;
 	pivotRoot: Element | null;
 	individualY: number;
@@ -720,7 +721,8 @@ const composeTransforms = ({
 	inherited: {x: number; y: number} | ProjectedOrigin | null;
 }) => {
 	const matrix = new DOMMatrix();
-	let left = 0;
+	const baseX = text?.pivotX ?? 0;
+	let left = baseX;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -796,7 +798,7 @@ const composeTransforms = ({
 			// Subtracting two float bounds with a shared translation can put
 			// a half-pixel layout offset just below the rounding boundary, even
 			// when the parent's translation is already part of the cutout.
-			const parentX = parent?.left ?? origin?.x ?? 0;
+			const parentX = parent?.left ?? origin?.x ?? baseX;
 			const parentY = parent?.top ?? origin?.y ?? baseY;
 			const precise = text || transforms[0].element instanceof SVGSVGElement;
 			const snapX =

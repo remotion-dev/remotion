@@ -109,9 +109,10 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'aligns the caption to the inner rotated backdrop foreground',
-	async () => {
+test.runIf(server.browser === 'chromium').each(['inside', 'beside'])(
+	'aligns a rotated caption %s a filtered layer',
+	async (placement) => {
+		const inside = placement === 'inside';
 		const panel = {
 			position: 'absolute',
 			transform: 'rotate(90deg)',
@@ -123,7 +124,7 @@ test.runIf(server.browser === 'chromium')(
 				[12.5, 12.25, 12.75, 12].map((left, index) => ({
 					frame: 0,
 					composition: {
-						id: 'NestedCaption' + row + index,
+						id: (inside ? 'NestedCaption' : 'SiblingCaption') + row + index,
 						width: 112,
 						height: 112,
 						durationInFrames: 1,
@@ -144,6 +145,7 @@ test.runIf(server.browser === 'chromium')(
 									<div
 										style={{
 											...panel,
+											backdropFilter: inside ? panel.backdropFilter : 'none',
 											left,
 											top,
 											width: 80,
@@ -154,14 +156,25 @@ test.runIf(server.browser === 'chromium')(
 										}}
 									>
 										Hello
+										{inside ? (
+											<div
+												style={{
+													position: 'absolute',
+													inset: '48px 16px 16px',
+													backdropFilter: 'invert(1)',
+												}}
+											/>
+										) : null}
+									</div>
+									{inside ? null : (
 										<div
 											style={{
 												position: 'absolute',
-												inset: '48px 16px 16px',
+												inset: '92px 16px 4px',
 												backdropFilter: 'invert(1)',
 											}}
 										/>
-									</div>
+									)}
 								</div>
 							</div>
 						),
@@ -462,6 +475,59 @@ test.runIf(server.browser === 'chromium')(
 									backdropFilter: 'brightness(1)',
 								}}
 							/>
+						</div>
+					</div>
+				),
+			},
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps a deep filter across unrotated foreground captures',
+	async () => {
+		const child = {
+			position: 'absolute',
+			inset: 5,
+			backdropFilter: 'brightness(1)',
+		} as const;
+		await expectNativePixels({
+			frame: 0,
+			scale: 1,
+			composition: {
+				id: 'DeepGlass',
+				width: 100,
+				height: 100,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+						<div
+							style={{
+								position: 'absolute',
+								top: 10.25,
+								left: 10.25,
+								width: 80,
+								height: 80,
+								transform: 'rotate(90deg)',
+								backdropFilter: 'brightness(1)',
+								background: 'red',
+							}}
+						>
+							<div style={child}>
+								<div
+									style={{position: 'absolute', inset: 0, background: 'blue'}}
+								/>
+								<div
+									style={{
+										...child,
+										transform: 'translateX(0px)',
+										backdropFilter: 'brightness(0.5)',
+									}}
+								>
+									<div style={child} />
+								</div>
+							</div>
 						</div>
 					</div>
 				),

@@ -2718,8 +2718,9 @@ export const processNode = async ({
 				skipSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
-				textLeft: snapped?.left ?? null,
-				rotated: !totalMatrix.isIdentity,
+				// An identity capture keeps the enclosing raster grid.
+				textLeft: rotated ? (snapped?.left ?? null) : parentLeft,
+				rotated: rotated || Boolean(internalState.backdropRoot?.rotated),
 				preserveBaseline:
 					skipSnap || Boolean(internalState.backdropRoot?.preserveBaseline),
 				element,

@@ -86,6 +86,7 @@ export const handleTextNode = async ({
 					hasFractionalScroll(span, internalState.backdropRoot.element, 'both')
 				: (internalState.backdropRoot?.preserveBaseline ?? null),
 			layerTop: null,
+			pivotX: internalState.backdropRoot?.textLeft,
 			pivotY: internalState.textPivotY,
 			pivotRoot: internalState.textPivotRoot,
 			individualY: 0,
