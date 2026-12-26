@@ -1775,10 +1775,9 @@ export const processNode = async ({
 				(computedStyle.backdropFilter.includes('blur(') &&
 					splitBackdropBlur(computedStyle.backdropFilter) !== null)) &&
 			totalMatrix.is2D &&
-			totalMatrix.a === 1 &&
-			totalMatrix.b === 0 &&
-			totalMatrix.c === 0 &&
-			totalMatrix.d === 1 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6 &&
 			layerScale === scale &&
 			!filter &&
 			!precompositing.needsMaskImage &&
@@ -1822,7 +1821,11 @@ export const processNode = async ({
 		// paint behind the plane before filtering in local coordinates.
 		// A pure translation only changes the parent sampling origin. Keep
 		// the layer on its local grid until the final draw applies the transform.
-		const translatedInput = isolatedBackdrop && !totalMatrix.isIdentity;
+		const translatedInput =
+			isolatedBackdrop &&
+			totalMatrix.a === 1 &&
+			totalMatrix.b === 0 &&
+			!totalMatrix.isIdentity;
 		const inputRect = translatedInput
 			? new DOMRect(
 					layerRect.x + totalMatrix.e,

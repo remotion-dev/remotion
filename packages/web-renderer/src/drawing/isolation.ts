@@ -318,8 +318,14 @@ export const getElementsNeedingIsolation = ({
 						ancestorStyle.clipPath,
 					) ||
 						backdropRootHint.test(ancestorStyle.willChange) ||
-						// The animation implies will-change even on an opaque plateau.
-						hasApplicableAnimation(parent, (keyframe) => 'opacity' in keyframe))
+						// Animations imply will-change even on a neutral plateau.
+						hasApplicableAnimation(
+							parent,
+							(keyframe) =>
+								'opacity' in keyframe ||
+								'filter' in keyframe ||
+								'backdropFilter' in keyframe,
+						))
 				) {
 					isolatedElements.add(parent);
 					break;

@@ -548,7 +548,11 @@ export const drawElement = async ({
 			if (!alignEdges) return new DOMRect(x, y, width, height);
 
 			// Chromium floors translated color samples in screen space only.
-			const snap = colorFilter && translated ? Math.floor : Math.round;
+			const snap =
+				colorFilter &&
+				(translated || (plane?.matrix.isIdentity && plane.origin))
+					? Math.floor
+					: Math.round;
 			const deviceLeft = snap(x);
 			const deviceTop = snap(y);
 			return new DOMRect(

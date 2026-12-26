@@ -1044,7 +1044,9 @@ test.runIf(server.browser === 'chromium')(
 	'samples only paint inside a backdrop root established by a clip, animation or will-change',
 	async () => {
 		const hints = [
-			'animation',
+			'opacity-animation',
+			'filter-animation',
+			'backdrop-filter-animation',
 			'clip',
 			'opacity',
 			'transform, opacity',
@@ -1074,19 +1076,19 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										...box,
-										...(hint === 'animation'
-											? {animation: 'opaque-plateau 1s -0.5s paused'}
+										...(hint.endsWith('-animation')
+											? {animation: hint + ' 1s -0.5s paused'}
 											: hint === 'clip'
 												? {clipPath: 'circle(50%)'}
 												: {willChange: hint}),
 									}}
 								>
-									{hint === 'animation' ? (
-										<style>
-											{
-												'@keyframes opaque-plateau { from { opacity: 0 } 25%, to { opacity: 1 } }'
-											}
-										</style>
+									{hint.endsWith('-animation') ? (
+										<style>{`
+                                     @keyframes opacity-animation {from {opacity:0} 25%, to {opacity:1}}
+                                     @keyframes filter-animation {from {filter:blur(1px)} 25%, to {filter:none}}
+                                     @keyframes backdrop-filter-animation {from {backdrop-filter:blur(1px)} 25%, to {backdrop-filter:none}}
+                                    `}</style>
 									) : null}
 									{local ? (
 										<div style={{...box, inset: '14px 26px', background}} />
@@ -1398,3 +1400,52 @@ test('keeps the parent blur under stationary and translated hinted roots', async
 		await render(true),
 	);
 });
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the outer filter on the parent pixel grid',
+	async () => {
+		const box = {position: 'absolute', inset: 0} as const;
+		await expectNativePixels({
+			columns: 2,
+			cases: [false, true].map((rotate) => ({
+				frame: 0,
+				composition: {
+					id: rotate ? 'RotatedBlur' : 'TranslatedInvert',
+					width: 112,
+					height: 80,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								...box,
+								background: 'linear-gradient(90deg,black 50%,white 50%)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									left: 20,
+									top: 8,
+									width: 64,
+									height: 64,
+									transform: rotate ? 'rotate(90deg)' : 'translateX(8.75px)',
+									willChange: 'opacity',
+									backdropFilter: rotate ? 'blur(4px)' : 'invert(1)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 16,
+										backdropFilter: 'blur(2px)',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+			})),
+		});
+	},
+);
