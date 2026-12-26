@@ -163,15 +163,18 @@ test('paints solid borders and rounded fills with shared edge coverage', async (
 	});
 });
 
-test('paints scaled rounded borders and their fills together', async (t) => {
+test('paints scaled and rotated rounded borders and their fills together', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
 		columns: 3,
 		cases: [
-			{radius: '20px / 5px', scale: 2},
-			{radius: '16px', scale: 1.25},
-			{radius: '50%', scale: 2},
-		].map(({radius, scale}, index) => ({
+			{radius: '20px / 5px', transform: 'scale(2)'},
+			{radius: '16px', transform: 'scale(1.25)'},
+			{radius: '50%', transform: 'scale(2)'},
+			{radius: '6px 20px', transform: 'rotate(12deg) scale(1.25)'},
+			{radius: '20px / 5px', transform: 'rotate(90deg)'},
+			{radius: '50%', transform: 'rotate(-6deg)'},
+		].map(({radius, transform}, index) => ({
 			frame: 0,
 			composition: {
 				id: 'scaled-border-' + index,
@@ -194,7 +197,7 @@ test('paints scaled rounded borders and their fills together', async (t) => {
 								border: '12px solid white',
 								borderRadius: radius,
 								backgroundColor: 'blue',
-								transform: 'scale(' + scale + ')',
+								transform,
 							}}
 						/>
 					</div>
