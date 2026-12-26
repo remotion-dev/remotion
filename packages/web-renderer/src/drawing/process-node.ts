@@ -2701,6 +2701,11 @@ export const processNode = async ({
 			(internalState.textPivotY === null || parentPivot !== null)
 				? transforms.getBackdropTextOrigin(origin)
 				: null;
+		const parentLeft = internalState.backdropRoot?.textLeft ?? null;
+		const relativeLeft =
+			parentPivot === null || parentLeft === null || !snapped
+				? null
+				: snapped.left - parentLeft;
 		const relativeTop =
 			parentPivot === null || !snapped ? null : snapped.top - parentPivot;
 		const outer = transforms.getOuterTranslation(origin);
@@ -2713,6 +2718,7 @@ export const processNode = async ({
 				skipSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
+				textLeft: snapped?.left ?? null,
 				rotated: !totalMatrix.isIdentity,
 				preserveBaseline:
 					skipSnap || Boolean(internalState.backdropRoot?.preserveBaseline),
@@ -2730,8 +2736,10 @@ export const processNode = async ({
 			...(snapped
 				? {
 						textPivotOffsetX:
-							(parentPivot === null ? internalState.textPivotOffsetX : 0) +
-							snapped.x,
+							internalState.textPivotOffsetX +
+							(relativeLeft === null
+								? snapped.x
+								: Math.round(relativeLeft) - relativeLeft),
 						textPivotOffsetY:
 							internalState.textPivotOffsetY +
 							(relativeTop === null

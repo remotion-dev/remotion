@@ -125,6 +125,7 @@ export const makeInternalState = ({
 			matrix: DOMMatrix;
 		} | null,
 		backdropRoot: null as {
+			textLeft: number | null;
 			rotated: boolean;
 			preserveBaseline: boolean;
 			element: Element;

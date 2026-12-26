@@ -1661,6 +1661,8 @@ export const calculateTransforms = ({
 			? (textMeasurement.pivotRoot ?? rootElement)
 			: (textMeasurement?.scrollRoot ?? rootElement);
 	const canSnapText = () => {
+		// The foreground walk can encounter another scroller below the removed rotation.
+		if (textMeasurement?.preserveBaseline) return false;
 		if (!canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false))
 			return false;
 		if (
@@ -1974,7 +1976,12 @@ export const calculateTransforms = ({
 				inherited: origin ?? inheritedTranslation,
 			});
 			return layerOffset && textParent
-				? {top: textParent.top, x: -layerOffset.x, y: -layerOffset.y}
+				? {
+						left: textParent.left,
+						top: textParent.top,
+						x: -layerOffset.x,
+						y: -layerOffset.y,
+					}
 				: null;
 		},
 		getTextAncestorY: () => {

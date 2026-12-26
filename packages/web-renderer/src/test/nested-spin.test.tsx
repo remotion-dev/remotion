@@ -1,3 +1,4 @@
+import {onTestFinished} from 'vitest';
 import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
@@ -117,52 +118,56 @@ test.runIf(server.browser === 'chromium')(
 			backdropFilter: 'brightness(1)',
 		} as const;
 		await expectNativePixels({
-			columns: 2,
-			cases: [12.5, 12.25, 12.75, 12].map((top, index) => ({
-				frame: 0,
-				composition: {
-					id: 'NestedCaption' + index,
-					width: 112,
-					height: 112,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+			columns: 4,
+			cases: [12.5, 12.25, 12.75, 12].flatMap((top, row) =>
+				[12.5, 12.25, 12.75, 12].map((left, index) => ({
+					frame: 0,
+					composition: {
+						id: 'NestedCaption' + row + index,
+						width: 112,
+						height: 112,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
 							<div
-								style={{
-									...panel,
-									left: 4.25,
-									top: 4.25,
-									width: 104,
-									height: 104,
-								}}
+								style={{position: 'absolute', inset: 0, background: 'black'}}
 							>
 								<div
 									style={{
 										...panel,
-										left: 12.5,
-										top,
-										width: 80,
-										height: 80,
-										color: 'white',
-										font: '16px monospace',
-										lineHeight: '21.5px',
+										left: 4.25,
+										top: 4.25,
+										width: 104,
+										height: 104,
 									}}
 								>
-									Hello
 									<div
 										style={{
-											position: 'absolute',
-											inset: '48px 16px 16px',
-											backdropFilter: 'invert(1)',
+											...panel,
+											left,
+											top,
+											width: 80,
+											height: 80,
+											color: 'white',
+											font: '16px monospace',
+											lineHeight: '21.5px',
 										}}
-									/>
+									>
+										Hello
+										<div
+											style={{
+												position: 'absolute',
+												inset: '48px 16px 16px',
+												backdropFilter: 'invert(1)',
+											}}
+										/>
+									</div>
 								</div>
 							</div>
-						</div>
-					),
-				},
-			})),
+						),
+					},
+				})),
+			),
 		});
 	},
 );
@@ -276,14 +281,14 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'retains fractional baseline spacing in a scrolled rotated foreground',
-	async (t) => {
+test.runIf(server.browser === 'chromium').each(['inside', 'outside'])(
+	'retains fractional baseline spacing in a rotated foreground with scrolling %s',
+	async (location) => {
 		const paint = vi.spyOn(
 			OffscreenCanvasRenderingContext2D.prototype,
 			'fillText',
 		);
-		t.onTestFinished(() => {
+		onTestFinished(() => {
 			paint.mockRestore();
 		});
 		await renderStillOnWeb({
@@ -296,7 +301,7 @@ test.runIf(server.browser === 'chromium')(
 				component: () => (
 					<div
 						ref={(node) => {
-							if (node)
+							if (node && location === 'outside')
 								Object.defineProperty(node, 'scrollTop', {
 									value: 0.5,
 									configurable: true,
@@ -316,8 +321,21 @@ test.runIf(server.browser === 'chromium')(
 								backdropFilter: 'brightness(1)',
 							}}
 						>
-							<div style={{position: 'absolute', left: 20, top: 10}}>A</div>
-							<div style={{position: 'absolute', left: 80, top: 10.25}}>B</div>
+							<div
+								ref={(node) => {
+									if (node && location === 'inside')
+										Object.defineProperty(node, 'scrollTop', {
+											value: 0.5,
+											configurable: true,
+										});
+								}}
+								style={{position: 'absolute', inset: 0, overflow: 'auto'}}
+							>
+								<div style={{position: 'absolute', left: 20, top: 10}}>A</div>
+								<div style={{position: 'absolute', left: 80, top: 10.25}}>
+									B
+								</div>
+							</div>
 							<div
 								style={{
 									position: 'absolute',

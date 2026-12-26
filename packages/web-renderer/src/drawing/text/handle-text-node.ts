@@ -1,6 +1,9 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../../internal-state';
-import type {TransformStyleCache} from '../calculate-transforms';
+import {
+	hasFractionalScroll,
+	type TransformStyleCache,
+} from '../calculate-transforms';
 import {isFlexOrGridContainer} from '../isolation';
 import type {ProcessNodeReturnValue} from '../process-node';
 import {processNode} from '../process-node';
@@ -78,7 +81,10 @@ export const handleTextNode = async ({
 			internalState.layoutTranslation.scrollRoot ?? rootElement;
 		const textMeasurement = {
 			scrollRoot,
-			preserveBaseline: internalState.backdropRoot?.preserveBaseline ?? null,
+			preserveBaseline: internalState.backdropRoot?.rotated
+				? internalState.backdropRoot.preserveBaseline ||
+					hasFractionalScroll(span, internalState.backdropRoot.element, 'both')
+				: (internalState.backdropRoot?.preserveBaseline ?? null),
 			layerTop: null,
 			pivotY: internalState.textPivotY,
 			pivotRoot: internalState.textPivotRoot,
