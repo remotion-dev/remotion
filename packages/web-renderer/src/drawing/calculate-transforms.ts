@@ -854,6 +854,7 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
+			textParent,
 			layerOffset: textParent
 				? {x: textParent.left - left, y: textParent.top - top}
 				: null,
@@ -1901,9 +1902,6 @@ export const calculateTransforms = ({
 			!transforms[0].translate,
 		dimensions: snapReplacedBox ? paintBox : dimensions,
 
-		// Foreground text is measured against the layout box even if the
-		// panel itself has already snapped to a paint box.
-		layoutDimensions: dimensions,
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
 		canSnapLayer,
@@ -1963,6 +1961,18 @@ export const calculateTransforms = ({
 			});
 			if (measurement.layerTop === null) return null;
 			return {top: measurement.layerTop, offset: matrix.f - totalMatrix.f};
+		},
+		// Match the nearest non-translation layer used by the text walk.
+		// The rotated wrapper may be outside the restarted panel capture.
+		getBackdropTextBox: () => {
+			const {textParent} = composeTransforms({
+				transforms,
+				snapLayers: true,
+				text: textOrigin(null),
+				scrollBetween: null,
+				inherited: null,
+			});
+			return textParent ?? dimensions;
 		},
 		getTextAncestorY: () => {
 			if (!transforms.some((t) => t.element !== element && t.translate))

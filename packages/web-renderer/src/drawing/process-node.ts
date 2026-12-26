@@ -2685,7 +2685,7 @@ export const processNode = async ({
 	}
 
 	const getBackdropState = (tinted: boolean) => {
-		const layout = transforms.layoutDimensions;
+		const layout = transforms.getBackdropTextBox();
 		// Each foreground capture removes its own rotation. Resolve the
 		// baseline relative to the enclosing bitmap and apply the local
 		// horizontal correction once on the new grid.
