@@ -8,6 +8,8 @@ import type {HtmlInCanvasContext} from './html-in-canvas';
 import {drawWithHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
 
+const activeCaptureRoots = new Set<Element>();
+
 export type HtmlInCanvasLayerOutcome =
 	| {native: true}
 	| {native: false; reason: string; shouldWarn: boolean; paintTimedOut?: true};
@@ -39,7 +41,23 @@ export const createLayer = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
-	using _scopedIds = scopeCollidingIds(element);
+	// Only scope colliding IDs at the top-level capture root so nested layers
+	// inside compose() never treat an earlier sibling ID in the same composition
+	// as an external collision (even when the top-level fast path found none).
+	const isTopLevelCapture = !Array.from(activeCaptureRoots).some(
+		(active) => active === element || active.contains(element),
+	);
+	using _captureRoot = isTopLevelCapture
+		? (() => {
+				activeCaptureRoots.add(element);
+				return {
+					[Symbol.dispose]: () => {
+						activeCaptureRoots.delete(element);
+					},
+				};
+			})()
+		: null;
+	using _scopedIds = isTopLevelCapture ? scopeCollidingIds(element) : null;
 	const scaledWidth = Math.ceil(cutout.width * scale);
 	const scaledHeight = Math.ceil(cutout.height * scale);
 	const drawDom = async (state: InternalState) => {

@@ -7,6 +7,10 @@ import {
 	type RasterImageLoaderState,
 } from './raster-image-loader';
 import {
+	getActiveScopedIdMap,
+	rewriteScopedCssText,
+} from './scope-colliding-ids';
+import {
 	captureSvgTemplateStyle,
 	sourceRelativeLength,
 	svgVariablePattern,
@@ -276,6 +280,11 @@ const snapshotMaskStylesheet = (element: SVGStyleElement, copy: SVGElement) => {
 
 		freezeMedia(style.sheet!.cssRules);
 		css = serialize(style.sheet!.cssRules);
+	}
+
+	const scopedIdMap = getActiveScopedIdMap(element);
+	if (scopedIdMap && css) {
+		css = rewriteScopedCssText(css, element, scopedIdMap);
 	}
 
 	const text = element.textContent;

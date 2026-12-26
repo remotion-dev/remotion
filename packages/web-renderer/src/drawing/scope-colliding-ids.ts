@@ -1,9 +1,10 @@
 import {selectorFor} from '../get-element-selector';
+import {splitAtTopLevel} from './background-image-rect';
 import {rewriteSvgStyleHeaders} from './has-excluded-svg-style-at-rule';
 import {getLocalSvgFragmentId} from './local-svg-fragment';
 import {parseUrlFunction} from './mask-image';
 
-const activeRoots = new Set<Element>();
+const activeIdMaps = new Map<Element, ReadonlyMap<string, string>>();
 const rootScopes = new WeakMap<
 	Element,
 	{prefix: string; nextIndex: number; ids: Map<string, string>}
@@ -61,6 +62,74 @@ const rewriteCssUrls = (
 		return `url(#${replacement})`;
 	});
 	return changed ? rewritten : null;
+};
+
+const rewriteIdSelectorsInList = (
+	selectorText: string,
+	idMap: ReadonlyMap<string, string>,
+): string | null => {
+	if (!selectorText.includes('#')) return null;
+	const matched: string[] = [];
+	for (const selector of splitAtTopLevel(selectorText, ',')) {
+		if (!selector.includes('#')) continue;
+		let changed = false;
+		const rewritten = selector.replace(
+			cssIdSelectorPattern,
+			(token, rawId: string | undefined) => {
+				if (rawId === undefined) return token;
+				const scopedId = idMap.get(decodeCssIdent(rawId));
+				if (!scopedId) return token;
+				changed = true;
+				return `#${scopedId}`;
+			},
+		);
+		if (changed) {
+			matched.push(rewritten);
+		}
+	}
+
+	return matched.length > 0 ? matched.join(', ') : null;
+};
+
+/**
+ * Returns the active colliding-ID rename map for an element inside a currently
+ * scoped capture root, or `null` if no IDs are currently scoped for it.
+ */
+export const getActiveScopedIdMap = (
+	element: Element,
+): ReadonlyMap<string, string> | null => {
+	for (const [root, idMap] of activeIdMaps) {
+		if (root === element || root.contains(element)) {
+			return idMap;
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Rewrites `url(#...)` references and `#id` selector headers in detached CSS
+ * text (for example inside a cloned SVG's `<style>` before serialization)
+ * without mutating any live `<style>` element in the document.
+ */
+export const rewriteScopedCssText = (
+	text: string,
+	element: Element,
+	idMap: ReadonlyMap<string, string>,
+): string => {
+	const resolveId = (id: string) => idMap.get(id) ?? null;
+	const urlsRewritten = rewriteCssUrls(text, element, resolveId) ?? text;
+	if (!urlsRewritten.includes('#')) {
+		return urlsRewritten;
+	}
+
+	return rewriteSvgStyleHeaders(urlsRewritten, (header) =>
+		header.replace(cssIdSelectorPattern, (token, rawId: string | undefined) => {
+			if (rawId === undefined) return token;
+			const scopedId = idMap.get(decodeCssIdent(rawId));
+			return scopedId ? `#${scopedId}` : token;
+		}),
+	);
 };
 
 const collectCssUrlIds = (
@@ -141,6 +210,195 @@ const setAttributePreservingNamespace = (
 	}
 };
 
+const collectScopedIdRules = ({
+	source,
+	ownerWindow,
+	root,
+	idMap,
+	resolveId,
+	output,
+}: {
+	source: CSSStyleSheet | CSSRuleList;
+	ownerWindow: Window & typeof globalThis;
+	root: Element;
+	idMap: ReadonlyMap<string, string>;
+	resolveId: (id: string) => string | null;
+	output: string[];
+}) => {
+	let rules: CSSRuleList;
+	if (source instanceof ownerWindow.CSSStyleSheet) {
+		if (
+			source.disabled ||
+			(source.media.mediaText &&
+				!ownerWindow.matchMedia(source.media.mediaText).matches)
+		) {
+			return;
+		}
+
+		try {
+			rules = source.cssRules;
+		} catch {
+			// Cross-origin stylesheets throw SecurityError on cssRules access.
+			return;
+		}
+	} else {
+		rules = source;
+	}
+
+	for (const rule of rules) {
+		if (
+			ownerWindow.CSSStartingStyleRule &&
+			rule instanceof ownerWindow.CSSStartingStyleRule
+		) {
+			continue;
+		}
+
+		if (rule instanceof ownerWindow.CSSImportRule) {
+			if (
+				rule.supportsText &&
+				!ownerWindow.CSS.supports(`(${rule.supportsText})`)
+			) {
+				continue;
+			}
+
+			if (rule.styleSheet) {
+				collectScopedIdRules({
+					source: rule.styleSheet,
+					ownerWindow,
+					root,
+					idMap,
+					resolveId,
+					output,
+				});
+			}
+
+			continue;
+		}
+
+		if (rule instanceof ownerWindow.CSSMediaRule) {
+			if (!ownerWindow.matchMedia(rule.conditionText).matches) continue;
+			collectScopedIdRules({
+				source: rule.cssRules,
+				ownerWindow,
+				root,
+				idMap,
+				resolveId,
+				output,
+			});
+			continue;
+		}
+
+		if (
+			ownerWindow.CSSSupportsRule &&
+			rule instanceof ownerWindow.CSSSupportsRule
+		) {
+			if (!ownerWindow.CSS.supports(rule.conditionText)) continue;
+			collectScopedIdRules({
+				source: rule.cssRules,
+				ownerWindow,
+				root,
+				idMap,
+				resolveId,
+				output,
+			});
+			continue;
+		}
+
+		if (
+			ownerWindow.CSSContainerRule &&
+			rule instanceof ownerWindow.CSSContainerRule
+		) {
+			const nested: string[] = [];
+			collectScopedIdRules({
+				source: rule.cssRules,
+				ownerWindow,
+				root,
+				idMap,
+				resolveId,
+				output: nested,
+			});
+			if (nested.length > 0) {
+				output.push(
+					`@container ${rule.conditionText} { ${nested.join('\n')} }`,
+				);
+			}
+
+			continue;
+		}
+
+		if (ownerWindow.CSSScopeRule && rule instanceof ownerWindow.CSSScopeRule) {
+			const nested: string[] = [];
+			collectScopedIdRules({
+				source: rule.cssRules,
+				ownerWindow,
+				root,
+				idMap,
+				resolveId,
+				output: nested,
+			});
+			if (nested.length > 0) {
+				const start = rule.start ? ` (${rule.start})` : '';
+				const end = rule.end ? ` to (${rule.end})` : '';
+				output.push(`@scope${start}${end} { ${nested.join('\n')} }`);
+			}
+
+			continue;
+		}
+
+		if (
+			ownerWindow.CSSLayerBlockRule &&
+			rule instanceof ownerWindow.CSSLayerBlockRule
+		) {
+			collectScopedIdRules({
+				source: rule.cssRules,
+				ownerWindow,
+				root,
+				idMap,
+				resolveId,
+				output,
+			});
+			continue;
+		}
+
+		if (rule instanceof ownerWindow.CSSStyleRule) {
+			const rewrittenSelector = rewriteIdSelectorsInList(
+				rule.selectorText,
+				idMap,
+			);
+			const nestedRules: string[] = [];
+			if (rule.cssRules?.length) {
+				collectScopedIdRules({
+					source: rule.cssRules,
+					ownerWindow,
+					root,
+					idMap,
+					resolveId,
+					output: nestedRules,
+				});
+			}
+
+			if (rewrittenSelector !== null) {
+				const rawCssText = rule.style.cssText;
+				const declarations =
+					rawCssText && /[uU][rR][lL]\(/.test(rawCssText)
+						? (rewriteCssUrls(rawCssText, root, resolveId) ?? rawCssText)
+						: rawCssText;
+				const childText = rule.cssRules?.length
+					? Array.from(rule.cssRules, (child) => {
+							const text = child.cssText;
+							return rewriteScopedCssText(text, root, idMap);
+						}).join('\n')
+					: '';
+				if (declarations || childText) {
+					output.push(`${rewrittenSelector} { ${declarations} ${childText} }`);
+				}
+			} else if (nestedRules.length > 0) {
+				output.push(`${rule.selectorText} { ${nestedRules.join('\n')} }`);
+			}
+		}
+	}
+};
+
 /**
  * Temporarily scopes colliding SVG/CSS fragment IDs inside `root` during frame
  * capture so both HTML-in-Canvas and the built-in DOM composer resolve `#id`
@@ -149,9 +407,16 @@ const setAttributePreservingNamespace = (
  *
  * Fast-path no-op when no `[id]` inside `root` collides with an earlier element
  * outside `root`, or when no colliding ID is referenced inside `root`.
+ *
+ * Never mutates live `<style>` elements (which apply document-wide and would
+ * flicker a visible `<Player>`). Instead, stylesheet `url(#...)` references and
+ * `#id` selector rules are routed through a temporary `adoptedStyleSheets`
+ * sheet targeting only elements inside `root` or the renamed IDs, while
+ * detached SVG serialization rewrites cloned `<style>` text via
+ * `rewriteScopedCssText()`.
  */
 export const scopeCollidingIds = (root: Element): Disposable | null => {
-	for (const active of activeRoots) {
+	for (const active of activeIdMaps.keys()) {
 		if (active === root || active.contains(root)) {
 			return null;
 		}
@@ -215,11 +480,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		element: Element;
 		originalStyle: string;
 	}[] = [];
-	const styleElements: {
-		element: HTMLStyleElement | SVGStyleElement;
-		originalText: string;
-	}[] = [];
-	const externalCssCandidates: {
+	const stylesheetUrlCandidates: {
 		element: Element;
 		properties: string[];
 	}[] = [];
@@ -230,20 +491,6 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 			element instanceof HTMLStyleElement ||
 			element instanceof SVGStyleElement
 		) {
-			const type = element.getAttribute('type')?.trim().toLowerCase();
-			const text = element.textContent;
-			if ((!type || type === 'text/css') && text) {
-				if (
-					/[uU][rR][lL]\(/.test(text) &&
-					collectCssUrlIds(text, element, collidingNodes, referencedIds)
-				) {
-					styleElements.push({element, originalText: text});
-				} else if (text.includes('#')) {
-					// Check later whether any rule header references a rewritten ID.
-					styleElements.push({element, originalText: text});
-				}
-			}
-
 			continue;
 		}
 
@@ -300,7 +547,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		}
 
 		if (matchedProperties.length > 0) {
-			externalCssCandidates.push({element, properties: matchedProperties});
+			stylesheetUrlCandidates.push({element, properties: matchedProperties});
 		}
 	}
 
@@ -356,27 +603,19 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		originalValue: string;
 	}[] = [];
 	const mutatedStyles: {element: Element; originalStyle: string}[] = [];
-	const mutatedStyleElements: {
-		element: HTMLStyleElement | SVGStyleElement;
-		originalText: string;
-	}[] = [];
 	let overrideSheet: CSSStyleSheet | null = null;
 	let restored = false;
 
 	const restore = () => {
 		if (restored) return;
 		restored = true;
-		activeRoots.delete(root);
+		activeIdMaps.delete(root);
 
 		if (overrideSheet !== null) {
 			treeRoot.adoptedStyleSheets = treeRoot.adoptedStyleSheets.filter(
 				(sheet) => sheet !== overrideSheet,
 			);
 			overrideSheet = null;
-		}
-
-		for (const entry of mutatedStyleElements) {
-			entry.element.textContent = entry.originalText;
 		}
 
 		for (const entry of mutatedStyles) {
@@ -448,37 +687,31 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 			}
 		}
 
-		for (const entry of styleElements) {
-			const urlsRewritten =
-				rewriteCssUrls(entry.originalText, entry.element, resolveId) ??
-				entry.originalText;
-			const rewritten = urlsRewritten.includes('#')
-				? rewriteSvgStyleHeaders(urlsRewritten, (header) =>
-						header.replace(
-							cssIdSelectorPattern,
-							(token, rawId: string | undefined) => {
-								if (rawId === undefined) return token;
-								const scopedId = idMap.get(decodeCssIdent(rawId));
-								return scopedId ? `#${scopedId}` : token;
-							},
-						),
-					)
-				: urlsRewritten;
-			if (rewritten !== entry.originalText) {
-				entry.element.textContent = rewritten;
-				mutatedStyleElements.push(entry);
-			}
-		}
-
-		// Any remaining computed url(#...) pointing to a rewritten ID must come
-		// from an external stylesheet. Override via adoptedStyleSheets so [style]
-		// selectors on elements without inline styles stay untouched.
 		if (
-			externalCssCandidates.length > 0 &&
 			typeof ownerWindow.CSSStyleSheet?.prototype?.replaceSync === 'function'
 		) {
 			const rules: string[] = [];
-			for (const {element, properties} of externalCssCandidates) {
+
+			// Copy stylesheet rules targeting any renamed #id into the temporary sheet
+			// (using the scoped #id so host/Player elements are unaffected).
+			for (const sheet of [
+				...treeRoot.styleSheets,
+				...treeRoot.adoptedStyleSheets,
+			]) {
+				collectScopedIdRules({
+					source: sheet,
+					ownerWindow,
+					root,
+					idMap,
+					resolveId,
+					output: rules,
+				});
+			}
+
+			// Any remaining computed url(#...) pointing to a rewritten ID comes from
+			// a stylesheet (external or embedded <style>). Override per element via
+			// adoptedStyleSheets so live <style> tags and [style] selectors stay untouched.
+			for (const {element, properties} of stylesheetUrlCandidates) {
 				const computed = ownerWindow.getComputedStyle(element);
 				const declarations: string[] = [];
 				for (const property of properties) {
@@ -506,7 +739,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		}
 
 		cancelSpuriousTransitions();
-		activeRoots.add(root);
+		activeIdMaps.set(root, idMap);
 		return {[Symbol.dispose]: restore};
 	} catch (error) {
 		restore();

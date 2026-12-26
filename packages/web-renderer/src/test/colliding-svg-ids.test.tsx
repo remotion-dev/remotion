@@ -112,16 +112,16 @@ test('scopeCollidingIds is a fast-path no-op when there are no colliding or refe
 	expect(target.querySelector('#unreferenced-shared')).not.toBeNull();
 });
 
-test('scopeCollidingIds rewrites colliding referenced IDs deterministically and restores DOM cleanly', (t) => {
+test('scopeCollidingIds rewrites colliding referenced IDs without mutating live <style> tags and restores DOM cleanly', (t) => {
 	const prior = document.createElement('div');
 	prior.innerHTML =
-		'<svg><defs><linearGradient id="shared-grad"/><mask id="shared-mask"/><g id="shared-sym"/></defs></svg>';
+		'<svg><style>.s { fill: url(#shared-grad); }</style><defs><linearGradient id="shared-grad"/><mask id="shared-mask"/><g id="shared-sym"/></defs><rect class="s" width="10" height="10"/></svg>';
 	const target = document.createElement('div');
 	target.innerHTML =
-		'<svg><style>#shared-grad stop { stop-color: red; } .s { fill: url(#shared-grad); }</style><defs><linearGradient id="shared-grad"><stop offset="0%"/></linearGradient><mask id="shared-mask"><rect width="10" height="10" fill="white"/></mask><g id="shared-sym"><rect width="5" height="5"/></g></defs><rect class="s" fill="url(#shared-grad)"/><use href="#shared-sym"/><use xlink:href="#shared-sym"/></svg><div class="ext-masked" style="mask-image: url(#shared-mask)"></div>';
+		'<svg><style>#shared-grad stop { stop-color: rgb(220, 38, 38); } .s { fill: url(#shared-grad); }</style><defs><linearGradient id="shared-grad"><stop offset="0%"/></linearGradient><mask id="shared-mask"><rect width="10" height="10" fill="white"/></mask><g id="shared-sym"><rect width="5" height="5"/></g></defs><rect class="s" fill="url(#shared-grad)"/><use href="#shared-sym"/><use xlink:href="#shared-sym"/></svg><div class="ext-masked" style="mask-image: url(#shared-mask)"></div>';
 	const extStyle = document.createElement('style');
 	extStyle.textContent =
-		'.ext-only { mask-image: url(#shared-mask); } .ext-only[style] { opacity: 0.1; }';
+		'.ext-only { mask-image: url(#shared-mask); } .ext-only[style] { opacity: 0.1; } #shared-sym { fill: rgb(220, 38, 38); }';
 	const extNode = document.createElement('div');
 	extNode.className = 'ext-only';
 	target.append(extNode);
@@ -135,6 +135,7 @@ test('scopeCollidingIds rewrites colliding referenced IDs deterministically and 
 	});
 
 	const originalHtml = target.innerHTML;
+	const originalStyleText = target.querySelector('style')!.textContent;
 	const initialSheets = document.adoptedStyleSheets.length;
 	let firstScopedId: string | null = null;
 
@@ -152,11 +153,20 @@ test('scopeCollidingIds rewrites colliding referenced IDs deterministically and 
 		expect(target.querySelector('rect.s')!.getAttribute('fill')).toBe(
 			`url(#${firstScopedId})`,
 		);
-		expect(target.querySelector('style')!.textContent).toContain(
-			`#${firstScopedId} stop`,
+		// Live <style> stays untouched so prior/<Player> elements never flicker.
+		expect(target.querySelector('style')!.textContent).toBe(originalStyleText);
+		expect(getComputedStyle(prior.querySelector('rect.s')!).fill).toContain(
+			'#shared-grad',
 		);
-		expect(target.querySelector('style')!.textContent).toContain(
-			`url(#${firstScopedId})`,
+		expect(getComputedStyle(target.querySelector('rect.s')!).fill).toContain(
+			`#${firstScopedId}`,
+		);
+		// Host and embedded #id rules still apply to the renamed nodes.
+		expect(
+			getComputedStyle(target.querySelector('linearGradient stop')!).stopColor,
+		).toBe('rgb(220, 38, 38)');
+		expect(getComputedStyle(target.querySelector('g')!).fill).toBe(
+			'rgb(220, 38, 38)',
 		);
 		expect(target.querySelector('use')!.getAttribute('href')).toBe(
 			`#${target.querySelector('g')!.id}`,
@@ -440,6 +450,119 @@ test('scopes chained references and duplicate IDs across sibling SVGs when <Play
 						</linearGradient>
 					</defs>
 					<rect width={80} height={80} fill="url(#dup-grad)" />
+				</svg>
+			</AbsoluteFill>
+		);
+	};
+
+	const expected = await renderCompositionPixels({
+		component: Comp,
+		frame: 15,
+		width,
+		height,
+		allowHtmlInCanvas: false,
+	});
+
+	const unmountPlayer = mountPlayer(Comp, width, height);
+	t.onTestFinished(unmountPlayer);
+
+	const withPlayer = await renderCompositionPixels({
+		component: Comp,
+		frame: 15,
+		width,
+		height,
+		allowHtmlInCanvas: false,
+	});
+
+	expect(countDifferentPixels(withPlayer, expected)).toBe(0);
+});
+
+test('does not scope nested layers as collisions when exporting without <Player>', async () => {
+	const width = 200;
+	const height = 100;
+
+	// Two sibling opacity layers each define #card-m. In browser document order,
+	// both cards must resolve url(#card-m) to the first mask (30px wide).
+	const Comp = () => (
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#ffffff',
+				flexDirection: 'row',
+				alignItems: 'center',
+				justifyContent: 'space-evenly',
+			}}
+		>
+			<div style={{opacity: 0.5, width: 70, height: 70, position: 'relative'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<mask id="nested-card-m">
+							<rect x={0} y={0} width={30} height={70} fill="white" />
+						</mask>
+					</defs>
+				</svg>
+				<div
+					style={{
+						width: 70,
+						height: 70,
+						backgroundColor: '#2563eb',
+						maskImage: 'url(#nested-card-m)',
+					}}
+				/>
+			</div>
+			<div style={{opacity: 0.5, width: 70, height: 70, position: 'relative'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<mask id="nested-card-m">
+							<rect x={0} y={0} width={70} height={70} fill="white" />
+						</mask>
+					</defs>
+				</svg>
+				<div
+					style={{
+						width: 70,
+						height: 70,
+						backgroundColor: '#2563eb',
+						maskImage: 'url(#nested-card-m)',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	);
+
+	const pixels = await renderCompositionPixels({
+		component: Comp,
+		frame: 0,
+		width,
+		height,
+		allowHtmlInCanvas: false,
+	});
+
+	// Right card starts around x=110..180; its right half (x=165, y=50) must be
+	// masked out to white just like the left card's right half.
+	const offset = (50 * width + 165) * 4;
+	expect([pixels[offset], pixels[offset + 1], pixels[offset + 2]]).toEqual([
+		255, 255, 255,
+	]);
+});
+
+test('renders embedded SVG <style> url(#...) without mutating live <style> when <Player> is mounted', async (t) => {
+	const width = 120;
+	const height = 120;
+
+	const Comp = () => {
+		const frame = useCurrentFrame();
+		const color = frame === 0 ? '#10b981' : '#ef4444';
+		return (
+			<AbsoluteFill style={{backgroundColor: '#ffffff', padding: 10}}>
+				<svg width={100} height={100}>
+					<style>{`.cls-embed-1 { fill: url(#embed-grad); }`}</style>
+					<defs>
+						<linearGradient id="embed-grad">
+							<stop offset="0%" stopColor={color} />
+							<stop offset="100%" stopColor={color} />
+						</linearGradient>
+					</defs>
+					<rect className="cls-embed-1" width={100} height={100} />
 				</svg>
 			</AbsoluteFill>
 		);

@@ -2764,3 +2764,116 @@ test('renders colliding SVG gradient and mask references in native HTML-in-Canva
 	expect(host.querySelector('#native-repro-shared-grad')).not.toBeNull();
 	expect(host.querySelector('#native-repro-shared-mask')).not.toBeNull();
 });
+
+test('preserves host #id CSS rules and embedded SVG <style> in native HTML-in-Canvas when <Player> is mounted', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const hostStyle = document.createElement('style');
+	hostStyle.textContent = `
+		#native-host-logo { fill: rgb(220, 38, 38); }
+		#native-host-grad stop { stop-color: rgb(37, 99, 235); }
+	`;
+	document.head.appendChild(hostStyle);
+	t.onTestFinished(() => hostStyle.remove());
+
+	const width = 260;
+	const height = 100;
+	const Comp = () => {
+		const frame = useCurrentFrame();
+		const color = frame === 0 ? '#10b981' : '#f97316';
+		return (
+			<div
+				style={{
+					width,
+					height,
+					display: 'flex',
+					flexDirection: 'row',
+					alignItems: 'center',
+					justifyContent: 'space-evenly',
+					backgroundColor: '#ffffff',
+				}}
+			>
+				<svg width={70} height={70}>
+					<style>{`.native-cls-1 { fill: url(#native-embed-grad); }`}</style>
+					<defs>
+						<linearGradient id="native-embed-grad">
+							<stop offset="0%" stopColor={color} />
+							<stop offset="100%" stopColor={color} />
+						</linearGradient>
+						<linearGradient id="native-host-grad">
+							<stop offset="0%" />
+							<stop offset="100%" />
+						</linearGradient>
+						<rect id="native-host-logo" width={30} height={30} />
+					</defs>
+					<rect className="native-cls-1" width={35} height={70} />
+					<rect x={35} width={35} height={70} fill="url(#native-host-grad)" />
+				</svg>
+				<svg width={70} height={70}>
+					<use href="#native-host-logo" x={20} y={20} />
+				</svg>
+			</div>
+		);
+	};
+
+	const renderFrame = async () => {
+		const spy = spyOnNativeDraw();
+		try {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'native-host-id-css-rules',
+					component: Comp,
+					width,
+					height,
+					fps: 30,
+					durationInFrames: 30,
+				},
+				frame: 15,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			});
+			expect(spy).toHaveBeenCalled();
+			const bitmap = await createImageBitmap(
+				await result.blob({format: 'png'}),
+			);
+			try {
+				return readPixels(bitmap, width, height);
+			} finally {
+				bitmap.close();
+			}
+		} finally {
+			spy.mockRestore();
+		}
+	};
+
+	const expected = await renderFrame();
+
+	const host = document.createElement('div');
+	document.body.appendChild(host);
+	const root = createRoot(host);
+	t.onTestFinished(() => {
+		root.unmount();
+		host.remove();
+	});
+
+	flushSync(() => {
+		root.render(
+			<Player
+				acknowledgeRemotionLicense
+				component={Comp}
+				compositionWidth={width}
+				compositionHeight={height}
+				fps={30}
+				durationInFrames={30}
+				style={{width, height}}
+			/>,
+		);
+	});
+
+	const actual = await renderFrame();
+	expect(countDifferentPixels(actual, expected)).toBe(0);
+});

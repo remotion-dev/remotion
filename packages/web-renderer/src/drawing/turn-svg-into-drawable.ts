@@ -5,6 +5,10 @@ import {
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {
+	getActiveScopedIdMap,
+	rewriteScopedCssText,
+} from './scope-colliding-ids';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
 
@@ -1694,12 +1698,15 @@ export const turnSvgIntoDrawable = (
 	const properties = Array.from(visibilityVariables, (name) =>
 		registrations.get(name),
 	).filter(Boolean);
+	const scopedIdMap = getActiveScopedIdMap(svg);
+	const hasScopedStyles = Boolean(scopedIdMap && styles.length > 0);
 	const svgForSerialization =
 		!inherited &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
 		!hasDisabledStyles &&
+		!hasScopedStyles &&
 		!needsExplicitDimensions &&
 		!carryLiveRules &&
 		!hasRepairedStyles &&
@@ -1841,6 +1848,21 @@ export const turnSvgIntoDrawable = (
 
 						return rule.cssText;
 					}).join('') || '/* Empty stylesheet rules. */';
+			}
+		}
+	}
+
+	if (hasScopedStyles && scopedIdMap) {
+		for (const style of svgForSerialization.querySelectorAll('style')) {
+			const type = style.getAttribute('type')?.trim().toLowerCase();
+			if ((type && type !== 'text/css') || !style.textContent) continue;
+			const rewritten = rewriteScopedCssText(
+				style.textContent,
+				svg,
+				scopedIdMap,
+			);
+			if (rewritten !== style.textContent) {
+				style.textContent = rewritten;
 			}
 		}
 	}
