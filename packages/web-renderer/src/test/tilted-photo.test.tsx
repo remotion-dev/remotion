@@ -535,3 +535,65 @@ test.runIf(server.browser === 'chromium')(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'reduces a cover crop before projecting a polygon-clipped card',
+	async () => {
+		// Reducing the visible 640 × 360 crop to 160 × 90 samples
+		// halfway between each pair of two-pixel bands. Use an even contrast
+		// so both software and hardware sampling give exactly 100.
+		const source = document.createElement('canvas');
+		source.width = 640;
+		source.height = 480;
+		const ctx = source.getContext('2d')!;
+		ctx.fillRect(0, 0, 640, 480);
+		ctx.fillStyle = '#c8c8c8';
+		for (let y = 0; y < 480; y += 4) ctx.fillRect(0, y, 640, 2);
+		const bands = source.toDataURL();
+		source.width = 128;
+		source.height = 72;
+		ctx.fillStyle = '#646464';
+		ctx.fillRect(0, 0, 128, 72);
+		const reduced = source.toDataURL();
+		const card = (url: string) => ({
+			...composition,
+			width: 160,
+			height: 112,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 16,
+							top: 20,
+							width: 128,
+							height: 72,
+							transform: 'perspective(220px) rotateY(12deg)',
+							clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)',
+						}}
+					>
+						<Img
+							src={url}
+							style={{width: '100%', height: '100%', objectFit: 'cover'}}
+						/>
+					</div>
+				</div>
+			),
+		});
+		const render = async (url: string) =>
+			(
+				await renderStillOnWeb({
+					composition: card(url),
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		await expectExactPixels(
+			card(reduced),
+			await render(reduced),
+			await render(bands),
+		);
+	},
+);

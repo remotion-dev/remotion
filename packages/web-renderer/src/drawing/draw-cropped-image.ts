@@ -222,6 +222,7 @@ export const drawRoundedCanvas = ({
 // scaled to the same size. Canvas can reuse a downsampled decode even at
 // low quality. Copy the visible texels at 1:1 before scaling the crop.
 export const drawCroppedImage = async ({
+	projected,
 	ctx,
 	image,
 	fit,
@@ -232,6 +233,7 @@ export const drawCroppedImage = async ({
 	image: HTMLImageElement;
 	fit: ObjectFitResult;
 	buffers: ImageCropBuffer;
+	projected: boolean;
 	snapped: boolean;
 }) => {
 	const {
@@ -338,6 +340,55 @@ export const drawCroppedImage = async ({
 			}
 		} finally {
 			bitmap.close();
+		}
+	}
+
+	// Reduce by whole powers of two from the visible crop origin before
+	// the final bilinear sample. A single pass aliases fine stripes on a
+	// perspective card. The last texel may only be partially visible.
+	if (projected && a === 1 && d === 1 && b === 0 && c === 0) {
+		const ratio = Math.min(sourceWidth / destWidth, sourceHeight / destHeight);
+		const divisor = 2 ** Math.floor(Math.log2(ratio));
+		const w = sourceWidth / divisor;
+		const h = sourceHeight / divisor;
+		// Skip a redundant pass at an exact power of two. The transient
+		// surface is at most a quarter of the source area.
+		if (
+			divisor > 1 &&
+			(w !== destWidth || h !== destHeight) &&
+			fitsCropBudget(Math.ceil(w), Math.ceil(h))
+		) {
+			const reduced = new OffscreenCanvas(Math.ceil(w), Math.ceil(h));
+			try {
+				const target = reduced.getContext('2d');
+				if (target) {
+					target.drawImage(
+						buffer.canvas,
+						sourceX - left,
+						sourceY - top,
+						sourceWidth,
+						sourceHeight,
+						0,
+						0,
+						w,
+						h,
+					);
+					ctx.drawImage(
+						reduced,
+						0,
+						0,
+						w,
+						h,
+						destX,
+						destY,
+						destWidth,
+						destHeight,
+					);
+					return true;
+				}
+			} finally {
+				reduced.width = 0;
+			}
 		}
 	}
 

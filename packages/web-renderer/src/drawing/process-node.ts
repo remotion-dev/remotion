@@ -2116,6 +2116,25 @@ export const processNode = async ({
 			}
 		};
 
+		// A polygon clips the projected photo after Chromium has reduced its
+		// cover crop. A painted or rounded wrapper uses its own layer instead.
+		const projectedPhoto =
+			is3DPrecomposition &&
+			scale === 1 &&
+			layerScale === 1 &&
+			totalMatrix.m34 !== 0 &&
+			!filter &&
+			!photoMask &&
+			!hasBackdrop &&
+			computedStyle.clipPath.startsWith('polygon(') &&
+			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+			computedStyle.backgroundImage === 'none' &&
+			computedStyle.borderWidth === '0px' &&
+			computedStyle.borderRadius === '0px' &&
+			element.childElementCount === 1 &&
+			element.firstElementChild instanceof HTMLImageElement
+				? element.firstElementChild
+				: null;
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
@@ -2125,6 +2144,8 @@ export const processNode = async ({
 				element,
 				logLevel,
 				internalState:
+					projectedPhoto ||
+					internalState.projectedPhoto ||
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
@@ -2169,6 +2190,7 @@ export const processNode = async ({
 									filter && precompositing.needsSvgClip ? element : null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
+								projectedPhoto,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
 									scrollRoot:
