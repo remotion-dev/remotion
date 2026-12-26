@@ -260,6 +260,10 @@ When dealing with captions or subtitles, load the [Remotion Captions](../remotio
 
 For Arabic, Persian, Urdu or Hebrew text, read [arabic-text.md](arabic-text.md): set the base direction, animate by word, and split letters only in a way that keeps them joined.
 
+## Chinese, Japanese and Korean text
+
+For Chinese, Japanese or Korean text, read [cjk-text.md](cjk-text.md): load a CJK font explicitly, and control where lines break.
+
 ## Google Fonts
 
 Is the recommended way to load fonts in Remotion. See [google-fonts.md](google-fonts.md) for how to load Google Fonts.
