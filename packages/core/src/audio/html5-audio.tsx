@@ -190,10 +190,11 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 					name={name}
 				>
 					<Html5Audio
+						ref={ref}
 						_remotionInternalNeedsDurationCalculation={Boolean(loop)}
 						pauseWhenBuffering={shouldPauseWhenBuffering}
+						onError={onRemotionError}
 						{...otherProps}
-						ref={ref}
 					/>
 				</Sequence>
 			</Html5MediaTrimContext.Provider>
