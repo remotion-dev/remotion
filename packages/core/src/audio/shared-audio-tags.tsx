@@ -41,7 +41,7 @@ import {
 type AudioTagOptions = {
 	aud: AudioHTMLAttributes<HTMLAudioElement>;
 	premounting: boolean;
-	onError?: React.ReactEventHandler<HTMLAudioElement>;
+	onError: React.ReactEventHandler<HTMLAudioElement> | null;
 };
 
 const EMPTY_AUDIO =

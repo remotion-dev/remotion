@@ -308,3 +308,35 @@ test('It should preserve onError when trimBefore is passed', () => {
 		warnSpy.mockRestore();
 	}
 });
+
+test('It should warn instead of cancelling render for looped audio without onError in preview mode', () => {
+	const logSpy = spyOn(console, 'log').mockImplementation(() => undefined);
+	const warnSpy = spyOn(console, 'warn').mockImplementation(() => undefined);
+	const previousCancelledError = window.remotion_cancelledError;
+	const previousCancelledErrorObject = window.remotion_cancelledErrorObject;
+	window.remotion_cancelledError = undefined;
+	window.remotion_cancelledErrorObject = undefined;
+	try {
+		const {container} = render(
+			<PreviewAudioProvider numberOfAudioTags={1}>
+				<Html5Audio src="broken-loop.mp3" loop />
+			</PreviewAudioProvider>,
+		);
+
+		const audio = container.querySelector('audio');
+		expect(audio).not.toBeNull();
+		if (!audio) {
+			throw new Error('Expected audio element');
+		}
+
+		expect(() => fireEvent.error(audio)).not.toThrow();
+		expect(warnSpy).toHaveBeenCalledTimes(1);
+		expect(String(warnSpy.mock.calls[0]?.[0])).toContain('broken-loop.mp3');
+		expect(window.remotion_cancelledError).toBeUndefined();
+	} finally {
+		window.remotion_cancelledError = previousCancelledError;
+		window.remotion_cancelledErrorObject = previousCancelledErrorObject;
+		logSpy.mockRestore();
+		warnSpy.mockRestore();
+	}
+});
