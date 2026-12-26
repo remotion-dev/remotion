@@ -293,6 +293,28 @@ const FadingBlur = ({
 		</div>
 	</div>
 );
+const FadingColors = () => (
+	<>
+		<div style={{position: 'absolute', inset: 0, background: '#369'}} />
+		{['invert(1)', 'brightness(2) blur(2px)'].map((chain, index) => (
+			<div
+				key={chain}
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 4 + index * 30,
+					width: 72,
+					height: 24,
+					opacity: 2 / 3,
+					backdropFilter: chain,
+				}}
+			>
+				<div style={{width: 12, height: 12, background: '#fc0'}} />
+			</div>
+		))}
+	</>
+);
+
 const TurningBlur = () => <FadingBlur opacity={2 / 3} turn />;
 const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} turn={false} />;
 const OneThirdBlur = () => <FadingBlur opacity={1 / 3} turn={false} />;
@@ -584,7 +606,7 @@ test.runIf(server.browser === 'chromium')(
 					// when fading the sampled backdrop with the foreground.
 					...(hasHardImageEdges()
 						? []
-						: [TwoThirdsBlur, OneThirdBlur, TurningBlur]),
+						: [TwoThirdsBlur, OneThirdBlur, TurningBlur, FadingColors]),
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,

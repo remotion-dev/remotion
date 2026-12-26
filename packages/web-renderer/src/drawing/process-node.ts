@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	isBackdropColorFilter,
+	splitBackdropBlur,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -607,17 +611,24 @@ export const processNode = async ({
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
-	const fadingBlur =
+	const flatPanel =
+		totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+	const fadingFilter =
 		unfilteredOpacity &&
 		precompositing.needsIsolation &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		computedStyle.backdropFilter &&
+		computedStyle.backdropFilter !== 'none' &&
 		scale === 1 &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-		element.getClientRects().length === 1;
-	const fadingPanel =
-		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+		element.getClientRects().length === 1 &&
+		(computedStyle.backdropFilter?.startsWith('blur(') ||
+			(flatPanel &&
+				(isBackdropColorFilter(computedStyle.backdropFilter) ||
+					(computedStyle.backdropFilter.includes('blur(') &&
+						splitBackdropBlur(computedStyle.backdropFilter) !== null))));
+	const fadingPanel = fadingFilter && flatPanel;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
@@ -1744,7 +1755,7 @@ export const processNode = async ({
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
 						element,
-						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
+						fading: fadingBackdrop || Boolean(planeBackdrop && fadingFilter),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -2299,7 +2310,10 @@ export const processNode = async ({
 				return;
 
 			if (
+				// Color-first panels use the same alpha rounding as other CSS
+				// groups. Keep the image composite for blur-first panels.
 				(finalOpacity ||
+					(fadingBackdrop && totalMatrix.isIdentity && !backdropBlur) ||
 					rasterizeInDeviceSpace ||
 					(plainOpacity &&
 						// For a blurred backdrop, drawImage preserves the sampled

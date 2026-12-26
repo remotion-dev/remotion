@@ -571,7 +571,7 @@ export const drawBackdropColor = async ({
 };
 
 // Keep native capture eligibility separate from DOM-only filter chains.
-const splitBackdropBlur = (filter: string) => {
+export const splitBackdropBlur = (filter: string) => {
 	if (!filter.includes(' ')) return {before: '', blur: filter, after: ''};
 	const parts = filter.split(' ');
 	const index = parts.findIndex((part) => part.startsWith('blur('));
