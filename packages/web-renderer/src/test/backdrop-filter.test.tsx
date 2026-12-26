@@ -401,7 +401,7 @@ const RoundedPanel = () => (
 );
 // The lower half exposes the filtered scene. The upper half must
 // blend with the panel tint alone, even over the black stripe.
-const BlendPanel = ({clipped}: {readonly clipped: boolean | null}) => {
+const BlendingChildPanel = ({clipped}: {readonly clipped: boolean | null}) => {
 	const child = (
 		<div
 			style={{
@@ -457,8 +457,8 @@ const BlendPanel = ({clipped}: {readonly clipped: boolean | null}) => {
 	);
 };
 
-const BlendingChild = () => <BlendPanel clipped={null} />;
-const ClippedBlendingChild = () => <BlendPanel clipped />;
+const BlendingChild = () => <BlendingChildPanel clipped={null} />;
+const ClippedBlendingChild = () => <BlendingChildPanel clipped />;
 const ClippedBlur = ({
 	opacity,
 	clipPath,
