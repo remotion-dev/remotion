@@ -61,7 +61,12 @@ const RotatedPanel = () => {
 							<div
 								style={{
 									position: 'absolute',
-									inset: frame >= 49 && frame < 55 ? '0 1px 0 -1px' : 0,
+									inset:
+										frame >= 57
+											? '0.25px -0.25px -0.25px 0.25px'
+											: frame >= 49 && frame < 55
+												? '0 1px 0 -1px'
+												: 0,
 									transform:
 										frame >= 55
 											? 'rotate(-90deg)'
@@ -256,6 +261,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 57,
+	durationInFrames: 59,
 	fps: 30,
 } as const;

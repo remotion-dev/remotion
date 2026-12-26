@@ -4,19 +4,25 @@ import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {cropGridCell, expectNativePixels} from './expect-native-pixels';
 import {rotatedPanel} from './fixtures/rotated-panel';
 import {compareNativePixels} from './native-reference';
 
 test.runIf(server.browser === 'chromium')(
 	'rotates a border and its child around the same layout origin',
 	async () => {
+		// Keep the top-left origin and the original containing block for rotations.
+		const composition = cropGridCell(rotatedPanel, {
+			left: 0,
+			width: 144,
+			height: 128,
+		});
 		await expectNativePixels({
 			cases: [
 				0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40, 41, 42, 43, 44, 47,
-				48, 49, 50, 51, 52, 53, 54, 55, 56,
+				48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
 			].map((frame) => ({
-				composition: rotatedPanel,
+				composition,
 				frame,
 			})),
 			columns: 5,
@@ -527,6 +533,52 @@ test
 					await render(0.25, kind === 'layer cover'),
 				)
 			).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the gradient mask aligned with translucent glyphs',
+	async () => {
+		const render = async (offset: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'masked-caption',
+						width: 160,
+						height: 160,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: 32 + offset,
+									top: 16 + offset,
+									width: 80,
+									height: 104,
+									transform: 'rotate(90deg)',
+									overflow: 'hidden',
+									backgroundColor: 'black',
+									backgroundImage: 'linear-gradient(white,black),none',
+									backgroundClip: 'text,border-box',
+									font: '20px Arial',
+									color: '#ffffff80',
+								}}
+							>
+								Title
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(0), await render(0.25)))
+				.mismatchedPixels,
 		).toBe(0);
 	},
 );

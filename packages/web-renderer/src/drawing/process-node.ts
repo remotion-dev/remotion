@@ -269,6 +269,13 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry, opacity, color};
 };
 
+const captureLayout = (element: Element, box: DOMRect, layout: DOMRect) => ({
+	element,
+	box,
+	dx: box.x - layout.x,
+	dy: box.y - layout.y,
+});
+
 const localTextOffset = (
 	totalMatrix: DOMMatrixReadOnly,
 	internalState: {textPivotOffsetX: number; textPivotOffsetY: number},
@@ -438,15 +445,18 @@ export const processNode = async ({
 	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
-	using transforms = calculateTransforms({
-		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
-		textMeasurement,
-		element,
-		rootElement,
-		transformStyleCache,
-		isolated: isolatedElements.has(element),
-	});
+	using transforms = calculateTransforms(
+		{
+			layoutTranslation: internalState.layoutTranslation,
+			filterHandled: internalState.filteredLayer === element,
+			textMeasurement,
+			element,
+			rootElement,
+			transformStyleCache,
+			isolated: isolatedElements.has(element),
+		},
+		internalState.captureBox,
+	);
 
 	const hasTextEffect = internalState.hasTextEffect || transforms.hasTextEffect;
 	// Foreground opacity layers can start below the filter or text clip
@@ -1908,12 +1918,7 @@ export const processNode = async ({
 				!plane &&
 				!canvasGeometry &&
 				layout !== dimensions
-					? {
-							element,
-							box: dimensions,
-							dx: dimensions.x - layout.x,
-							dy: dimensions.y - layout.y,
-						}
+					? captureLayout(element, dimensions, layout)
 					: null;
 			const sourceRect =
 				plane?.toLayout(cutout) ??
@@ -2861,6 +2866,10 @@ export const processNode = async ({
 		internalState: computedStyle.backgroundClip.includes('text')
 			? {
 					...internalState,
+					captureBox:
+						transforms.hasSnappedLayout && dimensions !== layoutDimensions
+							? captureLayout(element, dimensions, layoutDimensions)
+							: internalState.captureBox,
 					layoutTranslation: {
 						...internalState.layoutTranslation,
 						scrollRoot:

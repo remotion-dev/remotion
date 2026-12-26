@@ -762,23 +762,26 @@ const resolveOperations = (transform: Transform, reference: DOMRect) => {
 	return operations;
 };
 
-const composeTransforms = ({
-	combineTranslations,
-	localBoundary,
-	transforms,
-	snapLayers,
-	text,
-	scrollBetween,
-	inherited: offset,
-}: {
-	combineTranslations: boolean | null;
-	localBoundary: number | null;
-	transforms: Transform[];
-	snapLayers: boolean;
-	text: TextMeasurement | null;
-	scrollBetween: ((child: Element, parent: Element | null) => number) | null;
-	inherited: {x: number; y: number} | ProjectedOrigin | null;
-}) => {
+const composeTransforms = (
+	{
+		combineTranslations,
+		localBoundary,
+		transforms,
+		snapLayers,
+		text,
+		scrollBetween,
+		inherited: offset,
+	}: {
+		combineTranslations: boolean | null;
+		localBoundary: number | null;
+		transforms: Transform[];
+		snapLayers: boolean;
+		text: TextMeasurement | null;
+		scrollBetween: ((child: Element, parent: Element | null) => number) | null;
+		inherited: {x: number; y: number} | ProjectedOrigin | null;
+	},
+	capture: InternalState['captureBox'] = null,
+) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	// A child scale snaps relative to the enclosing layer. Its measured
@@ -841,8 +844,10 @@ const composeTransforms = ({
 			// Subtracting two float bounds with a shared translation can put
 			// a half-pixel layout offset just below the rounding boundary, even
 			// when the parent's translation is already part of the cutout.
-			const parentX = parent?.left ?? origin?.x ?? 0;
-			const parentY = parent?.top ?? origin?.y ?? baseY;
+			// Rebase only the first layout origin in a restarted capture.
+			// Later offsets are already relative to the preceding layer.
+			const parentX = parent?.left ?? origin?.x ?? -(capture?.dx ?? 0);
+			const parentY = parent?.top ?? origin?.y ?? baseY - (capture?.dy ?? 0);
 			const precise = text || transforms[0].element instanceof SVGSVGElement;
 			const snapX =
 				precise || pendingX || !Number.isInteger(parentX * 64)
@@ -1097,23 +1102,26 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 	return temporarilySet(parent, key, 'none');
 };
 
-export const calculateTransforms = ({
-	layoutTranslation: inheritedTranslation,
-	filterHandled,
-	textMeasurement,
-	element,
-	rootElement,
-	transformStyleCache,
-	isolated,
-}: {
-	element: HTMLElement | SVGElement;
-	rootElement: HTMLElement | SVGElement;
-	transformStyleCache: TransformStyleCache;
-	isolated: boolean;
-	layoutTranslation: InternalState['layoutTranslation'] | null;
-	filterHandled: boolean | null;
-	textMeasurement: TextMeasurement | null;
-}) => {
+export const calculateTransforms = (
+	{
+		layoutTranslation: inheritedTranslation,
+		filterHandled,
+		textMeasurement,
+		element,
+		rootElement,
+		transformStyleCache,
+		isolated,
+	}: {
+		element: HTMLElement | SVGElement;
+		rootElement: HTMLElement | SVGElement;
+		transformStyleCache: TransformStyleCache;
+		isolated: boolean;
+		layoutTranslation: InternalState['layoutTranslation'] | null;
+		filterHandled: boolean | null;
+		textMeasurement: TextMeasurement | null;
+	},
+	captureBox: InternalState['captureBox'] = null,
+) => {
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
@@ -1936,15 +1944,18 @@ export const calculateTransforms = ({
 		);
 	const combineTranslations = snapLayoutBox && rotatingBox;
 	const inheritedOffset = snapLayoutBox ? inheritedTranslation : null;
-	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
-		combineTranslations,
-		localBoundary: rotatingBox && snapLayoutBox ? localBoundary : null,
-		transforms,
-		snapLayers: Boolean(textLayers) || snapLayoutBox,
-		text: textLayers,
-		scrollBetween: null,
-		inherited: inheritedOffset,
-	});
+	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
+		{
+			combineTranslations,
+			localBoundary: rotatingBox && snapLayoutBox ? localBoundary : null,
+			transforms,
+			snapLayers: Boolean(textLayers) || snapLayoutBox,
+			text: textLayers,
+			scrollBetween: null,
+			inherited: inheritedOffset,
+		},
+		combineTranslations ? captureBox : null,
+	);
 
 	if (snapLayoutBox && localText) {
 		// Text is painted at the original Range bounds. Move those bounds
