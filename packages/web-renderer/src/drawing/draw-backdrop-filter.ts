@@ -622,6 +622,14 @@ export const splitBackdropBlur = (filter: string) => {
 	return {before, after, blur: parts[index]};
 };
 
+export const supportsBackdropClip = (filter: string) =>
+	Boolean(
+		filter &&
+		filter !== 'none' &&
+		(isBackdropColorFilter(filter) ||
+			(filter.includes('blur(') && splitBackdropBlur(filter) !== null)),
+	);
+
 export const drawBackdropBlur = async ({
 	enlarged,
 	roundedBox,

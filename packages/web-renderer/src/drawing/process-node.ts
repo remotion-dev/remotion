@@ -22,11 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {
-	drawBackdropBlur,
-	isBackdropColorFilter,
-	splitBackdropBlur,
-} from './draw-backdrop-filter';
+import {drawBackdropBlur, supportsBackdropClip} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -545,13 +541,13 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
-	const hasBlurredInset =
+	const hasBackdropInset =
 		typeof precompositing.needsSvgClip === 'string' &&
 		precompositing.needsSvgClip.startsWith('inset(') &&
 		precompositing.needsSvgClip.includes(' round ') &&
-		computedStyle.backdropFilter?.startsWith('blur(');
+		supportsBackdropClip(computedStyle.backdropFilter);
 	const scaledInsetPaint =
-		scaledInset && !hasBlurredInset && opacity === 1
+		scaledInset && !hasBackdropInset && opacity === 1
 			? getInsetPaint(element, computedStyle)
 			: null;
 	// Keep the mask and the blur on the same local surface, including
@@ -623,7 +619,7 @@ export const processNode = async ({
 	// Keep the backdrop and the inset in panel coordinates. Rasterizing
 	// text in device space here would discard the inverse sampling transform.
 	const transformedInset =
-		hasBlurredInset &&
+		hasBackdropInset &&
 		opacity === 1 &&
 		scale === 1 &&
 		totalMatrix.is2D &&
@@ -1174,7 +1170,7 @@ export const processNode = async ({
 			// The solid inset shortcut has no access to the backdrop.
 			!(
 				typeof clip === 'string' &&
-				computedStyle.backdropFilter?.startsWith('blur(')
+				supportsBackdropClip(computedStyle.backdropFilter)
 			) &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1807,9 +1803,7 @@ export const processNode = async ({
 		const simpleBackdropGroup =
 			precompositing.needsIsolation &&
 			hasBackdrop &&
-			(isBackdropColorFilter(computedStyle.backdropFilter) ||
-				(computedStyle.backdropFilter.includes('blur(') &&
-					splitBackdropBlur(computedStyle.backdropFilter) !== null)) &&
+			supportsBackdropClip(computedStyle.backdropFilter) &&
 			totalMatrix.is2D &&
 			totalMatrix.a === totalMatrix.d &&
 			totalMatrix.b === -totalMatrix.c &&
@@ -1822,17 +1816,16 @@ export const processNode = async ({
 		const fadingClip = Boolean(
 			simpleBackdropGroup &&
 			scale === 1 &&
-			backdropBlur &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-			(hasBlurredInset ||
+			(hasBackdropInset ||
 				/^(circle|ellipse|polygon|inset|path)\(/.test(computedStyle.clipPath)),
 		);
 		const isolatedBackdrop =
 			simpleBackdropGroup && (opacity === 1 || fadingClip) && !clip;
 		const clippedBackdrop =
 			typeof clip === 'string' &&
-			backdropBlur &&
+			supportsBackdropClip(computedStyle.backdropFilter) &&
 			(totalMatrix.isIdentity || transformedInset) &&
 			scale === 1 &&
 			(layerScale === scale ||
@@ -1897,7 +1890,6 @@ export const processNode = async ({
 		const blurShape =
 			!rasterizeInDeviceSpace &&
 			isolatedBackdrop &&
-			backdropBlur &&
 			(hasCurvedOrDiagonalClip(computedStyle) ||
 				(groupBlend && computedStyle.clipPath.startsWith('inset(')))
 				? computedStyle.clipPath
@@ -2535,6 +2527,7 @@ export const processNode = async ({
 
 			if (
 				(finalOpacity ||
+					(fadingClip && !backdropBlur && totalMatrix.isIdentity) ||
 					rasterizeInDeviceSpace ||
 					(plainOpacity &&
 						// For a blurred backdrop, drawImage preserves the sampled

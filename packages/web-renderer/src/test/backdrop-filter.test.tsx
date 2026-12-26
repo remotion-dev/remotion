@@ -489,7 +489,25 @@ const ClippedBlur = ({
 	</div>
 );
 const InsetBlur = () => (
-	<ClippedBlur opacity={null} transform={null} clipPath="inset(0 0 50%)" />
+	<>
+		<ClippedBlur opacity={null} transform={null} clipPath="inset(0 0 50%)" />
+		{/* Use the other half of the same black/white split for fading filters. */}
+		{['invert(1)', 'brightness(0) blur(4px)'].map((chain, index) => (
+			<div
+				key={chain}
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 32 + index * 16,
+					width: 72,
+					height: 16,
+					opacity: 2 / 3,
+					clipPath: 'inset(2px)',
+					backdropFilter: chain,
+				}}
+			/>
+		))}
+	</>
 );
 const RoundInsetBlur = () => (
 	<ClippedBlur

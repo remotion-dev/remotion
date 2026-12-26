@@ -11,6 +11,7 @@ import {
 	drawBackdropColor,
 	drawRotatedBackdrop,
 	isBackdropColorFilter,
+	supportsBackdropClip,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
@@ -301,10 +302,10 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
-	const clippedBlur =
+	const clippedBackdrop =
 		computedStyle.clipPath !== 'none' &&
 		chromiumBackdrop &&
-		backdropFilter.startsWith('blur(') &&
+		supportsBackdropClip(backdropFilter) &&
 		(scale === 1 ||
 			(plane?.deferredBlur && internalState.promotedClip === element)) &&
 		zoom === 1 &&
@@ -323,7 +324,7 @@ export const drawElement = async ({
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
-		(computedStyle.clipPath === 'none' || clippedBlur) &&
+		(computedStyle.clipPath === 'none' || clippedBackdrop) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
@@ -706,7 +707,7 @@ export const drawElement = async ({
 		// Clip only the output. The blur still samples the entire border box.
 		// Rounded insets mask the completed layer in processNode.
 		using _backdropClip =
-			!clippedBlur ||
+			!clippedBackdrop ||
 			computedStyle.clipPath.includes(' round ') ||
 			internalState.promotedClip === element
 				? null
@@ -745,7 +746,7 @@ export const drawElement = async ({
 				panel.width,
 				panel.height,
 			);
-			using _screenClip = clippedBlur
+			using _screenClip = clippedBackdrop
 				? {
 						[Symbol.dispose]: setClipPath({
 							ctx: plane.screen,
