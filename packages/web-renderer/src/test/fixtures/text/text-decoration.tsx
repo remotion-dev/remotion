@@ -372,3 +372,35 @@ export const decorationBoundaries = {
 		</AbsoluteFill>
 	),
 } as const;
+
+export const struckPrices = {
+	id: 'StruckPrices',
+	width: 320,
+	height: 168,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<div style={{background: 'white', position: 'absolute', inset: 0}}>
+			{(
+				[
+					[64, 'auto', 'Sale 50%'],
+					[40, '3px', 'was $129.00'],
+					[32, '12.5%', 'early bird'],
+				] as const
+			).map(([size, thickness, content]) => (
+				<div
+					key={size}
+					style={{
+						font: 'bold ' + size + 'px/' + (size + 8) + 'px Arial',
+						color: '#132847',
+						textAlign: 'center',
+						textDecoration: 'line-through #ff3050',
+						textDecorationThickness: thickness,
+					}}
+				>
+					{content}
+				</div>
+			))}
+		</div>
+	),
+};

@@ -12,6 +12,7 @@ export type TextDecoration = {
 	lines: TextDecorationLine[];
 	underlineOffset: number | null;
 	underlineThickness: number;
+	strikeThickness: number | null;
 	doubleUnderlineGap: number;
 	color: string;
 	thickness: number;
@@ -89,6 +90,12 @@ export const parseTextDecoration = ({
 					value: offset,
 				})
 			: null;
+	// Chromium computes the gap before truncating automatic thickness to
+	// whole pixels. Explicit thickness is rounded before computing the gap.
+	const used =
+		textDecorationThickness === 'auto'
+			? Math.max(1, parseFloat(style.fontSize) / 10)
+			: Math.max(1, Math.round(thickness));
 	let underlineThickness = thickness;
 	let doubleUnderlineGap = 1;
 	if (
@@ -97,12 +104,6 @@ export const parseTextDecoration = ({
 		style.getPropertyValue('text-underline-position') === 'auto' &&
 		textDecorationThickness !== 'from-font'
 	) {
-		// Chromium computes the gap before truncating automatic thickness to
-		// whole pixels. Explicit thickness is rounded before computing the gap.
-		const used =
-			textDecorationThickness === 'auto'
-				? Math.max(1, parseFloat(style.fontSize) / 10)
-				: Math.max(1, Math.round(thickness));
 		underlineThickness = Math.floor(used);
 		// Chrome rounds the distance between the two top edges before
 		// truncating the individual strokes to whole pixels.
@@ -114,6 +115,13 @@ export const parseTextDecoration = ({
 
 	return {
 		lines,
+		strikeThickness:
+			lines.includes('line-through') &&
+			textDecorationStyle === 'solid' &&
+			textDecorationThickness !== 'from-font' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+				? used
+				: null,
 		underlineOffset,
 		color:
 			onlyBackgroundClipText ||
@@ -379,6 +387,21 @@ export const drawTextDecoration = ({
 		contextToDraw.lineWidth = textDecoration.thickness;
 
 		for (const line of textDecoration.lines) {
+			if (
+				line === 'line-through' &&
+				textDecoration.strikeThickness !== null &&
+				measurements.fontBoundingBoxAscent
+			) {
+				const used = textDecoration.strikeThickness;
+				// The strike is anchored to the font ascent, independent of the
+				// glyphs in this word. Snap its top before truncating the stroke.
+				const top =
+					y + Math.round(-measurements.fontBoundingBoxAscent / 3 - used / 2);
+				contextToDraw.fillStyle = textDecoration.color;
+				contextToDraw.fillRect(startX, top, endX - startX, Math.floor(used));
+				continue;
+			}
+
 			const lineY = getTextDecorationY({
 				underlineOffset: textDecoration.underlineOffset,
 				line,
