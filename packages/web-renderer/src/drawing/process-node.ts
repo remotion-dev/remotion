@@ -403,11 +403,7 @@ const gradientDepth = (
 const canSamplePhotoDirectly = (card: Element, root: Element) => {
 	const image =
 		card instanceof HTMLImageElement ? card : card.firstElementChild;
-	if (
-		!(image instanceof HTMLImageElement) ||
-		(image !== card && card.childElementCount !== 1)
-	)
-		return false;
+	if (!(image instanceof HTMLImageElement)) return false;
 	for (let node: Element | null = image; node; node = node.parentElement) {
 		const style = getComputedStyle(node);
 		if (
@@ -426,6 +422,10 @@ const canSamplePhotoDirectly = (card: Element, root: Element) => {
 				const other = getComputedStyle(sibling);
 				if (
 					other.backdropFilter !== 'none' ||
+					other.willChange !== 'auto' ||
+					other.backfaceVisibility === 'hidden' ||
+					sibling.getAnimations().length > 0 ||
+					(node === image && other.transform !== 'none') ||
 					other.transform.startsWith('matrix3d(')
 				)
 					return false;
@@ -1876,7 +1876,80 @@ export const processNode = async ({
 			}
 		};
 
+		// In Chromium a rotated photo is sampled directly on the output grid.
+		// Rotating an already resized image together with its mask filters
+		// the photo twice. Keep only the mask on the local grid.
+		const mask = precompositing.needsMaskImage;
+		const rotatePhoto =
+			((mask?.type === 'layers' &&
+				mask.layers.length === 1 &&
+				mask.layers[0]?.type === 'gradient' &&
+				!clip) ||
+				(!mask &&
+					typeof clip === 'string' &&
+					clip.startsWith('inset(') &&
+					clip.includes(' round '))) &&
+			opacity === 1 &&
+			!hidden &&
+			!splitAcrossPaint &&
+			!filter &&
+			!precompositing.needsBlendMode &&
+			!preserve3d &&
+			!is3DPrecomposition &&
+			!origin &&
+			!hasBackdrop &&
+			scale === 1 &&
+			layerScale === 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.b !== 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
+			transforms.ownTransformOnly &&
+			transforms.planarTransform &&
+			Number.isInteger(dimensions.width) &&
+			Number.isInteger(dimensions.height) &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			(element instanceof HTMLImageElement ||
+				element instanceof HTMLDivElement) &&
+			canSamplePhotoDirectly(element, rootElement) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Chromium aligns the layout origin before rotation. Keep the bitmap
+		// and mask aligned without shifting the captured viewport.
+		const photoOffsetX = Math.round(dimensions.x) - dimensions.x;
+		const photoOffsetY = Math.round(dimensions.y) - dimensions.y;
+		const deviceBox = rotatePhoto
+			? roundToExpandRect(
+					getNarrowerRect({
+						firstRect: new DOMRect(
+							visibleRect.x + photoOffsetX,
+							visibleRect.y + photoOffsetY,
+							visibleRect.width,
+							visibleRect.height,
+						),
+						secondRect: rasterParent,
+					}),
+				)
+			: null;
+		const devicePhoto =
+			deviceBox &&
+			deviceBox.width > 0 &&
+			deviceBox.height > 0 &&
+			Math.max(
+				deviceBox.width,
+				deviceBox.height,
+				layerRect.width,
+				layerRect.height,
+			) <= MAX_LAYER_SIZE
+				? deviceBox
+				: null;
 		const capture = async (cutout: DOMRect) => {
+			const rotatedPhoto =
+				devicePhoto && cutout === devicePhoto
+					? element instanceof HTMLImageElement
+						? element
+						: element.firstElementChild
+					: internalState.rotatedPhoto;
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
 				cssFilterSurface: cssFilter !== null,
@@ -1889,6 +1962,7 @@ export const processNode = async ({
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
+					rotatedPhoto !== internalState.rotatedPhoto ||
 					flatProjection ||
 					internalState.flatProjection ||
 					textMaskLayer ||
@@ -1910,6 +1984,7 @@ export const processNode = async ({
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
+								rotatedPhoto,
 								filterRoot,
 								hasTextEffect,
 								translatedTextLayer,
@@ -1965,74 +2040,6 @@ export const processNode = async ({
 			return sourceContext;
 		};
 
-		// In Chromium a rotated photo is sampled directly on the output grid.
-		// Rotating an already resized image together with its mask filters
-		// the photo twice. Keep only the mask on the local grid.
-		const mask = precompositing.needsMaskImage;
-		const rotatePhoto =
-			((mask?.type === 'layers' &&
-				mask.layers.length === 1 &&
-				mask.layers[0]?.type === 'gradient' &&
-				!clip) ||
-				(!mask &&
-					typeof clip === 'string' &&
-					clip.startsWith('inset(') &&
-					clip.includes(' round '))) &&
-			opacity === 1 &&
-			!hidden &&
-			!splitAcrossPaint &&
-			!filter &&
-			!precompositing.needsBlendMode &&
-			!preserve3d &&
-			!is3DPrecomposition &&
-			!origin &&
-			!hasBackdrop &&
-			scale === 1 &&
-			layerScale === 1 &&
-			totalMatrix.is2D &&
-			totalMatrix.b !== 0 &&
-			totalMatrix.a === totalMatrix.d &&
-			totalMatrix.b === -totalMatrix.c &&
-			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
-			transforms.ownTransformOnly &&
-			transforms.planarTransform &&
-			Number.isInteger(dimensions.width) &&
-			Number.isInteger(dimensions.height) &&
-			(element.currentCSSZoom ?? 1) === 1 &&
-			(element instanceof HTMLImageElement ||
-				element instanceof HTMLDivElement) &&
-			canSamplePhotoDirectly(element, rootElement) &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent);
-		// Chromium aligns the layout origin before rotation. Shift the capture
-		// window by the inverse displacement so that the bitmap is sampled
-		// directly on that grid without rounding the CSS transform itself.
-		const photoOffsetX = Math.round(dimensions.x) - dimensions.x;
-		const photoOffsetY = Math.round(dimensions.y) - dimensions.y;
-		const deviceBox = rotatePhoto
-			? roundToExpandRect(
-					getNarrowerRect({
-						firstRect: new DOMRect(
-							visibleRect.x + photoOffsetX,
-							visibleRect.y + photoOffsetY,
-							visibleRect.width,
-							visibleRect.height,
-						),
-						secondRect: rasterParent,
-					}),
-				)
-			: null;
-		const devicePhoto =
-			deviceBox &&
-			deviceBox.width > 0 &&
-			deviceBox.height > 0 &&
-			Math.max(
-				deviceBox.width,
-				deviceBox.height,
-				layerRect.width,
-				layerRect.height,
-			) <= MAX_LAYER_SIZE
-				? deviceBox
-				: null;
 		const tempContext = devicePhoto
 			? new OffscreenCanvas(
 					Math.ceil(layerRect.width),
@@ -2217,14 +2224,7 @@ export const processNode = async ({
 			// Restore the transform alone. Restoring the mask too would
 			// recursively precompose the same element during capture.
 			transforms.restoreOwnTransform();
-			const photoContext = await capture(
-				new DOMRect(
-					devicePhoto.x - photoOffsetX,
-					devicePhoto.y - photoOffsetY,
-					devicePhoto.width,
-					devicePhoto.height,
-				),
-			);
+			const photoContext = await capture(devicePhoto);
 			try {
 				photoContext.resetTransform();
 				photoContext.globalCompositeOperation = 'destination-in';
@@ -2855,8 +2855,10 @@ export const processNode = async ({
 		hasPlainBoxPaint(element, computedStyle) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	// Snap the photo in its own walk. A cover image can already be aligned
+	// here, so shifting the entire capture would apply the offset twice.
 	const alignedGeometry =
-		snappedCover || snapRounded
+		snappedCover || snapRounded || element === internalState.rotatedPhoto
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {
