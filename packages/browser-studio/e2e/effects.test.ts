@@ -159,6 +159,7 @@ const layerRow = (studio: FrameLocator, name: string) =>
 const dropEffect = (
 	target: ReturnType<FrameLocator['locator']>,
 	effect: {name: string; config: Record<string, unknown>},
+	link: string | null = null,
 ) => {
 	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
 		type: 'effect',
@@ -169,19 +170,52 @@ const dropEffect = (
 		(dropTarget, data) => {
 			const dataTransfer = new DataTransfer();
 			dataTransfer.setData(data.mimeType, data.payload);
+			if (data.link !== null) {
+				dataTransfer.setData('text/uri-list', data.link);
+			}
+
+			const {left, top, width, height} = dropTarget.getBoundingClientRect();
 			for (const type of ['dragenter', 'dragover', 'drop']) {
 				dropTarget.dispatchEvent(
 					new DragEvent(type, {
 						bubbles: true,
 						cancelable: true,
+						clientX: left + width / 2,
+						clientY: top + height / 2,
 						dataTransfer,
 					}),
 				);
 			}
 		},
-		{mimeType, payload},
+		{mimeType, payload, link},
 	);
 };
+
+test('adds an effect from a link to an existing layer in a conditional composition', async ({
+	page,
+}) => {
+	const studio = await openLayers(
+		page,
+		`import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers = ({hidden = false}: {hidden?: boolean}) =>
+	hidden ? null : (
+		<AbsoluteFill>
+			<Solid name="Single" width={200} height={100} color="black" />
+		</AbsoluteFill>
+	);
+`,
+	);
+	await clip(studio, 'Single').click();
+	await dropEffect(
+		studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
+		{name: 'brightness', config: {amount: 0.5}},
+		'https://www.remotion.dev/docs/effects/brightness',
+	);
+	await expect
+		.poll(() => readSource(page))
+		.toMatch(/effects=\{\[\s*brightness\(/);
+});
 
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();

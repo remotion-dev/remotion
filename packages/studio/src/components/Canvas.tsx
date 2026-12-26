@@ -1013,6 +1013,14 @@ export const Canvas: React.FC<{
 				}
 			}
 
+			if (
+				event.dataTransfer &&
+				getEffectDragData(event.dataTransfer) !== null
+			) {
+				event.preventDefault();
+				return;
+			}
+
 			const canDropElementIntoNewComposition =
 				cannotAddSequence &&
 				canReceiveElementInstallRequest &&
@@ -1035,14 +1043,6 @@ export const Canvas: React.FC<{
 				currentCompositionId === null ||
 				config === null
 			) {
-				return;
-			}
-
-			if (
-				event.dataTransfer &&
-				getEffectDragData(event.dataTransfer) !== null
-			) {
-				event.preventDefault();
 				return;
 			}
 
