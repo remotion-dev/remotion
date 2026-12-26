@@ -106,3 +106,62 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'aligns the caption to the inner rotated backdrop foreground',
+	async () => {
+		const panel = {
+			position: 'absolute',
+			transform: 'rotate(90deg)',
+			backdropFilter: 'brightness(1)',
+		} as const;
+		await expectNativePixels({
+			columns: 2,
+			cases: [12.5, 12.25, 12.75, 12].map((top, index) => ({
+				frame: 0,
+				composition: {
+					id: 'NestedCaption' + index,
+					width: 112,
+					height: 112,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+							<div
+								style={{
+									...panel,
+									left: 4.25,
+									top: 4.25,
+									width: 104,
+									height: 104,
+								}}
+							>
+								<div
+									style={{
+										...panel,
+										left: 12.5,
+										top,
+										width: 80,
+										height: 80,
+										color: 'white',
+										font: '16px monospace',
+										lineHeight: '21.5px',
+									}}
+								>
+									Hello
+									<div
+										style={{
+											position: 'absolute',
+											inset: '48px 16px 16px',
+											backdropFilter: 'invert(1)',
+										}}
+									/>
+								</div>
+							</div>
+						</div>
+					),
+				},
+			})),
+		});
+	},
+);

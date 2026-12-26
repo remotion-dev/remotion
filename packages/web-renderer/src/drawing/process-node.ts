@@ -2686,13 +2686,17 @@ export const processNode = async ({
 
 	const getBackdropState = (tinted: boolean) => {
 		const layout = transforms.layoutDimensions;
-		// The foreground capture removes the panel rotation. Keep glyphs
-		// relative to its unsnapped baseline, then shift them onto the same
-		// local grid as the backdrop before rotating the finished layer.
+		// Each foreground capture removes its own rotation. Resolve the
+		// baseline relative to the enclosing bitmap and apply the local
+		// horizontal correction once on the new grid.
+		const parentPivot = internalState.backdropRoot?.rotated
+			? internalState.textPivotY
+			: null;
+		const relativeTop = parentPivot === null ? null : layout.top - parentPivot;
 		const snapped =
 			scale === 1 &&
 			!totalMatrix.isIdentity &&
-			internalState.textPivotY === null
+			(internalState.textPivotY === null || parentPivot !== null)
 				? transforms.snapGradientBox(
 						layout,
 						new DOMRect(),
@@ -2723,9 +2727,13 @@ export const processNode = async ({
 			...(snapped
 				? {
 						textPivotOffsetX:
-							internalState.textPivotOffsetX + (snapped.left - layout.left),
+							(parentPivot === null ? internalState.textPivotOffsetX : 0) +
+							(snapped.left - layout.left),
 						textPivotOffsetY:
-							internalState.textPivotOffsetY + (snapped.top - layout.top),
+							internalState.textPivotOffsetY +
+							(relativeTop === null
+								? snapped.top - layout.top
+								: Math.round(relativeTop) - relativeTop),
 						textPivotY: layout.top,
 						textPivotRoot: element,
 						rotatedTextLayer: true,
