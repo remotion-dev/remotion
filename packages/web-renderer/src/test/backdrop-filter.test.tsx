@@ -296,22 +296,25 @@ const FadingBlur = ({
 const FadingColors = () => (
 	<>
 		<div style={{position: 'absolute', inset: 0, background: '#369'}} />
-		{['invert(1)', 'brightness(2) blur(2px)'].map((chain, index) => (
-			<div
-				key={chain}
-				style={{
-					position: 'absolute',
-					left: 8,
-					top: 4 + index * 30,
-					width: 72,
-					height: 24,
-					opacity: 2 / 3,
-					backdropFilter: chain,
-				}}
-			>
-				<div style={{width: 12, height: 12, background: '#fc0'}} />
-			</div>
-		))}
+		{['invert(1)', 'brightness(2) blur(2px)'].flatMap((chain, row) =>
+			[1, row === 0 ? 1.25 : 0.75].map((zoom, column) => (
+				<div
+					key={chain + zoom}
+					style={{
+						position: 'absolute',
+						left: 6 + column * 44,
+						top: 4 + row * 32,
+						width: 32,
+						height: 24,
+						transform: zoom === 1 ? 'none' : `scale(${zoom})`,
+						opacity: 2 / 3,
+						backdropFilter: chain,
+					}}
+				>
+					<div style={{width: 12, height: 12, background: '#fc0'}} />
+				</div>
+			)),
+		)}
 	</>
 );
 

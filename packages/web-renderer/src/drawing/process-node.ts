@@ -1732,10 +1732,18 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
-		// A fading panel blurs the paint behind it before the group
-		// opacity is applied to both the blur and its children.
+		// Filter the parent paint before fading the panel and its children.
+		// When zoom is baked into the bitmap, each texel still spans one
+		// parent pixel. Keep the cutout origin in that same device grid.
+		const zoomedFade =
+			fadingPanel &&
+			uniformScale &&
+			layerScale === totalMatrix.a &&
+			layerScale !== 1 &&
+			!fullLayer.projectedRect;
 		const fadingBackdrop = Boolean(
-			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
+			zoomedFade ||
+			(fadingPanel && layerScale === 1 && !fullLayer.projectedRect),
 		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
@@ -1758,7 +1766,16 @@ export const processNode = async ({
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingFilter),
 						canvas: context.canvas,
 						parent: rasterParent,
-						origin: fullLayer.backdropOrigin ?? null,
+						origin: zoomedFade
+							? {
+									x: Math.round(
+										layerRect.x * layerScale + totalMatrix.e - rasterParent.x,
+									),
+									y: Math.round(
+										layerRect.y * layerScale + totalMatrix.f - rasterParent.y,
+									),
+								}
+							: (fullLayer.backdropOrigin ?? null),
 						rect: layerRect,
 						matrix: totalMatrix,
 					}
@@ -2278,7 +2295,7 @@ export const processNode = async ({
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			if (
-				opacityCanvas &&
+				(opacityCanvas || zoomedFade) &&
 				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
