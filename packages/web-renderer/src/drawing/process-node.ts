@@ -5,6 +5,8 @@ import {createLayer} from '../take-screenshot';
 import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
+	hasFractionalScroll,
 	type ProjectedOrigin,
 	type TextMeasurement,
 	type TransformStyleCache,
@@ -1054,7 +1056,12 @@ export const processNode = async ({
 			(element.currentCSSZoom ?? 1) === 1 &&
 			(element instanceof HTMLImageElement ||
 				element instanceof HTMLDivElement) &&
-			Math.max(dimensions.width, dimensions.height) <= MAX_LAYER_SIZE &&
+			Math.max(dimensions.width, dimensions.height) + 2 <= MAX_LAYER_SIZE &&
+			// The image preserves fractional scroll. The projected mask must
+			// stay on that same grid, so keep both on the local surface.
+			!hasFractionalScroll(element, rootElement, 'both') &&
+			!hasOwnFractionalScroll(element, 'vertical') &&
+			!hasOwnFractionalScroll(element, 'horizontal') &&
 			canSamplePhotoDirectly(element, rootElement) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		let rotatedTop = internalState.textPivotY;
@@ -2052,10 +2059,32 @@ export const processNode = async ({
 			return sourceContext;
 		};
 
+		const maskRect = devicePhoto
+			? new DOMRect(
+					Math.round(dimensions.x),
+					Math.round(dimensions.y),
+					dimensions.width,
+					dimensions.height,
+				)
+			: rasterDimensions;
+		// A nonnegative inset cannot reveal overflow. Anchor the mask to
+		// the snapped card, with one transparent texel for bilinear sampling.
+		// Otherwise fractional layout or a clipped caption changes its padding.
+		const maskSurface =
+			devicePhoto &&
+			typeof clip === 'string' &&
+			/^inset\([0-9.%px ]+ round /.test(clip)
+				? new DOMRect(
+						maskRect.left - 1,
+						maskRect.top - 1,
+						maskRect.width + 2,
+						maskRect.height + 2,
+					)
+				: layerRect;
 		const tempContext = devicePhoto
 			? new OffscreenCanvas(
-					Math.ceil(layerRect.width),
-					Math.ceil(layerRect.height),
+					Math.ceil(maskSurface.width),
+					Math.ceil(maskSurface.height),
 				).getContext('2d')
 			: strips
 				? await strips.capture(capture)
@@ -2185,21 +2214,13 @@ export const processNode = async ({
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;
-		const maskRect = devicePhoto
-			? new DOMRect(
-					Math.round(dimensions.x),
-					Math.round(dimensions.y),
-					dimensions.width,
-					dimensions.height,
-				)
-			: rasterDimensions;
 		if (precompositing.needsSvgClip && !canvasClip) {
 			await handleSvgClip({
 				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
 				maskRect,
-				precomposeRect: layerRect,
+				precomposeRect: maskSurface,
 				tempContext,
 				scale: layerScale,
 			});
@@ -2222,7 +2243,7 @@ export const processNode = async ({
 				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
 				maskRect,
-				precomposeRect: layerRect,
+				precomposeRect: maskSurface,
 				tempContext,
 				scale: layerScale,
 				internalState,
@@ -2255,8 +2276,8 @@ export const processNode = async ({
 				// The local mask already includes the snapped origin.
 				photoContext.drawImage(
 					tempContext.canvas,
-					layerRect.x - photoOffsetX,
-					layerRect.y - photoOffsetY,
+					maskSurface.x - photoOffsetX,
+					maskSurface.y - photoOffsetY,
 				);
 				context.drawImage(
 					photoContext.canvas,
@@ -2867,15 +2888,15 @@ export const processNode = async ({
 		hasPlainBoxPaint(element, computedStyle) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	// Snap the photo in its own walk. A cover image can already be aligned
+	// Snap the card border and its photos together. A cover image can already be aligned
 	// here, so shifting the entire capture would apply the offset twice.
 	const alignedGeometry =
 		snappedCover ||
 		snapRounded ||
+		element === internalState.rotatedPhoto ||
 		(internalState.rotatedPhoto &&
 			element instanceof HTMLImageElement &&
-			(element === internalState.rotatedPhoto ||
-				element.parentElement === internalState.rotatedPhoto))
+			element.parentElement === internalState.rotatedPhoto)
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {
