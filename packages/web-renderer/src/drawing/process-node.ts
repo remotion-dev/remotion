@@ -1064,6 +1064,22 @@ export const processNode = async ({
 			!hasOwnFractionalScroll(element, 'horizontal') &&
 			canSamplePhotoDirectly(element, rootElement) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Use the photo's content-box pivot for both the visible bounds and
+		// the mask. The capture below applies the layout snap separately.
+		if (
+			rotatePhoto &&
+			(computedStyle.transformBox === 'content-box' ||
+				computedStyle.transformBox === 'fill-box')
+		) {
+			const projected = transforms.getProjectedFillGeometry(null);
+			const dx = projected.dimensions.x - dimensions.x;
+			const dy = projected.dimensions.y - dimensions.y;
+			totalMatrix = new DOMMatrix()
+				.translate(-dx, -dy)
+				.multiply(projected.matrix)
+				.translate(dx, dy);
+		}
+
 		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
 			// The direct photo walk retains the CSS rotation for both the image

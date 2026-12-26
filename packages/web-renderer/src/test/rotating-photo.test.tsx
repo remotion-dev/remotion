@@ -229,17 +229,21 @@ test
 		'overlay',
 		'nested overlay',
 		'quarter turn',
+		'content-box',
+		'fill-box',
 		'scrollTop',
 		'scrollLeft',
 	] as const)('keeps the photo, mask and %s on the same grid', async (mode) => {
 	const src = makePattern(true);
 	const render = async (control: boolean) => {
 		const overlay = mode === 'overlay' || mode === 'nested overlay';
-		const border = mode === 'border' || mode === 'quarter turn' || overlay;
+		const inset = mode === 'content-box' || mode === 'fill-box';
+		const border =
+			inset || mode === 'border' || mode === 'quarter turn' || overlay;
 		const decoration = (
 			<div style={{position: 'absolute', inset: 0, border: '8px solid red'}} />
 		);
-		const shift = control && border ? 0.5 : 0;
+		const shift = control && border && !inset ? 0.5 : 0;
 		return (
 			await renderStillOnWeb({
 				composition: {
@@ -264,6 +268,12 @@ test
 								width: 192,
 								height: 120,
 								boxSizing: 'border-box',
+								transformBox: inset && !control ? mode : 'border-box',
+								transformOrigin: inset
+									? control
+										? '8px 8px'
+										: '0 0'
+									: 'center',
 								border: border && !overlay ? '8px solid red' : 'none',
 								overflow: 'hidden',
 								transform:
