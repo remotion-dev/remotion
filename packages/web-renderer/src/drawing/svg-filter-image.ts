@@ -12,7 +12,7 @@ export const drawSvgFilterImage = async ({
 	source,
 	sourceRect,
 	scale,
-	ownerDocument,
+	element,
 	context,
 	origin,
 	signal,
@@ -21,10 +21,11 @@ export const drawSvgFilterImage = async ({
 	origin: DOMRect | null;
 	signal: AbortSignal | null;
 }) => {
+	const {ownerDocument} = element;
 	const geometry = getSvgFilterGeometry({
 		zoom: null,
 		filter,
-		ownerDocument,
+		element,
 		width: sourceRect.width / scale,
 		height: sourceRect.height / scale,
 	});

@@ -3,6 +3,7 @@ import {Internals} from 'remotion';
 import {compose} from './compose';
 import {getCapturePlan} from './drawing/capture-plan';
 import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
+import {scopeCollidingIds} from './drawing/scope-colliding-ids';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {drawWithHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
@@ -38,6 +39,7 @@ export const createLayer = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
+	using _scopedIds = scopeCollidingIds(element);
 	const scaledWidth = Math.ceil(cutout.width * scale);
 	const scaledHeight = Math.ceil(cutout.height * scale);
 	const drawDom = async (state: InternalState) => {
@@ -83,7 +85,9 @@ export const createLayer = async ({
 		!htmlInCanvasContext ||
 		!onHtmlInCanvasLayerOutcome
 	) {
-		return drawDom(internalState);
+		// Await before returning so `using _scopedIds` stays active during compose.
+		const layer = await drawDom(internalState);
+		return layer;
 	}
 
 	const plan = getCapturePlan(element, scale, {
@@ -92,7 +96,8 @@ export const createLayer = async ({
 	});
 	if (plan && !plan.retryNative) {
 		if (plan.outcome) onHtmlInCanvasLayerOutcome(plan.outcome);
-		return drawDom(internalState);
+		const layer = await drawDom(internalState);
+		return layer;
 	}
 
 	let fallback: OffscreenCanvasRenderingContext2D | null = null;
@@ -167,6 +172,8 @@ export const createLayer = async ({
 			'HTML-in-canvas capture failed, falling back to software compose',
 			err,
 		);
-		return fallback ?? drawDom(internalState);
+		if (fallback) return fallback;
+		const layer = await drawDom(internalState);
+		return layer;
 	}
 };

@@ -700,7 +700,7 @@ export const getBiggestBoundingClientRect = (
 					const geometry = getSvgFilterGeometry({
 						zoom: getSvgFilterZoom(ancestor),
 						filter: style.filter,
-						ownerDocument: ancestor.ownerDocument,
+						element: ancestor,
 						width,
 						height,
 					});

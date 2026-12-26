@@ -208,7 +208,7 @@ const getReferencedClipPath = (
 ): SVGClipPathElement | null => {
 	const id = getLocalSvgFragmentId(source, element);
 	if (id === null) return null;
-	const resource = element.ownerDocument.getElementById(id);
+	const resource = getFragmentTarget(element, id);
 	if (!(resource instanceof SVGClipPathElement)) return null;
 	return resource;
 };

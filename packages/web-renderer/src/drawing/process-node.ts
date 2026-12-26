@@ -1965,7 +1965,7 @@ export const processNode = async ({
 						dimensions.height * layerScale,
 					),
 					filter,
-					ownerDocument: element.ownerDocument,
+					element,
 				}
 			: null;
 		const useImage =
