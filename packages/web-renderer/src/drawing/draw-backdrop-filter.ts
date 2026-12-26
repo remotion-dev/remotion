@@ -484,6 +484,25 @@ const projectBackdrop = (
 	}
 };
 
+// When the panel raster and parent share a pixel grid, sample the
+// parent directly. This also works without a WebGL context.
+const panelOrigin = (plane: BackdropOptions['plane'], scale: number) => {
+	if (!plane?.filtered) return null;
+	const {matrix, rect, parent} = plane;
+	if (
+		!matrix.is2D ||
+		matrix.a !== scale ||
+		matrix.d !== scale ||
+		matrix.b !== 0 ||
+		matrix.c !== 0
+	)
+		return null;
+	return {
+		x: Math.round(rect.x * scale + matrix.e - parent.x),
+		y: Math.round(rect.y * scale + matrix.f - parent.y),
+	};
+};
+
 export const drawBackdropColor = async ({
 	plane,
 	colorState,
@@ -515,7 +534,13 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	const origin = panelOrigin(plane, scale);
+	const source =
+		origin && plane
+			? plane.canvas
+			: projectBackdrop(plane, colorState, context.canvas, scale);
+	const sx = left + (origin?.x ?? 0);
+	const sy = top + (origin?.y ?? 0);
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
@@ -527,10 +552,11 @@ export const drawBackdropColor = async ({
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(source, left, top, width, height, 0, 0, width, height);
+		paint.drawImage(source, sx, sy, width, height, 0, 0, width, height);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
+				backdropContext: plane?.filteredBackdrop ?? null,
 				clipFarEdges: null,
 				paint,
 				sampleEdges: (points) => {
@@ -541,7 +567,7 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(source, left + x, top + y, 1, 1, index, 0, 1, 1);
+						pixels.drawImage(source, sx + x, sy + y, 1, 1, index, 0, 1, 1);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
@@ -555,12 +581,13 @@ export const drawBackdropColor = async ({
 				shadow,
 				paintCaption,
 			});
-		context.save();
+		const target = plane?.filteredBackdrop ?? context;
+		target.save();
 		try {
-			context.resetTransform();
-			context.drawImage(layer, left, top);
+			target.resetTransform();
+			target.drawImage(layer, left, top);
 		} finally {
-			context.restore();
+			target.restore();
 		}
 
 		return true;
@@ -585,6 +612,15 @@ const splitBackdropBlur = (filter: string) => {
 		return null;
 	return {before, after, blur: parts[index]};
 };
+
+export const supportsFilteredBackdrop = (filter: string) =>
+	Boolean(
+		filter &&
+		filter !== 'none' &&
+		(filter.startsWith('blur(') ||
+			isBackdropColorFilter(filter) ||
+			(filter.includes('blur(') && splitBackdropBlur(filter) !== null)),
+	);
 
 export const drawBackdropBlur = async ({
 	enlarged,
@@ -623,7 +659,11 @@ export const drawBackdropBlur = async ({
 	if (!plan) return false;
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const origin =
+		plane && plane.matrix.isIdentity && scale === 1
+			? {x: plane.rect.x - plane.parent.x, y: plane.rect.y - plane.parent.y}
+			: panelOrigin(plane, scale);
+	const parent = origin ? plane : null;
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
@@ -634,8 +674,8 @@ export const drawBackdropBlur = async ({
 		? parent.canvas
 		: (projected?.canvas ??
 			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
+	const sourceLeft = left + (origin?.x ?? 0);
+	const sourceTop = top + (origin?.y ?? 0);
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.
@@ -772,6 +812,7 @@ export const drawBackdropBlur = async ({
 						height,
 					);
 				return await drawRoundedBackdrop({
+					backdropContext: plane?.filteredBackdrop ?? null,
 					paint,
 					sampleEdges: null,
 					clipFarEdges,
@@ -790,12 +831,13 @@ export const drawBackdropBlur = async ({
 			}
 		}
 
-		context.save();
+		const target = plane?.filteredBackdrop ?? context;
+		target.save();
 		try {
-			context.resetTransform();
-			if (resized) context.drawImage(resized, left, top);
+			target.resetTransform();
+			if (resized) target.drawImage(resized, left, top);
 			else
-				context.drawImage(
+				target.drawImage(
 					backdrop,
 					padding,
 					padding,
@@ -807,7 +849,7 @@ export const drawBackdropBlur = async ({
 					height,
 				);
 		} finally {
-			context.restore();
+			target.restore();
 		}
 
 		return true;
@@ -901,4 +943,96 @@ export const drawRotatedBackdrop = async (
 		layer.width = 0;
 		layer.height = 0;
 	}
+};
+
+const backdropOptions = (
+	ownerDocument: Document,
+	internalState: InternalState,
+) => ({
+	ownerDocument,
+	scale: 1,
+	colorState: internalState,
+	tint: 'rgba(0, 0, 0, 0)',
+	border: null,
+	shadow: null,
+	paintCaption: null,
+	plane: null,
+	enlarged: false,
+});
+
+export const filterPanel = async (
+	foreground: OffscreenCanvasRenderingContext2D,
+	filter: string,
+	ownerDocument: Document,
+	internalState: InternalState,
+) => {
+	const options = backdropOptions(ownerDocument, internalState);
+	// Use the same sRGB matrix on the foreground. Canvas brightness
+	// truncates half-white to 127 instead of rounding to 128.
+	foreground.save();
+	try {
+		foreground.globalCompositeOperation = 'copy';
+		foreground.globalAlpha = 1;
+		return await drawBackdropColor({
+			...options,
+			context: foreground,
+			filter,
+			radius: 0,
+			roundedBox: null,
+			left: 0,
+			top: 0,
+			width: foreground.canvas.width,
+			height: foreground.canvas.height,
+		});
+	} finally {
+		foreground.restore();
+	}
+};
+
+export const drawFilteredBackdrop = async ({
+	context,
+	foreground,
+	box,
+	sample,
+	ownerDocument,
+	filter,
+	backdrop,
+	radius,
+	internalState,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	foreground: OffscreenCanvasRenderingContext2D;
+	box: DOMRect;
+	sample: DOMRect;
+	ownerDocument: Document;
+	filter: string | null;
+	backdrop: string;
+	radius: number;
+	internalState: InternalState;
+}) => {
+	if (sample.width <= 0 || sample.height <= 0) return false;
+	const left = Math.max(0, sample.left);
+	const top = Math.max(0, sample.top);
+	const options = backdropOptions(ownerDocument, internalState);
+	// Chrome filters the backdrop and foreground separately. A translucent
+	// tint can clamp before the two surfaces are composited.
+	const draw = isBackdropColorFilter(backdrop)
+		? drawBackdropColor
+		: drawBackdropBlur;
+	const painted = await draw({
+		...options,
+		context,
+		filter: filter ? backdrop + ' ' + filter : backdrop,
+		radius,
+		roundedBox: radius > 0 ? box : null,
+		left,
+		top,
+		width: Math.min(context.canvas.width, sample.right) - left,
+		height: Math.min(context.canvas.height, sample.bottom) - top,
+	});
+	// The return value says whether the foreground filter was applied.
+	// A drop shadow belongs only to the foreground alpha, so leave it
+	// for the normal CSS filter pass after painting the backdrop.
+	if (!painted || !filter) return false;
+	return filterPanel(foreground, filter, ownerDocument, internalState);
 };

@@ -246,6 +246,7 @@ const maskCorners = ({
 };
 
 export const drawRoundedBackdrop = async ({
+	backdropContext,
 	clipFarEdges,
 	paint,
 	context,
@@ -258,6 +259,7 @@ export const drawRoundedBackdrop = async ({
 	sampleEdges,
 	paintCaption,
 }: {
+	backdropContext: OffscreenCanvasRenderingContext2D | null;
 	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 	context: OffscreenCanvasRenderingContext2D;
 	left: number;
@@ -428,7 +430,7 @@ export const drawRoundedBackdrop = async ({
 			}
 		}
 
-		if (!software && ctx) {
+		if (!software && ctx && !backdropContext) {
 			ctx.globalCompositeOperation = 'destination-over';
 			ctx.drawImage(paint.canvas, x, y);
 		}
@@ -438,7 +440,8 @@ export const drawRoundedBackdrop = async ({
 			context.resetTransform();
 			// Software composites the tint after the clipped blur reaches its
 			// destination. Accelerated Chromium blends both on the same layer.
-			if (software || !layer) context.drawImage(paint.canvas, left, top);
+			if (backdropContext) backdropContext.drawImage(paint.canvas, left, top);
+			else if (software || !layer) context.drawImage(paint.canvas, left, top);
 			if (layer && (tinted || paintCaption))
 				context.drawImage(layer, left - x - dx, top - y - dy);
 		} finally {

@@ -173,6 +173,46 @@ const nestedBounds = ({
 	};
 };
 
+export const getBackdropClip = (
+	backdropRoot: NonNullable<InternalState['backdropRoot']>,
+) => {
+	const root = backdropRoot.element;
+	const style = getComputedStyle(root);
+	const clipBoth = style.overflow === 'hidden' || hasScrollableOverflow(style);
+	const clipX = clipBoth || style.overflowX === 'clip';
+	const clipY = clipBoth || style.overflowY === 'clip';
+	if (!clipX && !clipY) return null;
+	const {box: clipBoxType, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	const edge = getBoxBasedOnBackgroundClip(
+		root.getBoundingClientRect(),
+		style,
+		clipBoxType,
+		1,
+	);
+	const clip = backdropRoot.snapClip(
+		new DOMRect(
+			edge.left - margin,
+			edge.top - margin,
+			edge.width + 2 * margin,
+			edge.height + 2 * margin,
+		),
+	);
+
+	return (viewport: DOMRect) =>
+		getNarrowerRect({
+			firstRect: viewport,
+			secondRect: new DOMRect(
+				clipX ? clip.left : viewport.left,
+				clipY ? clip.top : viewport.top,
+				clipX ? clip.width : viewport.width,
+				clipY ? clip.height : viewport.height,
+			),
+		});
+};
+
 export const drawElement = async ({
 	encloseCanvas,
 	inlineFragments,
@@ -301,13 +341,24 @@ export const drawElement = async ({
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.opacity === '1' ||
+			plane?.filtered ||
+			plane?.masked ||
+			plane?.fading) &&
+		(computedStyle.clipPath === 'none' ||
+			(plane?.filtered && computedStyle.clipPath.startsWith('inset('))) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
-		computedStyle.filter === 'none' &&
+		(computedStyle.filter === 'none' ||
+			(internalState.projectedBackdrop?.element === element &&
+				internalState.projectedBackdrop.filtered) ||
+			(computedStyle.filter === 'opacity(1)' &&
+				computedStyle.clip === 'auto' &&
+				internalState.filteredLayer !== element &&
+				element.getClientRects().length === 1 &&
+				chromiumBackdrop)) &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
 		(rotated ||
@@ -439,31 +490,8 @@ export const drawElement = async ({
 			!colorFilter &&
 			(totalMatrix.a === 0 || totalMatrix.b === 0)
 		) {
-			const style = getComputedStyle(root);
-			const clipBoth =
-				style.overflow === 'hidden' || hasScrollableOverflow(style);
-			const clipX = clipBoth || style.overflowX === 'clip';
-			const clipY = clipBoth || style.overflowY === 'clip';
-			if (clipX || clipY) {
-				const {box: clipBoxType, margin} = parseOverflowClipMargin(
-					style,
-					style.overflow,
-				);
-				const edge = getBoxBasedOnBackgroundClip(
-					root.getBoundingClientRect(),
-					style,
-					clipBoxType,
-					1,
-				);
-				const clip = backdropRoot.snapClip(
-					new DOMRect(
-						edge.left - margin,
-						edge.top - margin,
-						edge.width + 2 * margin,
-						edge.height + 2 * margin,
-					),
-				);
-
+			const clipToRoot = getBackdropClip(backdropRoot);
+			if (clipToRoot) {
 				// The scaled panel already includes the scale about the parent origin.
 				const matrix = scaledBackdrop
 					? new DOMMatrix().translate(
@@ -477,15 +505,7 @@ export const drawElement = async ({
 					viewport.y = Math.round(viewport.y * scale) / scale;
 				}
 
-				const intersection = getNarrowerRect({
-					firstRect: viewport,
-					secondRect: new DOMRect(
-						clipX ? clip.left : viewport.left,
-						clipY ? clip.top : viewport.top,
-						clipX ? clip.width : viewport.width,
-						clipY ? clip.height : viewport.height,
-					),
-				});
+				const intersection = clipToRoot(viewport);
 				if (intersection.width > 0 && intersection.height > 0) {
 					sample = transformDOMRect({
 						rect: intersection,
@@ -503,12 +523,13 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
-		const scaledMask =
-			plane?.masked &&
+		const scaledPlane =
+			(plane?.masked || plane?.filtered) &&
 			plane.matrix.is2D &&
 			plane.matrix.a === scale &&
 			scale !== 1;
 		const alignEdges =
+			plane?.filtered ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -577,7 +598,7 @@ export const drawElement = async ({
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(
-				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+				(scaledBackdrop && totalMatrix.a > 1) || (scaledPlane && scale > 1),
 			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
@@ -646,7 +667,9 @@ export const drawElement = async ({
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
-			filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+			filter:
+				scalePixelLengths(computedStyle.backdropFilter, zoom) +
+				(plane?.filteredBackdrop ? ' ' + computedStyle.filter : ''),
 			left: input.x,
 			top: input.y,
 			width: input.width,

@@ -256,6 +256,223 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
+const ColorOverBlur = ({
+	filter,
+	rotated,
+}: {
+	readonly filter: string;
+	readonly rotated: boolean;
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, black 50%, white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: rotated ? '8px 20px' : 8,
+				transform: rotated ? 'rotate(90deg)' : undefined,
+				backdropFilter: 'blur(4px)',
+				filter,
+				background: filter === 'contrast(2)' ? '#eef3' : 'transparent',
+				borderRadius: rotated || filter === 'contrast(2)' ? 0 : 8,
+			}}
+		>
+			{filter === 'opacity(0.6666667)' ? null : (
+				<div
+					style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+				/>
+			)}
+		</div>
+	</div>
+);
+
+const InvertedGlass = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, red 50%, blue 50%)',
+		}}
+	>
+		{['none', 'translateX(4px)', 'scale(1.25)', 'rotate(90deg)'].map(
+			(transform, index) => (
+				<div
+					key={transform}
+					style={{
+						position: 'absolute',
+						left: 12 + 36 * (index % 2),
+						top: index < 2 ? 6 : 34,
+						width: index === 3 ? 20 : 24,
+						height: 20,
+						transform,
+						backdropFilter: 'invert(1)',
+						filter: 'brightness(0.5)',
+					}}
+				/>
+			),
+		)}
+	</div>
+);
+const ColorFirstGlass = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, black 50%, white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: '8px 8px 32px',
+				backdropFilter: 'invert(1) blur(2px)',
+				filter: 'contrast(2)',
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 12,
+				top: 40,
+				width: 24,
+				height: 16,
+				backdropFilter: 'invert(1)',
+				filter: 'grayscale(1)',
+				opacity: 2 / 3,
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 52,
+				top: 40,
+				width: 24,
+				height: 16,
+				transform: 'scale(1.25)',
+				backdropFilter: 'invert(1)',
+				filter: 'brightness(0.8)',
+				opacity: 2 / 3,
+			}}
+		/>
+		{/* Clip the filtered backdrop together with its foreground. */}
+		{['none', 'scale(2)'].map((transform, index) => (
+			<div
+				key={'clip-' + transform}
+				style={{
+					position: 'absolute',
+					left: index === 0 ? 2 : 82,
+					top: 44,
+					width: index === 0 ? 8 : 4,
+					height: 8,
+					transform,
+					clipPath: 'inset(0 0 50%)',
+					backdropFilter: 'invert(1)',
+					filter: 'grayscale(1)',
+					opacity: 2 / 3,
+				}}
+			/>
+		))}
+		{/* Mask the combined foreground and backdrop before fading. */}
+		{['rotateY(60deg)', 'none'].map((transform, index) => (
+			<div
+				key={transform}
+				style={{
+					position: 'absolute',
+					left: index === 0 ? 36 : 44,
+					top: 40,
+					width: index === 0 ? 8 : 4,
+					height: 16,
+					transform,
+					maskImage: 'linear-gradient(black 50%,transparent 50%)',
+					filter: 'grayscale(1)',
+					backdropFilter: 'invert(1)',
+					opacity: 2 / 3,
+				}}
+			/>
+		))}
+	</div>
+);
+const BrightGlass = ({faded}: {readonly faded: boolean}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: faded
+				? 'white'
+				: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: '8px 20px',
+				borderRadius: faded ? 0 : 8,
+				transform: 'rotate(90deg)',
+				backdropFilter: 'blur(4px)',
+				filter: 'brightness(1.25)',
+				opacity: faded ? 0.75 : 1,
+				background: faded ? '#0003' : '#eef3',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: '18px 8px',
+					background: faded ? 'black' : 'red',
+				}}
+			/>
+		</div>
+	</div>
+);
+const FadedBrightGlass = () => <BrightGlass faded />;
+const RoundedBrightGlass = () => <BrightGlass faded={false} />;
+const FadedFilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="opacity(0.6666667)" />
+);
+const IdentityFilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="opacity(1)" />
+);
+const RotatedFilteredBlur = () => (
+	<ColorOverBlur rotated filter="brightness(0.5)" />
+);
+const FilteredBlur = () => (
+	<ColorOverBlur rotated={false} filter="brightness(0.5)" />
+);
+const ContrastedBlur = () => (
+	<ColorOverBlur rotated={false} filter="contrast(2)" />
+);
+const DropShadowBlur = () => (
+	<ColorOverBlur rotated={false} filter="drop-shadow(4px 6px 0 blue)" />
+);
+
+const OverflowBlur = ({overflow}: {readonly overflow: 'hidden' | 'clip'}) => (
+	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 12,
+				overflow,
+				backdropFilter: 'blur(2px)',
+			}}
+		>
+			<div style={{position: 'absolute', inset: 0, background: 'white'}} />
+			<div
+				style={{
+					position: 'absolute',
+					inset: '4px -12px 4px 12px',
+					backdropFilter: 'blur(6px)',
+					filter: 'brightness(0.5)',
+				}}
+			/>
+		</div>
+	</div>
+);
+const HiddenBlur = () => <OverflowBlur overflow="hidden" />;
+const ClipBlur = () => <OverflowBlur overflow="clip" />;
 const FadingBlur = ({
 	opacity,
 	turn,
@@ -902,6 +1119,123 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
 			0,
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples the parent before filtering straight and rotated glass panels',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: [
+				HiddenBlur,
+				ClipBlur,
+				RotatedFilteredBlur,
+				FilteredBlur,
+				ContrastedBlur,
+				// Software Chrome rounds translucent samples differently.
+				...(hasHardImageEdges() ? [] : [FadedFilteredBlur]),
+				IdentityFilteredBlur,
+				DropShadowBlur,
+				RoundedBrightGlass,
+				FadedBrightGlass,
+				InvertedGlass,
+				ColorFirstGlass,
+			].map((component) => ({
+				composition: {
+					id: component.name,
+					width: 88,
+					height: 64,
+					fps: 30,
+					durationInFrames: 1,
+					component,
+				},
+				frame: 0,
+			})),
+		});
+	},
+);
+
+test
+	.runIf(server.browser === 'chromium')
+	.each(['brightness(0.5)', 'opacity(1)'])(
+	'leaves pixels outside clipped and fragmented glass panels intact for %s',
+	async (filter) => {
+		const {blob} = await renderStillOnWeb({
+			composition: {
+				id: 'fragmented-panel',
+				width: 160,
+				height: 80,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 160, height: 80, background: 'white'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 100,
+								top: 0,
+								width: 60,
+								height: 60,
+								clip: 'rect(0px, 30px, 60px, 0px)',
+								backdropFilter: 'blur(4px)',
+								filter,
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 100,
+								top: 60,
+								width: 60,
+								height: 20,
+								clip: 'rect(0px, 30px, 20px, 0px)',
+								backdropFilter: 'invert(1)',
+								filter: 'opacity(1)',
+							}}
+						/>
+						<div
+							style={{
+								width: 100,
+								height: 80,
+								columns: 2,
+								columnGap: 20,
+								columnFill: 'auto',
+								background: 'white',
+							}}
+						>
+							<div
+								style={{
+									height: 120,
+									backdropFilter:
+										filter === 'opacity(1)' ? 'invert(1)' : 'blur(6px)',
+									filter,
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const image = await createImageBitmap(await blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(160, 80).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			for (const [x, y, w, h] of [
+				[130, 0, 30, 80],
+				[40, 0, 20, 80],
+				[60, 40, 40, 40],
+			]) {
+				const {data} = ctx.getImageData(x, y, w, h);
+				expect(data.every((channel) => channel === 255)).toBe(true);
+			}
+		} finally {
+			image.close();
+		}
 	},
 );
 
