@@ -358,6 +358,24 @@ const ColorFirstGlass = () => (
 				opacity: 2 / 3,
 			}}
 		/>
+		{/* Mask the combined foreground and backdrop before fading. */}
+		{['rotateY(60deg)', 'none'].map((transform, index) => (
+			<div
+				key={transform}
+				style={{
+					position: 'absolute',
+					left: index === 0 ? 36 : 44,
+					top: 40,
+					width: index === 0 ? 8 : 4,
+					height: 16,
+					transform,
+					maskImage: 'linear-gradient(black 50%,transparent 50%)',
+					filter: 'grayscale(1)',
+					backdropFilter: 'invert(1)',
+					opacity: 2 / 3,
+				}}
+			/>
+		))}
 	</div>
 );
 const BrightGlass = ({faded}: {readonly faded: boolean}) => (

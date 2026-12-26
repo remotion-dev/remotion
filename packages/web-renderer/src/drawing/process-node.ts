@@ -622,18 +622,21 @@ export const processNode = async ({
 	const panelFilter = precompositing.needsFilterPrecompositing;
 	const fadingColor =
 		opacity < 1 && panelFilter && isBackdropColorFilter(panelFilter);
+	const projectedFilter =
+		precompositing.needs3DTransformViaWebGL && fadingColor;
 	const filteredPanel =
 		(singleBlur ||
 			((fadingColor || (brightness && Number(brightness[1]) <= 1)) &&
 				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
-		totalMatrix.is2D &&
-		(totalMatrix.b !== 0 || opacity < 1) &&
-		totalMatrix.a === totalMatrix.d &&
-		totalMatrix.b === -totalMatrix.c &&
+		(projectedFilter ||
+			(totalMatrix.is2D &&
+				(totalMatrix.b !== 0 || opacity < 1) &&
+				totalMatrix.a === totalMatrix.d &&
+				totalMatrix.b === -totalMatrix.c &&
+				!precompositing.needs3DTransformViaWebGL)) &&
 		scale === 1 &&
 		opacity > 0 &&
-		!precompositing.needs3DTransformViaWebGL &&
-		!precompositing.needsMaskImage &&
+		(!precompositing.needsMaskImage || opacity < 1) &&
 		!precompositing.needsBlendMode &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
@@ -1776,7 +1779,8 @@ export const processNode = async ({
 		// has been applied. Match the backdrop sampler's texture limits.
 		const filteredBackdrop =
 			filteredPanel &&
-			(layerScale === 1 ||
+			(projectedFilter ||
+				layerScale === 1 ||
 				(layerScale === totalMatrix.a && totalMatrix.b === 0));
 		const panelWidth = layerPixelWidth ?? Math.ceil(layerRect.width);
 		const panelHeight = layerPixelHeight ?? Math.ceil(layerRect.height);
