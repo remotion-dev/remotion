@@ -974,6 +974,7 @@ export const drawRotatedBackdrop = async (
 	// Let bilinear samples just beyond a tilted panel see transparency while
 	// keeping the destination quad at its original size.
 	const gutter =
+		!hasHardImageEdges() &&
 		!pad &&
 		localCorners &&
 		panel.a !== 0 &&
