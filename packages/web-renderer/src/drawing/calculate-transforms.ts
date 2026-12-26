@@ -2144,6 +2144,7 @@ export const calculateTransforms = ({
 			transforms[0].element === element &&
 			!transforms[0].translate,
 		dimensions: paintDimensions,
+		layoutDimensions: dimensions,
 		snappedImageBox:
 			element instanceof HTMLImageElement && paintDimensions !== dimensions
 				? paintDimensions

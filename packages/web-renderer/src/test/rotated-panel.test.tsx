@@ -12,10 +12,12 @@ test.runIf(server.browser === 'chromium')(
 	'rotates a border and its child around the same layout origin',
 	async () => {
 		await expectNativePixels({
-			cases: [0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38].map((frame) => ({
-				composition: rotatedPanel,
-				frame,
-			})),
+			cases: [0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40].map(
+				(frame) => ({
+					composition: rotatedPanel,
+					frame,
+				}),
+			),
 			columns: 2,
 		});
 	},

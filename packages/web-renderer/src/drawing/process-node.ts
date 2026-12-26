@@ -1882,10 +1882,23 @@ export const processNode = async ({
 
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			// The restarted walk measures the untransformed layout box.
+			// Rebase the cutout if the rotation moved its paint origin.
+			const layout = transforms.layoutDimensions;
+			const sourceRect =
+				plane?.toLayout(cutout) ??
+				(is3DPrecomposition && !canvasGeometry && layout !== dimensions
+					? new DOMRect(
+							cutout.x + (layout.x - dimensions.x),
+							cutout.y + (layout.y - dimensions.y),
+							cutout.width,
+							cutout.height,
+						)
+					: cutout);
 			const sourceContext = await createLayer({
 				cssFilterSurface: cssFilter !== null,
 				transparent: true,
-				cutout: plane?.toLayout(cutout) ?? cutout,
+				cutout: sourceRect,
 				element,
 				logLevel,
 				internalState:

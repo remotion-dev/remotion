@@ -65,7 +65,16 @@ const RotatedPanel = () => {
 						overflow: 'hidden',
 					}}
 				>
-					{frame >= 36 ? (
+					{frame === 40 ? (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								transform: 'translateZ(1px)',
+								background: 'linear-gradient(90deg,blue 50%,lime 50%)',
+							}}
+						/>
+					) : frame >= 36 ? (
 						<div
 							style={{
 								position: 'absolute',
@@ -187,6 +196,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 40,
+	durationInFrames: 41,
 	fps: 30,
 } as const;
