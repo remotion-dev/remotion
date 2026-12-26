@@ -1,9 +1,11 @@
 import '../symbol-dispose';
 import {Img} from 'remotion';
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {makePattern} from './fixtures/image-downscale';
+import {compareNativePixels} from './native-reference';
 
 test.runIf(server.browser === 'chromium')(
 	'samples rotated photos inside the mask',
@@ -73,5 +75,58 @@ test.runIf(server.browser === 'chromium')(
 				};
 			}),
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the rounded photo clip in place when a caption is outside the clip',
+	async () => {
+		const src = makePattern(true);
+		const render = async (caption: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'PhotoCaption',
+						width: 264,
+						height: 180,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: 36.5,
+									top: 30.5,
+									width: 192,
+									height: 120,
+									transform: 'rotate(9deg)',
+									clipPath: 'inset(6px 6px 40px round 16px)',
+								}}
+							>
+								<Img src={src} style={{width: '100%', height: '100%'}} />
+								{caption ? (
+									<div
+										style={{
+											position: 'absolute',
+											bottom: 4,
+											font: '16px Arial',
+										}}
+									>
+										Caption
+									</div>
+								) : null}
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
 	},
 );

@@ -1012,9 +1012,53 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent) &&
 			element instanceof HTMLElement;
 
+		const clip = precompositing.needsSvgClip;
+		const hasBackdrop = Boolean(
+			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
+		);
+		// In Chromium a rotated photo is sampled directly on the output grid.
+		// Rotating an already resized image together with its mask filters
+		// the photo twice. Keep only the mask on the local grid.
+		const mask = precompositing.needsMaskImage;
+		const rotatePhoto =
+			((mask?.type === 'layers' &&
+				mask.layers.length === 1 &&
+				mask.layers[0]?.type === 'gradient' &&
+				!clip) ||
+				(!mask &&
+					typeof clip === 'string' &&
+					clip.startsWith('inset(') &&
+					clip.includes(' round '))) &&
+			opacity === 1 &&
+			!hidden &&
+			!splitAcrossPaint &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsBlendMode &&
+			!preserve3d &&
+			!precompositing.needs3DTransformViaWebGL &&
+			!origin &&
+			!hasBackdrop &&
+			scale === 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.b !== 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
+			transforms.ownTransformOnly &&
+			transforms.planarTransform &&
+			Number.isInteger(dimensions.width) &&
+			Number.isInteger(dimensions.height) &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			(element instanceof HTMLImageElement ||
+				element instanceof HTMLDivElement) &&
+			canSamplePhotoDirectly(element, rootElement) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
+			// The direct photo walk retains the CSS rotation for both the image
+			// and its captions. Only local bitmaps need the text pivot correction.
 			const rotated = Boolean(
+				!rotatePhoto &&
 				!canTransformLayer &&
 				!plane &&
 				scale === 1 &&
@@ -1164,7 +1208,6 @@ export const processNode = async ({
 
 		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
-		const clip = precompositing.needsSvgClip;
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
@@ -1441,9 +1484,6 @@ export const processNode = async ({
 			);
 		}
 
-		const hasBackdrop = Boolean(
-			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
-		);
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1876,61 +1916,24 @@ export const processNode = async ({
 			}
 		};
 
-		// In Chromium a rotated photo is sampled directly on the output grid.
-		// Rotating an already resized image together with its mask filters
-		// the photo twice. Keep only the mask on the local grid.
-		const mask = precompositing.needsMaskImage;
-		const rotatePhoto =
-			((mask?.type === 'layers' &&
-				mask.layers.length === 1 &&
-				mask.layers[0]?.type === 'gradient' &&
-				!clip) ||
-				(!mask &&
-					typeof clip === 'string' &&
-					clip.startsWith('inset(') &&
-					clip.includes(' round '))) &&
-			opacity === 1 &&
-			!hidden &&
-			!splitAcrossPaint &&
-			!filter &&
-			!precompositing.needsBlendMode &&
-			!preserve3d &&
-			!is3DPrecomposition &&
-			!origin &&
-			!hasBackdrop &&
-			scale === 1 &&
-			layerScale === 1 &&
-			totalMatrix.is2D &&
-			totalMatrix.b !== 0 &&
-			totalMatrix.a === totalMatrix.d &&
-			totalMatrix.b === -totalMatrix.c &&
-			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
-			transforms.ownTransformOnly &&
-			transforms.planarTransform &&
-			Number.isInteger(dimensions.width) &&
-			Number.isInteger(dimensions.height) &&
-			(element.currentCSSZoom ?? 1) === 1 &&
-			(element instanceof HTMLImageElement ||
-				element instanceof HTMLDivElement) &&
-			canSamplePhotoDirectly(element, rootElement) &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		// Chromium aligns the layout origin before rotation. Keep the bitmap
 		// and mask aligned without shifting the captured viewport.
 		const photoOffsetX = Math.round(dimensions.x) - dimensions.x;
 		const photoOffsetY = Math.round(dimensions.y) - dimensions.y;
-		const deviceBox = rotatePhoto
-			? roundToExpandRect(
-					getNarrowerRect({
-						firstRect: new DOMRect(
-							visibleRect.x + photoOffsetX,
-							visibleRect.y + photoOffsetY,
-							visibleRect.width,
-							visibleRect.height,
-						),
-						secondRect: rasterParent,
-					}),
-				)
-			: null;
+		const deviceBox =
+			rotatePhoto && layerScale === 1
+				? roundToExpandRect(
+						getNarrowerRect({
+							firstRect: new DOMRect(
+								visibleRect.x + photoOffsetX,
+								visibleRect.y + photoOffsetY,
+								visibleRect.width,
+								visibleRect.height,
+							),
+							secondRect: rasterParent,
+						}),
+					)
+				: null;
 		const devicePhoto =
 			deviceBox &&
 			deviceBox.width > 0 &&
