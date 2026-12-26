@@ -314,7 +314,9 @@ export const getElementsNeedingIsolation = ({
 					(/^(circle|ellipse|polygon|inset|path)\(/.test(
 						ancestorStyle.clipPath,
 					) ||
-						backdropRootHint.test(ancestorStyle.willChange))
+						backdropRootHint.test(ancestorStyle.willChange) ||
+						// The animation implies will-change even on an opaque plateau.
+						hasApplicableAnimation(parent, (keyframe) => 'opacity' in keyframe))
 				) {
 					isolatedElements.add(parent);
 					break;

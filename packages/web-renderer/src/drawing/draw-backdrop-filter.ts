@@ -515,12 +515,16 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const parent = plane?.matrix.isIdentity ? plane : null;
 	const source = parent
 		? parent.canvas
 		: projectBackdrop(plane, colorState, context.canvas, scale);
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
+	const sourceLeft = parent
+		? left + (parent.rect.x - parent.parent.x) * scale
+		: left;
+	const sourceTop = parent
+		? top + (parent.rect.y - parent.parent.y) * scale
+		: top;
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
@@ -648,7 +652,7 @@ export const drawBackdropBlur = async ({
 	if (!plan) return false;
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const parent = plane?.matrix.isIdentity ? plane : null;
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
@@ -659,8 +663,12 @@ export const drawBackdropBlur = async ({
 		? parent.canvas
 		: (projected?.canvas ??
 			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
+	const sourceLeft = parent
+		? left + (parent.rect.x - parent.parent.x) * scale
+		: left;
+	const sourceTop = parent
+		? top + (parent.rect.y - parent.parent.y) * scale
+		: top;
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.

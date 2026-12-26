@@ -1041,9 +1041,10 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 	},
 );
 test.runIf(server.browser === 'chromium')(
-	'samples only paint inside a backdrop root established by a clip or will-change',
+	'samples only paint inside a backdrop root established by a clip, animation or will-change',
 	async () => {
 		const hints = [
+			'animation',
 			'clip',
 			'opacity',
 			'transform, opacity',
@@ -1073,11 +1074,20 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										...box,
-										...(hint === 'clip'
-											? {clipPath: 'circle(50%)'}
-											: {willChange: hint}),
+										...(hint === 'animation'
+											? {animation: 'opaque-plateau 1s -0.5s paused'}
+											: hint === 'clip'
+												? {clipPath: 'circle(50%)'}
+												: {willChange: hint}),
 									}}
 								>
+									{hint === 'animation' ? (
+										<style>
+											{
+												'@keyframes opaque-plateau { from { opacity: 0 } 25%, to { opacity: 1 } }'
+											}
+										</style>
+									) : null}
 									{local ? (
 										<div style={{...box, inset: '14px 26px', background}} />
 									) : null}
@@ -1100,52 +1110,57 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'preserves the outer filter of a hinted backdrop root',
-	async () => {
+test.runIf(server.browser === 'chromium').each([1, 2])(
+	'preserves the outer filter of a hinted backdrop root at scale %i',
+	async (scale) => {
 		const box = {position: 'absolute', inset: 0} as const;
-		await expectNativePixels({
-			columns: 2,
-			cases: [
-				'blur(4px)',
-				'invert(1)',
-				'brightness(0.5) blur(4px)',
-				'blur(4px) brightness(0.5)',
-			].map((filter, index) => ({
-				frame: 0,
-				composition: {
-					id: 'outer-filter-' + index,
-					width: 88,
-					height: 64,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<div
-							style={{
-								...box,
-								background: 'linear-gradient(90deg,black 50%,white 50%)',
-							}}
-						>
+		const composition = makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					'blur(4px)',
+					'invert(1)',
+					'brightness(0.5) blur(4px)',
+					'blur(4px) brightness(0.5)',
+				].map((filter, index) => ({
+					frame: 0,
+					composition: {
+						id: 'outer-filter-' + index,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
 							<div
 								style={{
 									...box,
-									willChange: 'opacity',
-									backdropFilter: filter,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
 								}}
 							>
 								<div
 									style={{
 										...box,
-										inset: '8px 66px 8px 8px',
-										backdropFilter: 'blur(4px)',
+										inset: scale === 2 ? '4px' : 0,
+										willChange: 'opacity',
+										backdropFilter: filter,
 									}}
-								/>
+								>
+									<div
+										style={{
+											...box,
+											inset: '8px 66px 8px 8px',
+											backdropFilter: 'blur(4px)',
+										}}
+									/>
+								</div>
 							</div>
-						</div>
-					),
-				},
-			})),
-		});
+						),
+					},
+				})),
+			},
+			'white',
+		);
+		await expectNativePixels({composition, frame: 0, scale});
 	},
 );
 test.runIf(server.browser === 'chromium').each([false, true])(

@@ -1775,13 +1775,13 @@ export const processNode = async ({
 				(computedStyle.backdropFilter.includes('blur(') &&
 					splitBackdropBlur(computedStyle.backdropFilter) !== null)) &&
 			totalMatrix.isIdentity &&
-			scale === 1 &&
-			layerScale === 1 &&
+			layerScale === scale &&
 			!filter &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode;
 		const fadingClip = Boolean(
 			simpleBackdropGroup &&
+			scale === 1 &&
 			backdropBlur &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
