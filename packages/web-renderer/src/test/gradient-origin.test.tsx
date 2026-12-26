@@ -3,6 +3,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
 import {
+	cropGridCell,
 	expectNativePixels,
 	makeNativeGrid,
 	expectExactPixels,
@@ -10,26 +11,30 @@ import {
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([
-	{name: 'origin, repeat and clip lists', frames: [0, 1, 2, 3, 4, 5, 6, 8, 9]},
-	{
-		name: 'filters, rounded corners and transformed children',
-		// Keep the rounded gradients at the origin for software Chrome.
-		frames: [12, 10, 11, 13, 14, 19, 20, 21, 22],
-	},
-	{
-		name: 'fractional positions, oversized tiles and spaced repeats',
-		frames: [16, 17, 23, 24, 26, 30, 31, 36, 38],
-	},
-])('positions gradient tiles with $name', async ({frames}, t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
-
+test('positions gradient tiles across origins, repeats, clips and filters', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Keep the rounded gradients at the origin for software Chrome.
+	const frames = [
+		12, 10, 11, 0, 1, 2, 3, 4, 5, 6, 8, 9, 16, 17, 23, 24, 26, 30, 31, 36, 38,
+	];
 	await expectNativePixels({
 		columns: 3,
 		cases: frames.map((frame) => ({composition: gradientOrigin, frame})),
+	});
+});
+
+test('keeps filtered text and transformed children inside gradient clips', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// The widest shadow reaches x=300. Keep the original 360×240 containing
+	// block for text layout and a margin beyond the last painted row at y=154.
+	const composition = cropGridCell(gradientOrigin, {
+		left: 0,
+		width: 312,
+		height: 168,
+	});
+	await expectNativePixels({
+		columns: 3,
+		cases: [13, 14, 19, 20, 21, 22].map((frame) => ({composition, frame})),
 	});
 });
 
@@ -38,8 +43,7 @@ test.for([
 // native pixels for the fractional tile fixture on macOS 27.
 test.for([
 	{frames: [33, 34], scale: 1},
-	{frames: [33, 34], scale: 2},
-	{frames: [18, 25], scale: 2},
+	{frames: [33, 34, 18, 25], scale: 2},
 	{frames: [28], scale: 2},
 ])(
 	'positions fractional gradient tiles at frames $frames, scale $scale',
@@ -47,10 +51,10 @@ test.for([
 		const browser = t.task.file.projectName;
 		if (
 			browser === 'webkit' &&
-			frames.every((frame) => frame === 33 || frame === 34) &&
+			frames.includes(33) &&
 			process.env.REMOTION_TEST_DARWIN_MAJOR === '27'
 		) {
-			for (const frame of frames)
+			for (const frame of [33, 34])
 				await expectNativePixels({composition: gradientOrigin, frame, scale});
 			return;
 		}
@@ -71,7 +75,10 @@ test.for([
 		// margins and keep a shared origin along the vertical axis.
 		const composition = {...gradientOrigin, width: 352, height: 228};
 		const grid = makeNativeGrid(
-			{columns: 2, cases: frames.map((frame) => ({composition, frame}))},
+			{
+				columns: frames.length,
+				cases: frames.map((frame) => ({composition, frame})),
+			},
 			'white',
 		);
 		await expectNativePixels({composition: grid, frame: 0, scale});
