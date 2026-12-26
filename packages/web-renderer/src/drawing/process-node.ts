@@ -398,6 +398,44 @@ const gradientDepth = (
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
 };
 
+// Keep local rasterization when a compositor layer may separate the
+// image from the output. The card's own transform is reset during measurement.
+const canSamplePhotoDirectly = (card: Element, root: Element) => {
+	const image =
+		card instanceof HTMLImageElement ? card : card.firstElementChild;
+	if (
+		!(image instanceof HTMLImageElement) ||
+		(image !== card && card.childElementCount !== 1)
+	)
+		return false;
+	for (let node: Element | null = image; node; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (
+			style.willChange !== 'auto' ||
+			style.backfaceVisibility === 'hidden' ||
+			style.perspective !== 'none' ||
+			style.backdropFilter !== 'none' ||
+			(node !== card && style.transform !== 'none') ||
+			node.getAnimations().length > 0
+		)
+			return false;
+		if (node === root) return true;
+		if (node.parentElement && node.parentElement.childElementCount > 1) {
+			for (const sibling of Array.from(node.parentElement.children)) {
+				if (sibling === node) continue;
+				const other = getComputedStyle(sibling);
+				if (
+					other.backdropFilter !== 'none' ||
+					other.transform.startsWith('matrix3d(')
+				)
+					return false;
+			}
+		}
+	}
+
+	return false;
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -1957,14 +1995,30 @@ export const processNode = async ({
 			totalMatrix.b === -totalMatrix.c &&
 			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
 			transforms.ownTransformOnly &&
+			transforms.planarTransform &&
+			Number.isInteger(dimensions.width) &&
+			Number.isInteger(dimensions.height) &&
 			(element.currentCSSZoom ?? 1) === 1 &&
 			(element instanceof HTMLImageElement ||
-				(element instanceof HTMLDivElement &&
-					element.firstElementChild instanceof HTMLImageElement)) &&
+				element instanceof HTMLDivElement) &&
+			canSamplePhotoDirectly(element, rootElement) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Chromium aligns the layout origin before rotation. Shift the capture
+		// window by the inverse displacement so that the bitmap is sampled
+		// directly on that grid without rounding the CSS transform itself.
+		const photoOffsetX = Math.round(dimensions.x) - dimensions.x;
+		const photoOffsetY = Math.round(dimensions.y) - dimensions.y;
 		const deviceBox = rotatePhoto
 			? roundToExpandRect(
-					getNarrowerRect({firstRect: visibleRect, secondRect: rasterParent}),
+					getNarrowerRect({
+						firstRect: new DOMRect(
+							visibleRect.x + photoOffsetX,
+							visibleRect.y + photoOffsetY,
+							visibleRect.width,
+							visibleRect.height,
+						),
+						secondRect: rasterParent,
+					}),
 				)
 			: null;
 		const devicePhoto =
@@ -2112,12 +2166,20 @@ export const processNode = async ({
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;
+		const maskRect = devicePhoto
+			? new DOMRect(
+					Math.round(dimensions.x),
+					Math.round(dimensions.y),
+					dimensions.width,
+					dimensions.height,
+				)
+			: rasterDimensions;
 		if (precompositing.needsSvgClip && !canvasClip) {
 			await handleSvgClip({
 				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
-				maskRect: rasterDimensions,
+				maskRect,
 				precomposeRect: layerRect,
 				tempContext,
 				scale: layerScale,
@@ -2140,7 +2202,7 @@ export const processNode = async ({
 				parentCanvas: context.canvas,
 				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
-				maskRect: rasterDimensions,
+				maskRect,
 				precomposeRect: layerRect,
 				tempContext,
 				scale: layerScale,
@@ -2155,11 +2217,21 @@ export const processNode = async ({
 			// Restore the transform alone. Restoring the mask too would
 			// recursively precompose the same element during capture.
 			transforms.restoreOwnTransform();
-			const photoContext = await capture(devicePhoto);
+			const photoContext = await capture(
+				new DOMRect(
+					devicePhoto.x - photoOffsetX,
+					devicePhoto.y - photoOffsetY,
+					devicePhoto.width,
+					devicePhoto.height,
+				),
+			);
 			try {
 				photoContext.resetTransform();
 				photoContext.globalCompositeOperation = 'destination-in';
-				photoContext.translate(-devicePhoto.x, -devicePhoto.y);
+				photoContext.translate(
+					photoOffsetX - devicePhoto.x,
+					photoOffsetY - devicePhoto.y,
+				);
 				photoContext.transform(
 					totalMatrix.a,
 					totalMatrix.b,
@@ -2168,7 +2240,12 @@ export const processNode = async ({
 					totalMatrix.e,
 					totalMatrix.f,
 				);
-				photoContext.drawImage(tempContext.canvas, layerRect.x, layerRect.y);
+				// The local mask already includes the snapped origin.
+				photoContext.drawImage(
+					tempContext.canvas,
+					layerRect.x - photoOffsetX,
+					layerRect.y - photoOffsetY,
+				);
 				context.drawImage(
 					photoContext.canvas,
 					devicePhoto.x - parentRect.x,
