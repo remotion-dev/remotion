@@ -428,17 +428,18 @@ const DarkenedMask = () => (
 			opacity={1}
 			chain="brightness(0.5) blur(2px)"
 		/>
-		{[90, 180].map((angle, index) => (
+		{/* The opaque half-turn also needs a local sample despite zero skew. */}
+		{[90, -90, 180, -180].map((angle, index) => (
 			<div
 				key={angle}
 				style={{
 					position: 'absolute',
-					left: 20 + 32 * index,
+					left: 6 + 20 * index,
 					top: 40,
 					width: 16,
 					height: 16,
 					transform: `rotate(${angle}deg)`,
-					opacity: 2 / 3,
+					opacity: angle === -180 ? 1 : 2 / 3,
 					backdropFilter: 'invert(1)',
 					maskImage: 'linear-gradient(black 50%,transparent 50%)',
 				}}
