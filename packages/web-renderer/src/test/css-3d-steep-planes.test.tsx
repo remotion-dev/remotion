@@ -646,14 +646,8 @@ const steepPlaneAtOrigin = {
 // still reaches the original bottom edge.
 const cropCard = (
 	card: typeof tiltedCard,
-	crop: {x: number; y: number; width: number; height: number} | null,
+	{x, y, width, height}: {x: number; y: number; width: number; height: number},
 ) => {
-	const {x, y, width, height} = crop ?? {
-		x: 112,
-		y: 76,
-		width: 256,
-		height: 224,
-	};
 	return {
 		...card,
 		width,
@@ -676,8 +670,8 @@ const clipped = hasHardImageEdges()
 		);
 const groups = [
 	planeGrid('nested-and-moving', null, [
-		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
-		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
+		cropCard(nestedTilt, {x: 144, y: 64, width: 192, height: 240}),
+		cropCard(movingParent, {x: 208, y: 100, width: 192, height: 240}),
 	]),
 	// A grid changes ten edge pixels on the grouped card. Keep it separate.
 	clipped[0],
@@ -716,7 +710,7 @@ const cards = [
 		'tilt-and-translation',
 		null,
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
-			(card) => cropCard(card, null),
+			(card) => cropCard(card, {x: 128, y: 76, width: 208, height: 224}),
 		),
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
@@ -725,7 +719,7 @@ const cards = [
 		'rotated-path-cards',
 		null,
 		rotatedPathCards.map((card) =>
-			cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+			cropCard(card, {x: 224, y: 160, width: 256, height: 200}),
 		),
 	),
 ];
@@ -747,7 +741,7 @@ const cardCrops = [
 		height: 288,
 	}),
 	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
-	cropCard(tiltedCard, null),
+	cropCard(tiltedCard, {x: 112, y: 76, width: 256, height: 224}),
 ];
 const compactCards = {
 	...tiltedCard,
