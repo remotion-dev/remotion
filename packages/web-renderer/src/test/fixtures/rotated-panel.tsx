@@ -27,7 +27,7 @@ const RotatedPanel = () => {
 						left: frame === 46 ? 32 : frame % 2 ? 32.25 : 32.75,
 						top: frame === 46 ? 16 : 16.25,
 						width: 80,
-						height: frame >= 43 ? 104 : 80,
+						height: frame >= 43 && frame < 55 ? 104 : 80,
 						overflow: 'hidden',
 						transform: frame >= 43 ? 'rotate(90deg)' : 'translateZ(1px)',
 					}}
@@ -61,13 +61,15 @@ const RotatedPanel = () => {
 							<div
 								style={{
 									position: 'absolute',
-									inset: frame >= 49 ? '0 1px 0 -1px' : 0,
+									inset: frame >= 49 && frame < 55 ? '0 1px 0 -1px' : 0,
 									transform:
-										frame >= 53
-											? 'translateX(1px) rotate(180deg)'
-											: frame >= 49
-												? 'translateX(1px)'
-												: 'none',
+										frame >= 55
+											? 'rotate(-90deg)'
+											: frame >= 53
+												? 'translateX(1px) rotate(180deg)'
+												: frame >= 49
+													? 'translateX(1px)'
+													: 'none',
 									background: 'linear-gradient(90deg,blue 50%,lime 50%)',
 								}}
 							/>
@@ -254,6 +256,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 55,
+	durationInFrames: 57,
 	fps: 30,
 } as const;

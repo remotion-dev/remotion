@@ -14,7 +14,7 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			cases: [
 				0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40, 41, 42, 43, 44, 47,
-				48, 49, 50, 51, 52, 53, 54,
+				48, 49, 50, 51, 52, 53, 54, 55, 56,
 			].map((frame) => ({
 				composition: rotatedPanel,
 				frame,
@@ -314,6 +314,9 @@ test
 		'filter',
 		'motion path',
 		'wrapped filter',
+		'captured caption',
+		'captured wrapped caption',
+		'captured vertical writing',
 		'vertical writing',
 		'scaled vertical writing',
 	])('moves the caption with its rotating panel under a %s', async (kind) => {
@@ -343,15 +346,21 @@ test
 						>
 							<div
 								style={
-									kind.endsWith('vertical writing')
+									kind.endsWith('vertical writing') &&
+									!kind.startsWith('captured')
 										? {}
-										: kind !== 'motion path'
-											? {filter: 'brightness(0.75)'}
-											: {
-													offsetPath: 'path("M 0 0 L 100 0")',
-													offsetRotate: '0deg',
-													offsetAnchor: '0 0',
+										: kind.startsWith('captured')
+											? {
+													transform: 'translateX(0)',
+													filter: 'drop-shadow(0 0 0 transparent)',
 												}
+											: kind !== 'motion path'
+												? {filter: 'brightness(0.75)'}
+												: {
+														offsetPath: 'path("M 0 0 L 100 0")',
+														offsetRotate: '0deg',
+														offsetAnchor: '0 0',
+													}
 								}
 							>
 								{kind.endsWith('vertical writing') ? (
@@ -366,7 +375,8 @@ test
 									>
 										Caption
 									</div>
-								) : kind === 'wrapped filter' ? (
+								) : kind === 'wrapped filter' ||
+								  kind === 'captured wrapped caption' ? (
 									<div style={{font: '18px Arial', color: 'white'}}>
 										Caption wraps here
 									</div>

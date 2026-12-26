@@ -509,7 +509,9 @@ export const processNode = async ({
 		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
+	// A counter-rotating child may already have snapped its own layout.
 	const captureGrid =
+		transforms.dimensions === transforms.layoutDimensions &&
 		!canvasGeometry &&
 		measured.is2D &&
 		(measured.isIdentity || internalState.captureBox?.element !== element)
@@ -638,6 +640,11 @@ export const processNode = async ({
 			.translate(dx, dy)
 			.multiply(measured)
 			.translate(-dx, -dy);
+	}
+
+	// Glyph ranges and SVG blocks are measured in the original layout.
+	if (captureGrid && textMeasurement) {
+		totalMatrix = totalMatrix.translate(captureGrid.dx, captureGrid.dy);
 	}
 
 	// Keep the panel transform available to project the parent backdrop
@@ -2807,8 +2814,18 @@ export const processNode = async ({
 			? (args) =>
 					drawContent({
 						...args,
-						getTextMatrix: () => transforms.getTextMatrix(origin),
-						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
+						getTextMatrix: () => {
+							const matrix = transforms.getTextMatrix(origin);
+							return captureGrid
+								? (matrix ?? totalMatrix).translate(
+										captureGrid.dx,
+										captureGrid.dy,
+									)
+								: matrix;
+						},
+						getVerticalTextTranslation: captureGrid
+							? () => ({paintX: captureGrid.dx, paintY: captureGrid.dy})
+							: transforms.getVerticalTextTranslation,
 					})
 			: null,
 		totalMatrix: alignedGeometry?.matrix ?? paintMatrix,
