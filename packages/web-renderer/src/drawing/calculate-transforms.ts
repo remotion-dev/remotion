@@ -1069,6 +1069,7 @@ export const calculateTransforms = ({
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
+	let restoreOwnTransform: (() => void) | null = null;
 	const toReset: (() => void)[] = [];
 	let pathMeasurements: MotionPathMeasurement[] | undefined;
 
@@ -1541,18 +1542,20 @@ export const calculateTransforms = ({
 				(hasApplicableTransformCssValue && !alreadyNeutral) ||
 				resetTranslation
 			) {
-				toReset.push(
-					resetTransforms(
-						parent,
-						transformStyle,
-						motionPath && !pathOverride && !sampledPath,
-						{
-							resetTranslation,
-							hasTransitions,
-							useAnimation: hasTransitions && !restoreTransition,
-						},
-					),
+				const resetTransform = resetTransforms(
+					parent,
+					transformStyle,
+					motionPath && !pathOverride && !sampledPath,
+					{
+						resetTranslation,
+						hasTransitions,
+						useAnimation: hasTransitions && !restoreTransition,
+					},
 				);
+				if (parent === element) {
+					restoreOwnTransform = resetTransform;
+					toReset.push(() => restoreOwnTransform?.());
+				} else toReset.push(resetTransform);
 			}
 
 			transforms.push({
@@ -1894,6 +1897,10 @@ export const calculateTransforms = ({
 
 	return {
 		restore,
+		restoreOwnTransform: () => {
+			restoreOwnTransform?.();
+			restoreOwnTransform = null;
+		},
 		ownTransformOnly:
 			!hasMotionPath &&
 			transforms.length === 1 &&

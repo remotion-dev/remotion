@@ -1927,9 +1927,83 @@ export const processNode = async ({
 			return sourceContext;
 		};
 
-		const tempContext = strips
-			? await strips.capture(capture)
-			: await capture(layerRect);
+		// In Chromium a rotated photo is sampled directly on the output grid.
+		// Rotating an already resized image together with its mask filters
+		// the photo twice. Keep only the mask on the local grid.
+		const mask = precompositing.needsMaskImage;
+		const rotatePhoto =
+			((mask?.type === 'layers' &&
+				mask.layers.length === 1 &&
+				mask.layers[0]?.type === 'gradient' &&
+				!clip) ||
+				(!mask &&
+					typeof clip === 'string' &&
+					clip.startsWith('inset(') &&
+					clip.includes(' round '))) &&
+			opacity === 1 &&
+			!hidden &&
+			!splitAcrossPaint &&
+			!filter &&
+			!precompositing.needsBlendMode &&
+			!preserve3d &&
+			!is3DPrecomposition &&
+			!origin &&
+			!hasBackdrop &&
+			scale === 1 &&
+			layerScale === 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.b !== 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
+			transforms.ownTransformOnly &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			(element instanceof HTMLImageElement ||
+				(element instanceof HTMLDivElement &&
+					element.firstElementChild instanceof HTMLImageElement)) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		const deviceBox = rotatePhoto
+			? roundToExpandRect(
+					getNarrowerRect({firstRect: visibleRect, secondRect: rasterParent}),
+				)
+			: null;
+		const devicePhoto =
+			deviceBox &&
+			deviceBox.width > 0 &&
+			deviceBox.height > 0 &&
+			Math.max(
+				deviceBox.width,
+				deviceBox.height,
+				layerRect.width,
+				layerRect.height,
+			) <= MAX_LAYER_SIZE
+				? deviceBox
+				: null;
+		const tempContext = devicePhoto
+			? new OffscreenCanvas(
+					Math.ceil(layerRect.width),
+					Math.ceil(layerRect.height),
+				).getContext('2d')
+			: strips
+				? await strips.capture(capture)
+				: await capture(layerRect);
+		if (!tempContext) throw new Error('Could not create a photo mask surface');
+		using _releaseMask = devicePhoto
+			? {
+					[Symbol.dispose]: () => {
+						tempContext.canvas.width = 0;
+					},
+				}
+			: null;
+		// Applying the normal mask to an opaque surface leaves its alpha
+		// available for the rotated destination-in operation below.
+		if (devicePhoto)
+			tempContext.fillRect(
+				0,
+				0,
+				tempContext.canvas.width,
+				tempContext.canvas.height,
+			);
 		// The serializer resolves the template's visibility variables while
 		// creating the layer. Even a transparent visible instance can enable feFlood.
 		if (
@@ -2075,6 +2149,36 @@ export const processNode = async ({
 			if (waitForPageResponsiveness !== null) {
 				await waitForPageResponsiveness();
 			}
+		}
+
+		if (devicePhoto) {
+			// Restore the transform alone. Restoring the mask too would
+			// recursively precompose the same element during capture.
+			transforms.restoreOwnTransform();
+			const photoContext = await capture(devicePhoto);
+			try {
+				photoContext.resetTransform();
+				photoContext.globalCompositeOperation = 'destination-in';
+				photoContext.translate(-devicePhoto.x, -devicePhoto.y);
+				photoContext.transform(
+					totalMatrix.a,
+					totalMatrix.b,
+					totalMatrix.c,
+					totalMatrix.d,
+					totalMatrix.e,
+					totalMatrix.f,
+				);
+				photoContext.drawImage(tempContext.canvas, layerRect.x, layerRect.y);
+				context.drawImage(
+					photoContext.canvas,
+					devicePhoto.x - parentRect.x,
+					devicePhoto.y - parentRect.y,
+				);
+			} finally {
+				photoContext.canvas.width = 0;
+			}
+
+			return {type: 'captured-subtree'};
 		}
 
 		// A viewport-filling plane captured at projected density only needs a translation.
