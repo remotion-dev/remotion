@@ -1,7 +1,11 @@
 import {expect, test, vi} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	cropGridCell,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {
 	baselineForFrame,
 	scaledBaseline as composition,
@@ -16,12 +20,11 @@ import {
 // Each frame already spans four font sizes and four fractional baselines.
 // Pair each regression with a scale that exposes the rounding error.
 test.for([
-	// Plain, masked, filtered, faded, and translated captions share a viewport.
-	{frames: [0, 1, 9, 14, 17, 20], scale: 2},
+	// Plain, masked, filtered, faded, translated and scrolled captions share a viewport.
+	{frames: [0, 1, 9, 14, 17, 20, 19], scale: 2},
 	{frames: [4], scale: 1.25}, // Translated hard stop
 	{frames: [8, 12], scale: 1.5}, // Fractional baseline and translated ancestor
 	{frames: [16], scale: 2}, // Nested motion path
-	{frames: [19], scale: 2}, // CSS zoom and scrolling
 	{frames: [22], scale: 3}, // Percentage translation
 ])(
 	'snaps text baselines at scale $scale, frames $frames',
@@ -39,7 +42,7 @@ test.for([
 
 		const grid = makeNativeGrid(
 			{
-				columns: 2,
+				columns: frames.length % 2 === 0 ? 2 : 1,
 				cases: frames.map((f) => ({
 					composition: baselineForFrame(f),
 					frame: f,
@@ -1369,6 +1372,15 @@ test.for([
 	'aligns wrapped text at frame $frame and scale $scale',
 	async ({frame, scale}, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		await expectNativePixels({composition: scaledWrappedCaption, frame, scale});
+		// Retain the full flex container and its fractional origin. Only the black margins are trimmed.
+		await expectNativePixels({
+			composition: cropGridCell(scaledWrappedCaption, {
+				left: 64,
+				width: 352,
+				height: 176,
+			}),
+			frame,
+			scale,
+		});
 	},
 );
