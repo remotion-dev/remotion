@@ -344,12 +344,12 @@ export const drawElement = async ({
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
 		const shadowless = computedStyle.boxShadow === 'none' && !shadowBox;
 		const plainBackdrop = shadowless && computedStyle.borderWidth === '0px';
-		// Square borders are painted in the foreground pass. Rounded
+		// Square borders and shadows are painted in the foreground pass. Rounded
 		// borders still need to share the antialiased backdrop edge.
 		const nested =
 			chromiumBackdrop &&
 			totalMatrix.isIdentity &&
-			shadowless &&
+			!shadowBox &&
 			(radius === 0 || plainBackdrop)
 				? nestedBounds({
 						element,

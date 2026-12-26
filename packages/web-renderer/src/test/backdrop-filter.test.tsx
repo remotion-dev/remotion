@@ -1045,6 +1045,7 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		const hints = [
 			'bordered',
+			'shadowed',
 			// Chromium still samples outside when animated clip-path resolves to none.
 			'clip-path-animation',
 			'opacity-animation',
@@ -1079,16 +1080,18 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										...box,
-										...(hint === 'bordered'
-											? {
-													borderBlock: '1px solid red',
-													backdropFilter: 'invert(1)',
-												}
-											: hint.endsWith('-animation')
-												? {animation: hint + ' 1s -0.5s paused'}
-												: hint === 'clip'
-													? {clipPath: 'circle(50%)'}
-													: {willChange: hint}),
+										...(hint === 'shadowed'
+											? {boxShadow: '0 0 1px red', backdropFilter: 'invert(1)'}
+											: hint === 'bordered'
+												? {
+														borderBlock: '1px solid red',
+														backdropFilter: 'invert(1)',
+													}
+												: hint.endsWith('-animation')
+													? {animation: hint + ' 1s -0.5s paused'}
+													: hint === 'clip'
+														? {clipPath: 'circle(50%)'}
+														: {willChange: hint}),
 									}}
 								>
 									{hint.endsWith('-animation') ? (
@@ -1460,6 +1463,53 @@ test.runIf(server.browser === 'chromium')(
 					),
 				},
 			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the asymmetric clip on a rotated translucent foreground',
+	async () => {
+		await expectNativePixels({
+			scale: 1,
+			composition: {
+				id: 'DeviceSpaceClip',
+				width: 144,
+				height: 144,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 12,
+								top: 32,
+								width: 120,
+								height: 80,
+								opacity: 0.8,
+								transform: 'rotate(90deg)',
+								background: 'red',
+								clipPath:
+									'polygon(0 0,100% 0,100% 50%,30% 50%,30% 100%,0 100%)',
+								backdropFilter: 'blur(4px)',
+							}}
+						>
+							<span
+								style={{
+									position: 'absolute',
+									bottom: 0,
+									right: 0,
+									color: 'white',
+								}}
+							>
+								Title
+							</span>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
 		});
 	},
 );
