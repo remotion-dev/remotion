@@ -273,6 +273,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	coverage: {width: number; height: number} | null;
 	enlarged: boolean | null;
 	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
@@ -500,6 +501,7 @@ export const drawBackdropColor = async ({
 	border,
 	shadow,
 	paintCaption,
+	coverage,
 }: BackdropOptions) => {
 	if (
 		![left, top, width, height].every(Number.isInteger) ||
@@ -515,7 +517,16 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	const parent = plane?.matrix.isIdentity ? plane : null;
+	const source = parent
+		? parent.canvas
+		: projectBackdrop(plane, colorState, context.canvas, scale);
+	const sourceLeft = parent
+		? left + (parent.rect.x - parent.parent.x) * scale
+		: left;
+	const sourceTop = parent
+		? top + (parent.rect.y - parent.parent.y) * scale
+		: top;
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
@@ -527,7 +538,17 @@ export const drawBackdropColor = async ({
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(source, left, top, width, height, 0, 0, width, height);
+		paint.drawImage(
+			source,
+			sourceLeft,
+			sourceTop,
+			width,
+			height,
+			0,
+			0,
+			width,
+			height,
+		);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
@@ -541,7 +562,17 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(source, left + x, top + y, 1, 1, index, 0, 1, 1);
+						pixels.drawImage(
+							source,
+							sourceLeft + x,
+							sourceTop + y,
+							1,
+							1,
+							index,
+							0,
+							1,
+							1,
+						);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
@@ -555,6 +586,11 @@ export const drawBackdropColor = async ({
 				shadow,
 				paintCaption,
 			});
+		if (coverage && (coverage.width < width || coverage.height < height)) {
+			paint.globalCompositeOperation = 'destination-in';
+			paint.fillRect(0, 0, coverage.width, coverage.height);
+		}
+
 		context.save();
 		try {
 			context.resetTransform();
@@ -571,7 +607,7 @@ export const drawBackdropColor = async ({
 };
 
 // Keep native capture eligibility separate from DOM-only filter chains.
-const splitBackdropBlur = (filter: string) => {
+export const splitBackdropBlur = (filter: string) => {
 	if (!filter.includes(' ')) return {before: '', blur: filter, after: ''};
 	const parts = filter.split(' ');
 	const index = parts.findIndex((part) => part.startsWith('blur('));
@@ -585,6 +621,14 @@ const splitBackdropBlur = (filter: string) => {
 		return null;
 	return {before, after, blur: parts[index]};
 };
+
+export const supportsBackdropClip = (filter: string) =>
+	Boolean(
+		filter &&
+		filter !== 'none' &&
+		(isBackdropColorFilter(filter) ||
+			(filter.includes('blur(') && splitBackdropBlur(filter) !== null)),
+	);
 
 export const drawBackdropBlur = async ({
 	enlarged,
@@ -623,7 +667,7 @@ export const drawBackdropBlur = async ({
 	if (!plan) return false;
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
-	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const parent = plane?.matrix.isIdentity ? plane : null;
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
@@ -634,8 +678,12 @@ export const drawBackdropBlur = async ({
 		? parent.canvas
 		: (projected?.canvas ??
 			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
-	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
+	const sourceLeft = parent
+		? left + (parent.rect.x - parent.parent.x) * scale
+		: left;
+	const sourceTop = parent
+		? top + (parent.rect.y - parent.parent.y) * scale
+		: top;
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.

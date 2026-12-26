@@ -11,6 +11,7 @@ import {
 	drawBackdropColor,
 	drawRotatedBackdrop,
 	isBackdropColorFilter,
+	supportsBackdropClip,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
@@ -20,7 +21,11 @@ import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {hasPreserve3dParent} from './isolation';
+import {
+	coversBackdrop,
+	hasCurvedOrDiagonalClip,
+	hasPreserve3dParent,
+} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
@@ -256,7 +261,11 @@ export const drawElement = async ({
 		internalState.backdropRoot?.element === element &&
 		internalState.backdropRoot.tinted;
 	const backdropFilter =
-		internalState.backdropRoot?.element === element
+		internalState.backdropRoot?.element === element ||
+		// The solid fill hides the filter entirely. Keep the ordinary shape edges.
+		(computedStyle.backdropFilter?.startsWith('blur(') &&
+			hasCurvedOrDiagonalClip(computedStyle) &&
+			coversBackdrop(computedStyle))
 			? 'none'
 			: computedStyle.backdropFilter;
 	// Skip the user-agent check and list parsing on ordinary elements.
@@ -293,6 +302,19 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
+	const clippedBackdrop =
+		computedStyle.clipPath !== 'none' &&
+		chromiumBackdrop &&
+		supportsBackdropClip(backdropFilter) &&
+		(scale === 1 ||
+			(plane?.deferredBlur && internalState.promotedClip === element)) &&
+		zoom === 1 &&
+		totalMatrix.isIdentity &&
+		/^(inset|circle|ellipse|polygon|path)\(.+\)$/.test(
+			computedStyle.clipPath,
+		) &&
+		(!computedStyle.clipPath.includes(' round ') ||
+			internalState.projectedBackdrop?.element === element);
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
 
 	if (
@@ -302,7 +324,7 @@ export const drawElement = async ({
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.clipPath === 'none' || clippedBackdrop) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
@@ -322,12 +344,15 @@ export const drawElement = async ({
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
-		const plainBackdrop =
-			computedStyle.boxShadow === 'none' &&
-			computedStyle.borderWidth === '0px' &&
-			!shadowBox;
+		const shadowless = computedStyle.boxShadow === 'none' && !shadowBox;
+		const plainBackdrop = shadowless && computedStyle.borderWidth === '0px';
+		// Square borders and shadows are painted in the foreground pass. Rounded
+		// borders still need to share the antialiased backdrop edge.
 		const nested =
-			chromiumBackdrop && totalMatrix.isIdentity && plainBackdrop
+			chromiumBackdrop &&
+			totalMatrix.isIdentity &&
+			!shadowBox &&
+			(radius === 0 || plainBackdrop)
 				? nestedBounds({
 						element,
 						parent: parentRect,
@@ -503,12 +528,13 @@ export const drawElement = async ({
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
-		const scaledMask =
-			plane?.masked &&
-			plane.matrix.is2D &&
-			plane.matrix.a === scale &&
-			scale !== 1;
+		const scaledPlane =
+			plane?.matrix.is2D && plane.matrix.a === scale && scale !== 1;
 		const alignEdges =
+			// A rotating text layer can have a fractional capture origin.
+			// The blur requires integer sample bounds in the local texture.
+			(plane?.matrix.is2D && plane.matrix.b !== 0) ||
+			scaledPlane ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -526,10 +552,26 @@ export const drawElement = async ({
 			const height = region.height * scale;
 			if (!alignEdges) return new DOMRect(x, y, width, height);
 
-			// Chromium floors translated color samples in screen space only.
-			const snap = colorFilter && translated ? Math.floor : Math.round;
+			// Chromium floors translated color samples in screen space. A
+			// cutout divided by a fractional scale can round just below an
+			// integer when mapped back to the raster's float coordinates.
+			const snap =
+				colorFilter &&
+				(translated || (plane?.matrix.isIdentity && plane.origin))
+					? (value: number) =>
+							Math.floor(plane && scale !== 1 ? Math.fround(value) : value)
+					: Math.round;
 			const deviceLeft = snap(x);
 			const deviceTop = snap(y);
+			// A scaled color filter starts at the floored device origin but
+			// keeps partial coverage at the far edge. Sample whole texels.
+			if (colorFilter && plane?.cssScaled && radius === 0)
+				return new DOMRect(
+					deviceLeft,
+					deviceTop,
+					Math.ceil(width),
+					Math.ceil(height),
+				);
 			return new DOMRect(
 				deviceLeft,
 				deviceTop,
@@ -538,7 +580,8 @@ export const drawElement = async ({
 			);
 		};
 
-		let input = deviceBox(sample);
+		const originalInput = deviceBox(sample);
+		let input = originalInput;
 		// The projected layer can include transparent padding outside the parent.
 		// Mirror blur samples at the last visible pixel of the backdrop.
 		if (plane?.origin && radius === 0) {
@@ -576,8 +619,16 @@ export const drawElement = async ({
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
+			coverage:
+				plane?.cssScaled && radius === 0 && colorFilter
+					? {
+							width: sample.width * scale - (input.left - originalInput.left),
+							height: sample.height * scale - (input.top - originalInput.top),
+						}
+					: null,
 			enlarged: Boolean(
-				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+				(scaledBackdrop && totalMatrix.a > 1) ||
+				((scaledPlane || plane?.matrix.isIdentity) && scale > 1),
 			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
@@ -653,22 +704,105 @@ export const drawElement = async ({
 			height: input.height,
 			scale: backdropScale,
 		};
-		blurred = rotated
-			? await drawRotatedBackdrop(
-					options,
-					totalMatrix,
-					parentRect,
-					Boolean(colorFilter),
-				)
-			: await drawBackdrop(options);
-		if (blurred && !rotated && !scaledBackdrop && radius === 0)
-			borderBox = panel;
-		if (!blurred) internalState.onBackdropBlurFailure?.();
-		if (bounds && blurred)
-			return {
-				cleanupAfterChildren: null,
-				backdrop: contained ? ('painted' as const) : bounds,
+		// Clip only the output. The blur still samples the entire border box.
+		// Rounded insets mask the completed layer in processNode.
+		using _backdropClip =
+			!clippedBackdrop ||
+			computedStyle.clipPath.includes(' round ') ||
+			internalState.promotedClip === element
+				? null
+				: {
+						[Symbol.dispose]: setClipPath({
+							ctx: context,
+							clipPath: computedStyle.clipPath, // Insets use snapped panel edges. Curved and diagonal paths
+							// keep their fractional layout coordinates.
+							rect: computedStyle.clipPath.startsWith('inset(') ? panel : rect,
+							element,
+						}),
+					};
+		if (plane?.deferredBlur) {
+			plane.deferredBlur.paint = async () => {
+				context.save();
+				try {
+					context.globalCompositeOperation = 'destination-over';
+					if (
+						!(await drawBackdrop({
+							...options,
+							tint: 'rgba(0, 0, 0, 0)',
+							paintCaption: null,
+						}))
+					)
+						internalState.onBackdropBlurFailure?.();
+				} finally {
+					context.restore();
+				}
 			};
+		} else if (plane?.screen && plane.matrix.isIdentity) {
+			// Paint only the blur on the destination. The panel tint belongs
+			// in the isolated foreground so the child can blend with it.
+			const screenBox = new DOMRect(
+				panel.x + plane.rect.x - plane.parent.x,
+				panel.y + plane.rect.y - plane.parent.y,
+				panel.width,
+				panel.height,
+			);
+			using _screenClip = clippedBackdrop
+				? {
+						[Symbol.dispose]: setClipPath({
+							ctx: plane.screen,
+							element,
+							clipPath: computedStyle.clipPath,
+							rect: screenBox,
+						}),
+					}
+				: null;
+			const painted = await drawBackdrop({
+				...options,
+				context: plane.screen,
+				plane: null,
+				left: screenBox.left,
+				top: screenBox.top,
+				width: panel.width,
+				height: panel.height,
+				roundedBox: null,
+				tint: 'rgba(0, 0, 0, 0)',
+				paintCaption: null,
+			});
+			if (!painted) internalState.onBackdropBlurFailure?.();
+		} else {
+			blurred = plane?.screen
+				? await drawRotatedBackdrop(
+						{
+							...options,
+							plane: null,
+							context: plane.screen,
+							left: (rect.x + plane.rect.x - plane.parent.x) * scale,
+							top: (rect.y + plane.rect.y - plane.parent.y) * scale,
+							width: rect.width * scale,
+							height: rect.height * scale,
+						},
+						plane.matrix,
+						plane.parent,
+						Boolean(colorFilter),
+					)
+				: rotated
+					? await drawRotatedBackdrop(
+							options,
+							totalMatrix,
+							parentRect,
+							Boolean(colorFilter),
+						)
+					: await drawBackdrop(options);
+			if (blurred && !rotated && !scaledBackdrop && radius === 0)
+				borderBox = panel;
+			if (!blurred) internalState.onBackdropBlurFailure?.();
+
+			if (bounds && blurred)
+				return {
+					cleanupAfterChildren: null,
+					backdrop: contained ? ('painted' as const) : bounds,
+				};
+		}
 	}
 
 	const {backgroundImage, backgroundColor} = computedStyle;

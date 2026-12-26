@@ -393,31 +393,259 @@ const RotatedMask = () => (
 const ScaledMask = () => (
 	<BlurWithMask transform="scale(2)" rounded opacity={1} />
 );
-test.runIf(server.browser === 'chromium')(
-	'samples the parent before applying a rotated or scaled mask',
-	async () => {
-		await expectNativePixels({
-			columns: 2,
-			cases: [RotatedMask, ScaledMask].map((component) => ({
-				composition: {
-					id: component.name,
-					component,
-					width: 88,
-					height: 64,
-					fps: 30,
-					durationInFrames: 1,
-				},
-				frame: 0,
-			})),
-		});
-	},
-);
-
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
 		<Translated rounded />
 	</div>
+);
+// The lower half exposes the filtered scene. The upper half must
+// blend with the panel tint alone, even over the black stripe.
+const BlendingChildPanel = ({clipped}: {readonly clipped: boolean | null}) => {
+	const child = (
+		<div
+			style={{
+				position: 'absolute',
+				inset: clipped ? '2px 8px 10px' : '8px 8px 28px',
+				background: '#fc0',
+				mixBlendMode: 'multiply',
+			}}
+		/>
+	);
+	return (
+		<div
+			style={{
+				position: 'absolute',
+				inset: 0,
+				background: 'linear-gradient(90deg,black 50%,white 50%)',
+			}}
+		>
+			{(clipped
+				? [
+						'inset(4px 16px 2px 4px)',
+						'polygon(0 0,60px 0,60px 12px,100% 12px,100% 100%,0 100%)',
+					]
+				: [undefined]
+			).map((clipPath, i) => (
+				<div
+					key={clipPath ?? 'plain'}
+					style={{
+						position: 'absolute',
+						inset: clipped ? (i === 0 ? '4px 4px 32px' : '32px 4px 4px') : 4,
+						transform: clipped && i === 0 ? 'translate(3px, 2px)' : undefined,
+						clipPath,
+						backdropFilter: 'blur(6px)',
+						background: i === 0 ? '#fff3' : 'transparent',
+					}}
+				>
+					{clipped && i === 0 ? <div>{child}</div> : child}
+					{i === 1 ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 20,
+								left: 8,
+								width: 8,
+								height: 4,
+								background: 'red',
+							}}
+						/>
+					) : null}
+				</div>
+			))}
+		</div>
+	);
+};
+
+const BlendingChild = () => <BlendingChildPanel clipped={null} />;
+const ClippedBlendingChild = () => <BlendingChildPanel clipped />;
+const ClippedBlur = ({
+	opacity,
+	clipPath,
+	transform,
+}: {
+	readonly clipPath: string;
+	readonly opacity: number | null;
+	readonly transform: 'scale(2)' | 'rotate(90deg)' | null;
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset:
+					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
+				opacity: opacity ?? undefined,
+				clipPath,
+				backdropFilter: 'blur(4px)',
+			}}
+		/>
+	</div>
+);
+const InsetBlur = () => (
+	<>
+		<ClippedBlur opacity={null} transform={null} clipPath="inset(0 0 50%)" />
+		{/* Use the other half of the same black/white split for fading filters. */}
+		{['invert(1)', 'brightness(0) blur(4px)'].map((chain, index) => (
+			<div
+				key={chain}
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 32 + index * 16,
+					width: 72,
+					height: 16,
+					opacity: 2 / 3,
+					clipPath: 'inset(2px)',
+					backdropFilter: chain,
+				}}
+			/>
+		))}
+	</>
+);
+const RoundInsetBlur = () => (
+	<>
+		<ClippedBlur
+			opacity={null}
+			transform={null}
+			clipPath="inset(0 0 50% round 6px)"
+		/>
+		{/* The stripe crosses each rounded clip, keeping the samples off its antialiased corners. */}
+		<div
+			style={{
+				position: 'absolute',
+				inset: '32px 0 0',
+				transform: 'translateZ(0)',
+				background: 'linear-gradient(black 14px,white 14px 18px,black 18px)',
+			}}
+		>
+			{['scale(2)', 'rotate(90deg)', 'rotate(180deg)', 'rotateY(60deg)'].map(
+				(transform, index) => (
+					<div
+						key={transform}
+						style={{
+							position: 'absolute',
+							left: 3 + 22 * index,
+							top: 8,
+							width: 16,
+							height: 16,
+							opacity: 0.5,
+							transform,
+							clipPath:
+								index === 0 ? 'inset(3px round 2px)' : 'inset(2px round 2px)',
+							backdropFilter: 'brightness(0)',
+						}}
+					/>
+				),
+			)}
+		</div>
+	</>
+);
+const PolygonBlur = () => (
+	<ClippedBlur
+		opacity={null}
+		transform={null}
+		clipPath="polygon(0 0, 100% 0, 100% 50%, 0 50%)"
+	/>
+);
+const CircleBlur = () => (
+	<ClippedBlur opacity={null} transform={null} clipPath="circle(32px)" />
+);
+const ZoomClip = () => (
+	<ClippedBlur
+		opacity={null}
+		transform="scale(2)"
+		clipPath="inset(0 50% 0 0 round 5px)"
+	/>
+);
+const MovingClip = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				left: 20.375,
+				top: 8.625,
+				width: 48,
+				height: 48,
+				transform: 'rotate(90deg)',
+				clipPath: 'inset(0 round 6px)',
+				backdropFilter: 'blur(4px)',
+				textAlign: 'center',
+				lineHeight: '14px',
+				fontFamily: 'monospace',
+				fontSize: '12px',
+				color: 'black',
+			}}
+		>
+			01
+		</div>
+	</div>
+);
+const RotatedClip = () => (
+	<ClippedBlur
+		opacity={null}
+		transform="rotate(90deg)"
+		clipPath="inset(0 50% 0 0 round 6px)"
+	/>
+);
+test.runIf(server.browser === 'chromium')(
+	'samples the parent before masking or clipping transformed and fading glass',
+	async () => {
+		const cases = [
+			RotatedClip,
+			ZoomClip,
+			RotatedMask,
+			ScaledMask,
+			InsetBlur,
+			RoundInsetBlur,
+			PolygonBlur,
+			CircleBlur,
+		].map((component) => ({component, id: component.name}));
+		const fades = [2 / 3, 0.8].flatMap((opacity) =>
+			[
+				'inset(0 0 50% round 6px)',
+				'inset(0 0 50%)',
+				'circle(32px)',
+				'polygon(0 0, 100% 0, 100% 50%, 0 50%)',
+			].map((clipPath, i) => ({
+				id: 'fade-' + i + '-' + Math.round(opacity * 100),
+				component: () => (
+					<ClippedBlur transform={null} opacity={opacity} clipPath={clipPath} />
+				),
+			})),
+		);
+		await expectNativePixels({
+			columns: 6,
+			cases: [
+				...cases,
+				...fades,
+				{component: MovingClip, id: 'MovingClip'},
+				{component: ClippedBlendingChild, id: 'ClippedBlendingChild'},
+			].map(({component, id}) => ({
+				composition: {
+					component,
+					id,
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+				},
+				frame: 0,
+			})),
+		});
+	},
 );
 const Edge = ({
 	rounded,
@@ -591,6 +819,7 @@ test.runIf(server.browser === 'chromium')(
 					RoundedMaskedBlur,
 					// Software Chrome rounds faded blur samples differently.
 					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
+					BlendingChild,
 				].map((component) => ({
 					composition: {
 						id: component.name,
@@ -904,6 +1133,217 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+test.runIf(server.browser === 'chromium')(
+	'respects backdrop boundaries for bordered filters, clips, animations and will-change',
+	async () => {
+		const hints = [
+			'bordered',
+			'shadowed',
+			// Chromium still samples outside when animated clip-path resolves to none.
+			'clip-path-animation',
+			'opacity-animation',
+			'filter-animation',
+			'backdrop-filter-animation',
+			'clip',
+			'opacity',
+			'transform, opacity',
+			'filter',
+			'backdrop-filter',
+			'clip-path',
+			'mask',
+			'mask-image',
+			'mix-blend-mode',
+		];
+		const background = 'linear-gradient(90deg,black 50%,white 50%)';
+		const box = {position: 'absolute', inset: 0} as const;
+		await expectNativePixels({
+			columns: 6,
+			cases: hints.flatMap((hint) =>
+				[false, true].map((local) => ({
+					composition: {
+						id: [hint.replace(', ', '-'), local ? 'local' : 'outside'].join(
+							'-',
+						),
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div style={{...box, background: local ? 'white' : background}}>
+								<div
+									style={{
+										...box,
+										...(hint === 'shadowed'
+											? {boxShadow: '0 0 1px red', backdropFilter: 'invert(1)'}
+											: hint === 'bordered'
+												? {
+														borderBlock: '1px solid red',
+														backdropFilter: 'invert(1)',
+													}
+												: hint.endsWith('-animation')
+													? {animation: hint + ' 1s -0.5s paused'}
+													: hint === 'clip'
+														? {clipPath: 'circle(50%)'}
+														: {willChange: hint}),
+									}}
+								>
+									{hint.endsWith('-animation') ? (
+										<style>{`
+                                     @keyframes clip-path-animation {from {clip-path:inset(4px)} 25%, to {clip-path:none}}
+                                     @keyframes opacity-animation {from {opacity:0} 25%, to {opacity:1}}
+                                     @keyframes filter-animation {from {filter:blur(1px)} 25%, to {filter:none}}
+                                     @keyframes backdrop-filter-animation {from {backdrop-filter:blur(1px)} 25%, to {backdrop-filter:none}}
+                                    `}</style>
+									) : null}
+									{local ? (
+										<div style={{...box, inset: '14px 26px', background}} />
+									) : null}
+									<div
+										style={{
+											...box,
+											inset: '16px 28px',
+											backdropFilter: 'blur(4px)',
+											clipPath: 'inset(0 0 50%)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+				})),
+			),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([1, 2])(
+	'preserves the outer filter of a hinted backdrop root at scale %i',
+	async (scale) => {
+		const box = {position: 'absolute', inset: 0} as const;
+		const composition = makeNativeGrid(
+			{
+				columns: 3,
+				cases: [
+					{filter: 'blur(4px)'},
+					{filter: 'invert(1)'},
+					{filter: 'brightness(0.5) blur(4px)'},
+					{filter: 'blur(4px) brightness(0.5)'},
+					{filter: 'invert(1)', transform: 'scale(2)'},
+					{filter: 'brightness(0.5)', transform: 'scale(1.5)'},
+					// Odd widths leave a half-covered final column at scale 1.
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 35},
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 3},
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 33},
+				].map(({filter, transform, right}, index) => ({
+					frame: 0,
+					composition: {
+						id: 'outer-filter-' + index,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									...box,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										...box,
+										inset:
+											right !== undefined
+												? '20px ' + right + 'px 20px 20px'
+												: transform
+													? '20px 28px'
+													: scale === 2
+														? '4px'
+														: 0,
+										transform,
+										willChange: 'opacity',
+										backdropFilter: filter,
+									}}
+								>
+									<div
+										style={{
+											...box,
+											inset: transform
+												? '4px 22px 4px 2px'
+												: '8px 66px 8px 8px',
+											backdropFilter: 'blur(4px)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+				})),
+			},
+			'white',
+		);
+		await expectNativePixels({composition, frame: 0, scale});
+	},
+);
+test.runIf(server.browser === 'chromium').each([false, true])(
+	'clips the completed glass panel once (translucent %s)',
+	async (translucent) => {
+		const render = async (blur: boolean) => {
+			// Inverting the blurred black background produces white. Half-red over white
+			// must have the same edge coverage as a single opaque pink layer.
+			const color = translucent
+				? blur
+					? 'rgba(255,0,0,0.5)'
+					: 'rgb(255,127,127)'
+				: 'red';
+			const {blob} = await renderStillOnWeb({
+				composition: {
+					id: 'solid-glass',
+					width: 264,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+							{[
+								'circle(24px)',
+								'ellipse(32px 24px)',
+								'polygon(0 0,100% 50%,0 100%)',
+							].map((clipPath, i) => (
+								<div
+									key={clipPath}
+									style={{
+										position: 'absolute',
+										left: 88 * i,
+										top: 0,
+										width: 88,
+										height: 64,
+										background: color,
+										clipPath,
+										backdropFilter: blur ? 'blur(4px) invert(1)' : 'none',
+									}}
+								>
+									{translucent ? <span /> : null}
+								</div>
+							))}
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
 	'translates the rounded tint and child together across half-pixel edges',
@@ -1003,5 +1443,341 @@ test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
 			frame: 0,
 			scale: 1,
 		});
+	},
+);
+
+test('keeps the parent blur under stationary and translated hinted roots', async () => {
+	const box = {position: 'absolute', inset: 0} as const;
+	const composition = (nested: boolean) =>
+		makeNativeGrid(
+			{
+				columns: 3,
+				cases: [0, 8, 8.5].map((x, index) => ({
+					frame: 0,
+					composition: {
+						width: 104,
+						height: 64,
+						id: 'TranslatedBackdrop' + index,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									...box,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										...box,
+										right: 16,
+										transform: x ? 'translateX(' + x + 'px)' : 'none',
+										willChange: 'opacity',
+										backdropFilter: 'blur(4px)',
+									}}
+								>
+									{nested ? (
+										<div
+											style={{
+												...box,
+												inset: '12px 68px 12px 4px',
+												backdropFilter: 'blur(2px)',
+											}}
+										/>
+									) : null}
+								</div>
+							</div>
+						),
+					},
+				})),
+			},
+			'white',
+		);
+	if (server.browser === 'chromium') {
+		await expectNativePixels({
+			composition: composition(true),
+			scale: 1,
+			frame: 0,
+		});
+		return;
+	}
+
+	// The child lies entirely over solid black. Adding it must leave the
+	// parent blur at the center unchanged on other browser backends too.
+	const render = async (nested: boolean) => {
+		const {blob} = await renderStillOnWeb({
+			composition: composition(nested),
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return blob({format: 'png'});
+	};
+
+	await expectExactPixels(
+		composition(true),
+		await render(false),
+		await render(true),
+	);
+});
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the outer filter on the parent pixel grid',
+	async () => {
+		const box = {position: 'absolute', inset: 0} as const;
+		const panels = [
+			{
+				id: 'TranslatedInvert',
+				transform: 'translateX(8.75px)',
+				filter: 'invert(1)',
+				hint: 'opacity',
+			},
+			{
+				id: 'RotatedBlur',
+				transform: 'rotate(90deg)',
+				filter: 'blur(4px)',
+				hint: 'opacity',
+			},
+			{
+				id: 'ClippedChild',
+				transform: 'translateX(8px)',
+				filter: 'invert(1)',
+				hint: 'auto',
+			},
+			{
+				id: 'ColorFirst',
+				transform: 'none',
+				filter: 'brightness(0.5) blur(4px)',
+				hint: 'auto',
+			},
+		].map(({id, transform, filter, hint}) => ({
+			frame: 0,
+			composition: {
+				id,
+				width: 112,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							...box,
+							background: 'linear-gradient(90deg,black 50%,white 50%)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								top: 8,
+								width: 64,
+								height: 64,
+								transform,
+								willChange: hint,
+								backdropFilter: filter,
+								background: id === 'ColorFirst' ? '#fff3' : 'transparent',
+							}}
+						>
+							{id === 'ColorFirst' ? (
+								<div
+									style={{
+										...box,
+										inset: 16,
+										mixBlendMode: 'multiply',
+										background: '#fc0',
+									}}
+								/>
+							) : (
+								<div
+									style={{
+										...box,
+										inset: 16,
+										backdropFilter: 'blur(2px)',
+										clipPath: id === 'ClippedChild' ? 'circle(14px)' : 'none',
+									}}
+								/>
+							)}
+						</div>
+					</div>
+				),
+			},
+		}));
+		await expectNativePixels({
+			columns: 5,
+			cases: [
+				// The panel starts between device rows. Capture the child relative
+				// to that origin before compositing the layer.
+				{
+					composition: {
+						id: 'scaled-blending-child',
+						width: 136,
+						height: 104,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{position: 'absolute', inset: 0, background: 'black'}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 28,
+										top: 24,
+										width: 80,
+										height: 60,
+										backdropFilter: 'blur(6px)',
+										transform: 'scale(1.025)',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 10,
+											top: 10,
+											width: 60,
+											height: 20,
+											background: '#fc0',
+											mixBlendMode: 'multiply',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+				},
+				...panels,
+			],
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the asymmetric clip on a rotated translucent foreground',
+	async () => {
+		await expectNativePixels({
+			scale: 1,
+			composition: {
+				id: 'DeviceSpaceClip',
+				width: 144,
+				height: 144,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 12,
+								top: 32,
+								width: 120,
+								height: 80,
+								opacity: 0.8,
+								transform: 'rotate(90deg)',
+								background: 'red',
+								clipPath:
+									'polygon(0 0,100% 0,100% 50%,30% 50%,30% 100%,0 100%)',
+								backdropFilter: 'blur(4px)',
+							}}
+						>
+							<span
+								style={{
+									position: 'absolute',
+									bottom: 0,
+									right: 0,
+									color: 'white',
+								}}
+							>
+								Title
+							</span>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium').each(['invert(1)', 'blur(4px)'])(
+	'keeps the isolated rotated %s backdrop on the 2D canvas',
+	async (filter) => {
+		const render = async (nested: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'RotatedHint',
+						width: 160,
+						height: 144,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 28,
+										top: 36,
+										width: 104,
+										height: 72,
+										transform:
+											filter === 'invert(1)'
+												? 'rotate(20deg)'
+												: 'rotate(90deg)',
+										backdropFilter: filter,
+										willChange: 'opacity',
+									}}
+								>
+									{nested ? (
+										<div
+											style={{
+												position: 'absolute',
+												inset: 12,
+												backdropFilter: 'blur(4px)',
+												clipPath: 'inset(0)',
+											}}
+										/>
+									) : null}
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render(false);
+		let restore: (() => void) | null = null;
+		if (filter === 'blur(4px)') {
+			const {getContext} = OffscreenCanvas.prototype;
+			const disabled = vi
+				.spyOn(OffscreenCanvas.prototype, 'getContext')
+				.mockImplementation(function (
+					this: OffscreenCanvas,
+					...args: Parameters<typeof getContext>
+				) {
+					if (String(args[0]).startsWith('webgl')) return null;
+					return getContext.apply(this, args);
+				});
+			restore = () => disabled.mockRestore();
+		}
+
+		try {
+			expect(
+				(await compareNativePixels(reference, await render(true)))
+					.mismatchedPixels,
+			).toBe(0);
+		} finally {
+			restore?.();
+		}
 	},
 );

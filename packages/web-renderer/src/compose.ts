@@ -144,6 +144,7 @@ export const compose = async ({
 	const interleavedGroups = new WeakSet<Element>();
 	const inspect = (visibility: VisibilitySnapshot | null) =>
 		getElementsNeedingIsolation({
+			blendGroups: internalState.blendGroups,
 			interleavedGroups,
 			rootElement: element,
 			acceptNode: getFilterFunction,
@@ -155,6 +156,7 @@ export const compose = async ({
 	} else if (element.hasAttribute('data-remotion-scaffold')) {
 		// A skipped subtree (for example display:none) never enters isolation.
 		// Keep markers for nested layers, but never inherit a previous frame's paint.
+		internalState.blendGroups = new WeakSet<Element>();
 		internalState.visibility.visibleInstances = new WeakSet<Element>();
 		// A delayed transition can keep a visible child hidden during the
 		// synchronous read. Cancel only transitions caused by our own toggle.
