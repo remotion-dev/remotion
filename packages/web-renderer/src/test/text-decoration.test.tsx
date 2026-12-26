@@ -1,12 +1,14 @@
 import {expect, test} from 'vitest';
 import {getTextDecorations} from '../drawing/text/text-decoration';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	textDecoration,
 	decorationBoundaries,
 	textDecorationStyles,
 	textDecorationWavy,
+	struckPrices,
 	underlineInk,
 } from './fixtures/text/text-decoration';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -66,27 +68,15 @@ test('should render text-decoration-wavy', async () => {
 	});
 });
 
-test('leaves underline gaps around descenders and punctuation', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
-
-	const reference = await captureNativeReference(underlineInk, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: underlineInk,
+test('leaves underline gaps and paints continuous strikes across words', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 2,
+		cases: [underlineInk, struckPrices].map((composition) => ({
+			composition,
 			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+		})),
+	});
 });
 
 test('respects text decoration boundaries', async (t) => {
