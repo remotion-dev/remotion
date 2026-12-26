@@ -63,7 +63,11 @@ import {
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
-import {hasPreserve3dParent, preserves3d} from './isolation';
+import {
+	createsStackingContext,
+	hasPreserve3dParent,
+	preserves3d,
+} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
@@ -421,9 +425,24 @@ const canSamplePhotoDirectly = (card: Element, root: Element) => {
 		if (node.parentElement && node.parentElement.childElementCount > 1) {
 			for (const sibling of Array.from(node.parentElement.children)) {
 				if (sibling === node) continue;
-				// Only direct images share the card's layout grid.
-				if (node === image && card !== image && sibling.querySelector('img'))
-					return false;
+				// A nested image or effect layer restarts the walk without the
+				// card's snapped origin. Keep the photo and these overlays together.
+				if (node === image && card !== image) {
+					if (createsStackingContext(sibling)) return false;
+					const descendants = document.createTreeWalker(
+						sibling,
+						NodeFilter.SHOW_ELEMENT,
+					);
+					while (descendants.nextNode()) {
+						const child = descendants.currentNode as Element;
+						if (
+							child instanceof HTMLImageElement ||
+							createsStackingContext(child)
+						)
+							return false;
+					}
+				}
+
 				const other = getComputedStyle(sibling);
 				if (
 					other.backdropFilter !== 'none' ||

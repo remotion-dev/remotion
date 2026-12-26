@@ -1,8 +1,8 @@
 import '../symbol-dispose';
-import {Img} from 'remotion';
+import {Img, useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {makePattern} from './fixtures/image-downscale';
 import {compareNativePixels} from './native-reference';
@@ -82,78 +82,75 @@ test.runIf(server.browser === 'chromium')(
 	'keeps a clipped photo aligned with an image sibling or an out-of-clip caption',
 	async () => {
 		const src = makePattern(true);
-		const render = async (
-			caption: boolean,
-			sibling: 'hidden' | 'behind' | null,
-		) =>
-			(
-				await renderStillOnWeb({
-					composition: {
-						id: 'PhotoCaption',
-						width: 264,
-						height: 180,
-						durationInFrames: 1,
-						fps: 30,
-						component: () => (
-							<div
-								style={{
-									position: 'absolute',
-									left: 36.5,
-									top: 30.5,
-									width: 192,
-									height: 120,
-									transform: 'rotate(9deg)',
-									clipPath: 'inset(6px 6px 40px round 16px)',
-								}}
-							>
-								{sibling ? (
-									<Img
-										src={src}
-										style={{
-											display: sibling === 'hidden' ? 'none' : 'block',
-											position: 'absolute',
-											width: '100%',
-											height: '100%',
-										}}
-									/>
-								) : null}
-								<Img
-									src={src}
-									style={{position: 'absolute', width: '100%', height: '100%'}}
-								/>
-								{caption ? (
-									<div
-										style={{
-											position: 'absolute',
-											bottom: 4,
-											font: '16px Arial',
-										}}
-									>
-										Caption
-									</div>
-								) : null}
-							</div>
-						),
-					},
-					frame: 0,
-					inputProps: {},
-					allowHtmlInCanvas: false,
-					licenseKey: 'free-license',
-				})
-			).blob({format: 'png'});
-		const reference = await render(false, null);
-		expect(
-			(await compareNativePixels(reference, await render(false, 'behind')))
-				.mismatchedPixels,
-		).toBe(0);
-		expect(
-			(await compareNativePixels(reference, await render(false, 'hidden')))
-				.mismatchedPixels,
-		).toBe(0);
-		expect(
-			(await compareNativePixels(reference, await render(true, null)))
-				.mismatchedPixels,
-		).toBe(0);
+		const PhotoCaption = () => {
+			const frame = useCurrentFrame();
+			const sibling = frame === 1 ? 'behind' : frame === 2 ? 'hidden' : null;
+			const caption = frame === 3;
+			return (
+				<div
+					style={{
+						position: 'absolute',
+						left: 36.5,
+						top: 30.5,
+						width: 192,
+						height: 120,
+						transform: 'rotate(9deg)',
+						clipPath: 'inset(6px 6px 40px round 16px)',
+					}}
+				>
+					{sibling ? (
+						<Img
+							src={src}
+							style={{
+								display: sibling === 'hidden' ? 'none' : 'block',
+								position: 'absolute',
+								width: '100%',
+								height: '100%',
+							}}
+						/>
+					) : null}
+					<Img
+						src={src}
+						style={{position: 'absolute', width: '100%', height: '100%'}}
+					/>
+					{caption ? (
+						<div
+							style={{
+								position: 'absolute',
+								bottom: 4,
+								font: '16px Arial',
+							}}
+						>
+							Caption
+						</div>
+					) : null}
+				</div>
+			);
+		};
+
+		// Export a single timeline so all variants share the same decoded photo.
+		const batch = await renderFramesOnWeb({
+			composition: {
+				id: 'PhotoCaption',
+				width: 264,
+				height: 180,
+				durationInFrames: 4,
+				fps: 30,
+				component: PhotoCaption,
+			},
+			frames: [0, 1, 2, 3],
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const reference = await batch[0].blob({format: 'png'});
+		for (const [i, variant] of ['behind', 'hidden', 'caption'].entries()) {
+			const actual = await batch[i + 1].blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				variant,
+			).toBe(0);
+		}
 	},
 );
 
@@ -228,6 +225,7 @@ test
 		'border',
 		'overlay',
 		'nested overlay',
+		'masked overlay',
 		'quarter turn',
 		'content-box',
 		'fill-box',
@@ -236,14 +234,15 @@ test
 	] as const)('keeps the photo, mask and %s on the same grid', async (mode) => {
 	const src = makePattern(true);
 	const render = async (control: boolean) => {
-		const overlay = mode === 'overlay' || mode === 'nested overlay';
+		const masked = mode === 'masked overlay';
+		const overlay = masked || mode === 'overlay' || mode === 'nested overlay';
 		const inset = mode === 'content-box' || mode === 'fill-box';
 		const border =
 			inset || mode === 'border' || mode === 'quarter turn' || overlay;
 		const decoration = (
 			<div style={{position: 'absolute', inset: 0, border: '8px solid red'}} />
 		);
-		const shift = control && border && !inset ? 0.5 : 0;
+		const shift = control && border && !inset && !masked ? 0.5 : 0;
 		return (
 			await renderStillOnWeb({
 				composition: {
@@ -277,12 +276,24 @@ test
 								border: border && !overlay ? '8px solid red' : 'none',
 								overflow: 'hidden',
 								transform:
-									mode === 'quarter turn' ? 'rotate(90deg)' : 'rotate(9deg)',
+									mode === 'quarter turn' || masked
+										? 'rotate(90deg)'
+										: 'rotate(9deg)',
 								clipPath: 'inset(2px round 16px)',
 							}}
 						>
 							<Img src={src} style={{width: '100%', height: '100%'}} />
-							{mode === 'overlay' ? (
+							{masked ? (
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										maskImage: 'linear-gradient(black,black)',
+										willChange: control ? 'transform' : 'auto',
+										border: '8px solid red',
+									}}
+								/>
+							) : mode === 'overlay' ? (
 								decoration
 							) : mode === 'nested overlay' ? (
 								<div style={{position: 'absolute', inset: 0}}>{decoration}</div>
