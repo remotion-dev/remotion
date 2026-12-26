@@ -2104,19 +2104,6 @@ export const calculateTransforms = ({
 	};
 
 	const paintDimensions = snapLayoutBox && !localText ? paintBox : dimensions;
-	const getInlineFragments = () => {
-		const lines = element.getClientRects();
-		// The fragment snapshots still use the unsnapped origin of their union.
-		if (paintDimensions !== dimensions && lines.length > 1) {
-			for (const line of lines) {
-				line.x += paintDimensions.x - dimensions.x;
-				line.y += paintDimensions.y - dimensions.y;
-			}
-		}
-
-		return lines;
-	};
-
 	return {
 		restore,
 		ownTransformOnly:
@@ -2125,6 +2112,7 @@ export const calculateTransforms = ({
 			transforms[0].element === element &&
 			!transforms[0].translate,
 		dimensions: paintDimensions,
+		hasSnappedLayout: Boolean(snapLayoutBox),
 		layoutDimensions: dimensions,
 		snappedImageBox:
 			element instanceof HTMLImageElement && paintDimensions !== dimensions
@@ -2144,7 +2132,7 @@ export const calculateTransforms = ({
 				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
 			elementComputedStyle.backgroundClip === 'border-box' &&
 			elementComputedStyle.borderWidth === '0px'
-				? getInlineFragments()
+				? element.getClientRects()
 				: null,
 		canSnapText,
 		getVerticalTextTranslation: (scale: number) => {

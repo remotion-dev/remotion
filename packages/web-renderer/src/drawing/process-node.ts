@@ -509,9 +509,10 @@ export const processNode = async ({
 		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
-	// A counter-rotating child may already have snapped its own layout.
+	// Counter-rotating boxes and glyphs can already be on the snapped grid.
+	// Glyphs keep their Range dimensions and carry the offset in the matrix.
 	const captureGrid =
-		transforms.dimensions === transforms.layoutDimensions &&
+		!transforms.hasSnappedLayout &&
 		!canvasGeometry &&
 		measured.is2D &&
 		(measured.isIdentity || internalState.captureBox?.element !== element)
@@ -530,6 +531,20 @@ export const processNode = async ({
 						layoutBox.width,
 						layoutBox.height,
 					));
+	// Client rect snapshots share the layout origin of their union, including
+	// when a restarted capture supplies the displacement instead of the matrix.
+	const {inlineFragments, layoutDimensions} = transforms;
+	if (
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		dimensions !== layoutDimensions
+	) {
+		for (const line of inlineFragments) {
+			line.x += dimensions.x - layoutDimensions.x;
+			line.y += dimensions.y - layoutDimensions.y;
+		}
+	}
+
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -2788,7 +2803,7 @@ export const processNode = async ({
 	const {cleanupAfterChildren, backdrop} = await drawElement({
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
-		inlineFragments: transforms.inlineFragments,
+		inlineFragments,
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,

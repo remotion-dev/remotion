@@ -315,6 +315,8 @@ test
 		'motion path',
 		'wrapped filter',
 		'captured caption',
+		'captured counter-rotation',
+		'captured highlight',
 		'captured wrapped caption',
 		'captured vertical writing',
 		'vertical writing',
@@ -363,7 +365,31 @@ test
 													}
 								}
 							>
-								{kind.endsWith('vertical writing') ? (
+								{kind === 'captured counter-rotation' ? (
+									<div
+										style={{
+											width: 80,
+											height: 80,
+											transform: 'rotate(-90deg)',
+											font: '16px/20px Arial',
+											color: 'white',
+										}}
+									>
+										Caption
+									</div>
+								) : kind === 'captured highlight' ? (
+									<div
+										style={{
+											position: 'relative',
+											left: 0.25,
+											font: '16px/20px Arial',
+										}}
+									>
+										<span style={{background: 'yellow', color: 'black'}}>
+											One two three four five six
+										</span>
+									</div>
+								) : kind.endsWith('vertical writing') ? (
 									<div
 										style={{
 											marginLeft: 0.25,
