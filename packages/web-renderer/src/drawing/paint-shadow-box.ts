@@ -1,6 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {scalePixelLengths} from './background-image-rect';
-import {layoutPixels} from './calculate-transforms';
 import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
@@ -71,7 +70,7 @@ const getClippedFill = (
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
 export const prepareShadowBox = async ({
-	translation,
+	getSnappedBox,
 	filter,
 	ctx,
 	element,
@@ -82,7 +81,7 @@ export const prepareShadowBox = async ({
 	opacity,
 	visibility,
 }: {
-	translation: {x: number; y: number} | null;
+	getSnappedBox: () => DOMRect;
 	filter: string | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -155,24 +154,22 @@ export const prepareShadowBox = async ({
 	// leaving percentages relative to the measured border box.
 	const boxShadow = scalePixelLengths(style.boxShadow, zoom);
 	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
-	// Chromium snaps both edges in layout space before applying the scale.
-	// Keep the original fractional position for CSS to resolve the pivot.
-	// Reapply individual translations after snapping both layout edges.
-	const tx = translation?.x ?? 0;
-	const ty = translation?.y ?? 0;
-	const layoutX = layoutPixels(dimensions.left - tx);
-	const layoutY = layoutPixels(dimensions.top - ty);
+	// Replay the snapped layout with the fractional paint displacement
+	// kept in CSS translate. This includes scroll outside captured layers.
+	const snappedBox = scaled ? getSnappedBox() : null;
+	const layoutX = Math.round(snappedBox?.x ?? dimensions.left);
+	const layoutY = Math.round(snappedBox?.y ?? dimensions.top);
+	const tx = snappedBox ? snappedBox.x - layoutX : 0;
+	const ty = snappedBox ? snappedBox.y - layoutY : 0;
 	// Scale about the snapped center. The original matrix uses the
 	// fractional client rect and can cut off a shadow at either edge.
 	const originX = scaled
-		? Math.floor(
-				Math.round(layoutX) + tx + width / 2 - (width / 2 + x) * factor,
-			) - parentRect.x
+		? Math.floor(layoutX + tx + width / 2 - (width / 2 + x) * factor) -
+			parentRect.x
 		: left - x;
 	const originY = scaled
-		? Math.floor(
-				Math.round(layoutY) + ty + height / 2 - (height / 2 + y) * factor,
-			) - parentRect.y
+		? Math.floor(layoutY + ty + height / 2 - (height / 2 + y) * factor) -
+			parentRect.y
 		: top - y;
 	// Allow a partial pixel at each end of the scaled image.
 	const w = scaled

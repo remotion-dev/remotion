@@ -661,7 +661,7 @@ export type TextMeasurement = {
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
 // land just below the 0.5px boundary and shift the entire text layer.
-export const layoutPixels = (value: number) => Math.round(value * 64) / 64;
+const layoutPixels = (value: number) => Math.round(value * 64) / 64;
 export const snapTextOffset = (offset: number) =>
 	Math.round(layoutPixels(offset));
 
@@ -2035,10 +2035,6 @@ export const calculateTransforms = ({
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
 		// The layer root will measure its own translation again.
-		getLayoutTranslation: (inherited: {x: number; y: number}) => {
-			const local = layoutTranslation(false, null);
-			return {x: inherited.x + local.x, y: inherited.y + local.y};
-		},
 		getOuterTranslation: (origin: ProjectedOrigin | null) =>
 			layoutTranslation(true, origin?.includesTranslation ? origin.root : null),
 		snapGradientBox: (
