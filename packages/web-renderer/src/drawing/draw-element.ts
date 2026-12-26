@@ -298,7 +298,12 @@ export const drawElement = async ({
 	// foreground separately so shadows can extend past the sampled rectangle.
 	const localCorners =
 		rotated &&
-		paintsRotatedCorners(totalMatrix, panelRadius, Boolean(colorFilter));
+		paintsRotatedCorners(
+			totalMatrix,
+			panelRadius,
+			Boolean(colorFilter),
+			computedStyle.boxShadow !== 'none',
+		);
 	const radius = rotated && !localCorners ? 0 : panelRadius;
 	if (
 		!hidden &&
@@ -663,7 +668,11 @@ export const drawElement = async ({
 		};
 		blurred = rotated
 			? await drawRotatedBackdrop(
-					{...options, radius: panelRadius},
+					{
+						...options,
+						radius: panelRadius,
+						localCorners: Boolean(localCorners),
+					},
 					totalMatrix,
 					parentRect,
 					Boolean(colorFilter),

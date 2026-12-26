@@ -813,10 +813,11 @@ test.runIf(server.browser === 'chromium')(
 			['invert(1)', 0],
 			['blur(4px)', 8],
 			['invert(1)', 8],
+			['blur(4px)', 8, '3px solid white'],
 		] as const;
 		await expectNativePixels({
 			columns: 2,
-			cases: cases.map(([filter, borderRadius], index) => ({
+			cases: cases.map(([filter, borderRadius, border], index) => ({
 				frame: 0,
 				composition: {
 					id: `ZoomRotatedGlass-${index}`,
@@ -842,7 +843,9 @@ test.runIf(server.browser === 'chromium')(
 									top: 24,
 									width: 40,
 									height: 48,
-									transform: 'rotate(90deg) scale(2)',
+									transform: border
+										? 'rotate(90deg) scale(1.5)'
+										: 'rotate(90deg) scale(2)',
 								}}
 							>
 								<div
@@ -850,6 +853,7 @@ test.runIf(server.browser === 'chromium')(
 										position: 'absolute',
 										inset: 0,
 										borderRadius,
+										border,
 										backdropFilter: filter,
 									}}
 								/>

@@ -535,6 +535,7 @@ export const drawBackdropColor = async ({
 		if (radius > 0)
 			return await drawRoundedBackdrop({
 				clipFarEdges: null,
+				borderScale: 1,
 				paint,
 				sampleEdges: (points) => {
 					const strip = ownerDocument.createElement('canvas');
@@ -592,6 +593,7 @@ const splitBackdropBlur = (filter: string) => {
 const paintBackdropBlur = async (
 	options: BackdropOptions,
 	replaceSample: boolean,
+	borderScale = 1,
 ) => {
 	const {
 		enlarged,
@@ -792,6 +794,7 @@ const paintBackdropBlur = async (
 					border,
 					shadow,
 					paintCaption,
+					borderScale,
 				});
 			} finally {
 				layer.width = 0;
@@ -829,25 +832,29 @@ const paintBackdropBlur = async (
 export const drawBackdropBlur = (options: BackdropOptions) =>
 	paintBackdropBlur(options, false);
 
-// At unit scale a rounded blur and its decorations share one raster.
-// At other scales the foreground is painted at its transformed size.
+// Keep rounded edges, tint and border on the same raster. Enlarged shadows
+// still need their own outsets and shrinking panels use the original clip.
 export const paintsRotatedCorners = (
 	matrix: DOMMatrix,
 	radius: number,
 	colorFilter: boolean,
-) =>
-	!colorFilter &&
-	radius > 0 &&
-	Math.abs(Math.hypot(matrix.a, matrix.b) - 1) < 1e-6;
+	hasShadow: boolean,
+) => {
+	if (colorFilter || !(radius > 0)) return false;
+	const factor = Math.hypot(matrix.a, matrix.b);
+	if (Math.abs(factor - 1) < 1e-6) return true;
+	return !hasShadow && factor > 1 && radius * factor <= maxBackdropRadius;
+};
 
 // Sample in panel coordinates so blur mirrors the panel edges, not the
 // axis-aligned bounds of the rotated rectangle.
 export const drawRotatedBackdrop = async (
-	options: BackdropOptions,
+	options: BackdropOptions & {localCorners: boolean},
 	matrix: DOMMatrix,
 	parent: DOMRect,
 	colorFilter: boolean,
 ) => {
+	const {localCorners} = options;
 	const {context, width, height, scale, left, top, radius} = options;
 	if (
 		!Number.isInteger(width) ||
@@ -868,7 +875,7 @@ export const drawRotatedBackdrop = async (
 	// Quarter turns keep the panel axis aligned. Use device-space corner
 	// coverage rather than clipping an already resampled blur a second time.
 	const factor = Math.hypot(panel.a, panel.b);
-	const localCorners = paintsRotatedCorners(matrix, radius, colorFilter);
+
 	if (
 		!localCorners &&
 		(radius > 0 || factor > 1) &&
@@ -962,10 +969,23 @@ export const drawRotatedBackdrop = async (
 		localCorners && options.shadow
 			? getShadowOutsets(options.shadow, 'backdrop')
 			: null;
-	const padX = pad?.x ?? 0;
-	const padY = pad?.y ?? 0;
-	const surfaceWidth = rasterWidth + padX + (pad?.right ?? 0);
-	const surfaceHeight = rasterHeight + padY + (pad?.bottom ?? 0);
+	// Let bilinear samples just beyond a tilted panel see transparency while
+	// keeping the destination quad at its original size.
+	const gutter =
+		!pad &&
+		localCorners &&
+		panel.a !== 0 &&
+		panel.b !== 0 &&
+		rasterWidth + 2 <= 16384 &&
+		rasterHeight + 2 <= 16384 &&
+		(rasterWidth + 2) * (rasterHeight + 2) <= 16 * 1024 ** 2
+			? 1
+			: 0;
+	const padX = pad?.x ?? gutter;
+	const padY = pad?.y ?? gutter;
+	const surfaceWidth = rasterWidth + padX + (pad?.right ?? gutter);
+	const surfaceHeight = rasterHeight + padY + (pad?.bottom ?? gutter);
+
 	if (pad && (surfaceWidth > 4096 || surfaceHeight > 4096)) return false;
 	const layer = new OffscreenCanvas(surfaceWidth, surfaceHeight);
 	try {
@@ -975,7 +995,9 @@ export const drawRotatedBackdrop = async (
 			.scale(width / rasterWidth, height / rasterHeight)
 			.inverse();
 		ctx.setTransform(
-			pad ? new DOMMatrix().translate(padX, padY).multiply(toPanel) : toPanel,
+			pad || gutter
+				? new DOMMatrix().translate(padX, padY).multiply(toPanel)
+				: toPanel,
 		);
 		ctx.drawImage(context.canvas, 0, 0);
 		ctx.resetTransform();
@@ -985,7 +1007,9 @@ export const drawRotatedBackdrop = async (
 			!(await paintBackdropBlur(
 				{
 					...options,
-					radius: localCorners ? radius : 0,
+					radius: localCorners
+						? Math.min(radius * zoom, rasterWidth / 2, rasterHeight / 2)
+						: 0,
 					context: ctx,
 					left: padX,
 					top: padY,
@@ -1004,6 +1028,7 @@ export const drawRotatedBackdrop = async (
 					enlarged: zoom > 1,
 				},
 				localCorners,
+				zoom,
 			))
 		)
 			return false;
@@ -1011,7 +1036,19 @@ export const drawRotatedBackdrop = async (
 		try {
 			context.setTransform(panel);
 			if (radius > 0 && !localCorners) clipPanel();
-			if (pad) context.drawImage(layer, -padX, -padY);
+			if (gutter)
+				context.drawImage(
+					layer,
+					padX,
+					padY,
+					rasterWidth,
+					rasterHeight,
+					0,
+					0,
+					width,
+					height,
+				);
+			else if (pad) context.drawImage(layer, -padX, -padY);
 			else context.drawImage(layer, 0, 0, width, height);
 		} finally {
 			context.restore();
