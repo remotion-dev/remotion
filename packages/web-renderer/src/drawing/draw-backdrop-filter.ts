@@ -772,6 +772,7 @@ export const drawBackdropBlur = async ({
 						height,
 					);
 				return await drawRoundedBackdrop({
+					backdropContext: plane?.filteredBackdrop,
 					paint,
 					sampleEdges: null,
 					clipFarEdges,
@@ -790,12 +791,13 @@ export const drawBackdropBlur = async ({
 			}
 		}
 
-		context.save();
+		const target = plane?.filteredBackdrop ?? context;
+		target.save();
 		try {
-			context.resetTransform();
-			if (resized) context.drawImage(resized, left, top);
+			target.resetTransform();
+			if (resized) target.drawImage(resized, left, top);
 			else
-				context.drawImage(
+				target.drawImage(
 					backdrop,
 					padding,
 					padding,
@@ -807,7 +809,7 @@ export const drawBackdropBlur = async ({
 					height,
 				);
 		} finally {
-			context.restore();
+			target.restore();
 		}
 
 		return true;

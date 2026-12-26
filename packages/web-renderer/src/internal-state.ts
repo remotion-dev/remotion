@@ -116,6 +116,7 @@ export const makeInternalState = ({
 		}),
 		projectedBackdrop: null as {
 			filtered: boolean;
+			filteredBackdrop: OffscreenCanvasRenderingContext2D | null;
 			fading: boolean;
 			masked: boolean;
 			element: Element;

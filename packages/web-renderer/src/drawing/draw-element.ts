@@ -341,7 +341,10 @@ export const drawElement = async ({
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
+		(computedStyle.opacity === '1' ||
+			plane?.filtered ||
+			plane?.masked ||
+			plane?.fading) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
@@ -663,7 +666,9 @@ export const drawElement = async ({
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
-			filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+			filter:
+				scalePixelLengths(computedStyle.backdropFilter, zoom) +
+				(plane?.filteredBackdrop ? ' ' + computedStyle.filter : ''),
 			left: input.x,
 			top: input.y,
 			width: input.width,

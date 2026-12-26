@@ -611,20 +611,25 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
-	// A rotation needs the parent sample in panel coordinates. Dimming is
-	// linear and cannot clip channels, so it can follow the combined paint.
+	// Rotated panels need the parent sample in local coordinates. A
+	// brightness increase can clamp before the tint covers the backdrop.
+	const brightness = precompositing.needsFilterPrecompositing?.match(
+		/^brightness\((\d+(?:\.\d+)?)\)$/,
+	);
+	const singleBlur =
+		brightness && /^blur\([^)]+\)$/.test(computedStyle.backdropFilter);
 	const filteredPanel =
-		precompositing.needsFilterPrecompositing &&
-		/^brightness\((?:0(?:\.\d+)?|1)\)$/.test(
-			precompositing.needsFilterPrecompositing,
-		) &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		brightness &&
+		(singleBlur ||
+			(opacity === 1 &&
+				Number(brightness[1]) <= 1 &&
+				computedStyle.backdropFilter?.startsWith('blur('))) &&
 		totalMatrix.is2D &&
 		totalMatrix.b !== 0 &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
 		scale === 1 &&
-		opacity === 1 &&
+		opacity > 0 &&
 		!precompositing.needs3DTransformViaWebGL &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode &&
@@ -1765,6 +1770,30 @@ export const processNode = async ({
 				(transformedMask && layerScale === totalMatrix.a));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
+		// Keep the filtered background separate until the foreground filter
+		// has been applied. Match the backdrop sampler's texture limits.
+		const separate =
+			filteredPanel &&
+			singleBlur &&
+			layerScale === 1 &&
+			!strips &&
+			!fullLayer.projectedRect &&
+			layerRect.width <= 16384 &&
+			layerRect.height <= 16384 &&
+			Math.ceil(layerRect.width) * Math.ceil(layerRect.height) <= 16 * 1024 ** 2
+				? new OffscreenCanvas(
+						layerPixelWidth ?? Math.ceil(layerRect.width),
+						layerPixelHeight ?? Math.ceil(layerRect.height),
+					)
+				: null;
+		using _releaseBackdrop = separate
+			? {
+					[Symbol.dispose]() {
+						separate.width = 0;
+						separate.height = 0;
+					},
+				}
+			: null;
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
@@ -1777,6 +1806,7 @@ export const processNode = async ({
 						masked: Boolean(maskedBackdrop),
 						element,
 						filtered: Boolean(filteredPanel),
+						filteredBackdrop: separate?.getContext('2d') ?? null,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
@@ -2064,6 +2094,21 @@ export const processNode = async ({
 						internalState,
 					)
 				: false;
+			if (projectedBackdrop?.filteredBackdrop) {
+				tempContext.save();
+				try {
+					tempContext.resetTransform();
+					tempContext.globalCompositeOperation = 'destination-over';
+					tempContext.drawImage(
+						projectedBackdrop.filteredBackdrop.canvas,
+						0,
+						0,
+					);
+				} finally {
+					tempContext.restore();
+				}
+			}
+
 			const shadowOnly =
 				backdropBlur && /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
 			if (

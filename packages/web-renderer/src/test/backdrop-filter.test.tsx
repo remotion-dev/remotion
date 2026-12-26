@@ -290,6 +290,40 @@ const ColorOverBlur = ({
 	</div>
 );
 
+const BrightGlass = ({faded = false}: {readonly faded?: boolean}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: faded
+				? 'white'
+				: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: '8px 20px',
+				borderRadius: faded ? 0 : 8,
+				transform: 'rotate(90deg)',
+				backdropFilter: 'blur(4px)',
+				filter: 'brightness(1.25)',
+				opacity: faded ? 0.75 : 1,
+				background: faded ? '#0003' : '#eef3',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: '18px 8px',
+					background: faded ? 'black' : 'red',
+				}}
+			/>
+		</div>
+	</div>
+);
+const FadedBrightGlass = () => <BrightGlass faded />;
+const RoundedBrightGlass = () => <BrightGlass />;
 const FadedFilteredBlur = () => (
 	<ColorOverBlur rotated={false} filter="opacity(0.6666667)" />
 );
@@ -997,6 +1031,8 @@ test.runIf(server.browser === 'chromium')(
 				...(hasHardImageEdges() ? [] : [FadedFilteredBlur]),
 				IdentityFilteredBlur,
 				DropShadowBlur,
+				RoundedBrightGlass,
+				FadedBrightGlass,
 			].map((component) => ({
 				composition: {
 					id: component.name,
