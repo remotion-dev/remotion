@@ -1,7 +1,9 @@
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
+import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
@@ -95,13 +97,20 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
+	const rotatedBorder =
+		(matrix.b !== 0 || matrix.c !== 0) &&
+		bordered &&
+		!slices &&
+		!outlined &&
+		style.backgroundImage === 'none';
 	if (
-		matrix.a <= 0 ||
-		matrix.d !== matrix.a ||
-		matrix.b !== 0 ||
-		matrix.c !== 0 ||
-		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
-		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
+		!rotatedBorder &&
+		(matrix.a <= 0 ||
+			matrix.d !== matrix.a ||
+			matrix.b !== 0 ||
+			matrix.c !== 0 ||
+			(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
+			(!slices && !Number.isInteger(top * matrix.d + matrix.f)))
 	)
 		return false;
 
@@ -118,22 +127,26 @@ export const drawRoundedFill = async ({
 		)
 			return false;
 	} else if (
-		(!slices && matrix.a !== 1) ||
+		(!slices && matrix.a !== 1 && (!bordered || outlined)) ||
 		style.backgroundClip !== 'border-box' ||
 		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
-	// Leave room for the outline without resizing the CSS box.
-	const outset = outlined
-		? Math.max(
-				0,
-				Math.ceil(
-					parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
-				),
-			)
-		: 0;
+	// Leave space for antialiased border pixels inside the SVG viewport.
+	// Otherwise rotating the image clips those pixels twice.
+	const outset = rotatedBorder
+		? 2
+		: outlined
+			? Math.max(
+					0,
+					Math.ceil(
+						parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+					),
+				)
+			: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
-	if (!Number.isInteger(outset * matrix.a)) return false;
+	const density = rotatedBorder ? 1 : matrix.a;
+	if (!Number.isInteger(outset * density)) return false;
 	const clone =
 		slices && style.getPropertyValue('box-decoration-break') === 'clone'
 			? slices
@@ -143,8 +156,25 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	// Let accelerated canvas reuse the same image across rotation frames.
+	// Software Chrome samples the rotated SVG as a bitmap. Paint the rotation
+	// in CSS there and draw the resulting pixels at their device coordinates.
+	const projected =
+		rotatedBorder && hasHardImageEdges()
+			? transformDOMRect({rect, matrix})
+			: null;
+	const originX = projected ? Math.floor(projected.left) - outset : 0;
+	const originY = projected ? Math.floor(projected.top) - outset : 0;
+	const w = projected
+		? Math.ceil(projected.right) + outset - originX
+		: slices
+			? width
+			: paintWidth * density;
+	const h = projected
+		? Math.ceil(projected.bottom) + outset - originY
+		: slices
+			? height
+			: paintHeight * density;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
@@ -171,13 +201,25 @@ export const drawRoundedFill = async ({
 	const local = cssBox && isWebKit(navigator.userAgent);
 	const layers = cssBox
 		? {
-				...(local
-					? {margin: outset + 'px'}
-					: {
+				...(projected
+					? {
 							position: 'absolute',
-							left: left / zoom + 'px',
-							top: top / zoom + 'px',
-						}),
+							left: '0px',
+							top: '0px',
+							transformOrigin: '0 0',
+							transform: new DOMMatrix()
+								.translate(-originX, -originY)
+								.multiply(matrix)
+								.translate(left, top)
+								.toString(),
+						}
+					: local
+						? {margin: outset + 'px'}
+						: {
+								position: 'absolute',
+								left: left / zoom + 'px',
+								top: top / zoom + 'px',
+							}),
 				color: style.color,
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
@@ -195,10 +237,12 @@ export const drawRoundedFill = async ({
 		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
+		: `box:${outset}:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
+		const viewportWidth = projected ? w : paintWidth;
+		const viewportHeight = projected ? h : paintHeight;
 		let paint: string;
 		if (simple) {
 			paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
@@ -255,12 +299,14 @@ export const drawRoundedFill = async ({
 				}
 			}
 
-			paint = `<foreignObject overflow="visible" width="${local ? paintWidth : width}" height="${local ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${projected || local ? viewportWidth : width}" height="${projected || local ? viewportHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
 		const viewBoxOrigin =
-			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+			cssBox && !local && !projected
+				? `${left - outset} ${top - outset}`
+				: '0 0';
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${viewportWidth} ${viewportHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -319,6 +365,14 @@ export const drawRoundedFill = async ({
 				line.height,
 			);
 			x += line.width;
+		}
+	} else if (projected) {
+		ctx.save();
+		try {
+			ctx.resetTransform();
+			ctx.drawImage(image, originX, originY);
+		} finally {
+			ctx.restore();
 		}
 	} else
 		ctx.drawImage(image, left - outset, top - outset, paintWidth, paintHeight);
