@@ -815,53 +815,90 @@ test.runIf(server.browser === 'chromium')(
 			['invert(1)', 8],
 			['blur(4px)', 8, '3px solid white'],
 		] as const;
-		await expectNativePixels({
-			columns: 2,
-			cases: cases.map(([filter, borderRadius, border], index) => ({
-				frame: 0,
-				composition: {
-					id: `ZoomRotatedGlass-${index}`,
-					width: 128,
-					height: 96,
-					fps: 30,
-					durationInFrames: 1,
-					component: () => (
+		const captions = [1, 1.25].map((scale) => ({
+			frame: 0,
+			composition: {
+				id: 'RotatedGlassCaption-' + scale,
+				width: 128,
+				height: 96,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 						<div
 							style={{
 								position: 'absolute',
-								inset: 0,
-								background:
-									filter === 'blur(0.1px)'
-										? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
-										: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
+								left: 44,
+								top: 24,
+								width: 40,
+								height: 48,
+								boxSizing: 'border-box',
+								border: '3px solid white',
+								borderRadius: 8,
+								backgroundColor: 'rgb(0 0 255 / .5)',
+								backdropFilter: 'blur(6px)',
+								font: 'bold 14px/34px Arial',
+								textAlign: 'center',
+								color: 'white',
+								transform: 'rotate(90deg) scale(' + scale + ')',
 							}}
 						>
+							Hi
+						</div>
+					</div>
+				),
+			},
+		}));
+		await expectNativePixels({
+			columns: 2,
+			cases: [
+				...cases.map(([filter, borderRadius, border], index) => ({
+					frame: 0,
+					composition: {
+						id: `ZoomRotatedGlass-${index}`,
+						width: 128,
+						height: 96,
+						fps: 30,
+						durationInFrames: 1,
+						component: () => (
 							<div
 								style={{
 									position: 'absolute',
-									left: 44,
-									top: 24,
-									width: 40,
-									height: 48,
-									transform: border
-										? 'rotate(90deg) scale(1.25)'
-										: 'rotate(90deg) scale(2)',
+									inset: 0,
+									background:
+										filter === 'blur(0.1px)'
+											? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
+											: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
 								}}
 							>
 								<div
 									style={{
 										position: 'absolute',
-										inset: 0,
-										borderRadius,
-										border,
-										backdropFilter: filter,
+										left: 44,
+										top: 24,
+										width: 40,
+										height: 48,
+										transform: border
+											? 'rotate(90deg) scale(1.25)'
+											: 'rotate(90deg) scale(2)',
 									}}
-								/>
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: 0,
+											borderRadius,
+											border,
+											backdropFilter: filter,
+										}}
+									/>
+								</div>
 							</div>
-						</div>
-					),
-				},
-			})),
+						),
+					},
+				})),
+				...captions,
+			],
 		});
 	},
 );

@@ -875,9 +875,12 @@ export const drawRotatedBackdrop = async (
 	// Quarter turns keep the panel axis aligned. Use device-space corner
 	// coverage rather than clipping an already resampled blur a second time.
 	const factor = Math.hypot(panel.a, panel.b);
+	const localText =
+		localCorners && options.paintCaption && !options.paintCaption.overflow;
 
 	if (
-		(!localCorners || (factor > 1 + 1e-6 && hasHardImageEdges())) &&
+		(!localCorners ||
+			(factor > 1 + 1e-6 && !localText && hasHardImageEdges())) &&
 		(radius > 0 || factor > 1) &&
 		(panel.a === 0 || panel.b === 0)
 	) {
@@ -994,8 +997,12 @@ export const drawRotatedBackdrop = async (
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
+		// Texture dimensions are integral, but the glyph raster uses the
+		// original zoom. Preserve that scale in both directions.
+		const drawWidth = localText ? rasterWidth / zoom : width;
+		const drawHeight = localText ? rasterHeight / zoom : height;
 		const toPanel = panel
-			.scale(width / rasterWidth, height / rasterHeight)
+			.scale(drawWidth / rasterWidth, drawHeight / rasterHeight)
 			.inverse();
 		ctx.setTransform(
 			pad || gutter
@@ -1048,11 +1055,11 @@ export const drawRotatedBackdrop = async (
 					rasterHeight,
 					0,
 					0,
-					width,
-					height,
+					drawWidth,
+					drawHeight,
 				);
 			else if (pad) context.drawImage(layer, -padX, -padY);
-			else context.drawImage(layer, 0, 0, width, height);
+			else context.drawImage(layer, 0, 0, drawWidth, drawHeight);
 		} finally {
 			context.restore();
 		}

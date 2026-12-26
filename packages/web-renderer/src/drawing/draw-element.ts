@@ -36,6 +36,29 @@ export {prepareShadowBox} from './paint-shadow-box';
 const isTranslation = (m: DOMMatrix) =>
 	m.is2D && m.a === 1 && m.d === 1 && m.b === 0 && m.c === 0;
 
+const isContainedCaption = (element: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		!(element.firstChild instanceof Text) ||
+		element.firstChild !== element.lastChild ||
+		style.display !== 'block' ||
+		style.writingMode !== 'horizontal-tb' ||
+		style.boxShadow !== 'none' ||
+		style.textShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		style.webkitTextStrokeWidth !== '0px'
+	)
+		return false;
+	// A centered line box can extend into the bottom border. Only allow
+	// the empty half-leading below the last line to cross the padding edge.
+	const leading = parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+	return (
+		leading >= 0 &&
+		element.scrollWidth <= element.clientWidth &&
+		element.scrollHeight <= element.clientHeight + leading / 2
+	);
+};
+
 const snapCanvasBox = (
 	box: DOMRect,
 	{a, b, c, d, e, f}: DOMMatrix,
@@ -586,6 +609,27 @@ export const drawElement = async ({
 			});
 		}
 
+		// Chromium rasterizes a contained caption with the rounded tint before
+		// rotating the panel. Leave escaping ink on the ordinary foreground path.
+		const localCaption =
+			Boolean(localCorners) &&
+			scale === 1 &&
+			zoom === 1 &&
+			!plane &&
+			!bounds &&
+			isContainedCaption(element, computedStyle);
+		let paintedCaption = false;
+		const captionScale = localCaption
+			? Math.max(1, Math.hypot(totalMatrix.a, totalMatrix.b))
+			: scale;
+		const captionBox = localCaption
+			? new DOMRect(
+					rect.x + parentRect.x,
+					rect.y + parentRect.y,
+					rect.width,
+					rect.height,
+				)
+			: box;
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(
@@ -594,27 +638,29 @@ export const drawElement = async ({
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
-				overflow && box
+				(overflow || localCaption) && captionBox
 					? {
 							element,
 							overflow,
-							draw: (ctx) =>
-								compose({
+							draw: (ctx) => {
+								paintedCaption = localCaption;
+								return compose({
 									element,
 									context: ctx,
 									parentRect: new DOMRect(
-										box.x - overflow.left / scale,
-										box.y - overflow.top / scale,
-										ctx.canvas.width / scale,
-										ctx.canvas.height / scale,
+										captionBox.x - (overflow?.left ?? 0) / captionScale,
+										captionBox.y - (overflow?.top ?? 0) / captionScale,
+										ctx.canvas.width / captionScale,
+										ctx.canvas.height / captionScale,
 									),
-									scale,
+									scale: captionScale,
 									internalState: getBackdropState(true),
 									logLevel,
 									onlyBackgroundClipText: false,
 									onlyRoot: false,
 									waitForPageResponsiveness,
-								}),
+								});
+							},
 						}
 					: !scaledBackdrop &&
 						  !localCorners &&
@@ -681,6 +727,8 @@ export const drawElement = async ({
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
+		if (paintedCaption && blurred)
+			return {cleanupAfterChildren: null, backdrop: 'painted' as const};
 		if (bounds && blurred)
 			return {
 				cleanupAfterChildren: null,
