@@ -1513,3 +1513,85 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium').each(['invert(1)', 'blur(4px)'])(
+	'keeps the isolated rotated %s backdrop on the 2D canvas',
+	async (filter) => {
+		const render = async (nested: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'RotatedHint',
+						width: 160,
+						height: 144,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 28,
+										top: 36,
+										width: 104,
+										height: 72,
+										transform:
+											filter === 'invert(1)'
+												? 'rotate(20deg)'
+												: 'rotate(90deg)',
+										backdropFilter: filter,
+										willChange: 'opacity',
+									}}
+								>
+									{nested ? (
+										<div
+											style={{
+												position: 'absolute',
+												inset: 12,
+												backdropFilter: 'blur(4px)',
+												clipPath: 'inset(0)',
+											}}
+										/>
+									) : null}
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render(false);
+		let restore: (() => void) | null = null;
+		if (filter === 'blur(4px)') {
+			const {getContext} = OffscreenCanvas.prototype;
+			const disabled = vi
+				.spyOn(OffscreenCanvas.prototype, 'getContext')
+				.mockImplementation(function (
+					this: OffscreenCanvas,
+					...args: Parameters<typeof getContext>
+				) {
+					if (String(args[0]).startsWith('webgl')) return null;
+					return getContext.apply(this, args);
+				});
+			restore = () => disabled.mockRestore();
+		}
+
+		try {
+			expect(
+				(await compareNativePixels(reference, await render(true)))
+					.mismatchedPixels,
+			).toBe(0);
+		} finally {
+			restore?.();
+		}
+	},
+);

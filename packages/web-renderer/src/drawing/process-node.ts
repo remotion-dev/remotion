@@ -1855,6 +1855,23 @@ export const processNode = async ({
 				isolatedBackdrop ||
 				fadingBackdrop)
 				? {
+						// Isolating the children does not change how a plain rotated
+						// backdrop samples the screen. Keep its foreground separate.
+						screen:
+							isolatedBackdrop &&
+							!plane &&
+							opacity === 1 &&
+							totalMatrix.b !== 0 &&
+							Number.isInteger(dimensions.width * scale) &&
+							Number.isInteger(dimensions.height * scale) &&
+							computedStyle.clipPath === 'none' &&
+							computedStyle.borderRadius === '0px' &&
+							computedStyle.clip === 'auto' &&
+							context.globalAlpha === 1 &&
+							context.globalCompositeOperation === 'source-over' &&
+							context.filter === 'none'
+								? context
+								: null,
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
 						element,

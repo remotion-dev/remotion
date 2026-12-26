@@ -701,14 +701,29 @@ export const drawElement = async ({
 							element,
 						}),
 					};
-		blurred = rotated
+		blurred = plane?.screen
 			? await drawRotatedBackdrop(
-					options,
-					totalMatrix,
-					parentRect,
+					{
+						...options,
+						plane: null,
+						context: plane.screen,
+						left: (rect.x + plane.rect.x - plane.parent.x) * scale,
+						top: (rect.y + plane.rect.y - plane.parent.y) * scale,
+						width: rect.width * scale,
+						height: rect.height * scale,
+					},
+					plane.matrix,
+					plane.parent,
 					Boolean(colorFilter),
 				)
-			: await drawBackdrop(options);
+			: rotated
+				? await drawRotatedBackdrop(
+						options,
+						totalMatrix,
+						parentRect,
+						Boolean(colorFilter),
+					)
+				: await drawBackdrop(options);
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
