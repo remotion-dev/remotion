@@ -2888,15 +2888,12 @@ export const processNode = async ({
 		hasPlainBoxPaint(element, computedStyle) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	// Snap the card border and its photos together. A cover image can already be aligned
-	// here, so shifting the entire capture would apply the offset twice.
+	// Align the whole card, including overlay borders, while its rotation
+	// is present. Descendant effect layers have their own capture grid.
 	const alignedGeometry =
 		snappedCover ||
 		snapRounded ||
-		element === internalState.rotatedPhoto ||
-		(internalState.rotatedPhoto &&
-			element instanceof HTMLImageElement &&
-			element.parentElement === internalState.rotatedPhoto)
+		(!textMeasurement && internalState.rotatedPhoto === rootElement)
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {

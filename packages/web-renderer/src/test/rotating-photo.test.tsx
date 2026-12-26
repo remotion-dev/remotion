@@ -224,69 +224,82 @@ test.runIf(server.browser === 'chromium')(
 
 test
 	.runIf(server.browser === 'chromium')
-	.each(['border', 'quarter turn', 'scrollTop', 'scrollLeft'] as const)(
-	'keeps the photo, mask and %s on the same grid',
-	async (mode) => {
-		const src = makePattern(true);
-		const render = async (control: boolean) => {
-			const border = mode === 'border' || mode === 'quarter turn';
-			const shift = control && border ? 0.5 : 0;
-			return (
-				await renderStillOnWeb({
-					composition: {
-						id: 'CardGrid',
-						width: 264,
-						height: 180,
-						fps: 30,
-						durationInFrames: 1,
-						component: () => (
-							<div
-								ref={(node) => {
-									if (node && !border)
-										Object.defineProperty(node, mode, {
-											configurable: true,
-											value: 0.5,
-										});
-								}}
-								style={{
-									position: 'absolute',
-									left: 36.5 + shift,
-									top: 30.5 + shift,
-									width: 192,
-									height: 120,
-									boxSizing: 'border-box',
-									border: border ? '8px solid red' : 'none',
-									overflow: 'hidden',
-									transform:
-										mode === 'quarter turn' ? 'rotate(90deg)' : 'rotate(9deg)',
-									clipPath: 'inset(2px round 16px)',
-								}}
-							>
-								<Img src={src} style={{width: '100%', height: '100%'}} />
-								{/* Force a local capture for the scrolled control without adding paint. */}
-								{control && !border ? (
-									<div
-										style={{
-											position: 'absolute',
-											inset: 0,
-											willChange: 'transform',
-										}}
-									/>
-								) : null}
-							</div>
-						),
-					},
-					frame: 0,
-					inputProps: {},
-					allowHtmlInCanvas: false,
-					licenseKey: 'free-license',
-				})
-			).blob({format: 'png'});
-		};
+	.each([
+		'border',
+		'overlay',
+		'nested overlay',
+		'quarter turn',
+		'scrollTop',
+		'scrollLeft',
+	] as const)('keeps the photo, mask and %s on the same grid', async (mode) => {
+	const src = makePattern(true);
+	const render = async (control: boolean) => {
+		const overlay = mode === 'overlay' || mode === 'nested overlay';
+		const border = mode === 'border' || mode === 'quarter turn' || overlay;
+		const decoration = (
+			<div style={{position: 'absolute', inset: 0, border: '8px solid red'}} />
+		);
+		const shift = control && border ? 0.5 : 0;
+		return (
+			await renderStillOnWeb({
+				composition: {
+					id: 'CardGrid',
+					width: 264,
+					height: 180,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							ref={(node) => {
+								if (node && !border)
+									Object.defineProperty(node, mode, {
+										configurable: true,
+										value: 0.5,
+									});
+							}}
+							style={{
+								position: 'absolute',
+								left: 36.5 + shift,
+								top: 30.5 + shift,
+								width: 192,
+								height: 120,
+								boxSizing: 'border-box',
+								border: border && !overlay ? '8px solid red' : 'none',
+								overflow: 'hidden',
+								transform:
+									mode === 'quarter turn' ? 'rotate(90deg)' : 'rotate(9deg)',
+								clipPath: 'inset(2px round 16px)',
+							}}
+						>
+							<Img src={src} style={{width: '100%', height: '100%'}} />
+							{mode === 'overlay' ? (
+								decoration
+							) : mode === 'nested overlay' ? (
+								<div style={{position: 'absolute', inset: 0}}>{decoration}</div>
+							) : null}
+							{/* Force a local capture for the scrolled control without adding paint. */}
+							{control && !border ? (
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										willChange: 'transform',
+									}}
+								/>
+							) : null}
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	};
 
-		expect(
-			(await compareNativePixels(await render(false), await render(true)))
-				.mismatchedPixels,
-		).toBe(0);
-	},
-);
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
