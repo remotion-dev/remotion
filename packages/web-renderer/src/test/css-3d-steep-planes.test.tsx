@@ -88,6 +88,8 @@ const makeCarouselRing = (id: string, turnDegrees: number) => ({
 // A lone ceiling touches at most the outermost pixel. Keep the projection
 // and the tested viewport edge in place, with a margin for stray paint.
 const stripSize = 32;
+// The visible part of each 960px edge is centered and spans less than 350px.
+const stripLength = 384;
 
 const makeTunnel = (
 	id: string,
@@ -99,9 +101,18 @@ const makeTunnel = (
 	}: {depth: number; ceilingEdge: 'top' | 'bottom' | 'left' | 'right' | null},
 ) => ({
 	id,
-	width: ceilingEdge === 'left' || ceilingEdge === 'right' ? stripSize : width,
+	width:
+		ceilingEdge === 'left' || ceilingEdge === 'right'
+			? stripSize
+			: ceilingEdge
+				? stripLength
+				: width,
 	height:
-		ceilingEdge === 'top' || ceilingEdge === 'bottom' ? stripSize : height,
+		ceilingEdge === 'top' || ceilingEdge === 'bottom'
+			? stripSize
+			: ceilingEdge
+				? stripLength
+				: height,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -111,8 +122,18 @@ const makeTunnel = (
 				perspective,
 				width,
 				height,
-				left: ceilingEdge === 'right' ? stripSize - width : 0,
-				top: ceilingEdge === 'bottom' ? stripSize - height : 0,
+				left:
+					ceilingEdge === 'right'
+						? stripSize - width
+						: ceilingEdge === 'top' || ceilingEdge === 'bottom'
+							? (stripLength - width) / 2
+							: 0,
+				top:
+					ceilingEdge === 'bottom'
+						? stripSize - height
+						: ceilingEdge === 'left' || ceilingEdge === 'right'
+							? (stripLength - height) / 2
+							: 0,
 			}}
 		>
 			<div
@@ -288,10 +309,14 @@ const clippedTunnels = [
 			ceilingEdge: null,
 		}),
 	),
-	makeTunnel('matrix3d-shared-coverage-narrow', [480, 540], 400, {
-		depth: 30,
-		ceilingEdge: null,
-	}),
+	// The narrow tunnel has no projected surfaces below row 399.
+	{
+		...makeTunnel('matrix3d-shared-coverage-narrow', [480, 540], 400, {
+			depth: 30,
+			ceilingEdge: null,
+		}),
+		height: 416,
+	},
 
 	// Keep each tested edge on the outside of the screenshot.
 	planeGrid('matrix3d-horizontal-strips', 1, [
@@ -621,14 +646,8 @@ const steepPlaneAtOrigin = {
 // still reaches the original bottom edge.
 const cropCard = (
 	card: typeof tiltedCard,
-	crop: {x: number; y: number; width: number; height: number} | null,
+	{x, y, width, height}: {x: number; y: number; width: number; height: number},
 ) => {
-	const {x, y, width, height} = crop ?? {
-		x: 112,
-		y: 76,
-		width: 256,
-		height: 224,
-	};
 	return {
 		...card,
 		width,
@@ -643,14 +662,20 @@ const cropCard = (
 	};
 };
 
+// Preserve the right viewport edge. Software Chromium changes one edge pixel when moved.
+const clipped = hasHardImageEdges()
+	? clippedCards
+	: clippedCards.map((card) =>
+			cropCard(card, {x: 80, y: 32, width: 240, height: 160}),
+		);
 const groups = [
 	planeGrid('nested-and-moving', null, [
-		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
-		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
+		cropCard(nestedTilt, {x: 144, y: 64, width: 192, height: 240}),
+		cropCard(movingParent, {x: 208, y: 100, width: 192, height: 240}),
 	]),
 	// A grid changes ten edge pixels on the grouped card. Keep it separate.
-	clippedCards[0],
-	planeGrid('clipped-cards', 1, clippedCards.slice(1)),
+	clipped[0],
+	planeGrid('clipped-cards', 1, clipped.slice(1)),
 ];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
@@ -669,14 +694,14 @@ const acceleratedGroups = [
 	),
 	...clippedWalls
 		.filter(({id}) => id === 'projected-wall-vertical-29969')
-		.map((wall) => cropCard(wall, {x: 78, y: 0, width: 384, height: 640})),
-	cropCard(overlappingCeilings, {x: 256, y: 0, width: 512, height: 352}),
+		.map((wall) => cropCard(wall, {x: 110, y: 0, width: 320, height: 640})),
+	cropCard(overlappingCeilings, {x: 288, y: 0, width: 448, height: 352}),
 	...clippedTunnels,
 	planeGrid(
 		'matrix3d-visible-strips',
 		null,
 		onScreenStrips.map((strip) =>
-			cropCard(strip, {x: 96, y: 32, width: 64, height: 176}),
+			cropCard(strip, {x: 112, y: 48, width: 32, height: 144}),
 		),
 	),
 ];
@@ -685,7 +710,7 @@ const cards = [
 		'tilt-and-translation',
 		null,
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
-			(card) => cropCard(card, null),
+			(card) => cropCard(card, {x: 128, y: 76, width: 208, height: 224}),
 		),
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
@@ -694,7 +719,7 @@ const cards = [
 		'rotated-path-cards',
 		null,
 		rotatedPathCards.map((card) =>
-			cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+			cropCard(card, {x: 224, y: 160, width: 256, height: 200}),
 		),
 	),
 ];
@@ -716,7 +741,7 @@ const cardCrops = [
 		height: 288,
 	}),
 	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
-	cropCard(tiltedCard, null),
+	cropCard(tiltedCard, {x: 112, y: 76, width: 256, height: 224}),
 ];
 const compactCards = {
 	...tiltedCard,
