@@ -4,22 +4,22 @@ import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
 import {borderedShadow} from './fixtures/bordered-shadow';
 
-test.runIf(server.browser === 'chromium').each([0, 2, 5, 11])(
-	'paints solid borders with outer and inset shadows at frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
-	},
-);
+// Keep each group on a single row. Moving a shadow vertically can
+// change Chromium's antialiasing even at an integer offset.
+test.runIf(server.browser === 'chromium').each([
+	{name: 'solid borders with outer shadows', frames: [0, 2, 17]},
+	{name: 'centered scales', frames: [13, 18, 16]},
+	{name: 'spread shadows on fractional cards', frames: [26, 29, 33]},
+])('aligns $name at frames $frames', async ({frames}) => {
+	await expectNativePixels({
+		columns: frames.length,
+		cases: frames.map((frame) => ({composition: borderedShadow, frame})),
+	});
+});
 
-test.runIf(server.browser === 'chromium').each([13, 16, 17, 18, 19])(
-	'keeps the shadow and border aligned through a centered scale at frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
-	},
-);
-
-test.runIf(server.browser === 'chromium').each([26, 29, 33])(
-	'keeps a spread shadow aligned with a fractional card at frame %i',
+// Keep inset edges and the remaining fractional scale at the viewport origin.
+test.runIf(server.browser === 'chromium').each([5, 11, 19])(
+	'paints the shadow and border at frame %i',
 	async (frame) => {
 		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
 	},
