@@ -18,6 +18,31 @@ const RotatedPanel = () => {
 		ctx.fillRect(0, 0, 80, 104);
 		return canvas.toDataURL();
 	}, [natural]);
+	if (frame >= 41)
+		return (
+			<div style={{position: 'absolute', inset: 0, background: '#112233'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: frame === 41 ? 32.25 : 32.75,
+						top: 16.25,
+						width: 80,
+						height: 80,
+						overflow: 'hidden',
+						transform: 'translateZ(1px)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'linear-gradient(90deg,blue 50%,lime 50%)',
+							transform: 'rotate(90deg)',
+						}}
+					/>
+				</div>
+			</div>
+		);
 	const image = frame === 5 || natural;
 	const wrapper = frame === 6 || frame === 7;
 	const translated = (frame > 0 && frame < 4) || wrapper || natural;
@@ -196,6 +221,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 41,
+	durationInFrames: 43,
 	fps: 30,
 } as const;
