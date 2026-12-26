@@ -718,37 +718,56 @@ export const drawElement = async ({
 							element,
 						}),
 					};
-		blurred = plane?.screen
-			? await drawRotatedBackdrop(
-					{
-						...options,
-						plane: null,
-						context: plane.screen,
-						left: (rect.x + plane.rect.x - plane.parent.x) * scale,
-						top: (rect.y + plane.rect.y - plane.parent.y) * scale,
-						width: rect.width * scale,
-						height: rect.height * scale,
-					},
-					plane.matrix,
-					plane.parent,
-					Boolean(colorFilter),
-				)
-			: rotated
+		if (plane?.screen && plane.matrix.isIdentity) {
+			// Paint only the blur on the destination. The panel tint belongs
+			// in the isolated foreground so the child can blend with it.
+			const painted = await drawBackdrop({
+				...options,
+				context: plane.screen,
+				plane: null,
+				left: panel.x + plane.rect.x - plane.parent.x,
+				top: panel.y + plane.rect.y - plane.parent.y,
+				width: panel.width,
+				height: panel.height,
+				roundedBox: null,
+				tint: 'rgba(0, 0, 0, 0)',
+				paintCaption: null,
+			});
+			if (!painted) internalState.onBackdropBlurFailure?.();
+		} else {
+			blurred = plane?.screen
 				? await drawRotatedBackdrop(
-						options,
-						totalMatrix,
-						parentRect,
+						{
+							...options,
+							plane: null,
+							context: plane.screen,
+							left: (rect.x + plane.rect.x - plane.parent.x) * scale,
+							top: (rect.y + plane.rect.y - plane.parent.y) * scale,
+							width: rect.width * scale,
+							height: rect.height * scale,
+						},
+						plane.matrix,
+						plane.parent,
 						Boolean(colorFilter),
 					)
-				: await drawBackdrop(options);
-		if (blurred && !rotated && !scaledBackdrop && radius === 0)
-			borderBox = panel;
-		if (!blurred) internalState.onBackdropBlurFailure?.();
-		if (bounds && blurred)
-			return {
-				cleanupAfterChildren: null,
-				backdrop: contained ? ('painted' as const) : bounds,
-			};
+				: rotated
+					? await drawRotatedBackdrop(
+							options,
+							totalMatrix,
+							parentRect,
+							Boolean(colorFilter),
+						)
+					: await drawBackdrop(options);
+			if (blurred && !rotated && !scaledBackdrop && radius === 0)
+				borderBox = panel;
+			if (!blurred) internalState.onBackdropBlurFailure?.();
+
+			if (bounds && blurred)
+				return {
+					cleanupAfterChildren: null,
+					backdrop: contained ? ('painted' as const) : bounds,
+				};
+		}
 	}
 
 	const {backgroundImage, backgroundColor} = computedStyle;

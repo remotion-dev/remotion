@@ -1846,6 +1846,17 @@ export const processNode = async ({
 					rasterParent.height / totalMatrix.d,
 				)
 			: rasterParent;
+		// Keep the filtered scene out of the blending child’s input.
+		const separateBlur =
+			isolatedBackdrop &&
+			backdropBlur &&
+			scale === 1 &&
+			totalMatrix.isIdentity &&
+			computedStyle.borderWidth === '0px' &&
+			computedStyle.boxShadow === 'none' &&
+			element.childElementCount === 1 &&
+			element.firstElementChild !== null &&
+			getComputedStyle(element.firstElementChild).mixBlendMode !== 'normal';
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
@@ -1863,11 +1874,11 @@ export const processNode = async ({
 							isolatedBackdrop &&
 							!plane &&
 							opacity === 1 &&
-							totalMatrix.b !== 0 &&
+							((totalMatrix.b !== 0 && computedStyle.borderRadius === '0px') ||
+								separateBlur) &&
 							Number.isInteger(dimensions.width * scale) &&
 							Number.isInteger(dimensions.height * scale) &&
 							computedStyle.clipPath === 'none' &&
-							computedStyle.borderRadius === '0px' &&
 							computedStyle.clip === 'auto' &&
 							context.globalAlpha === 1 &&
 							context.globalCompositeOperation === 'source-over' &&

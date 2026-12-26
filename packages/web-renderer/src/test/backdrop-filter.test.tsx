@@ -399,6 +399,35 @@ const RoundedPanel = () => (
 		<Translated rounded />
 	</div>
 );
+// The lower half exposes the filtered scene. The upper half must
+// blend with the panel tint alone, even over the black stripe.
+const BlendingChild = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 4,
+				backdropFilter: 'blur(6px)',
+				background: '#fff3',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: '8px 8px 28px',
+					background: '#fc0',
+					mixBlendMode: 'multiply',
+				}}
+			/>
+		</div>
+	</div>
+);
 const ClippedBlur = ({
 	opacity,
 	clipPath,
@@ -709,6 +738,7 @@ test.runIf(server.browser === 'chromium')(
 					RoundedMaskedBlur,
 					// Software Chrome rounds faded blur samples differently.
 					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
+					BlendingChild,
 				].map((component) => ({
 					composition: {
 						id: component.name,
