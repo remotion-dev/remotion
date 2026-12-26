@@ -460,7 +460,7 @@ const drawVisibleCrop = (
 	}
 };
 
-const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
+export const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
 	drawable instanceof HTMLImageElement &&
 	(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
 		(drawable.currentSrc !== '' &&
@@ -515,6 +515,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	projected,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -526,6 +527,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	projected: boolean;
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -868,13 +870,18 @@ const drawReplacedElement = async ({
 		chromiumImage &&
 		(objectFit === 'cover' || objectFit === 'none') &&
 		(await drawCroppedImage({
+			projected: projected && objectFit === 'cover',
 			ctx: contextToDraw,
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
 			// Software Chromium samples the scaled layer directly. Copying
 			// the source first changes the colors along interior edges.
-			snapped: snapImage && !(layerCover && hasHardImageEdges()),
+			snapped:
+				snapImage &&
+				(!layerCover ||
+					!hasHardImageEdges() ||
+					(projected && contextToDraw.getTransform().a > 1)),
 		}))
 	)
 		return;
@@ -901,7 +908,13 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
+	{
+		visibility,
+		imageCropBuffer,
+		layoutRoot,
+		layoutTranslation,
+		projectedPhoto,
+	}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -934,6 +947,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					projected: node === projectedPhoto,
 					snappedCover,
 					canvasLayout,
 					parentZoom,

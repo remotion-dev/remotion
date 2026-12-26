@@ -3,6 +3,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
+import {calculateObjectFit} from './calculate-object-fit';
 import {
 	calculateTransforms,
 	type ProjectedOrigin,
@@ -19,12 +20,12 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
-import {canSnapCover, drawDomElement} from './draw-dom-element';
+import {canSnapCover, drawDomElement, isSvgImage} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
@@ -396,6 +397,192 @@ const gradientDepth = (
 	const gradient = parseLinearGradient(style.backgroundImage);
 	if (!gradient || gradient.angle % 90 !== 0) return null;
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
+};
+
+// A caption or a layout wrapper can come before the full-size image.
+// Check only perspective surfaces eligible for a higher raster density.
+// A clip path does not reduce getBoundingClientRect(). Check in local
+// coordinates because percentages resolve before the card is projected.
+const hasEmptyPhotoClip = (image: HTMLImageElement, host: Element) => {
+	for (let node: Element | null = image; node; node = node.parentElement) {
+		const {clipPath} = getComputedStyle(node);
+		if (node instanceof HTMLElement && clipPath.startsWith('inset(')) {
+			const rect = new DOMRect(0, 0, node.offsetWidth, node.offsetHeight);
+			const inset = parseClipPath(clipPath, rect);
+			if (inset.type === 'inset') {
+				const visible = getInsetRect(rect, inset);
+				if (!visible.width || !visible.height) return true;
+			}
+		}
+
+		if (node === host) break;
+	}
+
+	return false;
+};
+
+// createLayer() rounds up. Dividing 112 texels by 1.2 and multiplying
+// back can otherwise allocate 113 rows and stretch the texture.
+const cropExtent = (texels: number, scale: number) => {
+	const size = texels / scale;
+	return size * scale > texels ? size * (1 - Number.EPSILON) : size;
+};
+
+const isUnpaintedPhotoBox = (style: CSSStyleDeclaration) =>
+	style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+	style.backgroundImage === 'none' &&
+	style.clipPath === 'none' &&
+	style.boxShadow === 'none' &&
+	style.borderWidth === '0px' &&
+	style.borderRadius === '0px' &&
+	style.padding === '0px' &&
+	style.outlineStyle === 'none';
+
+// A standalone bitmap, including a cover crop, can be composited from its own
+// resolution. A painted background or a mask instead creates a CSS layer.
+const getImageDensity = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	if (
+		!(element instanceof HTMLImageElement) ||
+		!isUnpaintedPhotoBox(style) ||
+		isSvgImage(element) ||
+		element.srcset ||
+		element.parentElement instanceof HTMLPictureElement ||
+		style.imageRendering !== 'auto' ||
+		(style.objectFit !== 'cover' &&
+			style.objectFit !== 'contain' &&
+			style.objectFit !== 'fill') ||
+		rect.width <= 0 ||
+		rect.height <= 0 ||
+		element.naturalWidth < rect.width ||
+		element.naturalHeight < rect.height ||
+		(style.objectFit !== 'cover' &&
+			element.naturalWidth * rect.height !== element.naturalHeight * rect.width)
+	)
+		return null;
+	// Cover scales until the shorter relative dimension fills the box.
+	// The other dimension is clipped and must not increase raster density.
+	return Math.min(
+		element.naturalWidth / rect.width,
+		element.naturalHeight / rect.height,
+	);
+};
+
+// A transparent layout wrapper can leave the image on its own compositor
+// layer. A painted card, clip, or transformed child needs a separate grid.
+const getBitmapDensity = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	if (element instanceof HTMLImageElement)
+		return getImageDensity(element, style, rect);
+	const image = element.firstElementChild;
+	if (
+		!(image instanceof HTMLImageElement) ||
+		element.childElementCount !== 1 ||
+		style.overflow !== 'visible' ||
+		!isUnpaintedPhotoBox(style) ||
+		element.textContent?.trim() ||
+		image.offsetLeft !== 0 ||
+		image.offsetTop !== 0
+	)
+		return null;
+	const childStyle = getComputedStyle(image);
+	if (
+		childStyle.objectFit !== 'cover' ||
+		childStyle.transform !== 'none' ||
+		childStyle.translate !== 'none' ||
+		childStyle.rotate !== 'none' ||
+		childStyle.scale !== 'none' ||
+		childStyle.filter !== 'none' ||
+		childStyle.maskImage !== 'none' ||
+		childStyle.opacity !== '1' ||
+		childStyle.mixBlendMode !== 'normal' ||
+		parseFloat(childStyle.width) !== rect.width ||
+		parseFloat(childStyle.height) !== rect.height
+	)
+		return null;
+	if (getImageDensity(image, childStyle, rect) === null) return null;
+	// Chromium chooses one density after snapping the two fitted edges.
+	// A fractional cover crop can make the clipped axis the denser one.
+	const fit = calculateObjectFit({
+		objectFit: 'cover',
+		objectPosition: childStyle.objectPosition,
+		quantizePosition: true,
+		snapOrigin: rect,
+		containerSize: rect,
+		zoom: image.currentCSSZoom ?? 1,
+		contentOffset: null,
+		visibleOverflow: null,
+		intrinsicSize: {width: image.naturalWidth, height: image.naturalHeight},
+	});
+	if (fit.bitmap.width <= 0 || fit.bitmap.height <= 0) return null;
+	return Math.max(
+		image.naturalWidth / fit.bitmap.width,
+		image.naturalHeight / fit.bitmap.height,
+	);
+};
+
+// A child backdrop needs its full input area. Changing the raster scale
+// can also push a supported blur past the device-space sigma limit.
+const hasChildBackdrop = (host: Element) => {
+	for (const child of host.querySelectorAll('*')) {
+		const filter = getComputedStyle(child).backdropFilter;
+		if (filter && filter !== 'none') return true;
+	}
+
+	return false;
+};
+
+const hasFillingPhoto = (
+	element: HTMLElement | SVGElement,
+	rect: DOMRect,
+	visibility: InternalState['visibility'],
+) => {
+	const images =
+		element instanceof HTMLImageElement
+			? [element]
+			: element.getElementsByTagName('img');
+	for (let i = 0; i < images.length; i++) {
+		const image = images[i];
+		if (isSvgImage(image)) continue;
+		if (image.naturalWidth < rect.width || image.naturalHeight < rect.height)
+			continue;
+		if (image === element) return !hasEmptyPhotoClip(image, element);
+		const zoom = (image.currentCSSZoom ?? 1) / (element.currentCSSZoom ?? 1);
+		if (
+			image.offsetWidth * zoom < element.clientWidth ||
+			image.offsetHeight * zoom < element.clientHeight
+		)
+			continue;
+		if (
+			visibility.has(image)
+				? visibility.get(image) !== 'visible'
+				: isHiddenInComposition(image, element, getComputedStyle(image))
+		)
+			continue;
+		// The scaffold itself is hidden, so use the composition's visibility
+		// above and only ask the browser about opacity and box generation.
+		if (image.checkVisibility?.({opacityProperty: true}) === false) continue;
+		const host = element.getBoundingClientRect();
+		const bounds = image.getBoundingClientRect();
+		if (
+			bounds.width > 0 &&
+			bounds.height > 0 &&
+			bounds.right > host.left &&
+			bounds.left < host.right &&
+			bounds.bottom > host.top &&
+			bounds.top < host.bottom &&
+			!hasEmptyPhotoClip(image, element)
+		)
+			return true;
+	}
+
+	return false;
 };
 
 export const processNode = async ({
@@ -863,6 +1050,7 @@ export const processNode = async ({
 		};
 
 		let precomposeRect: DOMRect | null = null;
+		let projectedCrop: DOMRect | null = null;
 		let filterInput: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			const maskBounds = getPrecomposeRectForMask(element, plane !== null);
@@ -883,6 +1071,7 @@ export const processNode = async ({
 					matrix: plane?.measure ?? totalMatrix,
 				});
 			if (tentativePrecomposeRect) {
+				if (!precomposeRect && !plane) projectedCrop = tentativePrecomposeRect;
 				precomposeRect = getWiderRectAndExpand({
 					firstRect: precomposeRect,
 					secondRect:
@@ -1645,7 +1834,7 @@ export const processNode = async ({
 				? boundFilterRaster(visibleLayer, totalMatrix, scale, context.canvas)
 				: visibleLayer;
 		const {
-			rect: layerRect,
+			rect: initialRect,
 			scale: defaultScale,
 			pixelWidth: layerPixelWidth,
 			pixelHeight: layerPixelHeight,
@@ -1656,17 +1845,147 @@ export const processNode = async ({
 			!oversizedPlane &&
 			!perspectiveShadow &&
 			!fullLayer.projectedRect &&
-			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
+			Math.max(initialRect.width, initialRect.height) <= MAX_LAYER_SIZE
 				? filterInput
 				: null;
-		const layerScale = shadowInput
-			? shadowSourceScale({
-					matrix: totalMatrix,
-					dimensions: rasterDimensions,
-					layerRect,
-					scale,
-				})
-			: defaultScale;
+		// Chromium samples the layer origin even when it is the far
+		// corner. A mirrored tilt can therefore keep a lower density.
+		// Use the same unit square as a shadow source. Skip
+		// larger captures, filters and other content.
+		const photoMask = precompositing.needsMaskImage;
+		// Chromium rasterizes a card with a clip or a solid image background
+		// differently from a standalone composited image.
+		const paintedPhoto =
+			is3DPrecomposition &&
+			defaultScale === 2 &&
+			(element instanceof HTMLImageElement
+				? computedStyle.backgroundColor.startsWith('rgb(')
+				: computedStyle.overflow === 'hidden' ||
+					computedStyle.overflow === 'clip');
+		const bitmapDensity =
+			is3DPrecomposition &&
+			scale === 1 &&
+			!photoMask &&
+			!needsGroup &&
+			opacity === 1
+				? getBitmapDensity(element, computedStyle, rasterDimensions)
+				: null;
+		const useLayerDensity =
+			defaultScale === 1 ||
+			(defaultScale === 2 && (Boolean(photoMask) || paintedPhoto));
+		// Keep the same texture grid when the rotation passes through zero.
+		const frontFacingCover =
+			bitmapDensity !== null &&
+			element.firstElementChild instanceof HTMLImageElement &&
+			totalMatrix.m34 !== 0 &&
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		const tiltedPhoto =
+			is3DPrecomposition &&
+			!hasBackdrop &&
+			(frontFacingCover || totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			scale === 1 &&
+			(useLayerDensity || (defaultScale === 2 && bitmapDensity !== null)) &&
+			!filter &&
+			!preserve3d &&
+			// Apply the fade after projection. Gradient masks paint into the same
+			// source grid as the photo, while clip paths and blends have their own grid.
+			((!needsGroup && !photoMask) ||
+				(computedStyle.clipPath === 'none' &&
+					!precompositing.needsBlendMode &&
+					!precompositing.needsSvgClip &&
+					(unfilteredOpacity ||
+						(photoMask?.type === 'layers' &&
+							photoMask.layers.every(
+								(maskLayer) => maskLayer?.type === 'gradient',
+							))))) &&
+			layerPixelWidth === null &&
+			layerPixelHeight === null &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			hasFillingPhoto(element, rasterDimensions, internalState.visibility) &&
+			!(element.childElementCount > 0 && hasChildBackdrop(element));
+		const sourceScale =
+			shadowInput || tiltedPhoto
+				? shadowSourceScale({
+						matrix: totalMatrix,
+						dimensions: rasterDimensions,
+						layerRect: initialRect,
+						scale,
+					})
+				: defaultScale;
+
+		// Limit the extra texture area to 4x even near the camera plane.
+		// Chromium halves the source until the next level would undersample
+		// the projected origin. A cover wrapper can also end on a partial texel.
+		const divisor =
+			tiltedPhoto && bitmapDensity !== null
+				? 2 ** Math.max(0, Math.floor(Math.log2(bitmapDensity / sourceScale)))
+				: null;
+		const bitmapScale =
+			divisor !== null && bitmapDensity !== null
+				? bitmapDensity / divisor
+				: null;
+		const wholeTexels =
+			bitmapScale !== null &&
+			Number.isInteger(bitmapScale * rasterDimensions.width) &&
+			Number.isInteger(bitmapScale * rasterDimensions.height);
+		const coverImage =
+			bitmapScale !== null &&
+			bitmapScale > 1 &&
+			element.firstElementChild instanceof HTMLImageElement
+				? element.firstElementChild
+				: null;
+		// Reserve two texels for outward rounding and two for linear sampling.
+		const useBitmap =
+			bitmapScale !== null &&
+			bitmapScale <= 2 &&
+			(wholeTexels || coverImage !== null) &&
+			Math.ceil(Math.max(initialRect.width, initialRect.height) * bitmapScale) +
+				4 <=
+				MAX_LAYER_SIZE;
+		let layerScale = shadowInput ? sourceScale : defaultScale;
+		if (useBitmap) {
+			layerScale = bitmapScale;
+		} else if (tiltedPhoto && useLayerDensity) {
+			layerScale = Math.min(2, sourceScale);
+		}
+
+		let layerRect = initialRect;
+		const visibleCrop = initialRect === precomposeRect ? projectedCrop : null;
+		if (
+			tiltedPhoto &&
+			layerScale > 1 &&
+			(useBitmap || (visibleCrop && (defaultScale === 1 || photoMask)))
+		) {
+			// Align the crop to the bitmap's origin. A fractional density can
+			// put the first texel halfway between pixels in page coordinates.
+			const crop = visibleCrop ?? initialRect;
+			const x = useBitmap ? rasterDimensions.left : 0;
+			const y = useBitmap ? rasterDimensions.top : 0;
+			// Linear filtering can sample one texel past the visible crop.
+			// Keep the neighbor at viewport edges, never beyond the image.
+			let left = Math.floor((crop.left - x) * layerScale);
+			let top = Math.floor((crop.top - y) * layerScale);
+			let right = Math.ceil((crop.right - x) * layerScale);
+			let bottom = Math.ceil((crop.bottom - y) * layerScale);
+			if (useBitmap && visibleCrop && sourceScale > layerScale) {
+				left = Math.max(0, left - 1);
+				top = Math.max(0, top - 1);
+				right = Math.min(rasterDimensions.width * layerScale, right + 1);
+				bottom = Math.min(rasterDimensions.height * layerScale, bottom + 1);
+			}
+
+			layerRect = new DOMRect(
+				x + left / layerScale,
+				y + top / layerScale,
+				cropExtent(right - left, layerScale),
+				cropExtent(bottom - top, layerScale),
+			);
+		}
 
 		const textMaskLayer =
 			layerScale !== scale &&
@@ -1838,6 +2157,32 @@ export const processNode = async ({
 			}
 		};
 
+		// A clip or blend acts on the reduced cover crop. Painted or rounded
+		// wrappers use their own layer instead.
+		const unitPhoto =
+			is3DPrecomposition &&
+			scale === 1 &&
+			layerScale === 1 &&
+			totalMatrix.m34 !== 0 &&
+			!filter &&
+			!photoMask &&
+			!hasBackdrop &&
+			(computedStyle.clipPath.startsWith('polygon(') ||
+				(precompositing.needsBlendMode &&
+					/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+					getBitmapDensity(element, computedStyle, rasterDimensions) !==
+						null) ||
+				(frontFacingCover &&
+					/Chrome\/|Chromium\//.test(navigator.userAgent))) &&
+			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+			computedStyle.backgroundImage === 'none' &&
+			computedStyle.borderWidth === '0px' &&
+			computedStyle.borderRadius === '0px' &&
+			element.childElementCount === 1 &&
+			element.firstElementChild instanceof HTMLImageElement
+				? element.firstElementChild
+				: null;
+		const projectedPhoto = useBitmap && coverImage ? coverImage : unitPhoto;
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
@@ -1847,6 +2192,8 @@ export const processNode = async ({
 				element,
 				logLevel,
 				internalState:
+					projectedPhoto ||
+					internalState.projectedPhoto ||
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
@@ -1887,6 +2234,7 @@ export const processNode = async ({
 								promotedClip:
 									filter && precompositing.needsSvgClip ? element : null,
 								zoomedCanvas: opacityCanvas,
+								projectedPhoto,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
 									scrollRoot:

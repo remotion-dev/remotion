@@ -222,6 +222,7 @@ export const drawRoundedCanvas = ({
 // scaled to the same size. Canvas can reuse a downsampled decode even at
 // low quality. Copy the visible texels at 1:1 before scaling the crop.
 export const drawCroppedImage = async ({
+	projected,
 	ctx,
 	image,
 	fit,
@@ -232,6 +233,7 @@ export const drawCroppedImage = async ({
 	image: HTMLImageElement;
 	fit: ObjectFitResult;
 	buffers: ImageCropBuffer;
+	projected: boolean;
 	snapped: boolean;
 }) => {
 	const {
@@ -338,6 +340,86 @@ export const drawCroppedImage = async ({
 			}
 		} finally {
 			bitmap.close();
+		}
+	}
+
+	// Snap the crop origin to its own texture grid. Sampling the rounded
+	// CSS height at the width-derived density can reintroduce fine stripes.
+	if (projected && a === d && a > 1 && b === 0 && c === 0) {
+		const w = a * destWidth;
+		const h = d * destHeight;
+		const {e, f} = ctx.getTransform();
+		const x = Math.round(a * destX + e);
+		const y = Math.round(d * destY + f);
+		const pattern = ctx.createPattern(buffer.canvas, 'no-repeat');
+		if (pattern) {
+			pattern.setTransform(
+				new DOMMatrix()
+					.translate(x, y)
+					.scale(w / sourceWidth, h / sourceHeight)
+					.translate(left - sourceX, top - sourceY),
+			);
+			ctx.save();
+			try {
+				ctx.resetTransform();
+				ctx.fillStyle = pattern;
+				ctx.fillRect(x, y, w, h);
+			} finally {
+				ctx.restore();
+			}
+
+			return true;
+		}
+	}
+
+	// Reduce by whole powers of two from the visible crop origin before
+	// the final bilinear sample. A single pass aliases fine stripes on a
+	// perspective card. The last texel may only be partially visible.
+	if (projected && a === 1 && d === 1 && b === 0 && c === 0) {
+		const ratio = Math.max(sourceWidth / destWidth, sourceHeight / destHeight);
+		const divisor = 2 ** Math.floor(Math.log2(ratio));
+		const w = (destWidth * ratio) / divisor;
+		const h = (destHeight * ratio) / divisor;
+		// Reduce once at the denser fitted scale, including when one edge
+		// ends on a partial texel. Keep the transient allocation bounded.
+		if (
+			divisor > 1 &&
+			Math.abs(w - sourceWidth / divisor) <= 2 &&
+			Math.abs(h - sourceHeight / divisor) <= 2 &&
+			(w !== destWidth || h !== destHeight) &&
+			fitsCropBudget(Math.ceil(w), Math.ceil(h))
+		) {
+			const reduced = new OffscreenCanvas(Math.ceil(w), Math.ceil(h));
+			try {
+				const target = reduced.getContext('2d');
+				if (target) {
+					target.drawImage(
+						buffer.canvas,
+						sourceX - left,
+						sourceY - top,
+						sourceWidth,
+						sourceHeight,
+						0,
+						0,
+						w,
+						h,
+					);
+					ctx.drawImage(
+						reduced,
+						0,
+						0,
+						w,
+						h,
+						destX,
+						destY,
+						destWidth,
+						destHeight,
+					);
+					return true;
+				}
+			} finally {
+				reduced.width = 0;
+			}
 		}
 	}
 
