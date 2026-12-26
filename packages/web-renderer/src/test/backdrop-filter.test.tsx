@@ -318,6 +318,26 @@ const FadingColors = () => (
 	</>
 );
 
+const TiltedFade = () => (
+	<>
+		<div style={{position: 'absolute', inset: 0, background: '#555'}} />
+		{['invert(1)', 'brightness(2) blur(2px)'].map((chain, index) => (
+			<div
+				key={chain}
+				style={{
+					position: 'absolute',
+					left: 8,
+					top: 6 + 28 * index,
+					width: 72,
+					height: 24,
+					transform: index === 0 ? 'rotateY(60deg)' : 'translateZ(8px)',
+					opacity: 2 / 3,
+					backdropFilter: chain,
+				}}
+			/>
+		))}
+	</>
+);
 const TurningBlur = () => <FadingBlur opacity={2 / 3} turn />;
 const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} turn={false} />;
 const OneThirdBlur = () => <FadingBlur opacity={1 / 3} turn={false} />;
@@ -616,6 +636,7 @@ test.runIf(server.browser === 'chromium')(
 					RoundedMaskedBlur,
 					// Software Chrome rounds faded blur samples differently.
 					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
+					TiltedFade,
 				].map((component) => ({
 					composition: {
 						id: component.name,

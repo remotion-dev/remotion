@@ -623,11 +623,10 @@ export const processNode = async ({
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1 &&
-		(computedStyle.backdropFilter?.startsWith('blur(') ||
-			(flatPanel &&
-				(isBackdropColorFilter(computedStyle.backdropFilter) ||
-					(computedStyle.backdropFilter.includes('blur(') &&
-						splitBackdropBlur(computedStyle.backdropFilter) !== null))));
+		(computedStyle.backdropFilter.startsWith('blur(') ||
+			isBackdropColorFilter(computedStyle.backdropFilter) ||
+			(computedStyle.backdropFilter.includes('blur(') &&
+				splitBackdropBlur(computedStyle.backdropFilter) !== null));
 	const fadingPanel = fadingFilter && flatPanel;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
@@ -1731,7 +1730,7 @@ export const processNode = async ({
 			is3DPrecomposition &&
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
+				(layerScale > scale && (backdropBlur || fadingFilter)));
 		// Filter the parent paint before fading the panel and its children.
 		// When zoom is baked into the bitmap, each texel still spans one
 		// parent pixel. Keep the cutout origin in that same device grid.
