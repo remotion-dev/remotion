@@ -531,6 +531,7 @@ export const drawBackdropColor = async ({
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
+				backdropContext: null,
 				clipFarEdges: null,
 				paint,
 				sampleEdges: (points) => {
@@ -772,7 +773,7 @@ export const drawBackdropBlur = async ({
 						height,
 					);
 				return await drawRoundedBackdrop({
-					backdropContext: plane?.filteredBackdrop,
+					backdropContext: plane?.filteredBackdrop ?? null,
 					paint,
 					sampleEdges: null,
 					clipFarEdges,

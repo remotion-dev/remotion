@@ -259,7 +259,7 @@ export const drawRoundedBackdrop = async ({
 	sampleEdges,
 	paintCaption,
 }: {
-	backdropContext?: OffscreenCanvasRenderingContext2D | null;
+	backdropContext: OffscreenCanvasRenderingContext2D | null;
 	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 	context: OffscreenCanvasRenderingContext2D;
 	left: number;

@@ -290,7 +290,7 @@ const ColorOverBlur = ({
 	</div>
 );
 
-const BrightGlass = ({faded = false}: {readonly faded?: boolean}) => (
+const BrightGlass = ({faded}: {readonly faded: boolean}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -323,7 +323,7 @@ const BrightGlass = ({faded = false}: {readonly faded?: boolean}) => (
 	</div>
 );
 const FadedBrightGlass = () => <BrightGlass faded />;
-const RoundedBrightGlass = () => <BrightGlass />;
+const RoundedBrightGlass = () => <BrightGlass faded={false} />;
 const FadedFilteredBlur = () => (
 	<ColorOverBlur rotated={false} filter="opacity(0.6666667)" />
 );
