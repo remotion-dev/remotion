@@ -501,3 +501,37 @@ test('matches native gradient mask sizes and repeat directions', async () => {
 		}),
 	});
 });
+
+test('keeps a radial reveal centered under fractional zoom', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const reveals = [1.09, 1.18].flatMap((zoom) =>
+		[24, 24.375].map((left) => ({
+			frame: 0,
+			composition: {
+				id: 'RadialZoom-' + zoom + '-' + left,
+				width: 192,
+				height: 128,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<AbsoluteFill style={{background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left,
+								top: 20,
+								width: 144,
+								height: 88,
+								background: 'white',
+								maskImage:
+									'radial-gradient(ellipse at center,black 50%,transparent 50%)',
+								transform: 'scale(' + zoom + ')',
+							}}
+						/>
+					</AbsoluteFill>
+				),
+			},
+		})),
+	);
+	await expectNativePixels({columns: 2, cases: reveals});
+});

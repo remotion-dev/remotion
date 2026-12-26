@@ -2052,6 +2052,15 @@ export const processNode = async ({
 
 		if (precompositing.needsMaskImage) {
 			await handleMask({
+				scaledTransform:
+					scale === 1 &&
+					layerScale > 1 &&
+					totalMatrix.is2D &&
+					totalMatrix.a === layerScale &&
+					totalMatrix.d === layerScale &&
+					totalMatrix.b === 0 &&
+					totalMatrix.c === 0 &&
+					/Chrome\/|Chromium\//.test(navigator.userAgent),
 				solidFill:
 					!hidden &&
 					!splitAcrossPaint &&
