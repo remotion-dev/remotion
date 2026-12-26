@@ -381,7 +381,7 @@ const BlendPanel = ({
 
 const FadingBlend = () => <BlendPanel transform={null} opacity={2 / 3} />;
 test.runIf(server.browser === 'chromium')(
-	'multiplies a transformed foreground against the local blur',
+	'blends a transformed foreground against the local blur',
 	async () => {
 		const cases = [
 			['rotate(90deg)', 1],
@@ -396,19 +396,58 @@ test.runIf(server.browser === 'chromium')(
 		] as const;
 		await expectNativePixels({
 			columns: 3,
-			cases: cases.map(([transform, opacity], index) => ({
-				composition: {
-					component: () => (
-						<BlendPanel transform={transform} opacity={opacity} />
-					),
-					id: `blend-${index}`,
-					width: 88,
-					height: 64,
-					durationInFrames: 1,
-					fps: 30,
-				},
-				frame: 0,
-			})),
+			cases: [
+				...cases.map(([transform, opacity], index) => ({
+					composition: {
+						component: () => (
+							<BlendPanel transform={transform} opacity={opacity} />
+						),
+						id: `blend-${index}`,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+					},
+					frame: 0,
+				})),
+				...[
+					[20.375, 8],
+					[20.625, 8.625],
+					[20, 8.625],
+				].map(([left, top], index) => ({
+					composition: {
+						component: () => (
+							<div
+								style={{position: 'absolute', inset: 0, background: 'black'}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left,
+										top,
+										width: 48,
+										height: 48,
+										color: 'white',
+										font: 'bold 18px/48px Arial',
+										textAlign: 'center',
+										transform: 'rotate(90deg)',
+										mixBlendMode: 'screen',
+										backdropFilter: 'blur(4px)',
+									}}
+								>
+									Test
+								</div>
+							</div>
+						),
+						id: `blend-text-${index}`,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+					},
+					frame: 0,
+				})),
+			],
 		});
 	},
 );

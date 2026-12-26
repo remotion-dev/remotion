@@ -643,6 +643,7 @@ export const processNode = async ({
 		element.getClientRects().length === 1;
 	const fadingPanel =
 		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+	let blendText: DOMRect | null = null;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
@@ -650,7 +651,19 @@ export const processNode = async ({
 		(fadingPanel && totalMatrix.b !== 0) ||
 		(transformedMask && !uniformScale)
 	) {
-		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+		const projected = transforms.getProjectedFillGeometry(origin);
+		totalMatrix = projected.matrix;
+		// The blend capture removes the rotation. Move glyphs onto the
+		// same local pixel grid as the panel before applying it again.
+		if (
+			rotatedBlend &&
+			internalState.textPivotY === null &&
+			!internalState.disableTextSnap &&
+			transforms.canSnapText() &&
+			element.textContent?.trim()
+		) {
+			blendText = projected.dimensions;
+		}
 	}
 
 	const filterRoot =
@@ -1886,6 +1899,7 @@ export const processNode = async ({
 					outer.x ||
 					outer.y ||
 					scaledPivot ||
+					blendText ||
 					rotatedPivot ||
 					rotatedTop !== internalState.textPivotY ||
 					offsetX !== internalState.textPivotOffsetX ||
@@ -1930,15 +1944,19 @@ export const processNode = async ({
 										? rebaseProjectedOrigin(element, cutout, origin)
 										: null),
 								textAncestorY,
-								textPivotY,
+								textPivotY: blendText?.top ?? textPivotY,
 								rotatedTextLayer:
-									rotatedPivot || internalState.rotatedTextLayer,
+									Boolean(blendText) ||
+									rotatedPivot ||
+									internalState.rotatedTextLayer,
 								textPivotRoot:
-									pivot || rotatedTop !== internalState.textPivotY
+									blendText || pivot || rotatedTop !== internalState.textPivotY
 										? element
 										: internalState.textPivotRoot,
-								textPivotOffsetX: offsetX,
-								textPivotOffsetY: offsetY,
+								textPivotOffsetX:
+									offsetX + (blendText ? blendText.left - dimensions.left : 0),
+								textPivotOffsetY:
+									offsetY + (blendText ? blendText.top - dimensions.top : 0),
 							}
 						: internalState,
 				scale: layerScale,
