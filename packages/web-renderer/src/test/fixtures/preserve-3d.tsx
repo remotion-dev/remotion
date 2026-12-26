@@ -109,6 +109,13 @@ const diagonalSplit = (slope: number) => (
 );
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	// Paint this flat overlap first. Between composited planes Chromium
+	// can round its green channel differently when the slots overlap.
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
 	'compressed planes stay visible along either axis': (
 		<div style={preserve3d}>
 			<div
@@ -171,11 +178,6 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 	),
 	'translucent planes blend as separate layers': (
 		<div style={preserve3d}>{translucentPlanes}</div>
-	),
-	'a boxless wrapper cannot establish a 3D context': (
-		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
-			{translucentPlanes}
-		</div>
 	),
 	'a boxless wrapper passes through the 3D context': (
 		<div style={preserve3d}>
@@ -356,6 +358,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			/>
 		</div>
 	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
@@ -376,27 +399,6 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
-		</div>
-	),
-	'child shadow extends past the transformed plane': (
-		<div
-			style={{
-				position: 'absolute',
-				left: 8,
-				top: 58,
-				width: 64,
-				height: 64,
-				transform: 'translateZ(1px)',
-			}}
-		>
-			<div
-				style={{
-					position: 'absolute',
-					inset: 0,
-					backgroundColor: 'navy',
-					filter: 'drop-shadow(96px 0 0 red)',
-				}}
-			/>
 		</div>
 	),
 };
@@ -643,7 +645,9 @@ export const grid = (
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5, null, null),
+	// Keep each 180px containing block. The last row places the shadow
+	// between shorter neighbors so its right edge stays clear.
+	...grid(axisAlignedScenes, 5, 160, 10),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
@@ -898,8 +902,8 @@ export const viewportZooms = [
 				),
 			},
 			3,
-			null,
-			null,
+			164,
+			8,
 		),
 		id: 'preserve-3d-fractional-zoom',
 	},
