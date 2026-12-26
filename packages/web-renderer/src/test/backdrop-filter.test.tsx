@@ -815,10 +815,16 @@ test.runIf(server.browser === 'chromium')(
 			['invert(1)', 8],
 			['blur(4px)', 8, '3px solid white'],
 		] as const;
-		const captions = [1, 1.25].map((scale) => ({
+		const borderedPanels = [
+			{scale: 1, anchored: false},
+			{scale: 1.25, anchored: false},
+			// Fractional raster extents with a whole-pixel transform origin.
+			{scale: 1.09, anchored: true},
+			{scale: 1.18, anchored: true},
+		].map(({scale, anchored}) => ({
 			frame: 0,
 			composition: {
-				id: 'RotatedGlassCaption-' + scale,
+				id: 'RotatedGlassBorder-' + scale,
 				width: 128,
 				height: 96,
 				fps: 30,
@@ -828,8 +834,9 @@ test.runIf(server.browser === 'chromium')(
 						<div
 							style={{
 								position: 'absolute',
-								left: 44,
-								top: 24,
+								left: anchored ? 90 : 44,
+								top: anchored ? 12 : 24,
+								transformOrigin: anchored ? '0 0' : 'center',
 								width: 40,
 								height: 48,
 								boxSizing: 'border-box',
@@ -843,7 +850,7 @@ test.runIf(server.browser === 'chromium')(
 								transform: 'rotate(90deg) scale(' + scale + ')',
 							}}
 						>
-							Hi
+							{anchored ? null : 'Hi'}
 						</div>
 					</div>
 				),
@@ -897,7 +904,7 @@ test.runIf(server.browser === 'chromium')(
 						),
 					},
 				})),
-				...captions,
+				...borderedPanels,
 			],
 		});
 	},

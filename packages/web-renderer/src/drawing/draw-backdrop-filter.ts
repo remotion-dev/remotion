@@ -594,6 +594,7 @@ const paintBackdropBlur = async (
 	options: BackdropOptions,
 	replaceSample: boolean,
 	borderScale = 1,
+	borderBox: {width: number; height: number} | undefined = undefined,
 ) => {
 	const {
 		enlarged,
@@ -795,6 +796,7 @@ const paintBackdropBlur = async (
 					shadow,
 					paintCaption,
 					borderScale,
+					borderBox,
 				});
 			} finally {
 				layer.width = 0;
@@ -960,8 +962,16 @@ export const drawRotatedBackdrop = async (
 	// Preserve screen resolution through both halves of the round trip.
 	// Ignore rounding of unit rotations serialized by CSSOM.
 	const zoom = factor > 1 + 1e-6 ? factor : 1;
-	const rasterWidth = Math.round(width * zoom);
-	const rasterHeight = Math.round(height * zoom);
+	// A zoomed CSS border can cover part of the last texel. Capture that
+	// texel without resizing the CSS box to the rounded texture dimensions.
+	const borderBox =
+		localCorners && options.border && zoom > 1 ? {width, height} : undefined;
+	const rasterWidth = borderBox
+		? Math.ceil(width * zoom)
+		: Math.round(width * zoom);
+	const rasterHeight = borderBox
+		? Math.ceil(height * zoom)
+		: Math.round(height * zoom);
 	if (
 		rasterWidth > 16384 ||
 		rasterHeight > 16384 ||
@@ -997,10 +1007,10 @@ export const drawRotatedBackdrop = async (
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
-		// Texture dimensions are integral, but the glyph raster uses the
+		// Texture dimensions are integral, but borders and glyphs use the
 		// original zoom. Preserve that scale in both directions.
-		const drawWidth = localText ? rasterWidth / zoom : width;
-		const drawHeight = localText ? rasterHeight / zoom : height;
+		const drawWidth = localText || borderBox ? rasterWidth / zoom : width;
+		const drawHeight = localText || borderBox ? rasterHeight / zoom : height;
 		const toPanel = panel
 			.scale(drawWidth / rasterWidth, drawHeight / rasterHeight)
 			.inverse();
@@ -1039,6 +1049,7 @@ export const drawRotatedBackdrop = async (
 				},
 				localCorners,
 				zoom,
+				borderBox,
 			))
 		)
 			return false;

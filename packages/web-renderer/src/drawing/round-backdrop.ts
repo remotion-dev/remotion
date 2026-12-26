@@ -248,6 +248,7 @@ const maskCorners = ({
 export const drawRoundedBackdrop = async ({
 	clipFarEdges,
 	borderScale,
+	borderBox,
 	paint,
 	context,
 	left,
@@ -270,6 +271,7 @@ export const drawRoundedBackdrop = async ({
 	sampleEdges: SampleEdges | null;
 	clipFarEdges: boolean | null;
 	borderScale: number;
+	borderBox?: {width: number; height: number} | undefined;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
@@ -386,8 +388,8 @@ export const drawRoundedBackdrop = async ({
 						transformOrigin: '0 0',
 						transform:
 							borderScale === 1 ? 'none' : 'scale(' + borderScale + ')',
-						width: width / borderScale + 'px',
-						height: height / borderScale + 'px',
+						width: (borderBox?.width ?? width / borderScale) + 'px',
+						height: (borderBox?.height ?? height / borderScale) + 'px',
 						boxSizing: 'border-box',
 						border: border ?? 'none',
 						borderRadius: radius / borderScale + 'px',
