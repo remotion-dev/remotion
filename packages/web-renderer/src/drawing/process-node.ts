@@ -579,7 +579,11 @@ export const processNode = async ({
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const captureGrid =
-		measured.isIdentity && !canvasGeometry ? internalState.captureBox : null;
+		!canvasGeometry &&
+		measured.is2D &&
+		(measured.isIdentity || internalState.captureBox?.element !== element)
+			? internalState.captureBox
+			: null;
 	const layoutBox = transforms.dimensions;
 	const dimensions =
 		canvasGeometry?.dimensions ??
@@ -668,6 +672,23 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	// Move a descendant's transform origin by the same displacement as
+	// its box. A pure translation already commutes with the grid shift.
+	if (
+		captureGrid &&
+		totalMatrix === measured &&
+		(measured.a !== 1 ||
+			measured.d !== 1 ||
+			measured.b !== 0 ||
+			measured.c !== 0)
+	) {
+		const {dx, dy} = captureGrid;
+		totalMatrix = new DOMMatrix()
+			.translate(dx, dy)
+			.multiply(measured)
+			.translate(-dx, -dy);
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -2833,7 +2854,9 @@ export const processNode = async ({
 						computedStyle.objectFit !== 'fill'),
 				snappedCanvas ? transforms.dimensions : null,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
-				transforms.snappedImageBox,
+				captureGrid && element instanceof HTMLImageElement
+					? dimensions
+					: transforms.snappedImageBox,
 			),
 		drawContent: drawContent
 			? (args) =>

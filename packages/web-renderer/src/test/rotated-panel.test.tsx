@@ -14,12 +14,12 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			cases: [
 				0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40, 41, 42, 43, 44, 47,
-				48,
+				48, 49, 50, 51, 52, 53, 54,
 			].map((frame) => ({
 				composition: rotatedPanel,
 				frame,
 			})),
-			columns: 4,
+			columns: 5,
 		});
 	},
 );
