@@ -410,6 +410,7 @@ const canSamplePhotoDirectly = (card: Element, root: Element) => {
 	const image =
 		card instanceof HTMLImageElement ? card : card.firstElementChild;
 	if (!(image instanceof HTMLImageElement)) return false;
+	if (image !== card && createsStackingContext(image)) return false;
 	for (let node: Element | null = image; node; node = node.parentElement) {
 		const style = getComputedStyle(node);
 		if (

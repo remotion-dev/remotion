@@ -226,6 +226,7 @@ test
 		'overlay',
 		'nested overlay',
 		'masked overlay',
+		'masked photo',
 		'quarter turn',
 		'content-box',
 		'fill-box',
@@ -234,15 +235,20 @@ test
 	] as const)('keeps the photo, mask and %s on the same grid', async (mode) => {
 	const src = makePattern(true);
 	const render = async (control: boolean) => {
+		const primary = mode === 'masked photo';
 		const masked = mode === 'masked overlay';
 		const overlay = masked || mode === 'overlay' || mode === 'nested overlay';
 		const inset = mode === 'content-box' || mode === 'fill-box';
 		const border =
-			inset || mode === 'border' || mode === 'quarter turn' || overlay;
+			primary ||
+			inset ||
+			mode === 'border' ||
+			mode === 'quarter turn' ||
+			overlay;
 		const decoration = (
 			<div style={{position: 'absolute', inset: 0, border: '8px solid red'}} />
 		);
-		const shift = control && border && !inset && !masked ? 0.5 : 0;
+		const shift = control && border && !inset && !masked && !primary ? 0.5 : 0;
 		return (
 			await renderStillOnWeb({
 				composition: {
@@ -276,13 +282,23 @@ test
 								border: border && !overlay ? '8px solid red' : 'none',
 								overflow: 'hidden',
 								transform:
-									mode === 'quarter turn' || masked
+									mode === 'quarter turn' || masked || primary
 										? 'rotate(90deg)'
 										: 'rotate(9deg)',
 								clipPath: 'inset(2px round 16px)',
 							}}
 						>
-							<Img src={src} style={{width: '100%', height: '100%'}} />
+							<Img
+								src={src}
+								style={{
+									width: '100%',
+									height: '100%',
+									maskImage: primary
+										? 'linear-gradient(black,black)'
+										: undefined,
+									willChange: primary && control ? 'transform' : undefined,
+								}}
+							/>
 							{masked ? (
 								<div
 									style={{
