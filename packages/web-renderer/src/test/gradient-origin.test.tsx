@@ -2,7 +2,11 @@ import {expect, test, vi} from 'vitest';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
-import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	expectNativePixels,
+	makeNativeGrid,
+	expectExactPixels,
+} from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -280,14 +284,24 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 	t.onTestFinished(() => {
 		vi.unstubAllGlobals();
 	});
-	for (const filter of [
-		'brightness(1)',
-		'drop-shadow(24px 0 0 blue)',
-		'blur(3px)',
-	]) {
-		const reference = await captureNativeReference(scene(filter, false), 0, {
-			omitBackground: false,
-		});
+	const filters = ['brightness(1)', 'drop-shadow(24px 0 0 blue)', 'blur(3px)'];
+	// Share the native reference only. Export each distant child with its
+	// original viewport so the allocation guard still exercises culling.
+	const grid = makeNativeGrid(
+		{
+			columns: filters.length,
+			cases: filters.map((filter) => ({
+				composition: {...scene(filter, false), id: filter},
+				frame: 0,
+			})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	const actual = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	for (const [column, filter] of filters.entries()) {
 		const [rendered] = await renderFramesOnWeb({
 			composition: scene(filter, true),
 			frames: [0],
@@ -295,12 +309,10 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 			inputProps: {},
 			allowHtmlInCanvas: false,
 		});
-		const actual = await rendered.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			filter,
-		).toBe(0);
+		actual.drawImage(await rendered.canvas(), column * grid.cellWidth, 0);
 	}
+
+	await expectExactPixels(grid, reference, await actual.canvas.convertToBlob());
 });
 
 test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
