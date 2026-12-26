@@ -80,36 +80,6 @@ const filterCases = (card: boolean) =>
 		});
 
 test.runIf(server.browser === 'chromium')(
-	'samples projected, moving and nested backdrops on cards',
-	async () => {
-		await expectNativePixels({
-			columns: 7,
-			cases: [
-				// Keep the clipped panel at the viewport's left edge.
-				{composition: projectedBackdrop, frame: 2},
-				{composition: projectedBackdrop, frame: 0},
-				{composition: projectedBackdrop, frame: 1},
-				...filterCases(true),
-				{composition: crop(filteredParent, [12, 12, 176, 116]), frame: 0},
-				...Array.from(
-					{length: movingBackdrop.durationInFrames},
-					(_, frame) => ({
-						composition: crop(movingBackdrop, [10, 10, 176, 116]),
-						frame,
-					}),
-				),
-				...Array.from(
-					{length: nestedBackdrop.durationInFrames},
-					(_, frame) => ({composition: {...nestedBackdrop, width: 176}, frame}),
-				),
-				// The 180° panel fits the landscape grid. The quarter turns are portrait.
-				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
-			],
-		});
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
 	'paints uniform solid borders over rounded backdrop filters',
 	async () => {
 		await testCompositions({
@@ -447,6 +417,38 @@ test.runIf(server.browser === 'chromium')(
 					},
 					frame: 0,
 				})),
+			],
+		});
+	},
+);
+
+// Run the smaller blend grid before the filter-heavy card sheet so the
+// first native screenshot does not also initialize every backdrop effect.
+test.runIf(server.browser === 'chromium')(
+	'samples projected, moving and nested backdrops on cards',
+	async () => {
+		await expectNativePixels({
+			columns: 7,
+			cases: [
+				// Keep the clipped panel at the viewport's left edge.
+				{composition: projectedBackdrop, frame: 2},
+				{composition: projectedBackdrop, frame: 0},
+				{composition: projectedBackdrop, frame: 1},
+				...filterCases(true),
+				{composition: crop(filteredParent, [12, 12, 176, 116]), frame: 0},
+				...Array.from(
+					{length: movingBackdrop.durationInFrames},
+					(_, frame) => ({
+						composition: crop(movingBackdrop, [10, 10, 176, 116]),
+						frame,
+					}),
+				),
+				...Array.from(
+					{length: nestedBackdrop.durationInFrames},
+					(_, frame) => ({composition: {...nestedBackdrop, width: 176}, frame}),
+				),
+				// The 180° panel fits the landscape grid. The quarter turns are portrait.
+				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
 			],
 		});
 	},
