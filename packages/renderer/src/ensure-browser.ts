@@ -76,10 +76,11 @@ const internalEnsureBrowserUncapped = async ({
 export const internalEnsureBrowser = (
 	options: InternalEnsureBrowserOptions,
 ): Promise<BrowserStatus> => {
-	currentEnsureBrowserOperation = currentEnsureBrowserOperation.then(() =>
+	const nextOperation = currentEnsureBrowserOperation.then(() =>
 		internalEnsureBrowserUncapped(options),
 	);
-	return currentEnsureBrowserOperation as Promise<BrowserStatus>;
+	currentEnsureBrowserOperation = nextOperation.catch(() => undefined);
+	return nextOperation;
 };
 
 const getBrowserStatus = ({
