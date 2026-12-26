@@ -1,5 +1,6 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
@@ -356,12 +357,63 @@ test('preserves mask box geometry on padded children inside inset clips', async 
 	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
 });
 
-test.for([
+const legacyMasks = [
 	'masked conic',
 	'conic sibling',
 	'double border',
 	'double top border',
-] as const)(
+] as const;
+const legacyMask = (target: (typeof legacyMasks)[number]) => {
+	const sibling = target !== 'masked conic';
+	return {
+		component: () => (
+			<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
+				{sibling ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 8,
+							top: 8,
+							width: 64,
+							height: 48,
+							background: 'green',
+							maskImage:
+								'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
+							WebkitMaskComposite: 'source-in, destination-out',
+						}}
+					/>
+				) : null}
+				<div
+					style={{
+						position: 'absolute',
+						inset: 8,
+						left: sibling ? 88 : 8,
+						...(target === 'double border'
+							? {border: '6px double red'}
+							: target === 'double top border'
+								? {borderTop: '6px double red'}
+								: {
+										background: 'conic-gradient(red 0deg 180deg, blue 180deg)',
+									}),
+						maskImage: sibling ? undefined : 'linear-gradient(black, black)',
+						WebkitMaskComposite: sibling ? undefined : 'source-over',
+					}}
+				/>
+			</AbsoluteFill>
+		),
+		id: 'inset-legacy-mask-' + target.replaceAll(' ', '-'),
+		width: sibling ? 160 : 80,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+	};
+};
+
+// Moving the conic gradient changes WebKit’s dithering. Keep its individual
+// references and coverage checks, including the exact top border comparison.
+const maskCases =
+	server.browser === 'chromium' ? (['grid'] as const) : legacyMasks;
+test.for(maskCases)(
 	'preserves %s inside a rounded inset with a legacy mask',
 	async (target, t) => {
 		if (!CSS.supports('-webkit-mask-composite', 'source-over')) {
@@ -369,50 +421,19 @@ test.for([
 			return;
 		}
 
-		const sibling = target !== 'masked conic';
-		const fixture = {
-			component: () => (
-				<AbsoluteFill style={{clipPath: 'inset(2px round 4px)'}}>
-					{sibling ? (
-						<div
-							style={{
-								position: 'absolute',
-								left: 8,
-								top: 8,
-								width: 64,
-								height: 48,
-								background: 'green',
-								maskImage:
-									'linear-gradient(90deg, black 75%, transparent 75%), linear-gradient(black 50%, transparent 50%), linear-gradient(90deg, transparent 25%, black 25%)',
-								WebkitMaskComposite: 'source-in, destination-out',
-							}}
-						/>
-					) : null}
-					<div
-						style={{
-							position: 'absolute',
-							inset: 8,
-							left: sibling ? 88 : 8,
-							...(target === 'double border'
-								? {border: '6px double red'}
-								: target === 'double top border'
-									? {borderTop: '6px double red'}
-									: {
-											background:
-												'conic-gradient(red 0deg 180deg, blue 180deg)',
-										}),
-							maskImage: sibling ? undefined : 'linear-gradient(black, black)',
-							WebkitMaskComposite: sibling ? undefined : 'source-over',
-						}}
-					/>
-				</AbsoluteFill>
-			),
-			id: 'inset-legacy-mask',
-			width: sibling ? 160 : 80,
-			height: 64,
-			fps: 30,
-			durationInFrames: 1,
-		};
+		const fixture =
+			target === 'grid'
+				? makeNativeGrid(
+						{
+							columns: 2,
+							cases: legacyMasks.map((name) => ({
+								composition: legacyMask(name),
+								frame: 0,
+							})),
+						},
+						'transparent',
+					)
+				: legacyMask(target);
 		const actual = await (
 			await renderStillOnWeb({
 				composition: fixture,
