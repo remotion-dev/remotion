@@ -24,7 +24,8 @@ import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {
 	drawBackdropBlur,
-	drawFilteredBlur,
+	drawFilteredBackdrop,
+	supportsFilteredBackdrop,
 	filterPanel,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
@@ -2085,7 +2086,9 @@ export const processNode = async ({
 				? opacityFilter
 				: null;
 		if (!strips && !svgFilteredLayer && filter) {
-			const blurOpacity = backdropBlur ? opacityFilter : null;
+			const panelBackdrop = computedStyle.backdropFilter;
+			const supportedBackdrop = supportsFilteredBackdrop(panelBackdrop);
+			const blurOpacity = supportedBackdrop ? opacityFilter : null;
 			let foregroundFiltered = projectedBackdrop?.filtered
 				? await filterPanel(
 						tempContext,
@@ -2110,9 +2113,10 @@ export const processNode = async ({
 			}
 
 			const shadowOnly =
-				backdropBlur && /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
+				supportedBackdrop &&
+				/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
 			if (
-				backdropBlur &&
+				supportedBackdrop &&
 				!hidden &&
 				opacity === 1 &&
 				!is3DPrecomposition &&
@@ -2180,14 +2184,14 @@ export const processNode = async ({
 								}),
 							}
 						: null;
-					foregroundFiltered = await drawFilteredBlur({
+					foregroundFiltered = await drawFilteredBackdrop({
 						sample,
 						context,
 						foreground: tempContext,
 						box,
 						ownerDocument: element.ownerDocument,
 						filter: shadowOnly || blurOpacity ? null : filter,
-						blur: scalePixelLengths(computedStyle.backdropFilter, zoom),
+						backdrop: scalePixelLengths(panelBackdrop, zoom),
 						radius,
 						internalState,
 					});

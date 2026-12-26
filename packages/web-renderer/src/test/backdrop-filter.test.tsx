@@ -290,6 +290,42 @@ const ColorOverBlur = ({
 	</div>
 );
 
+const InvertedGlass = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, red 50%, blue 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				backdropFilter: 'invert(1)',
+				filter: 'brightness(0.5)',
+			}}
+		/>
+	</div>
+);
+const ColorFirstGlass = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, black 50%, white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				backdropFilter: 'invert(1) blur(2px)',
+				filter: 'contrast(2)',
+			}}
+		/>
+	</div>
+);
 const BrightGlass = ({faded}: {readonly faded: boolean}) => (
 	<div
 		style={{
@@ -1033,6 +1069,8 @@ test.runIf(server.browser === 'chromium')(
 				DropShadowBlur,
 				RoundedBrightGlass,
 				FadedBrightGlass,
+				InvertedGlass,
+				ColorFirstGlass,
 			].map((component) => ({
 				composition: {
 					id: component.name,

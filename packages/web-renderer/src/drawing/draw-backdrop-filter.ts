@@ -587,6 +587,15 @@ const splitBackdropBlur = (filter: string) => {
 	return {before, after, blur: parts[index]};
 };
 
+export const supportsFilteredBackdrop = (filter: string) =>
+	Boolean(
+		filter &&
+		filter !== 'none' &&
+		(filter.startsWith('blur(') ||
+			isBackdropColorFilter(filter) ||
+			(filter.includes('blur(') && splitBackdropBlur(filter) !== null)),
+	);
+
 export const drawBackdropBlur = async ({
 	enlarged,
 	roundedBox,
@@ -950,14 +959,14 @@ export const filterPanel = async (
 	}
 };
 
-export const drawFilteredBlur = async ({
+export const drawFilteredBackdrop = async ({
 	context,
 	foreground,
 	box,
 	sample,
 	ownerDocument,
 	filter,
-	blur,
+	backdrop,
 	radius,
 	internalState,
 }: {
@@ -967,7 +976,7 @@ export const drawFilteredBlur = async ({
 	sample: DOMRect;
 	ownerDocument: Document;
 	filter: string | null;
-	blur: string;
+	backdrop: string;
 	radius: number;
 	internalState: InternalState;
 }) => {
@@ -977,10 +986,13 @@ export const drawFilteredBlur = async ({
 	const options = backdropOptions(ownerDocument, internalState);
 	// Chrome filters the backdrop and foreground separately. A translucent
 	// tint can clamp before the two surfaces are composited.
-	const blurred = await drawBackdropBlur({
+	const draw = isBackdropColorFilter(backdrop)
+		? drawBackdropColor
+		: drawBackdropBlur;
+	const painted = await draw({
 		...options,
 		context,
-		filter: filter ? blur + ' ' + filter : blur,
+		filter: filter ? backdrop + ' ' + filter : backdrop,
 		radius,
 		roundedBox: radius > 0 ? box : null,
 		left,
@@ -991,6 +1003,6 @@ export const drawFilteredBlur = async ({
 	// The return value says whether the foreground filter was applied.
 	// A drop shadow belongs only to the foreground alpha, so leave it
 	// for the normal CSS filter pass after painting the backdrop.
-	if (!blurred || !filter) return false;
+	if (!painted || !filter) return false;
 	return filterPanel(foreground, filter, ownerDocument, internalState);
 };

@@ -5,6 +5,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {supportsFilteredBackdrop} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -1188,7 +1189,7 @@ export const calculateTransforms = ({
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
 					(transformStyle.subtreeFilter ||
-						(computedStyle.backdropFilter?.startsWith('blur(') &&
+						(supportsFilteredBackdrop(computedStyle.backdropFilter) &&
 							/Chrome\/|Chromium\//.test(navigator.userAgent)) ||
 						getLinearLayers(computedStyle) !== null)) ||
 				// Clip the children before filtering so the blur halo can extend
