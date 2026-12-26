@@ -510,11 +510,42 @@ const InsetBlur = () => (
 	</>
 );
 const RoundInsetBlur = () => (
-	<ClippedBlur
-		opacity={null}
-		transform={null}
-		clipPath="inset(0 0 50% round 6px)"
-	/>
+	<>
+		<ClippedBlur
+			opacity={null}
+			transform={null}
+			clipPath="inset(0 0 50% round 6px)"
+		/>
+		{/* The stripe crosses each rounded clip, keeping the samples off its antialiased corners. */}
+		<div
+			style={{
+				position: 'absolute',
+				inset: '32px 0 0',
+				transform: 'translateZ(0)',
+				background: 'linear-gradient(black 14px,white 14px 18px,black 18px)',
+			}}
+		>
+			{['scale(2)', 'rotate(90deg)', 'rotate(180deg)', 'rotateY(60deg)'].map(
+				(transform, index) => (
+					<div
+						key={transform}
+						style={{
+							position: 'absolute',
+							left: 3 + 22 * index,
+							top: 8,
+							width: 16,
+							height: 16,
+							opacity: 0.5,
+							transform,
+							clipPath:
+								index === 0 ? 'inset(3px round 2px)' : 'inset(2px round 2px)',
+							backdropFilter: 'brightness(0)',
+						}}
+					/>
+				),
+			)}
+		</div>
+	</>
 );
 const PolygonBlur = () => (
 	<ClippedBlur

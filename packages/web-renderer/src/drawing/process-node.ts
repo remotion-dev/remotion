@@ -620,10 +620,9 @@ export const processNode = async ({
 	// text in device space here would discard the inverse sampling transform.
 	const transformedInset =
 		hasBackdropInset &&
-		opacity === 1 &&
 		scale === 1 &&
 		totalMatrix.is2D &&
-		(totalMatrix.b !== 0 || uniformScale) &&
+		(totalMatrix.b !== 0 || totalMatrix.a < 0 || uniformScale) &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
 		!precompositing.needs3DTransformViaWebGL &&
@@ -1814,7 +1813,12 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode;
 		const fadingClip = Boolean(
-			simpleBackdropGroup &&
+			(simpleBackdropGroup ||
+				(planeBackdrop &&
+					hasBackdropInset &&
+					!filter &&
+					!precompositing.needsMaskImage &&
+					!precompositing.needsBlendMode)) &&
 			scale === 1 &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
@@ -2472,20 +2476,28 @@ export const processNode = async ({
 
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
-			// Software Chromium rounds the faded backdrop as a filtered layer.
+			// Software Chromium quantizes group opacity to a byte before filtering.
 			// Applying globalAlpha to the bitmap instead darkens the blur ramp.
 			if (
 				fadingClip &&
 				hasHardImageEdges() &&
 				context.filter === 'none' &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height
+				(scaledInput ||
+					(destinationRect.width === drawable.width &&
+						destinationRect.height === drawable.height))
 			) {
 				context.save();
 				try {
-					context.filter = 'opacity(' + context.globalAlpha + ')';
+					context.filter =
+						'opacity(' + Math.round(context.globalAlpha * 255) / 255 + ')';
 					context.globalAlpha = 1;
-					context.drawImage(drawable, left, top);
+					context.drawImage(
+						drawable,
+						left,
+						top,
+						destinationRect.width,
+						destinationRect.height,
+					);
 				} finally {
 					context.restore();
 				}
@@ -2494,7 +2506,7 @@ export const processNode = async ({
 			}
 
 			if (
-				opacityCanvas &&
+				(opacityCanvas || (fadingClip && scaledInput)) &&
 				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
@@ -2509,11 +2521,12 @@ export const processNode = async ({
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (
-				is3DPrecomposition &&
-				unfilteredOpacity &&
-				element.childElementCount > 0 &&
-				!fullLayer.projectedRect &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
+				((fadingClip && !totalMatrix.isIdentity) ||
+					(is3DPrecomposition &&
+						unfilteredOpacity &&
+						element.childElementCount > 0 &&
+						!fullLayer.projectedRect &&
+						/Chrome\/|Chromium\//.test(userAgent))) &&
 				destinationRect.width === drawable.width &&
 				destinationRect.height === drawable.height &&
 				drawOpacityGroup(context, drawable, {
