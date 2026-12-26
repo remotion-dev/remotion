@@ -1924,7 +1924,15 @@ export const calculateTransforms = ({
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
 				)));
+	// A nested backdrop starts its own foreground walk. Leave its pivot
+	// relative to the enclosing filter instead of snapping it in viewport space.
+	const localBackdrop =
+		rotationRoot === element &&
+		elementComputedStyle.backdropFilter !== 'none' &&
+		rootElement !== element &&
+		getComputedStyle(rootElement).backdropFilter !== 'none';
 	const snapLayoutBox =
+		!localBackdrop &&
 		(rotatingBox || (snapViewport && !hasMotionPath)) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',

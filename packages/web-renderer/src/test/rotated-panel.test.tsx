@@ -608,3 +608,35 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 		).toBe(0);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'leaves the local caption pivot intact in a nested backdrop capture',
+	() => {
+		const root = document.createElement('div');
+		root.style.cssText =
+			'position:fixed;left:4.25px;top:4.25px;width:104px;height:104px;backdrop-filter:brightness(1)';
+		const element = document.createElement('div');
+		element.style.cssText =
+			'position:absolute;left:12.5px;top:12.25px;width:80px;height:80px;transform:rotate(90deg);backdrop-filter:brightness(1)';
+		root.append(element);
+		document.body.append(root);
+		try {
+			using plan = calculateTransforms({
+				element,
+				rootElement: root,
+				transformStyleCache: new WeakMap(),
+				isolated: false,
+				layoutTranslation: null,
+				filterHandled: null,
+				textMeasurement: null,
+			});
+			// Rounding 16.5 to 17 here moves the caption a pixel. The
+			// foreground walk needs the 12.25px offset relative to its root.
+			expect(plan.dimensions.top - root.getBoundingClientRect().top).toBe(
+				12.25,
+			);
+		} finally {
+			root.remove();
+		}
+	},
+);
