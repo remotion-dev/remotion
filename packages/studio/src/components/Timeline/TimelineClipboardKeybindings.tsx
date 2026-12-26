@@ -9,7 +9,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {hasClipboardFigmaPayload} from '../../helpers/clipboard-figma';
 import {hasClipboardImage} from '../../helpers/clipboard-images';
 import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
-import {copyText, copyWithExecCommand} from '../../helpers/copy-text';
+import {copyWithExecCommand} from '../../helpers/copy-text';
 import {getClipboardSourceStatus} from '../../helpers/optimistic-effect-projection';
 import {getStudioKeyboardShortcuts} from '../../helpers/studio-runtime-config';
 import {
@@ -55,6 +55,7 @@ const copiedTexts = {
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
+	const copyShortcut = getStudioKeyboardShortcuts()?.copyEffectsAndValues;
 	const cutShortcut = getStudioKeyboardShortcuts()?.cutEffects;
 	const shortcutsDisabled = areKeyboardShortcutsDisabled();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -94,58 +95,6 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 
 		const {clientId} = previewServerState;
 
-		const copy = keybindings.registerKeybinding({
-			event: 'keydown',
-			action: 'copyEffectsAndValues',
-			callback: (e) => {
-				const propStatuses = propStatusesRef.current;
-				const copied = getTimelineCopy({
-					selectedItems: currentSelection.current.selectedItems,
-					layers: calculateTimeline({
-						sequences: sequencesRef.current,
-						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-					}).tracks,
-					getSourceStatus: (options) =>
-						getClipboardSourceStatus({...options, propStatuses}),
-				});
-				if (copied.type === null) {
-					return;
-				}
-
-				e.preventDefault();
-				if (!copied.canCopy) {
-					const reason = getCopyReasonText(copied);
-					if (reason !== null) {
-						showNotification(reason, 3000);
-					}
-
-					return;
-				}
-
-				copyText(copied.text)
-					.then(() => {
-						if (copied.type === 'keyframes') {
-							return;
-						}
-
-						showNotification(
-							copied.type === 'effects'
-								? copied.effectCount === 1
-									? 'Copied effect to clipboard'
-									: 'Copied effects to clipboard'
-								: copiedTexts[copied.type],
-							1000,
-						);
-					})
-					.catch((err) => {
-						showNotification(getClipboardErrorText(copied.type, err), 2000);
-					});
-			},
-			preventDefault: false,
-			triggerIfInputFieldFocused: false,
-			keepRegisteredWhenNotHighestContext: false,
-		});
-
 		const shouldIgnoreClipboardEvent = () => {
 			const {activeElement} = document;
 			return (
@@ -156,6 +105,112 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					activeElement.isContentEditable)
 			);
 		};
+
+		const getCopy = () => {
+			const propStatuses = propStatusesRef.current;
+			return getTimelineCopy({
+				selectedItems: currentSelection.current.selectedItems,
+				layers: calculateTimeline({
+					sequences: sequencesRef.current,
+					overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+				}).tracks,
+				getSourceStatus: (options) =>
+					getClipboardSourceStatus({...options, propStatuses}),
+			});
+		};
+
+		// Highlighted text is copied instead of the timeline selection.
+		// An empty or whitespace-only selection is not visible and does not count.
+		const isTextHighlighted = () => {
+			const selection = window.getSelection();
+			return (
+				selection !== null &&
+				!selection.isCollapsed &&
+				selection.toString().trim() !== ''
+			);
+		};
+
+		// Safari only fires the copy event without a text selection if
+		// `beforecopy` is canceled.
+		const handleBeforeCopy = (e: Event) => {
+			if (
+				!shouldIgnoreClipboardEvent() &&
+				!isTextHighlighted() &&
+				getCopy().type !== null
+			) {
+				e.preventDefault();
+			}
+		};
+
+		const handleCopy = (e: ClipboardEvent | KeyboardEvent) => {
+			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
+				return;
+			}
+
+			if (isTextHighlighted()) {
+				// A remapped shortcut copies the highlighted text like Cmd/Ctrl+C.
+				if (!('clipboardData' in e)) {
+					document.execCommand('copy');
+				}
+
+				return;
+			}
+
+			const copied = getCopy();
+			if (copied.type === null) {
+				return;
+			}
+
+			e.preventDefault();
+			if (!copied.canCopy) {
+				const reason = getCopyReasonText(copied);
+				if (reason !== null) {
+					showNotification(reason, 3000);
+				}
+
+				return;
+			}
+
+			try {
+				if ('clipboardData' in e) {
+					if (!e.clipboardData) {
+						return;
+					}
+
+					e.clipboardData.setData('text/plain', copied.text);
+				} else {
+					// A remapped shortcut does not trigger the browser's copy event.
+					copyWithExecCommand({text: copied.text, html: null});
+				}
+			} catch (err) {
+				showNotification(getClipboardErrorText(copied.type, err), 2000);
+				return;
+			}
+
+			if (copied.type === 'keyframes') {
+				return;
+			}
+
+			showNotification(
+				copied.type === 'effects'
+					? copied.effectCount === 1
+						? 'Copied effect to clipboard'
+						: 'Copied effects to clipboard'
+					: copiedTexts[copied.type],
+				1000,
+			);
+		};
+
+		const customCopy = copyShortcut
+			? keybindings.registerKeybinding({
+					event: 'keydown',
+					action: 'copyEffectsAndValues',
+					callback: handleCopy,
+					preventDefault: false,
+					triggerIfInputFieldFocused: false,
+					keepRegisteredWhenNotHighestContext: false,
+				})
+			: null;
 
 		const handleCut = (e: ClipboardEvent | KeyboardEvent) => {
 			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
@@ -519,6 +574,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		// Reading ClipboardEvent data avoids the permission prompt caused by
 		// navigator.clipboard.read().
 		if (keybindings.isHighestContext) {
+			if (copyShortcut === undefined) {
+				document.addEventListener('beforecopy', handleBeforeCopy);
+				document.addEventListener('copy', handleCopy);
+			}
+
 			if (cutShortcut === undefined) {
 				document.addEventListener('cut', handleCut);
 			}
@@ -527,8 +587,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		}
 
 		return () => {
-			copy.unregister();
+			customCopy?.unregister();
 			customCut?.unregister();
+			document.removeEventListener('beforecopy', handleBeforeCopy);
+			document.removeEventListener('copy', handleCopy);
 			document.removeEventListener('cut', handleCut);
 			document.removeEventListener('paste', handlePaste);
 		};
@@ -539,6 +601,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		confirm,
 		currentSelection,
 		keybindings,
+		copyShortcut,
 		cutShortcut,
 		shortcutsDisabled,
 		overrideIdToNodePathMappingsRef,
