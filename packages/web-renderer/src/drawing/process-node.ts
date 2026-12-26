@@ -578,7 +578,11 @@ export const processNode = async ({
 		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
-	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	const dimensions =
+		canvasGeometry?.dimensions ??
+		(internalState.captureBox?.element === element && measured.isIdentity
+			? internalState.captureBox.box
+			: transforms.dimensions);
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -1885,6 +1889,16 @@ export const processNode = async ({
 			// The restarted walk measures the untransformed layout box.
 			// Rebase the cutout if the rotation moved its paint origin.
 			const layout = transforms.layoutDimensions;
+			// A 2D capture paints its root again with the parent transform
+			// removed. Carry its paint box without moving the other children.
+			const captureBox =
+				!rasterizeInDeviceSpace &&
+				!is3DPrecomposition &&
+				!plane &&
+				!canvasGeometry &&
+				layout !== dimensions
+					? {element, box: dimensions}
+					: null;
 			const sourceRect =
 				plane?.toLayout(cutout) ??
 				(is3DPrecomposition && !canvasGeometry && layout !== dimensions
@@ -1902,6 +1916,7 @@ export const processNode = async ({
 				element,
 				logLevel,
 				internalState:
+					captureBox ||
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
@@ -1929,6 +1944,7 @@ export const processNode = async ({
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
+								captureBox,
 								filterRoot,
 								hasTextEffect,
 								translatedTextLayer,
