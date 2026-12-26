@@ -536,9 +536,13 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'reduces a cover crop before projecting a polygon-clipped card',
-	async () => {
+test.runIf(server.browser === 'chromium').for([
+	{clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)', angle: 12},
+	{clipPath: 'none', angle: 12},
+	{clipPath: 'none', angle: 0},
+])(
+	'reduces a cover crop before projecting a card at $angle degrees with clip-path $clipPath',
+	async ({clipPath, angle}) => {
 		// Reducing the visible 640 × 360 crop to 160 × 90 samples
 		// halfway between each pair of two-pixel bands. Use an even contrast
 		// so both software and hardware sampling give exactly 100.
@@ -550,10 +554,10 @@ test.runIf(server.browser === 'chromium')(
 		ctx.fillStyle = '#c8c8c8';
 		for (let y = 0; y < 480; y += 4) ctx.fillRect(0, y, 640, 2);
 		const bands = source.toDataURL();
-		source.width = 128;
-		source.height = 72;
+		source.width = clipPath === 'none' ? 160 : 128;
+		source.height = clipPath === 'none' ? 90 : 72;
 		ctx.fillStyle = '#646464';
-		ctx.fillRect(0, 0, 128, 72);
+		ctx.fillRect(0, 0, source.width, source.height);
 		const reduced = source.toDataURL();
 		const card = (url: string) => ({
 			...composition,
@@ -568,8 +572,8 @@ test.runIf(server.browser === 'chromium')(
 							top: 20,
 							width: 128,
 							height: 72,
-							transform: 'perspective(220px) rotateY(12deg)',
-							clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)',
+							transform: `perspective(220px) rotateY(${angle}deg)`,
+							clipPath,
 						}}
 					>
 						<Img

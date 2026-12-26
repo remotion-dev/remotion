@@ -496,27 +496,30 @@ const cropExtent = (texels: number, scale: number) => {
 	return size * scale > texels ? size * (1 - Number.EPSILON) : size;
 };
 
+const isUnpaintedPhotoBox = (style: CSSStyleDeclaration) =>
+	style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+	style.backgroundImage === 'none' &&
+	style.clipPath === 'none' &&
+	style.boxShadow === 'none' &&
+	style.borderWidth === '0px' &&
+	style.borderRadius === '0px' &&
+	style.padding === '0px' &&
+	style.outlineStyle === 'none';
+
 // A standalone bitmap, including a cover crop, can be composited from its own
 // resolution. A painted background or a mask instead creates a CSS layer.
-const getBitmapDensity = (
+const getImageDensity = (
 	element: Element,
 	style: CSSStyleDeclaration,
 	rect: DOMRect,
 ) => {
 	if (
 		!(element instanceof HTMLImageElement) ||
+		!isUnpaintedPhotoBox(style) ||
 		isSvgImage(element) ||
 		element.srcset ||
 		element.parentElement instanceof HTMLPictureElement ||
-		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-		style.backgroundImage !== 'none' ||
 		style.imageRendering !== 'auto' ||
-		style.clipPath !== 'none' ||
-		style.boxShadow !== 'none' ||
-		style.borderWidth !== '0px' ||
-		style.borderRadius !== '0px' ||
-		style.padding !== '0px' ||
-		style.outlineStyle !== 'none' ||
 		(style.objectFit !== 'cover' &&
 			style.objectFit !== 'contain' &&
 			style.objectFit !== 'fill') ||
@@ -534,6 +537,44 @@ const getBitmapDensity = (
 		element.naturalWidth / rect.width,
 		element.naturalHeight / rect.height,
 	);
+};
+
+// A transparent layout wrapper can leave the image on its own compositor
+// layer. A painted card, clip, or transformed child needs a separate grid.
+const getBitmapDensity = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	if (element instanceof HTMLImageElement)
+		return getImageDensity(element, style, rect);
+	const image = element.firstElementChild;
+	if (
+		!(image instanceof HTMLImageElement) ||
+		element.childElementCount !== 1 ||
+		style.overflow !== 'visible' ||
+		!isUnpaintedPhotoBox(style) ||
+		element.textContent?.trim() ||
+		image.offsetLeft !== 0 ||
+		image.offsetTop !== 0
+	)
+		return null;
+	const childStyle = getComputedStyle(image);
+	if (
+		childStyle.objectFit !== 'cover' ||
+		childStyle.transform !== 'none' ||
+		childStyle.translate !== 'none' ||
+		childStyle.rotate !== 'none' ||
+		childStyle.scale !== 'none' ||
+		childStyle.filter !== 'none' ||
+		childStyle.maskImage !== 'none' ||
+		childStyle.opacity !== '1' ||
+		childStyle.mixBlendMode !== 'normal' ||
+		parseFloat(childStyle.width) !== rect.width ||
+		parseFloat(childStyle.height) !== rect.height
+	)
+		return null;
+	return getImageDensity(image, childStyle, rect);
 };
 
 // A child backdrop needs its full input area. Changing the raster scale
@@ -2126,7 +2167,17 @@ export const processNode = async ({
 			!filter &&
 			!photoMask &&
 			!hasBackdrop &&
-			computedStyle.clipPath.startsWith('polygon(') &&
+			(computedStyle.clipPath.startsWith('polygon(') ||
+				// At the front-facing frame of a turn there is no projected scale.
+				// Reduce the crop before drawing onto the unit grid.
+				(bitmapDensity !== null &&
+					totalMatrix.m14 === 0 &&
+					totalMatrix.m24 === 0 &&
+					totalMatrix.a === 1 &&
+					totalMatrix.d === 1 &&
+					totalMatrix.b === 0 &&
+					totalMatrix.c === 0 &&
+					/Chrome\/|Chromium\//.test(navigator.userAgent))) &&
 			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 			computedStyle.backgroundImage === 'none' &&
 			computedStyle.borderWidth === '0px' &&
