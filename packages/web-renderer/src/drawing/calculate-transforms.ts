@@ -2024,7 +2024,11 @@ export const calculateTransforms = ({
 						);
 					},
 				)) &&
-			!hasFractionalScroll(element, rootElement, 'both')
+			!hasFractionalScroll(
+				element,
+				inheritedTranslation?.scrollRoot ?? rootElement,
+				'both',
+			)
 				? composeTransforms({
 						transforms,
 						snapLayers: true,
