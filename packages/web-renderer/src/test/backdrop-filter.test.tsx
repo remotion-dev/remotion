@@ -393,26 +393,6 @@ const RotatedMask = () => (
 const ScaledMask = () => (
 	<BlurWithMask transform="scale(2)" rounded opacity={1} />
 );
-test.runIf(server.browser === 'chromium')(
-	'samples the parent before applying a rotated or scaled mask',
-	async () => {
-		await expectNativePixels({
-			columns: 2,
-			cases: [RotatedMask, ScaledMask].map((component) => ({
-				composition: {
-					id: component.name,
-					component,
-					width: 88,
-					height: 64,
-					fps: 30,
-					durationInFrames: 1,
-				},
-				frame: 0,
-			})),
-		});
-	},
-);
-
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
@@ -512,11 +492,13 @@ const RotatedClip = () => (
 	/>
 );
 test.runIf(server.browser === 'chromium')(
-	'clips flat, transformed and fading glass after sampling the entire panel',
+	'samples the parent before masking or clipping transformed and fading glass',
 	async () => {
 		const cases = [
 			RotatedClip,
 			ZoomClip,
+			RotatedMask,
+			ScaledMask,
 			InsetBlur,
 			RoundInsetBlur,
 			PolygonBlur,
@@ -536,7 +518,7 @@ test.runIf(server.browser === 'chromium')(
 			})),
 		);
 		await expectNativePixels({
-			columns: 7,
+			columns: 6,
 			cases: [
 				...cases,
 				...fades,
