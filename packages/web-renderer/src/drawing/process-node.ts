@@ -269,6 +269,13 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry, opacity, color};
 };
 
+const captureLayout = (element: Element, box: DOMRect, layout: DOMRect) => ({
+	element,
+	box,
+	dx: box.x - layout.x,
+	dy: box.y - layout.y,
+});
+
 const localTextOffset = (
 	totalMatrix: DOMMatrixReadOnly,
 	internalState: {textPivotOffsetX: number; textPivotOffsetY: number},
@@ -438,15 +445,18 @@ export const processNode = async ({
 	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
-	using transforms = calculateTransforms({
-		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
-		textMeasurement,
-		element,
-		rootElement,
-		transformStyleCache,
-		isolated: isolatedElements.has(element),
-	});
+	using transforms = calculateTransforms(
+		{
+			layoutTranslation: internalState.layoutTranslation,
+			filterHandled: internalState.filteredLayer === element,
+			textMeasurement,
+			element,
+			rootElement,
+			transformStyleCache,
+			isolated: isolatedElements.has(element),
+		},
+		internalState.captureBox,
+	);
 
 	const hasTextEffect = internalState.hasTextEffect || transforms.hasTextEffect;
 	// Foreground opacity layers can start below the filter or text clip
@@ -509,7 +519,42 @@ export const processNode = async ({
 		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
-	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	// Counter-rotating boxes and glyphs can already be on the snapped grid.
+	// Glyphs keep their Range dimensions and carry the offset in the matrix.
+	const captureGrid =
+		!transforms.hasSnappedLayout &&
+		!canvasGeometry &&
+		measured.is2D &&
+		(measured.isIdentity || internalState.captureBox?.element !== element)
+			? internalState.captureBox
+			: null;
+	const layoutBox = transforms.dimensions;
+	const dimensions =
+		canvasGeometry?.dimensions ??
+		(!captureGrid
+			? layoutBox
+			: captureGrid.element === element
+				? captureGrid.box
+				: new DOMRect(
+						layoutBox.x + captureGrid.dx,
+						layoutBox.y + captureGrid.dy,
+						layoutBox.width,
+						layoutBox.height,
+					));
+	// Client rect snapshots share the layout origin of their union, including
+	// when a restarted capture supplies the displacement instead of the matrix.
+	const {inlineFragments, layoutDimensions} = transforms;
+	if (
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		dimensions !== layoutDimensions
+	) {
+		for (const line of inlineFragments) {
+			line.x += dimensions.x - layoutDimensions.x;
+			line.y += dimensions.y - layoutDimensions.y;
+		}
+	}
+
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -605,6 +650,28 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	// Move a descendant's transform origin by the same displacement as
+	// its box. A pure translation already commutes with the grid shift.
+	if (
+		captureGrid &&
+		totalMatrix === measured &&
+		(measured.a !== 1 ||
+			measured.d !== 1 ||
+			measured.b !== 0 ||
+			measured.c !== 0)
+	) {
+		const {dx, dy} = captureGrid;
+		totalMatrix = new DOMMatrix()
+			.translate(dx, dy)
+			.multiply(measured)
+			.translate(-dx, -dy);
+	}
+
+	// Glyph ranges and SVG blocks are measured in the original layout.
+	if (captureGrid && textMeasurement) {
+		totalMatrix = totalMatrix.translate(captureGrid.dx, captureGrid.dy);
+	}
+
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
 	const fadingBlur =
@@ -1840,13 +1907,37 @@ export const processNode = async ({
 
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			// The restarted walk measures the untransformed layout box.
+			// Rebase the cutout if the rotation moved its paint origin.
+			const layout = transforms.layoutDimensions;
+			// A 2D capture paints its root again with the parent transform
+			// removed. Keep children on the same local grid as the root.
+			const captureBox =
+				!rasterizeInDeviceSpace &&
+				!is3DPrecomposition &&
+				!plane &&
+				!canvasGeometry &&
+				layout !== dimensions
+					? captureLayout(element, dimensions, layout)
+					: null;
+			const sourceRect =
+				plane?.toLayout(cutout) ??
+				(is3DPrecomposition && !canvasGeometry && layout !== dimensions
+					? new DOMRect(
+							cutout.x + (layout.x - dimensions.x),
+							cutout.y + (layout.y - dimensions.y),
+							cutout.width,
+							cutout.height,
+						)
+					: cutout);
 			const sourceContext = await createLayer({
 				cssFilterSurface: cssFilter !== null,
 				transparent: true,
-				cutout: plane?.toLayout(cutout) ?? cutout,
+				cutout: sourceRect,
 				element,
 				logLevel,
 				internalState:
+					captureBox ||
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
@@ -1872,6 +1963,7 @@ export const processNode = async ({
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
+								captureBox,
 								filterRoot,
 								hasTextEffect,
 								translatedTextLayer,
@@ -2716,7 +2808,7 @@ export const processNode = async ({
 	const {cleanupAfterChildren, backdrop} = await drawElement({
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
-		inlineFragments: transforms.inlineFragments,
+		inlineFragments,
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,
@@ -2734,13 +2826,26 @@ export const processNode = async ({
 						computedStyle.objectFit !== 'fill'),
 				snappedCanvas ? transforms.dimensions : null,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
+				captureGrid && element instanceof HTMLImageElement
+					? dimensions
+					: transforms.snappedImageBox,
 			),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({
 						...args,
-						getTextMatrix: () => transforms.getTextMatrix(origin),
-						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
+						getTextMatrix: () => {
+							const matrix = transforms.getTextMatrix(origin);
+							return captureGrid
+								? (matrix ?? totalMatrix).translate(
+										captureGrid.dx,
+										captureGrid.dy,
+									)
+								: matrix;
+						},
+						getVerticalTextTranslation: captureGrid
+							? () => ({paintX: captureGrid.dx, paintY: captureGrid.dy})
+							: transforms.getVerticalTextTranslation,
 					})
 			: null,
 		totalMatrix: alignedGeometry?.matrix ?? paintMatrix,
@@ -2761,6 +2866,10 @@ export const processNode = async ({
 		internalState: computedStyle.backgroundClip.includes('text')
 			? {
 					...internalState,
+					captureBox:
+						transforms.hasSnappedLayout && dimensions !== layoutDimensions
+							? captureLayout(element, dimensions, layoutDimensions)
+							: internalState.captureBox,
 					layoutTranslation: {
 						...internalState.layoutTranslation,
 						scrollRoot:

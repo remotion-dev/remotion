@@ -928,7 +928,14 @@ export const drawElement = async ({
 				offsetTop: parentRect.top,
 				scale,
 			});
-			if (!layers && snappedBox) overflowRect = snappedBox;
+			// A text mask on an upper layer does not change the snapped
+			// border box of the solid background beneath it.
+			if (
+				snappedBox &&
+				i === last &&
+				(!layers || computedStyle.backgroundClip.includes('text'))
+			)
+				overflowRect = snappedBox;
 			if (i > 0) finishBorderRadius();
 		}
 

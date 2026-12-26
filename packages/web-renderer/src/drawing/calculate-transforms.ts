@@ -190,7 +190,6 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
-	| 'backgroundClip'
 	| 'position'
 	| 'display'
 	| 'filter'
@@ -203,6 +202,7 @@ type TransformStyle = Pick<
 	| 'perspective'
 	| 'perspectiveOrigin'
 > & {
+	textClipBase: string | null;
 	insets: ReturnType<typeof contentInsets>;
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
@@ -358,6 +358,19 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	}
 };
 
+// Background clips repeat or truncate to the image count, including none
+// slots. Only read and parse the image list for mixed text clips.
+const getTextClipBase = (style: CSSStyleDeclaration) => {
+	const clip = style.backgroundClip;
+	if (!clip.includes('text')) return null;
+	if (clip === 'text') return clip;
+	const clips = splitAtTopLevel(clip, ',');
+	const count = splitAtTopLevel(style.backgroundImage, ',').length;
+	const firstText = clips.indexOf('text');
+	if (firstText < 0 || firstText >= count) return null;
+	return clips[(count - 1) % clips.length];
+};
+
 const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
@@ -365,7 +378,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		hasTransitions,
-		backgroundClip: computedStyle.backgroundClip,
+		textClipBase: getTextClipBase(computedStyle),
 		subtreeFilter: null,
 		position: computedStyle.position,
 		display: computedStyle.display,
@@ -386,12 +399,16 @@ const snapshotTransformStyle = (
 	};
 };
 
-const getTranslation = (matrices: DOMMatrix[]) => {
+const combineMatrices = (matrices: DOMMatrix[]) => {
 	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
 	if (matrices.length > 1) {
 		for (const matrix of matrices) combined.multiplySelf(matrix);
 	}
 
+	return combined;
+};
+
+const asTranslation = (combined: DOMMatrix) => {
 	// Inverse rotations can leave one rounding step on the diagonal.
 	return combined.is2D &&
 		Math.abs(combined.a - 1) <= Number.EPSILON &&
@@ -401,6 +418,9 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 		? combined
 		: null;
 };
+
+const getTranslation = (matrices: DOMMatrix[]) =>
+	asTranslation(combineMatrices(matrices));
 
 export const getIndividualTranslateZ = (translate: string) => {
 	if (!translate || translate === 'none') return 0;
@@ -706,63 +726,86 @@ const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	onlyBackgroundClipText: null,
 });
 
-const composeTransforms = ({
-	transforms,
-	snapLayers,
-	text,
-	scrollBetween,
-	inherited: offset,
-}: {
-	transforms: Transform[];
-	snapLayers: boolean;
-	text: TextMeasurement | null;
-	scrollBetween: ((child: Element, parent: Element | null) => number) | null;
-	inherited: {x: number; y: number} | ProjectedOrigin | null;
-}) => {
+const getReferenceBox = (
+	transform: Transform,
+	bounds: DOMRect,
+	snapLayer: boolean,
+) => {
+	const {insets} = transform;
+	// Percent translations and the pivot use the same unsnapped
+	// reference box. Perspective origins still use the border box.
+	return snapLayer && insets
+		? new DOMRect(
+				insets.left,
+				insets.top,
+				Math.max(0, bounds.width - insets.left - insets.right),
+				Math.max(0, bounds.height - insets.top - insets.bottom),
+			)
+		: bounds;
+};
+
+const resolveOperations = (transform: Transform, reference: DOMRect) => {
+	// Resolve percentages against the measured box before classifying
+	// the layer. Serialized rotation coefficients can hide cancellation.
+	let operations = transform.matrices;
+	if (transform.unresolved) {
+		operations = operations.slice();
+		const last = operations.length - 1;
+		operations[last] = resolveProjectedTransform(
+			transform.unresolved,
+			reference,
+			operations[last],
+			transform.element.currentCSSZoom ?? 1,
+		);
+	}
+
+	return operations;
+};
+
+const composeTransforms = (
+	{
+		combineTranslations,
+		localBoundary,
+		transforms,
+		snapLayers,
+		text,
+		scrollBetween,
+		inherited: offset,
+	}: {
+		combineTranslations: boolean | null;
+		localBoundary: number | null;
+		transforms: Transform[];
+		snapLayers: boolean;
+		text: TextMeasurement | null;
+		scrollBetween: ((child: Element, parent: Element | null) => number) | null;
+		inherited: {x: number; y: number} | ProjectedOrigin | null;
+	},
+	capture: InternalState['captureBox'] = null,
+) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
 	let top = baseY;
-	let textParent: DOMRect | null = null;
-	let parentLayer: Element | null = null;
+	let layerParent: DOMRect | null = null;
+	let scrollParent: Element | null = null;
 	// A restarted walk still measures translations above the capture root.
 	const origin = offset && 'pendingX' in offset ? offset : null;
 	let pendingX = origin ? (origin.pendingX ?? 0) : (offset?.x ?? 0);
 	let pendingY = origin ? (origin.pendingY ?? 0) : (offset?.y ?? 0);
+
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
-		const parent = text ? textParent : transforms[i + 1]?.boundingClientRect;
-
-		const {insets} = transform;
-		// Percent translations and the pivot use the same unsnapped
-		// reference box. Perspective origins still use the border box.
-		const reference =
-			snapLayers && insets
-				? new DOMRect(
-						insets.left,
-						insets.top,
-						Math.max(0, bounds.width - insets.left - insets.right),
-						Math.max(0, bounds.height - insets.top - insets.bottom),
-					)
-				: bounds;
-		// Resolve percentages against the measured box before classifying
-		// the layer. Serialized rotation coefficients can hide cancellation.
-		let operations = transform.matrices;
-		if (snapLayers && transform.unresolved) {
-			operations = operations.slice();
-			const last = operations.length - 1;
-			operations[last] = resolveProjectedTransform(
-				transform.unresolved,
-				reference,
-				operations[last],
-				transform.element.currentCSSZoom ?? 1,
-			);
-		}
-
-		if (snapLayers) {
+		const parent = layerParent;
+		const snapLayer =
+			snapLayers && (localBoundary === null || i > localBoundary);
+		const reference = getReferenceBox(transform, bounds, snapLayer);
+		const operations = snapLayer
+			? resolveOperations(transform, reference)
+			: transform.matrices;
+		if (snapLayer) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
 			const {dx, dy} = getIndividualTranslation(
@@ -780,7 +823,12 @@ const composeTransforms = ({
 				pendingY += dy;
 			}
 
-			const translation = text ? getTranslation(operations) : null;
+			// A translation moves the next rotating layer without creating a
+			// separate layout grid. Keep the leaf box for its paint coordinates.
+			const translation =
+				text || (combineTranslations && i > 0)
+					? getTranslation(operations)
+					: null;
 			if (translation) {
 				matrix.translateSelf(translation.e, translation.f);
 				continue;
@@ -788,16 +836,18 @@ const composeTransforms = ({
 
 			// Scroll moves a scaled layer after its layout offset has snapped.
 			if (scrollBetween) {
-				pendingY -= scrollBetween(transform.element, parentLayer);
-				parentLayer = transform.element;
+				pendingY -= scrollBetween(transform.element, scrollParent);
+				scrollParent = transform.element;
 			}
 
-			if (text) textParent = bounds;
+			layerParent = bounds;
 			// Subtracting two float bounds with a shared translation can put
 			// a half-pixel layout offset just below the rounding boundary, even
 			// when the parent's translation is already part of the cutout.
-			const parentX = parent?.left ?? origin?.x ?? 0;
-			const parentY = parent?.top ?? origin?.y ?? baseY;
+			// Rebase only the first layout origin in a restarted capture.
+			// Later offsets are already relative to the preceding layer.
+			const parentX = parent?.left ?? origin?.x ?? -(capture?.dx ?? 0);
+			const parentY = parent?.top ?? origin?.y ?? baseY - (capture?.dy ?? 0);
 			const precise = text || transforms[0].element instanceof SVGSVGElement;
 			const snapX =
 				precise || pendingX || !Number.isInteger(parentX * 64)
@@ -812,11 +862,14 @@ const composeTransforms = ({
 			pendingX = 0;
 			pendingY = 0;
 		} else {
-			left = bounds.left;
-			top = bounds.top;
+			// Some subtrees keep their own layout grid. Carry the snapped
+			// ancestor origin into it without rounding the child or its pivot.
+			left = parent ? left + (bounds.left - parent.left) : bounds.left;
+			top = parent ? top + (bounds.top - parent.top) : bounds.top;
+			if (parent) layerParent = bounds;
 		}
 
-		const pivot = snapLayers
+		const pivot = snapLayer
 			? projectedPivot(transform, reference)
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
@@ -832,17 +885,17 @@ const composeTransforms = ({
 	if (text) {
 		// A translated baseline snaps before the translation is applied.
 		// The glyph ranges still include individual translate properties.
-		if (textParent) {
-			matrix.translateSelf(left - textParent.left, top - textParent.top);
+		if (layerParent) {
+			matrix.translateSelf(left - layerParent.left, top - layerParent.top);
 			// Scroll below the last scale moves glyphs without moving its pivot.
-			if (scrollBetween && parentLayer)
-				pendingY -= scrollBetween(transforms[0].element, parentLayer);
+			if (scrollBetween && scrollParent)
+				pendingY -= scrollBetween(transforms[0].element, scrollParent);
 			if (origin) {
 				matrix.e += origin.x;
 				matrix.f += origin.y;
 			}
 
-			text.layerTop = textParent.top + pendingY;
+			text.layerTop = layerParent.top + pendingY;
 		} else if (
 			text.layerTop !== null ||
 			!Number.isInteger(matrix.f + pendingY)
@@ -854,8 +907,8 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
-			layerOffset: textParent
-				? {x: textParent.left - left, y: textParent.top - top}
+			layerOffset: layerParent
+				? {x: layerParent.left - left, y: layerParent.top - top}
 				: null,
 		};
 	}
@@ -1049,23 +1102,26 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 	return temporarilySet(parent, key, 'none');
 };
 
-export const calculateTransforms = ({
-	layoutTranslation: inheritedTranslation,
-	filterHandled,
-	textMeasurement,
-	element,
-	rootElement,
-	transformStyleCache,
-	isolated,
-}: {
-	element: HTMLElement | SVGElement;
-	rootElement: HTMLElement | SVGElement;
-	transformStyleCache: TransformStyleCache;
-	isolated: boolean;
-	layoutTranslation: InternalState['layoutTranslation'] | null;
-	filterHandled: boolean | null;
-	textMeasurement: TextMeasurement | null;
-}) => {
+export const calculateTransforms = (
+	{
+		layoutTranslation: inheritedTranslation,
+		filterHandled,
+		textMeasurement,
+		element,
+		rootElement,
+		transformStyleCache,
+		isolated,
+	}: {
+		element: HTMLElement | SVGElement;
+		rootElement: HTMLElement | SVGElement;
+		transformStyleCache: TransformStyleCache;
+		isolated: boolean;
+		layoutTranslation: InternalState['layoutTranslation'] | null;
+		filterHandled: boolean | null;
+		textMeasurement: TextMeasurement | null;
+	},
+	captureBox: InternalState['captureBox'] = null,
+) => {
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
@@ -1075,7 +1131,7 @@ export const calculateTransforms = ({
 	let opacity = 1;
 	let hasCssTransform = false;
 	let filterRoot: Element | null = null;
-	let hasMotionPath = false;
+	let outermostPath = -1;
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
@@ -1089,7 +1145,7 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
-		if (cachedTransformStyle?.backgroundClip.includes('text')) clipsText = true;
+		if (cachedTransformStyle?.textClipBase) clipsText = true;
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
 		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
@@ -1143,7 +1199,7 @@ export const calculateTransforms = ({
 
 		if (computedStyle !== null) {
 			if (transformStyle.filter !== 'none') hasFilter = true;
-			if (transformStyle.backgroundClip.includes('text')) clipsText = true;
+			if (transformStyle.textClipBase) clipsText = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -1405,7 +1461,7 @@ export const calculateTransforms = ({
 			computedStyle: transformStyle,
 			element: parent,
 		});
-		hasMotionPath ||= transformable && motionPath;
+		if (transformable && motionPath) outermostPath = transforms.length;
 		const hasApplicableTransformCssValue =
 			transformable &&
 			(hasAnyTransformCssValue(transformStyle) ||
@@ -1642,6 +1698,7 @@ export const calculateTransforms = ({
 	const translatedLayer = (inherited: boolean) =>
 		(hasCssTransform || inherited) &&
 		transforms.every((t) => getTranslation(t.matrices) !== null);
+	const hasMotionPath = outermostPath >= 0;
 	const canSnapLayer = (upscaled: boolean | null, inherited: boolean) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
@@ -1714,16 +1771,158 @@ export const calculateTransforms = ({
 		(canvas || outerSvg) &&
 		(!Number.isInteger(layoutPixels(dimensions.width)) ||
 			!Number.isInteger(layoutPixels(dimensions.height)));
-	const snapReplacedBox =
-		(outerSvg ||
+	// Blink positions a rotating box on the layout grid before rotating it.
+	// Preserve the transform's own translation, including subpixel motion.
+	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
+	// Walk from the outside in. A nested rotation cannot retroactively
+	// move an unsnapped parent. Motion paths keep their own coordinates.
+	let localBoundary = outermostPath;
+	const groupsCanvasAt = (owner: Element, index: number) =>
+		owner.firstElementChild instanceof HTMLCanvasElement &&
+		!transforms.some(
+			(t, i) => i > index && getTranslation(t.matrices) !== null,
+		);
+	let rotationRoot: Element | null = null;
+	const keepsLocalPivot = (node: Element, index: number) => {
+		const clip = transformStyleCache.get(node)?.textClipBase;
+		return groupsCanvasAt(node, index) || (clip && clip !== 'border-box');
+	};
+
+	// A host without a transform is absent from the transform chain on
+	// descendant walks. Check the skipped wrappers below the last pivot.
+	const hasLocalHost = (owner: Element, index: number) => {
+		if (keepsLocalPivot(owner, index)) return true;
+		if (!rotationRoot) return false;
+		const boundary = transforms[index + 1].element;
+		for (
+			let node = owner.parentElement;
+			node && node !== boundary;
+			node = node.parentElement
+		) {
+			if (
+				((node.currentCSSZoom ?? 1) !== 1 || keepsLocalPivot(node, index)) &&
+				transformStyleCache.get(node)?.display !== 'contents'
+			)
+				return true;
+		}
+
+		return false;
+	};
+
+	for (let index = transforms.length - 1; index > outermostPath; index--) {
+		const {
+			element: owner,
+			matrices,
+			boundingClientRect: box,
+		} = transforms[index];
+		// A projected subtree keeps its own raster coordinates but still
+		// inherits any snapped rotation outside that subtree.
+		if (matrices.some((m) => !m.is2D)) {
+			localBoundary = index;
+			break;
+		}
+
+		// A scrollport's own displacement moves its contents, not its pivot.
+		// Keep the outer rotation and stop snapping at the first scrolled layer.
+		if (
+			rotationRoot &&
+			hasFractionalScroll(owner, transforms[index + 1].element, 'both')
+		) {
+			localBoundary = index;
+			break;
+		}
+
+		// Individual rotate and scale can cancel the transform list.
+		const resolved =
+			transforms[index].unresolved && box
+				? resolveOperations(
+						transforms[index],
+						getReferenceBox(transforms[index], box, true),
+					)
+				: matrices;
+		const linear = resolved.length ? combineMatrices(resolved) : null;
+		const rotates =
+			linear &&
+			Math.abs(linear.b) > Number.EPSILON &&
+			linear.b === -linear.c &&
+			linear.a === linear.d;
+		// A child rotation must not move the pivot of a scale painted
+		// on the original grid. Translation-only ancestors have no pivot.
+		if (!rotates && !rotationRoot) {
+			if (linear && asTranslation(linear) === null) break;
+			if (!zoomed) continue;
+		}
+
+		// A descendant can cancel its ancestor's zoom, so the leaf's
+		// effective zoom alone does not determine the rotation grid.
+		if ((owner.currentCSSZoom ?? 1) !== 1) {
+			localBoundary = index;
+			break;
+		}
+
+		// A text mask keeps its local pivot unless the bottom layer paints
+		// the whole border box. Use the owner's choice for descendants too.
+		if (hasLocalHost(owner, index)) {
+			localBoundary = index;
+			break;
+		}
+
+		if (!rotates) continue;
+
+		if (
+			!box ||
+			!Number.isInteger(layoutPixels(box.width)) ||
+			!Number.isInteger(layoutPixels(box.height)) ||
+			(index === 0 &&
+				(needsEffectPrecomposition ||
+					outerSvg ||
+					element instanceof HTMLImageElement ||
+					element instanceof HTMLVideoElement))
+		) {
+			localBoundary = index;
+			break;
+		}
+
+		rotationRoot ??= owner;
+	}
+
+	const groupedCanvas = rotationRoot !== null && groupsCanvasAt(element, 0);
+	// A canvas host can own its raster offset without owning the rotation.
+	if (groupedCanvas && rotationRoot !== element)
+		localBoundary = Math.max(localBoundary, 0);
+	// Filters and motion paths can keep the glyph baseline local even when the enclosing
+	// panel rotates on a snapped grid. Only inherit the ancestor pivot.
+	const localText =
+		textMeasurement &&
+		!textLayers &&
+		rotationRoot !== null &&
+		rotationRoot !== element;
+	if (localText) localBoundary = Math.max(localBoundary, 0);
+	const rotatingBox =
+		(!textMeasurement || localText) &&
+		(element instanceof HTMLElement || outerSvg) &&
+		rotationRoot !== null &&
+		(!groupedCanvas || rotationRoot !== element);
+	// Replaced elements and effect surfaces can inherit a rotating
+	// ancestor's pivot even when their own box is not eligible.
+	const snapViewport =
+		!needsEffectPrecomposition &&
+		!zoomed &&
+		((outerSvg && !fractionalSize) ||
 			(canvas &&
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
-				))) &&
-		!needsEffectPrecomposition &&
-		!hasMotionPath &&
-		(element.currentCSSZoom ?? 1) === 1 &&
-		(canvas || !fractionalSize) &&
+				)));
+	// A nested backdrop starts its own foreground walk. Leave its pivot
+	// relative to the enclosing filter instead of snapping it in viewport space.
+	const localBackdrop =
+		rotationRoot !== null &&
+		rootElement !== rotationRoot &&
+		getComputedStyle(rotationRoot).backdropFilter !== 'none' &&
+		getComputedStyle(rootElement).backdropFilter !== 'none';
+	const snapLayoutBox =
+		!localBackdrop &&
+		(rotatingBox || (snapViewport && !hasMotionPath)) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
@@ -1737,19 +1936,38 @@ export const calculateTransforms = ({
 					translate ||
 					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
 			)) &&
-		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		(rotatingBox || transforms.every((t) => t.matrices.every((m) => m.is2D))) &&
 		!hasFractionalScroll(
-			element,
+			rotatingBox && rotationRoot ? rotationRoot : element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
-	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
-		transforms,
-		snapLayers: Boolean(textLayers) || snapReplacedBox,
-		text: textLayers,
-		scrollBetween: null,
-		inherited: snapReplacedBox ? inheritedTranslation : null,
-	});
+	const combineTranslations = snapLayoutBox && rotatingBox;
+	const inheritedOffset = snapLayoutBox ? inheritedTranslation : null;
+	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
+		{
+			combineTranslations,
+			localBoundary: rotatingBox && snapLayoutBox ? localBoundary : null,
+			transforms,
+			snapLayers: Boolean(textLayers) || snapLayoutBox,
+			text: textLayers,
+			scrollBetween: null,
+			inherited: inheritedOffset,
+		},
+		combineTranslations ? captureBox : null,
+	);
+
+	if (snapLayoutBox && localText) {
+		// Text is painted at the original Range bounds. Move those bounds
+		// with the parent, leaving glyph offsets and the baseline intact.
+		totalMatrix.translateSelf(
+			paintBox.x - dimensions.x,
+			paintBox.y - dimensions.y,
+		);
+	} else if (snapLayoutBox && rotatingBox && (!canvas || zoomed)) {
+		paintBox.width = dimensions.width;
+		paintBox.height = dimensions.height;
+	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
 		const boundary = ancestor ?? verticalRoot;
@@ -1796,6 +2014,8 @@ export const calculateTransforms = ({
 	);
 	if (snappedYOnly) {
 		const vertical = composeTransforms({
+			combineTranslations: null,
+			localBoundary: null,
 			transforms,
 			snapLayers: true,
 			text: textMeasurement,
@@ -1879,6 +2099,8 @@ export const calculateTransforms = ({
 		if (!hasCssTransform || !canSnapText()) return null;
 		const measurement = textOrigin(null);
 		return composeTransforms({
+			combineTranslations: null,
+			localBoundary: null,
 			transforms,
 			snapLayers: true,
 			text: measurement,
@@ -1892,6 +2114,7 @@ export const calculateTransforms = ({
 		toReset.length = 0;
 	};
 
+	const paintDimensions = snapLayoutBox && !localText ? paintBox : dimensions;
 	return {
 		restore,
 		ownTransformOnly:
@@ -1899,8 +2122,13 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapReplacedBox ? paintBox : dimensions,
-
+		dimensions: paintDimensions,
+		hasSnappedLayout: Boolean(snapLayoutBox),
+		layoutDimensions: dimensions,
+		snappedImageBox:
+			element instanceof HTMLImageElement && paintDimensions !== dimensions
+				? paintDimensions
+				: null,
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
 		canSnapLayer,
@@ -1918,7 +2146,14 @@ export const calculateTransforms = ({
 				? element.getClientRects()
 				: null,
 		canSnapText,
-		getVerticalTextTranslation: () => {
+		getVerticalTextTranslation: (scale: number) => {
+			// Reposition the vertical text inside the SVG before glyph rasterization.
+			if (snapLayoutBox && rotatingBox && !textMeasurement)
+				return {
+					paintX: paintBox.x - dimensions.x,
+					paintY: paintBox.y - dimensions.y,
+				};
+			if (scale !== 1 || !/Firefox\//.test(navigator.userAgent)) return null;
 			const [layer] = transforms;
 			if (
 				transforms.length !== 1 ||
@@ -1950,6 +2185,8 @@ export const calculateTransforms = ({
 				return null;
 			const measurement = textOrigin(pivotY);
 			const {matrix} = composeTransforms({
+				combineTranslations: null,
+				localBoundary: null,
 				transforms,
 				snapLayers: true,
 				text: measurement,
@@ -1972,6 +2209,8 @@ export const calculateTransforms = ({
 			// bounds still include the individual translate.
 			measurement.layerTop = 0;
 			composeTransforms({
+				combineTranslations: null,
+				localBoundary: null,
 				transforms: ancestors,
 				snapLayers: true,
 				text: measurement,
@@ -1983,7 +2222,15 @@ export const calculateTransforms = ({
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
-			getSnappedLayer(origin)?.matrix ?? null,
+			getSnappedLayer(origin ?? inheritedOffset)?.matrix ??
+			// SVG text uses the original block coordinates even when the
+			// parent rotates about its snapped layout pivot.
+			(snapLayoutBox && rotatingBox && !textMeasurement
+				? totalMatrix.translate(
+						paintBox.x - dimensions.x,
+						paintBox.y - dimensions.y,
+					)
+				: null),
 		getSnappedLayer,
 		// The canvas itself may contribute an identity matrix during measurement.
 		hasCanvasParentZoom: () =>
@@ -2021,13 +2268,15 @@ export const calculateTransforms = ({
 				)) &&
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
+						combineTranslations,
+						localBoundary: combineTranslations ? localBoundary : null,
 						transforms,
 						snapLayers: true,
 						text: null,
 						scrollBetween: null,
-						inherited: origin,
+						inherited: origin ?? inheritedOffset,
 					})
-				: {matrix: totalMatrix, dimensions},
+				: {matrix: totalMatrix, dimensions: paintDimensions},
 		totalMatrix,
 		hasCssTransform,
 		// Even translate: 0 establishes a local SVG filter region in WebKit.

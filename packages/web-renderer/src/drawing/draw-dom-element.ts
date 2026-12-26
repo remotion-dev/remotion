@@ -522,6 +522,7 @@ const drawReplacedElement = async ({
 	layerTranslation,
 	drawable,
 	dimensions: borderBox,
+	snappedImageBox,
 	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
@@ -532,6 +533,7 @@ const drawReplacedElement = async ({
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	layerTranslation: InternalState['layoutTranslation'] | null;
 	drawable: HTMLImageElement | HTMLCanvasElement;
+	snappedImageBox: DOMRect | null;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
@@ -653,10 +655,12 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	// Counter-rotations can move the painted box even with an identity matrix.
+	// Use that box before subtracting a layer offset.
 	const snapOrigin = snappedCover
 		? dimensions
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
+			? (snappedImageBox ?? drawable.getBoundingClientRect())
 			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
@@ -905,6 +909,7 @@ export const drawDomElement = (
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
+	snappedImageBox: DOMRect | null = null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -941,6 +946,7 @@ export const drawDomElement = (
 					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,
 					drawable: node,
+					snappedImageBox,
 					dimensions,
 					computedStyle,
 					contextToDraw,

@@ -267,6 +267,7 @@ import {
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
 import {rotatedCaption} from './fixtures/rotated-caption';
+import {rotatedPanel} from './fixtures/rotated-panel';
 import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
@@ -485,6 +486,7 @@ export const Root: React.FC = () => {
 			<Composition {...multiLevelTransformOrigins} />
 			<Composition {...threeLevelTransformOrigins} />
 			<Composition {...pixelTransformOrigin} />
+			<Composition {...rotatedPanel} />
 			<Composition {...positionedSvg} />
 			<Composition {...svgLayoutOffset} />
 			<Composition {...complexNestedSvg} />
