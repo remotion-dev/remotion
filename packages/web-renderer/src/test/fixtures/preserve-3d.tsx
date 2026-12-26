@@ -842,6 +842,10 @@ export const orthographicFaces = {
 		null,
 		null,
 	),
+	// Moving the diagonal faces changes subpixel edge coverage.
+	// Keep the original origins and crop only the right and bottom margins.
+	width: 672,
+	height: 496,
 	id: 'orthographic-faces',
 } as const;
 
