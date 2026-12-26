@@ -619,14 +619,15 @@ export const processNode = async ({
 	);
 	const singleBlur =
 		brightness && /^blur\([^)]+\)$/.test(computedStyle.backdropFilter);
+	const panelFilter = precompositing.needsFilterPrecompositing;
+	const fadingColor =
+		opacity < 1 && panelFilter && isBackdropColorFilter(panelFilter);
 	const filteredPanel =
-		brightness &&
 		(singleBlur ||
-			(opacity === 1 &&
-				Number(brightness[1]) <= 1 &&
+			((fadingColor || (brightness && Number(brightness[1]) <= 1)) &&
 				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
 		totalMatrix.is2D &&
-		totalMatrix.b !== 0 &&
+		(totalMatrix.b !== 0 || opacity < 1) &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
 		scale === 1 &&
@@ -1773,19 +1774,21 @@ export const processNode = async ({
 		// paint behind the plane before filtering in local coordinates.
 		// Keep the filtered background separate until the foreground filter
 		// has been applied. Match the backdrop sampler's texture limits.
-		const separate =
+		const filteredBackdrop =
 			filteredPanel &&
-			singleBlur &&
-			layerScale === 1 &&
+			(layerScale === 1 ||
+				(layerScale === totalMatrix.a && totalMatrix.b === 0));
+		const panelWidth = layerPixelWidth ?? Math.ceil(layerRect.width);
+		const panelHeight = layerPixelHeight ?? Math.ceil(layerRect.height);
+		const separate =
+			filteredBackdrop &&
+			(singleBlur || opacity < 1) &&
 			!strips &&
 			!fullLayer.projectedRect &&
-			layerRect.width <= 16384 &&
-			layerRect.height <= 16384 &&
-			Math.ceil(layerRect.width) * Math.ceil(layerRect.height) <= 16 * 1024 ** 2
-				? new OffscreenCanvas(
-						layerPixelWidth ?? Math.ceil(layerRect.width),
-						layerPixelHeight ?? Math.ceil(layerRect.height),
-					)
+			panelWidth <= 16384 &&
+			panelHeight <= 16384 &&
+			panelWidth * panelHeight <= 16 * 1024 ** 2
+				? new OffscreenCanvas(panelWidth, panelHeight)
 				: null;
 		using _releaseBackdrop = separate
 			? {
@@ -1798,10 +1801,7 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop ||
-				maskedBackdrop ||
-				fadingBackdrop ||
-				(filteredPanel && layerScale === 1))
+			(planeBackdrop || maskedBackdrop || fadingBackdrop || filteredBackdrop)
 				? {
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
@@ -2469,7 +2469,11 @@ export const processNode = async ({
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			if (
-				opacityCanvas &&
+				(opacityCanvas ||
+					(filteredBackdrop &&
+						opacity < 1 &&
+						layerScale !== 1 &&
+						layerScale === totalMatrix.a)) &&
 				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
@@ -2484,11 +2488,12 @@ export const processNode = async ({
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (
-				is3DPrecomposition &&
-				unfilteredOpacity &&
-				element.childElementCount > 0 &&
-				!fullLayer.projectedRect &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
+				((filteredBackdrop && opacity < 1) ||
+					(is3DPrecomposition &&
+						unfilteredOpacity &&
+						element.childElementCount > 0 &&
+						!fullLayer.projectedRect &&
+						/Chrome\/|Chromium\//.test(userAgent))) &&
 				destinationRect.width === drawable.width &&
 				destinationRect.height === drawable.height &&
 				drawOpacityGroup(context, drawable, {

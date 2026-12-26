@@ -328,9 +328,34 @@ const ColorFirstGlass = () => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
+				inset: '8px 8px 32px',
 				backdropFilter: 'invert(1) blur(2px)',
 				filter: 'contrast(2)',
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 12,
+				top: 40,
+				width: 24,
+				height: 16,
+				backdropFilter: 'invert(1)',
+				filter: 'grayscale(1)',
+				opacity: 2 / 3,
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 52,
+				top: 40,
+				width: 24,
+				height: 16,
+				transform: 'scale(1.25)',
+				backdropFilter: 'invert(1)',
+				filter: 'brightness(0.8)',
+				opacity: 2 / 3,
 			}}
 		/>
 	</div>
