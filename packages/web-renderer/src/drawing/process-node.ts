@@ -1919,18 +1919,31 @@ export const processNode = async ({
 
 		// Limit the extra texture area to 4x even near the camera plane.
 		// Chromium halves the source until the next level would undersample
-		// the projected origin. Keep both dimensions on whole source texels.
-		const bitmapScale =
+		// the projected origin. A cover wrapper can also end on a partial texel.
+		const divisor =
 			tiltedPhoto && bitmapDensity !== null
-				? bitmapDensity /
-					2 ** Math.max(0, Math.floor(Math.log2(bitmapDensity / sourceScale)))
+				? 2 ** Math.max(0, Math.floor(Math.log2(bitmapDensity / sourceScale)))
+				: null;
+		const bitmapScale =
+			divisor !== null && bitmapDensity !== null
+				? bitmapDensity / divisor
+				: null;
+		const wholeTexels =
+			bitmapScale !== null &&
+			Number.isInteger(bitmapScale * rasterDimensions.width) &&
+			Number.isInteger(bitmapScale * rasterDimensions.height);
+		const partialCover =
+			!wholeTexels &&
+			bitmapScale !== null &&
+			bitmapScale > 1 &&
+			element.firstElementChild instanceof HTMLImageElement
+				? element.firstElementChild
 				: null;
 		// Reserve two texels for outward rounding and two for linear sampling.
 		const useBitmap =
 			bitmapScale !== null &&
 			bitmapScale <= 2 &&
-			Number.isInteger(bitmapScale * rasterDimensions.width) &&
-			Number.isInteger(bitmapScale * rasterDimensions.height) &&
+			(wholeTexels || partialCover !== null) &&
 			Math.ceil(Math.max(initialRect.width, initialRect.height) * bitmapScale) +
 				4 <=
 				MAX_LAYER_SIZE;
@@ -2159,7 +2172,7 @@ export const processNode = async ({
 
 		// A polygon clips the projected photo after Chromium has reduced its
 		// cover crop. A painted or rounded wrapper uses its own layer instead.
-		const projectedPhoto =
+		const unitPhoto =
 			is3DPrecomposition &&
 			scale === 1 &&
 			layerScale === 1 &&
@@ -2186,6 +2199,12 @@ export const processNode = async ({
 			element.firstElementChild instanceof HTMLImageElement
 				? element.firstElementChild
 				: null;
+		const projectedPhoto =
+			useBitmap && partialCover
+				? {image: partialCover, divisor, x: 1, y: 1}
+				: unitPhoto
+					? {image: unitPhoto, divisor: null, x: 1, y: 1}
+					: null;
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
@@ -2555,9 +2574,22 @@ export const processNode = async ({
 						canvas: drawable,
 					})
 				: null;
+			// The fitted edges snap separately on each axis. Map the captured
+			// texture back to the panel around the original image origin.
+			const projectedRect =
+				projectedPhoto && (projectedPhoto.x !== 1 || projectedPhoto.y !== 1)
+					? new DOMRect(
+							rasterDimensions.x +
+								(layerRect.x - rasterDimensions.x) / projectedPhoto.x,
+							rasterDimensions.y +
+								(layerRect.y - rasterDimensions.y) / projectedPhoto.y,
+							layerRect.width / projectedPhoto.x,
+							layerRect.height / projectedPhoto.y,
+						)
+					: layerRect;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: shadow?.rect ?? layerRect,
+				sourceRect: shadow?.rect ?? projectedRect,
 				tempCanvas: shadow?.canvas ?? drawable,
 				rectAfterTransforms,
 				internalState,

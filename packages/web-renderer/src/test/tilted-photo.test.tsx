@@ -537,13 +537,15 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium').for([
-	{clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)', angle: 12},
-	{clipPath: 'none', angle: 12},
-	{clipPath: 'none', angle: 0},
+	{clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)', angle: 12, height: 72},
+	{clipPath: 'none', angle: 12, height: 72},
+	{clipPath: 'none', angle: 12, height: 71},
+	{clipPath: 'none', angle: 0, height: 72},
 ])(
-	'reduces a cover crop before projecting a card at $angle degrees with clip-path $clipPath',
-	async ({clipPath, angle}) => {
-		// Reducing the visible 640 × 360 crop to 160 × 90 samples
+	'reduces a cover crop before projecting a card at $angle degrees with clip-path $clipPath (height $height)',
+	async ({clipPath, angle, height}) => {
+		// At height 71 the reduced crop spans 88.75 texels. Keep the same
+		// aspect ratio on the control to preserve that edge. Reduction samples
 		// halfway between each pair of two-pixel bands. Use an even contrast
 		// so both software and hardware sampling give exactly 100.
 		const source = document.createElement('canvas');
@@ -555,7 +557,7 @@ test.runIf(server.browser === 'chromium').for([
 		for (let y = 0; y < 480; y += 4) ctx.fillRect(0, y, 640, 2);
 		const bands = source.toDataURL();
 		source.width = clipPath === 'none' ? 160 : 128;
-		source.height = clipPath === 'none' ? 90 : 72;
+		source.height = height === 71 ? 120 : clipPath === 'none' ? 90 : 72;
 		ctx.fillStyle = '#646464';
 		ctx.fillRect(0, 0, source.width, source.height);
 		const reduced = source.toDataURL();
@@ -571,7 +573,7 @@ test.runIf(server.browser === 'chromium').for([
 							left: 16,
 							top: 20,
 							width: 128,
-							height: 72,
+							height,
 							transform: `perspective(220px) rotateY(${angle}deg)`,
 							clipPath,
 						}}

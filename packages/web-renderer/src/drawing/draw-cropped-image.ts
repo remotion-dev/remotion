@@ -2,6 +2,12 @@ import type {ObjectFitResult} from './calculate-object-fit';
 import {isColorTransparent} from './get-background-fill';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
+export type ProjectedPhoto = {
+	image: HTMLImageElement;
+	divisor: number | null;
+	x: number;
+	y: number;
+};
 type Crop = {
 	cached: {
 		image: HTMLImageElement;
@@ -233,7 +239,7 @@ export const drawCroppedImage = async ({
 	image: HTMLImageElement;
 	fit: ObjectFitResult;
 	buffers: ImageCropBuffer;
-	projected: boolean;
+	projected: ProjectedPhoto | null;
 	snapped: boolean;
 }) => {
 	const {
@@ -340,6 +346,42 @@ export const drawCroppedImage = async ({
 			}
 		} finally {
 			bitmap.close();
+		}
+	}
+
+	// Snap the crop origin to its own texture grid. Sampling the rounded
+	// CSS height at the width-derived density can reintroduce fine stripes.
+	if (projected?.divisor && a === d && a > 1 && b === 0 && c === 0) {
+		const {divisor} = projected;
+		const w = sourceWidth / divisor;
+		const h = sourceHeight / divisor;
+		const {e, f} = ctx.getTransform();
+		const x = Math.round(a * destX + e);
+		const y = Math.round(d * destY + f);
+		const pattern = ctx.createPattern(buffer.canvas, 'no-repeat');
+		if (
+			pattern &&
+			Math.abs(w - a * destWidth) <= 2 &&
+			Math.abs(h - d * destHeight) <= 2
+		) {
+			pattern.setTransform(
+				new DOMMatrix()
+					.translate(x, y)
+					.scale(1 / divisor)
+					.translate(left - sourceX, top - sourceY),
+			);
+			ctx.save();
+			try {
+				ctx.resetTransform();
+				ctx.fillStyle = pattern;
+				ctx.fillRect(x, y, w, h);
+			} finally {
+				ctx.restore();
+			}
+
+			projected.x = w / (destWidth * a);
+			projected.y = h / (destHeight * d);
+			return true;
 		}
 	}
 

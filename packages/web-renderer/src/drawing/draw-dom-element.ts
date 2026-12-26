@@ -527,7 +527,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
-	projected: boolean;
+	projected: InternalState['projectedPhoto'];
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -870,14 +870,16 @@ const drawReplacedElement = async ({
 		chromiumImage &&
 		(objectFit === 'cover' || objectFit === 'none') &&
 		(await drawCroppedImage({
-			projected: projected && objectFit === 'cover',
+			projected: objectFit === 'cover' ? projected : null,
 			ctx: contextToDraw,
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
 			// Software Chromium samples the scaled layer directly. Copying
 			// the source first changes the colors along interior edges.
-			snapped: snapImage && !(layerCover && hasHardImageEdges()),
+			snapped:
+				snapImage &&
+				(Boolean(projected?.divisor) || !layerCover || !hasHardImageEdges()),
 		}))
 	)
 		return;
@@ -943,7 +945,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
-					projected: node === projectedPhoto,
+					projected: node === projectedPhoto?.image ? projectedPhoto : null,
 					snappedCover,
 					canvasLayout,
 					parentZoom,
