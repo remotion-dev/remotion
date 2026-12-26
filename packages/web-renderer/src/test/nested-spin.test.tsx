@@ -1,8 +1,9 @@
 import {test} from 'vitest';
 import {server} from 'vitest/browser';
-import '../symbol-dispose';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
-import {expectNativePixels} from './expect-native-pixels';
+import {renderStillOnWeb} from '../render-still-on-web';
+import '../symbol-dispose';
+import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import {nestedSpin} from './fixtures/nested-spin';
 
 test.runIf(server.browser === 'chromium')(
@@ -218,5 +219,59 @@ test.runIf(server.browser === 'chromium')(
 			frame: 0,
 			scale: 1,
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the outer filter when the rotated sample is integral only at export scale',
+	async () => {
+		// At 1.2x this box spans 45 device pixels. Rounding its CSS width
+		// first would request a 45.6px texture and drop the filter.
+		const scene = (nested: boolean) => ({
+			id: 'RotatedSample',
+			width: 60,
+			height: 60,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							top: 10,
+							width: 37.5,
+							height: 37.5,
+							transform: 'rotate(90deg)',
+							backdropFilter: 'invert(1)',
+						}}
+					>
+						{nested ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 5,
+									backdropFilter: 'brightness(1)',
+								}}
+							/>
+						) : null}
+					</div>
+				</div>
+			),
+		});
+		const render = async (nested: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: scene(nested),
+					frame: 0,
+					scale: 1.2,
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+					inputProps: {},
+				})
+			).blob({format: 'png'});
+		const plain = await render(false);
+		const withChild = await render(true);
+		await expectExactPixels(scene(false), plain, withChild);
 	},
 );

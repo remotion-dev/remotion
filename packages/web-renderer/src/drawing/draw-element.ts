@@ -348,7 +348,9 @@ export const drawElement = async ({
 						state: internalState,
 						scale,
 						getPaintBox: () =>
-							hasCssTransform && !rotated ? rect : snapGradientBox(rect),
+							hasCssTransform && (!rotated || scale !== 1)
+								? rect
+								: snapGradientBox(rect),
 					})
 				: null;
 		const bounds = nested?.cutout ?? null;
