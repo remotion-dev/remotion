@@ -118,7 +118,7 @@ export const drawRoundedFill = async ({
 		)
 			return false;
 	} else if (
-		(!slices && matrix.a !== 1) ||
+		(!slices && matrix.a !== 1 && (!bordered || outlined)) ||
 		style.backgroundClip !== 'border-box' ||
 		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
