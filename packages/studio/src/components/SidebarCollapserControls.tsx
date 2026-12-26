@@ -36,8 +36,6 @@ export const SidebarCollapserControl: React.FC<{
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
-		selectedSidebarPanel,
-		toggleSidebarPanel,
 		rightSidebarTemporaryExpansion,
 		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
@@ -58,11 +56,6 @@ export const SidebarCollapserControl: React.FC<{
 	const rightSidebarStatus = useResponsiveSidebarStatus('right');
 
 	const toggleLeft = useCallback(() => {
-		if (experimentalNewLayout) {
-			toggleSidebarPanel(selectedSidebarPanel);
-			return;
-		}
-
 		if (mobileLayout || leftSidebarOverlayOpen) {
 			setLeftSidebarOverlayOpen((open) => !open);
 			return;
@@ -79,9 +72,6 @@ export const SidebarCollapserControl: React.FC<{
 			right: null,
 		});
 	}, [
-		experimentalNewLayout,
-		selectedSidebarPanel,
-		toggleSidebarPanel,
 		leftSidebarOverlayOpen,
 		leftSidebarStatus,
 		mobileLayout,
@@ -203,7 +193,7 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	useEffect(() => {
-		if (side === 'right' && !experimentalNewLayout) {
+		if (side !== 'left') {
 			return;
 		}
 
@@ -229,14 +219,7 @@ export const SidebarCollapserControl: React.FC<{
 			left.unregister();
 			zen.unregister();
 		};
-	}, [
-		experimentalNewLayout,
-		keybindings,
-		side,
-		toggleBoth,
-		toggleLeft,
-		settingsActive,
-	]);
+	}, [keybindings, side, toggleBoth, toggleLeft, settingsActive]);
 
 	useEffect(() => {
 		if (side !== 'right' || settingsActive) {
@@ -268,7 +251,7 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedDuringDrag !== side;
 	const label =
 		side === 'left' && (mobileLayout || leftSidebarOverlayOpen)
-			? `${expanded ? 'Close' : 'Open'} compositions`
+			? `${expanded ? 'Close' : 'Open'} ${experimentalNewLayout ? 'left sidebar' : 'compositions'}`
 			: `${expanded ? 'Collapse' : 'Expand'} ${side} sidebar`;
 
 	const renderSidebarIcon: RenderInlineAction = useCallback(
@@ -329,6 +312,11 @@ export const SidebarCollapserControl: React.FC<{
 				style={side === 'left' ? {marginRight: 4} : undefined}
 				aria-label={label}
 				aria-expanded={expanded}
+				aria-controls={
+					experimentalNewLayout && side === 'left' && expanded
+						? 'remotion-explorer-panel'
+						: undefined
+				}
 				aria-keyshortcuts={
 					shortcutsDisabled ? undefined : ariaShortcut || undefined
 				}

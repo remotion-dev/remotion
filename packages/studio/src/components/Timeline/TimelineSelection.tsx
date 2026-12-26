@@ -216,6 +216,21 @@ export type TimelineEasingSelection = Extract<
 
 export type TimelineSelectionInteraction = EditorSelectionInteraction;
 
+// Selecting a timeline item ends a text highlight, so that copying copies the
+// item and not text that was highlighted before.
+const clearTextHighlight = () => {
+	const {activeElement} = document;
+	if (
+		activeElement instanceof HTMLInputElement ||
+		activeElement instanceof HTMLTextAreaElement ||
+		(activeElement instanceof HTMLElement && activeElement.isContentEditable)
+	) {
+		return;
+	}
+
+	window.getSelection()?.removeAllRanges();
+};
+
 export const getTimelineSelectionInteraction = ({
 	shiftKey,
 	metaKey,
@@ -1518,6 +1533,7 @@ export const TimelineSelectionProvider: React.FC<{
 
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
+			clearTextHighlight();
 
 			if (!getStudioExperimentalNewLayout()) {
 				selectOptionsSidebarInspectorPanel();
@@ -1568,9 +1584,11 @@ export const TimelineSelectionProvider: React.FC<{
 
 			invalidateDuplicatedElementSelection();
 			advanceTimelineSelectionRevision();
-
-			if (items.length > 0 && !getStudioExperimentalNewLayout()) {
-				selectOptionsSidebarInspectorPanel();
+			if (items.length > 0) {
+				clearTextHighlight();
+				if (!getStudioExperimentalNewLayout()) {
+					selectOptionsSidebarInspectorPanel();
+				}
 			}
 
 			selectionScope.current = timelineSelectionScope;

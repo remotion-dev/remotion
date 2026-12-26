@@ -876,7 +876,7 @@ test('includes zoomed filter ink when path rotation cancels a transform', async 
 });
 
 test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
-	'preserves generated flex ink in a zoomed blur with %s overflow',
+	'preserves flex ink in a zoomed blur with %s overflow',
 	async (mode) => {
 		const rotated = mode === 'rotated';
 		const overflow = mode === 'rotated' ? 'visible' : mode;
@@ -884,20 +884,14 @@ test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
 		const height = rotated ? 40 : 200;
 		const result = await renderStillOnWeb({
 			composition: {
-				id: 'zoomed-generated-flex',
+				id: 'zoomed-flex',
 				width,
 				height,
 				durationInFrames: 1,
 				fps: 30,
 				component: () => (
 					<div style={{width: 20, height: 20, zoom: 2, filter: 'blur(0px)'}}>
-						<style>
-							{
-								'.flex-ink::before {content:"";height:80px;flex:none;background:red}'
-							}
-						</style>
 						<div
-							className="flex-ink"
 							style={{
 								display: 'flex',
 								flexDirection: 'column',
@@ -907,7 +901,9 @@ test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
 								overflow,
 								transform: rotated ? 'rotate(-90deg)' : undefined,
 							}}
-						/>
+						>
+							<div style={{height: 80, flex: 'none', background: 'red'}} />
+						</div>
 					</div>
 				),
 			},

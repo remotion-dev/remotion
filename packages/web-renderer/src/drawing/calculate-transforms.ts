@@ -5,7 +5,6 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -21,7 +20,6 @@ import {
 	type MaskImageInfo,
 	parseMaskImage,
 } from './mask-image';
-import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgInheritedEffects} from './svg-inherited-effects';
@@ -88,6 +86,8 @@ const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 		const child = walker.currentNode as Element;
 		const childStyle = getComputedStyle(child);
 		if (
+			// Backdrop sampling needs the unfiltered pixels of this group.
+			(childStyle.backdropFilter && childStyle.backdropFilter !== 'none') ||
 			childStyle.filter !== 'none' ||
 			(filter === 'blur(0px)' && childStyle.mixBlendMode !== 'normal')
 		)
@@ -871,22 +871,6 @@ const composeTransforms = ({
 	return {matrix, dimensions};
 };
 
-// A generated child may be the only source of depth. WebKit's native
-// capture flattens this case, so retain its existing host projection.
-const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
-	preserves3d(element, style) &&
-	hasGeneratedBoxes(element) &&
-	!isWebKit(navigator.userAgent) &&
-	['::before', '::after'].some((selector) => {
-		const pseudo = getComputedStyle(element, selector);
-		return (
-			pseudo.content === '""' &&
-			pseudo.display !== 'none' &&
-			(getIndividualTranslateZ(pseudo.translate) !== 0 ||
-				(pseudo.transform !== 'none' && !makeDOMMatrix(pseudo.transform).is2D))
-		);
-	});
-
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
 type ScrollAxis = 'vertical' | 'horizontal';
@@ -1204,8 +1188,7 @@ export const calculateTransforms = ({
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
 					(transformStyle.subtreeFilter ||
-						getLinearLayers(computedStyle) !== null ||
-						hasGeneratedBoxes(element))) ||
+						getLinearLayers(computedStyle) !== null)) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
@@ -1391,9 +1374,7 @@ export const calculateTransforms = ({
 					element: parent,
 				}) &&
 				transformStyle.perspective !== 'none' &&
-				(transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D)) ||
-					(elementComputedStyle &&
-						hasGeneratedDepth(element, elementComputedStyle)))
+				transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D))
 			) {
 				transforms.push({
 					element: parent,

@@ -64,10 +64,12 @@ export const getSplitterFlexBounds = ({
 		return {minFlex, maxFlex};
 	}
 
+	const maxFlexBySize =
+		maxFlexerSize === null ? 1 : maxFlexerSize / availableSize;
 	const minimum = Math.min(
 		1,
 		Math.max(
-			minFlex,
+			Math.min(minFlex, maxFlexBySize),
 			minFlexerSize === null ? 0 : minFlexerSize / availableSize,
 			maxAntiFlexerSize === null ? 0 : 1 - maxAntiFlexerSize / availableSize,
 		),
@@ -76,7 +78,7 @@ export const getSplitterFlexBounds = ({
 		minimum,
 		Math.min(
 			maxFlex,
-			maxFlexerSize === null ? 1 : maxFlexerSize / availableSize,
+			maxFlexBySize,
 			minAntiFlexerSize === null ? 1 : 1 - minAntiFlexerSize / availableSize,
 		),
 	);
