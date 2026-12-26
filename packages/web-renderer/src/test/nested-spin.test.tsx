@@ -109,78 +109,85 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each(['inside', 'beside'])(
-	'aligns a rotated caption %s a filtered layer',
-	async (placement) => {
-		const inside = placement === 'inside';
+test.runIf(server.browser === 'chromium')(
+	'aligns rotated single-line and wrapped captions near a filtered layer',
+	async () => {
 		const panel = {
 			position: 'absolute',
 			transform: 'rotate(90deg)',
 			backdropFilter: 'brightness(1)',
 		} as const;
 		await expectNativePixels({
-			columns: 4,
-			cases: [12.5, 12.25, 12.75, 12].flatMap((top, row) =>
-				[12.5, 12.25, 12.75, 12].map((left, index) => ({
-					frame: 0,
-					composition: {
-						id: (inside ? 'NestedCaption' : 'SiblingCaption') + row + index,
-						width: 112,
-						height: 112,
-						durationInFrames: 1,
-						fps: 30,
-						component: () => (
-							<div
-								style={{position: 'absolute', inset: 0, background: 'black'}}
-							>
+			columns: 8,
+			cases: ['inside', 'beside', 'wrapped', 'counter'].flatMap((placement) => {
+				const inside = placement === 'inside';
+				const wrapped = placement === 'wrapped' || placement === 'counter';
+				return [12.5, 12.25, 12.75, 12].flatMap((top, row) =>
+					[12.5, 12.25, 12.75, 12].map((left, index) => ({
+						frame: 0,
+						composition: {
+							id: placement + 'Caption' + row + index,
+							width: 112,
+							height: 112,
+							durationInFrames: 1,
+							fps: 30,
+							component: () => (
 								<div
-									style={{
-										...panel,
-										left: 4.25,
-										top: 4.25,
-										width: 104,
-										height: 104,
-									}}
+									style={{position: 'absolute', inset: 0, background: 'black'}}
 								>
 									<div
 										style={{
 											...panel,
-											backdropFilter: inside ? panel.backdropFilter : 'none',
-											left,
-											top,
-											width: 80,
-											height: 80,
-											color: 'white',
-											font: '16px monospace',
-											lineHeight: '21.5px',
+											left: 4.25,
+											top: 4.25,
+											width: 104,
+											height: 104,
 										}}
 									>
-										Hello
-										{inside ? (
+										<div
+											style={{
+												...panel,
+												transform:
+													placement === 'counter'
+														? 'rotate(-90deg)'
+														: panel.transform,
+												backdropFilter: inside ? panel.backdropFilter : 'none',
+												left,
+												top,
+												width: 80,
+												height: 80,
+												color: 'white',
+												font: '16px monospace',
+												lineHeight: '21.5px',
+											}}
+										>
+											{wrapped ? 'Hello wrapped caption' : 'Hello'}
+											{inside ? (
+												<div
+													style={{
+														position: 'absolute',
+														inset: '48px 16px 16px',
+														backdropFilter: 'invert(1)',
+													}}
+												/>
+											) : null}
+										</div>
+										{inside ? null : (
 											<div
 												style={{
 													position: 'absolute',
-													inset: '48px 16px 16px',
+													inset: '92px 16px 4px',
 													backdropFilter: 'invert(1)',
 												}}
 											/>
-										) : null}
+										)}
 									</div>
-									{inside ? null : (
-										<div
-											style={{
-												position: 'absolute',
-												inset: '92px 16px 4px',
-												backdropFilter: 'invert(1)',
-											}}
-										/>
-									)}
 								</div>
-							</div>
-						),
-					},
-				})),
-			),
+							),
+						},
+					})),
+				);
+			}),
 		});
 	},
 );

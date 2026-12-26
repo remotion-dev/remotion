@@ -646,7 +646,7 @@ export type TextMeasurement = {
 	scrollRoot: Element | null;
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
-	pivotX?: number | null;
+	pivotX: number | null;
 	pivotY: number | null;
 	pivotRoot: Element | null;
 	individualY: number;
@@ -697,6 +697,7 @@ export type ProjectedOrigin = {
 const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	layerTop: null,
 	pivotRoot: null,
+	pivotX: null,
 	pivotY,
 	individualY: 0,
 	upscaled: null,
@@ -1880,9 +1881,11 @@ export const calculateTransforms = ({
 	// applying CSS scale. Keep the original client rect for the layer walk.
 	const getSnappedLayer = (
 		inherited: {x: number; y: number} | ProjectedOrigin | null,
+		pivot: {x: number; y: number} | null,
 	) => {
 		if (!hasCssTransform || !canSnapText()) return null;
-		const measurement = textOrigin(null);
+		const measurement = textOrigin(pivot?.y ?? null);
+		measurement.pivotX = pivot?.x ?? null;
 		return composeTransforms({
 			transforms,
 			snapLayers: true,
@@ -2007,8 +2010,10 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
-			getSnappedLayer(origin)?.matrix ?? null,
+		getTextMatrix: (
+			origin: ProjectedOrigin | null,
+			pivot: {x: number; y: number} | null,
+		) => getSnappedLayer(origin, pivot)?.matrix ?? null,
 		getSnappedLayer,
 		// The canvas itself may contribute an identity matrix during measurement.
 		hasCanvasParentZoom: () =>

@@ -181,6 +181,30 @@ export const walkOverNode = async ({
 						) {
 							transform.e += x;
 							transform.f += y;
+							// A quarter turn maps the pixel grid onto itself. Split the local
+							// translation into whole pixels and an inverse-rotated remainder
+							// inside the SVG so canvas never resamples the glyphs.
+							if (
+								transform.a === 0 &&
+								transform.d === 0 &&
+								Math.abs(transform.b) === 1 &&
+								transform.c === -transform.b
+							) {
+								const e =
+									transform.e - parentRect.x - transform.b * parentRect.y;
+								const f =
+									transform.f - parentRect.y + transform.b * parentRect.x;
+								const dx = e - Math.round(e);
+								const dy = f - Math.round(f);
+								transform.e -= dx;
+								transform.f -= dy;
+								textRect = new DOMRect(
+									parentRect.x - transform.b * dy,
+									parentRect.y + transform.b * dx,
+									parentRect.width,
+									parentRect.height,
+								);
+							}
 						} else {
 							textRect = new DOMRect(
 								parentRect.x - x,

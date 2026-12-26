@@ -422,8 +422,8 @@ export const processNode = async ({
 				args: Parameters<DrawFn>[0] &
 					Pick<
 						ReturnType<typeof calculateTransforms>,
-						'getTextMatrix' | 'getVerticalTextTranslation'
-					>,
+						'getVerticalTextTranslation'
+					> & {getTextMatrix: () => DOMMatrix | null},
 		  ) => Promise<void>)
 		| null;
 	logLevel: LogLevel;
@@ -563,7 +563,7 @@ export const processNode = async ({
 		(transformedMask ||
 			(unfilteredOpacity && precompositing.needsIsolation) ||
 			(scaledInset && !scaledInsetPaint))
-			? transforms.getSnappedLayer(internalState.layoutTranslation)
+			? transforms.getSnappedLayer(internalState.layoutTranslation, null)
 			: null;
 	// Each tilted surface has an integer raster grid and a fractional layout
 	// cutout. Resolve child offsets against the grid of their owning surface.
@@ -2793,7 +2793,18 @@ export const processNode = async ({
 			? (args) =>
 					drawContent({
 						...args,
-						getTextMatrix: () => transforms.getTextMatrix(origin),
+						getTextMatrix: () =>
+							transforms.getTextMatrix(
+								origin,
+								internalState.backdropRoot &&
+									internalState.backdropRoot.textLeft !== null &&
+									internalState.textPivotY !== null
+									? {
+											x: internalState.backdropRoot.textLeft,
+											y: internalState.textPivotY,
+										}
+									: null,
+							),
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
