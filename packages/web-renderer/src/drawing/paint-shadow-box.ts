@@ -1,5 +1,6 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {scalePixelLengths} from './background-image-rect';
+import {layoutPixels} from './calculate-transforms';
 import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
@@ -159,15 +160,19 @@ export const prepareShadowBox = async ({
 	// Reapply individual translations after snapping both layout edges.
 	const tx = translation?.x ?? 0;
 	const ty = translation?.y ?? 0;
-	const layoutX = dimensions.left - tx;
-	const layoutY = dimensions.top - ty;
+	const layoutX = layoutPixels(dimensions.left - tx);
+	const layoutY = layoutPixels(dimensions.top - ty);
+	// Scale about the snapped center. The original matrix uses the
+	// fractional client rect and can cut off a shadow at either edge.
 	const originX = scaled
-		? Math.floor((Math.round(layoutX) + tx - x) * factor + totalMatrix.e) -
-			parentRect.x
+		? Math.floor(
+				Math.round(layoutX) + tx + width / 2 - (width / 2 + x) * factor,
+			) - parentRect.x
 		: left - x;
 	const originY = scaled
-		? Math.floor((Math.round(layoutY) + ty - y) * factor + totalMatrix.f) -
-			parentRect.y
+		? Math.floor(
+				Math.round(layoutY) + ty + height / 2 - (height / 2 + y) * factor,
+			) - parentRect.y
 		: top - y;
 	// Allow a partial pixel at each end of the scaled image.
 	const w = scaled

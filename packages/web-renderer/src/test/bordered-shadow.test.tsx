@@ -26,11 +26,14 @@ test.runIf(server.browser === 'chromium').each([5, 11, 19])(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'preserves individual translations when scaling a shadowed box',
+	'preserves clips and individual translations when scaling a shadowed box',
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [36, 37].map((frame) => ({composition: borderedShadow, frame})),
+			cases: [36, 37, 38, 39].map((frame) => ({
+				composition: borderedShadow,
+				frame,
+			})),
 		});
 	},
 );

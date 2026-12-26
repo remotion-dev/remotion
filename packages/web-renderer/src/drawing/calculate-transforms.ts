@@ -661,7 +661,7 @@ export type TextMeasurement = {
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
 // land just below the 0.5px boundary and shift the entire text layer.
-const layoutPixels = (value: number) => Math.round(value * 64) / 64;
+export const layoutPixels = (value: number) => Math.round(value * 64) / 64;
 export const snapTextOffset = (offset: number) =>
 	Math.round(layoutPixels(offset));
 
