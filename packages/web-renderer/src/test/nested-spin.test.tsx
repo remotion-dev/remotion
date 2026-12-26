@@ -61,3 +61,48 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'keeps inherited translation outside a rotated foreground inside an opacity group',
+	async () => {
+		await expectNativePixels({
+			frame: 0,
+			scale: 1,
+			composition: {
+				id: 'TranslatedSpin',
+				width: 60,
+				height: 60,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div style={{position: 'absolute', inset: 0, translate: '0.25px'}}>
+							<div style={{position: 'absolute', inset: 0, opacity: 0.75}}>
+								<div
+									style={{
+										position: 'absolute',
+										left: 10,
+										top: 10,
+										width: 40,
+										height: 30,
+										transform: 'rotate(90deg)',
+										backdropFilter: 'brightness(1)',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: 5,
+											backdropFilter: 'invert(1)',
+											backgroundColor: 'red',
+										}}
+									/>
+								</div>
+							</div>
+						</div>
+					</div>
+				),
+			},
+		});
+	},
+);

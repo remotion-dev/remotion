@@ -130,17 +130,21 @@ const nestedBounds = ({
 	// its translation is applied, even if the root itself is integral.
 	const outset = scale > 1 ? 0.5 : 0;
 	const root = getPaintBox();
+	// Keep inherited translations in the placement of the rotated layer.
+	// The foreground itself still paints on the panel's local pixel grid.
+	const dx = rotated && scale === 1 ? root.x - Math.round(root.x) : 0;
+	const dy = rotated && scale === 1 ? root.y - Math.round(root.y) : 0;
 	let x = Math.floor(
-		Math.min(bounds.left - outset - parent.left, root.left) * scale,
+		Math.min(bounds.left - outset - parent.left, root.left) * scale - dx,
 	);
 	let y = Math.floor(
-		Math.min(bounds.top - outset - parent.top, root.top) * scale,
+		Math.min(bounds.top - outset - parent.top, root.top) * scale - dy,
 	);
 	let right = Math.ceil(
-		Math.max(bounds.right + outset - parent.left, root.right) * scale,
+		Math.max(bounds.right + outset - parent.left, root.right) * scale - dx,
 	);
 	let bottom = Math.ceil(
-		Math.max(bounds.bottom + outset - parent.top, root.bottom) * scale,
+		Math.max(bounds.bottom + outset - parent.top, root.bottom) * scale - dy,
 	);
 	// Rotation can move offscreen foreground back into the viewport.
 	if (!rotated) {
@@ -165,11 +169,13 @@ const nestedBounds = ({
 	return {
 		raw: bounds,
 		deviceSize: {width, height},
+		left: x + dx,
+		top: y + dy,
 		outset,
 		panel: root,
 		cutout: new DOMRect(
-			parent.left + x / scale,
-			parent.top + y / scale,
+			parent.left + (x + dx) / scale,
+			parent.top + (y + dy) / scale,
 			width / scale,
 			height / scale,
 		),

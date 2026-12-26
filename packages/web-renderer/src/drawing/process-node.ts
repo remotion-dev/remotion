@@ -1841,6 +1841,7 @@ export const processNode = async ({
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
+				deviceSize: null,
 				cssFilterSurface: cssFilter !== null,
 				transparent: true,
 				cutout: plane?.toLayout(cutout) ?? cutout,
@@ -2743,7 +2744,10 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop, backdropMatrix} = await drawElement({
-		getBackdropMatrix: () => transforms.getProjectedFillGeometry(null).matrix,
+		getBackdropMatrix: () =>
+			transforms.getProjectedFillGeometry(
+				origin ?? internalState.layoutTranslation,
+			).matrix,
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		inlineFragments: transforms.inlineFragments,
@@ -2854,11 +2858,7 @@ export const processNode = async ({
 				context.resetTransform();
 			}
 
-			context.drawImage(
-				layer.canvas,
-				Math.round((cutout.x - parentRect.x) * scale),
-				Math.round((cutout.y - parentRect.y) * scale),
-			);
+			context.drawImage(layer.canvas, backdrop.left, backdrop.top);
 		} finally {
 			context.restore();
 			layer.canvas.width = 0;

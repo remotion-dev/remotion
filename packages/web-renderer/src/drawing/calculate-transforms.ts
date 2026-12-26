@@ -2006,7 +2006,9 @@ export const calculateTransforms = ({
 			),
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
-		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+		getProjectedFillGeometry: (
+			origin: ProjectedOrigin | {x: number; y: number} | null,
+		) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||

@@ -35,7 +35,7 @@ export const createLayer = async ({
 	cutout: DOMRect;
 	// Use known pixel extents directly. A CSS round trip can add a
 	// transparent row or column when scaling the cutout back up.
-	deviceSize?: {width: number; height: number};
+	deviceSize: {width: number; height: number} | null;
 	transparent: boolean;
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
