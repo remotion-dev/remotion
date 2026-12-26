@@ -877,7 +877,7 @@ export const drawRotatedBackdrop = async (
 	const factor = Math.hypot(panel.a, panel.b);
 
 	if (
-		!localCorners &&
+		(!localCorners || (factor > 1 + 1e-6 && hasHardImageEdges())) &&
 		(radius > 0 || factor > 1) &&
 		(panel.a === 0 || panel.b === 0)
 	) {
@@ -893,7 +893,9 @@ export const drawRotatedBackdrop = async (
 				Number.isInteger,
 			)
 		) {
-			const draw = colorFilter ? drawBackdropColor : drawBackdropBlur;
+			const draw = colorFilter
+				? drawBackdropColor
+				: (device: BackdropOptions) => paintBackdropBlur(device, false, factor);
 			if (
 				await draw({
 					...options,
@@ -905,7 +907,7 @@ export const drawRotatedBackdrop = async (
 					enlarged: factor > 1,
 					radius: deviceRadius,
 					paintCaption: null,
-					tint: 'rgba(0, 0, 0, 0)',
+					tint: localCorners ? options.tint : 'rgba(0, 0, 0, 0)',
 				})
 			)
 				return true;

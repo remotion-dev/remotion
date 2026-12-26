@@ -844,7 +844,7 @@ test.runIf(server.browser === 'chromium')(
 									width: 40,
 									height: 48,
 									transform: border
-										? 'rotate(90deg) scale(1.5)'
+										? 'rotate(90deg) scale(1.25)'
 										: 'rotate(90deg) scale(2)',
 								}}
 							>
