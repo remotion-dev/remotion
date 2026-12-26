@@ -34,6 +34,7 @@ import {
 } from './fixtures/background-image-url-pixelated';
 import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
+import {blurredTitle} from './fixtures/blurred-title';
 import {border} from './fixtures/border';
 import {borderIndividualSides} from './fixtures/border-individual-sides';
 import {borderRadius, nativeRoundedClipping} from './fixtures/border-radius';
@@ -785,6 +786,7 @@ export const Root: React.FC = () => {
 				<Composition {...lineHeight} />
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
+				<Composition {...blurredTitle} />
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
