@@ -358,6 +358,24 @@ const ColorFirstGlass = () => (
 				opacity: 2 / 3,
 			}}
 		/>
+		{/* Clip the filtered backdrop together with its foreground. */}
+		{['none', 'scale(2)'].map((transform, index) => (
+			<div
+				key={'clip-' + transform}
+				style={{
+					position: 'absolute',
+					left: index === 0 ? 2 : 82,
+					top: 44,
+					width: index === 0 ? 8 : 4,
+					height: 8,
+					transform,
+					clipPath: 'inset(0 0 50%)',
+					backdropFilter: 'invert(1)',
+					filter: 'grayscale(1)',
+					opacity: 2 / 3,
+				}}
+			/>
+		))}
 		{/* Mask the combined foreground and backdrop before fading. */}
 		{['rotateY(60deg)', 'none'].map((transform, index) => (
 			<div

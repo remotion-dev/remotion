@@ -638,7 +638,10 @@ export const processNode = async ({
 		opacity > 0 &&
 		(!precompositing.needsMaskImage || opacity < 1) &&
 		!precompositing.needsBlendMode &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.clipPath === 'none' ||
+			(fadingColor &&
+				computedStyle.clipPath.startsWith('inset(') &&
+				!precompositing.needsMaskImage)) &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;

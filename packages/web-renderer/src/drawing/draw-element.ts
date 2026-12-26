@@ -345,7 +345,8 @@ export const drawElement = async ({
 			plane?.filtered ||
 			plane?.masked ||
 			plane?.fading) &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.clipPath === 'none' ||
+			(plane?.filtered && computedStyle.clipPath.startsWith('inset('))) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
