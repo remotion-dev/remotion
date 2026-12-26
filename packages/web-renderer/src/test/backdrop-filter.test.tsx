@@ -421,12 +421,30 @@ const InvertedMask = () => (
 	</>
 );
 const DarkenedMask = () => (
-	<BlurWithMask
-		transform="scale(2)"
-		rounded={false}
-		opacity={1}
-		chain="brightness(0.5) blur(2px)"
-	/>
+	<>
+		<BlurWithMask
+			transform="scale(2)"
+			rounded={false}
+			opacity={1}
+			chain="brightness(0.5) blur(2px)"
+		/>
+		{[90, 180].map((angle, index) => (
+			<div
+				key={angle}
+				style={{
+					position: 'absolute',
+					left: 20 + 32 * index,
+					top: 40,
+					width: 16,
+					height: 16,
+					transform: `rotate(${angle}deg)`,
+					opacity: 2 / 3,
+					backdropFilter: 'invert(1)',
+					maskImage: 'linear-gradient(black 50%,transparent 50%)',
+				}}
+			/>
+		))}
+	</>
 );
 test.runIf(server.browser === 'chromium')(
 	'samples the parent before applying a mask to transformed or color-filtered panels',

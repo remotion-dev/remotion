@@ -552,14 +552,14 @@ export const processNode = async ({
 				(isBackdropColorFilter(computedStyle.backdropFilter) ||
 					(computedStyle.backdropFilter.includes('blur(') &&
 						splitBackdropBlur(computedStyle.backdropFilter) !== null))));
+	// A half turn has zero skew and negative diagonal entries.
 	// Keep the mask and the filter on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		maskFilter &&
-		(opacity === 1 || uniformScale) &&
 		scale === 1 &&
 		measured.is2D &&
-		(measured.b !== 0 || uniformScale) &&
+		(measured.b !== 0 || measured.a < 0 || uniformScale) &&
 		measured.a === measured.d &&
 		measured.b === -measured.c &&
 		!precompositing.needs3DTransformViaWebGL &&
@@ -2295,14 +2295,14 @@ export const processNode = async ({
 			)
 				return;
 
-			// Projected groups are already in device pixels. Match Chromium's
-			// group rounding once, after projecting the overlapping children.
+			// Fade the rotated mask or projected group as a single bitmap.
 			if (
-				is3DPrecomposition &&
-				unfilteredOpacity &&
-				element.childElementCount > 0 &&
-				!fullLayer.projectedRect &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
+				((fadingMask && transformedMask && layerScale === 1) ||
+					(is3DPrecomposition &&
+						unfilteredOpacity &&
+						element.childElementCount > 0 &&
+						!fullLayer.projectedRect &&
+						/Chrome\/|Chromium\//.test(userAgent))) &&
 				destinationRect.width === drawable.width &&
 				destinationRect.height === drawable.height &&
 				drawOpacityGroup(context, drawable, {
