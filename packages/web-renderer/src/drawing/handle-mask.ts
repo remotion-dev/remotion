@@ -60,6 +60,7 @@ const isTiledGradient = (
 };
 
 export const handleMask = async ({
+	getScaledMaskBox,
 	solidFill,
 	parentCanvas,
 	parentRect,
@@ -70,6 +71,7 @@ export const handleMask = async ({
 	scale,
 	internalState,
 }: {
+	getScaledMaskBox: (() => DOMRect) | null;
 	solidFill: string | null;
 	parentCanvas: OffscreenCanvas;
 	parentRect: DOMRect;
@@ -119,6 +121,7 @@ export const handleMask = async ({
 				? y
 				: 0;
 		const groupImage = await createCssMask({
+			getScaledMaskBox,
 			fill,
 			maskImageInfo,
 			maskRect,

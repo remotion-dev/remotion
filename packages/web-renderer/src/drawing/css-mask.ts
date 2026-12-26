@@ -12,6 +12,7 @@ import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 export const createCssMask = async ({
+	getScaledMaskBox,
 	fill,
 	maskImageInfo,
 	maskRect,
@@ -21,6 +22,7 @@ export const createCssMask = async ({
 	scale,
 	internalState,
 }: {
+	getScaledMaskBox: (() => DOMRect) | null;
 	fill: string | null;
 	maskImageInfo: Extract<MaskImageInfo, {type: 'layers'}>;
 	maskRect: DOMRect;
@@ -61,17 +63,31 @@ export const createCssMask = async ({
 		firstLayer.usesCustomBox &&
 		/Firefox\//.test(navigator.userAgent);
 	if (expand) images.push('linear-gradient(transparent,transparent)');
+	// CSS zoom snaps the resized gradient to whole pixels before painting.
+	// For a transformed radial reveal, preserve the original CSS ellipse.
+	const transformGradient =
+		getScaledMaskBox !== null &&
+		fill === null &&
+		images.length === 1 &&
+		firstLayer?.type === 'gradient' &&
+		firstLayer.value.startsWith('radial-gradient(') &&
+		maskImageInfo.style.maskClip === 'border-box' &&
+		maskImageInfo.style.maskOrigin === 'border-box' &&
+		maskImageInfo.style.maskSize === 'auto' &&
+		Number.isInteger(maskRect.width) &&
+		Number.isInteger(maskRect.height);
 	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
 		// Extra paint changes software Chromium's sampling of fractional tiles.
-		paintCapturePadding: !isBoxClippedTiledMask(maskImageInfo),
+		paintCapturePadding:
+			!transformGradient && !isBoxClippedTiledMask(maskImageInfo),
 		maskRect,
 		precomposeRect,
 		referenceRect: maskRect,
 		width,
 		height,
-		scale,
+		scale: transformGradient ? 1 : scale,
 	});
 	await appendMaskResources(
 		svg,
@@ -113,7 +129,23 @@ export const createCssMask = async ({
 	if (empty && maskImageInfo.layers.some((layer) => layer?.type === 'url'))
 		target.style.display = 'none';
 
-	if (fill !== null) {
+	if (transformGradient) {
+		// The layout origin snaps before scaling around the transform origin.
+		// Preserve that correction in destination pixels.
+		const snapped = getScaledMaskBox();
+		const left =
+			(maskRect.left - precomposeRect.left) * scale +
+			(snapped.left - maskRect.left);
+		const top =
+			(maskRect.top - precomposeRect.top) * scale +
+			(snapped.top - maskRect.top);
+		Object.assign(target.style, {
+			left: '0px',
+			top: '0px',
+			transformOrigin: '0 0',
+			transform: `translate(${left}px, ${top}px) scale(${scale})`,
+		});
+	} else if (fill !== null) {
 		const left = (maskRect.left - precomposeRect.left) * scale;
 		const top = (maskRect.top - precomposeRect.top) * scale;
 		// Keep the subpixel part in the transform so layout cannot snap it.
