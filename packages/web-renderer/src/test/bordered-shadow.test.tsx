@@ -12,6 +12,7 @@ test.runIf(server.browser === 'chromium').each([
 	{name: 'solid borders with outer shadows', frames: [0, 2, 17]},
 	{name: 'centered scales', frames: [13, 18, 16]},
 	{name: 'spread shadows on fractional cards', frames: [26, 29, 33]},
+	{name: 'inset shadows and a scaled outer shadow', frames: [11, 19]},
 ])('aligns $name at frames $frames', async ({frames}) => {
 	await expectNativePixels({
 		columns: frames.length,
@@ -19,11 +20,11 @@ test.runIf(server.browser === 'chromium').each([
 	});
 });
 
-// Keep inset edges and the remaining fractional scale at the viewport origin.
-test.runIf(server.browser === 'chromium').each([5, 11, 19])(
-	'paints the shadow and border at frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: borderedShadow, frame, scale: 1});
+// Moving the sharp inset shadow horizontally changes edge pixels in Chromium.
+test.runIf(server.browser === 'chromium')(
+	'paints the sharp inset shadow at the viewport origin',
+	async () => {
+		await expectNativePixels({composition: borderedShadow, frame: 5, scale: 1});
 	},
 );
 
