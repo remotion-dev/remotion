@@ -419,6 +419,9 @@ const canSamplePhotoDirectly = (card: Element, root: Element) => {
 		if (node.parentElement && node.parentElement.childElementCount > 1) {
 			for (const sibling of Array.from(node.parentElement.children)) {
 				if (sibling === node) continue;
+				// Only direct images share the card's layout grid.
+				if (node === image && card !== image && sibling.querySelector('img'))
+					return false;
 				const other = getComputedStyle(sibling);
 				if (
 					other.backdropFilter !== 'none' ||
@@ -1051,6 +1054,7 @@ export const processNode = async ({
 			(element.currentCSSZoom ?? 1) === 1 &&
 			(element instanceof HTMLImageElement ||
 				element instanceof HTMLDivElement) &&
+			Math.max(dimensions.width, dimensions.height) <= MAX_LAYER_SIZE &&
 			canSamplePhotoDirectly(element, rootElement) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		let rotatedTop = internalState.textPivotY;
@@ -1949,10 +1953,14 @@ export const processNode = async ({
 		const capture = async (cutout: DOMRect) => {
 			const rotatedPhoto =
 				devicePhoto && cutout === devicePhoto
-					? element instanceof HTMLImageElement
-						? element
-						: element.firstElementChild
+					? element
 					: internalState.rotatedPhoto;
+			// Overflow and raster bounds can still force a local bitmap.
+			const localPhoto =
+				rotatePhoto &&
+				!devicePhoto &&
+				textPivotY === null &&
+				Boolean(element.textContent?.trim());
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
 				cssFilterSurface: cssFilter !== null,
@@ -1965,6 +1973,7 @@ export const processNode = async ({
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
+					localPhoto ||
 					rotatedPhoto !== internalState.rotatedPhoto ||
 					flatProjection ||
 					internalState.flatProjection ||
@@ -2019,11 +2028,11 @@ export const processNode = async ({
 										? rebaseProjectedOrigin(element, cutout, origin)
 										: null),
 								textAncestorY,
-								textPivotY,
+								textPivotY: localPhoto ? dimensions.top : textPivotY,
 								rotatedTextLayer:
 									rotatedPivot || internalState.rotatedTextLayer,
 								textPivotRoot:
-									pivot || rotatedTop !== internalState.textPivotY
+									localPhoto || pivot || rotatedTop !== internalState.textPivotY
 										? element
 										: internalState.textPivotRoot,
 								textPivotOffsetX: offsetX,
@@ -2861,7 +2870,12 @@ export const processNode = async ({
 	// Snap the photo in its own walk. A cover image can already be aligned
 	// here, so shifting the entire capture would apply the offset twice.
 	const alignedGeometry =
-		snappedCover || snapRounded || element === internalState.rotatedPhoto
+		snappedCover ||
+		snapRounded ||
+		(internalState.rotatedPhoto &&
+			element instanceof HTMLImageElement &&
+			(element === internalState.rotatedPhoto ||
+				element.parentElement === internalState.rotatedPhoto))
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {

@@ -79,10 +79,10 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'keeps the rounded photo clip in place when a caption is outside the clip',
+	'keeps a clipped photo aligned with an image sibling or an out-of-clip caption',
 	async () => {
 		const src = makePattern(true);
-		const render = async (caption: boolean) =>
+		const render = async (caption: boolean, sibling?: 'hidden' | 'behind') =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -103,7 +103,21 @@ test.runIf(server.browser === 'chromium')(
 									clipPath: 'inset(6px 6px 40px round 16px)',
 								}}
 							>
-								<Img src={src} style={{width: '100%', height: '100%'}} />
+								{sibling ? (
+									<Img
+										src={src}
+										style={{
+											display: sibling === 'hidden' ? 'none' : 'block',
+											position: 'absolute',
+											width: '100%',
+											height: '100%',
+										}}
+									/>
+								) : null}
+								<Img
+									src={src}
+									style={{position: 'absolute', width: '100%', height: '100%'}}
+								/>
 								{caption ? (
 									<div
 										style={{
@@ -115,6 +129,80 @@ test.runIf(server.browser === 'chromium')(
 										Caption
 									</div>
 								) : null}
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const reference = await render(false);
+		expect(
+			(await compareNativePixels(reference, await render(false, 'behind')))
+				.mismatchedPixels,
+		).toBe(0);
+		expect(
+			(await compareNativePixels(reference, await render(false, 'hidden')))
+				.mismatchedPixels,
+		).toBe(0);
+		expect(
+			(await compareNativePixels(reference, await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the local caption pivot when an oversized card falls back',
+	async () => {
+		const src = makePattern(true);
+		const render = async (photo: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'WidePhoto',
+						width: 264,
+						height: 180,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: 36.5,
+									top: 30.5,
+									width: 4200,
+									height: 120,
+									transformOrigin: 'top left',
+									transform: 'rotate(9deg)',
+									clipPath: 'inset(0 round 8px)',
+								}}
+							>
+								{photo ? (
+									<Img
+										src={src}
+										style={{
+											position: 'absolute',
+											visibility: 'hidden',
+											width: '100%',
+											height: '100%',
+										}}
+									/>
+								) : (
+									<div />
+								)}
+								<div
+									style={{
+										position: 'absolute',
+										left: 20,
+										top: 32,
+										font: '16px/21px Arial',
+									}}
+								>
+									Wide caption
+								</div>
 							</div>
 						),
 					},
