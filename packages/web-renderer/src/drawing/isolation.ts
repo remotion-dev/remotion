@@ -189,12 +189,14 @@ export const preserves3d = (
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	blendGroups,
 	interleavedGroups,
 	visibility,
 	rootElement,
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
+	blendGroups: WeakSet<Element>;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
@@ -339,11 +341,10 @@ export const getElementsNeedingIsolation = ({
 
 		let ancestor = element.parentElement;
 		while (ancestor && ancestor !== rootElement) {
-			if (isolatedElements.has(ancestor)) {
-				break;
-			}
-
-			if (createsStackingContext(ancestor)) {
+			if (isolatedElements.has(ancestor) || createsStackingContext(ancestor)) {
+				// A clip may have isolated this group before we reached the
+				// blending descendant. Its backdrop still needs a separate pass.
+				blendGroups.add(ancestor);
 				isolatedElements.add(ancestor);
 				break;
 			}

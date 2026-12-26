@@ -114,6 +114,7 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
+		blendGroups: new WeakSet<Element>(),
 		projectedBackdrop: null as {
 			screen: OffscreenCanvasRenderingContext2D | null;
 			deferredBlur: {paint: (() => Promise<void>) | null} | null;

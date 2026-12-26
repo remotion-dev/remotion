@@ -305,7 +305,8 @@ export const drawElement = async ({
 		computedStyle.clipPath !== 'none' &&
 		chromiumBackdrop &&
 		backdropFilter.startsWith('blur(') &&
-		scale === 1 &&
+		(scale === 1 ||
+			(plane?.deferredBlur && internalState.promotedClip === element)) &&
 		zoom === 1 &&
 		totalMatrix.isIdentity &&
 		/^(inset|circle|ellipse|polygon|path)\(.+\)$/.test(

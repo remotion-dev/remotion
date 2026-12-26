@@ -1799,15 +1799,6 @@ export const processNode = async ({
 		);
 		const isolatedBackdrop =
 			simpleBackdropGroup && (opacity === 1 || fadingClip) && !clip;
-		// A device-space capture restores the rotation for the source.
-		// Keep the clip on that source because the destination has no rotation.
-		const blurShape =
-			!rasterizeInDeviceSpace &&
-			isolatedBackdrop &&
-			backdropBlur &&
-			hasCurvedOrDiagonalClip(computedStyle)
-				? computedStyle.clipPath
-				: null;
 		const clippedBackdrop =
 			typeof clip === 'string' &&
 			backdropBlur &&
@@ -1848,25 +1839,44 @@ export const processNode = async ({
 			: rasterParent;
 		// Keep the filtered scene out of the blending child’s input.
 		const separateBlur =
-			(isolatedBackdrop || (clippedBackdrop && simpleBackdropGroup)) &&
+			simpleBackdropGroup &&
+			(isolatedBackdrop || clippedBackdrop || fadingBackdrop) &&
 			backdropBlur &&
 			scale === 1 &&
-			totalMatrix.isIdentity &&
-			computedStyle.borderWidth === '0px' &&
+			(totalMatrix.isIdentity ||
+				scaledInput ||
+				(directInput &&
+					totalMatrix.a === 1 &&
+					Number.isInteger(totalMatrix.e) &&
+					Number.isInteger(totalMatrix.f))) &&
+			(computedStyle.borderWidth === '0px' ||
+				computedStyle.borderRadius === '0px') &&
 			computedStyle.boxShadow === 'none' &&
-			element.childElementCount === 1 &&
-			element.firstElementChild !== null &&
-			getComputedStyle(element.firstElementChild).mixBlendMode !== 'normal';
-		// A curved clip must cover the whole panel once, after the child
-		// has blended with the foreground and the blur is behind them.
-		const deferredBlur =
+			internalState.blendGroups.has(element);
+		// A fade or a scale acts on the completed foreground and blur.
+		const deferBlend =
 			separateBlur &&
-			opacity === 1 &&
 			!strips &&
 			!plane &&
 			computedStyle.borderRadius === '0px' &&
-			computedStyle.clip === 'auto' &&
-			(blurShape || (typeof clip === 'string' && clip.startsWith('inset(')))
+			computedStyle.clip === 'auto';
+		const groupBlend = deferBlend && (scaledInput || opacity < 1);
+		// A device-space capture restores the rotation for the source.
+		// Keep the clip on that source because the destination has no rotation.
+		const blurShape =
+			!rasterizeInDeviceSpace &&
+			isolatedBackdrop &&
+			backdropBlur &&
+			(hasCurvedOrDiagonalClip(computedStyle) ||
+				(groupBlend && computedStyle.clipPath.startsWith('inset(')))
+				? computedStyle.clipPath
+				: null;
+		// Apply the clip once after the child has blended with the foreground.
+		const deferredBlur =
+			deferBlend &&
+			(blurShape ||
+				(typeof clip === 'string' && clip.startsWith('inset(')) ||
+				(groupBlend && computedStyle.clipPath === 'none'))
 				? {paint: null as (() => Promise<void>) | null}
 				: null;
 		const projectedBackdrop =
@@ -1888,7 +1898,7 @@ export const processNode = async ({
 							!plane &&
 							opacity === 1 &&
 							((totalMatrix.b !== 0 && computedStyle.borderRadius === '0px') ||
-								separateBlur) &&
+								(separateBlur && !scaledInput)) &&
 							Number.isInteger(dimensions.width * scale) &&
 							Number.isInteger(dimensions.height * scale) &&
 							(computedStyle.clipPath === 'none' ||
