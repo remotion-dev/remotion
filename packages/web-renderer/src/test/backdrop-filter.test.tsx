@@ -1041,9 +1041,12 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 	},
 );
 test.runIf(server.browser === 'chromium')(
-	'samples only paint inside a backdrop root established by a clip, animation or will-change',
+	'respects backdrop boundaries for bordered filters, clips, animations and will-change',
 	async () => {
 		const hints = [
+			'bordered',
+			// Chromium still samples outside when animated clip-path resolves to none.
+			'clip-path-animation',
 			'opacity-animation',
 			'filter-animation',
 			'backdrop-filter-animation',
@@ -1076,15 +1079,21 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										...box,
-										...(hint.endsWith('-animation')
-											? {animation: hint + ' 1s -0.5s paused'}
-											: hint === 'clip'
-												? {clipPath: 'circle(50%)'}
-												: {willChange: hint}),
+										...(hint === 'bordered'
+											? {
+													borderBlock: '1px solid red',
+													backdropFilter: 'invert(1)',
+												}
+											: hint.endsWith('-animation')
+												? {animation: hint + ' 1s -0.5s paused'}
+												: hint === 'clip'
+													? {clipPath: 'circle(50%)'}
+													: {willChange: hint}),
 									}}
 								>
 									{hint.endsWith('-animation') ? (
 										<style>{`
+                                     @keyframes clip-path-animation {from {clip-path:inset(4px)} 25%, to {clip-path:none}}
                                      @keyframes opacity-animation {from {opacity:0} 25%, to {opacity:1}}
                                      @keyframes filter-animation {from {filter:blur(1px)} 25%, to {filter:none}}
                                      @keyframes backdrop-filter-animation {from {backdrop-filter:blur(1px)} 25%, to {backdrop-filter:none}}

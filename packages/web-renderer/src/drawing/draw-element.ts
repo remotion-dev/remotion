@@ -342,12 +342,15 @@ export const drawElement = async ({
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
-		const plainBackdrop =
-			computedStyle.boxShadow === 'none' &&
-			computedStyle.borderWidth === '0px' &&
-			!shadowBox;
+		const shadowless = computedStyle.boxShadow === 'none' && !shadowBox;
+		const plainBackdrop = shadowless && computedStyle.borderWidth === '0px';
+		// Square borders are painted in the foreground pass. Rounded
+		// borders still need to share the antialiased backdrop edge.
 		const nested =
-			chromiumBackdrop && totalMatrix.isIdentity && plainBackdrop
+			chromiumBackdrop &&
+			totalMatrix.isIdentity &&
+			shadowless &&
+			(radius === 0 || plainBackdrop)
 				? nestedBounds({
 						element,
 						parent: parentRect,
