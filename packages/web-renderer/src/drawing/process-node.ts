@@ -2695,19 +2695,13 @@ export const processNode = async ({
 		// A fractional scroll can suppress snapping before the rotation is
 		// removed. Preserve that decision in the translation-only text walk.
 		const skipSnap = rotated && !transforms.canSnapText();
+		const parentLeft = internalState.backdropRoot?.textLeft ?? null;
 		const snapped =
 			rotated &&
 			!skipSnap &&
 			(internalState.textPivotY === null || parentPivot !== null)
-				? transforms.getBackdropTextOrigin(origin)
+				? transforms.getBackdropTextOrigin(origin, parentLeft, parentPivot)
 				: null;
-		const parentLeft = internalState.backdropRoot?.textLeft ?? null;
-		const relativeLeft =
-			parentPivot === null || parentLeft === null || !snapped
-				? null
-				: snapped.left - parentLeft;
-		const relativeTop =
-			parentPivot === null || !snapped ? null : snapped.top - parentPivot;
 		const outer = transforms.getOuterTranslation(origin);
 		// Each new transform walk must include translations above the panel.
 		return {
@@ -2736,16 +2730,8 @@ export const processNode = async ({
 			},
 			...(snapped
 				? {
-						textPivotOffsetX:
-							internalState.textPivotOffsetX +
-							(relativeLeft === null
-								? snapped.x
-								: Math.round(relativeLeft) - relativeLeft),
-						textPivotOffsetY:
-							internalState.textPivotOffsetY +
-							(relativeTop === null
-								? snapped.y
-								: Math.round(relativeTop) - relativeTop),
+						textPivotOffsetX: internalState.textPivotOffsetX + snapped.x,
+						textPivotOffsetY: internalState.textPivotOffsetY + snapped.y,
 						textPivotY: snapped.top,
 						textPivotRoot: element,
 						rotatedTextLayer: true,

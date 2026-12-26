@@ -4,7 +4,11 @@ import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {nestedSpin} from './fixtures/nested-spin';
 
 test.runIf(server.browser === 'chromium')(
@@ -119,75 +123,87 @@ test.runIf(server.browser === 'chromium')(
 		} as const;
 		await expectNativePixels({
 			columns: 8,
-			cases: ['inside', 'beside', 'wrapped', 'counter'].flatMap((placement) => {
-				const inside = placement === 'inside';
-				const wrapped = placement === 'wrapped' || placement === 'counter';
-				return [12.5, 12.25, 12.75, 12].flatMap((top, row) =>
-					[12.5, 12.25, 12.75, 12].map((left, index) => ({
-						frame: 0,
-						composition: {
-							id: placement + 'Caption' + row + index,
-							width: 112,
-							height: 112,
-							durationInFrames: 1,
-							fps: 30,
-							component: () => (
-								<div
-									style={{position: 'absolute', inset: 0, background: 'black'}}
-								>
+			cases: ['inside', 'beside', 'wrapped', 'counter', 'translated'].flatMap(
+				(placement) => {
+					const inside = placement === 'inside' || placement === 'translated';
+					const wrapped = placement === 'wrapped' || placement === 'counter';
+					return [12.5, 12.25, 12.75, 12].flatMap((top, row) =>
+						[12.5, 12.25, 12.75, 12].map((left, index) => ({
+							frame: 0,
+							composition: {
+								id: placement + 'Caption' + row + index,
+								width: 112,
+								height: 112,
+								durationInFrames: 1,
+								fps: 30,
+								component: () => (
 									<div
 										style={{
-											...panel,
-											left: 4.25,
-											top: 4.25,
-											width: 104,
-											height: 104,
+											position: 'absolute',
+											inset: 0,
+											background: 'black',
 										}}
 									>
 										<div
 											style={{
 												...panel,
-												transform:
-													placement === 'counter'
-														? 'rotate(-90deg)'
-														: panel.transform,
-												backdropFilter: inside ? panel.backdropFilter : 'none',
-												left,
-												top,
-												width: 80,
-												height: 80,
-												color: 'white',
-												font: '16px monospace',
-												lineHeight: '21.5px',
+												left: 4.25,
+												top: 4.25,
+												width: 104,
+												height: 104,
 											}}
 										>
-											{wrapped ? 'Hello wrapped caption' : 'Hello'}
-											{inside ? (
+											<div
+												style={{
+													...panel,
+													transform:
+														placement === 'counter'
+															? 'rotate(-90deg)'
+															: panel.transform,
+													translate:
+														placement === 'translated'
+															? '0.25px 0px'
+															: undefined,
+													backdropFilter: inside
+														? panel.backdropFilter
+														: 'none',
+													left,
+													top,
+													width: 80,
+													height: 80,
+													color: 'white',
+													font: '16px monospace',
+													lineHeight: '21.5px',
+												}}
+											>
+												{wrapped ? 'Hello wrapped caption' : 'Hello'}
+												{inside ? (
+													<div
+														style={{
+															position: 'absolute',
+															inset: '48px 16px 16px',
+															backdropFilter: 'invert(1)',
+														}}
+													/>
+												) : null}
+											</div>
+											{inside ? null : (
 												<div
 													style={{
 														position: 'absolute',
-														inset: '48px 16px 16px',
+														inset: '92px 16px 4px',
 														backdropFilter: 'invert(1)',
 													}}
 												/>
-											) : null}
+											)}
 										</div>
-										{inside ? null : (
-											<div
-												style={{
-													position: 'absolute',
-													inset: '92px 16px 4px',
-													backdropFilter: 'invert(1)',
-												}}
-											/>
-										)}
 									</div>
-								</div>
-							),
-						},
-					})),
-				);
-			}),
+								),
+							},
+						})),
+					);
+				},
+			),
 		});
 	},
 );
@@ -437,13 +453,18 @@ test.runIf(server.browser === 'chromium')(
 				</div>
 			),
 		});
-		await expectNativePixels({
-			columns: 2,
-			cases: [false, true].map((clamped) => ({
-				composition: scene(clamped),
-				frame: 0,
-			})),
-		});
+		const composition = makeNativeGrid(
+			{
+				columns: 2,
+				cases: [false, true].map((clamped) => ({
+					composition: scene(clamped),
+					frame: 0,
+				})),
+			},
+			'white',
+		);
+		for (const scale of [1, 2])
+			await expectNativePixels({composition, frame: 0, scale});
 	},
 );
 

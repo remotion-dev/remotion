@@ -166,7 +166,6 @@ export const walkOverNode = async ({
 					// the missing text offset inside the SVG before rasterizing it.
 					let textRect = parentRect;
 					if (
-						scale === 1 &&
 						internalState.backdropRoot?.rotated &&
 						!internalState.disableTextSnap &&
 						args.computedStyle.writingMode === 'horizontal-tb'
@@ -185,6 +184,7 @@ export const walkOverNode = async ({
 							// translation into whole pixels and an inverse-rotated remainder
 							// inside the SVG so canvas never resamples the glyphs.
 							if (
+								scale === 1 &&
 								transform.a === 0 &&
 								transform.d === 0 &&
 								Math.abs(transform.b) === 1 &&

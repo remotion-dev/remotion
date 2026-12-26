@@ -1971,8 +1971,14 @@ export const calculateTransforms = ({
 		},
 		// Match the nearest non-translation layer used by the text walk.
 		// The rotated wrapper may be outside the restarted panel capture.
-		getBackdropTextOrigin: (origin: ProjectedOrigin | null) => {
-			const text = textOrigin(null);
+		getBackdropTextOrigin: (
+			origin: ProjectedOrigin | null,
+			pivotX: number | null,
+			pivotY: number | null,
+		) => {
+			// Snap relative layout before reapplying individual translations.
+			const text = textOrigin(pivotY);
+			text.pivotX = pivotX;
 			const {textParent, layerOffset} = composeTransforms({
 				transforms,
 				snapLayers: true,

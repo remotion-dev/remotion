@@ -420,7 +420,8 @@ export const drawTextWithSvg = async ({
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
 	textBlock.style.alignContent = style.alignContent;
-	if (hasClampedLines(block, style)) {
+	const clamped = hasClampedLines(block, style);
+	if (clamped) {
 		textBlock.style.display = '-webkit-box';
 		textBlock.style.webkitBoxOrient = 'vertical';
 		textBlock.style.webkitLineClamp = style.webkitLineClamp;
@@ -502,12 +503,18 @@ export const drawTextWithSvg = async ({
 		/Chrome\/|Chromium\//.test(navigator.userAgent)
 			? layerOrigin
 			: null;
-	const localLeft = grid
-		? Math.floor(bounds.left - grid.x) + grid.x - parentRect.left - pad
-		: Math.floor(bounds.left - parentRect.left) - pad - dx;
-	const top = grid
-		? Math.floor(bounds.top - grid.y) + grid.y - parentRect.top - pad
-		: Math.floor(bounds.top - parentRect.top) - pad - dy;
+	// At integer upscales the clamp edge can fall on a device pixel between CSS pixels.
+	const aligned = grid && matrix && clamped && Number.isInteger(matrix.a);
+	const localLeft = aligned
+		? Math.floor((bounds.left - parentRect.left) * matrix.a) / matrix.a - pad
+		: grid
+			? Math.floor(bounds.left - grid.x) + grid.x - parentRect.left - pad
+			: Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const top = aligned
+		? Math.floor((bounds.top - parentRect.top) * matrix.a) / matrix.a - pad
+		: grid
+			? Math.floor(bounds.top - grid.y) + grid.y - parentRect.top - pad
+			: Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
