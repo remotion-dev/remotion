@@ -80,36 +80,6 @@ const filterCases = (card: boolean) =>
 		});
 
 test.runIf(server.browser === 'chromium')(
-	'samples projected, moving and nested backdrops on cards',
-	async () => {
-		await expectNativePixels({
-			columns: 7,
-			cases: [
-				// Keep the clipped panel at the viewport's left edge.
-				{composition: projectedBackdrop, frame: 2},
-				{composition: projectedBackdrop, frame: 0},
-				{composition: projectedBackdrop, frame: 1},
-				...filterCases(true),
-				{composition: crop(filteredParent, [12, 12, 176, 116]), frame: 0},
-				...Array.from(
-					{length: movingBackdrop.durationInFrames},
-					(_, frame) => ({
-						composition: crop(movingBackdrop, [10, 10, 176, 116]),
-						frame,
-					}),
-				),
-				...Array.from(
-					{length: nestedBackdrop.durationInFrames},
-					(_, frame) => ({composition: {...nestedBackdrop, width: 176}, frame}),
-				),
-				// The 180° panel fits the landscape grid. The quarter turns are portrait.
-				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
-			],
-		});
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
 	'paints uniform solid borders over rounded backdrop filters',
 	async () => {
 		await testCompositions({
@@ -340,6 +310,245 @@ const HiddenPanel = () => (
 			</div>
 		</div>
 	</>
+);
+
+const BlendPanel = ({
+	transform,
+	opacity,
+}: {
+	readonly transform: string | null;
+	readonly opacity: number;
+}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset:
+					transform === 'scale(2)' ? '20px 28px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
+				borderRadius: 8,
+				opacity,
+				mixBlendMode: 'multiply',
+				backdropFilter: 'blur(4px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: transform === 'scale(2)' ? '8px' : '18px 8px',
+					background: 'red',
+				}}
+			/>
+		</div>
+	</div>
+);
+
+const FadingBlend = () => <BlendPanel transform={null} opacity={2 / 3} />;
+test.runIf(server.browser === 'chromium')(
+	'blends a transformed foreground against the local blur',
+	async () => {
+		const cases = [
+			['rotate(90deg)', 1],
+			['translate(12px,4px)', 1],
+			['scale(2)', 1],
+			['rotate(180deg)', 1],
+			['translateX(-10px)', 2 / 3],
+			['translateX(0.25px)', 1],
+			['translateX(0.75px)', 1],
+			['translateX(-22px)', 1],
+			['translateX(-22px)', 2 / 3],
+		] as const;
+		await expectNativePixels({
+			columns: 3,
+			cases: [
+				...cases.map(([transform, opacity], index) => ({
+					composition: {
+						component: () => (
+							<BlendPanel transform={transform} opacity={opacity} />
+						),
+						id: `blend-${index}`,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+					},
+					frame: 0,
+				})),
+				...[
+					[20.375, 8],
+					[20.625, 8.625],
+					[20, 8.625],
+				].map(([left, top], index) => ({
+					composition: {
+						component: () => (
+							<div
+								style={{position: 'absolute', inset: 0, background: 'black'}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left,
+										top,
+										width: 48,
+										height: 48,
+										color: 'white',
+										font: 'bold 18px/48px Arial',
+										textAlign: 'center',
+										transform: 'rotate(90deg)',
+										mixBlendMode: 'screen',
+										backdropFilter: 'blur(4px)',
+									}}
+								>
+									Test
+								</div>
+							</div>
+						),
+						id: `blend-text-${index}`,
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+					},
+					frame: 0,
+				})),
+			],
+		});
+	},
+);
+
+// Run the smaller blend grid before the filter-heavy card sheet so the
+// first native screenshot does not also initialize every backdrop effect.
+test.runIf(server.browser === 'chromium')(
+	'samples projected, moving and nested backdrops on cards',
+	async () => {
+		await expectNativePixels({
+			columns: 7,
+			cases: [
+				// Keep the clipped panel at the viewport's left edge.
+				{composition: projectedBackdrop, frame: 2},
+				{composition: projectedBackdrop, frame: 0},
+				{composition: projectedBackdrop, frame: 1},
+				...filterCases(true),
+				{composition: crop(filteredParent, [12, 12, 176, 116]), frame: 0},
+				...Array.from(
+					{length: movingBackdrop.durationInFrames},
+					(_, frame) => ({
+						composition: crop(movingBackdrop, [10, 10, 176, 116]),
+						frame,
+					}),
+				),
+				...Array.from(
+					{length: nestedBackdrop.durationInFrames},
+					(_, frame) => ({composition: {...nestedBackdrop, width: 176}, frame}),
+				),
+				// The 180° panel fits the landscape grid. The quarter turns are portrait.
+				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
+			],
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'blends overflowing children with the destination while fading glass',
+	async () => {
+		const render = async (
+			blur: boolean,
+			transparent = false,
+			additive = false,
+		) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'blend-overflow',
+						width: 120,
+						height: 80,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: additive
+										? '#808080'
+										: transparent
+											? 'rgba(0,255,0,0.5)'
+											: 'lime',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 32,
+										top: 20,
+										width: 56,
+										height: 40,
+										mixBlendMode: additive ? 'plus-lighter' : 'multiply',
+										opacity: transparent ? 0.5 : 2 / 3,
+										backdropFilter: blur ? 'blur(4px)' : 'none',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: '10px -16px',
+											background: additive ? 'white' : 'red',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// Blurring a flat backdrop should not change the blend outside the panel.
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+		// Accelerated Chrome clamps white plus gray, then fades the result at
+		// two thirds opacity across the panel and its overflowing children.
+		const plus = await createImageBitmap(await render(true, false, true));
+		try {
+			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+			ctx.drawImage(plus, 0, 0);
+			const strip = ctx.getImageData(16, 30, 88, 20);
+			// Software Chrome fades the child before the additive clamp.
+			const channel = hasHardImageEdges() ? 255 : 213;
+			expect(
+				strip.data.every((v, i) => v === (i % 4 === 3 ? 255 : channel)),
+			).toBe(true);
+		} finally {
+			plus.close();
+		}
+
+		const image = await createImageBitmap(await render(true, true));
+		try {
+			const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			const expected = ctx.getImageData(0, 0, 1, 1).data[3];
+			expect(expected).toBe(128);
+			for (const x of [16, 88]) {
+				const {data} = ctx.getImageData(x, 20, 16, 10);
+				expect.soft(data[3]).toBe(expected);
+				expect
+					.soft(data.every((v, i) => i % 4 !== 3 || v === expected))
+					.toBe(true);
+			}
+		} finally {
+			image.close();
+		}
+	},
 );
 
 const BlurWithMask = ({
@@ -588,6 +797,9 @@ test.runIf(server.browser === 'chromium')(
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
+					// Software Chromium composites the two passes separately
+					// and rounds the blurred edge differently.
+					...(hasHardImageEdges() ? [] : [FadingBlend]),
 					RoundedMaskedBlur,
 					// Software Chrome rounds faded blur samples differently.
 					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
@@ -844,7 +1056,7 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([0, 1])(
+test.runIf(server.browser === 'chromium').each([0, 1, 2])(
 	'blends the foreground against the blurred backdrop on frame %i',
 	async (frame) => {
 		await expectNativePixels({

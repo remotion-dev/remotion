@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, drawRotatedBackdrop} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -75,6 +75,7 @@ import {
 } from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
+import {canRoundBackdrop} from './round-backdrop';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -605,6 +606,30 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	const blendBackdrop =
+		precompositing.needsBlendMode &&
+		computedStyle.clip === 'auto' &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.maskImage === 'none' &&
+		computedStyle.filter === 'none' &&
+		internalState.backdropRoot?.element !== element &&
+		!precompositing.needs3DTransformViaWebGL &&
+		scale === 1 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	// Sample the blur and composite the foreground around the same pivot.
+	// Keep the text in local coordinates until the blend is ready.
+	const rotatedBlend =
+		blendBackdrop &&
+		opacity === 1 &&
+		totalMatrix.is2D &&
+		totalMatrix.b !== 0 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		element.getClientRects().length === 1;
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
 	const fadingBlur =
@@ -618,13 +643,27 @@ export const processNode = async ({
 		element.getClientRects().length === 1;
 	const fadingPanel =
 		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+	let blendText: DOMRect | null = null;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
+		rotatedBlend ||
 		(fadingPanel && totalMatrix.b !== 0) ||
 		(transformedMask && !uniformScale)
 	) {
-		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+		const projected = transforms.getProjectedFillGeometry(origin);
+		totalMatrix = projected.matrix;
+		// The blend capture removes the rotation. Move glyphs onto the
+		// same local pixel grid as the panel before applying it again.
+		if (
+			rotatedBlend &&
+			internalState.textPivotY === null &&
+			!internalState.disableTextSnap &&
+			transforms.canSnapText() &&
+			element.textContent?.trim()
+		) {
+			blendText = projected.dimensions;
+		}
 	}
 
 	const filterRoot =
@@ -1451,6 +1490,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!rotatedBlend &&
 			!fadingPanel &&
 			!transformedMask &&
 			canTransformLayer &&
@@ -1859,6 +1899,7 @@ export const processNode = async ({
 					outer.x ||
 					outer.y ||
 					scaledPivot ||
+					blendText ||
 					rotatedPivot ||
 					rotatedTop !== internalState.textPivotY ||
 					offsetX !== internalState.textPivotOffsetX ||
@@ -1903,15 +1944,19 @@ export const processNode = async ({
 										? rebaseProjectedOrigin(element, cutout, origin)
 										: null),
 								textAncestorY,
-								textPivotY,
+								textPivotY: blendText?.top ?? textPivotY,
 								rotatedTextLayer:
-									rotatedPivot || internalState.rotatedTextLayer,
+									Boolean(blendText) ||
+									rotatedPivot ||
+									internalState.rotatedTextLayer,
 								textPivotRoot:
-									pivot || rotatedTop !== internalState.textPivotY
+									blendText || pivot || rotatedTop !== internalState.textPivotY
 										? element
 										: internalState.textPivotRoot,
-								textPivotOffsetX: offsetX,
-								textPivotOffsetY: offsetY,
+								textPivotOffsetX:
+									offsetX + (blendText ? blendText.left - dimensions.left : 0),
+								textPivotOffsetY:
+									offsetY + (blendText ? blendText.top - dimensions.top : 0),
 							}
 						: internalState,
 				scale: layerScale,
@@ -1940,7 +1985,7 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
-		let drawable: OffscreenCanvas | null = tempContext.canvas;
+		let drawable: OffscreenCanvas = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
@@ -2387,66 +2432,183 @@ export const processNode = async ({
 					),
 				})
 			: null;
+
+		let blendBounds: DOMRect | null = null;
+		let blended = false;
+		let blendCanvas: OffscreenCanvas | null = null;
+		using _releaseBlend =
+			opacity < 1 && precompositing.needsBlendMode
+				? {
+						[Symbol.dispose]: () => {
+							if (blendCanvas) {
+								blendCanvas.width = 0;
+								blendCanvas.height = 0;
+							}
+						},
+					}
+				: null;
 		if (
+			blendBackdrop &&
 			precompositing.needsBlendMode &&
-			computedStyle.backdropFilter?.startsWith('blur(') &&
 			!hidden &&
-			opacity === 1 &&
-			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
-			!precompositing.needsFilterPrecompositing &&
-			computedStyle.borderRadius === '0px' &&
-			computedStyle.clipPath === 'none' &&
-			computedStyle.maskImage === 'none' &&
-			computedStyle.filter === 'none' &&
-			internalState.backdropRoot?.element !== element &&
-			!is3DPrecomposition &&
-			totalMatrix.isIdentity &&
-			scale === 1 &&
+			opacity > 0 &&
+			(rotatedBlend ||
+				(totalMatrix.is2D &&
+					totalMatrix.b === 0 &&
+					totalMatrix.c === 0 &&
+					totalMatrix.a === totalMatrix.d &&
+					totalMatrix.a !== 0 &&
+					(opacity === 1 || totalMatrix.a === 1))) &&
 			context.globalAlpha === 1 &&
 			context.globalCompositeOperation === 'source-over' &&
-			context.filter === 'none' &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent)
+			context.filter === 'none'
 		) {
-			// Chromium filters the destination before blending the isolated foreground.
-			const box = transforms.snapGradientBox(
-				new DOMRect(
-					dimensions.left - parentRect.left,
-					dimensions.top - parentRect.top,
-					dimensions.width,
-					dimensions.height,
-				),
-				parentRect,
-				internalState.layoutTranslation,
-			);
-			const left = Math.max(0, box.left);
-			const top = Math.max(0, box.top);
-			await drawBackdropBlur({
-				context,
-				ownerDocument: element.ownerDocument,
-				filter: scalePixelLengths(
-					computedStyle.backdropFilter,
-					element.currentCSSZoom ?? 1,
-				),
-				radius: 0,
-				tint: 'rgba(0, 0, 0, 0)',
-				border: null,
-				shadow: null,
-				paintCaption: null,
-				plane: null,
-				enlarged: false,
-				roundedBox: null,
-				colorState: internalState,
-				scale,
-				left,
-				top,
-				width: Math.min(context.canvas.width, box.right) - left,
-				height: Math.min(context.canvas.height, box.bottom) - top,
-			});
+			const zoom = element.currentCSSZoom ?? 1;
+			const matrix = context.getTransform();
+			const factor = rotatedBlend ? 1 : Math.abs(matrix.a);
+			const rawRadius = parseFloat(computedStyle.borderRadius) * zoom * factor;
+			const blendRadius = factor === 1 ? rawRadius : Math.round(rawRadius);
+			if (
+				computedStyle.borderRadius === '0px' ||
+				canRoundBackdrop(computedStyle, blendRadius, zoom)
+			) {
+				// Chromium filters the destination before blending the isolated foreground.
+				const localBox = transforms.snapGradientBox(
+					new DOMRect(
+						dimensions.left - parentRect.left,
+						dimensions.top - parentRect.top,
+						dimensions.width,
+						dimensions.height,
+					),
+					parentRect,
+					internalState.layoutTranslation,
+				);
+				const screen =
+					rotatedBlend || matrix.isIdentity
+						? localBox
+						: transformDOMRect({rect: localBox, matrix});
+				const box =
+					screen === localBox
+						? localBox
+						: new DOMRect(
+								Math.round(screen.left),
+								Math.round(screen.top),
+								Math.round(screen.right) - Math.round(screen.left),
+								Math.round(screen.bottom) - Math.round(screen.top),
+							);
+				const left = Math.max(0, box.left);
+				const top = Math.max(0, box.top);
+				// Software Chromium fades the backdrop separately before
+				// blending the translucent foreground.
+				const separate = opacity < 1 && hasHardImageEdges();
+				const x = destinationRect.left - rasterParent.x + matrix.e;
+				const y = destinationRect.top - rasterParent.y + matrix.f;
+				// Blend at full strength before fading the group. Applying alpha
+				// twice lets the blur show through opaque parts of the foreground.
+				// Use local pixels only when the layer maps 1:1 onto the destination.
+				if (
+					opacity < 1 &&
+					!separate &&
+					layerScale === 1 &&
+					!strips &&
+					Number.isInteger(x) &&
+					Number.isInteger(y) &&
+					destinationRect.width === drawable.width &&
+					destinationRect.height === drawable.height &&
+					(layerPixelWidth ?? drawable.width) === drawable.width &&
+					(layerPixelHeight ?? drawable.height) === drawable.height &&
+					drawable.width * drawable.height <= 16 * 1024 ** 2
+				) {
+					blendCanvas = new OffscreenCanvas(drawable.width, drawable.height);
+				}
+
+				const group = blendCanvas?.getContext('2d');
+				// The layer may include a shadow or an overflowing child. Keep
+				// the unfiltered destination around the blur, including corners.
+				group?.drawImage(
+					context.canvas,
+					x,
+					y,
+					group.canvas.width,
+					group.canvas.height,
+					0,
+					0,
+					group.canvas.width,
+					group.canvas.height,
+				);
+				const dx = group ? x : 0;
+				const dy = group ? y : 0;
+				if (opacity === 1 || group || separate) {
+					using _restoreBackdropAlpha = separate
+						? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+						: null;
+					const options = {
+						context: group ?? context,
+						ownerDocument: element.ownerDocument,
+						filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+						radius: blendRadius,
+						tint: 'rgba(0, 0, 0, 0)',
+						border: null,
+						shadow: null,
+						paintCaption: null,
+						plane: null,
+						enlarged: factor > 1,
+						roundedBox:
+							blendRadius > 0
+								? new DOMRect(box.x - dx, box.y - dy, box.width, box.height)
+								: null,
+						colorState: internalState,
+						scale: scale * factor,
+						left: left - dx,
+						top: top - dy,
+						width: Math.min(context.canvas.width, box.right) - left,
+						height: Math.min(context.canvas.height, box.bottom) - top,
+					};
+					const blurred = rotatedBlend
+						? await drawRotatedBackdrop(
+								{
+									...options,
+									left: box.left,
+									top: box.top,
+									width: box.width,
+									height: box.height,
+									// The sample spans the entire panel. Let the blur use its
+									// local bounds instead of passing an already translated clip.
+									roundedBox: null,
+								},
+								totalMatrix,
+								parentRect,
+								false,
+							)
+						: await drawBackdropBlur(options);
+					if (
+						blurred &&
+						opacity === 1 &&
+						matrix.isIdentity &&
+						!rotatedBlend &&
+						element.childElementCount > 0 &&
+						!hasHardImageEdges() &&
+						(x < box.left ||
+							y < box.top ||
+							x + destinationRect.width > box.right ||
+							y + destinationRect.height > box.bottom)
+					) {
+						blendBounds = box;
+					}
+
+					if (group && blurred) {
+						// Chromium clamps even plus-lighter before the group fades.
+						group.globalCompositeOperation = precompositing.needsBlendMode;
+						group.drawImage(drawable, 0, 0);
+						drawable = group.canvas;
+						blended = true;
+					}
+				}
+			}
 		}
 
 		const previousCompositeOperation = context.globalCompositeOperation;
-		if (precompositing.needsBlendMode !== null) {
+		if (!blended && precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
 		}
 
@@ -2457,6 +2619,26 @@ export const processNode = async ({
 						opacity: finalOpacity ? Number(finalOpacity[1]) : opacity,
 					})
 				: () => {};
+
+		if (blended) {
+			// The group already contains the destination. Interpolate between
+			// it and the original instead of compositing that alpha twice.
+			context.save();
+			try {
+				context.globalCompositeOperation = 'destination-out';
+				context.fillStyle = 'black';
+				context.fillRect(
+					destinationRect.left - rasterParent.x,
+					destinationRect.top - rasterParent.y,
+					drawable.width,
+					drawable.height,
+				);
+			} finally {
+				context.restore();
+			}
+
+			context.globalCompositeOperation = 'lighter';
+		}
 
 		if (
 			filter &&
@@ -2508,6 +2690,34 @@ export const processNode = async ({
 				drawPrecomposedCanvas();
 			} finally {
 				context.imageSmoothingQuality = quality;
+			}
+		} else if (blendBounds) {
+			// Accelerated Chromium blends only where the backdrop filter samples
+			// the destination. Overflow still paints with ordinary source-over.
+			const inside = new Path2D();
+			inside.rect(
+				blendBounds.x,
+				blendBounds.y,
+				blendBounds.width,
+				blendBounds.height,
+			);
+			const outside = new Path2D(inside);
+			outside.rect(0, 0, context.canvas.width, context.canvas.height);
+			context.save();
+			try {
+				context.clip(outside, 'evenodd');
+				context.globalCompositeOperation = 'source-over';
+				drawPrecomposedCanvas();
+			} finally {
+				context.restore();
+			}
+
+			context.save();
+			try {
+				context.clip(inside);
+				drawPrecomposedCanvas();
+			} finally {
+				context.restore();
 			}
 		} else {
 			drawPrecomposedCanvas();

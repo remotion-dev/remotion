@@ -776,16 +776,23 @@ export const scaledBackdrop = {
 };
 
 const BlendedBackdrop = () => {
-	const adjusted = useCurrentFrame() === 1;
+	const frame = useCurrentFrame();
+	const rounded = frame === 2;
+	const adjusted = frame === 1;
 	return (
 		<AbsoluteFill
-			style={{background: 'linear-gradient(90deg, black 50%, white 50%)'}}
+			style={{
+				background: rounded
+					? 'repeating-linear-gradient(90deg,black 0 20px,white 20px 40px)'
+					: 'linear-gradient(90deg, black 50%, white 50%)',
+			}}
 		>
 			{(['screen', 'multiply', 'difference', 'overlay'] as const).map(
 				(mixBlendMode, i) => (
 					<div
 						key={mixBlendMode}
 						style={{
+							borderRadius: rounded ? 12 : 0,
 							position: 'absolute',
 							left: adjusted ? (i === 0 ? 36.5 : -4) : 36,
 							top: 12 + i * 40,
@@ -794,11 +801,37 @@ const BlendedBackdrop = () => {
 							...(adjusted && i >= 2
 								? {zoom: 2, left: 18, top: 6 + i * 20, width: 124, height: 18}
 								: {}),
-							backgroundColor: i % 2 ? '#136ac555' : '#136ac5',
+							backgroundColor: rounded
+								? 'transparent'
+								: i % 2
+									? '#136ac555'
+									: '#136ac5',
 							backdropFilter: 'blur(12px)',
 							mixBlendMode,
 						}}
-					/>
+					>
+						{frame === 0 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: -16,
+									top: 8,
+									width: 32,
+									height: 20,
+									backgroundColor: '#ffcc00',
+								}}
+							/>
+						) : null}
+						{rounded ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: '0 16px',
+									backgroundColor: i % 2 ? '#136ac555' : '#136ac5',
+								}}
+							/>
+						) : null}
+					</div>
 				),
 			)}
 			<div
@@ -822,7 +855,7 @@ export const blendedBackdrop = {
 	id: 'blended-backdrop',
 	width: 320,
 	height: 180,
-	durationInFrames: 2,
+	durationInFrames: 3,
 	fps: 30,
 	component: BlendedBackdrop,
 };
