@@ -646,6 +646,7 @@ export type TextMeasurement = {
 	scrollRoot: Element | null;
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
+	pivotX: number | null;
 	pivotY: number | null;
 	pivotRoot: Element | null;
 	individualY: number;
@@ -696,6 +697,7 @@ export type ProjectedOrigin = {
 const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	layerTop: null,
 	pivotRoot: null,
+	pivotX: null,
 	pivotY,
 	individualY: 0,
 	upscaled: null,
@@ -720,7 +722,8 @@ const composeTransforms = ({
 	inherited: {x: number; y: number} | ProjectedOrigin | null;
 }) => {
 	const matrix = new DOMMatrix();
-	let left = 0;
+	const baseX = text?.pivotX ?? 0;
+	let left = baseX;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -796,7 +799,7 @@ const composeTransforms = ({
 			// Subtracting two float bounds with a shared translation can put
 			// a half-pixel layout offset just below the rounding boundary, even
 			// when the parent's translation is already part of the cutout.
-			const parentX = parent?.left ?? origin?.x ?? 0;
+			const parentX = parent?.left ?? origin?.x ?? baseX;
 			const parentY = parent?.top ?? origin?.y ?? baseY;
 			const precise = text || transforms[0].element instanceof SVGSVGElement;
 			const snapX =
@@ -854,6 +857,7 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
+			textParent,
 			layerOffset: textParent
 				? {x: textParent.left - left, y: textParent.top - top}
 				: null,
@@ -1660,6 +1664,8 @@ export const calculateTransforms = ({
 			? (textMeasurement.pivotRoot ?? rootElement)
 			: (textMeasurement?.scrollRoot ?? rootElement);
 	const canSnapText = () => {
+		// The foreground walk can encounter another scroller below the removed rotation.
+		if (textMeasurement?.preserveBaseline) return false;
 		if (!canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false))
 			return false;
 		if (
@@ -1875,9 +1881,11 @@ export const calculateTransforms = ({
 	// applying CSS scale. Keep the original client rect for the layer walk.
 	const getSnappedLayer = (
 		inherited: {x: number; y: number} | ProjectedOrigin | null,
+		pivot: {x: number; y: number} | null,
 	) => {
 		if (!hasCssTransform || !canSnapText()) return null;
-		const measurement = textOrigin(null);
+		const measurement = textOrigin(pivot?.y ?? null);
+		measurement.pivotX = pivot?.x ?? null;
 		return composeTransforms({
 			transforms,
 			snapLayers: true,
@@ -1961,6 +1969,32 @@ export const calculateTransforms = ({
 			if (measurement.layerTop === null) return null;
 			return {top: measurement.layerTop, offset: matrix.f - totalMatrix.f};
 		},
+		// Match the nearest non-translation layer used by the text walk.
+		// The rotated wrapper may be outside the restarted panel capture.
+		getBackdropTextOrigin: (
+			origin: ProjectedOrigin | null,
+			pivotX: number | null,
+			pivotY: number | null,
+		) => {
+			// Snap relative layout before reapplying individual translations.
+			const text = textOrigin(pivotY);
+			text.pivotX = pivotX;
+			const {textParent, layerOffset} = composeTransforms({
+				transforms,
+				snapLayers: true,
+				text,
+				scrollBetween: null,
+				inherited: origin ?? inheritedTranslation,
+			});
+			return layerOffset && textParent
+				? {
+						left: textParent.left,
+						top: textParent.top,
+						x: -layerOffset.x,
+						y: -layerOffset.y,
+					}
+				: null;
+		},
 		getTextAncestorY: () => {
 			if (!transforms.some((t) => t.element !== element && t.translate))
 				return 0;
@@ -1982,8 +2016,10 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
-			getSnappedLayer(origin)?.matrix ?? null,
+		getTextMatrix: (
+			origin: ProjectedOrigin | null,
+			pivot: {x: number; y: number} | null,
+		) => getSnappedLayer(origin, pivot)?.matrix ?? null,
 		getSnappedLayer,
 		// The canvas itself may contribute an identity matrix during measurement.
 		hasCanvasParentZoom: () =>
@@ -2003,7 +2039,9 @@ export const calculateTransforms = ({
 			),
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
-		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+		getProjectedFillGeometry: (
+			origin: ProjectedOrigin | {x: number; y: number} | null,
+		) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||
@@ -2019,7 +2057,11 @@ export const calculateTransforms = ({
 						);
 					},
 				)) &&
-			!hasFractionalScroll(element, rootElement, 'both')
+			!hasFractionalScroll(
+				element,
+				inheritedTranslation?.scrollRoot ?? rootElement,
+				'both',
+			)
 				? composeTransforms({
 						transforms,
 						snapLayers: true,

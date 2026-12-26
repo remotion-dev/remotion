@@ -399,6 +399,7 @@ export const drawBackground = async ({
 			boundingRect.height,
 		);
 		const onlyBackgroundClipText = await createLayer({
+			deviceSize: null,
 			cssFilterSurface: false,
 			transparent: true,
 			element,

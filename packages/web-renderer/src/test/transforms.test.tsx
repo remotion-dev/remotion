@@ -2576,3 +2576,38 @@ test.for([
 		).toBe(0);
 	},
 );
+
+test('a restarted backdrop walk retains fractional scrolling above the layer', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0;overflow:auto';
+	const layer = document.createElement('div');
+	layer.style.cssText = 'position:relative;opacity:0.8;height:200vh';
+	const card = document.createElement('div');
+	card.style.cssText =
+		'position:absolute;top:10px;left:10px;width:40px;height:30px;transform:rotate(90deg);backdrop-filter:blur(2px)';
+	layer.append(card);
+	root.append(layer);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	Object.defineProperty(root, 'scrollTop', {value: 0.5});
+	for (const node of [layer, card]) {
+		const bounds = node.getBoundingClientRect.bind(node);
+		node.getBoundingClientRect = () => {
+			const r = bounds();
+			return new DOMRect(r.left, r.top - root.scrollTop, r.width, r.height);
+		};
+	}
+
+	using plan = calculateTransforms({
+		layoutTranslation: {x: 0, y: 0, scrollRoot: root},
+		filterHandled: null,
+		textMeasurement: null,
+		element: card,
+		rootElement: layer,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	const geometry = plan.getProjectedFillGeometry({x: 0, y: 0});
+	expect(geometry.dimensions.top).toBe(9.5);
+	expect(geometry.matrix.toJSON()).toEqual(plan.totalMatrix.toJSON());
+});

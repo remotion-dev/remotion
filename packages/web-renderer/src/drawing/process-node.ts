@@ -422,8 +422,8 @@ export const processNode = async ({
 				args: Parameters<DrawFn>[0] &
 					Pick<
 						ReturnType<typeof calculateTransforms>,
-						'getTextMatrix' | 'getVerticalTextTranslation'
-					>,
+						'getVerticalTextTranslation'
+					> & {getTextMatrix: () => DOMMatrix | null},
 		  ) => Promise<void>)
 		| null;
 	logLevel: LogLevel;
@@ -563,7 +563,7 @@ export const processNode = async ({
 		(transformedMask ||
 			(unfilteredOpacity && precompositing.needsIsolation) ||
 			(scaledInset && !scaledInsetPaint))
-			? transforms.getSnappedLayer(internalState.layoutTranslation)
+			? transforms.getSnappedLayer(internalState.layoutTranslation, null)
 			: null;
 	// Each tilted surface has an integer raster grid and a fractional layout
 	// cutout. Resolve child offsets against the grid of their owning surface.
@@ -1841,6 +1841,7 @@ export const processNode = async ({
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
+				deviceSize: null,
 				cssFilterSurface: cssFilter !== null,
 				transparent: true,
 				cutout: plane?.toLayout(cutout) ?? cutout,
@@ -2684,14 +2685,38 @@ export const processNode = async ({
 	}
 
 	const getBackdropState = (tinted: boolean) => {
+		// Each foreground capture removes its own rotation. Resolve the
+		// baseline relative to the enclosing bitmap and apply the local
+		// horizontal correction once on the new grid.
+		const parentPivot = internalState.backdropRoot?.rotated
+			? internalState.textPivotY
+			: null;
+		const rotated = !totalMatrix.isIdentity;
+		// A fractional scroll can suppress snapping before the rotation is
+		// removed. Preserve that decision in the translation-only text walk.
+		const skipSnap = rotated && !transforms.canSnapText();
+		const parentLeft = internalState.backdropRoot?.textLeft ?? null;
+		const snapped =
+			rotated &&
+			!skipSnap &&
+			(internalState.textPivotY === null || parentPivot !== null)
+				? transforms.getBackdropTextOrigin(origin, parentLeft, parentPivot)
+				: null;
 		const outer = transforms.getOuterTranslation(origin);
 		// Each new transform walk must include translations above the panel.
 		return {
 			...internalState,
+			layoutRoot: internalState.layoutRoot ?? rootElement,
 			disableTextSnap:
 				internalState.disableTextSnap ||
+				skipSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
+				// An identity capture keeps the enclosing raster grid.
+				textLeft: rotated ? (snapped?.left ?? null) : parentLeft,
+				rotated: rotated || Boolean(internalState.backdropRoot?.rotated),
+				preserveBaseline:
+					skipSnap || Boolean(internalState.backdropRoot?.preserveBaseline),
 				element,
 				tinted,
 				// The clip is measured in viewport coordinates before the child cutout.
@@ -2703,8 +2728,19 @@ export const processNode = async ({
 						origin,
 					),
 			},
-			textAncestorY:
-				internalState.textAncestorY + transforms.getTextAncestorY(),
+			...(snapped
+				? {
+						textPivotOffsetX: internalState.textPivotOffsetX + snapped.x,
+						textPivotOffsetY: internalState.textPivotOffsetY + snapped.y,
+						textPivotY: snapped.top,
+						textPivotRoot: element,
+						rotatedTextLayer: true,
+						textAncestorY: 0,
+					}
+				: {
+						textAncestorY:
+							internalState.textAncestorY + transforms.getTextAncestorY(),
+					}),
 			layoutTranslation: {
 				scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
 				x: internalState.layoutTranslation.x + outer.x,
@@ -2713,7 +2749,11 @@ export const processNode = async ({
 		};
 	};
 
-	const {cleanupAfterChildren, backdrop} = await drawElement({
+	const {cleanupAfterChildren, backdrop, backdropMatrix} = await drawElement({
+		getBackdropMatrix: () =>
+			transforms.getProjectedFillGeometry(
+				origin ?? internalState.layoutTranslation,
+			).matrix,
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		inlineFragments: transforms.inlineFragments,
@@ -2739,7 +2779,18 @@ export const processNode = async ({
 			? (args) =>
 					drawContent({
 						...args,
-						getTextMatrix: () => transforms.getTextMatrix(origin),
+						getTextMatrix: () =>
+							transforms.getTextMatrix(
+								origin,
+								internalState.backdropRoot &&
+									internalState.backdropRoot.textLeft !== null &&
+									internalState.textPivotY !== null
+									? {
+											x: internalState.backdropRoot.textLeft,
+											y: internalState.textPivotY,
+										}
+									: null,
+							),
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
@@ -2794,9 +2845,11 @@ export const processNode = async ({
 
 	if (backdrop === 'painted') return {type: 'captured-subtree'};
 	if (backdrop) {
+		const {cutout, deviceSize} = backdrop;
 		const layer = await createLayer({
 			element,
-			cutout: backdrop,
+			cutout,
+			deviceSize,
 			transparent: true,
 			cssFilterSurface: false,
 			logLevel,
@@ -2808,12 +2861,21 @@ export const processNode = async ({
 		});
 		context.save();
 		try {
-			context.resetTransform();
-			context.drawImage(
-				layer.canvas,
-				Math.round((backdrop.x - parentRect.x) * scale),
-				Math.round((backdrop.y - parentRect.y) * scale),
-			);
+			// Child filters have sampled the isolated foreground in panel
+			// coordinates. Rotate the finished layer once, with its parent.
+			if (!totalMatrix.isIdentity) {
+				setTransform({
+					ctx: context,
+					transform: backdropMatrix ?? totalMatrix,
+					parentRect,
+					scale,
+				});
+				context.scale(1 / scale, 1 / scale);
+			} else {
+				context.resetTransform();
+			}
+
+			context.drawImage(layer.canvas, backdrop.left, backdrop.top);
 		} finally {
 			context.restore();
 			layer.canvas.width = 0;

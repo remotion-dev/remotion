@@ -162,6 +162,59 @@ export const walkOverNode = async ({
 						args.computedStyle.writingMode === 'horizontal-tb'
 							? args.getTextMatrix()
 							: null;
+					// Rotated backdrop captures remove the enclosing transform. Apply
+					// the missing text offset inside the SVG before rasterizing it.
+					let textRect = parentRect;
+					if (
+						internalState.backdropRoot?.rotated &&
+						!internalState.disableTextSnap &&
+						args.computedStyle.writingMode === 'horizontal-tb'
+					) {
+						const {textPivotOffsetX: x, textPivotOffsetY: y} = internalState;
+						if (
+							transform &&
+							(transform.a !== 1 ||
+								transform.d !== 1 ||
+								transform.b ||
+								transform.c)
+						) {
+							transform.e += x;
+							transform.f += y;
+							// A quarter turn maps the pixel grid onto itself. Split the local
+							// translation into whole pixels and an inverse-rotated remainder
+							// inside the SVG so canvas never resamples the glyphs.
+							if (
+								scale === 1 &&
+								transform.a === 0 &&
+								transform.d === 0 &&
+								Math.abs(transform.b) === 1 &&
+								transform.c === -transform.b
+							) {
+								const e =
+									transform.e - parentRect.x - transform.b * parentRect.y;
+								const f =
+									transform.f - parentRect.y + transform.b * parentRect.x;
+								const dx = e - Math.round(e);
+								const dy = f - Math.round(f);
+								transform.e -= dx;
+								transform.f -= dy;
+								textRect = new DOMRect(
+									parentRect.x - transform.b * dy,
+									parentRect.y + transform.b * dx,
+									parentRect.width,
+									parentRect.height,
+								);
+							}
+						} else {
+							textRect = new DOMRect(
+								parentRect.x - x,
+								parentRect.y - y,
+								parentRect.width,
+								parentRect.height,
+							);
+						}
+					}
+
 					const previous = transform ? context.getTransform() : null;
 					using _restore = previous
 						? {[Symbol.dispose]: () => context.setTransform(previous)}
@@ -172,7 +225,7 @@ export const walkOverNode = async ({
 						block: node,
 						precedingFloats,
 						rootElement: internalState.layoutRoot ?? rootElement,
-						parentRect,
+						parentRect: textRect,
 						contextToDraw: args.contextToDraw,
 						layerOrigin: internalState.layoutRoot
 							? internalState.layoutTranslation

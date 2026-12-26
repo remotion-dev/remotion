@@ -199,6 +199,7 @@ import {
 } from './fixtures/mix-blend-mode';
 import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origins';
 import {nativeReferenceControl} from './fixtures/native-reference-control';
+import {nestedSpin} from './fixtures/nested-spin';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {objectFit} from './fixtures/object-fit';
 import {
@@ -503,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
+			<Composition {...nestedSpin} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
 			<Composition {...coverZoom} />
