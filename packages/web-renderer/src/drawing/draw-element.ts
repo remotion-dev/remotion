@@ -718,15 +718,48 @@ export const drawElement = async ({
 							element,
 						}),
 					};
-		if (plane?.screen && plane.matrix.isIdentity) {
+		if (plane?.deferredBlur) {
+			plane.deferredBlur.paint = async () => {
+				context.save();
+				try {
+					context.globalCompositeOperation = 'destination-over';
+					if (
+						!(await drawBackdrop({
+							...options,
+							tint: 'rgba(0, 0, 0, 0)',
+							paintCaption: null,
+						}))
+					)
+						internalState.onBackdropBlurFailure?.();
+				} finally {
+					context.restore();
+				}
+			};
+		} else if (plane?.screen && plane.matrix.isIdentity) {
 			// Paint only the blur on the destination. The panel tint belongs
 			// in the isolated foreground so the child can blend with it.
+			const screenBox = new DOMRect(
+				panel.x + plane.rect.x - plane.parent.x,
+				panel.y + plane.rect.y - plane.parent.y,
+				panel.width,
+				panel.height,
+			);
+			using _screenClip = clippedBlur
+				? {
+						[Symbol.dispose]: setClipPath({
+							ctx: plane.screen,
+							element,
+							clipPath: computedStyle.clipPath,
+							rect: screenBox,
+						}),
+					}
+				: null;
 			const painted = await drawBackdrop({
 				...options,
 				context: plane.screen,
 				plane: null,
-				left: panel.x + plane.rect.x - plane.parent.x,
-				top: panel.y + plane.rect.y - plane.parent.y,
+				left: screenBox.left,
+				top: screenBox.top,
 				width: panel.width,
 				height: panel.height,
 				roundedBox: null,

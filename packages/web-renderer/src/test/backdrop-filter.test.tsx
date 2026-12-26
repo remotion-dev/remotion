@@ -401,7 +401,7 @@ const RoundedPanel = () => (
 );
 // The lower half exposes the filtered scene. The upper half must
 // blend with the panel tint alone, even over the black stripe.
-const BlendingChild = () => (
+const BlendingChild = ({clipped = false}: {readonly clipped?: boolean}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -409,25 +409,36 @@ const BlendingChild = () => (
 			background: 'linear-gradient(90deg,black 50%,white 50%)',
 		}}
 	>
-		<div
-			style={{
-				position: 'absolute',
-				inset: 4,
-				backdropFilter: 'blur(6px)',
-				background: '#fff3',
-			}}
-		>
+		{(clipped
+			? [
+					'inset(4px 16px 2px 4px)',
+					'polygon(0 0,60px 0,60px 12px,100% 12px,100% 100%,0 100%)',
+				]
+			: [undefined]
+		).map((clipPath, i) => (
 			<div
+				key={clipPath ?? 'plain'}
 				style={{
 					position: 'absolute',
-					inset: '8px 8px 28px',
-					background: '#fc0',
-					mixBlendMode: 'multiply',
+					inset: clipped ? (i === 0 ? '4px 4px 32px' : '32px 4px 4px') : 4,
+					clipPath,
+					backdropFilter: 'blur(6px)',
+					background: i === 0 ? '#fff3' : 'transparent',
 				}}
-			/>
-		</div>
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: clipped ? '2px 8px 10px' : '8px 8px 28px',
+						background: '#fc0',
+						mixBlendMode: 'multiply',
+					}}
+				/>
+			</div>
+		))}
 	</div>
 );
+const ClippedBlendingChild = () => <BlendingChild clipped />;
 const ClippedBlur = ({
 	opacity,
 	clipPath,
@@ -739,6 +750,7 @@ test.runIf(server.browser === 'chromium')(
 					// Software Chrome rounds faded blur samples differently.
 					...(hasHardImageEdges() ? [] : [FadingMaskedBlur]),
 					BlendingChild,
+					ClippedBlendingChild,
 				].map((component) => ({
 					composition: {
 						id: component.name,

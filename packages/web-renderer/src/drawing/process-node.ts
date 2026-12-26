@@ -1848,7 +1848,7 @@ export const processNode = async ({
 			: rasterParent;
 		// Keep the filtered scene out of the blending child’s input.
 		const separateBlur =
-			isolatedBackdrop &&
+			(isolatedBackdrop || (clippedBackdrop && simpleBackdropGroup)) &&
 			backdropBlur &&
 			scale === 1 &&
 			totalMatrix.isIdentity &&
@@ -1857,6 +1857,18 @@ export const processNode = async ({
 			element.childElementCount === 1 &&
 			element.firstElementChild !== null &&
 			getComputedStyle(element.firstElementChild).mixBlendMode !== 'normal';
+		// A curved clip must cover the whole panel once, after the child
+		// has blended with the foreground and the blur is behind them.
+		const deferredBlur =
+			separateBlur &&
+			opacity === 1 &&
+			!strips &&
+			!plane &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.clip === 'auto' &&
+			(blurShape || (typeof clip === 'string' && clip.startsWith('inset(')))
+				? {paint: null as (() => Promise<void>) | null}
+				: null;
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
@@ -1866,6 +1878,7 @@ export const processNode = async ({
 				isolatedBackdrop ||
 				fadingBackdrop)
 				? {
+						deferredBlur,
 						cssScaled: directInput && totalMatrix.a !== 1,
 						// Isolating the children does not change how a plain rotated
 						// backdrop samples the screen. Keep its foreground separate.
@@ -1878,7 +1891,10 @@ export const processNode = async ({
 								separateBlur) &&
 							Number.isInteger(dimensions.width * scale) &&
 							Number.isInteger(dimensions.height * scale) &&
-							computedStyle.clipPath === 'none' &&
+							(computedStyle.clipPath === 'none' ||
+								(separateBlur &&
+									computedStyle.borderRadius === '0px' &&
+									computedStyle.clipPath.startsWith('inset('))) &&
 							computedStyle.clip === 'auto' &&
 							context.globalAlpha === 1 &&
 							context.globalCompositeOperation === 'source-over' &&
@@ -2079,6 +2095,7 @@ export const processNode = async ({
 				await waitForPageResponsiveness();
 			}
 
+			if (deferredBlur?.paint) await deferredBlur.paint();
 			if (strips) await applyCssFilter(sourceContext);
 			return sourceContext;
 		};

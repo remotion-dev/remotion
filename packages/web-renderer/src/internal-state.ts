@@ -116,6 +116,7 @@ export const makeInternalState = ({
 		}),
 		projectedBackdrop: null as {
 			screen: OffscreenCanvasRenderingContext2D | null;
+			deferredBlur: {paint: (() => Promise<void>) | null} | null;
 			cssScaled: boolean;
 			fading: boolean;
 			masked: boolean;
