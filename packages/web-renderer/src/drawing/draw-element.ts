@@ -547,11 +547,14 @@ export const drawElement = async ({
 			const height = region.height * scale;
 			if (!alignEdges) return new DOMRect(x, y, width, height);
 
-			// Chromium floors translated color samples in screen space only.
+			// Chromium floors translated color samples in screen space. A
+			// cutout divided by a fractional scale can round just below an
+			// integer when mapped back to the raster's float coordinates.
 			const snap =
 				colorFilter &&
 				(translated || (plane?.matrix.isIdentity && plane.origin))
-					? Math.floor
+					? (value: number) =>
+							Math.floor(plane && scale !== 1 ? Math.fround(value) : value)
 					: Math.round;
 			const deviceLeft = snap(x);
 			const deviceTop = snap(y);

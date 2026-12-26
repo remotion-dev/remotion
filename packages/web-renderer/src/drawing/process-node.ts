@@ -1768,6 +1768,11 @@ export const processNode = async ({
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
 		// The group opacity is applied after the completed layer is clipped.
+		const scaledInput =
+			totalMatrix.a > 0 &&
+			totalMatrix.a !== 1 &&
+			totalMatrix.b === 0 &&
+			layerScale === scale * totalMatrix.a;
 		const simpleBackdropGroup =
 			precompositing.needsIsolation &&
 			hasBackdrop &&
@@ -1777,8 +1782,9 @@ export const processNode = async ({
 			totalMatrix.is2D &&
 			totalMatrix.a === totalMatrix.d &&
 			totalMatrix.b === -totalMatrix.c &&
-			Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6 &&
-			layerScale === scale &&
+			(scaledInput ||
+				(Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6 &&
+					layerScale === scale)) &&
 			!filter &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode;
@@ -1819,21 +1825,22 @@ export const processNode = async ({
 				(transformedMask && layerScale === totalMatrix.a));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
-		// A pure translation only changes the parent sampling origin. Keep
-		// the layer on its local grid until the final draw applies the transform.
-		const translatedInput =
+		// For a translation or a uniform scale baked into the layer,
+		// one local device pixel spans one parent pixel. Express the parent
+		// in layer coordinates so both blur and color filters read it directly.
+		const directInput =
 			isolatedBackdrop &&
-			totalMatrix.a === 1 &&
 			totalMatrix.b === 0 &&
+			totalMatrix.a > 0 &&
 			!totalMatrix.isIdentity;
-		const inputRect = translatedInput
+		const inputParent = directInput
 			? new DOMRect(
-					layerRect.x + totalMatrix.e,
-					layerRect.y + totalMatrix.f,
-					layerRect.width,
-					layerRect.height,
+					(rasterParent.x - totalMatrix.e) / totalMatrix.a,
+					(rasterParent.y - totalMatrix.f) / totalMatrix.d,
+					rasterParent.width / totalMatrix.a,
+					rasterParent.height / totalMatrix.d,
 				)
-			: layerRect;
+			: rasterParent;
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
@@ -1851,17 +1858,17 @@ export const processNode = async ({
 							fadingBackdrop ||
 							Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
-						parent: rasterParent,
+						parent: inputParent,
 						// Align the sample edges on the parent device grid even
 						// when the layer cutout absorbed a fractional translation.
-						origin: translatedInput
+						origin: directInput
 							? {
-									x: (inputRect.x - rasterParent.x) * scale,
-									y: (inputRect.y - rasterParent.y) * scale,
+									x: (layerRect.x - inputParent.x) * layerScale,
+									y: (layerRect.y - inputParent.y) * layerScale,
 								}
 							: (fullLayer.backdropOrigin ?? null),
-						rect: inputRect,
-						matrix: translatedInput ? new DOMMatrix() : totalMatrix,
+						rect: layerRect,
+						matrix: directInput ? new DOMMatrix() : totalMatrix,
 					}
 				: null;
 		const child = element.firstElementChild;

@@ -1118,13 +1118,15 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 		const box = {position: 'absolute', inset: 0} as const;
 		const composition = makeNativeGrid(
 			{
-				columns: 2,
+				columns: 3,
 				cases: [
-					'blur(4px)',
-					'invert(1)',
-					'brightness(0.5) blur(4px)',
-					'blur(4px) brightness(0.5)',
-				].map((filter, index) => ({
+					{filter: 'blur(4px)'},
+					{filter: 'invert(1)'},
+					{filter: 'brightness(0.5) blur(4px)'},
+					{filter: 'blur(4px) brightness(0.5)'},
+					{filter: 'invert(1)', transform: 'scale(2)'},
+					{filter: 'brightness(0.5)', transform: 'scale(1.5)'},
+				].map(({filter, transform}, index) => ({
 					frame: 0,
 					composition: {
 						id: 'outer-filter-' + index,
@@ -1142,7 +1144,8 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 								<div
 									style={{
 										...box,
-										inset: scale === 2 ? '4px' : 0,
+										inset: transform ? '20px 28px' : scale === 2 ? '4px' : 0,
+										transform,
 										willChange: 'opacity',
 										backdropFilter: filter,
 									}}
@@ -1150,7 +1153,9 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 									<div
 										style={{
 											...box,
-											inset: '8px 66px 8px 8px',
+											inset: transform
+												? '4px 22px 4px 2px'
+												: '8px 66px 8px 8px',
 											backdropFilter: 'blur(4px)',
 										}}
 									/>
