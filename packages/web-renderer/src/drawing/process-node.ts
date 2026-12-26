@@ -2685,25 +2685,24 @@ export const processNode = async ({
 	}
 
 	const getBackdropState = (tinted: boolean) => {
-		const layout = transforms.getBackdropTextBox();
 		// Each foreground capture removes its own rotation. Resolve the
 		// baseline relative to the enclosing bitmap and apply the local
 		// horizontal correction once on the new grid.
 		const parentPivot = internalState.backdropRoot?.rotated
 			? internalState.textPivotY
 			: null;
-		const relativeTop = parentPivot === null ? null : layout.top - parentPivot;
+		const rotated = scale === 1 && !totalMatrix.isIdentity;
+		// A fractional scroll can suppress snapping before the rotation is
+		// removed. Preserve that decision in the translation-only text walk.
+		const skipSnap = rotated && !transforms.canSnapText();
 		const snapped =
-			scale === 1 &&
-			!totalMatrix.isIdentity &&
+			rotated &&
+			!skipSnap &&
 			(internalState.textPivotY === null || parentPivot !== null)
-				? transforms.snapGradientBox(
-						layout,
-						new DOMRect(),
-						internalState.layoutTranslation,
-						origin,
-					)
+				? transforms.getBackdropTextOrigin(origin)
 				: null;
+		const relativeTop =
+			parentPivot === null || !snapped ? null : snapped.top - parentPivot;
 		const outer = transforms.getOuterTranslation(origin);
 		// Each new transform walk must include translations above the panel.
 		return {
@@ -2711,9 +2710,12 @@ export const processNode = async ({
 			layoutRoot: internalState.layoutRoot ?? rootElement,
 			disableTextSnap:
 				internalState.disableTextSnap ||
+				skipSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
 				rotated: !totalMatrix.isIdentity,
+				preserveBaseline:
+					skipSnap || Boolean(internalState.backdropRoot?.preserveBaseline),
 				element,
 				tinted,
 				// The clip is measured in viewport coordinates before the child cutout.
@@ -2729,13 +2731,13 @@ export const processNode = async ({
 				? {
 						textPivotOffsetX:
 							(parentPivot === null ? internalState.textPivotOffsetX : 0) +
-							(snapped.left - layout.left),
+							snapped.x,
 						textPivotOffsetY:
 							internalState.textPivotOffsetY +
 							(relativeTop === null
-								? snapped.top - layout.top
+								? snapped.y
 								: Math.round(relativeTop) - relativeTop),
-						textPivotY: layout.top,
+						textPivotY: snapped.top,
 						textPivotRoot: element,
 						rotatedTextLayer: true,
 						textAncestorY: 0,

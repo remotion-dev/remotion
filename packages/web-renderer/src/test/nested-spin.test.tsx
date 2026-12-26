@@ -1,4 +1,4 @@
-import {test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -12,8 +12,8 @@ test.runIf(server.browser === 'chromium')(
 		// Software Chrome uses a different blur kernel even without a child.
 		// A neutral brightness filter still establishes the same backdrop root.
 		const frames = hasHardImageEdges()
-			? [8, 9, 10, 11, 12, 13, 14, 15, 16]
-			: [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+			? [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+			: [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 		await expectNativePixels({
 			columns: hasHardImageEdges() ? 3 : 4,
 			cases: frames.map((frame) => ({composition: nestedSpin, frame})),
@@ -273,5 +273,73 @@ test.runIf(server.browser === 'chromium')(
 		const plain = await render(false);
 		const withChild = await render(true);
 		await expectExactPixels(scene(false), plain, withChild);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'retains fractional baseline spacing in a scrolled rotated foreground',
+	async (t) => {
+		const paint = vi.spyOn(
+			OffscreenCanvasRenderingContext2D.prototype,
+			'fillText',
+		);
+		t.onTestFinished(() => {
+			paint.mockRestore();
+		});
+		await renderStillOnWeb({
+			composition: {
+				id: 'ScrolledSpin',
+				width: 180,
+				height: 180,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						ref={(node) => {
+							if (node)
+								Object.defineProperty(node, 'scrollTop', {
+									value: 0.5,
+									configurable: true,
+								});
+						}}
+						style={{position: 'absolute', inset: 0, overflow: 'hidden'}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 18,
+								top: 60.5,
+								width: 144,
+								height: 60,
+								transform: 'rotate(90deg)',
+								font: '16px/21.5px Arial',
+								backdropFilter: 'brightness(1)',
+							}}
+						>
+							<div style={{position: 'absolute', left: 20, top: 10}}>A</div>
+							<div style={{position: 'absolute', left: 80, top: 10.25}}>B</div>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									backdropFilter: 'brightness(1)',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const baseline = (letter: string) => {
+			const call = paint.mock.calls.find(([text]) => text === letter);
+			if (!call) throw new Error('Missing glyph ' + letter);
+			return call[2];
+		};
+
+		expect(baseline('B') - baseline('A')).toBe(0.25);
 	},
 );

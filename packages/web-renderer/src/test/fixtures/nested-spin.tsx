@@ -8,7 +8,7 @@ const Panel = () => {
 				<div
 					style={{
 						position: 'absolute',
-						left: 60,
+						left: frame === 17 ? 60.25 : 60,
 						top: frame === 15 ? 48.25 : 48.75,
 						width: 144,
 						height: 84,
@@ -23,6 +23,9 @@ const Panel = () => {
 							width: 144,
 							height: 60,
 							font: '16px/21.5px monospace',
+							...(frame === 17
+								? {translate: '0.5px 0.5px', textAlign: 'center' as const}
+								: {}),
 							color: 'black',
 							backdropFilter: 'brightness(1)',
 						}}
@@ -102,7 +105,7 @@ export const nestedSpin = {
 	id: 'NestedSpin',
 	width: 264,
 	height: 180,
-	durationInFrames: 17,
+	durationInFrames: 18,
 	fps: 30,
 	component: Panel,
 } as const;

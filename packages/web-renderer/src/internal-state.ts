@@ -126,6 +126,7 @@ export const makeInternalState = ({
 		} | null,
 		backdropRoot: null as {
 			rotated: boolean;
+			preserveBaseline: boolean;
 			element: Element;
 			tinted: boolean;
 			snapClip: (box: DOMRect) => DOMRect;

@@ -78,7 +78,7 @@ export const handleTextNode = async ({
 			internalState.layoutTranslation.scrollRoot ?? rootElement;
 		const textMeasurement = {
 			scrollRoot,
-			preserveBaseline: null,
+			preserveBaseline: internalState.backdropRoot?.preserveBaseline ?? null,
 			layerTop: null,
 			pivotY: internalState.textPivotY,
 			pivotRoot: internalState.textPivotRoot,
