@@ -376,14 +376,16 @@ export const drawCroppedImage = async ({
 	// the final bilinear sample. A single pass aliases fine stripes on a
 	// perspective card. The last texel may only be partially visible.
 	if (projected && a === 1 && d === 1 && b === 0 && c === 0) {
-		const ratio = Math.min(sourceWidth / destWidth, sourceHeight / destHeight);
+		const ratio = Math.max(sourceWidth / destWidth, sourceHeight / destHeight);
 		const divisor = 2 ** Math.floor(Math.log2(ratio));
-		const w = sourceWidth / divisor;
-		const h = sourceHeight / divisor;
-		// Skip a redundant pass at an exact power of two. The transient
-		// surface is at most a quarter of the source area.
+		const w = (destWidth * ratio) / divisor;
+		const h = (destHeight * ratio) / divisor;
+		// Reduce once at the denser fitted scale, including when one edge
+		// ends on a partial texel. Keep the transient allocation bounded.
 		if (
 			divisor > 1 &&
+			Math.abs(w - sourceWidth / divisor) <= 2 &&
+			Math.abs(h - sourceHeight / divisor) <= 2 &&
 			(w !== destWidth || h !== destHeight) &&
 			fitsCropBudget(Math.ceil(w), Math.ceil(h))
 		) {

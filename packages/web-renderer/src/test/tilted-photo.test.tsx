@@ -538,10 +538,12 @@ test.runIf(server.browser === 'chromium')(
 
 const coverCard = ({
 	clipPath,
+	screen = false,
 	angle,
 	height,
 }: {
 	clipPath: string;
+	screen?: boolean;
 	angle: number;
 	height: number;
 }) => {
@@ -559,6 +561,8 @@ const coverCard = ({
 						width: 128,
 						height,
 						transform: `perspective(220px) rotateY(${angle}deg)`,
+						mixBlendMode: screen ? 'screen' : 'normal',
+						opacity: screen ? 0.65 : 1,
 						clipPath,
 					}}
 				>
@@ -584,13 +588,19 @@ const coverCard = ({
 };
 
 test.runIf(server.browser === 'chromium').for([
-	{clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)', angle: 12, height: 72},
-	{clipPath: 'none', angle: 12, height: 72},
-	{clipPath: 'none', angle: 12, height: 71},
-	{clipPath: 'none', angle: 0, height: 72},
+	{
+		clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)',
+		angle: 12,
+		height: 72,
+		screen: false,
+	},
+	{clipPath: 'none', angle: 12, height: 72, screen: false},
+	{clipPath: 'none', angle: 12, height: 71, screen: false},
+	{clipPath: 'none', angle: 0, height: 72, screen: false},
+	{clipPath: 'none', angle: 12, height: 72, screen: true},
 ])(
-	'reduces a cover crop before projecting a card at $angle degrees with clip-path $clipPath (height $height)',
-	async ({clipPath, angle, height}) => {
+	'reduces a cover crop before projecting a card at $angle degrees with clip-path $clipPath (height $height, screen $screen)',
+	async ({clipPath, angle, height, screen}) => {
 		// At height 71 the reduced crop spans 88.75 texels. Keep the same
 		// aspect ratio on the control to preserve that edge. Reduction samples
 		// halfway between each pair of two-pixel bands. Use an even contrast
@@ -608,7 +618,7 @@ test.runIf(server.browser === 'chromium').for([
 		ctx.fillStyle = '#646464';
 		ctx.fillRect(0, 0, source.width, source.height);
 		const reduced = source.toDataURL();
-		const {card, render} = coverCard({clipPath, angle, height});
+		const {card, render} = coverCard({clipPath, angle, height, screen});
 		await expectExactPixels(
 			card(reduced),
 			await render(reduced),
@@ -617,12 +627,16 @@ test.runIf(server.browser === 'chromium').for([
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([0, 12])(
-	'keeps the denser fitted axis when a cover crop rounds down at %i degrees',
-	async (angle) => {
+test.runIf(server.browser === 'chromium').for([
+	{angle: 0, clipPath: 'none'},
+	{angle: 12, clipPath: 'none'},
+	{angle: 12, clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)'},
+])(
+	'keeps the denser fitted axis when a cover crop rounds down at $angle degrees with $clipPath',
+	async ({angle, clipPath}) => {
 		// Both images fit to 128 × 85 before clipping. Their horizontal
 		// bands therefore share the same sampling grid, set by 428 / 85.
-		const {render} = coverCard({clipPath: 'none', angle, height: 71});
+		const {render} = coverCard({clipPath, angle, height: 71});
 		const bands = (width: number) => {
 			const source = document.createElement('canvas');
 			source.width = width;

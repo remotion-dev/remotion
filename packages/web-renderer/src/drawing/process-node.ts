@@ -2199,8 +2199,8 @@ export const processNode = async ({
 			}
 		};
 
-		// A polygon clips the projected photo after Chromium has reduced its
-		// cover crop. A painted or rounded wrapper uses its own layer instead.
+		// A clip or blend acts on the reduced cover crop. Painted or rounded
+		// wrappers use their own layer instead.
 		const unitPhoto =
 			is3DPrecomposition &&
 			scale === 1 &&
@@ -2210,6 +2210,10 @@ export const processNode = async ({
 			!photoMask &&
 			!hasBackdrop &&
 			(computedStyle.clipPath.startsWith('polygon(') ||
+				(precompositing.needsBlendMode &&
+					/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+					getBitmapDensity(element, computedStyle, rasterDimensions) !==
+						null) ||
 				(frontFacingCover &&
 					/Chrome\/|Chromium\//.test(navigator.userAgent))) &&
 			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
