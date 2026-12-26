@@ -2708,6 +2708,7 @@ export const processNode = async ({
 		// Each new transform walk must include translations above the panel.
 		return {
 			...internalState,
+			layoutRoot: internalState.layoutRoot ?? rootElement,
 			disableTextSnap:
 				internalState.disableTextSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),

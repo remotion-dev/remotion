@@ -165,3 +165,58 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'wraps a rotated caption around an external float',
+	async () => {
+		const composition = {
+			id: 'FloatPanel',
+			width: 240,
+			height: 156,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						font: '20px/24px monospace',
+						background: 'white',
+					}}
+				>
+					<div
+						style={{
+							float: 'left',
+							width: 120,
+							height: 48,
+							backgroundColor: 'red',
+						}}
+					/>
+					<div
+						style={{
+							transform: 'rotate(180deg)',
+							backdropFilter: 'brightness(1)',
+						}}
+					>
+						<div style={{color: 'black'}}>
+							This caption wraps around a floating image.
+						</div>
+
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								backdropFilter: 'brightness(1)',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+		await expectNativePixels({
+			composition,
+			frame: 0,
+			scale: 1,
+		});
+	},
+);
