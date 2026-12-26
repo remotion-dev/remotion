@@ -298,14 +298,23 @@ const InvertedGlass = () => (
 			background: 'linear-gradient(90deg, red 50%, blue 50%)',
 		}}
 	>
-		<div
-			style={{
-				position: 'absolute',
-				inset: 8,
-				backdropFilter: 'invert(1)',
-				filter: 'brightness(0.5)',
-			}}
-		/>
+		{['none', 'translateX(4px)', 'scale(1.25)', 'rotate(90deg)'].map(
+			(transform, index) => (
+				<div
+					key={transform}
+					style={{
+						position: 'absolute',
+						left: 12 + 36 * (index % 2),
+						top: index < 2 ? 6 : 34,
+						width: index === 3 ? 20 : 24,
+						height: 20,
+						transform,
+						backdropFilter: 'invert(1)',
+						filter: 'brightness(0.5)',
+					}}
+				/>
+			),
+		)}
 	</div>
 );
 const ColorFirstGlass = () => (

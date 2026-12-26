@@ -624,7 +624,7 @@ export const processNode = async ({
 		(singleBlur ||
 			(opacity === 1 &&
 				Number(brightness[1]) <= 1 &&
-				computedStyle.backdropFilter?.startsWith('blur('))) &&
+				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
 		totalMatrix.is2D &&
 		totalMatrix.b !== 0 &&
 		totalMatrix.a === totalMatrix.d &&
@@ -2126,9 +2126,13 @@ export const processNode = async ({
 				computedStyle.clipPath === 'none' &&
 				computedStyle.maskImage === 'none' &&
 				internalState.backdropRoot?.element !== element &&
-				totalMatrix.isIdentity &&
+				totalMatrix.is2D &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0 &&
+				totalMatrix.a === totalMatrix.d &&
+				totalMatrix.a > 0 &&
 				scale === 1 &&
-				layerScale === 1 &&
+				(layerScale === 1 || layerScale === totalMatrix.a) &&
 				context.globalAlpha === 1 &&
 				context.globalCompositeOperation === 'source-over' &&
 				context.filter === 'none' &&
@@ -2138,7 +2142,7 @@ export const processNode = async ({
 				// A union rectangle would filter the gaps between fragments.
 				element.getClientRects().length === 1
 			) {
-				const zoom = element.currentCSSZoom ?? 1;
+				const zoom = (element.currentCSSZoom ?? 1) * totalMatrix.a;
 				const radius = parseFloat(computedStyle.borderRadius) * zoom;
 				if (
 					computedStyle.borderRadius === '0px' ||
@@ -2154,6 +2158,23 @@ export const processNode = async ({
 						parentRect,
 						internalState.layoutTranslation,
 					);
+					if (!totalMatrix.isIdentity) {
+						// Transform the snapped layout box into the parent's pixel grid before sampling.
+						// Chromium assigns samples on a half-pixel boundary to the earlier pixel.
+						const x =
+							totalMatrix.a * (box.x + parentRect.left) +
+							totalMatrix.e -
+							parentRect.left;
+						const y =
+							totalMatrix.d * (box.y + parentRect.top) +
+							totalMatrix.f -
+							parentRect.top;
+						box.x = Math.ceil(x - 0.5);
+						box.y = Math.ceil(y - 0.5);
+						box.width = Math.round(box.width * totalMatrix.a);
+						box.height = Math.round(box.height * totalMatrix.d);
+					}
+
 					// The foreground canvas can extend beyond a clipping ancestor.
 					// Mirror the blur at its visible edge, keeping the full rounded box.
 					const root = internalState.backdropRoot;
