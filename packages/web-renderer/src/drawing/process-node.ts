@@ -563,7 +563,8 @@ export const processNode = async ({
 		measured.a === measured.d &&
 		measured.b === -measured.c &&
 		!precompositing.needs3DTransformViaWebGL &&
-		!precompositing.needsSvgClip &&
+		(!precompositing.needsSvgClip ||
+			typeof precompositing.needsSvgClip === 'string') &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode &&
 		computedStyle.clip === 'auto' &&

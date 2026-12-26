@@ -3,7 +3,11 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
-import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
+import {
+	type BackdropBorder,
+	type BackdropCaption,
+	drawRoundedBackdrop,
+} from './round-backdrop';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
 let nextFilterId = 0;
 const makeAxisBlur = ({
@@ -282,7 +286,7 @@ type BackdropOptions = {
 	filter: string;
 	radius: number;
 	tint: string;
-	border: string | null;
+	border: BackdropBorder | null;
 	shadow: string | null;
 	paintCaption: BackdropCaption | null;
 	left: number;

@@ -1217,10 +1217,14 @@ export const calculateTransforms = ({
 				);
 			}
 
-			// CSS clips the filtered result. Leave the source uncut so pixels
+			// CSS clips the filtered result, including the backdrop behind a mask. Leave the source uncut so pixels
 			// outside the shape can still contribute to the blur.
 			if (
-				filterForPrecompositing &&
+				(filterForPrecompositing ||
+					(maskImageInfo &&
+						element instanceof HTMLElement &&
+						computedStyle.backdropFilter &&
+						computedStyle.backdropFilter !== 'none')) &&
 				!svgClip &&
 				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
 				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)

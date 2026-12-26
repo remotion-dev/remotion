@@ -394,7 +394,26 @@ const RotatedMask = () => (
 	<BlurWithMask chain={null} transform="rotate(90deg)" rounded opacity={1} />
 );
 const ScaledMask = () => (
-	<BlurWithMask chain={null} transform="scale(2)" rounded opacity={1} />
+	<>
+		<BlurWithMask chain={null} transform="scale(2)" rounded opacity={1} />
+		{/* The central strip crosses both 1.5px borders without the corners. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 4,
+				top: 38,
+				width: 12,
+				height: 12,
+				transform: 'scale(1.5)',
+				border: '1px solid red',
+				boxSizing: 'border-box',
+				borderRadius: 4,
+				backdropFilter: 'invert(1)',
+				maskImage:
+					'linear-gradient(90deg,transparent 4px,black 4px 8px,transparent 8px)',
+			}}
+		/>
+	</>
 );
 const InvertedMask = () => (
 	<>
@@ -427,6 +446,20 @@ const InvertedMask = () => (
 				width: 16,
 				height: 16,
 				transform: 'rotateY(60deg)',
+				opacity: 0.8,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 70,
+				top: 40,
+				width: 16,
+				height: 16,
+				transform: 'rotate(90deg)',
+				clipPath: 'inset(2px)',
 				opacity: 0.8,
 				backdropFilter: 'invert(1)',
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
