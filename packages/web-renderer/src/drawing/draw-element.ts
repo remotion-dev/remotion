@@ -531,7 +531,7 @@ export const drawElement = async ({
 		const alignEdges =
 			// The local cutout origin was divided by the export scale.
 			// Snap again after converting child samples back to device pixels.
-			(internalState.backdropRoot?.rotated && axisAligned && scale !== 1) ||
+			(internalState.backdropRoot?.rotated && axisAligned) ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -679,7 +679,12 @@ export const drawElement = async ({
 		// The foreground and the backdrop rotate around the same snapped
 		// layout origin, even when the panel starts between CSS pixels.
 		const backdropMatrix =
-			rotated && bounds && scale === 1 ? getBackdropMatrix() : totalMatrix;
+			rotated &&
+			bounds &&
+			(scale === 1 ||
+				(Number.isInteger(rect.width) && Number.isInteger(rect.height)))
+				? getBackdropMatrix()
+				: totalMatrix;
 		blurred = rotated
 			? await drawRotatedBackdrop(
 					options,

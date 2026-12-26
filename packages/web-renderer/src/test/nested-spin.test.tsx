@@ -13,8 +13,8 @@ test.runIf(server.browser === 'chromium')(
 		// Software Chrome uses a different blur kernel even without a child.
 		// A neutral brightness filter still establishes the same backdrop root.
 		const frames = hasHardImageEdges()
-			? [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-			: [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+			? [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+			: [0, 1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 		await expectNativePixels({
 			columns: hasHardImageEdges() ? 3 : 4,
 			cases: frames.map((frame) => ({composition: nestedSpin, frame})),
@@ -423,6 +423,49 @@ test.runIf(server.browser === 'chromium')(
 				composition: scene(clamped),
 				frame: 0,
 			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'aligns a caption in a rotated foreground at double resolution',
+	async () => {
+		await expectNativePixels({
+			frame: 0,
+			scale: 2,
+			composition: {
+				id: 'CaptionDouble',
+				width: 128,
+				height: 128,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 10.25,
+								top: 10.25,
+								width: 100,
+								height: 100,
+								transform: 'rotate(90deg)',
+								color: 'black',
+								font: '16px/21.5px monospace',
+								backdropFilter: 'brightness(1)',
+							}}
+						>
+							Hello
+							<div
+								style={{
+									position: 'absolute',
+									inset: '48px 5px 5px',
+									backdropFilter: 'brightness(1)',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
 		});
 	},
 );

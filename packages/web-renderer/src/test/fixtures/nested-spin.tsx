@@ -2,6 +2,43 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Panel = () => {
 	const frame = useCurrentFrame();
+	// A neutral grandchild forces the middle filter to capture its foreground.
+	if (frame >= 18) {
+		const offset = frame === 18 ? 10.25 : 10.75;
+		return (
+			<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: offset,
+						top: offset,
+						width: 40,
+						height: 40,
+						transform: 'rotate(90deg)',
+						background: 'red',
+						backdropFilter: 'brightness(1)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 5,
+							backdropFilter: 'brightness(0.5)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 5,
+								backdropFilter: 'brightness(1)',
+							}}
+						/>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
 	if (frame >= 15)
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -105,7 +142,7 @@ export const nestedSpin = {
 	id: 'NestedSpin',
 	width: 264,
 	height: 180,
-	durationInFrames: 18,
+	durationInFrames: 20,
 	fps: 30,
 	component: Panel,
 } as const;

@@ -2691,7 +2691,7 @@ export const processNode = async ({
 		const parentPivot = internalState.backdropRoot?.rotated
 			? internalState.textPivotY
 			: null;
-		const rotated = scale === 1 && !totalMatrix.isIdentity;
+		const rotated = !totalMatrix.isIdentity;
 		// A fractional scroll can suppress snapping before the rotation is
 		// removed. Preserve that decision in the translation-only text walk.
 		const skipSnap = rotated && !transforms.canSnapText();
