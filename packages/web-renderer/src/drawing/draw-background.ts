@@ -255,6 +255,19 @@ export const drawBackground = async ({
 		!hasCssTransform &&
 		(computedStyle.filter === 'none' ||
 			internalState.filteredLayer === element);
+	// Chromium snaps the filtered source in CSS pixels before integer
+	// magnification. Fractional export scales still need device-aligned
+	// mask edges to avoid resampling the glyphs on the way back.
+	const maskScale =
+		snapMask &&
+		internalState.filteredLayer === element &&
+		computedStyle.filter.startsWith('blur(') &&
+		scale > 1 &&
+		Number.isInteger(scale) &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		/Chrome\/|Chromium\//.test(agent)
+			? 1
+			: scale;
 	const backgroundBox = scaledMask
 		? new DOMRect(
 				rect.x + internalState.textPivotOffsetX,
@@ -265,7 +278,7 @@ export const drawBackground = async ({
 		: aligned
 			? snapTextBox(rect, 1)
 			: snapMask
-				? snapTextBox(rect, scale)
+				? snapTextBox(rect, maskScale)
 				: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
 	// WebKit also aligns the gradient under rounded, transparent borders.
