@@ -539,18 +539,20 @@ test.runIf(server.browser === 'chromium')(
 const coverCard = ({
 	clipPath,
 	screen = false,
+	width = 128,
 	angle,
 	height,
 }: {
 	clipPath: string;
 	screen?: boolean;
+	width?: number;
 	angle: number;
 	height: number;
 }) => {
 	const card = (url: string) => ({
 		...composition,
 		width: 160,
-		height: 112,
+		height: Math.max(112, height + 40),
 		component: () => (
 			<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 				<div
@@ -558,7 +560,7 @@ const coverCard = ({
 						position: 'absolute',
 						left: 16,
 						top: 20,
-						width: 128,
+						width,
 						height,
 						transform: `perspective(220px) rotateY(${angle}deg)`,
 						mixBlendMode: screen ? 'screen' : 'normal',
@@ -628,29 +630,40 @@ test.runIf(server.browser === 'chromium').for([
 );
 
 test.runIf(server.browser === 'chromium').for([
-	{angle: 0, clipPath: 'none'},
-	{angle: 12, clipPath: 'none'},
-	{angle: 12, clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)'},
+	{angle: 0, clipPath: 'none', portrait: false},
+	{angle: 12, clipPath: 'none', portrait: true},
+	{angle: 12, portrait: false, clipPath: 'none'},
+	{angle: 12, portrait: false, clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)'},
 ])(
-	'keeps the denser fitted axis when a cover crop rounds down at $angle degrees with $clipPath',
-	async ({angle, clipPath}) => {
-		// Both images fit to 128 × 85 before clipping. Their horizontal
-		// bands therefore share the same sampling grid, set by 428 / 85.
-		const {render} = coverCard({clipPath, angle, height: 71});
-		const bands = (width: number) => {
+	'keeps the denser fitted axis when a cover crop rounds down at $angle degrees with $clipPath (portrait $portrait)',
+	async ({angle, clipPath, portrait}) => {
+		// Both sources fit to 128 × 85 (85 × 128 in portrait). The clipped
+		// axis sets the same density, 428 / 85, even as the other axis changes.
+		const {card, render} = coverCard({
+			clipPath,
+			angle,
+			width: portrait ? 71 : 128,
+			height: portrait ? 128 : 71,
+		});
+		const bands = (length: number) => {
 			const source = document.createElement('canvas');
-			source.width = width;
-			source.height = 428;
+			source.width = portrait ? 428 : length;
+			source.height = portrait ? length : 428;
 			const ctx = source.getContext('2d')!;
-			ctx.fillRect(0, 0, width, 428);
+			ctx.fillRect(0, 0, source.width, source.height);
 			ctx.fillStyle = 'white';
-			for (let y = 0; y < 428; y += 26) ctx.fillRect(0, y, width, 13);
+			for (let pos = 0; pos < 428; pos += 26) {
+				if (portrait) ctx.fillRect(pos, 0, 13, length);
+				else ctx.fillRect(0, pos, length, 13);
+			}
+
 			return source.toDataURL();
 		};
 
+		const first = bands(640);
 		await expectExactPixels(
-			{...composition, width: 160, height: 112},
-			await render(bands(640)),
+			card(first),
+			await render(first),
 			await render(bands(641)),
 		);
 	},
