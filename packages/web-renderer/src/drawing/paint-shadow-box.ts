@@ -70,6 +70,7 @@ const getClippedFill = (
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
 export const prepareShadowBox = async ({
+	getSnappedBox,
 	filter,
 	ctx,
 	element,
@@ -80,6 +81,7 @@ export const prepareShadowBox = async ({
 	opacity,
 	visibility,
 }: {
+	getSnappedBox: () => DOMRect;
 	filter: string | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -98,6 +100,27 @@ export const prepareShadowBox = async ({
 	);
 	const customCorners =
 		shape && shape !== 'round' && shape !== 'superellipse(1)';
+	const bordered = style.borderWidth !== '0px';
+	const factor = totalMatrix.a;
+	const scaled = factor !== 1;
+	// Replay only a scale about the measured box center. An additional
+	// translation or a different pivot needs the general transform path.
+	if (
+		scaled &&
+		(!chromium ||
+			zoom !== 1 ||
+			!Number.isFinite(factor) ||
+			!totalMatrix.is2D ||
+			customCorners ||
+			filter ||
+			opacity !== 1 ||
+			style.boxShadow.includes('inset') ||
+			!Number.isInteger(parentRect.x) ||
+			!Number.isInteger(parentRect.y) ||
+			totalMatrix.e !== (1 - factor) * (dimensions.left + width / 2) ||
+			totalMatrix.f !== (1 - factor) * (dimensions.top + height / 2))
+	)
+		return null;
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
 	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
@@ -108,10 +131,16 @@ export const prepareShadowBox = async ({
 		height <= 0 ||
 		// Ordinary zoomed shadows use the canvas path. It only draws round corners.
 		(zoom !== 1 && !customCorners && !style.borderRadius.includes('(')) ||
-		![width, height, left, top].every(Number.isInteger) ||
+		![width, height].every(Number.isInteger) ||
+		(!scaled && ![left, top].every(Number.isInteger)) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
-		style.borderWidth !== '0px' ||
+		(bordered &&
+			(!chromium ||
+				zoom !== 1 ||
+				!style.border ||
+				style.borderStyle !== 'solid' ||
+				style.borderImageSource !== 'none')) ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
 		(filter ? !chromium : style.filter !== 'none') ||
@@ -125,14 +154,40 @@ export const prepareShadowBox = async ({
 	// leaving percentages relative to the measured border box.
 	const boxShadow = scalePixelLengths(style.boxShadow, zoom);
 	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
-	const w = width + x + right;
-	const h = height + y + bottom;
+	// Replay the snapped layout with the fractional paint displacement
+	// kept in CSS translate. This includes scroll outside captured layers.
+	const snappedBox = scaled ? getSnappedBox() : null;
+	const layoutX = Math.round(snappedBox?.x ?? dimensions.left);
+	const layoutY = Math.round(snappedBox?.y ?? dimensions.top);
+	const tx = snappedBox ? snappedBox.x - layoutX : 0;
+	const ty = snappedBox ? snappedBox.y - layoutY : 0;
+	// Scale about the snapped center. The original matrix uses the
+	// fractional client rect and can cut off a shadow at either edge.
+	const originX = scaled
+		? Math.floor(layoutX + tx + width / 2 - (width / 2 + x) * factor) -
+			parentRect.x
+		: left - x;
+	const originY = scaled
+		? Math.floor(layoutY + ty + height / 2 - (height / 2 + y) * factor) -
+			parentRect.y
+		: top - y;
+	// Allow a partial pixel at each end of the scaled image.
+	const w = scaled
+		? Math.ceil((width + x + right) * factor) + 1
+		: width + x + right;
+	const h = scaled
+		? Math.ceil((height + y + bottom) * factor) + 1
+		: height + y + bottom;
 	if (w > 4096 || h > 4096) return null;
 	const box = document.createElement('div');
 	Object.assign(box.style, {
 		position: 'absolute',
-		left: x + 'px',
-		top: y + 'px',
+		boxSizing: 'border-box',
+		border: bordered ? style.border : undefined,
+		translate: tx || ty ? tx + 'px ' + ty + 'px' : undefined,
+		transform: scaled ? 'scale(' + factor + ')' : undefined,
+		left: (scaled ? layoutX - parentRect.x - originX : x) + 'px',
+		top: (scaled ? layoutY - parentRect.y - originY : y) + 'px',
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
@@ -169,8 +224,14 @@ export const prepareShadowBox = async ({
 		}
 	}
 
+	// Child offsets are measured from the border edge, but absolute children
+	// of the replayed box start at its padding edge. Paint them separately.
 	const fill =
-		visibility && style.overflow === 'hidden' && style.borderRadius !== '0px'
+		!scaled &&
+		!bordered &&
+		visibility &&
+		style.overflow === 'hidden' &&
+		style.borderRadius !== '0px'
 			? getClippedFill(element, dimensions, visibility)
 			: null;
 	if (fill) {
@@ -201,7 +262,7 @@ export const prepareShadowBox = async ({
 	}
 
 	return {
-		draw: () => ctx.drawImage(image, left - x, top - y),
+		draw: () => ctx.drawImage(image, originX, originY),
 		includesChild: fill !== null,
 	};
 };
