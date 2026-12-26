@@ -810,6 +810,18 @@ const BlendedBackdrop = () => {
 							mixBlendMode,
 						}}
 					>
+						{frame === 0 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: -16,
+									top: 8,
+									width: 32,
+									height: 20,
+									backgroundColor: '#ffcc00',
+								}}
+							/>
+						) : null}
 						{rounded ? (
 							<div
 								style={{

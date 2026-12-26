@@ -2433,6 +2433,7 @@ export const processNode = async ({
 				})
 			: null;
 
+		let blendBounds: DOMRect | null = null;
 		let blended = false;
 		let blendCanvas: OffscreenCanvas | null = null;
 		using _releaseBlend =
@@ -2580,6 +2581,21 @@ export const processNode = async ({
 								false,
 							)
 						: await drawBackdropBlur(options);
+					if (
+						blurred &&
+						opacity === 1 &&
+						matrix.isIdentity &&
+						!rotatedBlend &&
+						element.childElementCount > 0 &&
+						!hasHardImageEdges() &&
+						(x < box.left ||
+							y < box.top ||
+							x + destinationRect.width > box.right ||
+							y + destinationRect.height > box.bottom)
+					) {
+						blendBounds = box;
+					}
+
 					if (group && blurred) {
 						// Chromium clamps even plus-lighter before the group fades.
 						group.globalCompositeOperation = precompositing.needsBlendMode;
@@ -2674,6 +2690,34 @@ export const processNode = async ({
 				drawPrecomposedCanvas();
 			} finally {
 				context.imageSmoothingQuality = quality;
+			}
+		} else if (blendBounds) {
+			// Accelerated Chromium blends only where the backdrop filter samples
+			// the destination. Overflow still paints with ordinary source-over.
+			const inside = new Path2D();
+			inside.rect(
+				blendBounds.x,
+				blendBounds.y,
+				blendBounds.width,
+				blendBounds.height,
+			);
+			const outside = new Path2D(inside);
+			outside.rect(0, 0, context.canvas.width, context.canvas.height);
+			context.save();
+			try {
+				context.clip(outside, 'evenodd');
+				context.globalCompositeOperation = 'source-over';
+				drawPrecomposedCanvas();
+			} finally {
+				context.restore();
+			}
+
+			context.save();
+			try {
+				context.clip(inside);
+				drawPrecomposedCanvas();
+			} finally {
+				context.restore();
 			}
 		} else {
 			drawPrecomposedCanvas();
