@@ -1,9 +1,6 @@
 import type {ProjectedOrigin} from './drawing/calculate-transforms';
 import {releaseCrop} from './drawing/draw-cropped-image';
-import type {
-	ImageCropBuffer,
-	ProjectedPhoto,
-} from './drawing/draw-cropped-image';
+import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 import type {TextGradient} from './drawing/text/transformed-gradient';
@@ -98,7 +95,7 @@ export const makeInternalState = ({
 		translatedTextLayer: false,
 		zoomedCanvas: null as HTMLCanvasElement | null,
 		rotatedCanvas: null as Element | null,
-		projectedPhoto: null as ProjectedPhoto | null,
+		projectedPhoto: null as HTMLImageElement | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		fillClips: new WeakMap<Element, DOMRect>(),
 		overflowClips: new Set<

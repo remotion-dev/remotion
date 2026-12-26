@@ -536,6 +536,53 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+const coverCard = ({
+	clipPath,
+	angle,
+	height,
+}: {
+	clipPath: string;
+	angle: number;
+	height: number;
+}) => {
+	const card = (url: string) => ({
+		...composition,
+		width: 160,
+		height: 112,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 20,
+						width: 128,
+						height,
+						transform: `perspective(220px) rotateY(${angle}deg)`,
+						clipPath,
+					}}
+				>
+					<Img
+						src={url}
+						style={{width: '100%', height: '100%', objectFit: 'cover'}}
+					/>
+				</div>
+			</div>
+		),
+	});
+	const render = async (url: string) =>
+		(
+			await renderStillOnWeb({
+				composition: card(url),
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	return {card, render};
+};
+
 test.runIf(server.browser === 'chromium').for([
 	{clipPath: 'polygon(0 0,65% 0,100% 100%,0 100%)', angle: 12, height: 72},
 	{clipPath: 'none', angle: 12, height: 72},
@@ -561,45 +608,36 @@ test.runIf(server.browser === 'chromium').for([
 		ctx.fillStyle = '#646464';
 		ctx.fillRect(0, 0, source.width, source.height);
 		const reduced = source.toDataURL();
-		const card = (url: string) => ({
-			...composition,
-			width: 160,
-			height: 112,
-			component: () => (
-				<div style={{position: 'absolute', inset: 0, background: 'black'}}>
-					<div
-						style={{
-							position: 'absolute',
-							left: 16,
-							top: 20,
-							width: 128,
-							height,
-							transform: `perspective(220px) rotateY(${angle}deg)`,
-							clipPath,
-						}}
-					>
-						<Img
-							src={url}
-							style={{width: '100%', height: '100%', objectFit: 'cover'}}
-						/>
-					</div>
-				</div>
-			),
-		});
-		const render = async (url: string) =>
-			(
-				await renderStillOnWeb({
-					composition: card(url),
-					frame: 0,
-					inputProps: {},
-					licenseKey: 'free-license',
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
+		const {card, render} = coverCard({clipPath, angle, height});
 		await expectExactPixels(
 			card(reduced),
 			await render(reduced),
 			await render(bands),
+		);
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([0, 12])(
+	'keeps the denser fitted axis when a cover crop rounds down at %i degrees',
+	async (angle) => {
+		// Both images fit to 128 × 85 before clipping. Their horizontal
+		// bands therefore share the same sampling grid, set by 428 / 85.
+		const {render} = coverCard({clipPath: 'none', angle, height: 71});
+		const bands = (width: number) => {
+			const source = document.createElement('canvas');
+			source.width = width;
+			source.height = 428;
+			const ctx = source.getContext('2d')!;
+			ctx.fillRect(0, 0, width, 428);
+			ctx.fillStyle = 'white';
+			for (let y = 0; y < 428; y += 26) ctx.fillRect(0, y, width, 13);
+			return source.toDataURL();
+		};
+
+		await expectExactPixels(
+			{...composition, width: 160, height: 112},
+			await render(bands(640)),
+			await render(bands(641)),
 		);
 	},
 );

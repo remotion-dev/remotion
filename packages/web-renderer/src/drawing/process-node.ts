@@ -3,6 +3,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
+import {calculateObjectFit} from './calculate-object-fit';
 import {
 	calculateTransforms,
 	type ProjectedOrigin,
@@ -574,7 +575,25 @@ const getBitmapDensity = (
 		parseFloat(childStyle.height) !== rect.height
 	)
 		return null;
-	return getImageDensity(image, childStyle, rect);
+	if (getImageDensity(image, childStyle, rect) === null) return null;
+	// Chromium chooses one density after snapping the two fitted edges.
+	// A fractional cover crop can make the clipped axis the denser one.
+	const fit = calculateObjectFit({
+		objectFit: 'cover',
+		objectPosition: childStyle.objectPosition,
+		quantizePosition: true,
+		snapOrigin: rect,
+		containerSize: rect,
+		zoom: image.currentCSSZoom ?? 1,
+		contentOffset: null,
+		visibleOverflow: null,
+		intrinsicSize: {width: image.naturalWidth, height: image.naturalHeight},
+	});
+	if (fit.bitmap.width <= 0 || fit.bitmap.height <= 0) return null;
+	return Math.max(
+		image.naturalWidth / fit.bitmap.width,
+		image.naturalHeight / fit.bitmap.height,
+	);
 };
 
 // A child backdrop needs its full input area. Changing the raster scale
@@ -1883,10 +1902,21 @@ export const processNode = async ({
 		const useLayerDensity =
 			defaultScale === 1 ||
 			(defaultScale === 2 && (Boolean(photoMask) || paintedPhoto));
+		// Keep the same texture grid when the rotation passes through zero.
+		const frontFacingCover =
+			bitmapDensity !== null &&
+			element.firstElementChild instanceof HTMLImageElement &&
+			totalMatrix.m34 !== 0 &&
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
 		const tiltedPhoto =
 			is3DPrecomposition &&
 			!hasBackdrop &&
-			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			(frontFacingCover || totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
 			(useLayerDensity || (defaultScale === 2 && bitmapDensity !== null)) &&
 			!filter &&
@@ -1932,8 +1962,7 @@ export const processNode = async ({
 			bitmapScale !== null &&
 			Number.isInteger(bitmapScale * rasterDimensions.width) &&
 			Number.isInteger(bitmapScale * rasterDimensions.height);
-		const partialCover =
-			!wholeTexels &&
+		const coverImage =
 			bitmapScale !== null &&
 			bitmapScale > 1 &&
 			element.firstElementChild instanceof HTMLImageElement
@@ -1943,7 +1972,7 @@ export const processNode = async ({
 		const useBitmap =
 			bitmapScale !== null &&
 			bitmapScale <= 2 &&
-			(wholeTexels || partialCover !== null) &&
+			(wholeTexels || coverImage !== null) &&
 			Math.ceil(Math.max(initialRect.width, initialRect.height) * bitmapScale) +
 				4 <=
 				MAX_LAYER_SIZE;
@@ -2181,15 +2210,7 @@ export const processNode = async ({
 			!photoMask &&
 			!hasBackdrop &&
 			(computedStyle.clipPath.startsWith('polygon(') ||
-				// At the front-facing frame of a turn there is no projected scale.
-				// Reduce the crop before drawing onto the unit grid.
-				(bitmapDensity !== null &&
-					totalMatrix.m14 === 0 &&
-					totalMatrix.m24 === 0 &&
-					totalMatrix.a === 1 &&
-					totalMatrix.d === 1 &&
-					totalMatrix.b === 0 &&
-					totalMatrix.c === 0 &&
+				(frontFacingCover &&
 					/Chrome\/|Chromium\//.test(navigator.userAgent))) &&
 			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 			computedStyle.backgroundImage === 'none' &&
@@ -2199,12 +2220,7 @@ export const processNode = async ({
 			element.firstElementChild instanceof HTMLImageElement
 				? element.firstElementChild
 				: null;
-		const projectedPhoto =
-			useBitmap && partialCover
-				? {image: partialCover, divisor, x: 1, y: 1}
-				: unitPhoto
-					? {image: unitPhoto, divisor: null, x: 1, y: 1}
-					: null;
+		const projectedPhoto = useBitmap && coverImage ? coverImage : unitPhoto;
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
@@ -2574,22 +2590,9 @@ export const processNode = async ({
 						canvas: drawable,
 					})
 				: null;
-			// The fitted edges snap separately on each axis. Map the captured
-			// texture back to the panel around the original image origin.
-			const projectedRect =
-				projectedPhoto && (projectedPhoto.x !== 1 || projectedPhoto.y !== 1)
-					? new DOMRect(
-							rasterDimensions.x +
-								(layerRect.x - rasterDimensions.x) / projectedPhoto.x,
-							rasterDimensions.y +
-								(layerRect.y - rasterDimensions.y) / projectedPhoto.y,
-							layerRect.width / projectedPhoto.x,
-							layerRect.height / projectedPhoto.y,
-						)
-					: layerRect;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: shadow?.rect ?? projectedRect,
+				sourceRect: shadow?.rect ?? layerRect,
 				tempCanvas: shadow?.canvas ?? drawable,
 				rectAfterTransforms,
 				internalState,
