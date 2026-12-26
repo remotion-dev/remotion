@@ -418,6 +418,20 @@ const InvertedMask = () => (
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
 		/>
+		{/* A fading 3D plane must sample the black backdrop before masking. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 2,
+				top: 40,
+				width: 16,
+				height: 16,
+				transform: 'rotateY(60deg)',
+				opacity: 0.8,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
 	</>
 );
 const DarkenedMask = () => (

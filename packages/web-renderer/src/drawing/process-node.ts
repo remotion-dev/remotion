@@ -1732,7 +1732,7 @@ export const processNode = async ({
 			is3DPrecomposition &&
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
+				(layerScale > scale && (backdropBlur || maskFilter)));
 		// A fading panel blurs the paint behind it before the group
 		// opacity is applied to both the blur and its children.
 		const fadingBackdrop = Boolean(
@@ -1753,7 +1753,7 @@ export const processNode = async ({
 			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						// The restarted walk has already removed the CSS mask.
-						masked: Boolean(maskedBackdrop),
+						masked: Boolean(maskedBackdrop || (planeBackdrop && maskFilter)),
 						element,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
