@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
-const makePattern = (stripes: boolean) => {
+export const makePattern = (stripes: boolean) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 512;
 	canvas.height = 320;

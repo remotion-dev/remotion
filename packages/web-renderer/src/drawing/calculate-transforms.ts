@@ -1069,6 +1069,8 @@ export const calculateTransforms = ({
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
+	let planarTransform = false;
+	let restoreOwnTransform: (() => void) | null = null;
 	const toReset: (() => void)[] = [];
 	let pathMeasurements: MotionPathMeasurement[] | undefined;
 
@@ -1541,18 +1543,30 @@ export const calculateTransforms = ({
 				(hasApplicableTransformCssValue && !alreadyNeutral) ||
 				resetTranslation
 			) {
-				toReset.push(
-					resetTransforms(
-						parent,
-						transformStyle,
-						motionPath && !pathOverride && !sampledPath,
-						{
-							resetTranslation,
-							hasTransitions,
-							useAnimation: hasTransitions && !restoreTransition,
-						},
-					),
+				// A translateZ(0) can promote a photo even though its normalized
+				// matrix is planar. Read the original functions before resetting them.
+				if (parent === element && (maskImageInfo || svgClip)) {
+					const value = element.computedStyleMap?.().get('transform');
+					planarTransform =
+						typeof CSSTransformValue !== 'undefined' &&
+						value instanceof CSSTransformValue &&
+						value.is2D;
+				}
+
+				const resetTransform = resetTransforms(
+					parent,
+					transformStyle,
+					motionPath && !pathOverride && !sampledPath,
+					{
+						resetTranslation,
+						hasTransitions,
+						useAnimation: hasTransitions && !restoreTransition,
+					},
 				);
+				if (parent === element) {
+					restoreOwnTransform = resetTransform;
+					toReset.push(() => restoreOwnTransform?.());
+				} else toReset.push(resetTransform);
 			}
 
 			transforms.push({
@@ -1894,6 +1908,11 @@ export const calculateTransforms = ({
 
 	return {
 		restore,
+		restoreOwnTransform: () => {
+			restoreOwnTransform?.();
+			restoreOwnTransform = null;
+		},
+		planarTransform,
 		ownTransformOnly:
 			!hasMotionPath &&
 			transforms.length === 1 &&

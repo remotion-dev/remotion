@@ -5,6 +5,8 @@ import {createLayer} from '../take-screenshot';
 import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
+	hasFractionalScroll,
 	type ProjectedOrigin,
 	type TextMeasurement,
 	type TransformStyleCache,
@@ -61,7 +63,11 @@ import {
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
-import {hasPreserve3dParent, preserves3d} from './isolation';
+import {
+	createsStackingContext,
+	hasPreserve3dParent,
+	preserves3d,
+} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
@@ -396,6 +402,63 @@ const gradientDepth = (
 	const gradient = parseLinearGradient(style.backgroundImage);
 	if (!gradient || gradient.angle % 90 !== 0) return null;
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
+};
+
+// Keep local rasterization when a compositor layer may separate the
+// image from the output. The card's own transform is reset during measurement.
+const canSamplePhotoDirectly = (card: Element, root: Element) => {
+	const image =
+		card instanceof HTMLImageElement ? card : card.firstElementChild;
+	if (!(image instanceof HTMLImageElement)) return false;
+	if (image !== card && createsStackingContext(image)) return false;
+	for (let node: Element | null = image; node; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (
+			style.willChange !== 'auto' ||
+			style.backfaceVisibility === 'hidden' ||
+			style.perspective !== 'none' ||
+			style.backdropFilter !== 'none' ||
+			(node !== card && style.transform !== 'none') ||
+			node.getAnimations().length > 0
+		)
+			return false;
+		if (node === root) return true;
+		if (node.parentElement && node.parentElement.childElementCount > 1) {
+			for (const sibling of Array.from(node.parentElement.children)) {
+				if (sibling === node) continue;
+				// A nested image or effect layer restarts the walk without the
+				// card's snapped origin. Keep the photo and these overlays together.
+				if (node === image && card !== image) {
+					if (createsStackingContext(sibling)) return false;
+					const descendants = document.createTreeWalker(
+						sibling,
+						NodeFilter.SHOW_ELEMENT,
+					);
+					while (descendants.nextNode()) {
+						const child = descendants.currentNode as Element;
+						if (
+							child instanceof HTMLImageElement ||
+							createsStackingContext(child)
+						)
+							return false;
+					}
+				}
+
+				const other = getComputedStyle(sibling);
+				if (
+					other.backdropFilter !== 'none' ||
+					other.willChange !== 'auto' ||
+					other.backfaceVisibility === 'hidden' ||
+					sibling.getAnimations().length > 0 ||
+					(node === image && other.transform !== 'none') ||
+					other.transform.startsWith('matrix3d(')
+				)
+					return false;
+			}
+		}
+	}
+
+	return false;
 };
 
 export const processNode = async ({
@@ -974,9 +1037,75 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent) &&
 			element instanceof HTMLElement;
 
+		const clip = precompositing.needsSvgClip;
+		const hasBackdrop = Boolean(
+			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
+		);
+		// In Chromium a rotated photo is sampled directly on the output grid.
+		// Rotating an already resized image together with its mask filters
+		// the photo twice. Keep only the mask on the local grid.
+		const mask = precompositing.needsMaskImage;
+		const rotatePhoto =
+			((mask?.type === 'layers' &&
+				mask.layers.length === 1 &&
+				mask.layers[0]?.type === 'gradient' &&
+				!clip) ||
+				(!mask &&
+					typeof clip === 'string' &&
+					clip.startsWith('inset(') &&
+					clip.includes(' round '))) &&
+			opacity === 1 &&
+			!hidden &&
+			!splitAcrossPaint &&
+			!precompositing.needsFilterPrecompositing &&
+			!precompositing.needsBlendMode &&
+			!preserve3d &&
+			!precompositing.needs3DTransformViaWebGL &&
+			!origin &&
+			!hasBackdrop &&
+			scale === 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.b !== 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			Math.fround(Math.hypot(totalMatrix.a, totalMatrix.b)) === 1 &&
+			transforms.ownTransformOnly &&
+			transforms.planarTransform &&
+			Number.isInteger(dimensions.width) &&
+			Number.isInteger(dimensions.height) &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			(element instanceof HTMLImageElement ||
+				element instanceof HTMLDivElement) &&
+			Math.max(dimensions.width, dimensions.height) + 2 <= MAX_LAYER_SIZE &&
+			// The image preserves fractional scroll. The projected mask must
+			// stay on that same grid, so keep both on the local surface.
+			!hasFractionalScroll(element, rootElement, 'both') &&
+			!hasOwnFractionalScroll(element, 'vertical') &&
+			!hasOwnFractionalScroll(element, 'horizontal') &&
+			canSamplePhotoDirectly(element, rootElement) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Use the photo's content-box pivot for both the visible bounds and
+		// the mask. The capture below applies the layout snap separately.
+		if (
+			rotatePhoto &&
+			(computedStyle.transformBox === 'content-box' ||
+				computedStyle.transformBox === 'fill-box')
+		) {
+			const projected = transforms.getProjectedFillGeometry(null);
+			const dx = projected.dimensions.x - dimensions.x;
+			const dy = projected.dimensions.y - dimensions.y;
+			totalMatrix = new DOMMatrix()
+				.translate(-dx, -dy)
+				.multiply(projected.matrix)
+				.translate(dx, dy);
+		}
+
 		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
+			// The direct photo walk retains the CSS rotation for both the image
+			// and its captions. Only local bitmaps need the text pivot correction.
 			const rotated = Boolean(
+				!rotatePhoto &&
 				!canTransformLayer &&
 				!plane &&
 				scale === 1 &&
@@ -1126,7 +1255,6 @@ export const processNode = async ({
 
 		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
-		const clip = precompositing.needsSvgClip;
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
@@ -1403,9 +1531,6 @@ export const processNode = async ({
 			);
 		}
 
-		const hasBackdrop = Boolean(
-			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
-		);
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1838,7 +1963,47 @@ export const processNode = async ({
 			}
 		};
 
+		// Chromium aligns the layout origin before rotation. Keep the bitmap
+		// and mask aligned without shifting the captured viewport.
+		const photoOffsetX = Math.round(dimensions.x) - dimensions.x;
+		const photoOffsetY = Math.round(dimensions.y) - dimensions.y;
+		const deviceBox =
+			rotatePhoto && layerScale === 1
+				? roundToExpandRect(
+						getNarrowerRect({
+							firstRect: new DOMRect(
+								visibleRect.x + photoOffsetX,
+								visibleRect.y + photoOffsetY,
+								visibleRect.width,
+								visibleRect.height,
+							),
+							secondRect: rasterParent,
+						}),
+					)
+				: null;
+		const devicePhoto =
+			deviceBox &&
+			deviceBox.width > 0 &&
+			deviceBox.height > 0 &&
+			Math.max(
+				deviceBox.width,
+				deviceBox.height,
+				layerRect.width,
+				layerRect.height,
+			) <= MAX_LAYER_SIZE
+				? deviceBox
+				: null;
 		const capture = async (cutout: DOMRect) => {
+			const rotatedPhoto =
+				devicePhoto && cutout === devicePhoto
+					? element
+					: internalState.rotatedPhoto;
+			// Overflow and raster bounds can still force a local bitmap.
+			const localPhoto =
+				rotatePhoto &&
+				!devicePhoto &&
+				textPivotY === null &&
+				Boolean(element.textContent?.trim());
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
 				cssFilterSurface: cssFilter !== null,
@@ -1851,6 +2016,8 @@ export const processNode = async ({
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					softwareOrigin ||
+					localPhoto ||
+					rotatedPhoto !== internalState.rotatedPhoto ||
 					flatProjection ||
 					internalState.flatProjection ||
 					textMaskLayer ||
@@ -1872,6 +2039,7 @@ export const processNode = async ({
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
+								rotatedPhoto,
 								filterRoot,
 								hasTextEffect,
 								translatedTextLayer,
@@ -1903,11 +2071,11 @@ export const processNode = async ({
 										? rebaseProjectedOrigin(element, cutout, origin)
 										: null),
 								textAncestorY,
-								textPivotY,
+								textPivotY: localPhoto ? dimensions.top : textPivotY,
 								rotatedTextLayer:
 									rotatedPivot || internalState.rotatedTextLayer,
 								textPivotRoot:
-									pivot || rotatedTop !== internalState.textPivotY
+									localPhoto || pivot || rotatedTop !== internalState.textPivotY
 										? element
 										: internalState.textPivotRoot,
 								textPivotOffsetX: offsetX,
@@ -1927,9 +2095,53 @@ export const processNode = async ({
 			return sourceContext;
 		};
 
-		const tempContext = strips
-			? await strips.capture(capture)
-			: await capture(layerRect);
+		const maskRect = devicePhoto
+			? new DOMRect(
+					Math.round(dimensions.x),
+					Math.round(dimensions.y),
+					dimensions.width,
+					dimensions.height,
+				)
+			: rasterDimensions;
+		// A nonnegative inset cannot reveal overflow. Anchor the mask to
+		// the snapped card, with one transparent texel for bilinear sampling.
+		// Otherwise fractional layout or a clipped caption changes its padding.
+		const maskSurface =
+			devicePhoto &&
+			typeof clip === 'string' &&
+			/^inset\([0-9.%px ]+ round /.test(clip)
+				? new DOMRect(
+						maskRect.left - 1,
+						maskRect.top - 1,
+						maskRect.width + 2,
+						maskRect.height + 2,
+					)
+				: layerRect;
+		const tempContext = devicePhoto
+			? new OffscreenCanvas(
+					Math.ceil(maskSurface.width),
+					Math.ceil(maskSurface.height),
+				).getContext('2d')
+			: strips
+				? await strips.capture(capture)
+				: await capture(layerRect);
+		if (!tempContext) throw new Error('Could not create a photo mask surface');
+		using _releaseMask = devicePhoto
+			? {
+					[Symbol.dispose]: () => {
+						tempContext.canvas.width = 0;
+					},
+				}
+			: null;
+		// Applying the normal mask to an opaque surface leaves its alpha
+		// available for the rotated destination-in operation below.
+		if (devicePhoto)
+			tempContext.fillRect(
+				0,
+				0,
+				tempContext.canvas.width,
+				tempContext.canvas.height,
+			);
 		// The serializer resolves the template's visibility variables while
 		// creating the layer. Even a transparent visible instance can enable feFlood.
 		if (
@@ -2043,8 +2255,8 @@ export const processNode = async ({
 				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
-				maskRect: rasterDimensions,
-				precomposeRect: layerRect,
+				maskRect,
+				precomposeRect: maskSurface,
 				tempContext,
 				scale: layerScale,
 			});
@@ -2066,8 +2278,8 @@ export const processNode = async ({
 				parentCanvas: context.canvas,
 				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
-				maskRect: rasterDimensions,
-				precomposeRect: layerRect,
+				maskRect,
+				precomposeRect: maskSurface,
 				tempContext,
 				scale: layerScale,
 				internalState,
@@ -2075,6 +2287,44 @@ export const processNode = async ({
 			if (waitForPageResponsiveness !== null) {
 				await waitForPageResponsiveness();
 			}
+		}
+
+		if (devicePhoto) {
+			// Restore the transform alone. Restoring the mask too would
+			// recursively precompose the same element during capture.
+			transforms.restoreOwnTransform();
+			const photoContext = await capture(devicePhoto);
+			try {
+				photoContext.resetTransform();
+				photoContext.globalCompositeOperation = 'destination-in';
+				photoContext.translate(
+					photoOffsetX - devicePhoto.x,
+					photoOffsetY - devicePhoto.y,
+				);
+				photoContext.transform(
+					totalMatrix.a,
+					totalMatrix.b,
+					totalMatrix.c,
+					totalMatrix.d,
+					totalMatrix.e,
+					totalMatrix.f,
+				);
+				// The local mask already includes the snapped origin.
+				photoContext.drawImage(
+					tempContext.canvas,
+					maskSurface.x - photoOffsetX,
+					maskSurface.y - photoOffsetY,
+				);
+				context.drawImage(
+					photoContext.canvas,
+					devicePhoto.x - parentRect.x,
+					devicePhoto.y - parentRect.y,
+				);
+			} finally {
+				photoContext.canvas.width = 0;
+			}
+
+			return {type: 'captured-subtree'};
 		}
 
 		// A viewport-filling plane captured at projected density only needs a translation.
@@ -2674,8 +2924,12 @@ export const processNode = async ({
 		hasPlainBoxPaint(element, computedStyle) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	// Align the whole card, including overlay borders, while its rotation
+	// is present. Descendant effect layers have their own capture grid.
 	const alignedGeometry =
-		snappedCover || snapRounded
+		snappedCover ||
+		snapRounded ||
+		(!textMeasurement && internalState.rotatedPhoto === rootElement)
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {
