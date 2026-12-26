@@ -12,7 +12,7 @@ import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 export const createCssMask = async ({
-	scaledTransform,
+	getScaledMaskBox,
 	fill,
 	maskImageInfo,
 	maskRect,
@@ -22,7 +22,7 @@ export const createCssMask = async ({
 	scale,
 	internalState,
 }: {
-	scaledTransform: boolean;
+	getScaledMaskBox: (() => DOMRect) | null;
 	fill: string | null;
 	maskImageInfo: Extract<MaskImageInfo, {type: 'layers'}>;
 	maskRect: DOMRect;
@@ -66,7 +66,7 @@ export const createCssMask = async ({
 	// CSS zoom snaps the resized gradient to whole pixels before painting.
 	// For a transformed radial reveal, preserve the original CSS ellipse.
 	const transformGradient =
-		scaledTransform &&
+		getScaledMaskBox !== null &&
 		fill === null &&
 		images.length === 1 &&
 		firstLayer?.type === 'gradient' &&
@@ -132,12 +132,13 @@ export const createCssMask = async ({
 	if (transformGradient) {
 		// The layout origin snaps before scaling around the transform origin.
 		// Preserve that correction in destination pixels.
+		const snapped = getScaledMaskBox();
 		const left =
 			(maskRect.left - precomposeRect.left) * scale +
-			(Math.round(maskRect.left) - maskRect.left);
+			(snapped.left - maskRect.left);
 		const top =
 			(maskRect.top - precomposeRect.top) * scale +
-			(Math.round(maskRect.top) - maskRect.top);
+			(snapped.top - maskRect.top);
 		Object.assign(target.style, {
 			left: '0px',
 			top: '0px',

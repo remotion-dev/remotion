@@ -505,10 +505,15 @@ test('matches native gradient mask sizes and repeat directions', async () => {
 test('keeps a radial reveal centered under fractional zoom', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const reveals = [1.09, 1.18].flatMap((zoom) =>
-		[24, 24.375].map((left) => ({
+		[
+			{left: 24, translate: 'none', offset: ''},
+			{left: 24.375, translate: 'none', offset: ''},
+			{left: 24, translate: '0.375px 0', offset: ''},
+			{left: 24, translate: 'none', offset: 'translateX(0.375px) '},
+		].map(({left, translate, offset}, index) => ({
 			frame: 0,
 			composition: {
-				id: 'RadialZoom-' + zoom + '-' + left,
+				id: 'RadialZoom-' + zoom + '-' + index,
 				width: 192,
 				height: 128,
 				fps: 30,
@@ -525,7 +530,8 @@ test('keeps a radial reveal centered under fractional zoom', async (t) => {
 								background: 'white',
 								maskImage:
 									'radial-gradient(ellipse at center,black 50%,transparent 50%)',
-								transform: 'scale(' + zoom + ')',
+								translate,
+								transform: offset + 'scale(' + zoom + ')',
 							}}
 						/>
 					</AbsoluteFill>

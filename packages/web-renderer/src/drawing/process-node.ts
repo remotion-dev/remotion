@@ -2052,7 +2052,7 @@ export const processNode = async ({
 
 		if (precompositing.needsMaskImage) {
 			await handleMask({
-				scaledTransform:
+				getScaledMaskBox:
 					scale === 1 &&
 					layerScale > 1 &&
 					totalMatrix.is2D &&
@@ -2060,7 +2060,14 @@ export const processNode = async ({
 					totalMatrix.d === layerScale &&
 					totalMatrix.b === 0 &&
 					totalMatrix.c === 0 &&
-					/Chrome\/|Chromium\//.test(navigator.userAgent),
+					/Chrome\/|Chromium\//.test(navigator.userAgent)
+						? () =>
+								transforms.snapGradientBox(
+									rasterDimensions,
+									new DOMRect(),
+									internalState.layoutTranslation,
+								)
+						: null,
 				solidFill:
 					!hidden &&
 					!splitAcrossPaint &&
