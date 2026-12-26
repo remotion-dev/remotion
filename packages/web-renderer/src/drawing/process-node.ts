@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	isBackdropColorFilter,
+	splitBackdropBlur,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -539,19 +543,28 @@ export const processNode = async ({
 		!precompositing.needsBlendMode;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
-	// Keep the mask and the blur on the same local surface, including
+	const maskFilter =
+		precompositing.needsMaskImage &&
+		computedStyle.backdropFilter &&
+		computedStyle.backdropFilter !== 'none' &&
+		(computedStyle.backdropFilter.startsWith('blur(') ||
+			(/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				(isBackdropColorFilter(computedStyle.backdropFilter) ||
+					(computedStyle.backdropFilter.includes('blur(') &&
+						splitBackdropBlur(computedStyle.backdropFilter) !== null))));
+	// A half turn has zero skew and negative diagonal entries.
+	// Keep the mask and the filter on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
-		precompositing.needsMaskImage &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
-		opacity === 1 &&
+		maskFilter &&
 		scale === 1 &&
 		measured.is2D &&
-		(measured.b !== 0 || uniformScale) &&
+		(measured.b !== 0 || measured.a < 0 || uniformScale) &&
 		measured.a === measured.d &&
 		measured.b === -measured.c &&
 		!precompositing.needs3DTransformViaWebGL &&
-		!precompositing.needsSvgClip &&
+		(!precompositing.needsSvgClip ||
+			typeof precompositing.needsSvgClip === 'string') &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode &&
 		computedStyle.clip === 'auto' &&
@@ -1720,16 +1733,15 @@ export const processNode = async ({
 			is3DPrecomposition &&
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
+				(layerScale > scale && (backdropBlur || maskFilter)));
 		// A fading panel blurs the paint behind it before the group
 		// opacity is applied to both the blur and its children.
 		const fadingBackdrop = Boolean(
 			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
 		);
 		const maskedBackdrop =
-			precompositing.needsMaskImage &&
+			maskFilter &&
 			computedStyle.clip === 'auto' &&
-			backdropBlur &&
 			(totalMatrix.isIdentity || transformedMask) &&
 			scale === 1 &&
 			(layerScale === scale ||
@@ -1742,7 +1754,7 @@ export const processNode = async ({
 			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						// The restarted walk has already removed the CSS mask.
-						masked: Boolean(maskedBackdrop),
+						masked: Boolean(maskedBackdrop || (planeBackdrop && maskFilter)),
 						element,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
@@ -2266,9 +2278,14 @@ export const processNode = async ({
 
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
+			// Composite the already masked bitmap once, on its device grid.
+			const fadingMask =
+				maskedBackdrop &&
+				opacity < 1 &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent);
 			if (
-				opacityCanvas &&
-				!precompositing.needsMaskImage &&
+				((opacityCanvas && !precompositing.needsMaskImage) ||
+					(fadingMask && (layerScale !== 1 || totalMatrix.isIdentity))) &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawZoomedOpacityGroup(context, drawable, {
@@ -2279,14 +2296,14 @@ export const processNode = async ({
 			)
 				return;
 
-			// Projected groups are already in device pixels. Match Chromium's
-			// group rounding once, after projecting the overlapping children.
+			// Fade the rotated mask or projected group as a single bitmap.
 			if (
-				is3DPrecomposition &&
-				unfilteredOpacity &&
-				element.childElementCount > 0 &&
-				!fullLayer.projectedRect &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
+				((fadingMask && transformedMask && layerScale === 1) ||
+					(is3DPrecomposition &&
+						unfilteredOpacity &&
+						element.childElementCount > 0 &&
+						!fullLayer.projectedRect &&
+						/Chrome\/|Chromium\//.test(userAgent))) &&
 				destinationRect.width === drawable.width &&
 				destinationRect.height === drawable.height &&
 				drawOpacityGroup(context, drawable, {

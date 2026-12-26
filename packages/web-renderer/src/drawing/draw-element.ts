@@ -306,7 +306,12 @@ export const drawElement = async ({
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
-				canRoundBackdrop(computedStyle, radius, paintScale))) &&
+				canRoundBackdrop(
+					computedStyle,
+					radius,
+					paintScale,
+					Boolean(plane?.masked),
+				))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -574,6 +579,9 @@ export const drawElement = async ({
 			});
 		}
 
+		const cssBorderWidth = parseFloat(computedStyle.borderWidth);
+		const borderWidth = cssBorderWidth * paintScale;
+		const borderScale = Number.isInteger(borderWidth) ? 1 : paintScale;
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(
@@ -642,7 +650,10 @@ export const drawElement = async ({
 					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
-					? `${parseFloat(computedStyle.borderWidth) * paintScale}px solid ${computedStyle.borderColor}`
+					? {
+							css: `${borderScale === 1 ? borderWidth : cssBorderWidth}px solid ${computedStyle.borderColor}`,
+							scale: borderScale,
+						}
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,

@@ -344,9 +344,11 @@ const HiddenPanel = () => (
 
 const BlurWithMask = ({
 	rounded,
+	chain,
 	transform,
 	opacity,
 }: {
+	readonly chain: string | null;
 	readonly rounded: boolean;
 	readonly transform: 'rotate(90deg)' | 'scale(2)' | null;
 	readonly opacity: number;
@@ -370,7 +372,8 @@ const BlurWithMask = ({
 					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
 				transform: transform ?? undefined,
 				borderRadius: rounded ? (transform === 'scale(2)' ? 6 : 12) : 0,
-				backdropFilter: transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)',
+				backdropFilter:
+					chain ?? (transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)'),
 				opacity,
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
@@ -379,36 +382,136 @@ const BlurWithMask = ({
 );
 
 const MaskedBlur = () => (
-	<BlurWithMask transform={null} rounded={false} opacity={1} />
+	<BlurWithMask chain={null} transform={null} rounded={false} opacity={1} />
 );
 const RoundedMaskedBlur = () => (
-	<BlurWithMask transform={null} rounded opacity={1} />
+	<BlurWithMask chain={null} transform={null} rounded opacity={1} />
 );
 const FadingMaskedBlur = () => (
-	<BlurWithMask transform={null} rounded opacity={2 / 3} />
+	<BlurWithMask chain={null} transform={null} rounded opacity={2 / 3} />
 );
 const RotatedMask = () => (
-	<BlurWithMask transform="rotate(90deg)" rounded opacity={1} />
+	<BlurWithMask chain={null} transform="rotate(90deg)" rounded opacity={1} />
 );
 const ScaledMask = () => (
-	<BlurWithMask transform="scale(2)" rounded opacity={1} />
+	<>
+		<BlurWithMask chain={null} transform="scale(2)" rounded opacity={1} />
+		{/* The central strip crosses both 1.5px borders without the corners. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 4,
+				top: 38,
+				width: 12,
+				height: 12,
+				transform: 'scale(1.5)',
+				border: '1px solid red',
+				boxSizing: 'border-box',
+				borderRadius: 4,
+				backdropFilter: 'invert(1)',
+				maskImage:
+					'linear-gradient(90deg,transparent 4px,black 4px 8px,transparent 8px)',
+			}}
+		/>
+	</>
+);
+const InvertedMask = () => (
+	<>
+		<BlurWithMask
+			transform={null}
+			rounded={false}
+			opacity={1}
+			chain="invert(1)"
+		/>
+		{/* The first mask ends at y=32. Fade a second panel below it. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 32,
+				top: 40,
+				width: 24,
+				height: 16,
+				transform: 'scale(2)',
+				opacity: 2 / 3,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+		{/* A fading 3D plane must sample the black backdrop before masking. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 2,
+				top: 40,
+				width: 16,
+				height: 16,
+				transform: 'rotateY(60deg)',
+				opacity: 0.8,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 70,
+				top: 40,
+				width: 16,
+				height: 16,
+				transform: 'rotate(90deg)',
+				clipPath: 'inset(2px)',
+				opacity: 0.8,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+	</>
+);
+const DarkenedMask = () => (
+	<>
+		<BlurWithMask
+			transform="scale(2)"
+			rounded={false}
+			opacity={1}
+			chain="brightness(0.5) blur(2px)"
+		/>
+		{/* The opaque half-turn also needs a local sample despite zero skew. */}
+		{[90, -90, 180, -180].map((angle, index) => (
+			<div
+				key={angle}
+				style={{
+					position: 'absolute',
+					left: 6 + 20 * index,
+					top: 40,
+					width: 16,
+					height: 16,
+					transform: `rotate(${angle}deg)`,
+					opacity: angle === -180 ? 1 : 2 / 3,
+					backdropFilter: 'invert(1)',
+					maskImage: 'linear-gradient(black 50%,transparent 50%)',
+				}}
+			/>
+		))}
+	</>
 );
 test.runIf(server.browser === 'chromium')(
-	'samples the parent before applying a rotated or scaled mask',
+	'samples the parent before applying a mask to transformed or color-filtered panels',
 	async () => {
 		await expectNativePixels({
-			columns: 2,
-			cases: [RotatedMask, ScaledMask].map((component) => ({
-				composition: {
-					id: component.name,
-					component,
-					width: 88,
-					height: 64,
-					fps: 30,
-					durationInFrames: 1,
-				},
-				frame: 0,
-			})),
+			columns: 4,
+			cases: [RotatedMask, ScaledMask, InvertedMask, DarkenedMask].map(
+				(component) => ({
+					composition: {
+						id: component.name,
+						component,
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+					},
+					frame: 0,
+				}),
+			),
 		});
 	},
 );

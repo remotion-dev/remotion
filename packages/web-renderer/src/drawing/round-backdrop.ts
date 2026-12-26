@@ -3,6 +3,7 @@ import {
 	getBackdropGradients,
 	maxBackdropRadius,
 } from './backdrop-gradients';
+import {scalePixelLengths} from './background-image-rect';
 import {getShadowOutsets} from './draw-box-shadow';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
@@ -10,6 +11,7 @@ export const canRoundBackdrop = (
 	style: CSSStyleDeclaration,
 	radius: number,
 	scale: number,
+	masked = false,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
@@ -19,13 +21,15 @@ export const canRoundBackdrop = (
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
 			/^\d+px$/.test(style.borderWidth) &&
-			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
+			(masked || Number.isInteger(parseFloat(style.borderWidth) * scale)) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
 	['', 'round', 'superellipse(1)'].includes(
 		style.getPropertyValue('corner-shape'),
 	) &&
 	/^rgba?\([\d., ]+\)$/.test(style.backgroundColor);
+
+export type BackdropBorder = {css: string; scale: number};
 
 type CornerClip = {
 	radial: boolean;
@@ -264,7 +268,7 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
-	border: string | null;
+	border: BackdropBorder | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
 	clipFarEdges: boolean | null;
@@ -374,18 +378,26 @@ export const drawRoundedBackdrop = async ({
 				// CSS paints the shadows, tint and border with a shared rounded clip.
 				let foreground: string;
 				if (border || shadow) {
+					// Keep the CSS border integral until paint. Chromium truncates a
+					// fractional CSS width before applying the element transform.
+					const scale = border?.scale ?? 1;
 					const box = document.createElement('div');
 					Object.assign(box.style, {
 						position: 'absolute',
 						left: x + 'px',
 						top: y + 'px',
-						width: width + 'px',
-						height: height + 'px',
+						transformOrigin: '0 0',
+						transform: scale === 1 ? 'none' : `scale(${scale})`,
+						width: width / scale + 'px',
+						height: height / scale + 'px',
 						boxSizing: 'border-box',
-						border: border ?? 'none',
-						borderRadius: radius + 'px',
+						border: border?.css ?? 'none',
+						borderRadius: radius / scale + 'px',
 						backgroundColor: tint,
-						boxShadow: shadow ?? 'none',
+						boxShadow:
+							shadow && scale !== 1
+								? scalePixelLengths(shadow, 1 / scale)
+								: (shadow ?? 'none'),
 					});
 					foreground = `<foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
 				} else {
