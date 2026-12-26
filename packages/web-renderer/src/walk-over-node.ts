@@ -162,6 +162,35 @@ export const walkOverNode = async ({
 						args.computedStyle.writingMode === 'horizontal-tb'
 							? args.getTextMatrix()
 							: null;
+					// Rotated backdrop captures remove the enclosing transform. Apply
+					// the missing text offset inside the SVG before rasterizing it.
+					let textRect = parentRect;
+					if (
+						scale === 1 &&
+						internalState.backdropRoot?.rotated &&
+						!internalState.disableTextSnap &&
+						args.computedStyle.writingMode === 'horizontal-tb'
+					) {
+						const {textPivotOffsetX: x, textPivotOffsetY: y} = internalState;
+						if (
+							transform &&
+							(transform.a !== 1 ||
+								transform.d !== 1 ||
+								transform.b ||
+								transform.c)
+						) {
+							transform.e += x;
+							transform.f += y;
+						} else {
+							textRect = new DOMRect(
+								parentRect.x - x,
+								parentRect.y - y,
+								parentRect.width,
+								parentRect.height,
+							);
+						}
+					}
+
 					const previous = transform ? context.getTransform() : null;
 					using _restore = previous
 						? {[Symbol.dispose]: () => context.setTransform(previous)}
@@ -172,7 +201,7 @@ export const walkOverNode = async ({
 						block: node,
 						precedingFloats,
 						rootElement: internalState.layoutRoot ?? rootElement,
-						parentRect,
+						parentRect: textRect,
 						contextToDraw: args.contextToDraw,
 						layerOrigin: internalState.layoutRoot
 							? internalState.layoutTranslation

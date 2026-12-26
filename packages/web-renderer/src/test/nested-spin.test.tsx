@@ -343,3 +343,68 @@ test.runIf(server.browser === 'chromium')(
 		expect(baseline('B') - baseline('A')).toBe(0.25);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'preserves wrapped and clamped SVG caption origins on a rotated backdrop',
+	async () => {
+		const scene = (clamped: boolean) => ({
+			id: clamped ? 'ClampedGlass' : 'WrappedGlass',
+			width: 264,
+			height: 180,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 60.625,
+							top: 48.25,
+							width: 144,
+							height: 84,
+							transform: 'rotate(90deg)',
+							backdropFilter: 'brightness(1)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								top: 6,
+								left: 8,
+								width: 120,
+								font: '16px/20px monospace',
+								color: 'black',
+								...(clamped
+									? {
+											display: '-webkit-box',
+											WebkitLineClamp: 2,
+											WebkitBoxOrient: 'vertical' as const,
+											overflow: 'hidden',
+										}
+									: {}),
+							}}
+						>
+							{clamped
+								? 'Text over a moving image and more content beyond the last visible line'
+								: 'Text over a moving image'}
+						</div>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								backdropFilter: 'brightness(1)',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		});
+		await expectNativePixels({
+			columns: 2,
+			cases: [false, true].map((clamped) => ({
+				composition: scene(clamped),
+				frame: 0,
+			})),
+		});
+	},
+);
