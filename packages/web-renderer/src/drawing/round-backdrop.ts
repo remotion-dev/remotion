@@ -247,6 +247,8 @@ const maskCorners = ({
 
 export const drawRoundedBackdrop = async ({
 	clipFarEdges,
+	borderScale,
+	borderBox,
 	paint,
 	context,
 	left,
@@ -268,6 +270,8 @@ export const drawRoundedBackdrop = async ({
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
 	clipFarEdges: boolean | null;
+	borderScale: number;
+	borderBox?: {width: number; height: number} | undefined;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
@@ -379,11 +383,16 @@ export const drawRoundedBackdrop = async ({
 						position: 'absolute',
 						left: x + 'px',
 						top: y + 'px',
-						width: width + 'px',
-						height: height + 'px',
+						// Keep the CSS width integral until the transform. A 3px
+						// border under 1.5x zoom must cover four and a half pixels.
+						transformOrigin: '0 0',
+						transform:
+							borderScale === 1 ? 'none' : 'scale(' + borderScale + ')',
+						width: (borderBox?.width ?? width / borderScale) + 'px',
+						height: (borderBox?.height ?? height / borderScale) + 'px',
 						boxSizing: 'border-box',
 						border: border ?? 'none',
-						borderRadius: radius + 'px',
+						borderRadius: radius / borderScale + 'px',
 						backgroundColor: tint,
 						boxShadow: shadow ?? 'none',
 					});

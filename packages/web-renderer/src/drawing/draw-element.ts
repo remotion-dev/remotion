@@ -10,6 +10,7 @@ import {
 	drawBackdropBlur,
 	drawBackdropColor,
 	drawRotatedBackdrop,
+	paintsRotatedCorners,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
@@ -34,6 +35,29 @@ export {prepareShadowBox} from './paint-shadow-box';
 
 const isTranslation = (m: DOMMatrix) =>
 	m.is2D && m.a === 1 && m.d === 1 && m.b === 0 && m.c === 0;
+
+const isContainedCaption = (element: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		!(element.firstChild instanceof Text) ||
+		element.firstChild !== element.lastChild ||
+		style.display !== 'block' ||
+		style.writingMode !== 'horizontal-tb' ||
+		style.boxShadow !== 'none' ||
+		style.textShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		style.webkitTextStrokeWidth !== '0px'
+	)
+		return false;
+	// A centered line box can extend into the bottom border. Only allow
+	// the empty half-leading below the last line to cross the padding edge.
+	const leading = parseFloat(style.lineHeight) - parseFloat(style.fontSize);
+	return (
+		leading >= 0 &&
+		element.scrollWidth <= element.clientWidth &&
+		element.scrollHeight <= element.clientHeight + leading / 2
+	);
+};
 
 const snapCanvasBox = (
 	box: DOMRect,
@@ -273,13 +297,12 @@ export const drawElement = async ({
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
-		computedStyle.borderRadius === '0px' &&
 		totalMatrix.is2D &&
-		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
+		// A rotation with uniform zoom still maps into the panel's local
+		// coordinates. Keep positive axis-aligned zoom on the device-pixel path.
+		(totalMatrix.b !== 0 || totalMatrix.a < 0) &&
 		totalMatrix.a === totalMatrix.d &&
-		totalMatrix.b === -totalMatrix.c &&
-		// Percentage translations can force a CSSOM matrix rounded to six digits.
-		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
+		totalMatrix.b === -totalMatrix.c;
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
@@ -293,8 +316,18 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
-	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
-
+	const panelRadius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+	// Rotated panels clip the filtered pixels in local coordinates. Paint the
+	// foreground separately so shadows can extend past the sampled rectangle.
+	const localCorners =
+		rotated &&
+		paintsRotatedCorners(
+			totalMatrix,
+			panelRadius,
+			Boolean(colorFilter),
+			computedStyle.boxShadow !== 'none',
+		);
+	const radius = rotated && !localCorners ? 0 : panelRadius;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -306,7 +339,7 @@ export const drawElement = async ({
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
-				canRoundBackdrop(computedStyle, radius, paintScale))) &&
+				canRoundBackdrop(computedStyle, panelRadius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -509,6 +542,7 @@ export const drawElement = async ({
 			plane.matrix.a === scale &&
 			scale !== 1;
 		const alignEdges =
+			(rotated && panelRadius > 0 && !bounds) ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -517,6 +551,7 @@ export const drawElement = async ({
 				!bounds &&
 				(translated || transformedLayer) &&
 				(radius === 0 ||
+					(translated && !colorFilter) ||
 					(plainBackdrop &&
 						computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')));
 		const deviceBox = (region: DOMRect) => {
@@ -574,6 +609,27 @@ export const drawElement = async ({
 			});
 		}
 
+		// Chromium rasterizes a contained caption with the rounded tint before
+		// rotating the panel. Leave escaping ink on the ordinary foreground path.
+		const localCaption =
+			Boolean(localCorners) &&
+			scale === 1 &&
+			zoom === 1 &&
+			!plane &&
+			!bounds &&
+			isContainedCaption(element, computedStyle);
+		let paintedCaption = false;
+		const captionScale = localCaption
+			? Math.max(1, Math.hypot(totalMatrix.a, totalMatrix.b))
+			: scale;
+		const captionBox = localCaption
+			? new DOMRect(
+					rect.x + parentRect.x,
+					rect.y + parentRect.y,
+					rect.width,
+					rect.height,
+				)
+			: box;
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(
@@ -582,29 +638,32 @@ export const drawElement = async ({
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
-				overflow && box
+				(overflow || localCaption) && captionBox
 					? {
 							element,
 							overflow,
-							draw: (ctx) =>
-								compose({
+							draw: (ctx) => {
+								paintedCaption = localCaption;
+								return compose({
 									element,
 									context: ctx,
 									parentRect: new DOMRect(
-										box.x - overflow.left / scale,
-										box.y - overflow.top / scale,
-										ctx.canvas.width / scale,
-										ctx.canvas.height / scale,
+										captionBox.x - (overflow?.left ?? 0) / captionScale,
+										captionBox.y - (overflow?.top ?? 0) / captionScale,
+										ctx.canvas.width / captionScale,
+										ctx.canvas.height / captionScale,
 									),
-									scale,
+									scale: captionScale,
 									internalState: getBackdropState(true),
 									logLevel,
 									onlyBackgroundClipText: false,
 									onlyRoot: false,
 									waitForPageResponsiveness,
-								}),
+								});
+							},
 						}
 					: !scaledBackdrop &&
+						  !localCorners &&
 						  drawContent &&
 						  scale === 1 &&
 						  element instanceof HTMLDivElement &&
@@ -655,7 +714,11 @@ export const drawElement = async ({
 		};
 		blurred = rotated
 			? await drawRotatedBackdrop(
-					options,
+					{
+						...options,
+						radius: panelRadius,
+						localCorners: Boolean(localCorners),
+					},
 					totalMatrix,
 					parentRect,
 					Boolean(colorFilter),
@@ -664,6 +727,8 @@ export const drawElement = async ({
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
+		if (paintedCaption && blurred)
+			return {cleanupAfterChildren: null, backdrop: 'painted' as const};
 		if (bounds && blurred)
 			return {
 				cleanupAfterChildren: null,

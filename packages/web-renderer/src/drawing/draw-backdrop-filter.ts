@@ -1,10 +1,13 @@
 import type {InternalState} from '../internal-state';
+import {maxBackdropRadius} from './backdrop-gradients';
+import {getShadowOutsets} from './draw-box-shadow';
 import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
+import {transformDOMRect} from './transform-rect-with-matrix';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -532,6 +535,7 @@ export const drawBackdropColor = async ({
 		if (radius > 0)
 			return await drawRoundedBackdrop({
 				clipFarEdges: null,
+				borderScale: 1,
 				paint,
 				sampleEdges: (points) => {
 					const strip = ownerDocument.createElement('canvas');
@@ -586,25 +590,31 @@ const splitBackdropBlur = (filter: string) => {
 	return {before, after, blur: parts[index]};
 };
 
-export const drawBackdropBlur = async ({
-	enlarged,
-	roundedBox,
-	colorState,
-	radius,
-	tint,
-	border,
-	shadow,
-	paintCaption,
-	plane,
-	context,
-	ownerDocument,
-	filter,
-	left,
-	top,
-	width,
-	height,
-	scale,
-}: BackdropOptions) => {
+const paintBackdropBlur = async (
+	options: BackdropOptions,
+	replaceSample: boolean,
+	borderScale = 1,
+	borderBox: {width: number; height: number} | undefined = undefined,
+) => {
+	const {
+		enlarged,
+		roundedBox,
+		colorState,
+		radius,
+		tint,
+		border,
+		shadow,
+		paintCaption,
+		plane,
+		context,
+		ownerDocument,
+		filter,
+		left,
+		top,
+		width,
+		height,
+		scale,
+	} = options;
 	if (typeof context.filter !== 'string') return false;
 
 	const chain = colorState
@@ -771,6 +781,8 @@ export const drawBackdropBlur = async ({
 						width,
 						height,
 					);
+				if (replaceSample)
+					context.clearRect(0, 0, context.canvas.width, context.canvas.height);
 				return await drawRoundedBackdrop({
 					paint,
 					sampleEdges: null,
@@ -783,6 +795,8 @@ export const drawBackdropBlur = async ({
 					border,
 					shadow,
 					paintCaption,
+					borderScale,
+					borderBox,
 				});
 			} finally {
 				layer.width = 0;
@@ -817,15 +831,33 @@ export const drawBackdropBlur = async ({
 	}
 };
 
+export const drawBackdropBlur = (options: BackdropOptions) =>
+	paintBackdropBlur(options, false);
+
+// Keep rounded edges, tint and border on the same raster. Enlarged shadows
+// still need their own outsets and shrinking panels use the original clip.
+export const paintsRotatedCorners = (
+	matrix: DOMMatrix,
+	radius: number,
+	colorFilter: boolean,
+	hasShadow: boolean,
+) => {
+	if (colorFilter || !(radius > 0)) return false;
+	const factor = Math.hypot(matrix.a, matrix.b);
+	if (Math.abs(factor - 1) < 1e-6) return true;
+	return !hasShadow && factor > 1 && radius * factor <= maxBackdropRadius;
+};
+
 // Sample in panel coordinates so blur mirrors the panel edges, not the
 // axis-aligned bounds of the rotated rectangle.
 export const drawRotatedBackdrop = async (
-	options: BackdropOptions,
+	options: BackdropOptions & {localCorners: boolean},
 	matrix: DOMMatrix,
 	parent: DOMRect,
 	colorFilter: boolean,
 ) => {
-	const {context, width, height, scale, left, top} = options;
+	const {localCorners} = options;
+	const {context, width, height, scale, left, top, radius} = options;
 	if (
 		!Number.isInteger(width) ||
 		!Number.isInteger(height) ||
@@ -842,6 +874,58 @@ export const drawRotatedBackdrop = async (
 		.multiply(matrix)
 		.translate(parent.x + left / scale, parent.y + top / scale)
 		.scale(1 / scale);
+	// Quarter turns keep the panel axis aligned. Use device-space corner
+	// coverage rather than clipping an already resampled blur a second time.
+	const factor = Math.hypot(panel.a, panel.b);
+	const localText =
+		localCorners && options.paintCaption && !options.paintCaption.overflow;
+
+	if (
+		(!localCorners ||
+			(factor > 1 + 1e-6 && !localText && hasHardImageEdges())) &&
+		(radius > 0 || factor > 1) &&
+		(panel.a === 0 || panel.b === 0)
+	) {
+		const box = transformDOMRect({
+			rect: new DOMRect(0, 0, width, height),
+			matrix: panel,
+		});
+		const deviceRadius = radius * factor;
+		if (
+			deviceRadius >= 0 &&
+			deviceRadius <= maxBackdropRadius &&
+			[deviceRadius, box.x, box.y, box.width, box.height].every(
+				Number.isInteger,
+			)
+		) {
+			const draw = colorFilter
+				? drawBackdropColor
+				: (device: BackdropOptions) => paintBackdropBlur(device, false, factor);
+			if (
+				await draw({
+					...options,
+					left: box.x,
+					top: box.y,
+					width: box.width,
+					height: box.height,
+					scale: scale * factor,
+					enlarged: factor > 1,
+					radius: deviceRadius,
+					paintCaption: null,
+					tint: localCorners ? options.tint : 'rgba(0, 0, 0, 0)',
+				})
+			)
+				return true;
+		}
+	}
+
+	const clipPanel = () => {
+		const clip = new Path2D();
+		if (radius > 0) clip.roundRect(0, 0, width, height, radius);
+		else clip.rect(0, 0, width, height);
+		context.clip(clip);
+	};
+
 	// Color filters are pointwise. Clip the filtered screen pixels instead of
 	// interpolating them twice on the way into and out of panel coordinates.
 	if (colorFilter) {
@@ -861,11 +945,10 @@ export const drawRotatedBackdrop = async (
 		context.save();
 		try {
 			context.setTransform(panel);
-			const clip = new Path2D();
-			clip.rect(0, 0, width, height);
-			context.clip(clip);
+			clipPanel();
 			return await drawBackdropColor({
 				...options,
+				radius: 0,
 				left: x,
 				top: y,
 				width: right - x,
@@ -876,22 +959,118 @@ export const drawRotatedBackdrop = async (
 		}
 	}
 
-	const layer = new OffscreenCanvas(width, height);
+	// Preserve screen resolution through both halves of the round trip.
+	// Ignore rounding of unit rotations serialized by CSSOM.
+	const zoom = factor > 1 + 1e-6 ? factor : 1;
+	// A zoomed CSS border can cover part of the last texel. Capture that
+	// texel without resizing the CSS box to the rounded texture dimensions.
+	const borderBox =
+		localCorners && options.border && zoom > 1 ? {width, height} : undefined;
+	const rasterWidth = borderBox
+		? Math.ceil(width * zoom)
+		: Math.round(width * zoom);
+	const rasterHeight = borderBox
+		? Math.ceil(height * zoom)
+		: Math.round(height * zoom);
+	if (
+		rasterWidth > 16384 ||
+		rasterHeight > 16384 ||
+		rasterWidth * rasterHeight > 16 * 1024 ** 2
+	)
+		return false;
+	// Shadow pixels need room outside the sample, but must never become
+	// part of the region mirrored by the blur.
+	const pad =
+		localCorners && options.shadow
+			? getShadowOutsets(options.shadow, 'backdrop')
+			: null;
+	// Let bilinear samples just beyond a tilted panel see transparency while
+	// keeping the destination quad at its original size.
+	const gutter =
+		!hasHardImageEdges() &&
+		!pad &&
+		localCorners &&
+		panel.a !== 0 &&
+		panel.b !== 0 &&
+		rasterWidth + 2 <= 16384 &&
+		rasterHeight + 2 <= 16384 &&
+		(rasterWidth + 2) * (rasterHeight + 2) <= 16 * 1024 ** 2
+			? 1
+			: 0;
+	const padX = pad?.x ?? gutter;
+	const padY = pad?.y ?? gutter;
+	const surfaceWidth = rasterWidth + padX + (pad?.right ?? gutter);
+	const surfaceHeight = rasterHeight + padY + (pad?.bottom ?? gutter);
+
+	if (pad && (surfaceWidth > 4096 || surfaceHeight > 4096)) return false;
+	const layer = new OffscreenCanvas(surfaceWidth, surfaceHeight);
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
-		ctx.setTransform(panel.inverse());
+		// Texture dimensions are integral, but borders and glyphs use the
+		// original zoom. Preserve that scale in both directions.
+		const drawWidth = localText || borderBox ? rasterWidth / zoom : width;
+		const drawHeight = localText || borderBox ? rasterHeight / zoom : height;
+		const toPanel = panel
+			.scale(drawWidth / rasterWidth, drawHeight / rasterHeight)
+			.inverse();
+		ctx.setTransform(
+			pad || gutter
+				? new DOMMatrix().translate(padX, padY).multiply(toPanel)
+				: toPanel,
+		);
 		ctx.drawImage(context.canvas, 0, 0);
 		ctx.resetTransform();
-		// The source is already present on the destination canvas. Keep only
-		// the filtered result here to avoid blending translucent pixels twice.
-		ctx.globalCompositeOperation = 'copy';
-		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
+		if (!localCorners) ctx.globalCompositeOperation = 'copy';
+		const box = options.roundedBox;
+		if (
+			!(await paintBackdropBlur(
+				{
+					...options,
+					radius: localCorners
+						? Math.min(radius * zoom, rasterWidth / 2, rasterHeight / 2)
+						: 0,
+					context: ctx,
+					left: padX,
+					top: padY,
+					width: rasterWidth,
+					height: rasterHeight,
+					roundedBox:
+						localCorners && box
+							? new DOMRect(
+									box.x - left + padX,
+									box.y - top + padY,
+									box.width,
+									box.height,
+								)
+							: null,
+					scale: scale * zoom,
+					enlarged: zoom > 1,
+				},
+				localCorners,
+				zoom,
+				borderBox,
+			))
+		)
 			return false;
 		context.save();
 		try {
 			context.setTransform(panel);
-			context.drawImage(layer, 0, 0);
+			if (radius > 0 && !localCorners) clipPanel();
+			if (gutter)
+				context.drawImage(
+					layer,
+					padX,
+					padY,
+					rasterWidth,
+					rasterHeight,
+					0,
+					0,
+					drawWidth,
+					drawHeight,
+				);
+			else if (pad) context.drawImage(layer, -padX, -padY);
+			else context.drawImage(layer, 0, 0, drawWidth, drawHeight);
 		} finally {
 			context.restore();
 		}

@@ -104,6 +104,7 @@ test.runIf(server.browser === 'chromium')(
 				),
 				// The 180° panel fits the landscape grid. The quarter turns are portrait.
 				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
+				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 11},
 			],
 		});
 	},
@@ -795,10 +796,116 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 3,
-			cases: [0, 1, 3].map((frame) => ({
+			cases: [0, 1, 3, 9, 10].map((frame) => ({
 				composition: crop(rotatedGlass, [122, 18, 76, 144]),
 				frame,
 			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'zooms a rotated panel with square and rounded corners',
+	async () => {
+		const cases = [
+			['blur(0.1px)', 0],
+			['blur(4px)', 0],
+			['invert(1)', 0],
+			['blur(4px)', 8],
+			['invert(1)', 8],
+			['blur(4px)', 8, '3px solid white'],
+		] as const;
+		const borderedPanels = [
+			{scale: 1, anchored: false},
+			{scale: 1.25, anchored: false},
+			// Fractional raster extents with a whole-pixel transform origin.
+			{scale: 1.09, anchored: true},
+			{scale: 1.18, anchored: true},
+		].map(({scale, anchored}) => ({
+			frame: 0,
+			composition: {
+				id: 'RotatedGlassBorder-' + scale,
+				width: 128,
+				height: 96,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: anchored ? 90 : 44,
+								top: anchored ? 12 : 24,
+								transformOrigin: anchored ? '0 0' : 'center',
+								width: 40,
+								height: 48,
+								boxSizing: 'border-box',
+								border: '3px solid white',
+								borderRadius: 8,
+								backgroundColor: 'rgb(0 0 255 / .5)',
+								backdropFilter: 'blur(6px)',
+								font: 'bold 14px/34px Arial',
+								textAlign: 'center',
+								color: 'white',
+								transform: 'rotate(90deg) scale(' + scale + ')',
+							}}
+						>
+							{anchored ? null : 'Hi'}
+						</div>
+					</div>
+				),
+			},
+		}));
+		await expectNativePixels({
+			columns: 2,
+			cases: [
+				...cases.map(([filter, borderRadius, border], index) => ({
+					frame: 0,
+					composition: {
+						id: `ZoomRotatedGlass-${index}`,
+						width: 128,
+						height: 96,
+						fps: 30,
+						durationInFrames: 1,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background:
+										filter === 'blur(0.1px)'
+											? 'repeating-linear-gradient(90deg, black 0 1px,white 1px 2px)'
+											: 'repeating-linear-gradient(90deg,black 0 4px,white 4px 8px)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 44,
+										top: 24,
+										width: 40,
+										height: 48,
+										transform: border
+											? 'rotate(90deg) scale(1.25)'
+											: 'rotate(90deg) scale(2)',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											inset: 0,
+											borderRadius,
+											border,
+											backdropFilter: filter,
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+				})),
+				...borderedPanels,
+			],
 		});
 	},
 );
@@ -883,23 +990,56 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([0, 1])(
+const renderSlidingBackdrop = async (at: number) =>
+	(
+		await renderStillOnWeb({
+			composition: slidingBackdrop,
+			frame: at,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+
+test.runIf(server.browser === 'chromium').each([0, 1, 4, 5])(
 	'samples a fractionally translated backdrop on the device grid (frame %i)',
 	async (frame) => {
-		const render = async (at: number) =>
-			(
-				await renderStillOnWeb({
-					composition: slidingBackdrop,
-					frame: at,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
 		// Native Chromium puts blur at x + 1 and invert at x for a 0.75px shift.
-		const actual = await render(frame);
-		const aligned = await render(frame + 2);
+		const actual = await renderSlidingBackdrop(frame);
+		const aligned = await renderSlidingBackdrop(frame + 2);
 		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);
+
+// Compare with the same blur applied before rotating the entire image.
+// Software Chromium and accelerated Chrome rasterize corners differently.
+test.runIf(server.browser === 'chromium').each([8, 9])(
+	'blurs a rotated rounded panel (frame %i)',
+	async (frame) => {
+		const image = await createImageBitmap(
+			await renderSlidingBackdrop(frame + 2),
+		);
+		const canvas = new OffscreenCanvas(image.width, image.height);
+		const ctx = canvas.getContext('2d')!;
+		ctx.setTransform(0, 1, -1, 0, image.height, 0);
+		ctx.drawImage(image, 0, 0);
+		image.close();
+		const rotated = await canvas.convertToBlob();
+		expect(
+			(await compareNativePixels(await renderSlidingBackdrop(frame), rotated))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([12, 13])(
+	'keeps a rotated rounded panel inside a clipping backdrop root (frame %i)',
+	async (frame) => {
+		const visible = await renderSlidingBackdrop(frame);
+		const clipped = await renderSlidingBackdrop(frame + 2);
+		expect((await compareNativePixels(visible, clipped)).mismatchedPixels).toBe(
 			0,
 		);
 	},
