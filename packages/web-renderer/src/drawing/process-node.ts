@@ -556,7 +556,7 @@ export const processNode = async ({
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		maskFilter &&
-		opacity === 1 &&
+		(opacity === 1 || uniformScale) &&
 		scale === 1 &&
 		measured.is2D &&
 		(measured.b !== 0 || uniformScale) &&
@@ -2277,9 +2277,14 @@ export const processNode = async ({
 
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
+			// Composite the already masked bitmap once, on its device grid.
+			const fadingMask =
+				maskedBackdrop &&
+				opacity < 1 &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent);
 			if (
-				opacityCanvas &&
-				!precompositing.needsMaskImage &&
+				((opacityCanvas && !precompositing.needsMaskImage) ||
+					(fadingMask && (layerScale !== 1 || totalMatrix.isIdentity))) &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawZoomedOpacityGroup(context, drawable, {

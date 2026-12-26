@@ -348,7 +348,7 @@ const BlurWithMask = ({
 	transform,
 	opacity,
 }: {
-	readonly chain?: string;
+	readonly chain: string | null;
 	readonly rounded: boolean;
 	readonly transform: 'rotate(90deg)' | 'scale(2)' | null;
 	readonly opacity: number;
@@ -382,27 +382,43 @@ const BlurWithMask = ({
 );
 
 const MaskedBlur = () => (
-	<BlurWithMask transform={null} rounded={false} opacity={1} />
+	<BlurWithMask chain={null} transform={null} rounded={false} opacity={1} />
 );
 const RoundedMaskedBlur = () => (
-	<BlurWithMask transform={null} rounded opacity={1} />
+	<BlurWithMask chain={null} transform={null} rounded opacity={1} />
 );
 const FadingMaskedBlur = () => (
-	<BlurWithMask transform={null} rounded opacity={2 / 3} />
+	<BlurWithMask chain={null} transform={null} rounded opacity={2 / 3} />
 );
 const RotatedMask = () => (
-	<BlurWithMask transform="rotate(90deg)" rounded opacity={1} />
+	<BlurWithMask chain={null} transform="rotate(90deg)" rounded opacity={1} />
 );
 const ScaledMask = () => (
-	<BlurWithMask transform="scale(2)" rounded opacity={1} />
+	<BlurWithMask chain={null} transform="scale(2)" rounded opacity={1} />
 );
 const InvertedMask = () => (
-	<BlurWithMask
-		transform={null}
-		rounded={false}
-		opacity={1}
-		chain="invert(1)"
-	/>
+	<>
+		<BlurWithMask
+			transform={null}
+			rounded={false}
+			opacity={1}
+			chain="invert(1)"
+		/>
+		{/* The first mask ends at y=32. Fade a second panel below it. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 32,
+				top: 40,
+				width: 24,
+				height: 16,
+				transform: 'scale(2)',
+				opacity: 2 / 3,
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+	</>
 );
 const DarkenedMask = () => (
 	<BlurWithMask
