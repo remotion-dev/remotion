@@ -4,7 +4,11 @@ import {getOutsetRadius} from '../drawing/border-radius';
 import {getFilterRects} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
+import {
+	cropGridCell,
+	expectExactPixels,
+	expectNativePixels,
+} from './expect-native-pixels';
 import {scaledOverflow, overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
@@ -76,10 +80,15 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 test.runIf(server.browser === 'chromium')(
 	'clips both axes, individual axes, margins, rotations and scroll containers',
 	async () => {
+		const composition = cropGridCell(overflowClip, {
+			left: 40,
+			width: 264,
+			height: 176,
+		});
 		await expectNativePixels({
 			columns: 3,
 			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8, 29, 30, 31].map((frame) => ({
-				composition: overflowClip,
+				composition,
 				frame,
 			})),
 		});
