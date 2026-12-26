@@ -94,7 +94,7 @@ export const getFilterRects = ({
 	const geometry = getSvgFilterGeometry({
 		zoom: getSvgFilterZoom(element),
 		filter,
-		ownerDocument: element.ownerDocument,
+		element,
 		width: bounds.width,
 		height: bounds.height,
 	});
@@ -177,20 +177,21 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	sourceRect,
 	scale,
 	filter,
-	ownerDocument,
+	element,
 }: {
 	source: OffscreenCanvas;
 	sourceRect: DOMRect;
 	scale: number;
 	filter: string;
-	ownerDocument: Document;
+	element: Element;
 }) => {
+	const {ownerDocument} = element;
 	// Only graphs with qualified geometry use this document-backed stage.
 	// Leave other URL filters on the existing draw path without cropping input.
 	const geometry = getSvgFilterGeometry({
 		zoom: null,
 		filter,
-		ownerDocument,
+		element,
 		width: sourceRect.width / scale,
 		height: sourceRect.height / scale,
 	});

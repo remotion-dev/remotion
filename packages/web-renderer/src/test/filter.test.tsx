@@ -87,7 +87,7 @@ test('SVG filter surfaces release bitmap storage (KINO-7772)', () => {
 			scale: 1,
 			sourceRect: new DOMRect(0, 0, 10, 10),
 			filter: 'url(#filter-disposal)',
-			ownerDocument: document,
+			element: svg,
 		});
 		const clone = document.querySelector('[id^="remotion-filter-"]')!;
 		expect(clone).not.toBeNull();
@@ -292,7 +292,7 @@ test('scales SVG shadow offsets, blur radii and primitive bounds without editing
 			getSvgFilterGeometry({
 				zoom: null,
 				filter: filterList,
-				ownerDocument: document,
+				element: svg,
 				width: 80,
 				height: 50,
 			});
@@ -368,7 +368,7 @@ test('cancelling SVG filter embedding leaves the source intact', async () => {
 			context,
 			sourceRect: new DOMRect(0, 0, 12, 12),
 			scale: 1,
-			ownerDocument: document,
+			element: svg,
 			origin: null,
 			filter: 'url(#cancel-filter)',
 			signal: controller.signal,

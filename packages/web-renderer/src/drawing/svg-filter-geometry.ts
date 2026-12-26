@@ -1,4 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 
 // Reject primitives with unmapped coordinate systems and animated subtrees.
 const supportsRebasing = (
@@ -35,13 +36,13 @@ const supportsRebasing = (
 export const getSvgFilterGeometry = ({
 	zoom,
 	filter,
-	ownerDocument,
+	element: target,
 	width,
 	height,
 }: {
 	filter: string;
 	zoom: number | null;
-	ownerDocument: Document;
+	element: Element;
 	width: number;
 	height: number;
 }) => {
@@ -65,28 +66,10 @@ export const getSvgFilterGeometry = ({
 		return null;
 	const match = /^url\(["']?([^"')]+)["']?\)$/.exec(operations[index]);
 	if (!match) return null;
-	let url: URL;
-	try {
-		url = new URL(match[1], ownerDocument.baseURI);
-	} catch {
-		return null;
-	}
+	const id = getLocalSvgFragmentId(match[1], target);
+	if (id === null) return null;
 
-	const documentUrl = new URL(ownerDocument.URL);
-	if (
-		url.origin !== documentUrl.origin ||
-		url.pathname !== documentUrl.pathname ||
-		url.search !== documentUrl.search
-	)
-		return null;
-	let id: string;
-	try {
-		id = decodeURIComponent(url.hash.slice(1));
-	} catch {
-		return null;
-	}
-
-	const element = ownerDocument.getElementById(id);
+	const element = getFragmentTarget(target, id);
 	if (
 		!(element instanceof SVGFilterElement) ||
 		element.hasAttribute('href') ||
