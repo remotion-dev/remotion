@@ -319,6 +319,10 @@ export const getElementsNeedingIsolation = ({
 					(/^(circle|ellipse|polygon|inset|path)\(/.test(
 						ancestorStyle.clipPath,
 					) ||
+						// Restart at a filter root before a clipped child loses the
+						// ancestor's translation and starts sampling local pixels.
+						(style.clipPath !== 'none' &&
+							ancestorStyle.backdropFilter !== 'none') ||
 						backdropRootHint.test(ancestorStyle.willChange) ||
 						// Animations imply will-change even on a neutral plateau.
 						hasApplicableAnimation(

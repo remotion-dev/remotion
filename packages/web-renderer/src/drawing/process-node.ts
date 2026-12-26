@@ -1563,6 +1563,30 @@ export const processNode = async ({
 			(!Number.isInteger(totalMatrix.e) || !Number.isInteger(totalMatrix.f)) &&
 			parseFloat(computedStyle.borderRadius) > 0 &&
 			rasterScale === 1;
+		// A scaled backdrop with blending descendants gets its own raster in
+		// Chromium. Align the children to the panel and keep the fractional
+		// translation for the composite onto the parent.
+		const localBlendGrid =
+			hasBackdrop &&
+			internalState.blendGroups.has(element) &&
+			computedStyle.backdropFilter.startsWith('blur(') &&
+			scale === 1 &&
+			opacity === 1 &&
+			!filter &&
+			!plane &&
+			!is3DPrecomposition &&
+			!precompositing.needsBlendMode &&
+			!precompositing.needsMaskImage &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.boxShadow === 'none' &&
+			totalMatrix.is2D &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a > 0 &&
+			totalMatrix.a !== 1 &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
@@ -1577,7 +1601,14 @@ export const processNode = async ({
 					)
 				: precomposeRect,
 			totalMatrix: translateBackdrop ? new DOMMatrix() : totalMatrix,
-			parentRect: rasterParent,
+			parentRect: localBlendGrid
+				? new DOMRect(
+						totalMatrix.a * rasterDimensions.left + totalMatrix.e,
+						totalMatrix.d * rasterDimensions.top + totalMatrix.f,
+						rasterParent.width,
+						rasterParent.height,
+					)
+				: rasterParent,
 			scale: rasterScale,
 			// A stretched filter surface can soften hard edges between children
 			// in the same way as hard stops in a gradient.
@@ -1841,7 +1872,7 @@ export const processNode = async ({
 		const separateBlur =
 			simpleBackdropGroup &&
 			(isolatedBackdrop || clippedBackdrop || fadingBackdrop) &&
-			backdropBlur &&
+			computedStyle.backdropFilter.includes('blur(') &&
 			scale === 1 &&
 			(totalMatrix.isIdentity ||
 				scaledInput ||

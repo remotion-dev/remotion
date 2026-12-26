@@ -401,7 +401,7 @@ const RoundedPanel = () => (
 );
 // The lower half exposes the filtered scene. The upper half must
 // blend with the panel tint alone, even over the black stripe.
-const BlendingChild = ({clipped = false}: {readonly clipped?: boolean}) => {
+const BlendPanel = ({clipped}: {readonly clipped: boolean | null}) => {
 	const child = (
 		<div
 			style={{
@@ -457,7 +457,8 @@ const BlendingChild = ({clipped = false}: {readonly clipped?: boolean}) => {
 	);
 };
 
-const ClippedBlendingChild = () => <BlendingChild clipped />;
+const BlendingChild = () => <BlendPanel clipped={null} />;
+const ClippedBlendingChild = () => <BlendPanel clipped />;
 const ClippedBlur = ({
 	opacity,
 	clipPath,
@@ -1476,47 +1477,129 @@ test.runIf(server.browser === 'chromium')(
 	'keeps the outer filter on the parent pixel grid',
 	async () => {
 		const box = {position: 'absolute', inset: 0} as const;
-		await expectNativePixels({
-			columns: 2,
-			cases: [false, true].map((rotate) => ({
-				frame: 0,
-				composition: {
-					id: rotate ? 'RotatedBlur' : 'TranslatedInvert',
-					width: 112,
-					height: 80,
-					fps: 30,
-					durationInFrames: 1,
-					component: () => (
+		const panels = [
+			{
+				id: 'TranslatedInvert',
+				transform: 'translateX(8.75px)',
+				filter: 'invert(1)',
+				hint: 'opacity',
+			},
+			{
+				id: 'RotatedBlur',
+				transform: 'rotate(90deg)',
+				filter: 'blur(4px)',
+				hint: 'opacity',
+			},
+			{
+				id: 'ClippedChild',
+				transform: 'translateX(8px)',
+				filter: 'invert(1)',
+				hint: 'auto',
+			},
+			{
+				id: 'ColorFirst',
+				transform: 'none',
+				filter: 'brightness(0.5) blur(4px)',
+				hint: 'auto',
+			},
+		].map(({id, transform, filter, hint}) => ({
+			frame: 0,
+			composition: {
+				id,
+				width: 112,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							...box,
+							background: 'linear-gradient(90deg,black 50%,white 50%)',
+						}}
+					>
 						<div
 							style={{
-								...box,
-								background: 'linear-gradient(90deg,black 50%,white 50%)',
+								position: 'absolute',
+								left: 20,
+								top: 8,
+								width: 64,
+								height: 64,
+								transform,
+								willChange: hint,
+								backdropFilter: filter,
+								background: id === 'ColorFirst' ? '#fff3' : 'transparent',
 							}}
 						>
+							{id === 'ColorFirst' ? (
+								<div
+									style={{
+										...box,
+										inset: 16,
+										mixBlendMode: 'multiply',
+										background: '#fc0',
+									}}
+								/>
+							) : (
+								<div
+									style={{
+										...box,
+										inset: 16,
+										backdropFilter: 'blur(2px)',
+										clipPath: id === 'ClippedChild' ? 'circle(14px)' : 'none',
+									}}
+								/>
+							)}
+						</div>
+					</div>
+				),
+			},
+		}));
+		await expectNativePixels({
+			columns: 5,
+			cases: [
+				// The panel starts between device rows. Capture the child relative
+				// to that origin before compositing the layer.
+				{
+					composition: {
+						id: 'scaled-blending-child',
+						width: 136,
+						height: 104,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
 							<div
-								style={{
-									position: 'absolute',
-									left: 20,
-									top: 8,
-									width: 64,
-									height: 64,
-									transform: rotate ? 'rotate(90deg)' : 'translateX(8.75px)',
-									willChange: 'opacity',
-									backdropFilter: rotate ? 'blur(4px)' : 'invert(1)',
-								}}
+								style={{position: 'absolute', inset: 0, background: 'black'}}
 							>
 								<div
 									style={{
 										position: 'absolute',
-										inset: 16,
-										backdropFilter: 'blur(2px)',
+										left: 28,
+										top: 24,
+										width: 80,
+										height: 60,
+										backdropFilter: 'blur(6px)',
+										transform: 'scale(1.025)',
 									}}
-								/>
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 10,
+											top: 10,
+											width: 60,
+											height: 20,
+											background: '#fc0',
+											mixBlendMode: 'multiply',
+										}}
+									/>
+								</div>
 							</div>
-						</div>
-					),
+						),
+					},
+					frame: 0,
 				},
-			})),
+				...panels,
+			],
 		});
 	},
 );
