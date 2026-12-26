@@ -293,13 +293,16 @@ export const getElementsNeedingIsolation = ({
 		// Basic clips and will-change hints can establish a backdrop root
 		// without otherwise requiring a separate canvas.
 		// A descendant blur must only sample paint inside the clipped group.
-		if (style.backdropFilter?.startsWith('blur(')) {
+		// Only Chromium currently forwards the parent backdrop into this layer.
+		if (
+			style.backdropFilter?.startsWith('blur(') &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+		) {
 			// Apply antialiased edges once to the blur and foreground together.
 			if (
 				hasCurvedOrDiagonalClip(style) &&
 				!coversBackdrop(style) &&
-				style.display !== 'contents' &&
-				/Chrome\/|Chromium\//.test(navigator.userAgent)
+				style.display !== 'contents'
 			)
 				isolatedElements.add(element);
 			for (

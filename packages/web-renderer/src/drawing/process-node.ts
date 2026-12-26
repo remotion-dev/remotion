@@ -1774,7 +1774,11 @@ export const processNode = async ({
 			(isBackdropColorFilter(computedStyle.backdropFilter) ||
 				(computedStyle.backdropFilter.includes('blur(') &&
 					splitBackdropBlur(computedStyle.backdropFilter) !== null)) &&
-			totalMatrix.isIdentity &&
+			totalMatrix.is2D &&
+			totalMatrix.a === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.d === 1 &&
 			layerScale === scale &&
 			!filter &&
 			!precompositing.needsMaskImage &&
@@ -1816,6 +1820,17 @@ export const processNode = async ({
 				(transformedMask && layerScale === totalMatrix.a));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
+		// A pure translation only changes the parent sampling origin. Keep
+		// the layer on its local grid until the final draw applies the transform.
+		const translatedInput = isolatedBackdrop && !totalMatrix.isIdentity;
+		const inputRect = translatedInput
+			? new DOMRect(
+					layerRect.x + totalMatrix.e,
+					layerRect.y + totalMatrix.f,
+					layerRect.width,
+					layerRect.height,
+				)
+			: layerRect;
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
@@ -1834,9 +1849,16 @@ export const processNode = async ({
 							Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
-						origin: fullLayer.backdropOrigin ?? null,
-						rect: layerRect,
-						matrix: totalMatrix,
+						// Align the sample edges on the parent device grid even
+						// when the layer cutout absorbed a fractional translation.
+						origin: translatedInput
+							? {
+									x: (inputRect.x - rasterParent.x) * scale,
+									y: (inputRect.y - rasterParent.y) * scale,
+								}
+							: (fullLayer.backdropOrigin ?? null),
+						rect: inputRect,
+						matrix: translatedInput ? new DOMMatrix() : totalMatrix,
 					}
 				: null;
 		const child = element.firstElementChild;

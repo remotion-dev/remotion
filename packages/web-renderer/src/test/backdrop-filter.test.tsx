@@ -1322,3 +1322,79 @@ test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
 		});
 	},
 );
+
+test('keeps the parent blur under stationary and translated hinted roots', async () => {
+	const box = {position: 'absolute', inset: 0} as const;
+	const composition = (nested: boolean) =>
+		makeNativeGrid(
+			{
+				columns: 3,
+				cases: [0, 8, 8.5].map((x, index) => ({
+					frame: 0,
+					composition: {
+						width: 104,
+						height: 64,
+						id: 'TranslatedBackdrop' + index,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								style={{
+									...box,
+									background: 'linear-gradient(90deg,black 50%,white 50%)',
+								}}
+							>
+								<div
+									style={{
+										...box,
+										right: 16,
+										transform: x ? 'translateX(' + x + 'px)' : 'none',
+										willChange: 'opacity',
+										backdropFilter: 'blur(4px)',
+									}}
+								>
+									{nested ? (
+										<div
+											style={{
+												...box,
+												inset: '12px 68px 12px 4px',
+												backdropFilter: 'blur(2px)',
+											}}
+										/>
+									) : null}
+								</div>
+							</div>
+						),
+					},
+				})),
+			},
+			'white',
+		);
+	if (server.browser === 'chromium') {
+		await expectNativePixels({
+			composition: composition(true),
+			scale: 1,
+			frame: 0,
+		});
+		return;
+	}
+
+	// The child lies entirely over solid black. Adding it must leave the
+	// parent blur at the center unchanged on other browser backends too.
+	const render = async (nested: boolean) => {
+		const {blob} = await renderStillOnWeb({
+			composition: composition(nested),
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return blob({format: 'png'});
+	};
+
+	await expectExactPixels(
+		composition(true),
+		await render(false),
+		await render(true),
+	);
+});
