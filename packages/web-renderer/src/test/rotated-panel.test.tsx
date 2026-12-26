@@ -392,7 +392,7 @@ test
 
 test
 	.runIf(server.browser === 'chromium')
-	.each(['wrapped highlights', 'image', 'padded image'])(
+	.each(['wrapped highlights', 'image', 'padded image', 'layer cover'])(
 	'aligns %s inside counter-rotating panels',
 	async (kind) => {
 		const bitmap = document.createElement('canvas');
@@ -402,7 +402,7 @@ test
 		ctx.fillStyle = 'lime';
 		for (let x = 0; x < 80; x += 2) ctx.fillRect(x, 0, 1, 104);
 		const src = bitmap.toDataURL();
-		const render = async (offset: number) =>
+		const render = async (offset: number, cover = false) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -411,45 +411,63 @@ test
 						height: 160,
 						fps: 30,
 						durationInFrames: 1,
-						component: () => (
-							<div
-								style={{
-									position: 'absolute',
-									left: 32 + offset,
-									top: 16 + offset,
-									width: 80,
-									height: 104,
-									transform: 'rotate(90deg)',
-								}}
-							>
+						component: () => {
+							const panel = (
 								<div
 									style={{
 										position: 'absolute',
-										left: kind === 'wrapped highlights' ? offset : 0,
-										top: kind === 'wrapped highlights' ? offset : 0,
+										left: 32 + offset,
+										top: 16 + offset,
 										width: 80,
 										height: 104,
-										transform: 'rotate(-90deg)',
-										background: 'black',
-										font: '16px/20px Arial',
+										transform: 'rotate(90deg)',
 									}}
 								>
-									{kind === 'wrapped highlights' ? (
-										<span style={{background: 'yellow', color: 'black'}}>
-											One two three four five six
-										</span>
-									) : (
-										<Img
-											src={src}
-											style={{
-												display: 'block',
-												padding: kind === 'padded image' ? 2 : 0,
-											}}
-										/>
-									)}
+									<div
+										style={{
+											position: 'absolute',
+											left: kind === 'wrapped highlights' ? offset : 0,
+											top: kind === 'wrapped highlights' ? offset : 0,
+											width: 80,
+											height: 104,
+											transform: 'rotate(-90deg)',
+											background: 'black',
+											font: '16px/20px Arial',
+										}}
+									>
+										{kind === 'wrapped highlights' ? (
+											<span style={{background: 'yellow', color: 'black'}}>
+												One two three four five six
+											</span>
+										) : (
+											<Img
+												src={src}
+												style={{
+													display: 'block',
+													objectFit: cover ? 'cover' : 'fill',
+													padding: kind === 'padded image' ? 2 : 0,
+												}}
+											/>
+										)}
+									</div>
 								</div>
-							</div>
-						),
+							);
+							return kind === 'layer cover' ? (
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										transformOrigin: '0 0',
+										transform: 'scale(2)',
+										opacity: 0.8,
+									}}
+								>
+									{panel}
+								</div>
+							) : (
+								panel
+							);
+						},
 					},
 					frame: 0,
 					licenseKey: 'free-license',
@@ -457,9 +475,14 @@ test
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		// At natural size, cover and fill must paint identical stripes.
 		expect(
-			(await compareNativePixels(await render(0), await render(0.25)))
-				.mismatchedPixels,
+			(
+				await compareNativePixels(
+					await render(kind === 'layer cover' ? 0.25 : 0),
+					await render(0.25, kind === 'layer cover'),
+				)
+			).mismatchedPixels,
 		).toBe(0);
 	},
 );
@@ -617,24 +640,35 @@ test.runIf(server.browser === 'chromium')(
 			'position:fixed;left:4.25px;top:4.25px;width:104px;height:104px;backdrop-filter:brightness(1)';
 		const element = document.createElement('div');
 		element.style.cssText =
-			'position:absolute;left:12.5px;top:12.25px;width:80px;height:80px;transform:rotate(90deg);backdrop-filter:brightness(1)';
+			'position:absolute;left:12.5px;top:12.25px;width:80px;height:104px;transform:rotate(90deg);backdrop-filter:brightness(1)';
+		const fill = document.createElement('div');
+		fill.style.cssText = 'width:100%;height:100%';
+		element.append(fill);
 		root.append(element);
 		document.body.append(root);
 		try {
-			using plan = calculateTransforms({
-				element,
-				rootElement: root,
-				transformStyleCache: new WeakMap(),
-				isolated: false,
-				layoutTranslation: null,
-				filterHandled: null,
-				textMeasurement: null,
-			});
-			// Rounding 16.5 to 17 here moves the caption a pixel. The
+			const read = (node: HTMLElement) => {
+				using plan = calculateTransforms({
+					element: node,
+					rootElement: root,
+					transformStyleCache: new WeakMap(),
+					isolated: false,
+					layoutTranslation: null,
+					filterHandled: null,
+					textMeasurement: null,
+				});
+				return {
+					dimensions: plan.dimensions.toJSON(),
+					matrix: plan.totalMatrix.toJSON(),
+				};
+			};
+
+			const panel = read(element); // Rounding 16.5 to 17 here moves the caption a pixel. The
 			// foreground walk needs the 12.25px offset relative to its root.
-			expect(plan.dimensions.top - root.getBoundingClientRect().top).toBe(
+			expect(panel.dimensions.top - root.getBoundingClientRect().top).toBe(
 				12.25,
 			);
+			expect(read(fill)).toEqual(panel);
 		} finally {
 			root.remove();
 		}

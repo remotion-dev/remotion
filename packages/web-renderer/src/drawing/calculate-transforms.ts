@@ -1927,9 +1927,9 @@ export const calculateTransforms = ({
 	// A nested backdrop starts its own foreground walk. Leave its pivot
 	// relative to the enclosing filter instead of snapping it in viewport space.
 	const localBackdrop =
-		rotationRoot === element &&
-		elementComputedStyle.backdropFilter !== 'none' &&
-		rootElement !== element &&
+		rotationRoot !== null &&
+		rootElement !== rotationRoot &&
+		getComputedStyle(rotationRoot).backdropFilter !== 'none' &&
 		getComputedStyle(rootElement).backdropFilter !== 'none';
 	const snapLayoutBox =
 		!localBackdrop &&

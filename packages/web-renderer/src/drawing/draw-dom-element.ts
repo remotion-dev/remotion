@@ -628,9 +628,6 @@ const drawReplacedElement = async ({
 			matrix: contextToDraw.getTransform(),
 			context: contextToDraw,
 		});
-	// A counter-rotation can move an image even with an identity matrix.
-	// A fitted cover already supplies its own crop origin.
-	const paintedOrigin = snappedCover ? null : snappedImageBox;
 	const snapImage =
 		snappedCover ||
 		layerCover ||
@@ -658,10 +655,12 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	// Counter-rotations can move the painted box even with an identity matrix.
+	// Use that box before subtracting a layer offset.
 	const snapOrigin = snappedCover
 		? dimensions
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
+			? (snappedImageBox ?? drawable.getBoundingClientRect())
 			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
@@ -676,9 +675,7 @@ const drawReplacedElement = async ({
 						left: snapOrigin.left - layerTranslation.x,
 						top: snapOrigin.top - layerTranslation.y,
 					}
-				: snapImage && paintedOrigin
-					? paintedOrigin
-					: snapOrigin,
+				: snapOrigin,
 		containerSize: {
 			width: fitSize.width,
 			height: fitSize.height,
