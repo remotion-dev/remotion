@@ -1855,8 +1855,10 @@ export const processNode = async ({
 				isolatedBackdrop ||
 				fadingBackdrop)
 				? {
+						cssScaled: directInput && totalMatrix.a !== 1,
 						// Isolating the children does not change how a plain rotated
 						// backdrop samples the screen. Keep its foreground separate.
+
 						screen:
 							isolatedBackdrop &&
 							!plane &&
@@ -2599,6 +2601,7 @@ export const processNode = async ({
 				shadow: null,
 				paintCaption: null,
 				plane: null,
+				coverage: null,
 				enlarged: false,
 				roundedBox: null,
 				colorState: internalState,

@@ -561,6 +561,15 @@ export const drawElement = async ({
 					: Math.round;
 			const deviceLeft = snap(x);
 			const deviceTop = snap(y);
+			// A scaled color filter starts at the floored device origin but
+			// keeps partial coverage at the far edge. Sample whole texels.
+			if (colorFilter && plane?.cssScaled && radius === 0)
+				return new DOMRect(
+					deviceLeft,
+					deviceTop,
+					Math.ceil(width),
+					Math.ceil(height),
+				);
 			return new DOMRect(
 				deviceLeft,
 				deviceTop,
@@ -569,7 +578,8 @@ export const drawElement = async ({
 			);
 		};
 
-		let input = deviceBox(sample);
+		const originalInput = deviceBox(sample);
+		let input = originalInput;
 		// The projected layer can include transparent padding outside the parent.
 		// Mirror blur samples at the last visible pixel of the backdrop.
 		if (plane?.origin && radius === 0) {
@@ -607,6 +617,13 @@ export const drawElement = async ({
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
+			coverage:
+				plane?.cssScaled && radius === 0 && colorFilter
+					? {
+							width: sample.width * scale - (input.left - originalInput.left),
+							height: sample.height * scale - (input.top - originalInput.top),
+						}
+					: null,
 			enlarged: Boolean(
 				(scaledBackdrop && totalMatrix.a > 1) ||
 				((scaledPlane || plane?.matrix.isIdentity) && scale > 1),

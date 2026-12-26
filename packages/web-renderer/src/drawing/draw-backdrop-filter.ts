@@ -273,6 +273,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	coverage: {width: number; height: number} | null;
 	enlarged: boolean | null;
 	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
@@ -500,6 +501,7 @@ export const drawBackdropColor = async ({
 	border,
 	shadow,
 	paintCaption,
+	coverage,
 }: BackdropOptions) => {
 	if (
 		![left, top, width, height].every(Number.isInteger) ||
@@ -584,6 +586,11 @@ export const drawBackdropColor = async ({
 				shadow,
 				paintCaption,
 			});
+		if (coverage && (coverage.width < width || coverage.height < height)) {
+			paint.globalCompositeOperation = 'destination-in';
+			paint.fillRect(0, 0, coverage.width, coverage.height);
+		}
+
 		context.save();
 		try {
 			context.resetTransform();

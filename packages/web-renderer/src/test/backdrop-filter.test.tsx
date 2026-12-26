@@ -1138,7 +1138,11 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 					{filter: 'blur(4px) brightness(0.5)'},
 					{filter: 'invert(1)', transform: 'scale(2)'},
 					{filter: 'brightness(0.5)', transform: 'scale(1.5)'},
-				].map(({filter, transform}, index) => ({
+					// Odd widths leave a half-covered final column at scale 1.
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 35},
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 3},
+					{filter: 'invert(1)', transform: 'scale(1.5)', right: 33},
+				].map(({filter, transform, right}, index) => ({
 					frame: 0,
 					composition: {
 						id: 'outer-filter-' + index,
@@ -1156,7 +1160,14 @@ test.runIf(server.browser === 'chromium').each([1, 2])(
 								<div
 									style={{
 										...box,
-										inset: transform ? '20px 28px' : scale === 2 ? '4px' : 0,
+										inset:
+											right !== undefined
+												? '20px ' + right + 'px 20px 20px'
+												: transform
+													? '20px 28px'
+													: scale === 2
+														? '4px'
+														: 0,
 										transform,
 										willChange: 'opacity',
 										backdropFilter: filter,
