@@ -578,11 +578,21 @@ export const processNode = async ({
 		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
+	const captureGrid =
+		measured.isIdentity && !canvasGeometry ? internalState.captureBox : null;
+	const layoutBox = transforms.dimensions;
 	const dimensions =
 		canvasGeometry?.dimensions ??
-		(internalState.captureBox?.element === element && measured.isIdentity
-			? internalState.captureBox.box
-			: transforms.dimensions);
+		(!captureGrid
+			? layoutBox
+			: captureGrid.element === element
+				? captureGrid.box
+				: new DOMRect(
+						layoutBox.x + captureGrid.dx,
+						layoutBox.y + captureGrid.dy,
+						layoutBox.width,
+						layoutBox.height,
+					));
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -1890,14 +1900,19 @@ export const processNode = async ({
 			// Rebase the cutout if the rotation moved its paint origin.
 			const layout = transforms.layoutDimensions;
 			// A 2D capture paints its root again with the parent transform
-			// removed. Carry its paint box without moving the other children.
+			// removed. Keep children on the same local grid as the root.
 			const captureBox =
 				!rasterizeInDeviceSpace &&
 				!is3DPrecomposition &&
 				!plane &&
 				!canvasGeometry &&
 				layout !== dimensions
-					? {element, box: dimensions}
+					? {
+							element,
+							box: dimensions,
+							dx: dimensions.x - layout.x,
+							dy: dimensions.y - layout.y,
+						}
 					: null;
 			const sourceRect =
 				plane?.toLayout(cutout) ??

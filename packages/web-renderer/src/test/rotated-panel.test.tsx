@@ -13,12 +13,13 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			cases: [
-				0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40, 41, 42, 43, 44,
+				0, 3, 4, 5, 14, 15, 16, 17, 20, 22, 24, 36, 38, 40, 41, 42, 43, 44, 47,
+				48,
 			].map((frame) => ({
 				composition: rotatedPanel,
 				frame,
 			})),
-			columns: 2,
+			columns: 4,
 		});
 	},
 );
@@ -676,6 +677,44 @@ test.runIf(server.browser === 'chromium')(
 				12.25,
 			);
 			expect(read(fill)).toEqual(panel);
+		} finally {
+			root.remove();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps wrapped text on the inherited rotation grid',
+	() => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:fixed;inset:0';
+		const panel = document.createElement('div');
+		panel.style.cssText =
+			'position:absolute;left:33px;top:16px;width:80px;height:104px;transform:rotate(90deg)';
+		panel.textContent = 'A caption that wraps across multiple lines';
+		root.append(panel);
+		document.body.append(root);
+		try {
+			using plan = calculateTransforms({
+				element: panel,
+				rootElement: root,
+				transformStyleCache: new WeakMap(),
+				isolated: false,
+				layoutTranslation: {x: 0.25, y: 0, scrollRoot: root},
+				filterHandled: null,
+				textMeasurement: null,
+			});
+			const text = plan.getTextMatrix();
+			expect(text).not.toBeNull();
+			const actual = new DOMPoint(
+				plan.layoutDimensions.x,
+				plan.layoutDimensions.y,
+			).matrixTransform(text!);
+			const expected = new DOMPoint(
+				plan.dimensions.x,
+				plan.dimensions.y,
+			).matrixTransform(plan.totalMatrix);
+			expect([actual.x, actual.y]).toEqual([expected.x, expected.y]);
 		} finally {
 			root.remove();
 		}
