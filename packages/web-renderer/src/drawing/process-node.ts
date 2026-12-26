@@ -740,9 +740,11 @@ export const processNode = async ({
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					translation:
-						totalMatrix.a === 1 || !transforms.hasIndividualTranslation()
+						totalMatrix.a === 1
 							? null
-							: transforms.getLayoutTranslation(),
+							: transforms.getLayoutTranslation(
+									internalState.layoutTranslation,
+								),
 					ctx: context,
 					filter: precompositing.needsFilterPrecompositing,
 					visibility:

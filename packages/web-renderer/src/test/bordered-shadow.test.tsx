@@ -30,7 +30,7 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [36, 37, 38, 39].map((frame) => ({
+			cases: [36, 37, 38, 39, 40, 41].map((frame) => ({
 				composition: borderedShadow,
 				frame,
 			})),

@@ -2035,7 +2035,10 @@ export const calculateTransforms = ({
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
 		// The layer root will measure its own translation again.
-		getLayoutTranslation: () => layoutTranslation(false, null),
+		getLayoutTranslation: (inherited: {x: number; y: number}) => {
+			const local = layoutTranslation(false, null);
+			return {x: inherited.x + local.x, y: inherited.y + local.y};
+		},
 		getOuterTranslation: (origin: ProjectedOrigin | null) =>
 			layoutTranslation(true, origin?.includesTranslation ? origin.root : null),
 		snapGradientBox: (
