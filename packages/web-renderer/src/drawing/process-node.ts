@@ -1785,8 +1785,10 @@ export const processNode = async ({
 			(projectedFilter ||
 				layerScale === 1 ||
 				(layerScale === totalMatrix.a && totalMatrix.b === 0));
-		const panelWidth = layerPixelWidth ?? Math.ceil(layerRect.width);
-		const panelHeight = layerPixelHeight ?? Math.ceil(layerRect.height);
+		const panelWidth =
+			layerPixelWidth ?? Math.ceil(layerRect.width * layerScale);
+		const panelHeight =
+			layerPixelHeight ?? Math.ceil(layerRect.height * layerScale);
 		const separate =
 			filteredBackdrop &&
 			(singleBlur || opacity < 1) &&

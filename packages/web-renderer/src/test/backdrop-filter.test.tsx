@@ -1136,6 +1136,19 @@ test.runIf(server.browser === 'chromium')(
 				durationInFrames: 1,
 				component: () => (
 					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								left: 2,
+								top: 41,
+								width: 10,
+								height: 6,
+								opacity: 2 / 3,
+								transform: 'rotateY(60deg) scale(2)',
+								backdropFilter: 'invert(1)',
+								filter: 'brightness(.8)',
+							}}
+						/>
 						{[4, 54].map((top) => (
 							<div
 								key={top}
