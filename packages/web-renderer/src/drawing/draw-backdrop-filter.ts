@@ -225,7 +225,7 @@ const reduceBackdrop = ({
 };
 
 export const getBackdropBlurPlan = ({
-	hasColorFilters = false,
+	hasColorFilters,
 	filter,
 	left,
 	top,
@@ -241,7 +241,7 @@ export const getBackdropBlurPlan = ({
 	height: number;
 	scale: number;
 	source: {width: number; height: number};
-	hasColorFilters?: boolean;
+	hasColorFilters: boolean | null;
 }) => {
 	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
 	if (!match) return null;
