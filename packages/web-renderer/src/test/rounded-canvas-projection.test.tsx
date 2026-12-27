@@ -3,6 +3,7 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {compareNativePixels} from './native-reference';
 
 test('flattens a clipped canvas before projecting it at double resolution', async (t) => {
@@ -65,6 +66,12 @@ test('flattens a clipped canvas before projecting it at double resolution', asyn
 		{clipPath: 'polygon(0 0,100% 10%,90% 100%,0 90%)'},
 		{maskImage: 'linear-gradient(to right, transparent, black 40%)'},
 		{maskImage: 'radial-gradient(black 45%, transparent 70%)'},
+		{maskImage: `url("${rasterMask}")`, maskSize: '100% 100%'},
+		{
+			maskImage:
+				'linear-gradient(to right, transparent, black 40%), radial-gradient(black 45%, transparent 70%)',
+			maskComposite: 'intersect',
+		},
 	];
 	for (const opacity of [1, 0.65]) {
 		for (const clip of clips) {
