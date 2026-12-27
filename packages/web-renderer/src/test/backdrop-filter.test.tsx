@@ -1056,12 +1056,24 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([0, 1, 2])(
-	'blends the foreground against the blurred backdrop on frame %i',
-	async (frame) => {
+test.runIf(server.browser === 'chromium')(
+	'blends the foreground against the blurred backdrop',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [2, 0].map((frame) => ({composition: blendedBackdrop, frame})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'blends a blurred panel that extends beyond the viewport',
+	async () => {
+		// The second panel extends beyond the left edge on frame 1. Keep
+		// its original viewport so the blur samples the same boundary.
 		await expectNativePixels({
 			composition: blendedBackdrop,
-			frame,
+			frame: 1,
 			scale: 1,
 		});
 	},
