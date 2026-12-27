@@ -2,39 +2,37 @@ import {test, expect} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {cropGridCell, expectNativePixels} from './expect-native-pixels';
 import {borderedShadow} from './fixtures/bordered-shadow';
 import {compareNativePixels} from './native-reference';
 
-// Keep each group on a single row. Moving a shadow vertically can
-// change Chromium's antialiasing even at an integer offset.
-test.runIf(server.browser === 'chromium').each([
-	{name: 'solid borders with outer shadows', frames: [0, 2, 17]},
-	{name: 'centered scales', frames: [13, 18, 16]},
-	{name: 'spread shadows on fractional cards', frames: [26, 29, 33]},
-	{name: 'inset shadows and a scaled outer shadow', frames: [11, 19]},
-])('aligns $name at frames $frames', async ({frames}) => {
-	await expectNativePixels({
-		columns: frames.length,
-		cases: frames.map((frame) => ({composition: borderedShadow, frame})),
-	});
-});
-
-// Moving the sharp inset shadow horizontally changes edge pixels in Chromium.
-test.runIf(server.browser === 'chromium')(
-	'paints the sharp inset shadow at the viewport origin',
-	async () => {
-		await expectNativePixels({composition: borderedShadow, frame: 5, scale: 1});
+// Keep the sharp inset and spread shadows (5 and 29) at the start
+// of their rows. Moving them across raster tiles changes edge coverage.
+test
+	.runIf(server.browser === 'chromium')
+	.each([{frames: [5, 0, 2, 26, 11, 17]}, {frames: [29, 13, 33, 18, 19, 16]}])(
+	'aligns scaled borders and shadows at frames $frames',
+	async ({frames}) => {
+		await expectNativePixels({
+			columns: frames.length,
+			cases: frames.map((frame) => ({composition: borderedShadow, frame})),
+		});
 	},
 );
 
 test.runIf(server.browser === 'chromium')(
 	'preserves clips and individual translations when scaling a shadowed box',
 	async () => {
+		// The translated shadows occupy x=43…232 and end at y=166.
+		const composition = cropGridCell(borderedShadow, {
+			left: 32,
+			width: 208,
+			height: 172,
+		});
 		await expectNativePixels({
 			columns: 2,
 			cases: [36, 37, 38, 39, 40, 41].map((frame) => ({
-				composition: borderedShadow,
+				composition,
 				frame,
 			})),
 		});
