@@ -1555,13 +1555,14 @@ export const processNode = async ({
 			fullLayer.rect === precomposeRect &&
 			(totalMatrix.m14 || totalMatrix.m24) &&
 			!preserve3d &&
-			(!needsGroup ||
-				(shapeClip &&
-					typeof clip === 'string' &&
-					!precompositing.needsIsolation &&
-					precompositing.needsBlendMode === null)) &&
+			precompositing.needsBlendMode === null &&
+			(clip === null || (shapeClip && typeof clip === 'string')) &&
 			!filter &&
-			opacity === 1 &&
+			// A fade isolates the canvas even when it is the only child.
+			(opacity === 1
+				? !precompositing.needsIsolation
+				: element.childNodes.length === 1 &&
+					computedStyle.isolation === 'auto') &&
 			!precompositing.needsMaskImage &&
 			(shapeClip
 				? hasPlainBoxPaintUnderClip(element, computedStyle)

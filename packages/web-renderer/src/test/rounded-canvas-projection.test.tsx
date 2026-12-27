@@ -7,7 +7,11 @@ import {compareNativePixels} from './native-reference';
 test('flattens a rounded canvas before projecting it at double resolution', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
 		return t.skip();
-	const render = async (density: number, clipPath: string | null) =>
+	const render = async (
+		density: number,
+		clipPath: string | null,
+		opacity: number,
+	) =>
 		(
 			await renderStillOnWeb({
 				composition: {
@@ -24,6 +28,7 @@ test('flattens a rounded canvas before projecting it at double resolution', asyn
 								top: 8,
 								width: 48,
 								height: 32,
+								opacity,
 								borderRadius: clipPath === null ? 6 : 0,
 								clipPath: clipPath ?? 'none',
 								overflow: clipPath === null ? 'hidden' : 'visible',
@@ -53,17 +58,22 @@ test('flattens a rounded canvas before projecting it at double resolution', asyn
 			})
 		).blob({format: 'png'});
 	// Both bitmaps paint the same stripes on the layout grid.
-	for (const clip of [
-		null,
-		'inset(0 round 6px)',
-		'circle(42%)',
-		'ellipse(48% 40%)',
-		'polygon(0 0,100% 10%,90% 100%,0 90%)',
-	]) {
-		const result = await compareNativePixels(
-			await render(1, clip),
-			await render(2, clip),
-		);
-		expect(result.mismatchedPixels, clip ?? 'border radius').toBe(0);
+	for (const opacity of [1, 0.65]) {
+		for (const clip of [
+			null,
+			'inset(0 round 6px)',
+			'circle(42%)',
+			'ellipse(48% 40%)',
+			'polygon(0 0,100% 10%,90% 100%,0 90%)',
+		]) {
+			const result = await compareNativePixels(
+				await render(1, clip, opacity),
+				await render(2, clip, opacity),
+			);
+			expect(
+				result.mismatchedPixels,
+				(clip ?? 'border radius') + ' at opacity ' + opacity,
+			).toBe(0);
+		}
 	}
 });
