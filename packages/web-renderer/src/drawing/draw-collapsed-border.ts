@@ -31,6 +31,7 @@ export const drawCollapsedBorder = ({
 	if (uniform === undefined) {
 		const {border} = style;
 		uniform =
+			getComputedStyle(table).borderCollapse === 'collapse' &&
 			Boolean(border) &&
 			!table.querySelector('col, colgroup') &&
 			[

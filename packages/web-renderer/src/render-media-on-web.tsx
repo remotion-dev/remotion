@@ -673,6 +673,8 @@ const internalRenderMediaOnWeb = async <
 			try {
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
+					// Cells can change their borders and opacity between frames.
+					internalState.uniformCellBorders = new WeakMap();
 					const layer = await createLayer({
 						cssFilterSurface: false,
 						element: div,
