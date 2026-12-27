@@ -530,6 +530,43 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+test.runIf(server.browser === 'chromium')(
+	'preserves fractional borders at export scale',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				id: 'bordered-zoom',
+				width: 32,
+				height: 16,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						{['invert(1)', 'invert(1) blur(2px)'].map((effect, i) => (
+							<div
+								key={effect}
+								style={{
+									position: 'absolute',
+									left: 2 + i * 16,
+									top: 2,
+									width: 12,
+									height: 12,
+									border: '1px solid red',
+									boxSizing: 'border-box',
+									borderRadius: 4,
+									backdropFilter: effect,
+								}}
+							/>
+						))}
+					</div>
+				),
+			},
+			frame: 0,
+			scale: 1.5,
+		});
+	},
+);
+
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>

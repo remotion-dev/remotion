@@ -363,7 +363,9 @@ export const drawRoundedBackdrop = async ({
 				sampleEdges,
 			});
 		// Software reuses the foreground canvas as a temporary coverage mask.
-		if (clipFarEdges && layer) {
+		// Fractional borders need the same integer coverage rounding as
+		// the border in applyClip, even along clipped blur edges.
+		if (clipFarEdges && layer && (!border || border.scale === 1)) {
 			// The blur already has partial alpha along the clipped edges.
 			// Multiply by the rounded mask instead of replacing that alpha.
 			paint.globalCompositeOperation = 'destination-in';

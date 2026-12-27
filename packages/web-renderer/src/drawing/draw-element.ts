@@ -310,7 +310,7 @@ export const drawElement = async ({
 					computedStyle,
 					radius,
 					paintScale,
-					Boolean(plane?.masked || scaledBackdrop),
+					Boolean(plane?.masked || scaledBackdrop || scale !== 1),
 				))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
@@ -585,7 +585,8 @@ export const drawElement = async ({
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(
-				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
+				(scaledBackdrop && totalMatrix.a > 1) ||
+				((scaledMask || (radius > 0 && borderScale !== 1)) && scale > 1),
 			),
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
