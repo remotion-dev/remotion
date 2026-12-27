@@ -627,9 +627,11 @@ export const processNode = async ({
 	// text in device space here would discard the inverse sampling transform.
 	const transformedInset =
 		hasBackdropInset &&
-		(scale === 1 || uniformScale) &&
 		totalMatrix.is2D &&
-		(totalMatrix.b !== 0 || totalMatrix.a < 0 || uniformScale) &&
+		(totalMatrix.b !== 0 ||
+			totalMatrix.a < 0 ||
+			uniformScale ||
+			(totalMatrix.a === 1 && !totalMatrix.isIdentity)) &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
 		!precompositing.needs3DTransformViaWebGL &&
@@ -1821,6 +1823,7 @@ export const processNode = async ({
 			!precompositing.needsBlendMode;
 		const fadingClip = Boolean(
 			(simpleBackdropGroup ||
+				(transformedInset && layerScale === scale) ||
 				(planeBackdrop &&
 					hasBackdropInset &&
 					!filter &&
@@ -1828,8 +1831,8 @@ export const processNode = async ({
 					!precompositing.needsBlendMode)) &&
 			(scale === 1 ||
 				totalMatrix.isIdentity ||
-				(scaledInput &&
-					(transformedInset || computedStyle.clipPath.startsWith('inset(')))) &&
+				transformedInset ||
+				(scaledInput && computedStyle.clipPath.startsWith('inset('))) &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			(hasBackdropInset ||
@@ -1861,7 +1864,8 @@ export const processNode = async ({
 		// one local device pixel spans one parent pixel. Express the parent
 		// in layer coordinates so both blur and color filters read it directly.
 		const directInput =
-			(isolatedBackdrop || (clippedBackdrop && scaledInput)) &&
+			(isolatedBackdrop ||
+				(clippedBackdrop && (scaledInput || totalMatrix.a === 1))) &&
 			totalMatrix.b === 0 &&
 			totalMatrix.a > 0 &&
 			!totalMatrix.isIdentity;
@@ -2518,7 +2522,8 @@ export const processNode = async ({
 			}
 
 			if (
-				(opacityCanvas || (fadingClip && scaledInput)) &&
+				(opacityCanvas ||
+					(fadingClip && (scaledInput || (transformedInset && scale !== 1)))) &&
 				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
@@ -2532,6 +2537,8 @@ export const processNode = async ({
 
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
+			const groupScale =
+				fadingClip && transformedInset && !scaledInput ? layerScale : 1;
 			if (
 				((fadingClip && !totalMatrix.isIdentity) ||
 					(is3DPrecomposition &&
@@ -2539,12 +2546,12 @@ export const processNode = async ({
 						element.childElementCount > 0 &&
 						!fullLayer.projectedRect &&
 						/Chrome\/|Chromium\//.test(userAgent))) &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
+				destinationRect.width * groupScale === drawable.width &&
+				destinationRect.height * groupScale === drawable.height &&
 				drawOpacityGroup(context, drawable, {
 					left,
 					top,
-					scale: 1,
+					scale: groupScale,
 					projection: totalMatrix,
 				})
 			)

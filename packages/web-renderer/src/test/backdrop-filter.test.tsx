@@ -905,13 +905,18 @@ test.runIf(server.browser === 'chromium')(
 								}}
 							/>
 						</div>
-						{['inset(2px)', 'inset(2px round 2px)'].map((clipPath, index) => (
+						{[
+							['inset(2px)', 'scale(1.5)'],
+							['inset(2px round 2px)', 'scale(1.5)'],
+							['inset(2px round 2px)', 'translateX(0.5px)'],
+							['inset(2px round 2px)', 'rotate(90deg)'],
+						].map(([clipPath, transform], index) => (
 							<div
-								key={clipPath}
+								key={clipPath + transform}
 								style={{
 									position: 'absolute',
-									left: nestedBackdrop.width + 8 + index * 20,
-									top: 64,
+									left: nestedBackdrop.width + 8 + (index % 2) * 20,
+									top: index < 2 ? 64 : 88,
 									width: 12,
 									height: 16,
 									background:
@@ -926,7 +931,7 @@ test.runIf(server.browser === 'chromium')(
 										width: 12,
 										height: 12,
 										opacity: 0.7,
-										transform: 'scale(1.5)',
+										transform,
 										clipPath,
 										backdropFilter: 'brightness(0)',
 									}}
