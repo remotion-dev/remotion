@@ -650,8 +650,7 @@ export const processNode = async ({
 			(colorFilter &&
 				/^(?:inset|circle|ellipse|polygon|path)\(.*\)$/.test(
 					computedStyle.clipPath,
-				) &&
-				!precompositing.needsMaskImage)) &&
+				))) &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;

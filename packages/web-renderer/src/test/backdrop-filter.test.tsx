@@ -394,6 +394,20 @@ const ColorFirstGlass = () => (
 				}}
 			/>
 		))}
+		{/* Intersect the left half of the mask with the top half of the clip. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 38,
+				top: 58,
+				width: 12,
+				height: 6,
+				backdropFilter: 'invert(1)',
+				filter: 'brightness(.8)',
+				maskImage: 'linear-gradient(90deg,black 50%,transparent 50%)',
+				clipPath: 'inset(0 0 50% 0)',
+			}}
+		/>
 		{/* Mask the combined foreground and backdrop before fading. */}
 		{['rotateY(60deg)', 'none'].map((transform, index) => (
 			<div
