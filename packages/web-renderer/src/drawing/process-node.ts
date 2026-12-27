@@ -402,6 +402,13 @@ const gradientDepth = (
 	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
 };
 
+// Mapping a clipped layer back to parent pixels can turn zero into a
+// tiny negative offset. The sample must still have integer bounds.
+const snapBackdropOrigin = (value: number) => {
+	const pixel = Math.round(value);
+	return Math.abs(value - pixel) < 1e-6 ? pixel : value;
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -1952,8 +1959,12 @@ export const processNode = async ({
 						// when the layer cutout absorbed a fractional translation.
 						origin: directInput
 							? {
-									x: (layerRect.x - inputParent.x) * layerScale,
-									y: (layerRect.y - inputParent.y) * layerScale,
+									x: snapBackdropOrigin(
+										(layerRect.x - inputParent.x) * layerScale,
+									),
+									y: snapBackdropOrigin(
+										(layerRect.y - inputParent.y) * layerScale,
+									),
 								}
 							: (fullLayer.backdropOrigin ?? null),
 						rect: layerRect,

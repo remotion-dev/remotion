@@ -843,7 +843,7 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			composition: {
 				...nestedBackdrop,
-				width: nestedBackdrop.width + 72,
+				width: nestedBackdrop.width + 84,
 				component: () => (
 					<>
 						<nestedBackdrop.component />
@@ -880,6 +880,30 @@ test.runIf(server.browser === 'chromium')(
 									}}
 								/>
 							))}
+						</div>
+						<div
+							style={{
+								position: 'absolute',
+								left: nestedBackdrop.width + 72,
+								top: 0,
+								width: 12,
+								height: 96,
+								background: 'blue',
+							}}
+						>
+							{/* The zoomed panel starts outside the frame. Its visible sample starts at device row zero. */}
+							<div
+								style={{
+									position: 'absolute',
+									top: -12,
+									width: 12,
+									height: 80,
+									transform: 'scale(1.5)',
+									opacity: 0.7,
+									clipPath: 'inset(2px)',
+									backdropFilter: 'invert(1)',
+								}}
+							/>
 						</div>
 						{['inset(2px)', 'inset(2px round 2px)'].map((clipPath, index) => (
 							<div
