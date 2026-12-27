@@ -207,7 +207,7 @@ test('uses layout resolution only for a curved corner or visible overlay', () =>
 	host.append(canvas);
 	document.body.append(host);
 	const grouped = () =>
-		isClippedCanvasGroup(host, getComputedStyle(host), visibility);
+		isClippedCanvasGroup(host, getComputedStyle(host), visibility, false);
 	try {
 		for (const radius of ['0%', '10px / 0%', '0px 5px / 5px 0px']) {
 			host.style.borderRadius = radius;

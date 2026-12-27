@@ -95,7 +95,7 @@ export const setOpacity = ({
 	};
 };
 
-export const hasPlainBoxPaint = (
+export const hasPlainBoxPaintUnderClip = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) =>
@@ -105,9 +105,13 @@ export const hasPlainBoxPaint = (
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
 	style.outlineStyle === 'none' &&
-	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
+
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => style.clipPath === 'none' && hasPlainBoxPaintUnderClip(element, style);
 
 export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);

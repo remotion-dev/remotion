@@ -139,12 +139,13 @@ export const isClippedCanvasGroup = (
 	host: Element,
 	style: CSSStyleDeclaration,
 	visibility: WeakMap<Element, string>,
+	shapeClip: boolean,
 ) => {
 	const canvas = host.firstElementChild;
 	if (
 		!(canvas instanceof HTMLCanvasElement) ||
 		host.childElementCount > 2 ||
-		style.overflow !== 'hidden' ||
+		(!shapeClip && style.overflow !== 'hidden') ||
 		style.padding !== '0px' ||
 		host.shadowRoot ||
 		visibility.get(canvas) !== 'visible'
@@ -176,6 +177,7 @@ export const isClippedCanvasGroup = (
 		return false;
 	const overlay = canvas.nextElementSibling;
 	if (!overlay) {
+		if (shapeClip) return true;
 		const corners = parseBorderRadius({
 			borderRadius: style.borderRadius,
 			width: box.width,

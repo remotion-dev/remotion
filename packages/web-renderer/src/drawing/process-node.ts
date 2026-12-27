@@ -69,6 +69,7 @@ import {
 	drawOpacityGroup,
 	isSingleBackgroundFill,
 	hasPlainBoxPaint,
+	hasPlainBoxPaintUnderClip,
 	isPlainBox,
 	wrapsSingleFill,
 	setOpacity,
@@ -1542,6 +1543,11 @@ export const processNode = async ({
 
 		// Chromium flattens the clipped group at layout resolution even
 		// when the export enlarges the destination before projection.
+		const shapeClip =
+			is3DPrecomposition &&
+			(typeof clip === 'string'
+				? clip.startsWith('inset(') && clip.includes(' round ')
+				: /^(circle|ellipse|polygon)\(/.test(computedStyle.clipPath));
 		if (
 			is3DPrecomposition &&
 			Number.isInteger(scale) &&
@@ -1549,14 +1555,25 @@ export const processNode = async ({
 			fullLayer.rect === precomposeRect &&
 			(totalMatrix.m14 || totalMatrix.m24) &&
 			!preserve3d &&
-			!needsGroup &&
+			(!needsGroup ||
+				(shapeClip &&
+					typeof clip === 'string' &&
+					!precompositing.needsIsolation &&
+					precompositing.needsBlendMode === null)) &&
 			!filter &&
 			opacity === 1 &&
 			!precompositing.needsMaskImage &&
-			hasPlainBoxPaint(element, computedStyle) &&
+			(shapeClip
+				? hasPlainBoxPaintUnderClip(element, computedStyle)
+				: hasPlainBoxPaint(element, computedStyle)) &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			!hasHardImageEdges() &&
-			isClippedCanvasGroup(element, computedStyle, internalState.visibility)
+			isClippedCanvasGroup(
+				element,
+				computedStyle,
+				internalState.visibility,
+				shapeClip,
+			)
 		) {
 			fullLayer.scale = 1;
 		}
