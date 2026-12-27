@@ -15,6 +15,7 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
+import {drawCollapsedBorder} from './draw-collapsed-border';
 import {drawInlineOutline, drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
@@ -986,14 +987,27 @@ export const drawElement = async ({
 
 		finishBorderRadius();
 
-		if (!blurred || radius === 0)
-			drawBorder({
-				element,
-				ctx: context,
-				rect: borderBox,
-				borderRadius,
-				computedStyle,
-			});
+		if (!blurred || radius === 0) {
+			const collapsed =
+				element instanceof HTMLTableCellElement &&
+				computedStyle.borderCollapse === 'collapse' &&
+				drawCollapsedBorder({
+					cell: element,
+					ctx: context,
+					style: computedStyle,
+					rect: borderBox,
+					cache: internalState.uniformCellBorders,
+					snap: snapGradientBox,
+				});
+			if (!collapsed)
+				drawBorder({
+					element,
+					ctx: context,
+					rect: borderBox,
+					borderRadius,
+					computedStyle,
+				});
+		}
 	} else if (element instanceof SVGSVGElement) {
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
