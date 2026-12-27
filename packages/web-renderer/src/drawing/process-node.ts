@@ -2165,7 +2165,7 @@ export const processNode = async ({
 											projection.source.width === projection.canvas.width &&
 											projection.source.height === projection.canvas.height,
 									}
-								: {canvas: drawable, x, y},
+								: {canvas: drawable, x, y, hardEdges: null},
 							matrix: new DOMMatrix()
 								.scale(scale)
 								.translate(-rasterParent.x, -rasterParent.y)

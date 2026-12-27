@@ -136,7 +136,7 @@ export type ProjectedPanel = {
 	| {
 			texture: {
 				canvas: OffscreenCanvas | HTMLCanvasElement;
-				hardEdges?: boolean;
+				hardEdges: boolean | null;
 				x: number;
 				y: number;
 			};
