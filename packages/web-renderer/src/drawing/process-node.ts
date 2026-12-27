@@ -620,13 +620,17 @@ export const processNode = async ({
 	const singleBlur =
 		brightness && /^blur\([^)]+\)$/.test(computedStyle.backdropFilter);
 	const panelFilter = precompositing.needsFilterPrecompositing;
-	const fadingColor =
-		opacity < 1 && panelFilter && isBackdropColorFilter(panelFilter);
+	const colorFilter =
+		panelFilter &&
+		computedStyle.backdropFilter &&
+		computedStyle.backdropFilter !== 'none' &&
+		isBackdropColorFilter(panelFilter);
+	const fadingColor = opacity < 1 && colorFilter;
 	const projectedFilter =
-		precompositing.needs3DTransformViaWebGL && fadingColor;
+		precompositing.needs3DTransformViaWebGL && colorFilter;
 	const filteredPanel =
 		(singleBlur ||
-			((fadingColor || (brightness && Number(brightness[1]) <= 1)) &&
+			(colorFilter &&
 				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
 		(projectedFilter ||
 			(totalMatrix.is2D &&
@@ -1793,7 +1797,11 @@ export const processNode = async ({
 			layerPixelHeight ?? Math.ceil(layerRect.height * layerScale);
 		const separate =
 			filteredBackdrop &&
-			(singleBlur || opacity < 1) &&
+			(singleBlur ||
+				projectedFilter ||
+				opacity < 1 ||
+				!brightness ||
+				Number(brightness[1]) > 1) &&
 			!strips &&
 			!fullLayer.projectedRect &&
 			panelWidth <= 16384 &&

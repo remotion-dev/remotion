@@ -1169,6 +1169,36 @@ test.runIf(server.browser === 'chromium')(
 								}}
 							/>
 						))}
+						<div
+							style={{
+								position: 'absolute',
+								left: 38,
+								top: 41,
+								width: 6,
+								height: 6,
+								transform: 'rotate(90deg)',
+								backdropFilter: 'invert(1)',
+								filter: 'contrast(2)',
+							}}
+						/>
+						{/* Opaque projected panels also sample behind their foreground. */}
+						{['brightness(.8)', 'grayscale(1)'].map((filter, index) => (
+							<div
+								key={filter}
+								style={{
+									position: 'absolute',
+									left: 74,
+									top: 38 + index * 7,
+									width: 16,
+									height: 6,
+									transform: 'rotateY(60deg)',
+									filter,
+									backdropFilter: 'invert(1)',
+								}}
+							>
+								<div style={{width: 8, height: 6, backgroundColor: 'red'}} />
+							</div>
+						))}
 						{[
 							'circle(40%)',
 							'ellipse(40% 30%)',
