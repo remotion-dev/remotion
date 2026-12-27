@@ -618,7 +618,7 @@ export const processNode = async ({
 		precompositing.needsIsolation &&
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
-		scale === 1 &&
+		(scale === 1 || totalMatrix.isIdentity) &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
@@ -1742,7 +1742,7 @@ export const processNode = async ({
 			!fullLayer.projectedRect;
 		const fadingBackdrop = Boolean(
 			zoomedFade ||
-			(fadingPanel && layerScale === 1 && !fullLayer.projectedRect),
+			(fadingPanel && layerScale === scale && !fullLayer.projectedRect),
 		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
@@ -2326,10 +2326,12 @@ export const processNode = async ({
 				return;
 
 			if (
-				// Color-first panels use the same alpha rounding as other CSS
-				// groups. Keep the image composite for blur-first panels.
+				// Use group alpha rounding on scaled exports, including
+				// blur-first chains. Keep the 1× blur image composite.
 				(finalOpacity ||
-					(fadingBackdrop && totalMatrix.isIdentity && !backdropBlur) ||
+					(fadingBackdrop &&
+						totalMatrix.isIdentity &&
+						(!backdropBlur || scale !== 1)) ||
 					rasterizeInDeviceSpace ||
 					(plainOpacity &&
 						// For a blurred backdrop, drawImage preserves the sampled
@@ -2340,11 +2342,12 @@ export const processNode = async ({
 						(element.childElementCount > 0 || element.textContent?.trim()))) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				(scale === 1 ||
-					(scale > 1 &&
-						(computedStyle.backgroundClip.includes('text') ||
-							textAncestorY !== internalState.textAncestorY ||
-							element.childElementCount === 0) &&
-						totalMatrix.isIdentity)) &&
+					(totalMatrix.isIdentity &&
+						(fadingBackdrop ||
+							(scale > 1 &&
+								(computedStyle.backgroundClip.includes('text') ||
+									textAncestorY !== internalState.textAncestorY ||
+									element.childElementCount === 0))))) &&
 				destinationRect.width * scale === drawable.width &&
 				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&

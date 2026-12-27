@@ -484,12 +484,17 @@ const projectBackdrop = (
 	}
 };
 
-// A fading 2D panel rasterized at its zoom already shares the parent
-// pixel grid. Read from the aligned cutout without projecting through WebGL.
-const zoomedFadeOrigin = (plane: BackdropOptions['plane'], scale: number) =>
-	plane?.fading && plane.matrix.is2D && scale !== 1 && plane.matrix.a === scale
-		? plane.origin
-		: null;
+// An untransformed fading panel shares its parent's export scale.
+// Convert the cutout offset from CSS pixels to the parent bitmap once.
+const fadeOrigin = (plane: BackdropOptions['plane'], scale: number) => {
+	if (!plane?.fading || !plane.matrix.is2D || scale === 1) return null;
+	if (plane.matrix.isIdentity)
+		return {
+			x: (plane.rect.x - plane.parent.x) * scale,
+			y: (plane.rect.y - plane.parent.y) * scale,
+		};
+	return plane.matrix.a === scale ? plane.origin : null;
+};
 
 export const drawBackdropColor = async ({
 	plane,
@@ -522,7 +527,7 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
-	const origin = zoomedFadeOrigin(plane, scale);
+	const origin = fadeOrigin(plane, scale);
 	const source =
 		origin && plane
 			? plane.canvas
@@ -657,7 +662,7 @@ export const drawBackdropBlur = async ({
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
 	const origin =
-		zoomedFadeOrigin(plane, scale) ??
+		fadeOrigin(plane, scale) ??
 		(plane && plane.matrix.isIdentity && scale === 1
 			? {x: plane.rect.x - plane.parent.x, y: plane.rect.y - plane.parent.y}
 			: null);
