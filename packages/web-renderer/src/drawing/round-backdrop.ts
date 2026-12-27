@@ -18,6 +18,10 @@ export const canRoundBackdrop = (
 	(style.backgroundImage === 'none' ||
 		(style.backgroundImage.startsWith('linear-gradient(') &&
 			style.backgroundBlendMode === 'normal' &&
+			style.backgroundSize === 'auto' &&
+			style.backgroundPosition === '0% 0%' &&
+			style.backgroundOrigin === 'padding-box' &&
+			style.backgroundAttachment === 'scroll' &&
 			splitAtTopLevel(style.backgroundImage, ',').length === 1)) &&
 	style.backgroundClip === 'border-box' &&
 	(style.borderWidth === '0px' ||
@@ -257,6 +261,7 @@ export const drawRoundedBackdrop = async ({
 	top,
 	radius,
 	tint,
+	gradient,
 	border,
 	shadow,
 	sampleEdges,
@@ -268,6 +273,7 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
+	gradient: string | null;
 	border: string | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
@@ -281,7 +287,10 @@ export const drawRoundedBackdrop = async ({
 	if (shadow && (width + x + right > 4096 || height + y + bottom > 4096))
 		return false;
 	const tinted =
-		Boolean(shadow) || Boolean(border) || tint !== 'rgba(0, 0, 0, 0)';
+		Boolean(gradient) ||
+		Boolean(shadow) ||
+		Boolean(border) ||
+		tint !== 'rgba(0, 0, 0, 0)';
 	// Clip antialiasing can extend by one device pixel when layout
 	// overflow makes the foreground larger than the panel.
 	// Software Chromium clips thin border coverage at the right and bottom
@@ -377,7 +386,7 @@ export const drawRoundedBackdrop = async ({
 				// straight onto the blur changes rounding where both layers fade.
 				// CSS paints the shadows, tint and border with a shared rounded clip.
 				let foreground: string;
-				if (border || shadow) {
+				if (gradient || border || shadow) {
 					const box = document.createElement('div');
 					Object.assign(box.style, {
 						position: 'absolute',
@@ -389,6 +398,7 @@ export const drawRoundedBackdrop = async ({
 						border: border ?? 'none',
 						borderRadius: radius + 'px',
 						backgroundColor: tint,
+						backgroundImage: gradient ?? 'none',
 						boxShadow: shadow ?? 'none',
 					});
 					foreground = `<foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(box)}</foreignObject>`;

@@ -632,6 +632,13 @@ export const drawElement = async ({
 							}
 						: null,
 			radius,
+			// Paint the gradient with the tint, below the border and caption.
+			gradient:
+				radius > 0 &&
+				computedStyle.backgroundImage !== 'none' &&
+				(!bounds || contained)
+					? scalePixelLengths(computedStyle.backgroundImage, paintScale)
+					: null,
 			tint:
 				bounds && !contained
 					? 'rgba(0, 0, 0, 0)'
@@ -907,7 +914,7 @@ export const drawElement = async ({
 									true,
 								)
 						: snapGradientBox,
-				backgroundImage: layer.backgroundImage,
+				backgroundImage: blurred && radius > 0 ? 'none' : layer.backgroundImage,
 				context,
 				// Resolve padding and content insets before snapping the fill.
 				rect: fillRect ?? rect,

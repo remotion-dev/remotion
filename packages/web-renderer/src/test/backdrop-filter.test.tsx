@@ -416,16 +416,35 @@ test.runIf(server.browser === 'chromium')(
 const TranslatedPanel = () => <Translated rounded={false} />;
 const GradientGlass = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
-		<div
-			style={{
-				position: 'absolute',
-				inset: 8,
-				borderRadius: 8,
-				backdropFilter: 'invert(1)',
-				backgroundImage:
-					'linear-gradient(90deg, transparent 25%, red 25% 75%, transparent 75%)',
-			}}
-		/>
+		{Object.entries({
+			plain: {},
+			border: {border: '2px solid blue'},
+			inset: {boxShadow: 'inset 0 0 0 3px lime'},
+			caption: {
+				color: 'black',
+				font: 'bold 12px/28px Arial',
+				textAlign: 'center' as const,
+			},
+		}).map(([name, effect], i) => (
+			<div
+				key={name}
+				style={{
+					position: 'absolute',
+					left: 2 + (i % 2) * 44,
+					top: 2 + Math.floor(i / 2) * 32,
+					width: 40,
+					height: 28,
+					boxSizing: 'border-box',
+					borderRadius: 6,
+					backdropFilter: 'invert(1)',
+					backgroundImage:
+						'linear-gradient(90deg, transparent 25%, red 25% 75%, transparent 75%)',
+					...effect,
+				}}
+			>
+				{name === 'caption' ? 'HI' : null}
+			</div>
+		))}
 	</div>
 );
 const RoundedPanel = () => (

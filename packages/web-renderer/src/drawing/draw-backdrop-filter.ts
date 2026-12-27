@@ -282,6 +282,7 @@ type BackdropOptions = {
 	filter: string;
 	radius: number;
 	tint: string;
+	gradient?: string | null;
 	border: string | null;
 	shadow: string | null;
 	paintCaption: BackdropCaption | null;
@@ -497,6 +498,7 @@ export const drawBackdropColor = async ({
 	height,
 	radius,
 	tint,
+	gradient = null,
 	border,
 	shadow,
 	paintCaption,
@@ -551,6 +553,7 @@ export const drawBackdropColor = async ({
 				top,
 				radius,
 				tint,
+				gradient,
 				border,
 				shadow,
 				paintCaption,
@@ -592,6 +595,7 @@ export const drawBackdropBlur = async ({
 	colorState,
 	radius,
 	tint,
+	gradient = null,
 	border,
 	shadow,
 	paintCaption,
@@ -780,6 +784,7 @@ export const drawBackdropBlur = async ({
 					top: box.top,
 					radius,
 					tint,
+					gradient,
 					border,
 					shadow,
 					paintCaption,
