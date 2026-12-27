@@ -15,9 +15,14 @@ export type NativeGrid = {
 
 // Trim blank margins in a grid cell without moving transform origins or
 // changing the containing block used for positioning and text wrapping.
-export const cropGridCell = (
+export const cropNativeFixture = (
 	fixture: NativeFixture,
-	{left, width, height}: {left: number; width: number; height: number},
+	{
+		left,
+		top,
+		width,
+		height,
+	}: {left: number; top: number; width: number; height: number},
 ): NativeFixture => ({
 	...fixture,
 	width,
@@ -27,7 +32,7 @@ export const cropGridCell = (
 			style={{
 				position: 'absolute',
 				left: -left,
-				top: 0,
+				top: -top,
 				width: fixture.width,
 				height: fixture.height,
 			}}
@@ -36,6 +41,11 @@ export const cropGridCell = (
 		</div>
 	),
 });
+
+export const cropGridCell = (
+	fixture: NativeFixture,
+	{left, width, height}: {left: number; width: number; height: number},
+): NativeFixture => cropNativeFixture(fixture, {left, top: 0, width, height});
 
 // Viewport-dependent layout and document-wide selectors need their own capture.
 export const makeNativeGrid = (

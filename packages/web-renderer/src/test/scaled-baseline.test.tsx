@@ -2,7 +2,7 @@ import {expect, test, vi} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
-	cropGridCell,
+	cropNativeFixture,
 	expectNativePixels,
 	makeNativeGrid,
 } from './expect-native-pixels';
@@ -1374,10 +1374,11 @@ test.for([
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		// Retain the full flex container and its fractional origin. Only the black margins are trimmed.
 		await expectNativePixels({
-			composition: cropGridCell(scaledWrappedCaption, {
+			composition: cropNativeFixture(scaledWrappedCaption, {
 				left: 64,
-				width: 352,
-				height: 176,
+				top: 48,
+				width: 320,
+				height: 120,
 			}),
 			frame,
 			scale,
