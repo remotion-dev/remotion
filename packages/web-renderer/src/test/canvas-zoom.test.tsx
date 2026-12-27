@@ -675,7 +675,7 @@ test.runIf(server.browser === 'chromium')(
 test.runIf(server.browser === 'chromium')(
 	'fits a zoomed canvas in layout pixels before doubling the export resolution',
 	async () => {
-		const render = async (fit: boolean) =>
+		const render = async (fit: boolean, wrapped = false) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -684,28 +684,43 @@ test.runIf(server.browser === 'chromium')(
 						width: 32,
 						height: 32,
 						component: () => (
-							<canvas
-								ref={(node) => {
-									if (!node) return;
-									const ctx = node.getContext('2d')!;
-									ctx.fillStyle = '#369';
-									ctx.fillRect(0, 0, 48, 27);
-									ctx.fillStyle = '#fc2';
-									ctx.fillRect(0, 0, 19, 12);
-								}}
-								width={48}
-								height={27}
-								style={{
-									position: 'absolute',
-									left: 0,
-									top: fit ? 0 : 8,
-									width: 16,
-									height: fit ? 16 : 9,
-									objectFit: fit ? 'contain' : 'fill',
-									transform: 'scale(2)',
-									transformOrigin: '0 0',
-								}}
-							/>
+							<div
+								style={
+									wrapped
+										? {
+												position: 'absolute',
+												width: 16,
+												height: 16,
+												overflow: 'hidden',
+												transform: 'scale(2)',
+												transformOrigin: '0 0',
+											}
+										: {display: 'contents'}
+								}
+							>
+								<canvas
+									ref={(node) => {
+										if (!node) return;
+										const ctx = node.getContext('2d')!;
+										ctx.fillStyle = '#369';
+										ctx.fillRect(0, 0, 48, 27);
+										ctx.fillStyle = '#fc2';
+										ctx.fillRect(0, 0, 19, 12);
+									}}
+									width={48}
+									height={27}
+									style={{
+										position: 'absolute',
+										left: 0,
+										top: fit ? 0 : 8,
+										width: 16,
+										height: fit ? 16 : 9,
+										objectFit: fit ? 'contain' : 'fill',
+										transform: wrapped ? 'none' : 'scale(2)',
+										transformOrigin: '0 0',
+									}}
+								/>
+							</div>
 						),
 					},
 					frame: 0,
@@ -717,10 +732,13 @@ test.runIf(server.browser === 'chromium')(
 			).blob({format: 'png'});
 		// The centered 16×9 image begins at 3.5 CSS pixels. Chromium rounds
 		// that edge to 4 before the 2× transform moves it to 8.
-		const result = await compareNativePixels(
-			await render(false),
-			await render(true),
-		);
-		expect(result.mismatchedPixels).toBe(0);
+		const control = await render(false);
+		for (const wrapped of [false, true]) {
+			const result = await compareNativePixels(
+				control,
+				await render(true, wrapped),
+			);
+			expect(result.mismatchedPixels).toBe(0);
+		}
 	},
 );

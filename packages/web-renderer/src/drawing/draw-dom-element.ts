@@ -574,9 +574,9 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
-	// The walker moves a canvas transform to the drawing context. Its
-	// identity placeholder still exposes the unsampled CSS layout box.
-	// Snap the fitted edges there before rotating or zooming the bitmap.
+	// The walker moves transforms on the canvas or its ancestors into
+	// the drawing context. Allow the remaining identity matrices when
+	// the measured bounds still use the layout pixel grid.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
@@ -585,9 +585,7 @@ const drawReplacedElement = async ({
 			drawable,
 			fitted &&
 				(contextToDraw.getTransform().isIdentity ||
-					(!layerTranslation &&
-						!parentZoom &&
-						computedStyle.transform === 'matrix(1, 0, 0, 1, 0, 0)'))
+					(!layerTranslation && !parentZoom))
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
