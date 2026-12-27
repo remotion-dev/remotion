@@ -667,6 +667,37 @@ test.runIf(server.browser === 'chromium')(
 						<div
 							style={{
 								position: 'absolute',
+								left: nestedBackdrop.width + 48,
+								top: 0,
+								width: 48,
+								height: 96,
+								background: '#369',
+							}}
+						>
+							{[
+								'invert(1)',
+								'brightness(2) blur(2px)',
+								'blur(2px) invert(1)',
+							].map((chain, index) => (
+								<div
+									key={chain}
+									style={{
+										position: 'absolute',
+										left: 4,
+										top: 4 + index * 24,
+										width: 40,
+										height: 20,
+										opacity: 0.5,
+										backdropFilter: chain,
+									}}
+								>
+									<div style={{width: 12, height: 8, background: 'yellow'}} />
+								</div>
+							))}
+						</div>
+						<div
+							style={{
+								position: 'absolute',
 								left: nestedBackdrop.width,
 								top: 0,
 								width: 48,
@@ -674,37 +705,6 @@ test.runIf(server.browser === 'chromium')(
 							}}
 						>
 							<HalfEdge />
-							<div
-								style={{
-									position: 'absolute',
-									left: 48,
-									top: 0,
-									width: 48,
-									height: 96,
-									background: '#369',
-								}}
-							>
-								{[
-									'invert(1)',
-									'brightness(2) blur(2px)',
-									'blur(2px) invert(1)',
-								].map((chain, index) => (
-									<div
-										key={chain}
-										style={{
-											position: 'absolute',
-											left: 4,
-											top: 4 + index * 24,
-											width: 40,
-											height: 20,
-											opacity: 0.5,
-											backdropFilter: chain,
-										}}
-									>
-										<div style={{width: 12, height: 8, background: 'yellow'}} />
-									</div>
-								))}
-							</div>
 						</div>
 					</>
 				),
