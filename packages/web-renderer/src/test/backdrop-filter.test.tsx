@@ -1131,7 +1131,7 @@ test.runIf(server.browser === 'chromium')(
 			composition: {
 				id: 'cropped-color-backdrop',
 				width: 88,
-				height: 88,
+				height: 116,
 				fps: 30,
 				durationInFrames: 1,
 				component: () => (
@@ -1170,7 +1170,23 @@ test.runIf(server.browser === 'chromium')(
 								}}
 							/>
 						))}
-						{[4, 78].map((top) => (
+						{/* The scaled samples cross both sides of the canvas. */}
+						{['invert(1)', 'invert(1) blur(2px)'].map((effect, index) => (
+							<div
+								key={effect}
+								style={{
+									position: 'absolute',
+									left: 4,
+									top: 79 + index * 14,
+									width: 80,
+									height: 8,
+									transform: 'scale(1.5)',
+									backdropFilter: effect,
+									borderRadius: 4,
+								}}
+							/>
+						))}
+						{[4, 106].map((top) => (
 							<div
 								key={top}
 								style={{
