@@ -240,3 +240,33 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		scale: 1,
 	});
 });
+
+test('a column rule spans the full height of a horizontal paragraph', async () => {
+	await expectNativePixels({
+		composition: {
+			id: 'ColumnRule',
+			width: 120,
+			height: 80,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						width: 120,
+						height: 80,
+						columnCount: 2,
+						columnGap: 16,
+						columnRule: '4px solid blue',
+						font: '16px/40px Arial',
+						color: 'transparent',
+						background: 'white',
+					}}
+				>
+					North East South West
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
