@@ -488,18 +488,18 @@ const projectBackdrop = (
 // parent directly. This also works without a WebGL context.
 const panelOrigin = (plane: BackdropOptions['plane'], scale: number) => {
 	if (!plane?.filtered) return null;
-	const {matrix, rect, parent} = plane;
+	const {matrix, rect, parent, parentScale} = plane;
 	if (
 		!matrix.is2D ||
-		matrix.a !== scale ||
-		matrix.d !== scale ||
+		matrix.a * parentScale !== scale ||
+		matrix.d * parentScale !== scale ||
 		matrix.b !== 0 ||
 		matrix.c !== 0
 	)
 		return null;
 	return {
-		x: Math.round(rect.x * scale + matrix.e - parent.x),
-		y: Math.round(rect.y * scale + matrix.f - parent.y),
+		x: Math.round(rect.x * scale + (matrix.e - parent.x) * parentScale),
+		y: Math.round(rect.y * scale + (matrix.f - parent.y) * parentScale),
 	};
 };
 
@@ -686,7 +686,7 @@ export const drawBackdropBlur = async ({
 	// An untransformed mask paints into an empty layer. Read the backdrop
 	// directly from the parent without a WebGL projection or another texture.
 	const origin =
-		plane && plane.matrix.isIdentity && scale === 1
+		plane && plane.matrix.isIdentity && scale === 1 && plane.parentScale === 1
 			? {x: plane.rect.x - plane.parent.x, y: plane.rect.y - plane.parent.y}
 			: panelOrigin(plane, scale);
 	const parent = origin ? plane : null;

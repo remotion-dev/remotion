@@ -857,6 +857,49 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+const DoubleGlass = () => (
+	<div
+		style={{
+			position: 'absolute',
+			top: 52,
+			width: 48,
+			height: 56,
+			background: 'black',
+		}}
+	>
+		{[
+			{left: 4, top: 4, transform: 'none'},
+			{
+				left: 28,
+				top: 4,
+				transform: 'scale(1.25)',
+				backdropFilter: 'blur(2px) invert(1)',
+			},
+			{left: 4, top: 30, transform: 'rotate(90deg)', opacity: 2 / 3},
+			{left: 28, top: 30, transform: 'rotateY(60deg)'},
+			{
+				left: 4,
+				top: 48,
+				width: 40,
+				height: 6,
+				maskImage: 'linear-gradient(90deg,black 50%,transparent 50%)',
+			},
+		].map((style) => (
+			<div
+				key={style.left + '-' + style.top}
+				style={{
+					position: 'absolute',
+					width: 16,
+					height: 16,
+					backdropFilter: 'invert(1)',
+					filter: 'brightness(.8)',
+					...style,
+				}}
+			/>
+		))}
+	</div>
+);
+
 test.runIf(server.browser === 'chromium')(
 	'clips nested blur and aligns fractional backdrop edges at double resolution',
 	async () => {
@@ -877,6 +920,7 @@ test.runIf(server.browser === 'chromium')(
 							}}
 						>
 							<HalfEdge />
+							<DoubleGlass />
 						</div>
 					</>
 				),

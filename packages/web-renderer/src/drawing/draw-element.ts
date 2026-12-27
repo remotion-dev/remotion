@@ -525,7 +525,7 @@ export const drawElement = async ({
 		const scaledPlane =
 			(plane?.masked || plane?.filtered) &&
 			plane.matrix.is2D &&
-			plane.matrix.a === scale &&
+			plane.matrix.a * plane.parentScale === scale &&
 			scale !== 1;
 		const alignEdges =
 			plane?.filtered ||

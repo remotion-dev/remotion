@@ -115,6 +115,7 @@ export const makeInternalState = ({
 			visibleInstances: new WeakSet<Element>(),
 		}),
 		projectedBackdrop: null as {
+			parentScale: number;
 			filtered: boolean;
 			filteredBackdrop: OffscreenCanvasRenderingContext2D | null;
 			fading: boolean;

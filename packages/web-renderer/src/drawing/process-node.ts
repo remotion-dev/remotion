@@ -628,7 +628,8 @@ export const processNode = async ({
 	// A clip or mask applies to the group after both filters, even at full opacity.
 	const groupedColor =
 		colorFilter &&
-		(opacity < 1 ||
+		(scale !== 1 ||
+			opacity < 1 ||
 			precompositing.needsMaskImage !== null ||
 			computedStyle.clipPath !== 'none');
 	const projectedFilter =
@@ -643,7 +644,6 @@ export const processNode = async ({
 				totalMatrix.a === totalMatrix.d &&
 				totalMatrix.b === -totalMatrix.c &&
 				!precompositing.needs3DTransformViaWebGL)) &&
-		scale === 1 &&
 		opacity > 0 &&
 		!precompositing.needsBlendMode &&
 		(computedStyle.clipPath === 'none' ||
@@ -1792,8 +1792,8 @@ export const processNode = async ({
 		const filteredBackdrop =
 			filteredPanel &&
 			(projectedFilter ||
-				layerScale === 1 ||
-				(layerScale === totalMatrix.a && totalMatrix.b === 0));
+				layerScale === scale ||
+				(layerScale === scale * totalMatrix.a && totalMatrix.b === 0));
 		const panelWidth =
 			layerPixelWidth ?? Math.ceil(layerRect.width * layerScale);
 		const panelHeight =
@@ -1828,6 +1828,7 @@ export const processNode = async ({
 						// The restarted walk has already removed the CSS mask.
 						masked: Boolean(maskedBackdrop),
 						element,
+						parentScale: scale,
 						filtered: Boolean(filteredPanel),
 						filteredBackdrop: separate?.getContext('2d') ?? null,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
