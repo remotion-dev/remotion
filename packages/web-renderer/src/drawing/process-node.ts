@@ -23,7 +23,7 @@ import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
-import {canPaintTruncatedFill} from './draw-background';
+import {canPaintTextFill} from './draw-background';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -826,7 +826,7 @@ export const processNode = async ({
 		computedStyle.mixBlendMode === 'normal' &&
 		!internalState.fillClips.has(element) &&
 		element !== rootElement &&
-		canPaintTruncatedFill(element, computedStyle)
+		canPaintTextFill(element, computedStyle)
 	) {
 		context.save();
 		try {

@@ -63,7 +63,9 @@ The following properties are <a style={{color: 'green'}}>supported</a>.
 `font-stretch` is <a style={{color: 'green'}}>supported</a>. Percentages map to the nearest named stretch.
 
 `writing-mode` is <a style={{color: 'orange'}}>partially supported</a> for vertical and sideways text with inline styles.
-Positioned text, embedded media and `background-clip: text` are unsupported in vertical captions.
+In Chromium, a vertical or sideways block caption can use `background-clip: text` with transparent text and a solid color or a single gradient.
+Use the default CSS zoom and omit text shadows, strokes and decorations for this effect.
+Positioned text and embedded media are unsupported in vertical captions.
 
 `text-decoration` supports underlines, overlines and strikethroughs with custom `text-decoration-style`, `text-decoration-color` and `text-decoration-thickness`.
 Line placement, thickness and wavy patterns may differ from the browser.

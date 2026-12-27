@@ -26,6 +26,29 @@ const Caption = () => {
 			>
 				Remotion
 			</div>
+			<div
+				style={{
+					position: 'absolute',
+					top: 40,
+					left: 298,
+					width: 20,
+					height: 90,
+					font: 'bold 16px/20px Arial',
+					writingMode:
+						frame === 0
+							? 'vertical-rl'
+							: frame === 1
+								? 'sideways-lr'
+								: 'vertical-lr',
+					transform: frame === 1 ? 'rotate(5deg)' : undefined,
+					background:
+						frame === 2 ? 'orange' : 'linear-gradient(cyan 50%, white 50%)',
+					backgroundClip: 'text',
+					color: 'transparent',
+				}}
+			>
+				Chapter 1
+			</div>
 			{[false, true].map((transformed) => (
 				<div
 					key={String(transformed)}

@@ -45,14 +45,21 @@ const hasAncestorDecoration = (element: Element) => {
 	return false;
 };
 
-export const canPaintTruncatedFill = (
+export const canPaintTextFill = (
 	element: Element,
 	computedStyle: CSSStyleDeclaration,
 ): element is HTMLElement => {
 	const {backgroundImage} = computedStyle;
 	return (
 		element instanceof HTMLElement &&
-		(hasTruncatedLine(element, computedStyle) ||
+		((computedStyle.writingMode !== 'horizontal-tb' &&
+			computedStyle.display === 'block' &&
+			computedStyle.backgroundClip === 'text' &&
+			element.getClientRects().length === 1 &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)) ||
+			hasTruncatedLine(element, computedStyle) ||
 			mayHaveClampedLines(element, computedStyle)) &&
 		computedStyle.backgroundAttachment === 'scroll' &&
 		(backgroundImage === 'none' ||
@@ -190,7 +197,7 @@ export const drawBackground = async ({
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const textMatrix =
 		clipText &&
-		hasCssTransform &&
+		(hasCssTransform || computedStyle.writingMode !== 'horizontal-tb') &&
 		computedStyle.filter === 'none' &&
 		/Chrome\/|Chromium\//.test(agent)
 			? context.getTransform()
@@ -332,17 +339,18 @@ export const drawBackground = async ({
 		return;
 	}
 
-	// A transformed mask would resample the glyphs after layout. Paint the
-	// truncated run and its fill together directly on the output pixel grid.
+	// The word painter lays out horizontal runs. Keep vertical shaping and
+	// generated ellipses with their fill on the final output pixel grid.
 	if (
 		textMatrix?.is2D &&
-		(textMatrix.a !== 1 ||
+		(computedStyle.writingMode !== 'horizontal-tb' ||
+			textMatrix.a !== 1 ||
 			textMatrix.d !== 1 ||
 			textMatrix.b !== 0 ||
 			textMatrix.c !== 0) &&
 		!fillClip &&
 		computedStyle.backgroundImage === backgroundImage &&
-		canPaintTruncatedFill(element, computedStyle) &&
+		canPaintTextFill(element, computedStyle) &&
 		(await drawTextWithSvg({
 			textMask: rect,
 			block: element,
