@@ -142,7 +142,10 @@ test.runIf(server.browser === 'chromium')(
 										<div
 											style={{
 												position: 'absolute',
-												inset: 0,
+												// Keep the 112px layout, shifting only the black margins out of the grid.
+												top: -14,
+												width: 112,
+												height: 112,
 												background: 'black',
 											}}
 										>
@@ -202,7 +205,7 @@ test.runIf(server.browser === 'chromium')(
 										</div>
 									),
 								},
-								{left: 8, width: 96, height: 100},
+								{left: 8, width: 96, height: 84},
 							),
 						})),
 					);
