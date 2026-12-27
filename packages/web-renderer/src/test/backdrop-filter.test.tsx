@@ -1149,6 +1149,26 @@ test.runIf(server.browser === 'chromium')(
 								filter: 'brightness(.8)',
 							}}
 						/>
+						{/* The individual translate rebases the texture. Complete the
+						    pixel with translateX so both projected edges land on integers. */}
+						{[4, 6].map((zoom, i) => (
+							<div
+								key={zoom}
+								style={{
+									position: 'absolute',
+									left: 23 + 30 * i,
+									top: 43,
+									width: 8,
+									height: 2,
+									translate: '0.75px',
+									opacity: 2 / 3,
+									transform:
+										'translateX(.25px) rotateY(60deg) scale(' + zoom + ')',
+									backdropFilter: 'invert(1)',
+									filter: 'brightness(.8)',
+								}}
+							/>
+						))}
 						{[
 							'circle(40%)',
 							'ellipse(40% 30%)',

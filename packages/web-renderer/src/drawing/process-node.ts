@@ -660,10 +660,10 @@ export const processNode = async ({
 		element.getClientRects().length === 1;
 	const fadingPanel =
 		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
-	// The local sample is already pixel aligned. Use the snapped pivot
-	// without moving the foreground a second time.
+	// A placed texture already compensates for its rounded raster origin.
+	// Replacing its matrix here would shift the filtered panel a second time.
 	if (
-		filteredPanel ||
+		(filteredPanel && !plane) ||
 		(fadingPanel && totalMatrix.b !== 0) ||
 		(transformedMask && !uniformScale)
 	) {
