@@ -853,7 +853,6 @@ const drawReplacedElement = async ({
 			Number.isInteger(borderBox.x) &&
 			Number.isInteger(borderBox.y)) ||
 			((objectFit === 'cover' || objectFit === 'contain') &&
-				computedStyle.objectPosition === '50% 50%' &&
 				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&

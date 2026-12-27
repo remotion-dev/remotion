@@ -590,6 +590,8 @@ test.runIf(server.browser === 'chromium')(
 			[3, 5],
 			[4, 6],
 			[7, 5],
+			[8, 6],
+			[9, 10],
 		]) {
 			const expected = await render(control);
 			const actual = await render(frame);
