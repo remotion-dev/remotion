@@ -256,7 +256,7 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 		!(await navigator.gpu?.requestAdapter())
 	)
 		return t.skip();
-	const render = async (size: number, wrapped: boolean) =>
+	const render = async (size: number, wrapped: boolean, invert: boolean) =>
 		(
 			await renderStillOnWeb({
 				composition: {
@@ -291,10 +291,28 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 								}
 							/>
 						);
-						return wrapped ? (
-							<div style={{...plane, overflow: 'hidden'}}>{bitmap}</div>
-						) : (
-							bitmap
+						return (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: invert ? '#7953ac' : 'transparent',
+								}}
+							>
+								{wrapped ? (
+									<div
+										style={{
+											...plane,
+											overflow: invert ? 'visible' : 'hidden',
+											filter: invert ? 'invert(1)' : 'none',
+										}}
+									>
+										{bitmap}
+									</div>
+								) : (
+									bitmap
+								)}
+							</div>
 						);
 					},
 				},
@@ -305,12 +323,19 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const reference = await render(2, false);
+	const reference = await render(2, false, false);
 	for (const wrapped of [false, true]) {
 		const result = await compareNativePixels(
 			reference,
-			await render(1, wrapped),
+			await render(1, wrapped, false),
 		);
 		expect(result.mismatchedPixels).toBe(0);
 	}
+
+	// A filtered texture should sample the same stripes at both export scales.
+	const inverted = await compareNativePixels(
+		await render(2, true, true),
+		await render(1, true, true),
+	);
+	expect(inverted.mismatchedPixels).toBe(0);
 });

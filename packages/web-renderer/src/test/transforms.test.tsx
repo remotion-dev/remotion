@@ -1926,7 +1926,13 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 		color: null,
 		sampleThinStrip: false,
 	});
-	const texture = {canvas: source.canvas, x: 1, y: 1, hardEdges: null};
+	const texture = {
+		canvas: source.canvas,
+		x: 1,
+		y: 1,
+		hardEdges: null,
+		colorFilter: null,
+	};
 	source.fillStyle = 'red';
 	source.fillRect(1, 1, 4, 4);
 	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(true);
@@ -1936,14 +1942,27 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 	source.fillStyle = 'blue';
 	source.fillRect(1, 1, 4, 4);
 	expect(await renderer.draw(target, [{...panel(8), texture}])).toBe(true);
-	controller.abort();
-	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(false);
 	const expected = new OffscreenCanvas(12, 4).getContext('2d')!;
 	for (const [i, color] of ['red', 'lime', 'blue'].entries()) {
 		expected.fillStyle = color;
 		expected.fillRect(i * 4, 0, 4, 4);
 	}
 
+	expect(target.getImageData(0, 0, 12, 4).data).toEqual(
+		expected.getImageData(0, 0, 12, 4).data,
+	);
+
+	// Only the middle panel should change. Inverting the blue texture paints yellow.
+	expect(
+		await renderer.draw(target, [
+			{...panel(4), texture: {...texture, colorFilter: 'invert(1)'}},
+		]),
+	).toBe(true);
+	expect(target.filter).toBe('none');
+	controller.abort();
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(false);
+	expected.fillStyle = 'yellow';
+	expected.fillRect(4, 0, 4, 4);
 	expect(target.getImageData(0, 0, 12, 4).data).toEqual(
 		expected.getImageData(0, 0, 12, 4).data,
 	);
@@ -1967,6 +1986,7 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 					x: 0,
 					y: 0,
 					hardEdges: null,
+					colorFilter: null,
 				},
 				dimensions: new DOMRect(0, 0, 4, 4),
 				matrix: new DOMMatrix(),

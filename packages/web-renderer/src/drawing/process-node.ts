@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, isBackdropColorFilter} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -39,7 +39,7 @@ import {
 } from './get-precomposed-layer-geometry';
 import {
 	getProjectedCanvas,
-	isCanvasClip,
+	isCanvasWrapper,
 	isClippedCanvasGroup,
 } from './get-projected-canvas';
 import {
@@ -2092,9 +2092,14 @@ export const processNode = async ({
 			// clips the temporary layer. The quad itself clips the original bitmap.
 			// A direct bitmap is sampled in source pixels. Only the destination
 			// projection needs to account for the export scale.
+			const textureFilter =
+				computedStyle.filter !== 'none' &&
+				isBackdropColorFilter(computedStyle.filter)
+					? computedStyle.filter
+					: null;
 			const directBitmap =
 				(element instanceof HTMLCanvasElement ||
-					isCanvasClip(element, computedStyle)) &&
+					isCanvasWrapper(element, computedStyle)) &&
 				(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0) &&
 				[width, height, rasterDimensions.x, rasterDimensions.y].every(
 					Number.isInteger,
@@ -2110,7 +2115,8 @@ export const processNode = async ({
 				!hidden &&
 				!preserve3d &&
 				!needsGroup &&
-				!filter &&
+				(!filter || filter === textureFilter) &&
+				(!textureFilter || directBitmap) &&
 				opacity === 1 &&
 				!precompositing.needsMaskImage &&
 				((scale === 1 && layerScale === 1) ||
@@ -2161,6 +2167,7 @@ export const processNode = async ({
 							texture: projection
 								? {
 										canvas: projection.canvas,
+										colorFilter: textureFilter,
 										x: 0,
 										y: 0,
 										// Chromium samples a standalone bitmap at pixel centers.
@@ -2170,7 +2177,7 @@ export const processNode = async ({
 											projection.source.width === projection.canvas.width &&
 											projection.source.height === projection.canvas.height,
 									}
-								: {canvas: drawable, x, y, hardEdges: null},
+								: {canvas: drawable, x, y, hardEdges: null, colorFilter: null},
 							matrix: new DOMMatrix()
 								.scale(scale)
 								.translate(-rasterParent.x, -rasterParent.y)

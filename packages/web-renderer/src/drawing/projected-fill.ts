@@ -137,6 +137,7 @@ export type ProjectedPanel = {
 			texture: {
 				canvas: OffscreenCanvas | HTMLCanvasElement;
 				hardEdges: boolean | null;
+				colorFilter: string | null;
 				x: number;
 				y: number;
 			};
@@ -378,6 +379,7 @@ const createRenderer = async (signal: AbortSignal) => {
 		multisampled: boolean,
 	) => {
 		const input = panels[0].texture;
+		const colorFilter = input?.colorFilter;
 		const kind = input ? 'texture' : multisampled ? 'multisampled' : 'solid';
 		let pending = pipelines.get(kind);
 		if (!pending) {
@@ -432,11 +434,14 @@ const createRenderer = async (signal: AbortSignal) => {
 				});
 			}
 
-			device.queue.copyExternalImageToTexture(
-				{source: ctx.canvas},
-				{texture: backdrop ?? texture, premultipliedAlpha: true},
-				[width, height],
-			);
+			// Filter the projected bitmap alone. Copying the backdrop into this
+			// texture would also filter the rest of the composition.
+			if (!colorFilter)
+				device.queue.copyExternalImageToTexture(
+					{source: ctx.canvas},
+					{texture: backdrop ?? texture, premultipliedAlpha: true},
+					[width, height],
+				);
 			const encoder = device.createCommandEncoder();
 			const pass = encoder.beginRenderPass({
 				colorAttachments: [
@@ -447,7 +452,11 @@ const createRenderer = async (signal: AbortSignal) => {
 								loadOp: 'clear',
 								storeOp: 'discard',
 							}
-						: {view: texture.createView(), loadOp: 'load', storeOp: 'store'},
+						: {
+								view: texture.createView(),
+								loadOp: colorFilter ? 'clear' : 'load',
+								storeOp: 'store',
+							},
 				],
 			});
 			pass.setScissorRect(0, 0, width, height);
@@ -578,7 +587,10 @@ const createRenderer = async (signal: AbortSignal) => {
 		ctx.save();
 		try {
 			ctx.resetTransform();
-			ctx.globalCompositeOperation = 'copy';
+			if (colorFilter) {
+				ctx.filter = colorFilter;
+				ctx.globalCompositeOperation = 'source-over';
+			} else ctx.globalCompositeOperation = 'copy';
 			ctx.drawImage(canvas, 0, 0);
 		} finally {
 			ctx.restore();
