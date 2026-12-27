@@ -2,38 +2,42 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {makeNativeGrid, expectExactPixels} from './expect-native-pixels';
 import {
 	svgDisabledStyles,
 	svgDisabledStylesOpaque,
 } from './fixtures/svg-disabled-styles';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {captureNativeReference} from './native-reference';
 
 for (const fixture of [svgDisabledStyles, svgDisabledStylesOpaque]) {
-	for (const frame of [0, 1]) {
-		test(`${fixture.id} preserves stylesheet state at frame ${frame}`, async (t) => {
-			const opaque = fixture === svgDisabledStylesOpaque;
-			if (t.task.file.projectName === 'firefox' && !opaque) {
-				t.skip();
-				return;
-			}
+	test(`${fixture.id} preserves stylesheet state across both frames`, async (t) => {
+		const opaque = fixture === svgDisabledStylesOpaque;
+		if (t.task.file.projectName === 'firefox' && !opaque) {
+			t.skip();
+			return;
+		}
 
-			const reference = await captureNativeReference(fixture, frame, {
-				omitBackground: !opaque,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					licenseKey: 'free-license',
-					composition: fixture,
-					frame,
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			const diff = await compareNativePixels(reference, actual);
-
-			expect(diff.mismatchedPixels).toBe(0);
+		const grid = makeNativeGrid(
+			{
+				columns: 1,
+				cases: [0, 1].map((frame) => ({composition: fixture, frame})),
+			},
+			opaque ? 'white' : 'transparent',
+		);
+		const reference = await captureNativeReference(grid, 0, {
+			omitBackground: !opaque,
 		});
-	}
+		const actual = await (
+			await renderStillOnWeb({
+				licenseKey: 'free-license',
+				composition: grid,
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		await expectExactPixels(grid, reference, actual);
+	});
 }
 
 test('refreshes a reused SVG drawable when its stylesheet toggles without changing the authored sheet', async () => {
