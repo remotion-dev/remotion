@@ -574,15 +574,20 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
-	// At the start of a zoom the canvas or its parent can have scale(1).
-	// That identity matrix leaves the fitted edges on the layout grid.
+	// The walker moves a canvas transform to the drawing context. Its
+	// identity placeholder still exposes the unsampled CSS layout box.
+	// Snap the fitted edges there before rotating or zooming the bitmap.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(
 			drawable,
-			fitted && contextToDraw.getTransform().isIdentity
+			fitted &&
+				(contextToDraw.getTransform().isIdentity ||
+					(!layerTranslation &&
+						!parentZoom &&
+						computedStyle.transform === 'matrix(1, 0, 0, 1, 0, 0)'))
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
