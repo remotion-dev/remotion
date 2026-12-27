@@ -625,7 +625,12 @@ export const processNode = async ({
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
 		isBackdropColorFilter(panelFilter);
-	const fadingColor = opacity < 1 && colorFilter;
+	// A clip or mask applies to the group after both filters, even at full opacity.
+	const groupedColor =
+		colorFilter &&
+		(opacity < 1 ||
+			precompositing.needsMaskImage !== null ||
+			computedStyle.clipPath !== 'none');
 	const projectedFilter =
 		precompositing.needs3DTransformViaWebGL && colorFilter;
 	const filteredPanel =
@@ -634,16 +639,15 @@ export const processNode = async ({
 				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
 		(projectedFilter ||
 			(totalMatrix.is2D &&
-				(totalMatrix.b !== 0 || opacity < 1) &&
+				(totalMatrix.b !== 0 || groupedColor) &&
 				totalMatrix.a === totalMatrix.d &&
 				totalMatrix.b === -totalMatrix.c &&
 				!precompositing.needs3DTransformViaWebGL)) &&
 		scale === 1 &&
 		opacity > 0 &&
-		(!precompositing.needsMaskImage || opacity < 1) &&
 		!precompositing.needsBlendMode &&
 		(computedStyle.clipPath === 'none' ||
-			(fadingColor &&
+			(colorFilter &&
 				/^(?:inset|circle|ellipse|polygon|path)\(.*\)$/.test(
 					computedStyle.clipPath,
 				) &&
@@ -1799,7 +1803,7 @@ export const processNode = async ({
 			filteredBackdrop &&
 			(singleBlur ||
 				projectedFilter ||
-				opacity < 1 ||
+				groupedColor ||
 				!brightness ||
 				Number(brightness[1]) > 1) &&
 			!strips &&

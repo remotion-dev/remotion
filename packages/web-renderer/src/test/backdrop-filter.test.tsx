@@ -376,6 +376,24 @@ const ColorFirstGlass = () => (
 				}}
 			/>
 		))}
+		{/* A mask and a clip each keep only half of a fully opaque panel. */}
+		{[true, false].map((masked) => (
+			<div
+				key={masked ? 'mask' : 'clip'}
+				style={{
+					position: 'absolute',
+					left: masked ? 12 : 52,
+					top: 59,
+					width: 24,
+					height: 4,
+					backdropFilter: 'invert(1)',
+					filter: 'brightness(.8)',
+					...(masked
+						? {maskImage: 'linear-gradient(90deg,black 50%,transparent 50%)'}
+						: {clipPath: 'inset(0 50% 0 0)'}),
+				}}
+			/>
+		))}
 		{/* Mask the combined foreground and backdrop before fading. */}
 		{['rotateY(60deg)', 'none'].map((transform, index) => (
 			<div
