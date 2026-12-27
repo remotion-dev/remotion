@@ -559,7 +559,6 @@ export const drawBackground = async ({
 			computedStyle.backgroundOrigin !== 'content-box' &&
 			computedStyle.backgroundAttachment === 'scroll' &&
 			computedStyle.writingMode === 'horizontal-tb' &&
-			computedStyle.direction === 'ltr' &&
 			zoom === 1 &&
 			!blendMode
 				? parseLinearGradient(backgroundImage)
@@ -573,6 +572,7 @@ export const drawBackground = async ({
 				(sum, line) => sum + line.width,
 				0,
 			);
+			const rtl = computedStyle.direction === 'rtl';
 			let advance = 0;
 			for (const line of inlineFragments) {
 				const box = snapGradientBox(
@@ -583,10 +583,12 @@ export const drawBackground = async ({
 						line.height,
 					),
 				);
+				// In RTL text, the first line occupies the right end of the strip.
+				const start = rtl ? width - advance - line.width : advance;
 				const strip = clone
 					? box
 					: new DOMRect(
-							box.x - Math.round(advance),
+							box.x - Math.round(start),
 							box.y,
 							Math.round(width),
 							box.height,

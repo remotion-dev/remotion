@@ -258,6 +258,30 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							</span>
 						</div>
 					) : null}
+					{chromium ? (
+						<div
+							dir="rtl"
+							style={{
+								position: 'absolute',
+								top: 384,
+								left: 612,
+								width: 84,
+								font: 'bold 16px/20px Arial',
+								textAlign: 'center',
+							}}
+						>
+							<span
+								style={{
+									backgroundImage:
+										'linear-gradient(270deg,yellow 46%,cyan 46%)',
+									backgroundClip: 'text',
+									color: 'transparent',
+								}}
+							>
+								שלום עולם שלום עולם
+							</span>
+						</div>
+					) : null}
 					{chromium
 						? [4, 12].map((width) => (
 								<div
