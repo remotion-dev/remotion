@@ -1543,12 +1543,12 @@ export const processNode = async ({
 
 		// Chromium flattens the clipped group at layout resolution even
 		// when the export enlarges the destination before projection.
-		const mask = precompositing.needsMaskImage;
+		const canvasMask = precompositing.needsMaskImage;
 		const gradientClip =
 			is3DPrecomposition &&
-			mask?.type === 'layers' &&
-			mask.layers.length === 1 &&
-			mask.layers[0]?.type === 'gradient' &&
+			canvasMask?.type === 'layers' &&
+			canvasMask.layers.length === 1 &&
+			canvasMask.layers[0]?.type === 'gradient' &&
 			element.childNodes.length === 1;
 		const shapeClip =
 			is3DPrecomposition &&
@@ -1570,7 +1570,7 @@ export const processNode = async ({
 				? !precompositing.needsIsolation
 				: element.childNodes.length === 1 &&
 					computedStyle.isolation === 'auto') &&
-			(!mask || gradientClip) &&
+			(!canvasMask || gradientClip) &&
 			(shapeClip
 				? hasPlainBoxPaintUnderClip(element, computedStyle)
 				: hasPlainBoxPaint(element, computedStyle)) &&
