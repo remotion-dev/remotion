@@ -117,6 +117,7 @@ export const makeInternalState = ({
 		projectedBackdrop: null as {
 			parentScale: number;
 			filtered: boolean;
+			backdropColors: string | null;
 			filteredBackdrop: OffscreenCanvasRenderingContext2D | null;
 			fading: boolean;
 			masked: boolean;

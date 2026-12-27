@@ -676,10 +676,8 @@ export const drawElement = async ({
 			ownerDocument: element.ownerDocument,
 			filter:
 				scalePixelLengths(computedStyle.backdropFilter, zoom) +
-				(plane?.filteredBackdrop &&
-				!panelBlur &&
-				!computedStyle.filter.startsWith('drop-shadow(')
-					? ' ' + computedStyle.filter
+				(plane?.filteredBackdrop && plane.backdropColors
+					? ' ' + plane.backdropColors
 					: ''),
 			left: input.x,
 			top: input.y,

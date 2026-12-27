@@ -623,9 +623,19 @@ export const processNode = async ({
 	const opacityFilter = panelFilter?.startsWith('opacity(')
 		? /^opacity\(([\d.e+-]+)\)$/.exec(panelFilter)
 		: null;
-	const panelShadow =
-		panelFilter?.startsWith('drop-shadow(') &&
-		/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(panelFilter);
+	// Shadow alpha comes only from the foreground. Keep color operations
+	// in their original order on both surfaces, even after a shadow.
+	const shadowChain =
+		panelFilter?.includes('drop-shadow(') &&
+		computedStyle.backdropFilter !== 'none'
+			? splitAtTopLevel(panelFilter, ' ')
+			: null;
+	const colors = shadowChain?.filter(
+		(part) => !part.startsWith('drop-shadow('),
+	);
+	const shadowColors =
+		colors && colors.every(isBackdropColorFilter) ? colors.join(' ') : null;
+	const panelShadow = shadowColors !== null;
 	const panelBlur =
 		panelFilter?.startsWith('blur(') &&
 		/^blur\([\d.]+px\)$/.test(panelFilter) &&
@@ -641,7 +651,8 @@ export const processNode = async ({
 	// A clip or mask applies to the group after both filters, even at full opacity.
 	const groupedPanel =
 		panelEffect &&
-		(panelBlur ||
+		(Boolean(shadowColors) ||
+			panelBlur ||
 			scale !== 1 ||
 			opacity < 1 ||
 			precompositing.needsMaskImage !== null ||
@@ -1846,6 +1857,7 @@ export const processNode = async ({
 						filtered: Boolean(
 							filteredPanel && (!spatialPanelFilter || separate),
 						),
+						backdropColors: shadowColors ?? (panelBlur ? null : panelFilter),
 						filteredBackdrop: separate?.getContext('2d') ?? null,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
@@ -2154,7 +2166,7 @@ export const processNode = async ({
 				}
 			}
 
-			const shadowOnly = supportedBackdrop && panelShadow;
+			const shadowOnly = supportedBackdrop && shadowColors === '';
 			if (
 				supportedBackdrop &&
 				!hidden &&

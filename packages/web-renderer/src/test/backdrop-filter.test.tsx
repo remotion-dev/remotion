@@ -867,6 +867,26 @@ const DoubleGlass = () => (
 			background: 'black',
 		}}
 	>
+		{/* Only a color filter after the shadow should darken the blue. */}
+		{[
+			'brightness(.8) drop-shadow(2px 0 0 blue)',
+			'drop-shadow(2px 0 0 blue) brightness(.8)',
+			'brightness(.8) drop-shadow(2px 0 0 blue) drop-shadow(2px 0 0 lime)',
+		].map((filter, index) => (
+			<div
+				key={filter}
+				style={{
+					position: 'absolute',
+					left: index * 14,
+					top: 0,
+					width: 12,
+					height: 2,
+					filter,
+					backdropFilter: 'invert(1)',
+					backgroundImage: 'linear-gradient(90deg,red 25%,transparent 25%)',
+				}}
+			/>
+		))}
 		{[
 			{left: 4, top: 4, transform: 'none'},
 			{
