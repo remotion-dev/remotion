@@ -1123,11 +1123,31 @@ test.for([
 	},
 );
 
-const expectNativeCanvasGrid = async ({cases, columns}: NativeGrid) => {
+const expectCanvasGrid = async ({
+	cases,
+	columns,
+	checkDom,
+	checkNative,
+}: NativeGrid & {checkDom: boolean; checkNative: boolean}) => {
 	const grid = makeNativeGrid({cases, columns}, 'white');
 	const reference = await captureNativeReference(grid, 0, {
 		omitBackground: false,
 	});
+	// Both paths use the same portrait reference. The DOM renderer exports
+	// the whole grid while native capture needs each canvas in isolation.
+	if (checkDom) {
+		const still = await renderStillOnWeb({
+			composition: grid,
+			frame: 0,
+			scale: 1,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		await expectExactPixels(grid, reference, await still.blob({format: 'png'}));
+	}
+
+	if (!checkNative) return;
 
 	// A sibling of an in-flow canvas forces DOM fallback. Export each scene
 	// in isolation, then compare all of them against one browser screenshot.
@@ -1162,24 +1182,31 @@ const expectNativeCanvasGrid = async ({cases, columns}: NativeGrid) => {
 };
 
 test.for([
-	{composition: offsetCanvas, frames: [0, 1, 2, 3, 4, 5, 6], columns: 3},
+	// The rightmost fractional edge is at x=271.75 and the lowest at y=153.75.
+	{
+		composition: {...offsetCanvas, width: 288, height: 160},
+		frames: [0, 1, 2, 3, 4, 5, 6],
+		columns: 1,
+	},
 	{composition: portraitCanvasFit, frames: [0, 1], columns: 1},
 	{composition: reducedVideoCanvas, frames: [0, 2, 3, 4], columns: 2},
 ])(
-	'captures $composition.id through native paint',
+	'captures $composition.id against browser paint',
 	async ({composition, frames, columns}, t) => {
-		if (
-			!supportsNativeHtmlInCanvas() ||
-			((composition === portraitCanvasFit || composition === offsetCanvas) &&
-				!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent))
-		) {
-			t.skip();
-			return;
-		}
-
-		await expectNativeCanvasGrid({
+		const browser = t.task.file.projectName;
+		const checkDom =
+			composition === portraitCanvasFit &&
+			(browser === 'chromium' || browser === 'firefox');
+		const checkNative =
+			supportsNativeHtmlInCanvas() &&
+			(composition === reducedVideoCanvas ||
+				/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent));
+		if (!checkDom && !checkNative) return t.skip();
+		await expectCanvasGrid({
 			columns,
 			cases: frames.map((frame) => ({composition, frame})),
+			checkDom,
+			checkNative,
 		});
 	},
 );
