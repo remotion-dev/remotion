@@ -419,6 +419,10 @@ const GradientGlass = () => (
 		{Object.entries({
 			plain: {},
 			border: {border: '2px solid blue'},
+			noRepeat: {
+				border: '3px solid transparent',
+				backgroundRepeat: 'no-repeat',
+			},
 			inset: {boxShadow: 'inset 0 0 0 3px lime'},
 			caption: {
 				color: 'black',
@@ -430,9 +434,9 @@ const GradientGlass = () => (
 				key={name}
 				style={{
 					position: 'absolute',
-					left: 2 + (i % 2) * 44,
-					top: 2 + Math.floor(i / 2) * 32,
-					width: 40,
+					left: 1 + (i % 3) * 29,
+					top: 2 + Math.floor(i / 3) * 32,
+					width: 26,
 					height: 28,
 					boxSizing: 'border-box',
 					borderRadius: 6,

@@ -2422,6 +2422,7 @@ export const processNode = async ({
 			const left = Math.max(0, box.left);
 			const top = Math.max(0, box.top);
 			await drawBackdropBlur({
+				gradient: null,
 				context,
 				ownerDocument: element.ownerDocument,
 				filter: scalePixelLengths(

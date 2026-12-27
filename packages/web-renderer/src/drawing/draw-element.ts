@@ -637,7 +637,13 @@ export const drawElement = async ({
 				radius > 0 &&
 				computedStyle.backgroundImage !== 'none' &&
 				(!bounds || contained)
-					? scalePixelLengths(computedStyle.backgroundImage, paintScale)
+					? {
+							image: scalePixelLengths(
+								computedStyle.backgroundImage,
+								paintScale,
+							),
+							repeat: computedStyle.backgroundRepeat,
+						}
 					: null,
 			tint:
 				bounds && !contained

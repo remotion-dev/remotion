@@ -253,6 +253,11 @@ const maskCorners = ({
 	}
 };
 
+export type BackdropGradient = {
+	readonly image: string;
+	readonly repeat: string;
+};
+
 export const drawRoundedBackdrop = async ({
 	clipFarEdges,
 	paint,
@@ -273,7 +278,7 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
-	gradient: string | null;
+	gradient: BackdropGradient | null;
 	border: string | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
@@ -398,7 +403,8 @@ export const drawRoundedBackdrop = async ({
 						border: border ?? 'none',
 						borderRadius: radius + 'px',
 						backgroundColor: tint,
-						backgroundImage: gradient ?? 'none',
+						backgroundImage: gradient?.image ?? 'none',
+						backgroundRepeat: gradient?.repeat ?? 'repeat',
 						boxShadow: shadow ?? 'none',
 					});
 					foreground = `<foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
