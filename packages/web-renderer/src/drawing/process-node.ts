@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, isBackdropColorFilter} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -1543,6 +1543,7 @@ export const processNode = async ({
 
 		// Chromium flattens the clipped group at layout resolution even
 		// when the export enlarges the destination before projection.
+		let projectedColorFilter: string | null = null;
 		const canvasMask = precompositing.needsMaskImage;
 		const imageClip =
 			is3DPrecomposition &&
@@ -1553,11 +1554,15 @@ export const processNode = async ({
 						(maskLayer) =>
 							maskLayer?.type === 'gradient' || maskLayer?.type === 'url',
 					)));
+		// Filters promote basic shapes to a separate clip layer.
 		const shapeClip =
 			is3DPrecomposition &&
-			(typeof clip === 'string'
-				? clip.startsWith('inset(') && clip.includes(' round ')
-				: /^(circle|ellipse|polygon)\(/.test(computedStyle.clipPath));
+			((typeof clip === 'string' &&
+				clip.startsWith('inset(') &&
+				clip.includes(' round ')) ||
+				/^(circle|ellipse|polygon)\(/.test(
+					typeof clip === 'string' ? clip : computedStyle.clipPath,
+				));
 		if (
 			is3DPrecomposition &&
 			Number.isInteger(scale) &&
@@ -1567,7 +1572,11 @@ export const processNode = async ({
 			!preserve3d &&
 			precompositing.needsBlendMode === null &&
 			(clip === null || (shapeClip && typeof clip === 'string')) &&
-			!filter &&
+			(!filter ||
+				(!fullLayer.projectedRect &&
+					element.childNodes.length === 1 &&
+					context.filter === 'none' &&
+					isBackdropColorFilter(filter))) &&
 			// A fade isolates the canvas even when it is the only child.
 			(opacity === 1
 				? !precompositing.needsIsolation
@@ -1587,6 +1596,9 @@ export const processNode = async ({
 			)
 		) {
 			fullLayer.scale = 1;
+			// A CSS mask consumes the filtered pixels. For a clipped bitmap
+			// alone, apply the color transform after sampling the projected edges.
+			if (!canvasMask) projectedColorFilter = filter;
 		}
 
 		// Keep only the viewport and filter halo for large layers. SVG
@@ -2048,7 +2060,13 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent)
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
-		if (!strips && !svgFilteredLayer && filter && !finalOpacity)
+		if (
+			!strips &&
+			!svgFilteredLayer &&
+			filter &&
+			!finalOpacity &&
+			!projectedColorFilter
+		)
 			await applyCssFilter(tempContext);
 
 		// A flat, percentage-based clip can use the destination canvas after
@@ -2538,6 +2556,23 @@ export const processNode = async ({
 				drawPrecomposedCanvas();
 			} finally {
 				context.imageSmoothingQuality = quality;
+			}
+		} else if (projectedColorFilter) {
+			context.save();
+			try {
+				// Apply the group fade after the color transform. Canvas globalAlpha
+				// otherwise attenuates the source before the filter clamps its colors.
+				context.filter =
+					context.globalAlpha === 1
+						? projectedColorFilter
+						: projectedColorFilter +
+							' opacity(' +
+							Math.round(context.globalAlpha * 255) / 255 +
+							')';
+				context.globalAlpha = 1;
+				drawPrecomposedCanvas();
+			} finally {
+				context.restore();
 			}
 		} else {
 			drawPrecomposedCanvas();

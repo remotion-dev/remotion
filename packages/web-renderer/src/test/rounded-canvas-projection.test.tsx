@@ -60,6 +60,12 @@ test('flattens a clipped canvas before projecting it at double resolution', asyn
 	// Both bitmaps paint the same stripes on the layout grid.
 	const clips: CSSProperties[] = [
 		{borderRadius: 6, overflow: 'hidden'},
+		{borderRadius: 6, overflow: 'hidden', filter: 'brightness(1.25)'},
+		{clipPath: 'circle(42%)', filter: 'contrast(1.5)'},
+		{
+			maskImage: 'linear-gradient(to right, transparent, black 40%)',
+			filter: 'brightness(1.25)',
+		},
 		{clipPath: 'inset(0 round 6px)'},
 		{clipPath: 'circle(42%)'},
 		{clipPath: 'ellipse(48% 40%)'},
@@ -81,9 +87,7 @@ test('flattens a clipped canvas before projecting it at double resolution', asyn
 			);
 			expect(
 				result.mismatchedPixels,
-				(clip.clipPath ?? clip.maskImage ?? 'border radius') +
-					' at opacity ' +
-					opacity,
+				JSON.stringify(clip) + ' at opacity ' + opacity,
 			).toBe(0);
 		}
 	}
