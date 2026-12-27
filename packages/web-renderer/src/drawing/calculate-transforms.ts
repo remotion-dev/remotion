@@ -5,6 +5,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {isBackdropColorFilter} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -20,6 +21,7 @@ import {
 	type MaskImageInfo,
 	parseMaskImage,
 } from './mask-image';
+import {isPlainBox} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgInheritedEffects} from './svg-inherited-effects';
@@ -37,6 +39,49 @@ const canClipColors = (filter: string) =>
 		);
 		return match !== null && Number(match[1]) > 1;
 	});
+
+// A single bitmap has no overlapping paints to flatten. Applying a color
+// filter on its final draw keeps the source resolution through rotation.
+const filtersOneCanvas = (element: HTMLElement, style: CSSStyleDeclaration) => {
+	const child = element.firstChild;
+	if (
+		!(child instanceof HTMLCanvasElement) ||
+		child.nextSibling ||
+		!isPlainBox(element, style) ||
+		style.borderImageSource !== 'none' ||
+		style.overflow !== 'visible' ||
+		style.opacity !== '1' ||
+		style.maskImage !== 'none' ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		!isBackdropColorFilter(style.filter) ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return false;
+	if (style.transform === 'none') return false;
+	const matrix = makeDOMMatrix(style.transform);
+	// Translation alone can snap the intermediate layer to a different pixel.
+	if (
+		!matrix.is2D ||
+		matrix.a !== matrix.d ||
+		matrix.b !== -matrix.c ||
+		(!matrix.b && matrix.a <= 1)
+	)
+		return false;
+	const bitmap = getComputedStyle(child);
+	return (
+		bitmap.borderImageSource === 'none' &&
+		bitmap.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+		bitmap.backgroundImage === 'none' &&
+		bitmap.borderWidth === '0px' &&
+		bitmap.outlineStyle === 'none' &&
+		bitmap.boxShadow === 'none' &&
+		bitmap.borderRadius === '0px' &&
+		bitmap.opacity === '1' &&
+		bitmap.mixBlendMode === 'normal' &&
+		bitmap.clipPath === 'none' &&
+		bitmap.maskImage === 'none'
+	);
+};
 
 const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 	if (!(element instanceof HTMLElement)) return false;
@@ -73,7 +118,7 @@ const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 
 	if (
 		filter.includes('opacity(') ||
-		canClipColors(filter) ||
+		(canClipColors(filter) && !filtersOneCanvas(element, style)) ||
 		(filter.includes('blur(') && filter !== 'blur(0px)') ||
 		filter.includes('drop-shadow(')
 	)

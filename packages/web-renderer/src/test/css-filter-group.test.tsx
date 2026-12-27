@@ -1527,26 +1527,27 @@ test.for(['internal', 'external'])(
 
 test('keeps rotated canvas stripes sharp under a color filter and zoom', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	// Keep both rotated boxes fully visible to isolate sampling from viewport clipping.
-	const render = async (size: number) =>
+	// Compare a clipped group and a lone canvas that crosses the viewport.
+	const render = async (size: number, clip: boolean, onChild = false) =>
 		(
 			await renderStillOnWeb({
 				composition: {
 					id: 'filtered-stripes',
-					width: 144,
-					height: 144,
+					width: clip ? 144 : 64,
+					height: clip ? 144 : 64,
 					fps: 30,
 					durationInFrames: 1,
 					component: () => (
 						<div
 							style={{
 								position: 'absolute',
-								left: 24,
-								top: 24,
+								left: clip ? 24 : -8,
+								top: clip ? 24 : -16,
+								overflow: clip ? 'hidden' : 'visible',
 								transformOrigin: 'top left',
 								width: size,
 								height: size,
-								filter: 'brightness(1.25)',
+								filter: onChild ? undefined : 'brightness(1.25)',
 								transform: `rotate(8deg) scale(${96 / size})`,
 							}}
 						>
@@ -1561,7 +1562,12 @@ test('keeps rotated canvas stripes sharp under a color filter and zoom', async (
 								}}
 								width={96}
 								height={96}
-								style={{display: 'block', width: '100%', height: '100%'}}
+								style={{
+									filter: onChild ? 'brightness(1.25)' : undefined,
+									display: 'block',
+									width: '100%',
+									height: '100%',
+								}}
 							/>
 						</div>
 					),
@@ -1572,9 +1578,12 @@ test('keeps rotated canvas stripes sharp under a color filter and zoom', async (
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const expected = await render(96);
-	const actual = await render(48);
-	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	// A clipped group needs a zoomed layer. A lone bitmap should match
+	// the same filter applied directly to the canvas.
+	const full = await render(96, true);
+	const zoom = await render(48, true);
+	expect((await compareNativePixels(full, zoom)).mismatchedPixels).toBe(0);
+	const direct = await render(64, false, true);
+	const wrapped = await render(64, false);
+	expect((await compareNativePixels(direct, wrapped)).mismatchedPixels).toBe(0);
 });
