@@ -6,6 +6,18 @@ import {
 } from './calculate-object-fit';
 import {fitsCropBudget} from './draw-cropped-image';
 import {isColorTransparent} from './get-background-fill';
+import {isPlainBox} from './opacity';
+
+// A transparent rectangular clip that coincides with the canvas
+// contributes no pixels beyond the fitted texture.
+export const isCanvasClip = (host: Element, style: CSSStyleDeclaration) =>
+	host instanceof HTMLDivElement &&
+	host.firstElementChild instanceof HTMLCanvasElement &&
+	style.mixBlendMode === 'normal' &&
+	style.overflow === 'hidden' &&
+	style.clip === 'auto' &&
+	isPlainBox(host, style) &&
+	isColorTransparent(style.backgroundColor);
 
 // Upload the backing bitmap only when it accounts for the entire plane.
 // Otherwise the composed layer owns the clipping, surrounding paint and effects.
@@ -19,6 +31,7 @@ export const getProjectedCanvas = (
 	// contribute no paint, even when they precede the canvas. Keep text
 	// and visibility:hidden siblings on the normal compositing path.
 	const direct = host instanceof HTMLCanvasElement;
+	const composed = !direct && !isCanvasClip(host, parent);
 	let canvas: HTMLCanvasElement | null = direct ? host : null;
 	for (const node of host.childNodes) {
 		if (node.nodeType === Node.COMMENT_NODE) continue;
@@ -34,7 +47,7 @@ export const getProjectedCanvas = (
 		height <= 0 ||
 		canvas.width === 0 ||
 		canvas.height === 0 ||
-		(!direct &&
+		(composed &&
 			(canvas.width <= width ||
 				canvas.height <= height ||
 				canvas.width / width !== canvas.height / height)) ||
@@ -59,7 +72,7 @@ export const getProjectedCanvas = (
 				style.rotate !== 'none' ||
 				style.scale !== 'none' ||
 				style.offsetPath !== 'none')) ||
-		(!direct &&
+		(composed &&
 			(style.objectFit !== 'fill' || style.objectPosition !== '50% 50%')) ||
 		style.imageRendering !== 'auto' ||
 		style.mixBlendMode !== 'normal' ||

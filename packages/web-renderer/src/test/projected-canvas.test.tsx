@@ -209,18 +209,32 @@ test('uses layout resolution only for a curved corner or visible overlay', () =>
 	visibility.set(canvas, 'visible');
 	host.append(canvas);
 	document.body.append(host);
+	const project = () =>
+		getProjectedCanvas(
+			host,
+			getComputedStyle(host),
+			new DOMRect(0, 0, 100, 80),
+			visibility,
+		);
 	const grouped = () =>
 		isClippedCanvasGroup(host, getComputedStyle(host), visibility);
 	try {
+		canvas.style.objectFit = 'contain';
+		expect(project()?.canvas).toBe(canvas);
+		host.style.backgroundColor = 'white';
+		expect(project()).toBeNull();
+		host.style.backgroundColor = 'transparent';
 		for (const radius of ['0%', '10px / 0%', '0px 5px / 5px 0px']) {
 			host.style.borderRadius = radius;
 			expect(grouped(), radius).toBe(false);
 		}
 
 		host.style.borderRadius = '0 10% 0 0';
+		expect(project()).toBeNull();
 		expect(grouped()).toBe(true);
 		host.style.borderRadius = '0';
 		host.append(overlay);
+		expect(project()).toBeNull();
 		visibility.set(overlay, 'collapse');
 		expect(grouped()).toBe(false);
 		visibility.set(overlay, 'visible');
@@ -242,7 +256,7 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 		!(await navigator.gpu?.requestAdapter())
 	)
 		return t.skip();
-	const render = async (size: number) =>
+	const render = async (size: number, wrapped = false) =>
 		(
 			await renderStillOnWeb({
 				composition: {
@@ -251,26 +265,38 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 					height: 48 * size,
 					durationInFrames: 1,
 					fps: 30,
-					component: () => (
-						<canvas
-							ref={(canvas) => {
-								if (!canvas) return;
-								const ctx = canvas.getContext('2d')!;
-								ctx.fillStyle = 'white';
-								for (let x = 16; x < 176; x += 16) ctx.fillRect(x, 24, 4, 80);
-							}}
-							width={192}
-							height={128}
-							style={{
-								position: 'absolute',
-								left: 8 * size,
-								top: 8 * size,
-								width: 48 * size,
-								height: 32 * size,
-								transform: `perspective(${90 * size}px) rotateY(30deg)`,
-							}}
-						/>
-					),
+					component: () => {
+						const plane = {
+							position: 'absolute',
+							left: 8 * size,
+							top: 8 * size,
+							width: 48 * size,
+							height: 32 * size,
+							transform: `perspective(${90 * size}px) rotateY(30deg)`,
+						} as const;
+						const bitmap = (
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'white';
+									for (let x = 16; x < 176; x += 16) ctx.fillRect(x, 24, 4, 80);
+								}}
+								width={192}
+								height={128}
+								style={
+									wrapped
+										? {display: 'block', width: '100%', height: '100%'}
+										: plane
+								}
+							/>
+						);
+						return wrapped ? (
+							<div style={{...plane, overflow: 'hidden'}}>{bitmap}</div>
+						) : (
+							bitmap
+						);
+					},
 				},
 				frame: 0,
 				scale: 2 / size,
@@ -279,6 +305,12 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const result = await compareNativePixels(await render(2), await render(1));
-	expect(result.mismatchedPixels).toBe(0);
+	const reference = await render(2);
+	for (const wrapped of [false, true]) {
+		const result = await compareNativePixels(
+			reference,
+			await render(1, wrapped),
+		);
+		expect(result.mismatchedPixels).toBe(0);
+	}
 });

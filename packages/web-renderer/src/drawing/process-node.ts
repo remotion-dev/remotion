@@ -37,7 +37,11 @@ import {
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
-import {getProjectedCanvas, isClippedCanvasGroup} from './get-projected-canvas';
+import {
+	getProjectedCanvas,
+	isCanvasClip,
+	isClippedCanvasGroup,
+} from './get-projected-canvas';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -2089,7 +2093,8 @@ export const processNode = async ({
 			// A direct bitmap is sampled in source pixels. Only the destination
 			// projection needs to account for the export scale.
 			const directBitmap =
-				element instanceof HTMLCanvasElement &&
+				(element instanceof HTMLCanvasElement ||
+					isCanvasClip(element, computedStyle)) &&
 				(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0) &&
 				[width, height, rasterDimensions.x, rasterDimensions.y].every(
 					Number.isInteger,
