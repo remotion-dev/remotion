@@ -594,8 +594,8 @@ export const drawBackground = async ({
 				backgroundContext.fillStyle = createCanvasGradient({
 					ctx: backgroundContext,
 					rect: strip,
-					offsetLeft: boundingRect.left,
-					offsetTop: boundingRect.top,
+					offsetLeft: aligned ? offsetLeft : boundingRect.left,
+					offsetTop: aligned ? offsetTop : boundingRect.top,
 					gradientInfo: wrapped,
 					cssPixelsPerUnit: 1,
 					tileEngine: 'chromium',

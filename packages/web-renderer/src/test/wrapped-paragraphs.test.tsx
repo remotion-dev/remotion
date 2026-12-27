@@ -232,6 +232,32 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</div>
 							))
 						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 384,
+								left: 1044,
+								width: 58,
+								font: 'bold 16px/16px Arial',
+								transformOrigin: '0 0',
+								transform: 'translateX(0.4px) scale(2)',
+							}}
+						>
+							{/* The fractional translation moves the hard stop into the second glyph. */}
+							<span
+								style={{
+									boxDecorationBreak: 'clone',
+									backgroundImage:
+										'linear-gradient(90deg,yellow 14.2px,cyan 14.2px)',
+									backgroundClip: 'text',
+									color: 'transparent',
+								}}
+							>
+								OOOO OOOO
+							</span>
+						</div>
+					) : null}
 					{chromium
 						? [4, 12].map((width) => (
 								<div
