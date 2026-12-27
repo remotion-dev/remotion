@@ -504,6 +504,7 @@ const panelOrigin = (plane: BackdropOptions['plane'], scale: number) => {
 };
 
 export const drawBackdropColor = async ({
+	roundedBox,
 	plane,
 	colorState,
 	scale,
@@ -534,6 +535,21 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
+	// Restore the full mask around the visible sample. A cropped edge
+	// is not a new corner of the panel.
+	const box = roundedBox ?? new DOMRect(left, top, width, height);
+	if (
+		roundedBox &&
+		(![box.x, box.y, box.width, box.height].every(Number.isInteger) ||
+			box.width <= 0 ||
+			box.height <= 0 ||
+			box.width > 16384 ||
+			box.height > 16384 ||
+			box.width * box.height > 16 * 1024 ** 2)
+	)
+		return false;
+	const dx = left - box.left;
+	const dy = top - box.top;
 	const origin = panelOrigin(plane, scale);
 	const source =
 		origin && plane
@@ -545,14 +561,14 @@ export const drawBackdropColor = async ({
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
 	const layer = ownerDocument.createElement('canvas');
-	layer.width = width;
-	layer.height = height;
+	layer.width = box.width;
+	layer.height = box.height;
 	try {
 		const paint = layer.getContext('2d');
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(source, sx, sy, width, height, 0, 0, width, height);
+		paint.drawImage(source, sx, sy, width, height, dx, dy, width, height);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
@@ -567,14 +583,24 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(source, sx + x, sy + y, 1, 1, index, 0, 1, 1);
+						pixels.drawImage(
+							source,
+							sx + x - dx,
+							sy + y - dy,
+							1,
+							1,
+							index,
+							0,
+							1,
+							1,
+						);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
 				},
 				context,
-				left,
-				top,
+				left: box.left,
+				top: box.top,
 				radius,
 				tint,
 				border,

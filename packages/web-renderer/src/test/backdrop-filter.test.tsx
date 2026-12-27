@@ -1122,6 +1122,57 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 	},
 );
 
+// Both panels extend past the canvas edges. The lower one has only
+// 10px visible, less than its radius. Neither should gain new corners.
+test.runIf(server.browser === 'chromium')(
+	'keeps the original color backdrop corners and translated edges',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				id: 'cropped-color-backdrop',
+				width: 88,
+				height: 64,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						{[4, 54].map((top) => (
+							<div
+								key={top}
+								style={{
+									position: 'absolute',
+									left: -16,
+									top,
+									width: 120,
+									height: 32,
+									opacity: top === 4 ? 1 : 2 / 3,
+									borderRadius: 12,
+									backdropFilter: 'invert(1)',
+									filter: 'brightness(0.5)',
+								}}
+							/>
+						))}
+						<div
+							style={{
+								position: 'absolute',
+								left: 14,
+								top: 38,
+								width: 60,
+								height: 12,
+								transform: 'translate(.75px,.75px)',
+								backdropFilter: 'invert(1)',
+								filter: 'brightness(0.5)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			scale: 1,
+		});
+	},
+);
+
 test.runIf(server.browser === 'chromium')(
 	'samples the parent before filtering straight and rotated glass panels',
 	async () => {

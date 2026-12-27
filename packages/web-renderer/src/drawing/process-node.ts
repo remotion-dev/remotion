@@ -2167,7 +2167,7 @@ export const processNode = async ({
 					);
 					if (!totalMatrix.isIdentity) {
 						// Transform the snapped layout box into the parent's pixel grid before sampling.
-						// Chromium assigns samples on a half-pixel boundary to the earlier pixel.
+						// Color filters floor translations. Blur rounds ties to the earlier pixel.
 						const x =
 							totalMatrix.a * (box.x + parentRect.left) +
 							totalMatrix.e -
@@ -2176,8 +2176,10 @@ export const processNode = async ({
 							totalMatrix.d * (box.y + parentRect.top) +
 							totalMatrix.f -
 							parentRect.top;
-						box.x = Math.ceil(x - 0.5);
-						box.y = Math.ceil(y - 0.5);
+						const color =
+							totalMatrix.a === 1 && isBackdropColorFilter(panelBackdrop);
+						box.x = color ? Math.floor(x) : Math.ceil(x - 0.5);
+						box.y = color ? Math.floor(y) : Math.ceil(y - 0.5);
 						box.width = Math.round(box.width * totalMatrix.a);
 						box.height = Math.round(box.height * totalMatrix.d);
 					}

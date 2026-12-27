@@ -560,6 +560,7 @@ export const drawElement = async ({
 		};
 
 		let input = deviceBox(sample);
+		const roundedColor = radius > 0 && colorFilter && plane?.filtered;
 		// The projected layer can include transparent padding outside the parent.
 		// Mirror blur samples at the last visible pixel of the backdrop.
 		if (plane?.origin && radius === 0) {
@@ -574,11 +575,11 @@ export const drawElement = async ({
 			});
 		}
 
-		// Cropping a rounded box would create new corners at the frame edge.
+		// Preserve the original rounded mask when clipping the color sample.
 		if (
 			axisAligned &&
 			(!bounds || projectedPanel) &&
-			radius === 0 &&
+			(radius === 0 || roundedColor) &&
 			(input.left < 0 ||
 				input.top < 0 ||
 				input.right > context.canvas.width ||
@@ -600,7 +601,10 @@ export const drawElement = async ({
 			enlarged: Boolean(
 				(scaledBackdrop && totalMatrix.a > 1) || (scaledPlane && scale > 1),
 			),
-			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
+			roundedBox:
+				radius > 0 && (sample !== panel || roundedColor)
+					? deviceBox(panel)
+					: null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				overflow && box
