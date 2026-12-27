@@ -127,34 +127,36 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							))
 						: null}
 					{chromium
-						? ['5px 2px #ffd400', '-5px 2px #3adfff', 'inset 3px 0 lime'].map(
-								(boxShadow, index) => (
-									<div
-										key={boxShadow}
+						? [
+								'5px 2px #ffd400',
+								'-5px 2px #3adfff',
+								'inset 3px 0 lime, inset 0 -3px lime',
+							].map((boxShadow, index) => (
+								<div
+									key={boxShadow}
+									style={{
+										position: 'absolute',
+										top: 340,
+										left: 28 + index * 234,
+										width: 180,
+										font: 'bold 14px/20px Arial',
+										textAlign: 'center',
+										color: 'white',
+									}}
+								>
+									A{' '}
+									<span
 										style={{
-											position: 'absolute',
-											top: 340,
-											left: 28 + index * 234,
-											width: 180,
-											font: 'bold 14px/20px Arial',
-											textAlign: 'center',
-											color: 'white',
+											padding: index === 2 ? '4px' : '0 4px',
+											backgroundColor: '#c22b59',
+											boxDecorationBreak: 'clone',
+											boxShadow,
 										}}
 									>
-										A{' '}
-										<span
-											style={{
-												padding: '0 4px',
-												backgroundColor: '#c22b59',
-												boxDecorationBreak: 'clone',
-												boxShadow,
-											}}
-										>
-											highlight that wraps twice
-										</span>
-									</div>
-								),
-							)
+										highlight that wraps twice
+									</span>
+								</div>
+							))
 						: null}
 					{chromium ? (
 						<div

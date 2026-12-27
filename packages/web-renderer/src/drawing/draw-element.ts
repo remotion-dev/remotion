@@ -876,16 +876,25 @@ export const drawElement = async ({
 				borderRadius,
 				inset,
 			});
-		const paintShadows = (inset: boolean) => {
-			if (clonedShadow && lines) {
-				for (const line of lines) paintShadow(line, inset);
-			} else paintShadow(borderBox, inset);
-		};
+		// With cloned decorations, padding can make adjacent fragments overlap.
+		// Paint each complete fragment before the next one covers it.
+		const fragments = clonedShadow ? lines : null;
+		if (fragments) {
+			const previous = context.fillStyle;
+			for (const line of fragments) {
+				paintShadow(line, false);
+				context.fillStyle = backgroundColor;
+				context.fillRect(line.x, line.y, line.width, line.height);
+				paintShadow(line, true);
+			}
 
-		// Rounded backdrops already include the shadow on their foreground layer.
-		if (!blurred || radius === 0) paintShadows(false);
+			context.fillStyle = previous;
+		} else if (!blurred || radius === 0) {
+			paintShadow(borderBox, false);
+		}
+
 		const layers = getLinearLayers(computedStyle);
-		const last = (layers?.length ?? 1) - 1;
+		const last = fragments ? -1 : (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
@@ -959,12 +968,13 @@ export const drawElement = async ({
 		}
 
 		if (
+			!fragments &&
 			(!blurred || radius === 0) &&
 			computedStyle.boxShadow.includes('inset')
 		) {
 			finishBorderRadius();
 
-			paintShadows(true);
+			paintShadow(borderBox, true);
 
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
