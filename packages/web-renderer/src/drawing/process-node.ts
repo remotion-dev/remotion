@@ -640,7 +640,9 @@ export const processNode = async ({
 		!precompositing.needsBlendMode &&
 		(computedStyle.clipPath === 'none' ||
 			(fadingColor &&
-				computedStyle.clipPath.startsWith('inset(') &&
+				/^(?:inset|circle|ellipse|polygon|path)\(.*\)$/.test(
+					computedStyle.clipPath,
+				) &&
 				!precompositing.needsMaskImage)) &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
@@ -2241,6 +2243,12 @@ export const processNode = async ({
 			!is3DPrecomposition &&
 			filter &&
 			typeof clip === 'string' &&
+			// Clip the sampled backdrop and its foreground on the same raster.
+			// A second canvas clip changes coverage along curved edges.
+			!(
+				filteredPanel &&
+				(clip.startsWith('circle(') || clip.startsWith('ellipse('))
+			) &&
 			// A geometry-box suffix changes the reference rectangle. Only
 			// standalone shapes can be parsed by the destination canvas.
 			clip.endsWith(')') &&

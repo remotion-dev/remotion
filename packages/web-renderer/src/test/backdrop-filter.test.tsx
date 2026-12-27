@@ -1131,7 +1131,7 @@ test.runIf(server.browser === 'chromium')(
 			composition: {
 				id: 'cropped-color-backdrop',
 				width: 88,
-				height: 64,
+				height: 88,
 				fps: 30,
 				durationInFrames: 1,
 				component: () => (
@@ -1149,7 +1149,28 @@ test.runIf(server.browser === 'chromium')(
 								filter: 'brightness(.8)',
 							}}
 						/>
-						{[4, 54].map((top) => (
+						{[
+							'circle(40%)',
+							'ellipse(40% 30%)',
+							'polygon(0 0,100% 0,100% 50%,50% 50%,50% 100%,0 100%)',
+							'path("M2 2 H18 V10 H10 V18 H2 Z")',
+						].map((clipPath, index) => (
+							<div
+								key={clipPath}
+								style={{
+									position: 'absolute',
+									left: 1 + index * 22,
+									top: 55,
+									width: 20,
+									height: 20,
+									clipPath,
+									opacity: 2 / 3,
+									backdropFilter: 'invert(1)',
+									filter: 'grayscale(1)',
+								}}
+							/>
+						))}
+						{[4, 78].map((top) => (
 							<div
 								key={top}
 								style={{
