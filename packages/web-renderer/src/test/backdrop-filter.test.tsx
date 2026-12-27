@@ -888,6 +888,14 @@ const DoubleGlass = () => (
 			/>
 		))}
 		{[
+			{
+				left: 42,
+				top: 0,
+				width: 6,
+				height: 2,
+				backgroundColor: 'red',
+				filter: 'opacity(0.5)',
+			},
 			{left: 4, top: 4, transform: 'none'},
 			{
 				left: 28,

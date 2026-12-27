@@ -2116,7 +2116,7 @@ export const processNode = async ({
 
 		// Chromium rounds filtered border and text coverage against the backdrop.
 		// An intermediate opacity surface rounds channel values twice.
-		const finalOpacity =
+		let finalOpacity =
 			opacityFilter &&
 			computedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
 			!strips &&
@@ -2149,6 +2149,8 @@ export const processNode = async ({
 					element.ownerDocument,
 					internalState,
 				);
+				// The projected pass has already applied the panel filter.
+				if (foregroundFiltered) finalOpacity = null;
 			}
 
 			if (projectedBackdrop?.filteredBackdrop) {

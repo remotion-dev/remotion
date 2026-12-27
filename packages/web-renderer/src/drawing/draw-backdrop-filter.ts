@@ -652,7 +652,7 @@ export const supportsFilteredBackdrop = (filter: string) =>
 			(filter.includes('blur(') && splitBackdropBlur(filter) !== null)),
 	);
 
-export const drawBackdropBlur = async ({
+const drawBackdropPass = async ({
 	localInput,
 	enlarged,
 	roundedBox,
@@ -671,7 +671,7 @@ export const drawBackdropBlur = async ({
 	width,
 	height,
 	scale,
-}: BackdropOptions & {localInput?: OffscreenCanvas}) => {
+}: BackdropOptions & {localInput: OffscreenCanvas | null}) => {
 	if (typeof context.filter !== 'string') return false;
 
 	const chain = colorState
@@ -898,6 +898,9 @@ export const drawBackdropBlur = async ({
 	}
 };
 
+export const drawBackdropBlur = (options: BackdropOptions) =>
+	drawBackdropPass({...options, localInput: null});
+
 // Apply the panel blur to both the foreground and the sampled backdrop.
 // Keep two blur passes when a backdrop already has one. Their sampling
 // grids, edge mirroring and any intervening color adjustments matter.
@@ -917,7 +920,7 @@ export const drawPanelBlur = async (
 	// The first pass writes into the isolated backdrop, without applying
 	// the rounded clip or painting the border and tint twice.
 	if (!(await drawBackdropBlur({...options, radius: 0}))) return false;
-	return drawBackdropBlur({
+	return drawBackdropPass({
 		...options,
 		localInput: plane.filteredBackdrop.canvas,
 		filter,
