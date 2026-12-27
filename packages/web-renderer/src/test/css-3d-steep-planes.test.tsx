@@ -695,7 +695,8 @@ const acceleratedGroups = [
 	...clippedWalls
 		.filter(({id}) => id === 'projected-wall-vertical-29969')
 		.map((wall) => cropCard(wall, {x: 110, y: 0, width: 320, height: 640})),
-	cropCard(overlappingCeilings, {x: 288, y: 0, width: 448, height: 352}),
+	// Only the top row is painted. Keep the original perspective origin inside the crop wrapper.
+	cropCard(overlappingCeilings, {x: 288, y: 0, width: 448, height: 64}),
 	...clippedTunnels,
 	planeGrid(
 		'matrix3d-visible-strips',
