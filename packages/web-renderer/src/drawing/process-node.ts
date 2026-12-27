@@ -25,7 +25,7 @@ import {doRectsIntersect} from './do-rects-intersect';
 import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
-import {drawElement, prepareShadowBox} from './draw-element';
+import {drawElement, hasClonedShadow, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
@@ -719,6 +719,7 @@ export const processNode = async ({
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		!hasClonedShadow(computedStyle, transforms.inlineFragments) &&
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&

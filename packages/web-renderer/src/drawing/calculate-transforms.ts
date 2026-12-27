@@ -1910,7 +1910,8 @@ export const calculateTransforms = ({
 		inlineFragments:
 			elementComputedStyle.display === 'inline' &&
 			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-				elementComputedStyle.outlineStyle === 'solid') &&
+				elementComputedStyle.outlineStyle === 'solid' ||
+				elementComputedStyle.boxShadow !== 'none') &&
 				elementComputedStyle.backgroundImage === 'none') ||
 				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
 			elementComputedStyle.backgroundClip === 'border-box' &&

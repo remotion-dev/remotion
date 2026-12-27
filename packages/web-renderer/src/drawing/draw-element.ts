@@ -173,6 +173,22 @@ const nestedBounds = ({
 	};
 };
 
+// Cloned inline decorations cast one shadow per line. The union box
+// also covers the empty space on either side of a shorter line.
+export const hasClonedShadow = (
+	style: CSSStyleDeclaration,
+	fragments: DOMRectList | null,
+) =>
+	fragments !== null &&
+	fragments.length > 1 &&
+	style.boxShadow !== 'none' &&
+	style.backgroundImage === 'none' &&
+	style.backgroundClip === 'border-box' &&
+	style.borderRadius === '0px' &&
+	style.outlineStyle === 'none' &&
+	style.writingMode === 'horizontal-tb' &&
+	style.getPropertyValue('box-decoration-break') === 'clone';
+
 export const drawElement = async ({
 	encloseCanvas,
 	inlineFragments,
@@ -803,8 +819,11 @@ export const drawElement = async ({
 			computedStyle.writingMode === 'horizontal-tb'
 		: computedStyle.borderRadius !== '0px' ||
 			computedStyle.backgroundImage !== 'none';
+	const clonedShadow = hasClonedShadow(computedStyle, inlineFragments);
 	const lines =
-		inlineFragments && inlineFragments.length > 1 && needsInlinePath
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		(needsInlinePath || clonedShadow)
 			? Array.from(inlineFragments, (line) =>
 					snapGradientBox(
 						new DOMRect(
@@ -817,7 +836,7 @@ export const drawElement = async ({
 				)
 			: null;
 	const outlineLines = outlined ? lines : null;
-	const slices = outlined ? null : lines;
+	const slices = outlined || clonedShadow ? null : lines;
 	const paintedRoundedFill =
 		!outlineLines &&
 		!shadowBox &&
@@ -848,16 +867,23 @@ export const drawElement = async ({
 	// Accelerated canvases supply their own fractional edge coverage.
 	const hardCanvas = encloseCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
-		// Rounded backdrops already include the shadow on their foreground layer.
-		if (!blurred || radius === 0)
+		const paintShadow = (area: DOMRect, inset: boolean) =>
 			drawBorderRadius({
 				element,
 				ctx: context,
 				computedStyle,
-				rect: borderBox,
+				rect: area,
 				borderRadius,
-				inset: false,
+				inset,
 			});
+		const paintShadows = (inset: boolean) => {
+			if (clonedShadow && lines) {
+				for (const line of lines) paintShadow(line, inset);
+			} else paintShadow(borderBox, inset);
+		};
+
+		// Rounded backdrops already include the shadow on their foreground layer.
+		if (!blurred || radius === 0) paintShadows(false);
 		const layers = getLinearLayers(computedStyle);
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
@@ -938,14 +964,7 @@ export const drawElement = async ({
 		) {
 			finishBorderRadius();
 
-			drawBorderRadius({
-				element,
-				ctx: context,
-				computedStyle,
-				rect: borderBox,
-				borderRadius,
-				inset: true,
-			});
+			paintShadows(true);
 
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
