@@ -481,4 +481,46 @@ test('getEditorSequenceSplit() refuses exact edges of nested layers with playbac
 		canSplit: true,
 		sourceFrame: expect.closeTo(5 + 4 - 0.675, 8),
 	});
+
+	// Large parent trim causing intermediate magnitude cancellation at exact start frame 40:
+	// -100 + ((60 - 5000) + (5100 - 6)) / 1.1 = -100 + 154 / 1.1 = 40
+	const largeTrimTracks = getTracks([
+		makeSequence('outer', {
+			from: -100,
+			duration: 6000,
+			trimBefore: 5000,
+			sequencePlaybackRate: 1.1,
+		}),
+		makeSequence('middle', {
+			parent: 'outer',
+			from: 60,
+			duration: 6000,
+			trimBefore: 6,
+		}),
+		makeSequence('inner', {
+			parent: 'middle',
+			from: 5100,
+			duration: 50,
+		}),
+	]);
+	const largeTrimTrack = largeTrimTracks.find(
+		({sequence}) => sequence.id === 'inner',
+	)!;
+	expect(
+		getEditorSequenceSplit({
+			track: largeTrimTrack,
+			propStatuses: {},
+			frame: 40,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-before-start'});
+	expect(
+		getEditorSequenceSplit({
+			track: largeTrimTrack,
+			propStatuses: {},
+			frame: 41,
+		}),
+	).toEqual({
+		canSplit: true,
+		sourceFrame: expect.closeTo(5101.1, 8),
+	});
 });
