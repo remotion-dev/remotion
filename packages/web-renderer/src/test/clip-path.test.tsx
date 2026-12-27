@@ -1,7 +1,11 @@
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {getClipTemplate, parseClipPath} from '../drawing/clip-path';
+import {
+	getClipTemplate,
+	getClipTextPath,
+	parseClipPath,
+} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -554,6 +558,21 @@ test('rejects non-local or indirect SVG clip templates', () => {
 		}
 
 		use.remove();
+		const path = document.createElementNS(namespace, 'path');
+		path.id = 'clip-curve';
+		svg.append(path);
+		const textPath = document.createElementNS(namespace, 'textPath');
+		textPath.setAttribute('href', '#clip-curve');
+		expect(getClipTextPath(textPath)).toBe(path);
+		for (const href of [
+			'#clip-source',
+			'#clip-cycle',
+			'https://example.invalid/clip.svg#clip-curve',
+		]) {
+			textPath.setAttribute('href', href);
+			expect(getClipTextPath(textPath)).toBeNull();
+		}
+
 		use.setAttribute('href', '#clip-source');
 		expect(getClipTemplate(use)).toBe(rect);
 		use.setAttribute('href', 'https://example.invalid/clip.svg#clip-source');
@@ -624,7 +643,13 @@ test('clips a solid panel to SVG text and a shape using inherited typography', a
 						}}
 					>
 						<defs>
+							<path id="title-arc" d="M66 28 Q92 8 130 28" />
+							<text id="title-word">UP</text>
 							<clipPath id="title-letters">
+								<use href="#title-word" x={8} y={24} fontSize={22} />
+								<text fontSize={16}>
+									<textPath href="#title-arc">NOW</textPath>
+								</text>
 								<text x={68} y={70} textAnchor="middle">
 									GO<tspan style={{fontSize: 32}}>!</tspan>
 								</text>

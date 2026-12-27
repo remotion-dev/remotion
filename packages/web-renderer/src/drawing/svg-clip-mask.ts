@@ -1,5 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {getClipTemplate, getInnerClip} from './clip-path';
+import {getClipTemplate, getClipTextPath, getInnerClip} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {svgInheritedEffects} from './svg-inherited-effects';
@@ -29,11 +29,17 @@ const createInsetDrawable = ({
 
 // The mask is serialized separately, outside the SVG's stylesheet and
 // inherited font context. Retain text positioning attributes on the clone.
-const copyClipText = (original: SVGTextElement, child: SVGElement) => {
-	const copies = [child, ...child.querySelectorAll('tspan')];
+const copyClipText = (
+	original: SVGTextElement | SVGUseElement,
+	child: SVGElement,
+) => {
+	const copies = [
+		child,
+		...child.querySelectorAll<SVGElement>('tspan, textPath'),
+	];
 	for (const [index, source] of [
 		original,
-		...original.querySelectorAll('tspan'),
+		...original.querySelectorAll<SVGElement>('tspan, textPath'),
 	].entries()) {
 		const computed = getComputedStyle(source);
 		for (const property of [
@@ -229,7 +235,36 @@ export const createSvgClipMask = ({
 
 	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
 	const innerClips = new Map<SVGClipPathElement, string>();
-	const templates = new Map<SVGGeometryElement, string>();
+	const templates = new Map<SVGGeometryElement | SVGTextElement, SVGElement>();
+	const localDefinition = (template: SVGGeometryElement | SVGTextElement) => {
+		const existing = templates.get(template);
+		if (existing) return existing;
+		const id = `remotion-clip-shape-${templates.size}`;
+
+		const shape = template.cloneNode(
+			template instanceof SVGTextElement,
+		) as SVGElement;
+		shape.id = id;
+		templates.set(template, shape);
+		copyGeometry(template, shape);
+		shape.style.display = getComputedStyle(template).display;
+		defs.appendChild(shape);
+		return shape;
+	};
+
+	const copyTextPaths = (source: SVGTextElement, copy: SVGElement) => {
+		const paths = copy.querySelectorAll('textPath');
+		for (const [index, original] of source
+			.querySelectorAll('textPath')
+			.entries()) {
+			const path = getClipTextPath(original);
+			paths[index].removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+			paths[index].removeAttribute('href');
+			if (path)
+				paths[index].setAttribute('href', '#' + localDefinition(path).id);
+		}
+	};
+
 	const originals = Array.from(resource.children);
 	const textSources = originals.filter(
 		(node): node is SVGTextElement => node instanceof SVGTextElement,
@@ -245,6 +280,7 @@ export const createSvgClipMask = ({
 			copyGeometry(original, child);
 			if (original instanceof SVGTextElement) {
 				copyClipText(original, child);
+				copyTextPaths(original, child);
 			}
 
 			const inner = getInnerClip(original, style.clipPath);
@@ -278,18 +314,15 @@ export const createSvgClipMask = ({
 				if (!template) continue;
 				// Keep instance offsets and transforms on the use. Its source is outside
 				// the isolated mask, so give each referenced shape a local definition.
-				let id = templates.get(template);
-				if (!id) {
-					const shape = template.cloneNode(false) as SVGGeometryElement;
-					id = `remotion-clip-shape-${templates.size}`;
-					shape.id = id;
-					copyGeometry(template, shape);
-					shape.style.display = getComputedStyle(template).display;
-					defs.appendChild(shape);
-					templates.set(template, id);
+				const definition = localDefinition(template);
+				if (template instanceof SVGTextElement) {
+					// The text template inherits from each use, not its parent in defs.
+					copyClipText(original, child);
+					copyTextPaths(template, definition);
+					textSources.push(template);
 				}
 
-				child.setAttribute('href', '#' + id);
+				child.setAttribute('href', '#' + definition.id);
 			}
 		}
 	});
