@@ -810,6 +810,23 @@ for (const composition of [
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
+			// A crop that misses the one painted row would compare two empty
+			// backgrounds successfully. Check that the green ceiling is still visible.
+			if (composition.id === overlappingCeilings.id) {
+				const pixel = await createImageBitmap(
+					reference,
+					composition.width / 2,
+					0,
+					1,
+					1,
+				);
+				const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+				ctx.drawImage(pixel, 0, 0);
+				pixel.close();
+				const [, green, blue] = ctx.getImageData(0, 0, 1, 1).data;
+				expect(green).toBeGreaterThan(blue);
+			}
+
 			const actual = await (
 				await renderStillOnWeb({
 					composition,
