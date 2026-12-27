@@ -5,6 +5,7 @@ import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
+	hasVisibleColumnRule,
 	hasUnderlineGaps,
 	hasTextAnnotations,
 } from './drawing/text/draw-text-with-svg';
@@ -39,7 +40,7 @@ const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
 	// Individual words cannot paint the rule between columns. Let the
 	// browser lay out the whole paragraph when that rule is visible.
 	if (style.columnCount !== 'auto' || style.columnWidth !== 'auto')
-		return parseFloat(style.columnRuleWidth) > 0;
+		return hasVisibleColumnRule(style);
 
 	if (style.display !== 'block' || style.webkitLineClamp !== 'none')
 		return false;

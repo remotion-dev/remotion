@@ -1,5 +1,6 @@
 import {test, expect} from 'vitest';
 import {page} from 'vitest/browser';
+import {hasVisibleColumnRule} from '../drawing/text/draw-text-with-svg';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -269,4 +270,17 @@ test('a column rule spans the full height of a horizontal paragraph', async () =
 		frame: 0,
 		scale: 1,
 	});
+});
+
+test('column rule width alone does not require a paragraph image', () => {
+	const {style} = document.createElement('div');
+	style.columnCount = '2';
+	style.columnRuleWidth = '3px';
+	for (const rule of ['none', 'hidden', 'solid']) {
+		style.columnRuleStyle = rule;
+		expect(hasVisibleColumnRule(style)).toBe(rule === 'solid');
+	}
+
+	style.columnRuleWidth = '0px';
+	expect(hasVisibleColumnRule(style)).toBe(false);
 });
