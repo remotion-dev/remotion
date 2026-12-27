@@ -119,9 +119,33 @@ const copyRuns = (
 		if (!(child instanceof Element)) return false;
 		const style = getComputedStyle(child);
 		if (style.display === 'none') continue;
+		const item =
+			child instanceof HTMLLIElement &&
+			(target instanceof HTMLUListElement ||
+				target instanceof HTMLOListElement) &&
+			style.display === 'list-item';
+		// Preserve the live walker for custom counters, images and independently positioned items.
+		if (
+			item &&
+			(getComputedStyle(child, '::marker').content !== 'normal' ||
+				style.contentVisibility !== 'visible' ||
+				style.offsetPath !== 'none' ||
+				style.listStyleImage !== 'none' ||
+				style.counterIncrement !== 'none' ||
+				style.counterReset !== 'none' ||
+				style.counterSet !== 'none' ||
+				style.overflow !== 'visible' ||
+				style.float !== 'none' ||
+				style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.rotate !== 'none' ||
+				style.scale !== 'none')
+		)
+			return false;
 		if (
 			!(child instanceof HTMLElement) ||
-			(!inlineRuns.has(child.localName) &&
+			(!item &&
+				!inlineRuns.has(child.localName) &&
 				!semanticRuns.has(child.localName) &&
 				!(
 					horizontal &&
@@ -131,7 +155,8 @@ const copyRuns = (
 		)
 			return false;
 		if (
-			(style.display !== 'inline' &&
+			(!item &&
+				style.display !== 'inline' &&
 				!(child.localName === 'ruby' && style.display === 'ruby') &&
 				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
@@ -152,9 +177,18 @@ const copyRuns = (
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
-			semanticRuns.has(child.localName) ? child.localName : 'span',
+			item || semanticRuns.has(child.localName) ? child.localName : 'span',
 		);
 		copyTypography(run, style);
+		if (item && run instanceof HTMLLIElement) {
+			run.style.listStyleType = style.listStyleType;
+			run.style.listStylePosition = style.listStylePosition;
+			run.style.boxSizing = style.boxSizing;
+			run.style.width = style.width;
+			run.style.height = style.height;
+			if (child.hasAttribute('value')) run.value = child.value;
+		}
+
 		if (semanticRuns.has(child.localName)) run.style.display = style.display;
 		if (child.localName === 'rt' || child.localName === 'ruby') {
 			for (const property of [
@@ -415,7 +449,34 @@ export const drawTextWithSvg = async ({
 	}
 
 	const doc = block.ownerDocument;
-	const textBlock = doc.createElement('div');
+	const list =
+		horizontal &&
+		style.display === 'block' &&
+		(block instanceof HTMLOListElement || block instanceof HTMLUListElement);
+	if (
+		list &&
+		(style.counterReset !== 'none' ||
+			style.counterSet !== 'none' ||
+			style.counterIncrement !== 'none')
+	)
+		return false;
+	const textBlock = doc.createElement(list ? block.localName : 'div');
+	if (list) {
+		// Keep native numbering (including reversed lists and value resets).
+		// The caller already placed the list at its measured margin offset.
+		textBlock.style.margin = '0';
+		if (
+			block instanceof HTMLOListElement &&
+			textBlock instanceof HTMLOListElement
+		) {
+			if (block.hasAttribute('start')) textBlock.start = block.start;
+			textBlock.reversed = block.reversed;
+		}
+
+		// A range excludes outside markers. Include the list padding as well.
+		bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: rect});
+	}
+
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);

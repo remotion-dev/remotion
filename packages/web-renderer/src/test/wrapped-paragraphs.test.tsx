@@ -66,6 +66,36 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 134,
+								left: 190,
+								width: 136,
+								display: 'flex',
+								font: 'bold 14px/19px Arial',
+								color: 'white',
+							}}
+						>
+							<ol
+								reversed
+								start={12}
+								style={{margin: 0, paddingLeft: 30, width: 36}}
+							>
+								<li>Draft</li>
+								<li value={5}>
+									<em>Edit</em>
+								</li>
+								<li>Ship</li>
+							</ol>
+							<ul style={{margin: 0, paddingLeft: 20, width: 40}}>
+								<li>One</li>
+								<li style={{listStyleType: 'circle'}}>Two</li>
+								<li style={{listStyleType: 'square'}}>Three</li>
+							</ul>
+						</div>
+					) : null}
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
 								<div
