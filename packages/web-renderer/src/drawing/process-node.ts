@@ -620,10 +620,12 @@ export const processNode = async ({
 		computedStyle.backdropFilter !== 'none' &&
 		(scale === 1 ||
 			(flatPanel &&
-				totalMatrix.b === 0 &&
-				totalMatrix.c === 0 &&
+				totalMatrix.b === -totalMatrix.c &&
 				totalMatrix.a === totalMatrix.d &&
-				(totalMatrix.a === 1 || uniformScale))) &&
+				(totalMatrix.b !== 0 ||
+					totalMatrix.a < 0 ||
+					totalMatrix.a === 1 ||
+					uniformScale))) &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
@@ -636,7 +638,7 @@ export const processNode = async ({
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
-		(fadingPanel && totalMatrix.b !== 0) ||
+		(fadingPanel && (totalMatrix.b !== 0 || totalMatrix.a < 0)) ||
 		(transformedMask && !uniformScale)
 	) {
 		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
@@ -1741,6 +1743,7 @@ export const processNode = async ({
 		// parent pixel. Keep the cutout origin in that same device grid.
 		const alignedFade =
 			fadingPanel &&
+			totalMatrix.b === 0 &&
 			(uniformScale || (scale !== 1 && !totalMatrix.isIdentity)) &&
 			layerScale === scale * totalMatrix.a &&
 			!fullLayer.projectedRect;

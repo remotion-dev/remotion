@@ -408,12 +408,16 @@ export const makeColorFilter = (ownerDocument: Document, value: string) => {
 const sampleFadingPanel = (
 	plane: NonNullable<BackdropOptions['plane']>,
 	target: OffscreenCanvas,
+	scale: number,
 ) => {
 	const inverse = plane.matrix.inverse();
 	if (!Number.isFinite(inverse.a)) return null;
 	const canvas = new OffscreenCanvas(target.width, target.height);
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return null;
+	// The inverse transform uses CSS coordinates. Convert both bitmaps
+	// at the same export scale so only the panel transform changes the sample.
+	ctx.scale(scale, scale);
 	ctx.translate(-plane.rect.x, -plane.rect.y);
 	ctx.transform(
 		inverse.a,
@@ -423,7 +427,13 @@ const sampleFadingPanel = (
 		inverse.e,
 		inverse.f,
 	);
-	ctx.drawImage(plane.canvas, plane.parent.x, plane.parent.y);
+	ctx.drawImage(
+		plane.canvas,
+		plane.parent.x,
+		plane.parent.y,
+		plane.canvas.width / scale,
+		plane.canvas.height / scale,
+	);
 	return {
 		canvas,
 		[Symbol.dispose]: () => {
@@ -669,8 +679,8 @@ export const drawBackdropBlur = async ({
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
-		!origin && plane?.fading && plane.matrix.is2D && scale === 1
-			? sampleFadingPanel(plane, context.canvas)
+		!origin && plane?.fading && plane.matrix.is2D
+			? sampleFadingPanel(plane, context.canvas, scale)
 			: null;
 	const source =
 		origin && plane

@@ -670,7 +670,7 @@ test.runIf(server.browser === 'chromium')(
 								left: nestedBackdrop.width + 48,
 								top: 0,
 								width: 48,
-								height: 96,
+								height: 112,
 								background: '#369',
 							}}
 						>
@@ -706,6 +706,21 @@ test.runIf(server.browser === 'chromium')(
 										transform,
 										opacity: 0.7,
 										backdropFilter: 'invert(1)',
+									}}
+								/>
+							))}
+							{[90, 180].map((angle, index) => (
+								<div
+									key={angle}
+									style={{
+										position: 'absolute',
+										left: 4 + index * 24,
+										top: 96,
+										width: 16,
+										height: 16,
+										opacity: 0.7,
+										transform: `rotate(${angle}deg)`,
+										backdropFilter: 'blur(1px) invert(1)',
 									}}
 								/>
 							))}
