@@ -9,6 +9,7 @@ import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {
 	drawBackdropBlur,
 	drawBackdropColor,
+	drawPanelBlur,
 	drawRotatedBackdrop,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
@@ -309,6 +310,10 @@ export const drawElement = async ({
 	const plane =
 		chromiumBackdrop && internalState.projectedBackdrop?.element === element
 			? internalState.projectedBackdrop
+			: null;
+	const panelBlur =
+		plane?.filteredBackdrop && computedStyle.filter.startsWith('blur(')
+			? computedStyle.filter
 			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
@@ -672,6 +677,7 @@ export const drawElement = async ({
 			filter:
 				scalePixelLengths(computedStyle.backdropFilter, zoom) +
 				(plane?.filteredBackdrop &&
+				!panelBlur &&
 				!computedStyle.filter.startsWith('drop-shadow(')
 					? ' ' + computedStyle.filter
 					: ''),
@@ -681,14 +687,16 @@ export const drawElement = async ({
 			height: input.height,
 			scale: backdropScale,
 		};
-		blurred = rotated
-			? await drawRotatedBackdrop(
-					options,
-					totalMatrix,
-					parentRect,
-					Boolean(colorFilter),
-				)
-			: await drawBackdrop(options);
+		blurred = panelBlur
+			? await drawPanelBlur(options, scalePixelLengths(panelBlur, zoom))
+			: rotated
+				? await drawRotatedBackdrop(
+						options,
+						totalMatrix,
+						parentRect,
+						Boolean(colorFilter),
+					)
+				: await drawBackdrop(options);
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();

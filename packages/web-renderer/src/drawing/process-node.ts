@@ -626,17 +626,23 @@ export const processNode = async ({
 	const panelShadow =
 		panelFilter?.startsWith('drop-shadow(') &&
 		/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(panelFilter);
+	const panelBlur =
+		panelFilter?.startsWith('blur(') &&
+		/^blur\([\d.]+px\)$/.test(panelFilter) &&
+		parseFloat(panelFilter.slice(5)) > 0;
+	const spatialPanelFilter = panelShadow || panelBlur;
 	const panelEffect =
 		panelFilter &&
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
 		(isBackdropColorFilter(panelFilter) ||
 			Boolean(opacityFilter) ||
-			panelShadow);
+			spatialPanelFilter);
 	// A clip or mask applies to the group after both filters, even at full opacity.
 	const groupedPanel =
 		panelEffect &&
-		(scale !== 1 ||
+		(panelBlur ||
+			scale !== 1 ||
 			opacity < 1 ||
 			precompositing.needsMaskImage !== null ||
 			computedStyle.clipPath !== 'none');
@@ -1837,7 +1843,9 @@ export const processNode = async ({
 						masked: Boolean(maskedBackdrop),
 						element,
 						parentScale: scale,
-						filtered: Boolean(filteredPanel && (!panelShadow || separate)),
+						filtered: Boolean(
+							filteredPanel && (!spatialPanelFilter || separate),
+						),
 						filteredBackdrop: separate?.getContext('2d') ?? null,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
@@ -2118,11 +2126,11 @@ export const processNode = async ({
 			const supportedBackdrop = supportsFilteredBackdrop(panelBackdrop);
 			const blurOpacity = supportedBackdrop ? opacityFilter : null;
 			let foregroundFiltered = false;
-			if (panelShadow && projectedBackdrop?.filteredBackdrop) {
-				// A shadow follows the foreground alpha, before the backdrop fills transparent pixels.
+			if (spatialPanelFilter && projectedBackdrop?.filteredBackdrop) {
+				// Blur and shadow need the foreground alpha before the backdrop fills transparent pixels.
 				await applyCssFilter(tempContext);
 				foregroundFiltered = true;
-			} else if (projectedBackdrop?.filtered && !panelShadow) {
+			} else if (projectedBackdrop?.filtered && !spatialPanelFilter) {
 				foregroundFiltered = await filterPanel(
 					tempContext,
 					filter,

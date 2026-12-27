@@ -653,6 +653,7 @@ export const supportsFilteredBackdrop = (filter: string) =>
 	);
 
 export const drawBackdropBlur = async ({
+	localInput,
 	enlarged,
 	roundedBox,
 	colorState,
@@ -670,7 +671,7 @@ export const drawBackdropBlur = async ({
 	width,
 	height,
 	scale,
-}: BackdropOptions) => {
+}: BackdropOptions & {localInput?: OffscreenCanvas}) => {
 	if (typeof context.filter !== 'string') return false;
 
 	const chain = colorState
@@ -697,15 +698,17 @@ export const drawBackdropBlur = async ({
 	// A flat fading panel only needs the inverse affine transform. Keep
 	// its sample local to the cutout without uploading a full WebGL texture.
 	using projected =
-		!parent && plane?.fading && plane.matrix.is2D && scale === 1
+		!localInput && !parent && plane?.fading && plane.matrix.is2D && scale === 1
 			? sampleFadingPanel(plane, context.canvas)
 			: null;
-	const source = parent
-		? parent.canvas
-		: (projected?.canvas ??
-			projectBackdrop(plane, colorState, context.canvas, scale));
-	const sourceLeft = left + (origin?.x ?? 0);
-	const sourceTop = top + (origin?.y ?? 0);
+	const source =
+		localInput ??
+		(parent
+			? parent.canvas
+			: (projected?.canvas ??
+				projectBackdrop(plane, colorState, context.canvas, scale)));
+	const sourceLeft = localInput ? left : left + (origin?.x ?? 0);
+	const sourceTop = localInput ? top : top + (origin?.y ?? 0);
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.
@@ -741,6 +744,12 @@ export const drawBackdropBlur = async ({
 		padding,
 	});
 	if (!mirrored) return false;
+	// Mirroring has copied the complete input into a separate canvas.
+	// Replace the first pass, including translucent pixels at rounded corners.
+	if (localInput && plane?.filteredBackdrop) {
+		plane.filteredBackdrop.clearRect(0, 0, localInput.width, localInput.height);
+	}
+
 	const {input} = mirrored;
 	// Rounding the reduced dimensions can require different radii per axis.
 	// Only a document-backed canvas can resolve the SVG filter reference.
@@ -887,6 +896,32 @@ export const drawBackdropBlur = async ({
 		backdrop.width = 0;
 		backdrop.height = 0;
 	}
+};
+
+// Apply the panel blur to both the foreground and the sampled backdrop.
+// Keep two blur passes when a backdrop already has one. Their sampling
+// grids, edge mirroring and any intervening color adjustments matter.
+export const drawPanelBlur = async (
+	options: BackdropOptions,
+	filter: string,
+) => {
+	const {plane} = options;
+	if (!plane?.filteredBackdrop) return false;
+	if (isBackdropColorFilter(options.filter)) {
+		return drawBackdropBlur({
+			...options,
+			filter: options.filter + ' ' + filter,
+		});
+	}
+
+	// The first pass writes into the isolated backdrop, without applying
+	// the rounded clip or painting the border and tint twice.
+	if (!(await drawBackdropBlur({...options, radius: 0}))) return false;
+	return drawBackdropBlur({
+		...options,
+		localInput: plane.filteredBackdrop.canvas,
+		filter,
+	});
 };
 
 // Sample in panel coordinates so blur mirrors the panel edges, not the

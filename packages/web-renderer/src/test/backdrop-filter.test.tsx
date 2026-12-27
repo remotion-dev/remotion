@@ -948,6 +948,29 @@ const DoubleGlass = () => (
 				filter: 'drop-shadow(2px 0 0 blue)',
 			}}
 		/>
+		{/* Blur a sharp edge and a previously blurred edge on the last row. */}
+		{['invert(1)', 'blur(1px) invert(1)'].map((effect, index) => (
+			<div
+				key={effect}
+				style={{
+					position: 'absolute',
+					left: index * 24,
+					top: 56,
+					width: 24,
+					height: 4,
+					background: 'linear-gradient(90deg,black 50%,white 50%)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backdropFilter: effect,
+						filter: 'blur(1px)',
+					}}
+				/>
+			</div>
+		))}
 	</div>
 );
 
