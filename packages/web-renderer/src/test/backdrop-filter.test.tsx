@@ -793,10 +793,42 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			composition: {
 				...nestedBackdrop,
-				width: nestedBackdrop.width + 48,
+				width: nestedBackdrop.width + 72,
 				component: () => (
 					<>
 						<nestedBackdrop.component />
+						<div
+							style={{
+								position: 'absolute',
+								left: nestedBackdrop.width + 48,
+								top: 0,
+								width: 24,
+								height: 96,
+								background: 'linear-gradient(90deg,red 50%, blue 50%)',
+							}}
+						>
+							{[
+								'invert(1)',
+								'brightness(0.5) blur(1px)',
+								'blur(1px) invert(1)',
+								'brightness(0.5)',
+							].map((chain, index) => (
+								<div
+									key={chain}
+									style={{
+										position: 'absolute',
+										left: 4,
+										top: 4 + index * 24,
+										width: 16,
+										height: 16,
+										transform: index === 3 ? 'scale(1.5)' : undefined,
+										backdropFilter: chain,
+										opacity: index === 0 ? 0.7 : 1,
+										maskImage: 'linear-gradient(black 50%,transparent 50%)',
+									}}
+								/>
+							))}
+						</div>
 						<div
 							style={{
 								position: 'absolute',

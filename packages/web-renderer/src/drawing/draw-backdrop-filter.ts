@@ -492,18 +492,20 @@ const projectBackdrop = (
 // to one parent pixel. Read the parent directly, including at unit scale.
 const maskedOrigin = (plane: BackdropOptions['plane'], scale: number) => {
 	if (!plane?.masked) return null;
-	const {matrix, rect, parent} = plane;
+	// The mask may bake a CSS zoom into its bitmap. Compare both
+	// grids in device pixels before reading directly from the parent.
+	const {matrix, rect, parent, parentScale} = plane;
 	if (
 		!matrix.is2D ||
-		matrix.a !== scale ||
-		matrix.d !== scale ||
+		matrix.a * parentScale !== scale ||
+		matrix.d * parentScale !== scale ||
 		matrix.b !== 0 ||
 		matrix.c !== 0
 	)
 		return null;
 	return {
-		x: Math.round(rect.x * scale + matrix.e - parent.x),
-		y: Math.round(rect.y * scale + matrix.f - parent.y),
+		x: Math.round(rect.x * scale + (matrix.e - parent.x) * parentScale),
+		y: Math.round(rect.y * scale + (matrix.f - parent.y) * parentScale),
 	};
 };
 

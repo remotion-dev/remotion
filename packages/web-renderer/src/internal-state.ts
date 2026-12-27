@@ -119,6 +119,7 @@ export const makeInternalState = ({
 			masked: boolean;
 			element: Element;
 			canvas: OffscreenCanvas;
+			parentScale: number;
 			parent: DOMRect;
 			origin: {x: number; y: number} | null;
 			rect: DOMRect;

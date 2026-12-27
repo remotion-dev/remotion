@@ -560,7 +560,7 @@ export const processNode = async ({
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		maskFilter &&
-		scale === 1 &&
+		(scale === 1 || uniformScale) &&
 		measured.is2D &&
 		(measured.b !== 0 || measured.a < 0 || uniformScale) &&
 		measured.a === measured.d &&
@@ -1746,9 +1746,8 @@ export const processNode = async ({
 			maskFilter &&
 			computedStyle.clip === 'auto' &&
 			(totalMatrix.isIdentity || transformedMask) &&
-			scale === 1 &&
 			(layerScale === scale ||
-				(transformedMask && layerScale === totalMatrix.a));
+				(transformedMask && layerScale === scale * totalMatrix.a));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
@@ -1762,6 +1761,7 @@ export const processNode = async ({
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
 						parent: rasterParent,
+						parentScale: scale,
 						origin: fullLayer.backdropOrigin ?? null,
 						rect: layerRect,
 						matrix: totalMatrix,
