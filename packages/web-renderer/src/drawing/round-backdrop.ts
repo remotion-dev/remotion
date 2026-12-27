@@ -11,7 +11,7 @@ export const canRoundBackdrop = (
 	style: CSSStyleDeclaration,
 	radius: number,
 	scale: number,
-	masked = false,
+	allowFractionalBorder = false,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
@@ -21,7 +21,8 @@ export const canRoundBackdrop = (
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
 			/^\d+px$/.test(style.borderWidth) &&
-			(masked || Number.isInteger(parseFloat(style.borderWidth) * scale)) &&
+			(allowFractionalBorder ||
+				Number.isInteger(parseFloat(style.borderWidth) * scale)) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
 	['', 'round', 'superellipse(1)'].includes(

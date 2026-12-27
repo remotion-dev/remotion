@@ -396,6 +396,20 @@ const RotatedMask = () => (
 const ScaledMask = () => (
 	<>
 		<BlurWithMask chain={null} transform="scale(2)" rounded opacity={1} />
+		<div
+			style={{
+				position: 'absolute',
+				left: 24,
+				top: 38,
+				width: 12,
+				height: 12,
+				transform: 'scale(1.5)',
+				border: '1px solid red',
+				boxSizing: 'border-box',
+				borderRadius: 4,
+				backdropFilter: 'invert(1)',
+			}}
+		/>
 		{/* The central strip crosses both 1.5px borders without the corners. */}
 		<div
 			style={{

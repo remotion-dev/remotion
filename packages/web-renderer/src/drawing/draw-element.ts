@@ -310,7 +310,7 @@ export const drawElement = async ({
 					computedStyle,
 					radius,
 					paintScale,
-					Boolean(plane?.masked),
+					Boolean(plane?.masked || scaledBackdrop),
 				))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
