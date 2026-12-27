@@ -225,6 +225,7 @@ const reduceBackdrop = ({
 };
 
 export const getBackdropBlurPlan = ({
+	hasColorFilters = false,
 	filter,
 	left,
 	top,
@@ -240,13 +241,19 @@ export const getBackdropBlurPlan = ({
 	height: number;
 	scale: number;
 	source: {width: number; height: number};
+	hasColorFilters?: boolean;
 }) => {
 	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
 	if (!match) return null;
 	const sigma = Number(match[1]) * scale;
 
 	if (
-		!(sigma > 0 && sigma <= 64 && width > 0 && height > 0) ||
+		!(
+			(sigma > 0 || (sigma === 0 && hasColorFilters)) &&
+			sigma <= 64 &&
+			width > 0 &&
+			height > 0
+		) ||
 		![left, top, width, height].every(Number.isInteger) ||
 		left < 0 ||
 		top < 0 ||
@@ -613,6 +620,8 @@ export const drawBackdropBlur = async ({
 	if (!chain) return false;
 	const plan = getBackdropBlurPlan({
 		filter: chain.blur,
+		// A blur animation can reach zero while the surrounding colors still apply.
+		hasColorFilters: Boolean(chain.before || chain.after),
 		left,
 		top,
 		width,
