@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, isBackdropColorFilter} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -1473,11 +1473,27 @@ export const processNode = async ({
 			totalMatrix = new DOMMatrix();
 		}
 
-		// The mask is applied before rotating the bitmap. Rasterize both at
-		// the zoomed size and align the capture padding to the bitmap origin.
+		// Color filters and masks sample the bitmap before rotation. Keep the
+		// zoomed detail and align capture padding to the bitmap origin.
+		const filteredCanvas =
+			canvasGroup &&
+			filter &&
+			totalMatrix.is2D &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			element.childElementCount === 1 &&
+			element.firstElementChild instanceof HTMLCanvasElement &&
+			isBackdropColorFilter(filter) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
 		let rasterScale = scale;
-		if (opacityCanvas && precompositing.needsMaskImage && totalMatrix.b !== 0) {
-			const density = scale * Math.hypot(totalMatrix.a, totalMatrix.b);
+		if (
+			((opacityCanvas && precompositing.needsMaskImage) || filteredCanvas) &&
+			totalMatrix.b !== 0
+		) {
+			// Remove rotation roundoff before rounding out to whole texels.
+			// For example, 112 * 2.2500000000000004 would allocate 253 columns.
+			const zoomed = scale * Math.hypot(totalMatrix.a, totalMatrix.b);
+			const density = filteredCanvas ? Number(zoomed.toPrecision(15)) : zoomed;
 			if (
 				density > scale &&
 				Math.max(precomposeRect.width, precomposeRect.height) * density + 2 <=

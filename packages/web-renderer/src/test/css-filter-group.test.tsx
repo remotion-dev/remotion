@@ -1524,3 +1524,57 @@ test.for(['internal', 'external'])(
 		).toBe(0);
 	},
 );
+
+test('keeps rotated canvas stripes sharp under a color filter and zoom', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Keep both rotated boxes fully visible to isolate sampling from viewport clipping.
+	const render = async (size: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'filtered-stripes',
+					width: 144,
+					height: 144,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 24,
+								top: 24,
+								transformOrigin: 'top left',
+								width: size,
+								height: size,
+								filter: 'brightness(1.25)',
+								transform: `rotate(8deg) scale(${96 / size})`,
+							}}
+						>
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'white';
+									ctx.fillRect(0, 0, 96, 96);
+									ctx.fillStyle = 'black';
+									for (let x = 0; x < 96; x += 2) ctx.fillRect(x, 0, 1, 96);
+								}}
+								width={96}
+								height={96}
+								style={{display: 'block', width: '100%', height: '100%'}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const expected = await render(96);
+	const actual = await render(48);
+	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
