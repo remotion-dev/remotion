@@ -645,7 +645,13 @@ test('clips a solid panel to SVG text and a shape using inherited typography', a
 						<defs>
 							<path id="title-arc" d="M66 28 Q92 8 130 28" />
 							<text id="title-word">UP</text>
+							<clipPath id="title-cut">
+								<rect x={24} y={84} width={22} height={20} />
+							</clipPath>
 							<clipPath id="title-letters">
+								<text x={20} y={101} fontSize={18} clipPath="url(#title-cut)">
+									CUT
+								</text>
 								<use href="#title-word" x={8} y={24} fontSize={22} />
 								<text fontSize={16}>
 									<textPath href="#title-arc">NOW</textPath>
