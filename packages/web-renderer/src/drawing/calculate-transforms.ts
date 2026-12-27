@@ -1913,7 +1913,11 @@ export const calculateTransforms = ({
 				elementComputedStyle.outlineStyle === 'solid') &&
 				elementComputedStyle.backgroundImage === 'none') ||
 				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
-			elementComputedStyle.backgroundClip === 'border-box' &&
+			(elementComputedStyle.backgroundClip === 'border-box' ||
+				(elementComputedStyle.backgroundClip === 'text' &&
+					elementComputedStyle.backgroundImage.startsWith(
+						'linear-gradient(',
+					))) &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,

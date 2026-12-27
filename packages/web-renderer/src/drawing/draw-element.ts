@@ -804,7 +804,10 @@ export const drawElement = async ({
 		: computedStyle.borderRadius !== '0px' ||
 			computedStyle.backgroundImage !== 'none';
 	const lines =
-		inlineFragments && inlineFragments.length > 1 && needsInlinePath
+		backgroundClip !== 'text' &&
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		needsInlinePath
 			? Array.from(inlineFragments, (line) =>
 					snapGradientBox(
 						new DOMRect(
@@ -912,7 +915,8 @@ export const drawElement = async ({
 				// Resolve padding and content insets before snapping the fill.
 				rect: fillRect ?? rect,
 				inlineFragments:
-					computedStyle.borderRadius === '0px' && backgroundImage === 'none'
+					clip === 'text' ||
+					(computedStyle.borderRadius === '0px' && backgroundImage === 'none')
 						? inlineFragments
 						: null,
 				backgroundColor:

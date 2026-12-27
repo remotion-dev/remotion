@@ -14,7 +14,11 @@ import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
-import {parseLinearGradient} from './parse-linear-gradient';
+import {
+	createCanvasGradient,
+	needsPremultipliedGradient,
+	parseLinearGradient,
+} from './parse-linear-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -543,26 +547,90 @@ export const drawBackground = async ({
 		backgroundContext.scale(scale, scale);
 		backgroundContext.fillStyle = backgroundColor;
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
-		const groupFill = await getBackgroundFill({
-			pixelated: computedStyle.imageRendering === 'pixelated',
-			backgroundImage,
-			backgroundRepeat: layer.backgroundRepeat,
-			internalState,
-			positioningArea,
-			backgroundPosition: layer.backgroundPosition,
-			backgroundSize: layer.backgroundSize,
-			contextToDraw: backgroundContext,
-			boundingRect,
-			offsetLeft: aligned ? offsetLeft : boundingRect.left,
-			offsetTop: aligned ? offsetTop : boundingRect.top,
-		});
-		backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
-		paintFill(
-			backgroundContext,
-			groupFill,
-			boundingRect.left,
-			boundingRect.top,
-		);
+		const wrapped =
+			/Chrome\/|Chromium\//.test(agent) &&
+			!needsPremultipliedGradient(backgroundImage) &&
+			clipText &&
+			inlineFragments &&
+			inlineFragments.length > 1 &&
+			computedStyle.backgroundImage === backgroundImage &&
+			computedStyle.backgroundSize === 'auto' &&
+			computedStyle.backgroundPosition === '0% 0%' &&
+			computedStyle.backgroundOrigin !== 'content-box' &&
+			computedStyle.backgroundAttachment === 'scroll' &&
+			computedStyle.writingMode === 'horizontal-tb' &&
+			computedStyle.direction === 'ltr' &&
+			zoom === 1 &&
+			!blendMode
+				? parseLinearGradient(backgroundImage)
+				: null;
+		if (wrapped && inlineFragments) {
+			// A sliced background runs along one unbroken line before wrapping.
+			// Cloned decorations restart the gradient in every line box.
+			const clone =
+				computedStyle.getPropertyValue('box-decoration-break') === 'clone';
+			const width = Array.from(inlineFragments).reduce(
+				(sum, line) => sum + line.width,
+				0,
+			);
+			let advance = 0;
+			for (const line of inlineFragments) {
+				const box = snapGradientBox(
+					new DOMRect(
+						line.left - parentOffsetLeft,
+						line.top - parentOffsetTop,
+						line.width,
+						line.height,
+					),
+				);
+				const strip = clone
+					? box
+					: new DOMRect(
+							box.x - Math.round(advance),
+							box.y,
+							Math.round(width),
+							box.height,
+						);
+				backgroundContext.fillStyle = createCanvasGradient({
+					ctx: backgroundContext,
+					rect: strip,
+					offsetLeft: boundingRect.left,
+					offsetTop: boundingRect.top,
+					gradientInfo: wrapped,
+					cssPixelsPerUnit: 1,
+					tileEngine: 'chromium',
+				});
+				backgroundContext.fillRect(
+					box.x - boundingRect.left,
+					box.y - boundingRect.top,
+					box.width,
+					box.height,
+				);
+				advance += line.width;
+			}
+		} else {
+			const groupFill = await getBackgroundFill({
+				pixelated: computedStyle.imageRendering === 'pixelated',
+				backgroundImage,
+				backgroundRepeat: layer.backgroundRepeat,
+				internalState,
+				positioningArea,
+				backgroundPosition: layer.backgroundPosition,
+				backgroundSize: layer.backgroundSize,
+				contextToDraw: backgroundContext,
+				boundingRect,
+				offsetLeft: aligned ? offsetLeft : boundingRect.left,
+				offsetTop: aligned ? offsetTop : boundingRect.top,
+			});
+			backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
+			paintFill(
+				backgroundContext,
+				groupFill,
+				boundingRect.left,
+				boundingRect.top,
+			);
+		}
+
 		contextToDraw.drawImage(
 			backgroundCanvas,
 			aligned ? 0 : boundingRect.left - offsetLeft,
