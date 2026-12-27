@@ -27,6 +27,49 @@ const createInsetDrawable = ({
 	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };
 
+// The mask is serialized separately, outside the SVG's stylesheet and
+// inherited font context. Retain text positioning attributes on the clone.
+const copyClipText = (original: SVGTextElement, child: SVGElement) => {
+	const copies = [child, ...child.querySelectorAll('tspan')];
+	for (const [index, source] of [
+		original,
+		...original.querySelectorAll('tspan'),
+	].entries()) {
+		const computed = getComputedStyle(source);
+		for (const property of [
+			'font-family',
+			'font-size',
+			'font-style',
+			'font-weight',
+			'font-stretch',
+			'font-variant',
+			'font-kerning',
+			'font-feature-settings',
+			'font-variation-settings',
+			'letter-spacing',
+			'word-spacing',
+			'text-anchor',
+			'dominant-baseline',
+			'alignment-baseline',
+			'baseline-shift',
+			'text-transform',
+			'writing-mode',
+			'text-orientation',
+			'direction',
+			'unicode-bidi',
+			'white-space',
+			'visibility',
+			'display',
+		]) {
+			copies[index].style.setProperty(
+				property,
+				computed.getPropertyValue(property),
+				'important',
+			);
+		}
+	}
+};
+
 const copyGeometry = (original: SVGElement, child: SVGElement) => {
 	const style = getComputedStyle(original);
 	// Styles outside the cloned clip (including sibling style elements)
@@ -188,6 +231,9 @@ export const createSvgClipMask = ({
 	const innerClips = new Map<SVGClipPathElement, string>();
 	const templates = new Map<SVGGeometryElement, string>();
 	const originals = Array.from(resource.children);
+	const textSources = originals.filter(
+		(node): node is SVGTextElement => node instanceof SVGTextElement,
+	);
 	withScaffoldVisible(resource, () => {
 		for (let i = 0; i < originals.length; i++) {
 			const original = originals[i] as SVGElement;
@@ -197,6 +243,10 @@ export const createSvgClipMask = ({
 			child.style.display = style.display;
 			child.style.visibility = style.visibility;
 			copyGeometry(original, child);
+			if (original instanceof SVGTextElement) {
+				copyClipText(original, child);
+			}
+
 			const inner = getInnerClip(original, style.clipPath);
 			if (inner) {
 				let id = innerClips.get(inner);
@@ -247,7 +297,13 @@ export const createSvgClipMask = ({
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
+	return turnSvgIntoDrawable(
+		svg,
+		textSources.length
+			? [...(fill?.fontSources ?? []), ...textSources]
+			: (fill?.fontSources ?? null),
+		null,
+	);
 };
 
 // WebKit uses different edge coverage for curves on accelerated canvases.

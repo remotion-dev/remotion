@@ -384,6 +384,11 @@ export const getSvgClipForPrecompositing = (
 		return children.every(
 			(node) =>
 				isClipShape(node) ||
+				(element instanceof HTMLElement &&
+					node instanceof SVGTextElement &&
+					Array.from(node.querySelectorAll('*')).every(
+						(child) => child instanceof SVGTSpanElement,
+					)) ||
 				(node instanceof SVGUseElement && getClipTemplate(node) !== null),
 		)
 			? resource

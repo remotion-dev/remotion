@@ -602,3 +602,48 @@ test('keeps translucent circle compositing when a preserve-3d plane has no child
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('clips a solid panel to SVG text and a shape using inherited typography', async () => {
+	await expectNativePixels({
+		composition: {
+			id: 'TextClip',
+			width: 136,
+			height: 104,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<svg
+						width="0"
+						height="0"
+						style={{
+							position: 'absolute',
+							fontFamily: 'Arial',
+							fontSize: 48,
+							fontWeight: 'bold',
+						}}
+					>
+						<defs>
+							<clipPath id="title-letters">
+								<text x={68} y={70} textAnchor="middle">
+									GO<tspan style={{fontSize: 32}}>!</tspan>
+								</text>
+								<rect x={20} y={80} width={96} height={4} />
+							</clipPath>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'blue',
+							clipPath: 'url(#title-letters)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
