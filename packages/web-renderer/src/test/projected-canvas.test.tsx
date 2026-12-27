@@ -256,7 +256,7 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 		!(await navigator.gpu?.requestAdapter())
 	)
 		return t.skip();
-	const render = async (size: number, wrapped = false) =>
+	const render = async (size: number, wrapped: boolean) =>
 		(
 			await renderStillOnWeb({
 				composition: {
@@ -305,7 +305,7 @@ test('keeps tilted canvas detail when doubling export resolution', async (t) => 
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const reference = await render(2);
+	const reference = await render(2, false);
 	for (const wrapped of [false, true]) {
 		const result = await compareNativePixels(
 			reference,
