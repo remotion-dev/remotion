@@ -240,7 +240,7 @@ test('splitSequences() accepts every split that getEditorSequenceSplit() allows'
 		Custom: 0,
 	};
 	const failures: unknown[] = [];
-	for (const {name, tagName, parents, splitPosition, source} of layers) {
+	for (const {name, tagName, splitPosition, source} of layers) {
 		const track = controller.layers
 			.getSnapshot()
 			.find(({sequence}) => sequence.displayName === name);
@@ -261,15 +261,6 @@ test('splitSequences() accepts every split that getEditorSequenceSplit() allows'
 			Math.ceil(end),
 		]);
 		for (const frame of frames) {
-			// Rounding can allow a split exactly at the edge of a nested layer:
-			// https://github.com/remotion-dev/remotion/issues/14181
-			if (
-				parents.length > 0 &&
-				Math.min(Math.abs(frame - start), Math.abs(frame - end)) < 1e-6
-			) {
-				continue;
-			}
-
 			const split = getEditorSequenceSplit({
 				track,
 				propStatuses: getNodeProps({project, node, keys: timingKeys}).props,

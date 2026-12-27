@@ -361,3 +361,124 @@ test('getEditorSequenceSplit() only needs data that a MessagePort can send', () 
 		),
 	).toEqual({canSplit: false, reason: 'at-or-before-start'});
 });
+
+test('getEditorSequenceSplit() refuses exact edges of nested layers with playbackRate rounding (#14181)', () => {
+	const cases = [
+		{
+			name: 'playbackRate 1.5, duration 5 at exact end (frame 12)',
+			parent: {from: 2, sequencePlaybackRate: 1.5},
+			child: {from: 10, duration: 5},
+			refusedFrame: 12,
+			reason: 'at-or-after-end' as const,
+			allowedFrame: 11,
+			expectedSourceFrame: 13.5,
+		},
+		{
+			name: 'playbackRate 1.5, duration 2 at exact end (frame 10)',
+			parent: {from: 2, sequencePlaybackRate: 1.5},
+			child: {from: 10, duration: 2},
+			refusedFrame: 10,
+			reason: 'at-or-after-end' as const,
+			allowedFrame: 9,
+			expectedSourceFrame: 10.5,
+		},
+		{
+			name: 'playbackRate 0.7, duration 21 at exact end (frame 30)',
+			parent: {from: 0, sequencePlaybackRate: 0.7},
+			child: {from: 0, duration: 21},
+			refusedFrame: 30,
+			reason: 'at-or-after-end' as const,
+			allowedFrame: 29,
+			expectedSourceFrame: 20.3,
+		},
+		{
+			name: 'trimmed playbackRate 0.3 at exact end (frame 120)',
+			parent: {
+				from: 0,
+				trimBefore: 5,
+				sequencePlaybackRate: 0.3,
+				duration: 200,
+			},
+			child: {from: 11, duration: 30},
+			refusedFrame: 120,
+			reason: 'at-or-after-end' as const,
+			allowedFrame: 119,
+			expectedSourceFrame: 40.7,
+		},
+		{
+			name: 'trimmed playbackRate 0.9 at exact start (frame 30)',
+			parent: {
+				from: 0,
+				trimBefore: 10,
+				sequencePlaybackRate: 0.9,
+				duration: 200,
+			},
+			child: {from: 37, duration: 10},
+			refusedFrame: 30,
+			reason: 'at-or-before-start' as const,
+			allowedFrame: 31,
+			expectedSourceFrame: 37.9,
+		},
+	];
+
+	for (const c of cases) {
+		const nestedTrack = getTrack(c.child, c.parent);
+		expect(
+			getEditorSequenceSplit({
+				track: nestedTrack,
+				propStatuses: {},
+				frame: c.refusedFrame,
+			}),
+		).toEqual({canSplit: false, reason: c.reason});
+
+		expect(
+			getEditorSequenceSplit({
+				track: nestedTrack,
+				propStatuses: {},
+				frame: c.allowedFrame,
+			}),
+		).toEqual({
+			canSplit: true,
+			sourceFrame: expect.closeTo(c.expectedSourceFrame, 8),
+		});
+	}
+
+	// Two-level nested playback rates whose exact end lands on frame 22:
+	// 2 + (3 + (5 + 4) / 1.5) / 0.45 = 2 + 9 / 0.45 = 22
+	const deepTracks = getTracks([
+		makeSequence('outer', {
+			from: 2,
+			duration: 200,
+			sequencePlaybackRate: 0.45,
+		}),
+		makeSequence('middle', {
+			parent: 'outer',
+			from: 3,
+			duration: 100,
+			sequencePlaybackRate: 1.5,
+		}),
+		makeSequence('inner', {
+			parent: 'middle',
+			from: 5,
+			duration: 4,
+		}),
+	]);
+	const deepTrack = deepTracks.find(({sequence}) => sequence.id === 'inner')!;
+	expect(
+		getEditorSequenceSplit({
+			track: deepTrack,
+			propStatuses: {},
+			frame: 22,
+		}),
+	).toEqual({canSplit: false, reason: 'at-or-after-end'});
+	expect(
+		getEditorSequenceSplit({
+			track: deepTrack,
+			propStatuses: {},
+			frame: 21,
+		}),
+	).toEqual({
+		canSplit: true,
+		sourceFrame: expect.closeTo(5 + 4 - 0.675, 8),
+	});
+});

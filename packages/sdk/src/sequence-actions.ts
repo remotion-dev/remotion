@@ -208,19 +208,25 @@ export const getEditorSequenceSplitEligibility = ({
 			sequence.duration === Infinity
 				? Infinity
 				: sequence.from + sequence.duration;
+		const startTolerance =
+			Number.EPSILON * Math.max(1, Math.abs(splitFrame), Math.abs(start)) * 64;
 
-		if (splitFrame <= start) {
+		if (splitFrame <= start + startTolerance) {
 			return {
 				canSplit: false,
 				reason: 'at-or-before-start',
 			};
 		}
 
-		if (splitFrame >= end) {
-			return {
-				canSplit: false,
-				reason: 'at-or-after-end',
-			};
+		if (end !== Infinity) {
+			const endTolerance =
+				Number.EPSILON * Math.max(1, Math.abs(splitFrame), Math.abs(end)) * 64;
+			if (splitFrame >= end - endTolerance) {
+				return {
+					canSplit: false,
+					reason: 'at-or-after-end',
+				};
+			}
 		}
 	}
 
