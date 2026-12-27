@@ -881,6 +881,35 @@ test.runIf(server.browser === 'chromium')(
 								/>
 							))}
 						</div>
+						{['inset(2px)', 'inset(2px round 2px)'].map((clipPath, index) => (
+							<div
+								key={clipPath}
+								style={{
+									position: 'absolute',
+									left: nestedBackdrop.width + 8 + index * 20,
+									top: 64,
+									width: 12,
+									height: 16,
+									background:
+										'linear-gradient(black 6px,white 6px 10px,black 10px)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 0,
+										top: 2,
+										width: 12,
+										height: 12,
+										opacity: 0.7,
+										transform: 'scale(1.5)',
+										clipPath,
+										backdropFilter: 'brightness(0)',
+									}}
+								/>
+							</div>
+						))}
+
 						<div
 							style={{
 								position: 'absolute',

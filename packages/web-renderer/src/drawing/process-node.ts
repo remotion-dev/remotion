@@ -620,7 +620,7 @@ export const processNode = async ({
 	// text in device space here would discard the inverse sampling transform.
 	const transformedInset =
 		hasBackdropInset &&
-		scale === 1 &&
+		(scale === 1 || uniformScale) &&
 		totalMatrix.is2D &&
 		(totalMatrix.b !== 0 || totalMatrix.a < 0 || uniformScale) &&
 		totalMatrix.a === totalMatrix.d &&
@@ -1819,7 +1819,10 @@ export const processNode = async ({
 					!filter &&
 					!precompositing.needsMaskImage &&
 					!precompositing.needsBlendMode)) &&
-			(scale === 1 || totalMatrix.isIdentity) &&
+			(scale === 1 ||
+				totalMatrix.isIdentity ||
+				(scaledInput &&
+					(transformedInset || computedStyle.clipPath.startsWith('inset(')))) &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			(hasBackdropInset ||
@@ -1831,8 +1834,7 @@ export const processNode = async ({
 			typeof clip === 'string' &&
 			supportsBackdropClip(computedStyle.backdropFilter) &&
 			(totalMatrix.isIdentity || transformedInset) &&
-			(layerScale === scale ||
-				(transformedInset && layerScale === totalMatrix.a));
+			(layerScale === scale || (transformedInset && scaledInput));
 		// A fading panel blurs the paint behind it before the group
 		// opacity is applied to both the blur and its children.
 		const fadingBackdrop = Boolean(
@@ -1852,7 +1854,7 @@ export const processNode = async ({
 		// one local device pixel spans one parent pixel. Express the parent
 		// in layer coordinates so both blur and color filters read it directly.
 		const directInput =
-			isolatedBackdrop &&
+			(isolatedBackdrop || (clippedBackdrop && scaledInput)) &&
 			totalMatrix.b === 0 &&
 			totalMatrix.a > 0 &&
 			!totalMatrix.isIdentity;
