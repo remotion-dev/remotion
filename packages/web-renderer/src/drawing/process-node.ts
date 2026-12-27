@@ -1540,9 +1540,11 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
+		// Chromium flattens the clipped group at layout resolution even
+		// when the export enlarges the destination before projection.
 		if (
 			is3DPrecomposition &&
-			scale === 1 &&
+			Number.isInteger(scale) &&
 			fullLayer.scale > 1 &&
 			fullLayer.rect === precomposeRect &&
 			(totalMatrix.m14 || totalMatrix.m24) &&
