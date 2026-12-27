@@ -2154,7 +2154,17 @@ export const processNode = async ({
 									? computedStyle.backgroundColor
 									: null,
 							texture: projection
-								? {canvas: projection.canvas, x: 0, y: 0}
+								? {
+										canvas: projection.canvas,
+										x: 0,
+										y: 0,
+										// Chromium samples a standalone bitmap at pixel centers.
+										// A crop or composed layer still has an antialiased clip.
+										hardEdges:
+											Boolean(directBitmap) &&
+											projection.source.width === projection.canvas.width &&
+											projection.source.height === projection.canvas.height,
+									}
 								: {canvas: drawable, x, y},
 							matrix: new DOMMatrix()
 								.scale(scale)

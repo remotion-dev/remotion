@@ -34,11 +34,10 @@ export const getProjectedCanvas = (
 		height <= 0 ||
 		canvas.width === 0 ||
 		canvas.height === 0 ||
-		(direct
-			? canvas.width === width && canvas.height === height
-			: canvas.width <= width ||
+		(!direct &&
+			(canvas.width <= width ||
 				canvas.height <= height ||
-				canvas.width / width !== canvas.height / height) ||
+				canvas.width / width !== canvas.height / height)) ||
 		!fitsCropBudget(canvas.width, canvas.height) ||
 		(!isColorTransparent(parent.backgroundColor) &&
 			!parent.backgroundColor.startsWith('rgb(')) ||
@@ -115,7 +114,8 @@ export const getProjectedCanvas = (
 		fit.destY < 0 ||
 		fit.destX + fit.destWidth > width ||
 		fit.destY + fit.destHeight > height ||
-		((style.objectFit !== 'none' || fit.pixelAligned) &&
+		((canvas.width !== width || canvas.height !== height) &&
+			(style.objectFit !== 'none' || fit.pixelAligned) &&
 			fit.bitmap.width === canvas.width &&
 			fit.bitmap.height === canvas.height)
 	)

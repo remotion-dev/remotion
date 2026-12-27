@@ -115,6 +115,7 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 								if (!canvas) return;
 								const ctx = canvas.getContext('2d')!;
 								ctx.fillStyle = 'white';
+								ctx.fillRect(0, 0, canvas.width, 4 * density);
 								for (let x = 4; x < 44; x += 4)
 									ctx.fillRect(
 										x * density,

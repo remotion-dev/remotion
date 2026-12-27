@@ -94,6 +94,7 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
   // over its solid backing. A transparent backing leaves the texel intact.
   let backing = vec4f(vertex.paint.rgb, 1.) * vertex.alpha;
   let color = texel + backing * (1. - texel.a);
+  if (vertex.paint.w > 1.5) { return color; }
   let d = min(vertex.edges.xy, vertex.edges.zw);
   return color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
 }
@@ -135,6 +136,7 @@ export type ProjectedPanel = {
 	| {
 			texture: {
 				canvas: OffscreenCanvas | HTMLCanvasElement;
+				hardEdges?: boolean;
 				x: number;
 				y: number;
 			};
@@ -520,7 +522,7 @@ const createRenderer = async (signal: AbortSignal) => {
 						m.e,
 						m.f,
 						m.m44,
-						sampleThinStrip ? (multisampled ? 2 : 1) : 0,
+						input?.hardEdges ? 2 : sampleThinStrip ? (multisampled ? 2 : 1) : 0,
 						bounds.width,
 						bounds.height,
 						2 / w,
