@@ -11,7 +11,7 @@ export const canRoundBackdrop = (
 	style: CSSStyleDeclaration,
 	radius: number,
 	scale: number,
-	allowFractionalBorder = false,
+	allowFractionalBorder: boolean | null,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&

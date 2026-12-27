@@ -302,7 +302,8 @@ export const drawElement = async ({
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.clipPath === 'none' ||
+			(plane?.masked && internalState.promotedClip === element)) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&

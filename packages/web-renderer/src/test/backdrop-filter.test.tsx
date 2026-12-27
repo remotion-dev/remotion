@@ -427,6 +427,31 @@ const ScaledMask = () => (
 					'linear-gradient(90deg,transparent 4px,black 4px 8px,transparent 8px)',
 			}}
 		/>
+		<div
+			style={{
+				position: 'absolute',
+				left: 70,
+				top: 40,
+				width: 16,
+				height: 16,
+				clipPath: 'inset(2px)',
+				backdropFilter: 'invert(1)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		>
+			{/* Resolve the inherited inset against this smaller box. */}
+			<div
+				style={{
+					position: 'absolute',
+					left: 3,
+					top: 3,
+					width: 10,
+					height: 10,
+					background: 'red',
+					clipPath: 'inherit',
+				}}
+			/>
+		</div>
 	</>
 );
 const InvertedMask = () => (

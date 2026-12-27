@@ -82,7 +82,8 @@ const supportsBlur = (
 	const radius = parseFloat(style.borderRadius) * scale;
 	if (
 		style.borderRadius !== '0px' &&
-		(style.maskImage !== 'none' || !canRoundBackdrop(style, radius, scale))
+		(style.maskImage !== 'none' ||
+			!canRoundBackdrop(style, radius, scale, null))
 	)
 		return false;
 	let seekingContainingBlock = false;

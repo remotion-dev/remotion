@@ -444,7 +444,10 @@ export const processNode = async ({
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
+		// An inset with rounded corners would otherwise promote itself again.
+		filterHandled:
+			internalState.filteredLayer === element ||
+			internalState.promotedClip === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -1850,6 +1853,15 @@ export const processNode = async ({
 			}
 		};
 
+		const promotedClip =
+			precompositing.needsSvgClip &&
+			(filter ||
+				(precompositing.needsMaskImage &&
+					hasBackdrop &&
+					element instanceof HTMLElement &&
+					typeof precompositing.needsSvgClip === 'string'))
+				? element
+				: null;
 		const capture = async (cutout: DOMRect) => {
 			internalState.rasterImageLoaderState.signal?.throwIfAborted();
 			const sourceContext = await createLayer({
@@ -1859,6 +1871,7 @@ export const processNode = async ({
 				element,
 				logLevel,
 				internalState:
+					promotedClip ||
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
@@ -1895,9 +1908,8 @@ export const processNode = async ({
 								layoutRoot: internalState.layoutRoot ?? rootElement,
 								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
-								// Only skip clips reapplied to the completed filter layer.
-								promotedClip:
-									filter && precompositing.needsSvgClip ? element : null,
+								// Skip clips reapplied after filtering or masking the layer.
+								promotedClip,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
