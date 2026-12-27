@@ -675,7 +675,11 @@ test.runIf(server.browser === 'chromium')(
 test.runIf(server.browser === 'chromium')(
 	'fits a zoomed canvas in layout pixels before doubling the export resolution',
 	async () => {
-		const render = async (fit: boolean, wrapped = false, opacity = 1) =>
+		const render = async (
+			fit: boolean,
+			wrapped = false,
+			fadeHeight: number | null = null,
+		) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -690,9 +694,9 @@ test.runIf(server.browser === 'chromium')(
 										? {
 												position: 'absolute',
 												width: 16,
-												height: 16,
+												height: fadeHeight ?? 16,
 												overflow: 'hidden',
-												opacity,
+												opacity: fadeHeight === null ? 1 : 0.5,
 												transform: 'scale(2)',
 												transformOrigin: '0 0',
 											}
@@ -715,7 +719,7 @@ test.runIf(server.browser === 'chromium')(
 										left: 0,
 										top: fit ? 0 : wrapped ? 4 : 8,
 										width: 16,
-										height: fit ? 16 : 9,
+										height: fit ? (fadeHeight ?? 16) : 9,
 										objectFit: fit ? 'contain' : 'fill',
 										transform: wrapped ? 'none' : 'scale(2)',
 										transformOrigin: '0 0',
@@ -742,10 +746,13 @@ test.runIf(server.browser === 'chromium')(
 			expect(result.mismatchedPixels).toBe(0);
 		}
 
-		const faded = await compareNativePixels(
-			await render(false, true, 0.5),
-			await render(true, true, 0.5),
-		);
-		expect(faded.mismatchedPixels).toBe(0);
+		// The letterbox also rounds to 4 when the container is 16.25px tall.
+		for (const height of [16, 16.25]) {
+			const faded = await compareNativePixels(
+				await render(false, true, height),
+				await render(true, true, height),
+			);
+			expect(faded.mismatchedPixels).toBe(0);
+		}
 	},
 );

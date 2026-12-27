@@ -576,7 +576,7 @@ const drawReplacedElement = async ({
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
 	// A fade or clip can move the zoom into the intermediate surface.
 	// For contain, align the letterbox edges before that zoom when the
-	// layer and the canvas still share a whole-pixel layout grid.
+	// canvas starts on the layer grid. The fitted size can be fractional.
 	const layerBox =
 		isChromium &&
 		drawable instanceof HTMLCanvasElement &&
@@ -589,10 +589,7 @@ const drawReplacedElement = async ({
 			? drawable.getBoundingClientRect()
 			: null;
 	const alignedLayer =
-		layerBox &&
-		[layerBox.x, layerBox.y, layerBox.width, layerBox.height].every(
-			Number.isInteger,
-		);
+		layerBox && Number.isInteger(layerBox.x) && Number.isInteger(layerBox.y);
 	// The walker moves transforms on the canvas or its ancestors into
 	// the drawing context. Allow the remaining identity matrices when
 	// the measured bounds still use the layout pixel grid.
