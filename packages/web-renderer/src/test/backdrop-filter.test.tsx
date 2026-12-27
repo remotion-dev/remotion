@@ -803,7 +803,7 @@ test.runIf(server.browser === 'chromium')(
 								left: nestedBackdrop.width + 48,
 								top: 0,
 								width: 24,
-								height: 96,
+								height: 112,
 								background: 'linear-gradient(90deg,red 50%, blue 50%)',
 							}}
 						>
@@ -828,6 +828,24 @@ test.runIf(server.browser === 'chromium')(
 									}}
 								/>
 							))}
+							{['translateX(0.5px)', 'rotate(90deg)'].map(
+								(transform, index) => (
+									<div
+										key={transform}
+										style={{
+											position: 'absolute',
+											left: 1 + index * 12,
+											top: 100,
+											width: 10,
+											height: 10,
+											transform,
+											backdropFilter: 'invert(1)',
+											opacity: 0.8,
+											maskImage: 'linear-gradient(black 50%, transparent 50%)',
+										}}
+									/>
+								),
+							)}
 						</div>
 						<div
 							style={{

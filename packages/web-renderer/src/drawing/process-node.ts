@@ -560,9 +560,11 @@ export const processNode = async ({
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		maskFilter &&
-		(scale === 1 || uniformScale) &&
 		measured.is2D &&
-		(measured.b !== 0 || measured.a < 0 || uniformScale) &&
+		(measured.b !== 0 ||
+			measured.a < 0 ||
+			uniformScale ||
+			(measured.a === 1 && !measured.isIdentity)) &&
 		measured.a === measured.d &&
 		measured.b === -measured.c &&
 		!precompositing.needs3DTransformViaWebGL &&
