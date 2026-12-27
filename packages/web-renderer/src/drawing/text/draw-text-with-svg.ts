@@ -181,6 +181,7 @@ const copyRuns = (
 		);
 		copyTypography(run, style);
 		if (item && run instanceof HTMLLIElement) {
+			run.style.alignContent = style.alignContent;
 			run.style.listStyleType = style.listStyleType;
 			run.style.listStylePosition = style.listStylePosition;
 			run.style.boxSizing = style.boxSizing;
@@ -223,6 +224,15 @@ const copyRuns = (
 			'visibility',
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
+		// An absolutely positioned clone cannot collapse its first margin.
+		// The live list's measured origin already includes a collapsed margin.
+		if (
+			item &&
+			!target.firstElementChild &&
+			style.marginTop !== '0px' &&
+			child.getBoundingClientRect().top === source.getBoundingClientRect().top
+		)
+			run.style.marginTop = '0';
 		if (child.hasAttribute('lang')) run.lang = child.lang;
 		if (!copyRuns(child, run, horizontal)) return false;
 		target.append(run);

@@ -89,11 +89,15 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</li>
 								<li>Ship</li>
 							</ol>
-							<ul style={{margin: 0, paddingLeft: 20, width: 40}}>
-								<li>One</li>
-								<li style={{listStyleType: 'circle'}}>Two</li>
-								<li style={{listStyleType: 'square'}}>Three</li>
-							</ul>
+							<div>
+								<ul style={{margin: 0, paddingLeft: 20, width: 40}}>
+									<li style={{marginTop: 6, height: 25, alignContent: 'end'}}>
+										One
+									</li>
+									<li style={{listStyleType: 'circle'}}>Two</li>
+									<li style={{listStyleType: 'square'}}>Three</li>
+								</ul>
+							</div>
 						</div>
 					) : null}
 					{chromium
