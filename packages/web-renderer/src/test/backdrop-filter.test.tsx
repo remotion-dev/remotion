@@ -694,6 +694,21 @@ test.runIf(server.browser === 'chromium')(
 									<div style={{width: 12, height: 8, background: 'yellow'}} />
 								</div>
 							))}
+							{['translateX(0.5px)', 'scale(1.25)'].map((transform, index) => (
+								<div
+									key={transform}
+									style={{
+										position: 'absolute',
+										left: 4 + index * 24,
+										top: 76,
+										width: 16,
+										height: 16,
+										transform,
+										opacity: 0.7,
+										backdropFilter: 'invert(1)',
+									}}
+								/>
+							))}
 						</div>
 						<div
 							style={{

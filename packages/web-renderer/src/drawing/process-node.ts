@@ -618,7 +618,12 @@ export const processNode = async ({
 		precompositing.needsIsolation &&
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
-		(scale === 1 || totalMatrix.isIdentity) &&
+		(scale === 1 ||
+			(flatPanel &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0 &&
+				totalMatrix.a === totalMatrix.d &&
+				(totalMatrix.a === 1 || uniformScale))) &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
@@ -1732,16 +1737,15 @@ export const processNode = async ({
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && (backdropBlur || fadingFilter)));
 		// Filter the parent paint before fading the panel and its children.
-		// When zoom is baked into the bitmap, each texel still spans one
+		// For a scaled translation or a zoom baked into the bitmap, each texel spans one
 		// parent pixel. Keep the cutout origin in that same device grid.
-		const zoomedFade =
+		const alignedFade =
 			fadingPanel &&
-			uniformScale &&
-			layerScale === totalMatrix.a &&
-			layerScale !== 1 &&
+			(uniformScale || (scale !== 1 && !totalMatrix.isIdentity)) &&
+			layerScale === scale * totalMatrix.a &&
 			!fullLayer.projectedRect;
 		const fadingBackdrop = Boolean(
-			zoomedFade ||
+			alignedFade ||
 			(fadingPanel && layerScale === scale && !fullLayer.projectedRect),
 		);
 		const maskedBackdrop =
@@ -1765,13 +1769,15 @@ export const processNode = async ({
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingFilter),
 						canvas: context.canvas,
 						parent: rasterParent,
-						origin: zoomedFade
+						origin: alignedFade
 							? {
 									x: Math.round(
-										layerRect.x * layerScale + totalMatrix.e - rasterParent.x,
+										layerRect.x * layerScale +
+											(totalMatrix.e - rasterParent.x) * scale,
 									),
 									y: Math.round(
-										layerRect.y * layerScale + totalMatrix.f - rasterParent.y,
+										layerRect.y * layerScale +
+											(totalMatrix.f - rasterParent.y) * scale,
 									),
 								}
 							: (fullLayer.backdropOrigin ?? null),
@@ -2294,7 +2300,7 @@ export const processNode = async ({
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			if (
-				(opacityCanvas || zoomedFade) &&
+				(opacityCanvas || alignedFade) &&
 				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&

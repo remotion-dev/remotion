@@ -487,13 +487,13 @@ const projectBackdrop = (
 // An untransformed fading panel shares its parent's export scale.
 // Convert the cutout offset from CSS pixels to the parent bitmap once.
 const fadeOrigin = (plane: BackdropOptions['plane'], scale: number) => {
-	if (!plane?.fading || !plane.matrix.is2D || scale === 1) return null;
-	if (plane.matrix.isIdentity)
+	if (!plane?.fading || !plane.matrix.is2D) return null;
+	if (scale !== 1 && plane.matrix.isIdentity)
 		return {
 			x: (plane.rect.x - plane.parent.x) * scale,
 			y: (plane.rect.y - plane.parent.y) * scale,
 		};
-	return plane.matrix.a === scale ? plane.origin : null;
+	return plane.origin;
 };
 
 export const drawBackdropColor = async ({
