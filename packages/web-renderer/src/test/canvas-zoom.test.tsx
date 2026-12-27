@@ -675,7 +675,7 @@ test.runIf(server.browser === 'chromium')(
 test.runIf(server.browser === 'chromium')(
 	'fits a zoomed canvas in layout pixels before doubling the export resolution',
 	async () => {
-		const render = async (fit: boolean, wrapped = false) =>
+		const render = async (fit: boolean, wrapped = false, opacity = 1) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -692,6 +692,7 @@ test.runIf(server.browser === 'chromium')(
 												width: 16,
 												height: 16,
 												overflow: 'hidden',
+												opacity,
 												transform: 'scale(2)',
 												transformOrigin: '0 0',
 											}
@@ -712,7 +713,7 @@ test.runIf(server.browser === 'chromium')(
 									style={{
 										position: 'absolute',
 										left: 0,
-										top: fit ? 0 : 8,
+										top: fit ? 0 : wrapped ? 4 : 8,
 										width: 16,
 										height: fit ? 16 : 9,
 										objectFit: fit ? 'contain' : 'fill',
@@ -740,5 +741,11 @@ test.runIf(server.browser === 'chromium')(
 			);
 			expect(result.mismatchedPixels).toBe(0);
 		}
+
+		const faded = await compareNativePixels(
+			await render(false, true, 0.5),
+			await render(true, true, 0.5),
+		);
+		expect(faded.mismatchedPixels).toBe(0);
 	},
 );

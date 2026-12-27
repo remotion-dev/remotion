@@ -574,6 +574,25 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
+	// A fade or clip can move the zoom into the intermediate surface.
+	// For contain, align the letterbox edges before that zoom when the
+	// layer and the canvas still share a whole-pixel layout grid.
+	const layerBox =
+		isChromium &&
+		drawable instanceof HTMLCanvasElement &&
+		objectFit === 'contain' &&
+		layerTranslation &&
+		!layerTranslation.x &&
+		!layerTranslation.y &&
+		!parentZoom &&
+		!inset
+			? drawable.getBoundingClientRect()
+			: null;
+	const alignedLayer =
+		layerBox &&
+		[layerBox.x, layerBox.y, layerBox.width, layerBox.height].every(
+			Number.isInteger,
+		);
 	// The walker moves transforms on the canvas or its ancestors into
 	// the drawing context. Allow the remaining identity matrices when
 	// the measured bounds still use the layout pixel grid.
@@ -585,7 +604,8 @@ const drawReplacedElement = async ({
 			drawable,
 			fitted &&
 				(contextToDraw.getTransform().isIdentity ||
-					(!layerTranslation && !parentZoom))
+					(!layerTranslation && !parentZoom) ||
+					alignedLayer)
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
@@ -659,7 +679,7 @@ const drawReplacedElement = async ({
 	const snapOrigin = snappedCover
 		? dimensions
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
+			? (layerBox ?? drawable.getBoundingClientRect())
 			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
