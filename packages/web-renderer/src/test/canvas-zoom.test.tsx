@@ -677,8 +677,8 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		const render = async (
 			fit: boolean,
-			wrapped = false,
-			fadeHeight: number | null = null,
+			wrapped: boolean,
+			fadeHeight: number | null,
 		) =>
 			(
 				await renderStillOnWeb({
@@ -737,11 +737,11 @@ test.runIf(server.browser === 'chromium')(
 			).blob({format: 'png'});
 		// The centered 16×9 image begins at 3.5 CSS pixels. Chromium rounds
 		// that edge to 4 before the 2× transform moves it to 8.
-		const control = await render(false);
+		const control = await render(false, false, null);
 		for (const wrapped of [false, true]) {
 			const result = await compareNativePixels(
 				control,
-				await render(true, wrapped),
+				await render(true, wrapped, null),
 			);
 			expect(result.mismatchedPixels).toBe(0);
 		}
