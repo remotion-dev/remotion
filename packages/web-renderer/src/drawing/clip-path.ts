@@ -307,7 +307,11 @@ export const getClipTemplate = (use: SVGUseElement) => {
 // A shape can itself be clipped. Only move its clip into an isolated
 // mask when the referenced geometry is self-contained.
 export const getInnerClip = (node: Element, value: string) => {
-	if (!value.startsWith('url(') || !isClipShape(node)) return null;
+	if (
+		!value.startsWith('url(') ||
+		(!(node instanceof SVGClipPathElement) && !isClipShape(node))
+	)
+		return null;
 	const parsed = parseClipPath(value, new DOMRect());
 	if (parsed.type !== 'url') return null;
 	const inner = getReferencedClipPath(parsed.source, node);

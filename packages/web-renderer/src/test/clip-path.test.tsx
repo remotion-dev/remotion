@@ -38,6 +38,45 @@ test('measures side radii from the clip center on each axis', () => {
 	});
 });
 
+test('a clip on a clipPath intersects all shapes at export scale', async (t) => {
+	await expectNativePixels({
+		composition: {
+			id: 'NestedClip',
+			width: 96,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<svg width="0" height="0" style={{position: 'absolute'}}>
+						<defs>
+							<clipPath id="stripe">
+								<rect x={20} y={8} width={56} height={48} />
+							</clipPath>
+							<clipPath id="bars" clipPath="url(#stripe)">
+								<rect width={96} height={24} />
+								<rect y={36} width={96} height={28} />
+							</clipPath>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'blue',
+							clipPath: 'url(#bars)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		// WebKit resamples the native CSS scale wrapper, leaving a 1px
+		// fringe on these otherwise integral edges. Compare at layout size there.
+		scale: t.task.file.projectName === 'webkit' ? 1 : 2,
+	});
+});
+
 test('renders circle and ellipse side radii like equivalent explicit lengths', async () => {
 	const pairs = [
 		['circle()', 'circle(40px)'],
