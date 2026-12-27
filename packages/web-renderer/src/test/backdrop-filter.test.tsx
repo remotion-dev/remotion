@@ -885,6 +885,15 @@ const DoubleGlass = () => (
 				backgroundImage: 'linear-gradient(90deg,red 50%,transparent 50%)',
 				backdropFilter: i === 0 ? 'invert(1)' : 'blur(1px) invert(1)',
 			})),
+			// A larger blur downsamples the inverted backdrop before applying opacity.
+			{
+				left: 40,
+				top: 22,
+				width: 6,
+				height: 6,
+				backdropFilter: 'invert(1) blur(4px)',
+				filter: 'opacity(0.6666667)',
+			},
 			{left: 4, top: 30, transform: 'rotate(90deg)', opacity: 2 / 3},
 			{left: 28, top: 30, transform: 'rotateY(60deg)'},
 			{

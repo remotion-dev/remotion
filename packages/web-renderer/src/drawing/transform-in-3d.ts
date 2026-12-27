@@ -44,7 +44,8 @@ const fsSource = `
 			vec4 p = texture2D(uTexture, uv);
 			vec3 rgb = p.a * uColor[3].rgb + p.r * uColor[0].rgb
 				+ p.g * uColor[1].rgb + p.b * uColor[2].rgb;
-			gl_FragColor = vec4(clamp(rgb, vec3(0.), vec3(p.a)), p.a);
+			// Opacity scales both alpha and premultiplied RGB.
+			gl_FragColor = vec4(clamp(rgb, vec3(0.), vec3(p.a)), p.a) * uColor[3].a;
 		}
 `;
 
