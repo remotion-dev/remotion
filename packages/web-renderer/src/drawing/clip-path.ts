@@ -411,11 +411,13 @@ export const getInsetRect = (rect: DOMRect, inset: ClipPathInset) =>
 
 export function setClipPath({
 	ctx,
+	clipScale = 1,
 	clipPath,
 	rect,
 	element,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
+	clipScale?: number;
 	clipPath: string;
 	rect: DOMRect;
 	element: Element;
@@ -427,6 +429,10 @@ export function setClipPath({
 	}
 
 	ctx.save();
+	// Backdrop samples are already in bitmap pixels. Scale only the CSS
+	// path and restore the drawing transform while keeping the clip active.
+	const matrix = clipScale === 1 ? null : ctx.getTransform();
+	if (matrix) ctx.scale(clipScale, clipScale);
 
 	switch (parsed.type) {
 		case 'url': {
@@ -500,6 +506,7 @@ export function setClipPath({
 			break;
 	}
 
+	if (matrix) ctx.setTransform(matrix);
 	return () => {
 		ctx.restore();
 	};

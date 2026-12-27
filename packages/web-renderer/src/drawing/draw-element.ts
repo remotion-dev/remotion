@@ -306,8 +306,6 @@ export const drawElement = async ({
 		computedStyle.clipPath !== 'none' &&
 		chromiumBackdrop &&
 		supportsBackdropClip(backdropFilter) &&
-		(scale === 1 ||
-			(plane?.deferredBlur && internalState.promotedClip === element)) &&
 		zoom === 1 &&
 		totalMatrix.isIdentity &&
 		/^(inset|circle|ellipse|polygon|path)\(.+\)$/.test(
@@ -714,6 +712,7 @@ export const drawElement = async ({
 				: {
 						[Symbol.dispose]: setClipPath({
 							ctx: context,
+							clipScale: scale,
 							clipPath: computedStyle.clipPath, // Insets use snapped panel edges. Curved and diagonal paths
 							// keep their fractional layout coordinates.
 							rect: computedStyle.clipPath.startsWith('inset(') ? panel : rect,

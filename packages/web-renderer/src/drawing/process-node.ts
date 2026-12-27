@@ -1819,7 +1819,7 @@ export const processNode = async ({
 					!filter &&
 					!precompositing.needsMaskImage &&
 					!precompositing.needsBlendMode)) &&
-			scale === 1 &&
+			(scale === 1 || totalMatrix.isIdentity) &&
 			opacity < 1 &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			(hasBackdropInset ||
@@ -1831,7 +1831,6 @@ export const processNode = async ({
 			typeof clip === 'string' &&
 			supportsBackdropClip(computedStyle.backdropFilter) &&
 			(totalMatrix.isIdentity || transformedInset) &&
-			scale === 1 &&
 			(layerScale === scale ||
 				(transformedInset && layerScale === totalMatrix.a));
 		// A fading panel blurs the paint behind it before the group

@@ -843,10 +843,44 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			composition: {
 				...nestedBackdrop,
-				width: nestedBackdrop.width + 48,
+				width: nestedBackdrop.width + 72,
 				component: () => (
 					<>
 						<nestedBackdrop.component />
+						<div
+							style={{
+								position: 'absolute',
+								left: nestedBackdrop.width + 48,
+								top: 0,
+								width: 24,
+								height: 96,
+								background: 'linear-gradient(90deg,red 50%,blue 50%)',
+							}}
+						>
+							{[
+								'inset(2px 3px)',
+								'polygon(0 0, 75% 0, 75% 100%, 0 100%)',
+								'path("M 4 4 H 16 V 16 H 4 Z")',
+								'inset(3px)',
+							].map((clipPath, index) => (
+								<div
+									key={clipPath}
+									style={{
+										position: 'absolute',
+										left: 2,
+										top: 4 + index * 24,
+										width: 20,
+										height: 20,
+										opacity: index === 3 ? 0.7 : 1,
+										backdropFilter:
+											index === 0 || index === 3
+												? 'invert(1)'
+												: 'blur(1px) invert(1)',
+										clipPath,
+									}}
+								/>
+							))}
+						</div>
 						<div
 							style={{
 								position: 'absolute',
