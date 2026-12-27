@@ -414,6 +414,20 @@ test.runIf(server.browser === 'chromium')(
 );
 
 const TranslatedPanel = () => <Translated rounded={false} />;
+const GradientGlass = () => (
+	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				borderRadius: 8,
+				backdropFilter: 'invert(1)',
+				backgroundImage:
+					'linear-gradient(90deg, transparent 25%, red 25% 75%, transparent 75%)',
+			}}
+		/>
+	</div>
+);
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
 		<Translated rounded />
@@ -603,6 +617,17 @@ test.runIf(server.browser === 'chromium')(
 					frame: 0,
 				})),
 				{composition: zoomedBackdrop, frame: 1},
+				{
+					composition: {
+						id: 'gradient-glass',
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+						component: GradientGlass,
+					},
+					frame: 0,
+				},
 			],
 		});
 	},

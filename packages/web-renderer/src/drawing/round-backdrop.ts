@@ -3,6 +3,7 @@ import {
 	getBackdropGradients,
 	maxBackdropRadius,
 } from './backdrop-gradients';
+import {splitAtTopLevel} from './background-image-rect';
 import {getShadowOutsets} from './draw-box-shadow';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
@@ -14,7 +15,10 @@ export const canRoundBackdrop = (
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
-	style.backgroundImage === 'none' &&
+	(style.backgroundImage === 'none' ||
+		(style.backgroundImage.startsWith('linear-gradient(') &&
+			style.backgroundBlendMode === 'normal' &&
+			splitAtTopLevel(style.backgroundImage, ',').length === 1)) &&
 	style.backgroundClip === 'border-box' &&
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
