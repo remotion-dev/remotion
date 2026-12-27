@@ -620,11 +620,14 @@ export const processNode = async ({
 	const singleBlur =
 		brightness && /^blur\([^)]+\)$/.test(computedStyle.backdropFilter);
 	const panelFilter = precompositing.needsFilterPrecompositing;
+	const opacityFilter = panelFilter?.startsWith('opacity(')
+		? /^opacity\(([\d.e+-]+)\)$/.exec(panelFilter)
+		: null;
 	const colorFilter =
 		panelFilter &&
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
-		isBackdropColorFilter(panelFilter);
+		(isBackdropColorFilter(panelFilter) || Boolean(opacityFilter));
 	// A clip or mask applies to the group after both filters, even at full opacity.
 	const groupedColor =
 		colorFilter &&
@@ -2088,9 +2091,6 @@ export const processNode = async ({
 
 		// Chromium rounds filtered border and text coverage against the backdrop.
 		// An intermediate opacity surface rounds channel values twice.
-		const opacityFilter = filter?.startsWith('opacity(')
-			? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
-			: null;
 		const finalOpacity =
 			opacityFilter &&
 			computedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&

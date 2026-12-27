@@ -624,16 +624,20 @@ export const drawBackdropColor = async ({
 };
 
 // Keep native capture eligibility separate from DOM-only filter chains.
-const splitBackdropBlur = (filter: string) => {
+const splitBackdropBlur = (filter: string, filteredPanel = false) => {
 	if (!filter.includes(' ')) return {before: '', blur: filter, after: ''};
 	const parts = filter.split(' ');
 	const index = parts.findIndex((part) => part.startsWith('blur('));
 	if (index < 0) return null;
 	const before = parts.slice(0, index).join(' ');
 	const after = parts.slice(index + 1).join(' ');
+	// An isolated panel appends its foreground opacity after the backdrop chain.
+	const colors = filteredPanel
+		? after.replace(/(?:^| )opacity\([\d.e+-]+\)$/, '')
+		: after;
 	if (
 		(before && !isBackdropColorFilter(before)) ||
-		(after && !isBackdropColorFilter(after))
+		(colors && !isBackdropColorFilter(colors))
 	)
 		return null;
 	return {before, after, blur: parts[index]};
@@ -670,7 +674,7 @@ export const drawBackdropBlur = async ({
 	if (typeof context.filter !== 'string') return false;
 
 	const chain = colorState
-		? splitBackdropBlur(filter)
+		? splitBackdropBlur(filter, Boolean(plane?.filteredBackdrop))
 		: {before: '', blur: filter, after: ''};
 	if (!chain) return false;
 	const plan = getBackdropBlurPlan({

@@ -875,6 +875,16 @@ const DoubleGlass = () => (
 				transform: 'scale(1.25)',
 				backdropFilter: 'blur(2px) invert(1)',
 			},
+			...['none', 'rotate(90deg)', 'rotateY(60deg)'].map((transform, i) => ({
+				left: 8 + i * 12,
+				top: 22,
+				width: 6,
+				height: 6,
+				transform,
+				filter: 'opacity(0.6666667)',
+				backgroundImage: 'linear-gradient(90deg,red 50%,transparent 50%)',
+				backdropFilter: i === 0 ? 'invert(1)' : 'blur(1px) invert(1)',
+			})),
 			{left: 4, top: 30, transform: 'rotate(90deg)', opacity: 2 / 3},
 			{left: 28, top: 30, transform: 'rotateY(60deg)'},
 			{
