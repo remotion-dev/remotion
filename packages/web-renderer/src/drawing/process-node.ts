@@ -2086,6 +2086,8 @@ export const processNode = async ({
 			const {width, height} = rasterDimensions;
 			// A projected canvas can use the backing store even if the viewport
 			// clips the temporary layer. The quad itself clips the original bitmap.
+			// A direct bitmap is sampled in source pixels. Only the destination
+			// projection needs to account for the export scale.
 			const directBitmap =
 				element instanceof HTMLCanvasElement &&
 				(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0) &&
@@ -2106,8 +2108,8 @@ export const processNode = async ({
 				!filter &&
 				opacity === 1 &&
 				!precompositing.needsMaskImage &&
-				scale === 1 &&
-				layerScale === 1 &&
+				((scale === 1 && layerScale === 1) ||
+					(directBitmap && scale > 1 && Number.isInteger(scale))) &&
 				context.filter === 'none' &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 				navigator.gpu &&
@@ -2155,6 +2157,7 @@ export const processNode = async ({
 								? {canvas: projection.canvas, x: 0, y: 0}
 								: {canvas: drawable, x, y},
 							matrix: new DOMMatrix()
+								.scale(scale)
 								.translate(-rasterParent.x, -rasterParent.y)
 								.multiply(totalMatrix)
 								.translate(

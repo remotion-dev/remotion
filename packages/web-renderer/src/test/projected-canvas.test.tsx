@@ -1,13 +1,15 @@
 import {expect, test} from 'vitest';
-import '../symbol-dispose';
 import {
 	getProjectedCanvas,
 	isClippedCanvasGroup,
 } from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import '../symbol-dispose';
+import {renderStillOnWeb} from '../render-still-on-web';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
 import {tiltedOverlay} from './fixtures/tilted-overlay';
+import {compareNativePixels} from './native-reference';
 
 test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	if (
@@ -230,4 +232,52 @@ test('uses layout resolution only for a curved corner or visible overlay', () =>
 	} finally {
 		host.remove();
 	}
+});
+
+test('keeps tilted canvas detail when doubling export resolution', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const render = async (size: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'ScaledTilt',
+					width: 64 * size,
+					height: 48 * size,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<canvas
+							ref={(canvas) => {
+								if (!canvas) return;
+								const ctx = canvas.getContext('2d')!;
+								ctx.fillStyle = 'white';
+								for (let x = 16; x < 176; x += 16) ctx.fillRect(x, 24, 4, 80);
+							}}
+							width={192}
+							height={128}
+							style={{
+								position: 'absolute',
+								left: 8 * size,
+								top: 8 * size,
+								width: 48 * size,
+								height: 32 * size,
+								transform: `perspective(${90 * size}px) rotateY(30deg)`,
+							}}
+						/>
+					),
+				},
+				frame: 0,
+				scale: 2 / size,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const result = await compareNativePixels(await render(2), await render(1));
+	expect(result.mismatchedPixels).toBe(0);
 });
