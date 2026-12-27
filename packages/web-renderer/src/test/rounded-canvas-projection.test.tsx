@@ -1,15 +1,16 @@
+import type {CSSProperties} from 'react';
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {compareNativePixels} from './native-reference';
 
-test('flattens a rounded canvas before projecting it at double resolution', async (t) => {
+test('flattens a clipped canvas before projecting it at double resolution', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
 		return t.skip();
 	const render = async (
 		density: number,
-		clipPath: string | null,
+		clip: CSSProperties,
 		opacity: number,
 	) =>
 		(
@@ -29,9 +30,7 @@ test('flattens a rounded canvas before projecting it at double resolution', asyn
 								width: 48,
 								height: 32,
 								opacity,
-								borderRadius: clipPath === null ? 6 : 0,
-								clipPath: clipPath ?? 'none',
-								overflow: clipPath === null ? 'hidden' : 'visible',
+								...clip,
 								transform: 'perspective(90px) rotateY(30deg)',
 							}}
 						>
@@ -58,21 +57,26 @@ test('flattens a rounded canvas before projecting it at double resolution', asyn
 			})
 		).blob({format: 'png'});
 	// Both bitmaps paint the same stripes on the layout grid.
+	const clips: CSSProperties[] = [
+		{borderRadius: 6, overflow: 'hidden'},
+		{clipPath: 'inset(0 round 6px)'},
+		{clipPath: 'circle(42%)'},
+		{clipPath: 'ellipse(48% 40%)'},
+		{clipPath: 'polygon(0 0,100% 10%,90% 100%,0 90%)'},
+		{maskImage: 'linear-gradient(to right, transparent, black 40%)'},
+		{maskImage: 'radial-gradient(black 45%, transparent 70%)'},
+	];
 	for (const opacity of [1, 0.65]) {
-		for (const clip of [
-			null,
-			'inset(0 round 6px)',
-			'circle(42%)',
-			'ellipse(48% 40%)',
-			'polygon(0 0,100% 10%,90% 100%,0 90%)',
-		]) {
+		for (const clip of clips) {
 			const result = await compareNativePixels(
 				await render(1, clip, opacity),
 				await render(2, clip, opacity),
 			);
 			expect(
 				result.mismatchedPixels,
-				(clip ?? 'border radius') + ' at opacity ' + opacity,
+				(clip.clipPath ?? clip.maskImage ?? 'border radius') +
+					' at opacity ' +
+					opacity,
 			).toBe(0);
 		}
 	}
