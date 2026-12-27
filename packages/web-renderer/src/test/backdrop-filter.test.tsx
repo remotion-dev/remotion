@@ -916,6 +916,38 @@ const DoubleGlass = () => (
 				}}
 			/>
 		))}
+		{/* The red foreground casts a blue shadow. The inverted backdrop must not cast one. */}
+		{['none', 'rotate(90deg)', 'perspective(64px) translateZ(-64px)'].map(
+			(transform, index) => (
+				<div
+					key={transform}
+					style={{
+						position: 'absolute',
+						left: 21,
+						top: 30 + index * 6,
+						width: 4,
+						height: 4,
+						transform,
+						backdropFilter: index === 0 ? 'blur(1px) invert(1)' : 'invert(1)',
+						filter: 'drop-shadow(1px 0 0 blue)',
+						backgroundImage: 'linear-gradient(90deg,red 50%,transparent 50%)',
+					}}
+				/>
+			),
+		)}
+		{/* With no foreground the tilted backdrop must stay visible without a shadow. */}
+		<div
+			style={{
+				position: 'absolute',
+				left: 0,
+				top: 32,
+				width: 4,
+				height: 12,
+				transform: 'rotateY(60deg)',
+				backdropFilter: 'invert(1)',
+				filter: 'drop-shadow(2px 0 0 blue)',
+			}}
+		/>
 	</div>
 );
 

@@ -623,34 +623,39 @@ export const processNode = async ({
 	const opacityFilter = panelFilter?.startsWith('opacity(')
 		? /^opacity\(([\d.e+-]+)\)$/.exec(panelFilter)
 		: null;
-	const colorFilter =
+	const panelShadow =
+		panelFilter?.startsWith('drop-shadow(') &&
+		/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(panelFilter);
+	const panelEffect =
 		panelFilter &&
 		computedStyle.backdropFilter &&
 		computedStyle.backdropFilter !== 'none' &&
-		(isBackdropColorFilter(panelFilter) || Boolean(opacityFilter));
+		(isBackdropColorFilter(panelFilter) ||
+			Boolean(opacityFilter) ||
+			panelShadow);
 	// A clip or mask applies to the group after both filters, even at full opacity.
-	const groupedColor =
-		colorFilter &&
+	const groupedPanel =
+		panelEffect &&
 		(scale !== 1 ||
 			opacity < 1 ||
 			precompositing.needsMaskImage !== null ||
 			computedStyle.clipPath !== 'none');
 	const projectedFilter =
-		precompositing.needs3DTransformViaWebGL && colorFilter;
+		precompositing.needs3DTransformViaWebGL && panelEffect;
 	const filteredPanel =
 		(singleBlur ||
-			(colorFilter &&
+			(panelEffect &&
 				supportsFilteredBackdrop(computedStyle.backdropFilter))) &&
 		(projectedFilter ||
 			(totalMatrix.is2D &&
-				(totalMatrix.b !== 0 || groupedColor) &&
+				(totalMatrix.b !== 0 || groupedPanel) &&
 				totalMatrix.a === totalMatrix.d &&
 				totalMatrix.b === -totalMatrix.c &&
 				!precompositing.needs3DTransformViaWebGL)) &&
 		opacity > 0 &&
 		!precompositing.needsBlendMode &&
 		(computedStyle.clipPath === 'none' ||
-			(colorFilter &&
+			(panelEffect &&
 				/^(?:inset|circle|ellipse|polygon|path)\(.*\)$/.test(
 					computedStyle.clipPath,
 				))) &&
@@ -1805,7 +1810,7 @@ export const processNode = async ({
 			filteredBackdrop &&
 			(singleBlur ||
 				projectedFilter ||
-				groupedColor ||
+				groupedPanel ||
 				!brightness ||
 				Number(brightness[1]) > 1) &&
 			!strips &&
@@ -1832,7 +1837,7 @@ export const processNode = async ({
 						masked: Boolean(maskedBackdrop),
 						element,
 						parentScale: scale,
-						filtered: Boolean(filteredPanel),
+						filtered: Boolean(filteredPanel && (!panelShadow || separate)),
 						filteredBackdrop: separate?.getContext('2d') ?? null,
 						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
 						canvas: context.canvas,
@@ -2112,14 +2117,20 @@ export const processNode = async ({
 			const panelBackdrop = computedStyle.backdropFilter;
 			const supportedBackdrop = supportsFilteredBackdrop(panelBackdrop);
 			const blurOpacity = supportedBackdrop ? opacityFilter : null;
-			let foregroundFiltered = projectedBackdrop?.filtered
-				? await filterPanel(
-						tempContext,
-						filter,
-						element.ownerDocument,
-						internalState,
-					)
-				: false;
+			let foregroundFiltered = false;
+			if (panelShadow && projectedBackdrop?.filteredBackdrop) {
+				// A shadow follows the foreground alpha, before the backdrop fills transparent pixels.
+				await applyCssFilter(tempContext);
+				foregroundFiltered = true;
+			} else if (projectedBackdrop?.filtered && !panelShadow) {
+				foregroundFiltered = await filterPanel(
+					tempContext,
+					filter,
+					element.ownerDocument,
+					internalState,
+				);
+			}
+
 			if (projectedBackdrop?.filteredBackdrop) {
 				tempContext.save();
 				try {
@@ -2135,9 +2146,7 @@ export const processNode = async ({
 				}
 			}
 
-			const shadowOnly =
-				supportedBackdrop &&
-				/^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(filter);
+			const shadowOnly = supportedBackdrop && panelShadow;
 			if (
 				supportedBackdrop &&
 				!hidden &&
