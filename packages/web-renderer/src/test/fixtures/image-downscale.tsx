@@ -191,6 +191,25 @@ export const ImageDownscale = ({
 							fractionalCovers[frame - cases.length - transformed.length])),
 				}}
 			/>
+			{/* The 2× export magnifies the main crop but shrinks these cover images.
+			    Their aspect ratio gives a fractional fitted width before scaling. */}
+			{magnified && frame === 2
+				? ['left', 'center', 'right'].map((objectPosition, index) => (
+						<Img
+							key={objectPosition}
+							src={src}
+							style={{
+								position: 'absolute',
+								left: 16 + index * 40,
+								top: 2,
+								width: 16,
+								height: 11,
+								objectFit: 'cover',
+								objectPosition,
+							}}
+						/>
+					))
+				: null}
 			{/* The default-fit image starts halfway across the last cover case. */}
 			{frame === 40 ? (
 				<Img

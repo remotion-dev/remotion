@@ -372,12 +372,13 @@ const drawCanvasAtFractionalEdges = (
 	return true;
 };
 
-// Whole-pixel translations preserve the layout pixel grid used for snapping.
-const preservesPixelGrid = ({a, b, c, d, e, f}: DOMMatrix) =>
-	a === 1 &&
+// Chromium fits raster images in CSS pixels before enlarging the export.
+// Firefox canvases still require a one-to-one pixel grid.
+const canSnapLayout = ({a, b, c, d, e, f}: DOMMatrix, allowZoom: boolean) =>
+	(a === 1 || (allowZoom && a > 1)) &&
 	b === 0 &&
 	c === 0 &&
-	d === 1 &&
+	d === a &&
 	Number.isInteger(e) &&
 	Number.isInteger(f);
 
@@ -567,7 +568,7 @@ const drawReplacedElement = async ({
 		drawable instanceof HTMLCanvasElement &&
 		fitted &&
 		/Firefox\//.test(userAgent) &&
-		preservesPixelGrid(contextToDraw.getTransform()) &&
+		canSnapLayout(contextToDraw.getTransform(), false) &&
 		!hasTranslatedBounds(drawable, null);
 	// Resolve length offsets against the unsnapped fill box, then align
 	// the bitmap and its clip together in layout space.
@@ -636,7 +637,7 @@ const drawReplacedElement = async ({
 				dimensions.height < intrinsicSize.height) ||
 				(dimensions.width === intrinsicSize.width &&
 					dimensions.height === intrinsicSize.height)) &&
-			preservesPixelGrid(contextToDraw.getTransform()) &&
+			canSnapLayout(contextToDraw.getTransform(), objectFit === 'cover') &&
 			!hasTranslatedBounds(drawable, {
 				allowIdentityTransform: true,
 				checkScroll: true,
@@ -877,7 +878,13 @@ const drawReplacedElement = async ({
 			// Software Chromium downsamples transformed images directly, but
 			// magnified crops still need isolated edges.
 			snapped:
-				snapImage && !((imageLayout || layerCover) && hasHardImageEdges()),
+				snapImage &&
+				!(
+					(imageLayout ||
+						layerCover ||
+						(objectFit === 'cover' && contextToDraw.getTransform().a > 1)) &&
+					hasHardImageEdges()
+				),
 		}))
 	)
 		return;
