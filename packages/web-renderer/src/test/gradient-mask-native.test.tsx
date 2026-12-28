@@ -3,7 +3,11 @@ import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {captureNativeReference, countNativePixels} from './native-reference';
 
@@ -482,7 +486,7 @@ test.for(maskCases)(
 			return;
 		}
 
-		expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(0);
+		await expectExactPixels(fixture, native, actual);
 	},
 );
 
