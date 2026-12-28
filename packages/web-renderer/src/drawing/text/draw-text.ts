@@ -194,7 +194,11 @@ export const drawText = ({
 					}
 				: findWords(span);
 
-			const textShadows = parseTextShadow(textShadowValue);
+			// The background is clipped to glyphs. Painting shadows into this
+			// mask would color them with the gradient before the foreground pass.
+			const textShadows = onlyBackgroundClipText
+				? []
+				: parseTextShadow(textShadowValue);
 			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
 			const translucentFill =
 				webkitTextFillColor.startsWith('rgba(') ||
