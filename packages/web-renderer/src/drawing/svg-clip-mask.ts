@@ -2,6 +2,7 @@ import {splitAtTopLevel} from './background-image-rect';
 import {getClipTemplate, getInnerClip} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
+import {setSvgStyle} from './set-svg-style';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
@@ -73,13 +74,8 @@ const restoreClipSelectors = (root: SVGSVGElement | null) => {
 	const inherited = svgInheritedEffects.get(root);
 	if (!inherited) return null;
 	const previous = root.getAttribute('style');
-	const setStyle = (value: string | null) => {
-		if (value === null) root.removeAttribute('style');
-		else root.setAttribute('style', value);
-	};
-
-	setStyle(inherited.rootStyle);
-	return {[Symbol.dispose]: () => setStyle(previous)};
+	setSvgStyle(root, inherited.rootStyle);
+	return {[Symbol.dispose]: () => setSvgStyle(root, previous)};
 };
 
 export const createSvgClipMask = ({

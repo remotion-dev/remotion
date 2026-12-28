@@ -6,6 +6,7 @@ import {
 } from './embed-registered-fonts-in-svg';
 import {hasExcludedSvgStyleAtRule} from './has-excluded-svg-style-at-rule';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {setSvgStyle} from './set-svg-style';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
 
@@ -465,10 +466,7 @@ const overrideInlineInputs = (
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
 		return null;
 	const original = getRepairedStyle(parent) ?? parent.getAttribute('style');
-	const restore = () => {
-		if (original === null) parent.removeAttribute('style');
-		else parent.setAttribute('style', original);
-	};
+	const restore = () => setSvgStyle(parent, original);
 
 	const computed = getComputedStyle(parent);
 	if (
@@ -1852,10 +1850,12 @@ export const turnSvgIntoDrawable = (
 	if (hasRepairedStyles) {
 		[
 			svgForSerialization,
-			...svgForSerialization.querySelectorAll('[style]'),
+			...svgForSerialization.querySelectorAll<SVGElement | HTMLElement>(
+				'[style]',
+			),
 		].forEach((element, index) => {
 			const style = repairedStyles[index];
-			if (style !== null) element.setAttribute('style', style);
+			if (style !== null) setSvgStyle(element, style);
 		});
 	}
 
@@ -1880,14 +1880,16 @@ export const turnSvgIntoDrawable = (
 			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');
 		foreignObjectSizes.forEach((size, index) => {
 			if (size === null) return;
-			let declarations = children[index].getAttribute('style') ?? '';
+			const child = children[index];
+			let declarations =
+				getRepairedStyle(child) ?? child.getAttribute('style') ?? '';
 			for (const property of ['width', 'height'] as const) {
 				if (size[property].endsWith('px')) {
 					declarations += `;${property}:${size[property]} !important;`;
 				}
 			}
 
-			children[index].setAttribute('style', declarations);
+			setSvgStyle(child, declarations);
 		});
 	}
 
@@ -2127,21 +2129,47 @@ export const turnSvgIntoDrawable = (
 		}
 	}
 
-	const serializedSvg = serializeSvg(imageRoot);
-
-	for (const child of childOpacities) {
-		if (child.style === null) {
-			child.child.removeAttribute('style');
-		} else {
-			child.child.setAttribute('style', child.style);
+	const repairs: {element: Element; style: string}[] = [];
+	if (
+		hasRepairedStyles &&
+		svg.ownerDocument.head?.querySelector('[data-remotion-styles]')
+	) {
+		for (const element of [
+			imageRoot,
+			...imageRoot.querySelectorAll('[style*="corner"]'),
+		]) {
+			const style = getRepairedStyle(element);
+			if (style === null) continue;
+			element.removeAttribute('style');
+			repairs.push({element, style});
 		}
 	}
 
-	if (originalStyle === null) {
-		svg.removeAttribute('style');
-	} else {
-		svg.setAttribute('style', originalStyle);
+	const serializeImage = () => {
+		if (repairs.length === 0) return serializeSvg(imageRoot);
+
+		// The repair path already owns a detached clone. Retry only if authored
+		// markup or embedded font CSS contains the same attribute token.
+		let alias = 'data-remotion-repaired-style';
+		for (;;) {
+			while (repairs.some(({element}) => element.hasAttribute(alias)))
+				alias += '-';
+			for (const {element, style} of repairs)
+				element.setAttribute(alias, style);
+			const parts = serializeSvg(imageRoot).split(` ${alias}="`);
+			for (const {element} of repairs) element.removeAttribute(alias);
+			if (parts.length === repairs.length + 1) return parts.join(' style="');
+			alias += '-';
+		}
+	};
+
+	const serializedSvg = serializeImage();
+
+	for (const child of childOpacities) {
+		setSvgStyle(child.child, child.style);
 	}
+
+	setSvgStyle(svg, originalStyle);
 
 	if (needsExplicitDimensions) {
 		if (originalWidth === null) {
@@ -2196,7 +2224,7 @@ export const turnSvgIntoDrawable = (
 				);
 			}
 
-			markup = serializeSvg(imageRoot);
+			markup = serializeImage();
 		}
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {
