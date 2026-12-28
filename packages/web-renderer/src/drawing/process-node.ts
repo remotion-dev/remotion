@@ -1,6 +1,6 @@
 import {Internals, type LogLevel} from 'remotion';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
-import type {InternalState} from '../internal-state';
+import type {BackdropLayer, InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	isPointwiseFilter,
+	makeColorFilter,
+	parseBackdropFilter,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -441,7 +445,9 @@ export const processNode = async ({
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
 		layoutTranslation: internalState.layoutTranslation,
-		filterHandled: internalState.filteredLayer === element,
+		filterHandled:
+			internalState.filteredLayer === element ||
+			internalState.promotedClip === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -540,11 +546,14 @@ export const processNode = async ({
 		!precompositing.needsBlendMode;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
-	// Keep the mask and the blur on the same local surface, including
+	const hasBackdrop = Boolean(
+		computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
+	);
+	// Keep the mask and the backdrop on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		precompositing.needsMaskImage &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		hasBackdrop &&
 		opacity === 1 &&
 		scale === 1 &&
 		measured.is2D &&
@@ -608,17 +617,19 @@ export const processNode = async ({
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
-	const fadingBlur =
+	const fadingBackdropFilter =
 		unfilteredOpacity &&
 		precompositing.needsIsolation &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
-		scale === 1 &&
+		hasBackdrop &&
+		(scale === 1 || totalMatrix.isIdentity) &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;
 	const fadingPanel =
-		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+		fadingBackdropFilter &&
+		totalMatrix.is2D &&
+		!precompositing.needs3DTransformViaWebGL;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
@@ -812,6 +823,7 @@ export const processNode = async ({
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
 	const userAgent =
+		hasBackdrop ||
 		unfilteredOpacity ||
 		precompositing.needsSvgClip !== null ||
 		precompositing.needsFilterPrecompositing
@@ -825,9 +837,40 @@ export const processNode = async ({
 	const applyOpacityToChild =
 		canDistributeOpacity &&
 		wrapsSingleFill(element, computedStyle, internalState.visibility);
+	const outerBackdrop = internalState.projectedBackdrop;
+	const chromiumBackdrop = hasBackdrop && /Chrome\/|Chromium\//.test(userAgent);
+	const backdropFilter =
+		!hasBackdrop || internalState.backdropRoot?.element === element
+			? null
+			: outerBackdrop?.root?.element === element
+				? outerBackdrop.root.filter
+				: parseBackdropFilter(
+						scalePixelLengths(
+							computedStyle.backdropFilter,
+							element.currentCSSZoom ?? 1,
+						),
+						chromiumBackdrop,
+					);
+	// A spatial filter needs the panel's local axes. Keep a flat color
+	// adjustment in screen space to avoid resampling the same pixels twice.
+	const roundedBackdrop = hasBackdrop && computedStyle.borderRadius !== '0px';
+	const shiftedBackdrop =
+		roundedBackdrop &&
+		unitTransform &&
+		(!Number.isInteger(totalMatrix.e) || !Number.isInteger(totalMatrix.f));
+	const localBackdrop =
+		chromiumBackdrop &&
+		backdropFilter !== null &&
+		outerBackdrop?.root?.element !== element &&
+		totalMatrix.is2D &&
+		(shiftedBackdrop ||
+			((totalMatrix.b !== 0 || totalMatrix.c !== 0 || totalMatrix.a < 0) &&
+				(backdropFilter.type === 'blur' ||
+					roundedBackdrop ||
+					element.childElementCount > 0)));
 
 	if (
-		precompositing.needsPrecompositing &&
+		(precompositing.needsPrecompositing || localBackdrop) &&
 		!applyOpacityToFill &&
 		!applyOpacityToChild
 	) {
@@ -843,6 +886,7 @@ export const processNode = async ({
 		const start = Date.now();
 
 		const needsGroup =
+			localBackdrop ||
 			precompositing.needsBlendMode !== null ||
 			precompositing.needsIsolation ||
 			precompositing.needsSvgClip !== null ||
@@ -1424,9 +1468,30 @@ export const processNode = async ({
 			);
 		}
 
-		const hasBackdrop = Boolean(
-			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
-		);
+		// Mask and filter bounds can bring offscreen children back into a
+		// projected layer. Crop before their size can lower its raster scale.
+		if (
+			is3DPrecomposition &&
+			(filter || precompositing.needsMaskImage) &&
+			!filter?.includes('url(')
+		) {
+			const crop = getVisibleLayerGeometry({
+				element,
+				// Work in local CSS pixels until the projected density is known.
+				layer: {
+					rect: precomposeRect,
+					drawRect: precomposeRect,
+					pixelWidth: null,
+					pixelHeight: null,
+					scale: 1,
+				},
+				filter,
+				totalMatrix,
+				parentRect: rasterParent,
+			});
+			if (crop) precomposeRect = crop.rect;
+		}
+
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1530,14 +1595,7 @@ export const processNode = async ({
 		// translation during capture would snap the tint independently of
 		// the children. Leave a transparent texel for bilinear sampling.
 		const translateBackdrop =
-			fadingPanel &&
-			totalMatrix.a === 1 &&
-			totalMatrix.d === 1 &&
-			!totalMatrix.b &&
-			!totalMatrix.c &&
-			(!Number.isInteger(totalMatrix.e) || !Number.isInteger(totalMatrix.f)) &&
-			parseFloat(computedStyle.borderRadius) > 0 &&
-			rasterScale === 1;
+			shiftedBackdrop && (fadingPanel || localBackdrop) && rasterScale === 1;
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
@@ -1589,8 +1647,8 @@ export const processNode = async ({
 			!filter.includes('url(') &&
 			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
 		const boundedFilter = spatialFilter || canvasGroup;
-		// The filter bounds can reintroduce distant children after the 3D
-		// viewport crop. Keep the original texture grid for smaller planes.
+		// Even the visible part of a projected plane can exceed the texture
+		// limit. Bound that raster after accounting for the projected scale.
 		const oversizedPlane =
 			is3DPrecomposition &&
 			filter &&
@@ -1736,36 +1794,57 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const backdropBlur = computedStyle.backdropFilter?.startsWith('blur(');
-		const planeBackdrop =
-			is3DPrecomposition &&
-			(layerScale === scale ||
-				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
-		// A fading panel blurs the paint behind it before the group
-		// opacity is applied to both the blur and its children.
-		const fadingBackdrop = Boolean(
-			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
-		);
-		const maskedBackdrop =
-			precompositing.needsMaskImage &&
-			computedStyle.clip === 'auto' &&
-			backdropBlur &&
-			(totalMatrix.isIdentity || transformedMask) &&
-			scale === 1 &&
-			(layerScale === scale ||
-				(transformedMask && layerScale === totalMatrix.a));
-		// The isolated layer is initially transparent. Its root must sample the
-		// paint behind the plane before filtering in local coordinates.
-		const projectedBackdrop =
-			hasBackdrop &&
-			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop || fadingBackdrop)
+		const fadingBackdrop =
+			fadingPanel && layerScale === scale && !fullLayer.projectedRect;
+		const blendBackdrop =
+			precompositing.needsBlendMode !== null &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!filter &&
+			opacity === 1 &&
+			!is3DPrecomposition;
+		const foregroundFilter =
+			backdropFilter && filter && !strips && isPointwiseFilter(filter);
+
+		// The group's root can sample its parent before clipping, masking or
+		// fading. Descendants cannot read past this backdrop boundary.
+		const sampleParent =
+			chromiumBackdrop &&
+			backdropFilter &&
+			(!precompositing.needsBlendMode || blendBackdrop) &&
+			(!filter || foregroundFilter) &&
+			(is3DPrecomposition
+				? layerScale >= scale || fullLayer.backdropOrigin
+				: computedStyle.clip === 'auto' &&
+					totalMatrix.is2D &&
+					(layerScale === scale ||
+						(transformedMask && layerScale === totalMatrix.a)));
+		// A temporary surface alone doesn't isolate the backdrop. Chromium
+		// isolates active blend groups and flat children in a 3D context.
+		const passThrough =
+			!precompositing.backdropRoot &&
+			!precompositing.needsIsolation &&
+			(preserve3d || !hasPreserve3dParent(element));
+		using underlay =
+			sampleParent && (blendBackdrop || foregroundFilter)
 				? {
-						// The restarted walk has already removed the CSS mask.
-						masked: Boolean(maskedBackdrop),
-						element,
-						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
+						canvas: null as OffscreenCanvas | null,
+						[Symbol.dispose]() {
+							if (this.canvas) this.canvas.width = 0;
+						},
+					}
+				: null;
+		// A viewport crop changes the output rectangle. Descendants still
+		// sample through the layer's original mapping to the parent.
+		const projectedBackdrop: BackdropLayer | null =
+			passThrough || (sampleParent && !fullLayer.projectedRect)
+				? {
+						root: backdropFilter ? {element, filter: backdropFilter} : null,
+						outer: outerBackdrop?.root === null ? outerBackdrop : null,
+						underlay,
+						parentScale: scale,
+						scale: layerScale,
+						masked: Boolean(precompositing.needsMaskImage),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -1876,6 +1955,7 @@ export const processNode = async ({
 					internalState.flatProjection ||
 					textMaskLayer ||
 					projectedBackdrop ||
+					outerBackdrop ||
 					!internalState.layoutTranslation.scrollRoot ||
 					outer.x ||
 					outer.y ||
@@ -1903,10 +1983,11 @@ export const processNode = async ({
 								// Floats outside this paint layer can still affect its line breaks.
 								layoutRoot: internalState.layoutRoot ?? rootElement,
 								filteredLayer: filter ? element : null,
-								// SVG roots can retain a stylesheet clip on the source canvas.
-								// Only skip clips reapplied to the completed filter layer.
+								// The clip applies to the completed layer, including its backdrop.
 								promotedClip:
-									filter && precompositing.needsSvgClip ? element : null,
+									(filter || hasBackdrop) && precompositing.needsSvgClip
+										? element
+										: null,
 								zoomedCanvas: opacityCanvas,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
@@ -1970,7 +2051,7 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
-		let drawable: OffscreenCanvas | null = tempContext.canvas;
+		let groupCanvas: OffscreenCanvas | null = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
@@ -1986,7 +2067,7 @@ export const processNode = async ({
 		// The plane's sampling density can differ from the export scale.
 		const svgFilterInput = filter?.includes('url(')
 			? {
-					source: drawable,
+					source: groupCanvas,
 					scale: layerScale * getSvgFilterZoom(element),
 					sourceRect: new DOMRect(
 						(dimensions.left - layerRect.left) * layerScale,
@@ -2029,10 +2110,12 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
+		const background = underlay?.canvas;
 		// Chromium rounds filtered border and text coverage against the backdrop.
 		// An intermediate opacity surface rounds channel values twice.
 		const finalOpacity =
 			filter &&
+			!background &&
 			computedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
 			!strips &&
 			!svgFilteredLayer &&
@@ -2048,7 +2131,29 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent)
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
-		if (!strips && !svgFilteredLayer && filter && !finalOpacity)
+		// Chromium adjusts the backdrop and the foreground independently.
+		// Applying contrast after compositing a tint would clamp the wrong color.
+		if (background && filter) {
+			const canvas = element.ownerDocument.createElement('canvas');
+			canvas.width = background.width;
+			canvas.height = background.height;
+			tempContext.save();
+			try {
+				const ctx = canvas.getContext('2d');
+				if (!ctx) throw new Error('Could not get filter context');
+				using color = makeColorFilter(element.ownerDocument, filter);
+				ctx.filter = color.filter;
+				ctx.drawImage(background, 0, 0);
+				ctx.drawImage(tempContext.canvas, 0, 0);
+				tempContext.resetTransform();
+				tempContext.globalAlpha = 1;
+				tempContext.globalCompositeOperation = 'copy';
+				tempContext.drawImage(canvas, 0, 0);
+			} finally {
+				tempContext.restore();
+				canvas.width = 0;
+			}
+		} else if (!strips && !svgFilteredLayer && filter && !finalOpacity)
 			await applyCssFilter(tempContext);
 
 		// A flat, percentage-based clip can use the destination canvas after
@@ -2165,13 +2270,13 @@ export const processNode = async ({
 						height > 0 &&
 						x >= 0 &&
 						y >= 0 &&
-						x + width <= drawable.width &&
-						y + height <= drawable.height &&
+						x + width <= groupCanvas.width &&
+						y + height <= groupCanvas.height &&
 						(computedStyle.overflow === 'hidden' ||
 							(computedStyle.overflow === 'visible' &&
 								x === y &&
 								x === parseFloat(computedStyle.outlineWidth) &&
-								hasEmptyOutlinePadding(drawable, rasterDimensions, x)))))
+								hasEmptyOutlinePadding(groupCanvas, rasterDimensions, x)))))
 			) {
 				const projection =
 					directBitmap ??
@@ -2190,7 +2295,7 @@ export const processNode = async ({
 									: null,
 							texture: projection
 								? {canvas: projection.canvas, x: 0, y: 0}
-								: {canvas: drawable, x, y},
+								: {canvas: groupCanvas, x, y},
 							matrix: new DOMMatrix()
 								.translate(-rasterParent.x, -rasterParent.y)
 								.multiply(totalMatrix)
@@ -2234,19 +2339,19 @@ export const processNode = async ({
 						layerRect,
 						layerScale,
 						scale,
-						canvas: drawable,
+						canvas: groupCanvas,
 					})
 				: null;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
 				sourceRect: shadow?.rect ?? layerRect,
-				tempCanvas: shadow?.canvas ?? drawable,
+				tempCanvas: shadow?.canvas ?? groupCanvas,
 				rectAfterTransforms,
 				internalState,
 				scale,
 			});
 			if (t) {
-				drawable = t;
+				groupCanvas = t;
 			}
 
 			if (waitForPageResponsiveness !== null) {
@@ -2274,7 +2379,7 @@ export const processNode = async ({
 			: layer.drawRect;
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
-		const drawPrecomposedCanvas = () => {
+		const drawPrecomposedCanvas = (drawable: OffscreenCanvas) => {
 			// The scaled opacity surface already spans complete device pixels.
 			// Mapping it through the fractional layer width can resample the mask.
 			if (
@@ -2338,9 +2443,13 @@ export const processNode = async ({
 			if (
 				(finalOpacity ||
 					rasterizeInDeviceSpace ||
+					// A rectangular backdrop fills the group, even without children.
+					// Rounded panels already have partially covered edge pixels.
+					(projectedBackdrop &&
+						opacity < 1 &&
+						unitTransform &&
+						computedStyle.borderRadius === '0px') ||
 					(plainOpacity &&
-						// For a blurred backdrop, drawImage preserves the sampled
-						// channels better than the pattern used for plain groups.
 						!fadingBackdrop &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
@@ -2424,63 +2533,8 @@ export const processNode = async ({
 					),
 				})
 			: null;
-		if (
-			precompositing.needsBlendMode &&
-			computedStyle.backdropFilter?.startsWith('blur(') &&
-			!hidden &&
-			opacity === 1 &&
-			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
-			!precompositing.needsFilterPrecompositing &&
-			computedStyle.borderRadius === '0px' &&
-			computedStyle.clipPath === 'none' &&
-			computedStyle.maskImage === 'none' &&
-			computedStyle.filter === 'none' &&
-			internalState.backdropRoot?.element !== element &&
-			!is3DPrecomposition &&
-			totalMatrix.isIdentity &&
-			scale === 1 &&
-			context.globalAlpha === 1 &&
-			context.globalCompositeOperation === 'source-over' &&
-			context.filter === 'none' &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent)
-		) {
-			// Chromium filters the destination before blending the isolated foreground.
-			const box = transforms.snapGradientBox(
-				new DOMRect(
-					dimensions.left - parentRect.left,
-					dimensions.top - parentRect.top,
-					dimensions.width,
-					dimensions.height,
-				),
-				parentRect,
-				internalState.layoutTranslation,
-			);
-			const left = Math.max(0, box.left);
-			const top = Math.max(0, box.top);
-			await drawBackdropBlur({
-				context,
-				ownerDocument: element.ownerDocument,
-				filter: scalePixelLengths(
-					computedStyle.backdropFilter,
-					element.currentCSSZoom ?? 1,
-				),
-				radius: 0,
-				tint: 'rgba(0, 0, 0, 0)',
-				border: null,
-				shadow: null,
-				paintCaption: null,
-				plane: null,
-				enlarged: false,
-				roundedBox: null,
-				colorState: internalState,
-				scale,
-				left,
-				top,
-				width: Math.min(context.canvas.width, box.right) - left,
-				height: Math.min(context.canvas.height, box.bottom) - top,
-			});
-		}
+		// The filtered destination must be in place before the foreground blends.
+		if (blendBackdrop && background) drawPrecomposedCanvas(background);
 
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
@@ -2527,7 +2581,7 @@ export const processNode = async ({
 			const smoothing = context.imageSmoothingEnabled;
 			try {
 				context.imageSmoothingEnabled = false;
-				drawPrecomposedCanvas();
+				drawPrecomposedCanvas(groupCanvas);
 			} finally {
 				context.imageSmoothingEnabled = smoothing;
 			}
@@ -2542,12 +2596,12 @@ export const processNode = async ({
 			const quality = context.imageSmoothingQuality;
 			try {
 				context.imageSmoothingQuality = 'medium';
-				drawPrecomposedCanvas();
+				drawPrecomposedCanvas(groupCanvas);
 			} finally {
 				context.imageSmoothingQuality = quality;
 			}
 		} else {
-			drawPrecomposedCanvas();
+			drawPrecomposedCanvas(groupCanvas);
 		}
 
 		if (flatProjection?.solid) {
@@ -2586,7 +2640,7 @@ export const processNode = async ({
 				logLevel,
 				tag: '@remotion/web-renderer',
 			},
-			`Precomposed element - canvas size: ${layerRect.width}x${layerRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${drawable.width}x${drawable.height}`,
+			`Precomposed element - canvas size: ${layerRect.width}x${layerRect.height} - compose: ${Date.now() - start}ms - helper canvas: ${groupCanvas.width}x${groupCanvas.height}`,
 		);
 		internalState.addPrecompose({
 			canvasWidth: layerRect.width,
@@ -2725,6 +2779,7 @@ export const processNode = async ({
 		// Each new transform walk must include translations above the panel.
 		return {
 			...internalState,
+			projectedBackdrop: null,
 			disableTextSnap:
 				internalState.disableTextSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
@@ -2751,6 +2806,8 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop} = await drawElement({
+		backdropFilter,
+		chromiumBackdrop,
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		inlineFragments: transforms.inlineFragments,

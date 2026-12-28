@@ -164,7 +164,14 @@ Nested [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) requ
 
 ## Backdrop filters
 
-In Chromium, `backdrop-filter` is <a style={{color: 'orange'}}>partially supported</a> for color adjustments and a single `blur()` of up to 64 output pixels.
+In Chromium, the DOM renderer <a style={{color: 'orange'}}>partially supports</a> `backdrop-filter`.
+You can use `brightness()`, `contrast()`, `grayscale()`, `hue-rotate()`, `invert()`, `saturate()` and `sepia()` alone or in combination.
+You can also apply a blur, as in `backdrop-filter: blur(12px) saturate(150%)`.
+
+The blur value must be `64px` or less after scaling.
+For an untransformed element, the maximum is `blur(64px)` at the default [export scale](/docs/web-renderer/render-media-on-web#scale) and `blur(32px)` at 2×.
+If you exceed this limit or use more than one `blur()`, the renderer skips the entire `backdrop-filter`.
+
 Blurred edges may look different with transforms, masks, rounded corners or [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas).
 
 ## Unsupported styles

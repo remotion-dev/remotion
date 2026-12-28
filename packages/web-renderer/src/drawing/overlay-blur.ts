@@ -1,4 +1,4 @@
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropFilter, parseBackdropFilter} from './draw-backdrop-filter';
 
 // A canvas and an empty overlay can be painted in two steps without
 // re-rasterizing the canvas corners or painting over foreground content.
@@ -32,6 +32,9 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 		style.clip !== 'auto'
 	)
 		return null;
+	// Native capture only admits a standalone blur.
+	const filter = parseBackdropFilter(style.backdropFilter, false);
+	if (!filter) return null;
 	const box = panel.getBoundingClientRect();
 	const frame = root.getBoundingClientRect();
 	const options = {
@@ -40,7 +43,7 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 		border: null,
 		shadow: null,
 		ownerDocument: panel.ownerDocument,
-		filter: style.backdropFilter,
+		filter,
 		left: (box.x - frame.x) * scale,
 		top: (box.y - frame.y) * scale,
 		width: box.width * scale,
@@ -75,7 +78,7 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 			},
 			async paint(context: OffscreenCanvasRenderingContext2D) {
 				if (
-					!(await drawBackdropBlur({
+					!(await drawBackdropFilter({
 						plane: null,
 						...options,
 						enlarged: null,

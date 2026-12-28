@@ -4,24 +4,48 @@ import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
 
-const willChangeStackingContextProperties = new Set([
+const willChangeBackdropRootProperties = new Set([
 	'opacity',
-	'transform',
-	'translate',
-	'scale',
-	'rotate',
-	'perspective',
 	'filter',
 	'backdrop-filter',
 	'clip-path',
 	'mask',
 	'mask-image',
 	'mix-blend-mode',
+]);
+
+const willChangeStackingContextProperties = new Set([
+	...willChangeBackdropRootProperties,
+	'transform',
+	'translate',
+	'scale',
+	'rotate',
+	'perspective',
 	'view-transition-name',
 	'isolation',
 	'position',
 	'contain',
 ]);
+
+// A transform isolates blending but does not stop backdrop sampling.
+// https://drafts.csswg.org/filter-effects-2/#BackdropRoot
+export const createsBackdropRoot = (
+	style: CSSStyleDeclaration,
+	hasMask: boolean,
+) =>
+	style.display !== 'contents' &&
+	(hasMask ||
+		style.opacity !== '1' ||
+		style.filter !== 'none' ||
+		style.clipPath !== 'none' ||
+		style.backdropFilter !== 'none' ||
+		style.mixBlendMode !== 'normal' ||
+		(style.willChange !== 'auto' &&
+			style.willChange
+				.split(',')
+				.some((property) =>
+					willChangeBackdropRootProperties.has(property.trim()),
+				)));
 
 // Layout and paint containment require a principal box and do not
 // apply to non-atomic inlines or internal table boxes other than cells.
@@ -174,8 +198,8 @@ export const preserves3d = (
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
 
-// Each layer already isolates its root. Descendants with partial opacity need
-// their own layer, as do stacking contexts containing a blending descendant.
+// Each layer already isolates its root. Isolate partial opacity groups, the
+// nearest stacking context for blending and the nearest backdrop root for filtering.
 export const getElementsNeedingIsolation = ({
 	interleavedGroups,
 	visibility,
@@ -276,6 +300,28 @@ export const getElementsNeedingIsolation = ({
 		const opacity = parseFloat(style.opacity);
 		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
 			isolatedElements.add(element);
+		}
+
+		if (
+			style.display !== 'contents' &&
+			style.backdropFilter &&
+			style.backdropFilter !== 'none'
+		) {
+			let parent = element.parentElement;
+			while (parent && parent !== rootElement) {
+				const parentStyle = getComputedStyle(parent);
+				const hasMask = getMaskImageValue(parentStyle) !== null;
+				if (createsBackdropRoot(parentStyle, hasMask)) {
+					// A backdrop filter already separates its foreground in drawElement().
+					if (parentStyle.backdropFilter === 'none') {
+						isolatedElements.add(parent);
+					}
+
+					break;
+				}
+
+				parent = parent.parentElement;
+			}
 		}
 
 		if (style.mixBlendMode === 'normal') {
