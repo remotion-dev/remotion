@@ -85,10 +85,8 @@ export const {
 }: typeof EditorInternals = EditorInternals;
 
 export type {
-	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropEdge,
 	SelectedOutlineCropField,
-	SelectedOutlineCropFieldKey,
 } from '@remotion/sdk';
 
 export type SelectedOutlineSelection =

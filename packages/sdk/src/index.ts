@@ -297,10 +297,8 @@ export type {
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
 	SelectedOutlineRotationDragState,
-	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropEdge,
 	SelectedOutlineCropField,
-	SelectedOutlineCropFieldKey,
 	SelectedCropInfo,
 	SelectedRotationInfo,
 } from './editor-internals';

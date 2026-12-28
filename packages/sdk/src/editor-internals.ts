@@ -117,10 +117,8 @@ export {
 	getSelectedOutlineCropFollowingTransformOrigin,
 } from './canvas-layer-crop';
 export type {
-	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropEdge,
 	SelectedOutlineCropField,
-	SelectedOutlineCropFieldKey,
 } from './canvas-layer-crop';
 export {
 	getKeyframeOrEasingField,
