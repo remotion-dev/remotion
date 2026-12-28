@@ -17,11 +17,88 @@ If you want the subtitles to be part of the video itself (burned in), [render th
 npx remotion render
 ```
 
-## Exporting all captions as `.srt`
+## Exporting collected captions<AvailableFrom v="4.0.553" />
 
-To automatically merge all subtitles from from components [which implement `captionsSchema`](/docs/captions/displaying#make-captions-editable-in-studio) and export them as a single `.srt` file is not yet possible.
+Components created with [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema) opt their `captions` prop into collection. Keep the interactive component mounted during rendering: hide its visual output inside the component instead of conditionally removing the component from the composition.
 
-[Follow this issue](https://github.com/remotion-dev/remotion/issues/13597) to get notified when we implement this.
+```tsx twoslash title="MyVideo.tsx"
+import type {Caption} from '@remotion/captions';
+import {Interactive, useCurrentFrame, useRemotionEnvironment, useVideoConfig} from 'remotion';
+
+const CaptionsInner = ({captions}: {readonly captions: Caption[]}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const {isRendering} = useRemotionEnvironment();
+  const timeMs = (frame / fps) * 1000;
+  const caption = captions.find((c) => c.startMs <= timeMs && timeMs < c.endMs);
+  if (isRendering || !caption) return null;
+  return <div>{caption.text}</div>;
+};
+
+const Captions = Interactive.create({
+  Component: CaptionsInner,
+  layout: 'absolute-fill',
+  schema: Interactive.captionsSchema,
+});
+
+export const MyVideo = () => (
+  <Captions
+    name="Captions"
+    captions={[{text: 'Across the cut', startMs: 500, endMs: 1500, timestampMs: 1000, confidence: null}]}
+  />
+);
+```
+
+In Studio and the Player the text is visible; during rendering the component still collects captions but returns no visual text. This example assumes a 2-second composition at 30 fps.
+
+[`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), and [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack) return a [`CaptionTrack`](/docs/captions/caption-track). Its `captions` are in output time relative to the first rendered frame. They are empty if no caption overlaps the rendered frames.
+
+```ts twoslash title="export-captions.ts"
+import {writeFileSync} from 'node:fs';
+import {createTikTokStyleCaptions, serializeSrt, serializeVtt} from '@remotion/captions';
+import {renderMedia, selectComposition} from '@remotion/renderer';
+
+const serveUrl = '/path/to/bundle';
+const composition = await selectComposition({serveUrl, id: 'MyVideo'});
+const result = await renderMedia({composition, serveUrl, codec: 'h264', outputLocation: 'out.mp4'});
+const captions = result.captionTrack.captions;
+writeFileSync('captions.json', JSON.stringify(captions, null, 2));
+
+// Group tokens into subtitle lines. Choose a grouping that suits your content.
+const {pages} = createTikTokStyleCaptions({captions, combineTokensWithinMilliseconds: 3000});
+const lines = pages.map(({tokens}) =>
+  tokens.map(({text, fromMs, toMs}) => ({
+    text, startMs: fromMs, endMs: toMs, timestampMs: null, confidence: null,
+  })),
+);
+writeFileSync('captions.srt', serializeSrt({lines}));
+writeFileSync('captions.vtt', serializeVtt({lines}));
+```
+
+The serializers take `Caption[][]`: each inner array is a line of adjacent tokens, not the flat `Caption[]`. They use the first start and last end time for each cue. Preserve spaces in token text; `pageBreakAfter` can force a new cue. Choose line breaks suitable for your subtitles.
+
+### Captions across a render cut
+
+For distributed rendering, keep the entire track from each chunk (including its boundary metadata), in output order, and join tracks with [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) before grouping or serializing. All tracks must have the same output fps. Do not concatenate the arrays alone: a caption spanning a cut may otherwise be duplicated or clipped.
+
+```ts twoslash title="render-chunks.ts"
+import {concatCaptionTracks} from '@remotion/captions';
+import {renderMedia, selectComposition} from '@remotion/renderer';
+
+const serveUrl = '/path/to/bundle';
+const composition = await selectComposition({serveUrl, id: 'MyVideo'});
+const renderChunk = async (start: number, end: number) => {
+  const {captionTrack} = await renderMedia({
+    composition, serveUrl, codec: 'h264', frameRange: [start, end],
+    outputLocation: `chunk-${start}.mp4`,
+  });
+  return captionTrack;
+};
+const tracks = await Promise.all([renderChunk(0, 29), renderChunk(30, 59)]);
+const captions = concatCaptionTracks(tracks).captions;
+```
+
+At 30 fps the cut is at 1 second. The example caption starts at 0.5 seconds and ends at 1.5 seconds, so it spans that cut. Serialize the joined `captions` as above.
 
 ## Emitting a .srt file alongside the render
 
@@ -82,6 +159,11 @@ export const MyComp = () => {
 The artifact will be saved to `out/[composition-id]/subtitles.srt` when rendering.
 
 ## Show captions only in previews
+
+For collected captions, keep the interactive component mounted and hide its visual output while rendering, as shown above. Unmounting it prevents collection.
+
+For captions that you manage manually, you can also conditionally mount the visual component:
+
 
 Use `isRendering` from [`useRemotionEnvironment()`](/docs/use-remotion-environment) to keep captions visible in Studio and the Player while leaving them out of the rendered video.
 
