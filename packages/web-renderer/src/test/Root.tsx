@@ -413,6 +413,7 @@ import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {rtlPunctuation, textFixture} from './fixtures/text/text';
 import {
+	struckPrices,
 	textDecoration,
 	textDecorationStyles,
 	textDecorationWavy,
@@ -785,6 +786,7 @@ export const Root: React.FC = () => {
 				<Composition {...textDecorationStyles} />
 				<Composition {...textDecorationWavy} />
 				<Composition {...underlineInk} />
+				<Composition {...struckPrices} />
 				<Composition {...fontStyle} />
 				<Composition {...fontStretch} />
 				<Composition {...fontVariantCaps} />

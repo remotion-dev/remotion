@@ -336,33 +336,26 @@ export const drawText = ({
 				return localY;
 			};
 
-			// Solid and double underlines are continuous across words. Drawing the fractional
-			// ends of adjacent words separately leaves seams at the shared edges.
-			let underlines: {rect: DOMRect}[] = decorationTokens;
-			if (
-				before.length &&
-				before.every(
-					(line) => line.style === 'solid' || line.style === 'double',
-				)
-			) {
+			let lineFragments: {rect: DOMRect}[] | null = null;
+			const getLineFragments = () => {
+				if (lineFragments) return lineFragments;
 				const range = span.ownerDocument.createRange();
 				range.selectNodeContents(span);
-				underlines = Array.from(range.getClientRects(), (rect) => ({rect}));
-			}
+				lineFragments = Array.from(range.getClientRects(), (rect) => ({rect}));
+				return lineFragments;
+			};
 
 			const drawDecorations = (textDecorations: typeof before) => {
-				if (!textDecorations.length) return;
-				const fragments =
-					textDecorations === before ? underlines : decorationTokens;
-				for (const token of fragments) {
+				for (const textDecoration of textDecorations) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
 						measurements,
 						parentRect,
-						textDecorations,
-						token,
-						y: baseline(token),
+						textDecoration,
+						decorationTokens,
+						getLineFragments,
+						baseline,
 					});
 				}
 			};
