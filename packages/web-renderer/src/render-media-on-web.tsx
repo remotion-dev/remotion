@@ -378,6 +378,10 @@ const internalRenderMediaOnWeb = async <
 		frameRange,
 	);
 
+	await Internals.CSSUtils.waitForRenderStyles(
+		delayRenderTimeoutInMilliseconds,
+		signal,
+	);
 	if (signal?.aborted) {
 		return Promise.reject(new Error('renderMediaOnWeb() was cancelled'));
 	}

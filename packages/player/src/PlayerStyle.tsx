@@ -4,9 +4,14 @@ import {Internals} from 'remotion';
 export const PlayerStyle: React.FC<{readonly children: string}> = ({
 	children,
 }) => {
-	const [inject] = useState(Internals.CSSUtils.getRemotionStyleInjector);
+	const [hasStylesheet] = useState(Internals.CSSUtils.hasRemotionStyles);
+	const logLevel = Internals.useLogLevel();
 
-	useLayoutEffect(() => inject?.(children), [children, inject]);
+	useLayoutEffect(() => {
+		if (hasStylesheet) {
+			return Internals.CSSUtils.injectPreviewCSS(children, logLevel);
+		}
+	}, [children, hasStylesheet, logLevel]);
 
-	return inject ? null : <style type="text/css">{children}</style>;
+	return hasStylesheet ? null : <style type="text/css">{children}</style>;
 };
