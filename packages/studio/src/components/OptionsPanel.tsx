@@ -1,18 +1,10 @@
-import React, {
-	useCallback,
-	useContext,
-	useImperativeHandle,
-	useMemo,
-	useState,
-} from 'react';
+import React, {useCallback, useContext, useMemo} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
 import {rememberSavedDefaultProps} from '../api/helpers/calc-new-props';
-import {BACKGROUND} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {ActionTooltip} from './ActionTooltip';
 import {useZodIfPossible, useZodTypesIfPossible} from './get-zod-if-possible';
 import {InlineAction} from './InlineAction';
@@ -26,18 +18,14 @@ import {
 import {sectionHeaderRow, staticSectionTitle} from './InspectorPanel/styles';
 import {useTrackForSelection} from './InspectorPanel/use-track-for-selection';
 import {showNotification} from './Notifications/NotificationCenter';
-import {optionsSidebarTabs} from './options-sidebar-tabs';
 import {deepEqual} from './RenderModal/SchemaEditor/deep-equal';
 import {resolveCompositionSchema} from './RenderModal/SchemaEditor/infer-zod-schema-from-value';
 import {SchemaResetButton} from './RenderModal/SchemaEditor/SchemaResetButton';
 import type {UpdaterFunction} from './RenderModal/SchemaEditor/ZodSwitch';
-import {RenderQueue} from './RenderQueue';
 import {
 	callUpdateDefaultPropsApi,
 	serializeDefaultProps,
 } from './RenderQueue/actions';
-import {RendersTab} from './RendersTab';
-import {Tab, Tabs} from './Tabs';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
 import {
 	useCurrentTimelineSelectionStateAsRef,
@@ -48,45 +36,7 @@ import {
 	useResolvedStack,
 } from './Timeline/use-resolved-stack';
 
-type OptionsSidebarPanel = 'inspector' | 'renders';
-
-const localStorageKey = 'remotion.sidebarPanel';
 const INSPECTOR_BACKGROUND_ATTRIBUTE = 'data-remotion-inspector-background';
-
-const getSelectedPanel = (): OptionsSidebarPanel => {
-	const panel = localStorage.getItem(localStorageKey);
-	if (panel === 'renders') {
-		return 'renders';
-	}
-
-	return 'inspector';
-};
-
-const tabsContainer: React.CSSProperties = {
-	backgroundColor: BACKGROUND,
-};
-
-const inspectorTitleStyle: React.CSSProperties = {
-	alignItems: 'center',
-	display: 'flex',
-	flex: 1,
-	fontSize: 13,
-	gap: 4,
-	minWidth: 0,
-};
-
-const inspectorTitleLabelStyle: React.CSSProperties = {
-	color: 'inherit',
-	flex: 1,
-	fontSize: 13,
-	maskImage:
-		'linear-gradient(to right, black calc(100% - 16px), transparent calc(100% - 6px))',
-	minWidth: 0,
-	overflow: 'hidden',
-	whiteSpace: 'nowrap',
-	WebkitMaskImage:
-		'linear-gradient(to right, black calc(100% - 16px), transparent calc(100% - 6px))',
-};
 
 const inspectorBackStyle: React.CSSProperties = {
 	cursor: 'default',
@@ -98,30 +48,11 @@ const inspectorBackIcon: React.CSSProperties = {
 	width: 8,
 };
 
-const inspectorContainer: React.CSSProperties = {
-	display: 'flex',
-	flex: 1,
-	flexDirection: 'column',
-	minHeight: 0,
-	paddingTop: 5,
-};
-
 const SequenceInspectorTitle: React.FC<{
 	readonly selection: SequenceSectionSelection;
 }> = ({selection}) => {
 	const track = useTrackForSelection(selection);
-	const name = track?.sequence.controls?.componentName ?? '<Sequence>';
-	if (getStudioExperimentalNewLayout()) {
-		return name;
-	}
-
-	return <span style={inspectorTitleLabelStyle}>{name}</span>;
-};
-
-export const persistSelectedOptionsSidebarPanel = (
-	panel: OptionsSidebarPanel,
-) => {
-	localStorage.setItem(localStorageKey, panel);
+	return track?.sequence.controls?.componentName ?? '<Sequence>';
 };
 
 export const OptionsPanel: React.FC<{
@@ -129,7 +60,6 @@ export const OptionsPanel: React.FC<{
 }> = ({readOnlyStudio}) => {
 	const {props, updateProps} = useContext(Internals.EditorPropsContext);
 
-	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const isMobileLayout = useMobileLayout();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 
@@ -143,31 +73,6 @@ export const OptionsPanel: React.FC<{
 			flex: 1,
 		}),
 		[isMobileLayout],
-	);
-
-	const [panel, setPanel] = useState<OptionsSidebarPanel>(() =>
-		experimentalNewLayout ? 'inspector' : getSelectedPanel(),
-	);
-	const onRendersSelected = useCallback(() => {
-		setPanel('renders');
-		persistSelectedOptionsSidebarPanel('renders');
-	}, []);
-
-	useImperativeHandle(
-		experimentalNewLayout ? null : optionsSidebarTabs,
-		() => {
-			return {
-				selectInspectorPanel: () => {
-					setPanel('inspector');
-					persistSelectedOptionsSidebarPanel('inspector');
-				},
-				selectRendersPanel: () => {
-					setPanel('renders');
-					persistSelectedOptionsSidebarPanel('renders');
-				},
-			};
-		},
-		[],
 	);
 
 	const {compositions, canvasContent} = useContext(
@@ -212,23 +117,6 @@ export const OptionsPanel: React.FC<{
 		selectedItems[0].type === 'sequence-all-effects'
 			? selectedItems[0]
 			: null;
-	const canStepBackOnInspectorClick =
-		(experimentalNewLayout || panel === 'inspector') &&
-		effectsSelection === null;
-	const onInspectorSelected = useCallback(
-		(event: React.MouseEvent<HTMLDivElement>) => {
-			if (
-				canStepBackOnInspectorClick &&
-				shouldClearSelectionOnPointerDown(event)
-			) {
-				currentSelection.current.stepBackSelection(true);
-			}
-
-			setPanel('inspector');
-			persistSelectedOptionsSidebarPanel('inspector');
-		},
-		[canStepBackOnInspectorClick, currentSelection],
-	);
 	const onEffectsBack = useCallback(() => {
 		if (effectsSelection === null) {
 			return;
@@ -249,6 +137,13 @@ export const OptionsPanel: React.FC<{
 		if (selectedItems.length === 0) {
 			if (canvasContent?.type === 'asset') {
 				return 'Asset';
+			}
+
+			if (
+				canvasContent?.type === 'output' ||
+				canvasContent?.type === 'output-blob'
+			) {
+				return 'Render output';
 			}
 
 			return composition === null ? 'Selection' : 'Composition';
@@ -426,7 +321,7 @@ export const OptionsPanel: React.FC<{
 		(e: React.PointerEvent<HTMLDivElement>) => {
 			e.stopPropagation();
 			if (
-				!canStepBackOnInspectorClick ||
+				effectsSelection !== null ||
 				!shouldClearSelectionOnPointerDown(e) ||
 				!(e.target instanceof Element) ||
 				!e.target.closest(`[${INSPECTOR_BACKGROUND_ATTRIBUTE}]`) ||
@@ -443,7 +338,7 @@ export const OptionsPanel: React.FC<{
 
 			currentSelection.current.stepBackSelection(true);
 		},
-		[canStepBackOnInspectorClick, currentSelection],
+		[effectsSelection, currentSelection],
 	);
 
 	const backButton =
@@ -482,12 +377,17 @@ export const OptionsPanel: React.FC<{
 	const resetButton = hasLocalModifications ? (
 		<SchemaResetButton onClick={resetToOriginal} />
 	) : null;
-	const inspector = (
-		<InspectorPanel
-			composition={composition}
-			currentDefaultProps={currentDefaultProps}
-			heading={
-				experimentalNewLayout ? (
+	return (
+		<div
+			style={container}
+			className="css-reset"
+			data-remotion-inspector-background
+			onPointerDown={onPointerDown}
+		>
+			<InspectorPanel
+				composition={composition}
+				currentDefaultProps={currentDefaultProps}
+				heading={
 					<InspectorSectionHeader>
 						<div style={sectionHeaderRow}>
 							{backButton}
@@ -495,55 +395,11 @@ export const OptionsPanel: React.FC<{
 							{resetButton}
 						</div>
 					</InspectorSectionHeader>
-				) : null
-			}
-			readOnlyStudio={readOnlyStudio}
-			selectedItems={selectedItems}
-			setDefaultProps={setDefaultProps}
-		/>
-	);
-
-	if (experimentalNewLayout) {
-		return (
-			<div
-				style={container}
-				className="css-reset"
-				data-remotion-inspector-background
-				onPointerDown={onPointerDown}
-			>
-				{inspector}
-			</div>
-		);
-	}
-
-	return (
-		<div style={container} className="css-reset" onPointerDown={onPointerDown}>
-			<div style={tabsContainer}>
-				<Tabs>
-					<Tab
-						selected={panel === 'inspector'}
-						onClick={onInspectorSelected}
-						style={{justifyContent: 'space-between', minWidth: 0}}
-					>
-						<span style={inspectorTitleStyle}>
-							{backButton}
-							{inspectorTitle}
-						</span>
-						{resetButton}
-					</Tab>
-					<RendersTab
-						onClick={onRendersSelected}
-						selected={panel === 'renders'}
-					/>
-				</Tabs>
-			</div>
-			{panel === 'inspector' ? (
-				<div style={inspectorContainer} data-remotion-inspector-background>
-					{inspector}
-				</div>
-			) : (
-				<RenderQueue />
-			)}
+				}
+				readOnlyStudio={readOnlyStudio}
+				selectedItems={selectedItems}
+				setDefaultProps={setDefaultProps}
+			/>
 		</div>
 	);
 };

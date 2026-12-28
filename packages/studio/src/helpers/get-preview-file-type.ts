@@ -1,3 +1,5 @@
+import type {CanvasContent} from 'remotion';
+
 export type AssetFileType =
 	| 'audio'
 	| 'font'
@@ -72,4 +74,29 @@ export const getPreviewFileType = (fileName: string | null): AssetFileType => {
 	}
 
 	return 'other';
+};
+
+export type FileContent = Extract<
+	CanvasContent,
+	{type: 'asset' | 'output' | 'output-blob'}
+>;
+
+export const getCanvasFileName = (content: FileContent) => {
+	if (content.type === 'asset') {
+		return content.asset;
+	}
+
+	return content.type === 'output' ? content.path : content.displayName;
+};
+
+export const getCanvasFileType = (content: CanvasContent | null) => {
+	if (
+		!content ||
+		content.type === 'composition' ||
+		content.type === 'settings'
+	) {
+		return null;
+	}
+
+	return getPreviewFileType(getCanvasFileName(content));
 };

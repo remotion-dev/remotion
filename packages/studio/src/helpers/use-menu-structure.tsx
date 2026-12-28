@@ -47,14 +47,10 @@ import {getFileManagerName} from './get-file-manager-name';
 import {getGitMenuItem} from './get-git-menu-item';
 import {getNativeFilePickerPosition} from './get-native-file-picker-position';
 import {isStudioInteractivityEnabled} from './interactivity-enabled';
-import {useMobileLayout} from './mobile-layout';
 import {openInEditor, preloadCompositionComponentInfo} from './open-in-editor';
 import {pickColor} from './pick-color';
 import {canEditStudioConfig} from './settings-tab-availability';
-import {
-	getStudioAskAIEnabled,
-	getStudioExperimentalNewLayout,
-} from './studio-runtime-config';
+import {getStudioAskAIEnabled} from './studio-runtime-config';
 import {areKeyboardShortcutsDisabled} from './use-keybinding';
 import {useKeyboardShortcutLabel} from './use-keyboard-shortcut-label';
 
@@ -69,7 +65,7 @@ const inheritColor: React.CSSProperties = {
 };
 const ICON_SIZE = 14;
 
-export const getFileMenu = ({
+const getFileMenu = ({
 	readOnlyStudio,
 	closeMenu,
 	editorName,
@@ -315,7 +311,7 @@ export const getFileMenu = ({
 	};
 };
 
-export const getRenderMenuItems = ({
+const getRenderMenuItems = ({
 	closeMenu,
 	readOnlyStudio,
 	renderShortcut,
@@ -373,7 +369,7 @@ export const getRenderMenuItems = ({
 	].filter(NoReactInternals.truthy);
 };
 
-export const useCurrentCompositionMenuData = () => {
+const useCurrentCompositionMenuData = () => {
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
 	);
@@ -419,14 +415,12 @@ const useMenuStructureBase = ({
 	readOnlyStudio,
 	currentComposition,
 	resolvedCompositionLocation,
-	buildCompositionMenu,
 	placement,
 }: {
 	closeMenu: () => void;
 	readOnlyStudio: boolean;
 	currentComposition: _InternalTypes['AnyComposition'] | null;
 	resolvedCompositionLocation: ResolvedStackLocation | null;
-	buildCompositionMenu: boolean;
 	placement: 'toolbar' | 'quick-switcher';
 }) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
@@ -489,13 +483,8 @@ const useMenuStructureBase = ({
 		(s) => String(size.size) === String(s.size),
 	);
 
-	const mobileLayout = useMobileLayout();
-	const experimentalLayout = getStudioExperimentalNewLayout();
-	const compactMenu = experimentalLayout
-		? placement === 'toolbar'
-		: mobileLayout;
 	const structure = useMemo((): Structure => {
-		let struct: Structure = [
+		const struct: Structure = [
 			{
 				id: 'remotion' as const,
 				ariaLabel: 'Remotion',
@@ -943,35 +932,33 @@ const useMenuStructureBase = ({
 						: null,
 				].filter(Internals.truthy),
 			},
-			{
-				id: 'composition' as const,
-				label: 'Composition',
-				ariaLabel: null,
-				leaveLeftPadding: false,
-				items: [
-					...(buildCompositionMenu
-						? [
-								...getRenderMenuItems({
-									closeMenu,
-									readOnlyStudio,
-									renderShortcut,
-									compositionSelected: currentComposition !== null,
-								}),
-								...getCompositionMenuItems({
-									closeMenu,
-									composition: currentComposition,
-									connectionStatus: type,
-									includeCompositionManagementItems: true,
-									openInApps,
-									resolvedLocation: resolvedCompositionLocation,
-									setSelectedModal,
-									readOnlyStudio,
-								}),
-							]
-						: []),
-				],
-				quickSwitcherLabel: null,
-			},
+			placement === 'quick-switcher'
+				? {
+						id: 'composition' as const,
+						label: 'Composition',
+						ariaLabel: null,
+						leaveLeftPadding: false,
+						items: [
+							...getRenderMenuItems({
+								closeMenu,
+								readOnlyStudio,
+								renderShortcut,
+								compositionSelected: currentComposition !== null,
+							}),
+							...getCompositionMenuItems({
+								closeMenu,
+								composition: currentComposition,
+								connectionStatus: type,
+								includeCompositionManagementItems: true,
+								openInApps,
+								resolvedLocation: resolvedCompositionLocation,
+								setSelectedModal,
+								readOnlyStudio,
+							}),
+						],
+						quickSwitcherLabel: null,
+					}
+				: null,
 			{
 				id: 'tools' as const,
 				label: 'Tools',
@@ -1183,37 +1170,34 @@ const useMenuStructureBase = ({
 				],
 			},
 		].filter(Internals.truthy);
-		if (compactMenu) {
-			const submenus = struct
-				.slice(1)
-				.filter((menu) => !experimentalLayout || menu.id !== 'composition');
-			struct = [
-				{
-					...struct[0],
-					items: [
-						...submenus.map((s) => {
-							return {
-								...s,
-								keyHint: null,
-								onClick: () => undefined,
-								type: 'item' as const,
-								value: s.id,
-								leftItem: null,
-								subMenu: {
-									items: s.items,
-									leaveLeftSpace: true,
-									preselectIndex: 0,
-								},
-								quickSwitcherLabel: null,
-							} as SelectionItem;
-						}),
-						...struct[0].items,
-					],
-				},
-			];
+		if (placement === 'quick-switcher') {
+			return struct;
 		}
 
-		return struct;
+		return [
+			{
+				...struct[0],
+				items: [
+					...struct.slice(1).map((s) => {
+						return {
+							...s,
+							keyHint: null,
+							onClick: () => undefined,
+							type: 'item' as const,
+							value: s.id,
+							leftItem: null,
+							subMenu: {
+								items: s.items,
+								leaveLeftSpace: true,
+								preselectIndex: 0,
+							},
+							quickSwitcherLabel: null,
+						} as SelectionItem;
+					}),
+					...struct[0].items,
+				],
+			},
+		];
 	}, [
 		readOnlyStudio,
 		closeMenu,
@@ -1222,7 +1206,6 @@ const useMenuStructureBase = ({
 		sizes,
 		currentComposition,
 		resolvedCompositionLocation,
-		buildCompositionMenu,
 		editorZoomGestures,
 		editorShowPixelGrid,
 		editorShowRulers,
@@ -1234,8 +1217,6 @@ const useMenuStructureBase = ({
 		audioLevelsMenuItem,
 		isFullscreenSupported,
 		remotion_packageManager,
-		compactMenu,
-		experimentalLayout,
 		placement,
 		newCompositionShortcut,
 		defaultEditorId,
@@ -1275,10 +1256,9 @@ const useMenuStructureBase = ({
 	return structure;
 };
 
-export const useMenuStructure = (
+export const useQuickSwitcherMenuStructure = (
 	closeMenu: () => void,
 	readOnlyStudio: boolean,
-	placement: 'toolbar' | 'quick-switcher',
 ) => {
 	const {currentComposition, resolvedCompositionLocation} =
 		useCurrentCompositionMenuData();
@@ -1287,8 +1267,7 @@ export const useMenuStructure = (
 		readOnlyStudio,
 		currentComposition,
 		resolvedCompositionLocation,
-		buildCompositionMenu: true,
-		placement,
+		placement: 'quick-switcher',
 	});
 };
 
@@ -1301,7 +1280,6 @@ export const useToolbarMenuStructure = (
 		readOnlyStudio,
 		currentComposition: null,
 		resolvedCompositionLocation: null,
-		buildCompositionMenu: false,
 		placement: 'toolbar',
 	});
 

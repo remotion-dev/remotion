@@ -574,15 +574,35 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
-	// At the start of a zoom the canvas or its parent can have scale(1).
-	// That identity matrix leaves the fitted edges on the layout grid.
+	// A fade or clip can move the zoom into the intermediate surface.
+	// For contain, align the letterbox edges before that zoom when the
+	// canvas starts on the layer grid. The fitted size can be fractional.
+	const layerBox =
+		isChromium &&
+		drawable instanceof HTMLCanvasElement &&
+		objectFit === 'contain' &&
+		layerTranslation &&
+		!layerTranslation.x &&
+		!layerTranslation.y &&
+		!parentZoom &&
+		!inset
+			? drawable.getBoundingClientRect()
+			: null;
+	const alignedLayer =
+		layerBox && Number.isInteger(layerBox.x) && Number.isInteger(layerBox.y);
+	// The walker moves transforms on the canvas or its ancestors into
+	// the drawing context. Allow the remaining identity matrices when
+	// the measured bounds still use the layout pixel grid.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(
 			drawable,
-			fitted && contextToDraw.getTransform().isIdentity
+			fitted &&
+				(contextToDraw.getTransform().isIdentity ||
+					(!layerTranslation && !parentZoom) ||
+					alignedLayer)
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
@@ -656,10 +676,11 @@ const drawReplacedElement = async ({
 	const snapOrigin = snappedCover
 		? dimensions
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
+			? (layerBox ?? drawable.getBoundingClientRect())
 			: null;
+	const visibleOverflow = getVisibleOverflow(computedStyle, userAgent);
 	const result = calculateObjectFit({
-		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
+		visibleOverflow,
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
@@ -714,19 +735,30 @@ const drawReplacedElement = async ({
 		const scaleY = result.destHeight / result.sourceHeight;
 		const destX = result.destX - result.sourceX * scaleX;
 		const destY = result.destY - result.sourceY * scaleY;
-		const destWidth = intrinsicSize.width * scaleX;
-		const destHeight = intrinsicSize.height * scaleY;
+		// Reconstruct only cropped axes. Dividing and multiplying a fitted
+		// extent can add a fraction of a pixel and trigger a full crop buffer.
+		const destWidth =
+			result.sourceWidth === intrinsicSize.width
+				? result.destWidth
+				: intrinsicSize.width * scaleX;
+		const destHeight =
+			result.sourceHeight === intrinsicSize.height
+				? result.destHeight
+				: intrinsicSize.height * scaleY;
 
 		// Keep clipping, filter allocation and compositing on the same pixel
 		// grid as the fitted bitmap, even when the layout box is fractional.
-		const box = snapImage
-			? new DOMRect(
-					result.destX,
-					result.destY,
-					result.destWidth,
-					result.destHeight,
-				)
-			: dimensions;
+		// The fitted destination already includes visible overflow and clips
+		// the other axis. Clipping it to the content box again loses SVG pixels.
+		const box =
+			snapImage || visibleOverflow
+				? new DOMRect(
+						result.destX,
+						result.destY,
+						result.destWidth,
+						result.destHeight,
+					)
+				: dimensions;
 		const overflowsBox =
 			destX < box.left ||
 			destY < box.top ||
@@ -833,7 +865,6 @@ const drawReplacedElement = async ({
 			Number.isInteger(borderBox.x) &&
 			Number.isInteger(borderBox.y)) ||
 			((objectFit === 'cover' || objectFit === 'contain') &&
-				computedStyle.objectPosition === '50% 50%' &&
 				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&

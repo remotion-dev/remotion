@@ -3,7 +3,7 @@ import {Internals} from 'remotion';
 import {
 	BACKGROUND,
 	LIGHT_TEXT,
-	TIMELINE_TRACK_SEPARATOR,
+	DIVIDER_COLOR,
 	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {resolveStudioColor} from '../../helpers/resolve-studio-color';
@@ -30,7 +30,7 @@ const container: React.CSSProperties = {
 	position: 'absolute',
 	backgroundColor: TIMELINE_TICKS_BACKGROUND,
 	top: 0,
-	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${DIVIDER_COLOR}`,
 };
 
 const TICK_LABEL_FONT_SIZE = 12;
@@ -50,7 +50,7 @@ const timeValue: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
 	backgroundColor: BACKGROUND,
-	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${DIVIDER_COLOR}`,
 };
 
 export const TimelineTimePlaceholders: React.FC = () => {
@@ -406,12 +406,11 @@ const TimelineTimeIndicatorsInner = React.memo<{
 	const style: React.CSSProperties = useMemo(() => {
 		return {
 			...container,
-			width: windowWidth,
-			minWidth: '100%',
+			width: viewportWidth,
 			overflow: 'hidden',
 			pointerEvents: 'none',
 		};
-	}, [windowWidth]);
+	}, [viewportWidth]);
 
 	return (
 		<div ref={timelineRulerRef} data-timeline-ruler style={style}>

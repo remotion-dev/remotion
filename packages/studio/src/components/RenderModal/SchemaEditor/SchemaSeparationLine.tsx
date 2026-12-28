@@ -1,9 +1,8 @@
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {
-	getDividerColor,
+	DIVIDER_BORDER,
 	BACKGROUND,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WHITE,
 } from '../../../helpers/colors';
 import {Plus} from '../../../icons/plus';
@@ -21,7 +20,7 @@ import {getArrayElement} from './zod-schema-type';
 export const VERTICAL_GUIDE_HEIGHT = 24;
 
 const arraySeparationLine: React.CSSProperties = {
-	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
+	borderBottom: DIVIDER_BORDER,
 	marginTop: -VERTICAL_GUIDE_HEIGHT / 2,
 	pointerEvents: 'none',
 	width: '100%',

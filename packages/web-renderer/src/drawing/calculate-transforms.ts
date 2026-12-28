@@ -5,6 +5,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {isPointwiseFilter} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -12,7 +13,7 @@ import {
 	hasAnyTransformCssValue,
 	hasTransformCssValue,
 } from './has-transform';
-import {preserves3d} from './isolation';
+import {createsBackdropRoot, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -1079,6 +1080,7 @@ export const calculateTransforms = ({
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
+	let backdropRoot = false;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
@@ -1155,6 +1157,11 @@ export const calculateTransforms = ({
 			elementComputedStyle = computedStyle;
 			opacity = parseFloat(computedStyle.opacity);
 			const maskImageValue = getMaskImageValue(computedStyle);
+			// Read the authored effects before the layer temporarily removes them.
+			backdropRoot = createsBackdropRoot(
+				computedStyle,
+				maskImageValue !== null,
+			);
 			maskImageInfo = maskImageValue
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
@@ -1175,6 +1182,10 @@ export const calculateTransforms = ({
 						: null) ?? needsSubtreeFilter(element, computedStyle);
 			}
 
+			const hasBackdrop =
+				!filterHandled &&
+				computedStyle.backdropFilter &&
+				computedStyle.backdropFilter !== 'none';
 			// In CSS, an element blends together with its descendants as one group,
 			// and its filter and opacity apply to that group as a whole.
 			const needsGroup =
@@ -1182,6 +1193,7 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				(hasBackdrop && isPointwiseFilter(computedStyle.filter)) ||
 				// Filter the flattened subtree once. Applying opacity to each
 				// paint exposes covered pixels, and a child filter can replace
 				// its parent's canvas filter entirely.
@@ -1220,7 +1232,7 @@ export const calculateTransforms = ({
 			// CSS clips the filtered result. Leave the source uncut so pixels
 			// outside the shape can still contribute to the blur.
 			if (
-				filterForPrecompositing &&
+				(filterForPrecompositing || hasBackdrop) &&
 				!svgClip &&
 				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
 				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
@@ -1238,7 +1250,7 @@ export const calculateTransforms = ({
 			// on a leaf and the value inherited by its children.
 			const deferHtmlClip =
 				filterHandled !== null &&
-				filterForPrecompositing &&
+				(filterForPrecompositing || hasBackdrop) &&
 				typeof svgClip === 'string' &&
 				element instanceof HTMLElement;
 			if (svgClip && !deferHtmlClip) {
@@ -2113,6 +2125,7 @@ export const calculateTransforms = ({
 		opacity,
 		maskImageInfo,
 		precompositing: {
+			backdropRoot,
 			needs3DTransformViaWebGL,
 			needsMaskImage: maskImageInfo,
 			needsSvgClip: svgClip,

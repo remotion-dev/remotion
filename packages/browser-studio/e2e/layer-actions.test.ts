@@ -92,8 +92,8 @@ const inspectedLayer = (studio: FrameLocator, name: string) =>
 
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
-		.locator('[draggable]:not(section[aria-label="Effects"] *)')
-		.filter({has: studio.getByRole('group', {name, exact: true})});
+		.getByRole('region', {name: 'Timeline', exact: true})
+		.getByRole('group', {name, exact: true});
 
 const colors = {
 	A: 'ff0000',

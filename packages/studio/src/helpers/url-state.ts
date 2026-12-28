@@ -1,5 +1,3 @@
-import {getStudioExperimentalNewLayout} from './studio-runtime-config';
-
 type UrlHandling = 'query-string' | 'spa';
 
 export const closedAllCanvasTabsStorageKey = 'remotion.closedAllCanvasTabs';
@@ -59,10 +57,7 @@ export const reloadUrl = () => {
 };
 
 export const getRoute = () => {
-	if (
-		getStudioExperimentalNewLayout() &&
-		getNavigationWindow().location.hash === settingsRoute
-	) {
+	if (getNavigationWindow().location.hash === settingsRoute) {
 		return settingsRoute;
 	}
 

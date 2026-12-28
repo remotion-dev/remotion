@@ -5,7 +5,6 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState,
 } from 'react';
 import type {TRenderAsset} from './CompositionManager.js';
 import {validateRenderAsset} from './validation/validate-artifact.js';
@@ -13,14 +12,12 @@ import {validateRenderAsset} from './validation/validate-artifact.js';
 export type RenderAssetManagerContext = {
 	registerRenderAsset: (renderAsset: TRenderAsset) => void;
 	unregisterRenderAsset: (id: string) => void;
-	renderAssets: TRenderAsset[];
 };
 
 export const RenderAssetManager = createContext<RenderAssetManagerContext>({
 	// Must be undefined, otherwise error in Player
 	registerRenderAsset: () => undefined,
 	unregisterRenderAsset: () => undefined,
-	renderAssets: [],
 });
 
 export type CollectAssetsRef = {
@@ -31,54 +28,39 @@ export const RenderAssetManagerProvider: React.FC<{
 	children: React.ReactNode;
 	collectAssets: null | React.RefObject<CollectAssetsRef | null>;
 }> = ({children, collectAssets}) => {
-	const [renderAssets, setRenderAssets] = useState<TRenderAsset[]>([]);
 	const renderAssetsRef = useRef<TRenderAsset[]>([]);
 
-	const registerRenderAsset = useCallback((renderAsset: TRenderAsset) => {
-		validateRenderAsset(renderAsset);
-		renderAssetsRef.current = [...renderAssetsRef.current, renderAsset];
-		setRenderAssets(renderAssetsRef.current);
+	const drainAssets = useCallback(() => {
+		const assets = renderAssetsRef.current;
+		renderAssetsRef.current = [];
+		return assets;
 	}, []);
 
-	if (collectAssets) {
-		// eslint-disable-next-line react-hooks/rules-of-hooks
-		useImperativeHandle(collectAssets, () => {
-			return {
-				collectAssets: () => {
-					const assets = renderAssetsRef.current;
-					renderAssetsRef.current = [];
-					setRenderAssets([]);
-					return assets;
-				},
-			};
-		}, []);
-	}
-
-	const unregisterRenderAsset = useCallback((id: string) => {
-		renderAssetsRef.current = renderAssetsRef.current.filter(
-			(a) => a.id !== id,
-		);
-		setRenderAssets(renderAssetsRef.current);
-	}, []);
+	useImperativeHandle(collectAssets, () => ({collectAssets: drainAssets}), [
+		drainAssets,
+	]);
 
 	useLayoutEffect(() => {
-		if (typeof window !== 'undefined') {
-			window.remotion_collectAssets = () => {
-				const assets = renderAssetsRef.current;
-				renderAssetsRef.current = [];
-				setRenderAssets([]);
-				return assets;
-			};
+		if (collectAssets === null && typeof window !== 'undefined') {
+			window.remotion_collectAssets = drainAssets;
 		}
-	}, []);
+	}, [collectAssets, drainAssets]);
 
-	const contextValue: RenderAssetManagerContext = useMemo(() => {
+	const contextValue = useMemo<RenderAssetManagerContext>(() => {
 		return {
-			registerRenderAsset,
-			unregisterRenderAsset,
-			renderAssets,
+			registerRenderAsset: (asset) => {
+				validateRenderAsset(asset);
+				renderAssetsRef.current.push(asset);
+			},
+			unregisterRenderAsset: (id) => {
+				if (renderAssetsRef.current.length > 0) {
+					renderAssetsRef.current = renderAssetsRef.current.filter(
+						(asset) => asset.id !== id,
+					);
+				}
+			},
 		};
-	}, [renderAssets, registerRenderAsset, unregisterRenderAsset]);
+	}, []);
 
 	return (
 		<RenderAssetManager.Provider value={contextValue}>

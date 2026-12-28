@@ -85,7 +85,7 @@ test('selects a composition inserted from the Add composition dialog', async ({
 	const studio = page.frameLocator('iframe');
 	const composition = studio.locator('[data-compname="MyComp"]');
 	await expect(composition).toBeVisible();
-	await studio.getByRole('button', {name: 'More composition actions'}).click();
+	await studio.getByRole('button', {name: 'New composition or folder'}).click();
 	await studio
 		.getByRole('button', {name: 'New composition...', exact: true})
 		.click();
@@ -239,24 +239,29 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				'MyComp / template-blank - Remotion Studio',
 				{timeout: 5000},
 			);
-			await studio.locator('button:has(svg[viewBox="0 0 415 426"])').click();
+			const remotionMenu = studio.getByRole('button', {
+				name: 'Remotion',
+				exact: true,
+			});
+			await remotionMenu.click();
 			const popupPromise = page.waitForEvent('popup');
 			await studio.getByText('About Remotion', {exact: true}).click();
 			const popup = await popupPromise;
 			await popup.waitForLoadState('domcontentloaded');
 			expect(popup.url()).toBe('https://remotion.dev/');
 			await popup.close();
-			await studio.getByRole('button', {name: 'File', exact: true}).click();
-			const fileMenu = studio
-				.locator('[data-remotion-menu-tree-id]')
-				.filter({hasText: 'New composition...'});
-			await expect(fileMenu).toBeVisible();
-			await expect(
-				fileMenu.getByText('New folder...', {exact: true}),
-			).toBeVisible();
-			await expect(
-				fileMenu.getByText('Import OpenTimeline...', {exact: true}),
-			).toBeVisible();
+			await remotionMenu.click();
+			await studio.getByRole('button', {name: 'File', exact: true}).hover();
+			for (const name of [
+				'New composition...',
+				'New folder...',
+				'Import OpenTimeline...',
+			]) {
+				await expect(
+					studio.getByRole('button', {name, exact: true}),
+				).toBeVisible();
+			}
+
 			await expect(
 				studio.getByRole('button', {
 					name: 'Open in File Manager',
@@ -265,7 +270,10 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			).toHaveCount(0);
 			await page.keyboard.press('Escape');
 
-			await studio.getByRole('button', {name: /Search/}).click();
+			const quickSwitcherButton = studio.getByRole('button', {
+				name: 'Quick Switcher',
+			});
+			await quickSwitcherButton.click();
 			const quickSwitcher = studio.getByRole('dialog');
 			const quickSwitcherInput = quickSwitcher.getByRole('textbox');
 			await quickSwitcherInput.fill('> Settings');
@@ -273,7 +281,7 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				quickSwitcher.getByText('Settings...', {exact: true}),
 			).toBeVisible();
 			await quickSwitcher.getByText('Settings...', {exact: true}).click();
-			const settings = studio.getByRole('dialog');
+			const settings = studio.getByRole('region', {name: 'Settings'});
 			await expect(
 				settings.getByRole('button', {name: 'Shortcuts', exact: true}),
 			).toBeVisible();
@@ -301,9 +309,9 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			await expect(
 				settings.getByText('Changes save to', {exact: true}),
 			).toHaveCount(0);
-			await studio.locator('body').press('Escape');
+			await studio.getByRole('button', {name: 'Close Settings tab'}).click();
 
-			await studio.getByRole('button', {name: /Search/}).click();
+			await quickSwitcherButton.click();
 			const secondQuickSwitcher = studio.getByRole('dialog');
 			const secondQuickSwitcherInput = secondQuickSwitcher.getByRole('textbox');
 			await secondQuickSwitcherInput.fill('> Restart Studio Server');
@@ -333,11 +341,12 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			await expect(
 				studio.getByRole('button', {name: 'Remove', exact: true}),
 			).toHaveCount(0);
-			const inspector = studio
-				.getByRole('button', {name: 'Composition', exact: true})
-				.last();
-			await expect(inspector).toBeVisible();
-			await inspector.click();
+			await studio
+				.getByRole('button', {name: 'Compositions', exact: true})
+				.click();
+			await expect(
+				studio.getByRole('heading', {name: 'Composition', exact: true}),
+			).toBeVisible();
 			await studio.getByRole('button', {name: 'Add Solid'}).click();
 			const solid = studio.locator(
 				'[data-timeline-marquee-item][aria-label="<Solid>"]',
@@ -1335,7 +1344,8 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 		).__browserStudioInstallPreservedIframe = true;
 	});
 
-	await studio.getByRole('button', {name: 'Tools', exact: true}).click();
+	await studio.getByRole('button', {name: 'Remotion', exact: true}).click();
+	await studio.getByRole('button', {name: 'Tools', exact: true}).hover();
 	await studio.getByText('Install package...', {exact: true}).click();
 	await expect(studio.getByText('Settings', {exact: true})).toBeVisible();
 	await expect(studio.getByText('Packages', {exact: true})).toBeVisible();
@@ -1730,7 +1740,7 @@ export const LinkedElement = () => <Rect width={320} height={180} fill="red" />;
 		).__browserStudioInstallPreservedIframe = true;
 	});
 	await expect(
-		studio.getByRole('button', {name: 'New composition'}),
+		studio.getByRole('button', {name: 'New composition', exact: true}),
 	).toHaveAttribute('aria-pressed', 'true');
 	await studio.getByRole('button', {name: /^Install/}).click();
 	await expect
@@ -2002,14 +2012,17 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 		.toBe('rgba(0, 0, 0, 0)');
 
 	// Menubar items must reset as well
-	const fileMenu = studio.getByRole('button', {name: 'File', exact: true});
-	await fileMenu.hover();
+	const remotionMenu = studio.getByRole('button', {
+		name: 'Remotion',
+		exact: true,
+	});
+	await remotionMenu.hover();
 	await expect
-		.poll(() => getBackgroundColor(fileMenu))
+		.poll(() => getBackgroundColor(remotionMenu))
 		.toBe('rgba(255, 255, 255, 0.06)');
 
 	await neutralArea.hover();
 	await expect
-		.poll(() => getBackgroundColor(fileMenu))
+		.poll(() => getBackgroundColor(remotionMenu))
 		.toBe('rgba(0, 0, 0, 0)');
 });

@@ -5,7 +5,7 @@ title: WebMCP
 sidebar_label: WebMCP
 ---
 
-# WebMCP<AvailableFrom v="4.0.518" />
+# WebMCP
 
 Remotion Studio exposes WebMCP tools that allow an AI agent to inspect and steer it.
 
@@ -34,7 +34,7 @@ Agents can:
 
 ## Requirements
 
-Start the [Remotion Studio](/docs/studio) and open it in a browser with an AI agent that supports [WebMCP](https://webmcp.dev/).
+[Start the Remotion Studio](/docs/studio/start) and open it in a browser with an AI agent that supports [WebMCP](https://webmcp.dev/).
 
 ## Compatible agents
 
@@ -49,13 +49,16 @@ The shape of inputs and outputs is not currently stable.
 :::
 
 Tools that edit sequences or guides require a composition to be open.
-Playback tools work with compositions and, from v4.0.540, ready audio and video asset and rendered-output previews. This includes local browser-rendered outputs. Images, image-sequence directories and text files are not supported by playback tools.
 
-Playback tools run locally in all four Studio modes: regular, detached, read-only deployed and remotion.new. They require a ready preview, not an attached Studio server. Rendered outputs use their native audio/video controls and keep their own volume, mute, rate and loop settings. They have no timeline zoom and do not support reverse playback.
+Playback tools work with compositions, audio and video assets, and rendered outputs, including local browser renders. They do not support images, image sequence directories or text files.
 
-From v4.0.543, rendering over the file in an open output tab preserves its playback position and settings. A paused preview stays paused. A playing preview resumes when the replacement loads. A paused position beyond the new duration moves to the end.
+Playback tools run locally in regular Studio, detached Studio, deployed read-only Studio and remotion.new. They require a ready preview and work without an attached Studio server.
 
-### `install_package`<AvailableFrom v="4.0.523" />
+Rendered audio and video use the same Studio timeline and playback controls as assets. This includes timeline zoom, in and out points, and reverse playback. Compositions, assets and render outputs share volume, mute, playback rate and looping preferences.
+
+When a render replaces the file in an open output tab, Studio preserves the playback position and settings. A playing preview resumes when the new file loads. A paused preview stays paused. If its position exceeds the new duration, Studio moves it to the end.
+
+### `install_package`
 
 Installs an npm package into the current Remotion project. Remotion packages use the current Remotion version. Auxiliary packages such as `@huggingface/transformers` use Remotion's recommended version.
 
@@ -75,9 +78,9 @@ Installs an npm package into the current Remotion project. Remotion packages use
 }
 ```
 
-### `transcribe_asset`<AvailableFrom v="4.0.523" />
+### `transcribe_asset`
 
-Transcribes an audio or video asset from the `public/` folder and adds the work to the Jobs queue. The output is a JSON file containing a [`Caption[]`](/docs/captions/caption) array.
+Transcribes an audio or video asset from the `public/` folder and adds the job to the Renders tab. The output is a JSON file containing a [`Caption[]`](/docs/captions/caption) array.
 
 If `assetPath` is omitted, the asset currently open in the Studio is used.
 
@@ -109,7 +112,7 @@ The default model is `small.en`. The default output is `<asset>-captions.json`. 
 }
 ```
 
-`success: true` acknowledges that the job was queued. The job continues in the background. Find the returned job ID in `get_transcription_jobs` to follow its progress and outcome, or use the Jobs panel. `outputPath` identifies the intended destination. A `done` status confirms that the file was written.
+`success: true` acknowledges that the job was queued. The job continues in the background. Find the returned job ID in `get_transcription_jobs` to follow its progress and outcome, or use the Renders tab. `outputPath` identifies the intended destination. A `done` status confirms that the file was written.
 
 This tool is always exposed. If `@remotion/whisper-webgpu` is not installed, it returns:
 
@@ -126,7 +129,7 @@ This tool is always exposed. If `@remotion/whisper-webgpu` is not installed, it 
 
 Call `install_package` with the returned package name and retry. Studio also installs the recommended `@huggingface/transformers` version.
 
-### `get_transcription_jobs`<AvailableFrom v="4.0.543" />
+### `get_transcription_jobs`
 
 Returns the transcription jobs shown in this Studio tab, including jobs started through the UI and `transcribe_asset`. Available in all four Studio modes, including with a detached server. A reload clears the tab-local queue.
 
@@ -162,7 +165,7 @@ The identifier returned by `transcribe_asset` and accepted as `jobId` by `cancel
 
 ##### `displayName`
 
-The source label shown in the Jobs panel.
+The source label shown in the Renders tab.
 
 ##### `src`
 
@@ -186,7 +189,7 @@ Progress from `0` to `1` while running or saving. Queued jobs report `0`, comple
 
 ##### `progressMessage`
 
-The progress message shown in the Jobs panel while running or saving, otherwise `null`.
+The progress message shown in the Renders tab while running or saving, otherwise `null`.
 
 ##### `captionCount`
 
@@ -196,9 +199,9 @@ The number of generated captions for a completed job, otherwise `null`. For file
 
 The failure message and available stack for a failed job, otherwise `null`.
 
-### `cancel_transcription_job`<AvailableFrom v="4.0.543" />
+### `cancel_transcription_job`
 
-Requests cancellation using the same action as the UI's Cancel transcription control. Only running jobs can be cancelled. Queued jobs can be cleared in the Jobs panel. Available for local transcription jobs in all four Studio modes, including with a detached server.
+Requests cancellation using the same action as the UI's Cancel transcription control. Only running jobs can be cancelled. Queued jobs can be cleared in the Renders tab. Available for local transcription jobs in all four Studio modes, including with a detached server.
 
 ```ts title="Input"
 {
@@ -223,9 +226,9 @@ Required. A non-empty transcription job identifier returned by `get_transcriptio
 
 `not-cancellable` means the job is queued, saving or already finished, including an already cancelled job. `not-found` means the job is absent from this tab's transcription queue. Invalid input rejects the tool call before cancellation starts.
 
-### `remove_video_background`<AvailableFrom v="4.0.523" />
+### `remove_video_background`
 
-Removes a video asset's background and saves a transparent WebM file in the `public/` folder. The work is added to the Jobs queue.
+Removes a video asset's background and saves a transparent WebM file in the `public/` folder. Follow the job in the Renders tab.
 
 If `assetPath` is omitted, the video asset currently open in the Studio is used.
 
@@ -255,7 +258,7 @@ The default model is `ben2-base`, the input audio is kept, and video quality def
 }
 ```
 
-The job continues in the background and can be followed in the Jobs panel.
+The job continues in the background and can be followed in the Renders tab.
 
 This tool is always exposed. If `@remotion/video-matting` is not installed, it returns:
 
@@ -272,7 +275,7 @@ This tool is always exposed. If `@remotion/video-matting` is not installed, it r
 
 Call `install_package` with the returned package name and retry. Studio also installs the recommended `@huggingface/transformers` version.
 
-### `restart_studio`<AvailableFrom v="4.0.521" />
+### `restart_studio`
 
 Restarts the Studio server using [`restartStudio()`](/docs/studio/restart-studio). Requires a writable Studio with a running server. No composition needs to be open. The browser temporarily disconnects and reconnects when Studio is ready.
 
@@ -288,7 +291,7 @@ Restarts the Studio server using [`restartStudio()`](/docs/studio/restart-studio
 
 The output acknowledges the restart request; it does not wait for the restarted server to be ready.
 
-### `shut_down_studio`<AvailableFrom v="4.0.521" />
+### `shut_down_studio`
 
 Gracefully shuts down the Studio server using [`shutDownStudio()`](/docs/studio/shut-down-studio). Requires a writable Studio with a running server. No composition needs to be open. Start Studio again from the terminal to reconnect.
 
@@ -304,7 +307,7 @@ Gracefully shuts down the Studio server using [`shutDownStudio()`](/docs/studio/
 
 The output acknowledges the shutdown request; the connection closes as Studio shuts down.
 
-### `get_render_jobs`<AvailableFrom v="4.0.540" />
+### `get_render_jobs`
 
 Returns the server and browser render jobs shown in Studio, including pending cancellation and availability of saved render settings. Transcription and background removal jobs are excluded. Available in all Studio modes; no composition needs to be open.
 
@@ -379,7 +382,7 @@ The current render progress from `0` to `1`. Queued jobs report `0` and complete
 
 The failure message for a `failed` job, otherwise `null`.
 
-### `open_render_job_settings`<AvailableFrom v="4.0.540" />
+### `open_render_job_settings`
 
 Opens the same prefilled render dialog as Studio's Retry control for a completed, failed or cancelled job. It restores the job's output name, render type and saved rendering settings. Opening the dialog does not enqueue or start a render; rendering starts only when you submit it. The render uses the current composition code.
 
@@ -424,7 +427,7 @@ The job's original output filename or image-sequence directory, present when `st
 
 The reason the dialog could not be opened, present for every result except `opened`. Studio shows the same message when its Retry action cannot proceed. Environment variables and input props are not included in the tool output.
 
-### `cancel_render_job`<AvailableFrom v="4.0.540" />
+### `cancel_render_job`
 
 Requests cancellation using the same action as Studio's Cancel render control. Pending cancellation appears immediately in `get_render_jobs`, and repeated requests do not start another cancellation. A failed request clears its pending state and shows the same error notification as the UI.
 
@@ -459,7 +462,7 @@ Required. A non-empty job identifier returned by `get_render_jobs`.
 
 The failure message, present when `status` is `error`.
 
-### `get_current_error`<AvailableFrom v="4.0.520" />
+### `get_current_error`
 
 Returns the error currently shown in the Studio error overlay. It waits for source map symbolication and includes symbolicated stack frames when available, while preserving the raw stack as a fallback. Returns `null` when the error overlay is not visible.
 
@@ -519,7 +522,7 @@ type CompositionTreeItem =
 
 ### `select_composition`
 
-Opens a registered composition by ID. From v4.0.540, the tool acknowledges after the canvas selection has committed, so a following tool targets that composition. Preview metadata and media may still be loading.
+Opens a registered composition by ID. The tool returns once the canvas switches to that composition, so the next tool call targets it. Preview metadata and media may still be loading.
 
 ```ts title="Input"
 {
@@ -538,7 +541,7 @@ Opens a registered composition by ID. From v4.0.540, the tool acknowledges after
 
 ### `open_settings`
 
-Available in the new Studio layout. Opens the Settings tab or selects it if it is already open.
+Opens the Settings tab or selects it if it is already open.
 Takes no arguments and returns once Studio has selected the tab.
 
 ```ts title="Output"
@@ -616,7 +619,7 @@ Returns the timeline sequences mounted for the current composition, including th
 }
 ```
 
-#### `pendingTimingEdits`<AvailableFrom v="4.0.540" />
+#### `pendingTimingEdits`
 
 Timing edits started through the timeline and awaiting a save response in this Studio tab. The preview updates immediately. A request leaves this list when it succeeds or fails; an empty list does not guarantee the preview has finished refreshing. Later edits can supersede an earlier preview while its request remains pending.
 
@@ -640,11 +643,11 @@ The source file's absolute path.
 
 The path to the source JSX node, represented as an array of strings and numbers.
 
-#### `sequences[].duplicating`<AvailableFrom v="4.0.540" />
+#### `sequences[].duplicating`
 
 Whether a duplication of this sequence's source node is pending. This includes duplications started through the Studio interface or `duplicate_sequence`.
 
-#### `pendingDuplications`<AvailableFrom v="4.0.540" />
+#### `pendingDuplications`
 
 Source nodes with a pending duplication in the current Studio tab, including nodes that are temporarily unmounted during a preview refresh. An empty array reports no pending source nodes; it does not mean the preview has finished refreshing.
 
@@ -656,11 +659,11 @@ The absolute path of the source file.
 
 The path to the JSX node within that source file, represented as an array of strings and numbers.
 
-#### `sequences[].splitting`<AvailableFrom v="4.0.540" />
+#### `sequences[].splitting`
 
 Whether a split of this sequence's source node is being applied. The flag follows source-path remapping while the operation is pending.
 
-#### `pendingSplits`<AvailableFrom v="4.0.540" />
+#### `pendingSplits`
 
 Pending source splits in this Studio tab, including sources temporarily unmounted during refresh. Source locations follow edits that move their JSX nodes.
 
@@ -680,7 +683,7 @@ The path to the source JSX node, represented as an array of strings and numbers.
 
 The split frame in that source node's timing. It may differ from the composition playhead, for example inside a nested sequence or a composition with a different playback rate.
 
-#### `sequences[].effects`<AvailableFrom v="4.0.540" />
+#### `sequences[].effects`
 
 The sequence's effects in their current optimistic order. Added and duplicated effects appear immediately, and deleted effects disappear immediately, while source edits are queued. Available in all Studio modes; deletion requires source editing.
 
@@ -714,7 +717,7 @@ Pending additions, deletions, duplications, reorders and undo/redo restorations 
 
 `queued` means the source edit has not completed; `acknowledged` means it was saved and the preview is still catching up. Operations leave the list once their compiled update is installed, or on failure. Source locations follow edits that move their JSX nodes. Further edits can target the optimistic effect list without waiting for this list to empty.
 
-#### `pendingEffectDeletions`<AvailableFrom v="4.0.540" />
+#### `pendingEffectDeletions`
 
 Pending effect deletions in the current Studio tab, including source nodes that are temporarily unmounted during a preview refresh.
 
@@ -730,7 +733,7 @@ The path to the JSX node within that source file, represented as an array of str
 
 The zero-based effect indices in the last compiled chain. Newly added copies that have not yet compiled have no index in this list. Prefer `pendingEffectEdits[].effectIds` to track deletions across overlapping edits; these indices do not refer to the current optimistic effect list.
 
-### `delete_effect`<AvailableFrom v="4.0.540" />
+### `delete_effect`
 
 Deletes an effect using the same action as the Studio interface. The preview updates optimistically; a failed deletion restores the effect.
 
@@ -768,7 +771,7 @@ Required. A non-negative integer from the sequence's current `effects` list in `
 
 The failure message, present when `status` is `error`.
 
-### `duplicate_sequence`<AvailableFrom v="4.0.540" />
+### `duplicate_sequence`
 
 Duplicates the source JSX node for a sequence using the same action as the Studio inspector.
 
@@ -926,7 +929,7 @@ While composition metadata is loading, `currentFrame` is `null` and `outlines` i
 }
 ```
 
-### `get_diagnostics`<AvailableFrom v="4.0.543" />
+### `get_diagnostics`
 
 Returns cumulative audio iterator and buffering handle creation counts, the number of internal buffering states triggered, and the number of currently open Mediabunny sinks. Counts cover media preview and extraction in the current page. Counters reset when the page reloads. The buffering handle count can also be reset from the Diagnostics window or with `reset_buffering_handles_created`. Available in every Studio mode, including when the diagnostics window is hidden.
 
@@ -946,7 +949,7 @@ Returns cumulative audio iterator and buffering handle creation counts, the numb
 }
 ```
 
-### `reset_buffering_handles_created`<AvailableFrom v="4.0.543" />
+### `reset_buffering_handles_created`
 
 Resets the buffering handle creation count to zero. Active buffering handles and the other diagnostics counters are unchanged. New buffering handles start counting from zero. Available in every Studio mode, including when the diagnostics window is hidden.
 
@@ -957,7 +960,7 @@ Resets the buffering handle creation count to zero. Active buffering handles and
 
 Returns the same fields as `get_diagnostics` with `bufferingHandlesCreated` set to `0`.
 
-### `set_buffering_tracing`<AvailableFrom v="4.0.543" />
+### `set_buffering_tracing`
 
 Enables or disables detailed buffering tracing through WebMCP. The [Diagnostics window](/docs/options/show-diagnostics) also enables tracing while visible. Tracing remains enabled while either requests it. Enable tracing before reproducing a stall; handles created earlier have no captured source information. Available in every Studio mode.
 
@@ -969,7 +972,7 @@ Enables or disables detailed buffering tracing through WebMCP. The [Diagnostics 
 
 Returns the same output as `get_buffering_events`. Disabling tracing preserves recorded events. Reloading the page clears them and disables tracing requested through WebMCP.
 
-### `get_buffering_events`<AvailableFrom v="4.0.543" />
+### `get_buffering_events`
 
 Returns recorded buffering episodes, including the handles present at the start and those added while buffering. Each handle includes its creation stack, owning layer ancestry, media source when available, and resolved source locations. Handles created and cleared without a buffering transition do not appear. Available in every Studio mode.
 
@@ -1025,7 +1028,7 @@ Events are ordered oldest first. Timestamps use milliseconds since the page's pe
 
 History is limited to 100 events with 50 handles per event. `droppedEvents` counts discarded events; `omittedHandles` counts handles that exceeded the limit or were created before tracing began. Events may be shorter than the loading indicator's display threshold. The Diagnostics window displays the most recent 20 events.
 
-### `clear_buffering_events`<AvailableFrom v="4.0.543" />
+### `clear_buffering_events`
 
 Clears completed buffering events and resets `droppedEvents`. Active events and diagnostics counters are preserved. Available in every Studio mode.
 
@@ -1036,7 +1039,7 @@ Clears completed buffering events and resets `droppedEvents`. Active events and 
 
 Returns the same output as `get_buffering_events`.
 
-### `reveal_buffering_handle`<AvailableFrom v="4.0.543" />
+### `reveal_buffering_handle`
 
 Pauses playback, selects the recorded composition, seeks to the frame where the buffering episode began, and reveals the handle's owning layer in the timeline and Inspector. Use IDs from `get_buffering_events`. Available when composition timeline selection is supported, including detached, deployed, and remotion.new.
 
@@ -1057,7 +1060,7 @@ Pauses playback, selects the recorded composition, seeks to the frame where the 
 
 If the nearest layer is unavailable, an available ancestor is selected. Returns an error if the record was cleared or the composition or layer can no longer be found. Captured source information remains readable after the original layer unmounts.
 
-### `get_audio_levels`<AvailableFrom v="4.0.543" />
+### `get_audio_levels`
 
 Returns the Audio Levels panel's visibility and the current left and right sample peaks in dBFS from Studio's shared Web Audio context. Silence is reported as `-60`. Levels are `null` when the panel is hidden or audio is unavailable. Media that bypasses this context is not measured. Available in every Studio mode.
 
@@ -1073,7 +1076,7 @@ Returns the Audio Levels panel's visibility and the current left and right sampl
 }
 ```
 
-### `set_audio_levels_visible`<AvailableFrom v="4.0.543" />
+### `set_audio_levels_visible`
 
 Shows or hides the fixed-width Audio Levels panel to the right of the timeline. Updates the View menu and saves the preference in the browser. The panel is hidden by default. Available in every Studio mode.
 
@@ -1089,7 +1092,7 @@ Shows or hides the fixed-width Audio Levels panel to the right of the timeline. 
 }
 ```
 
-### `get_splitters`<AvailableFrom v="4.0.543" />
+### `get_splitters`
 
 Returns the mounted, visible Studio panel dividers. Available in regular Studio, detached Studio, read-only deployed Studio and remotion.new.
 
@@ -1140,7 +1143,7 @@ The largest allowed first-pane size for the current layout. Sizes and bounds use
 
 Whether a pointer drag is currently resizing this divider. `set_splitter_position` rejects changes during the drag.
 
-### `set_splitter_position`<AvailableFrom v="4.0.543" />
+### `set_splitter_position`
 
 Resizes a Studio panel using the same size constraints and browser preference as the divider's keyboard controls. Available in all four Studio modes. Resizing updates and saves the local layout.
 
@@ -1163,7 +1166,7 @@ Returns the effective divider state with the same fields as one entry in the `sp
 
 ### `get_playback_state`
 
-Returns the current playhead, marked playback range, playback, audio, looping and timeline zoom state. Timeline zoom is normalized between `0` (fully zoomed out) and `1` (maximum zoom). Playback fields are `null` for unsupported or unready content. Audio/video assets and rendered outputs are supported from v4.0.540.
+Returns the playback state of the current composition, audio or video asset, or rendered output. This includes the playhead position, marked playback range, audio settings, looping and timeline zoom. Timeline zoom ranges from `0` (fully zoomed out) to `1` (maximum zoom). Playback fields are `null` if the preview is unsupported or still loading.
 
 One-frame compositions report frame `0`, duration `1`, their configured `fps`, and `playing: false`. Seeking in a one-frame composition returns frame `0`.
 
@@ -1190,44 +1193,44 @@ One-frame compositions report frame `0`, duration `1`, their configured `fps`, a
 }
 ```
 
-#### `fps`<AvailableFrom v="4.0.540" />
+#### `fps`
 
 The preview's frame rate, used to interpret `currentFrame` and `seek_to_frame`. Rendered video uses its own media metadata, independently of the previously selected composition. Audio outputs and rendered video without a known frame rate use a 30 fps preview clock. `null` when no supported preview is ready.
 
-#### `durationInFrames`<AvailableFrom v="4.0.540" />
+#### `durationInFrames`
 
-The current preview's duration in its frame clock, or `null` when unavailable. A rendered video uses the length of its video track when available, with frame `0` at the first picture. While trailing audio finishes, the playhead stays on the last picture. Audio outputs and videos without track timing use the native media duration. An asset preview includes the full soundtrack, even when the audio extends past the video.
+The number of frames in the current preview, or `null` when unavailable. Media previews include the full soundtrack, even when the audio extends past the video.
 
 The duration remains the full preview duration when in and out points are set.
 
-#### `inFrame`<AvailableFrom v="4.0.543" />
+#### `inFrame`
 
-The marked first included playback frame, using the current preview's zero-based frame clock. For a ready composition or audio/video asset, `null` uses frame `0`.
+The first frame included in the marked range, using the preview's zero-based frame clock. For a ready preview, `null` uses frame `0`.
 
-Each composition and asset keeps its own marks. These fields follow the range shown in the timeline in regular Studio, detached Studio, deployed read-only Studio and remotion.new. Both `inFrame` and `outFrame` are `null` for render-output previews, unsupported or unready content, and one-frame compositions.
+Each composition, asset and render output keeps its own marks. The values follow the range shown in the timeline. Both `inFrame` and `outFrame` are `null` for unsupported or unready content and one-frame previews.
 
-#### `outFrame`<AvailableFrom v="4.0.543" />
+#### `outFrame`
 
-The marked last included playback frame, using the current preview's zero-based frame clock. For a ready composition or audio/video asset, `null` uses `durationInFrames - 1`. For example, `inFrame: 225` and `outFrame: 374` mark 150 frames.
+The last frame included in the marked range. For a ready preview, `null` uses `durationInFrames - 1`. For example, `inFrame: 225` and `outFrame: 374` mark 150 frames.
 
-#### `playbackStartFrame`<AvailableFrom v="4.0.540" />
+#### `playbackStartFrame`
 
-The rendered output's remembered playback-start frame, using its `fps` clock. It updates when playback starts, including through native media controls, and stays unchanged while pausing or seeking. It is `null` before playback has started, and for compositions, assets and unready content.
+Always `null`.
 
-To pause an output and return to this frame, call `pause`, then `seek_to_frame` with `playbackStartFrame` while the same output remains open.
+To return to a specific frame after playback, save `currentFrame` before calling `play`. Call `pause`, then `seek_to_frame` with the saved frame.
 
 #### `timelineZoom`
 
-`null` for rendered outputs because their native media preview has no Studio timeline.
+The current timeline zoom, from `0` (fully zoomed out) to `1` (maximum zoom). Returns `null` for unsupported or unready content.
 
 #### `currentContent`
 
-Identifies the open canvas content. When Settings is active in the new Studio layout, `currentContent` is `{type: 'settings'}`.
+Identifies the open canvas content. When the Settings tab is active, `currentContent` is `{type: 'settings'}`.
 Server outputs report their path. Local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
 
 ### `get_selection`
 
-`currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame from v4.0.541. A still image or a preview that is still loading returns `0`.
+`currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame. A still image or a preview that is still loading returns `0`.
 
 Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker.
 
@@ -1268,9 +1271,9 @@ Returns source-code context when exactly one supported timeline item is selected
 }
 ```
 
-#### `selectedItems`<AvailableFrom v="4.0.543" />
+#### `selectedItems`
 
-Lists every selected timeline item, including multi-selections. The field is available in regular, detached, read-only deployed and remotion.new. An empty array means nothing is selected. Match `sequenceId` against [`get_sequences`](#get_sequences), `guideId` against [`get_guides`](#get_guides) and, from v4.0.550, `markerId` against [`get_markers`](#get_markers). If the owning sequence or the marker is unavailable, its ID is `null`.
+Lists every selected timeline item, including multi-selections. The field is available in regular, detached, read-only deployed and remotion.new. An empty array means nothing is selected. Match `sequenceId` against [`get_sequences`](#get_sequences), `guideId` against [`get_guides`](#get_guides) and `markerId` against [`get_markers`](#get_markers). If the owning sequence or the marker is unavailable, its ID is `null`.
 
 ```ts
 type SelectedTimelineItem =
@@ -1326,7 +1329,7 @@ Returns guides for the current composition. Vertical positions are x-coordinates
 }
 ```
 
-### `select_guide`<AvailableFrom v="4.0.544" />
+### `select_guide`
 
 Selects one guide from the current composition, highlights it on the canvas, and opens the inspector with all vertical guides followed by all horizontal guides. Replaces the current selection; `null` clears it. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown or hidden guide ID causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_guides`](#get_guides) to inspect the result.
 
@@ -1392,7 +1395,7 @@ Adds and shows a guide in the current composition. Positions use composition pix
 }
 ```
 
-### `update_guide`<AvailableFrom v="4.0.544" />
+### `update_guide`
 
 Moves a guide from the current composition using the same position update as the Inspector. Positions are rounded to whole composition pixels and may be negative. Guides at the same position remain separate guides. Available in every Studio mode; guide positions are saved locally in the browser and do not require source editing.
 
@@ -1442,7 +1445,7 @@ If the guide is selected, selection moves to the next guide in the same orientat
 }
 ```
 
-### `get_markers`<AvailableFrom v="4.0.550" />
+### `get_markers`
 
 Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
 
@@ -1508,7 +1511,7 @@ Whether the source of the marker is known. Only selectable markers can be select
 
 Whether the marker is part of the current selection.
 
-### `select_marker`<AvailableFrom v="4.0.550" />
+### `select_marker`
 
 Selects one marker from the current composition and shows it in the inspector. Replaces the current selection; `null` clears it. The playhead does not move. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_markers`](#get_markers) to inspect the result.
 
@@ -1528,7 +1531,7 @@ Selects one marker from the current composition and shows it in the inspector. R
 }
 ```
 
-### `add_marker`<AvailableFrom v="4.0.550" />
+### `add_marker`
 
 Adds a [`<Marker>`](/docs/marker) to the source of the current composition using the same action as the Studio interface.
 
@@ -1584,7 +1587,7 @@ The output means that the marker was saved to source. [`get_markers`](#get_marke
 
 Invalid inputs cause an error before anything changes. If the marker cannot be added, the tool returns the reason as an error and Studio shows the same notification as for its own action.
 
-### `remove_marker`<AvailableFrom v="4.0.550" />
+### `remove_marker`
 
 Deletes the `<Marker>` element of a marker from the source using the same action as the Studio interface. The marker disappears immediately; a failed deletion restores it and returns its reason as an error. A removed marker also leaves the selection.
 
@@ -1616,7 +1619,7 @@ Required. The ID of a `selectable` marker returned by `get_markers`.
 
 The IDs of the removed markers. The output means that the deletion was saved to source.
 
-### `clear_markers`<AvailableFrom v="4.0.550" />
+### `clear_markers`
 
 Deletes every `<Marker>` element mounted in the current composition from the source in one edit. Undoing it restores all markers at once. Has the same requirements as `remove_marker`. Markers that are not `selectable` are kept.
 
@@ -1641,7 +1644,7 @@ The IDs of the removed markers. An empty array means that there was nothing to r
 
 ### `play`
 
-Starts playback from the current frame. Composition and asset previews with only one frame cannot be played. A rendered output can play whenever its native media has a positive duration, including one-frame outputs. The tool waits for native playback to start and reports playback errors or navigation away from that output.
+Starts playback from the current frame. Previews with only one frame cannot be played.
 
 ```ts title="Input"
 {
@@ -1703,11 +1706,9 @@ Unmutes audio playback.
 }
 ```
 
-### `set_volume`<AvailableFrom v="4.0.540" />
+### `set_volume`
 
-Sets playback volume for the current composition or ready audio/video asset or rendered output. Available locally in all four Studio modes. This changes preview volume, not the composition's audio source properties, and does not change the muted state.
-
-Composition and asset previews share Studio's volume. A rendered output keeps its own volume while mounted.
+Sets the shared preview volume for compositions, assets and render outputs in all four Studio modes. The muted state and the composition's audio source properties stay unchanged.
 
 ```ts title="Input"
 {
@@ -1728,7 +1729,7 @@ Required. A finite number from `0` (silent) through `1` (full volume). Invalid v
 
 ### `set_timeline_zoom`
 
-Sets the timeline zoom using a normalized value between `0` (fully zoomed out) and `1` (maximum zoom). The output contains the effective normalized zoom after Studio applies its supported zoom step. Still compositions and asset previews with only one frame do not have timeline zoom. Rendered-output previews reject this tool because they have no Studio timeline.
+Sets the timeline zoom for a composition, asset or render output using a normalized value between `0` (fully zoomed out) and `1` (maximum zoom). Returns the effective zoom after Studio applies its supported zoom step. Previews with only one frame do not have timeline zoom.
 
 ```ts title="Input"
 {
@@ -1740,16 +1741,14 @@ Sets the timeline zoom using a normalized value between `0` (fully zoomed out) a
 
 ```ts title="Output"
 {
-  currentContent:
-    | {type: 'composition'; compositionId: string}
-    | {type: 'asset'; asset: string};
+  currentContent: CurrentContent;
   timelineZoom: number;
 }
 ```
 
-### `set_looping`<AvailableFrom v="4.0.540" />
+### `set_looping`
 
-Enables or disables looping for the current composition or ready audio/video preview. For compositions and assets, it updates the Loop control immediately and saves the preference for subsequent previews. For rendered outputs with a positive duration, it changes only the mounted native media element. Returns an error if no supported preview is ready or a composition or asset preview has only one frame.
+Enables or disables looping for the current preview. This updates the Loop control immediately and saves the preference for subsequent previews. Returns an error if no supported preview is ready or the preview has only one frame.
 
 ```ts title="Input"
 {
@@ -1768,7 +1767,7 @@ Enables or disables looping for the current composition or ready audio/video pre
 
 ### `set_playback_rate`
 
-Sets the playback multiplier. Negative values play backwards in compositions and asset previews. Rendered outputs accept only positive rates and retain their own playback rate; a negative rate returns an error without changing playback preferences.
+Sets the playback multiplier for the current preview and saves the preference for subsequent previews. Negative values play backwards.
 
 ```ts title="Input"
 {
@@ -1796,7 +1795,7 @@ Sets the playback multiplier. Negative values play backwards in compositions and
 
 ### `seek_to_frame`
 
-Seeks to a zero-based frame. Values beyond the duration are clamped to the final frame. Read `fps` and `durationInFrames` from `get_playback_state` to interpret rendered-output frames. A seek updates the native media element used by the preview controls.
+Moves the playhead to a zero-based frame. Values beyond the duration are clamped to the final frame. Read `fps` and `durationInFrames` from `get_playback_state` to interpret the preview's frame numbers.
 
 ```ts title="Input"
 {

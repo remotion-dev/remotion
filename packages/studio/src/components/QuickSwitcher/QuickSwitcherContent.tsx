@@ -18,7 +18,7 @@ import {pushUrl} from '../../helpers/url-state';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {
 	makeSearchResults,
-	useMenuStructure,
+	useQuickSwitcherMenuStructure,
 } from '../../helpers/use-menu-structure';
 import {SetSelectedModalContext} from '../../state/modals';
 import {useSelectComposition} from '../InitialCompositionLoader';
@@ -231,7 +231,7 @@ export const QuickSwitcherContent: React.FC<{
 	const selectAsset = useSelectAsset();
 
 	const closeMenu = useCallback(() => undefined, []);
-	const actions = useMenuStructure(closeMenu, readOnlyStudio, 'quick-switcher');
+	const actions = useQuickSwitcherMenuStructure(closeMenu, readOnlyStudio);
 	const [docResults, setDocResults] = useState<AlgoliaState>({type: 'initial'});
 
 	const {setSelectedModal} = useContext(SetSelectedModalContext);

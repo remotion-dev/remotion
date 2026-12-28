@@ -28,6 +28,7 @@ const hasLocalBackground = (style: CSSStyleDeclaration) =>
 const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	element instanceof HTMLDivElement &&
 	style.backgroundImage === 'none' &&
+	style.backdropFilter === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	style.borderWidth === '0px' &&
 	style.borderRadius === '0px' &&

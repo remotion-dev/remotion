@@ -7,7 +7,6 @@ import React, {
 } from 'react';
 import {Internals} from 'remotion';
 import type {SettingsTab} from '../helpers/settings-tab-availability';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {getRoute, pushUrl, settingsRoute} from '../helpers/url-state';
 import {SetSelectedModalContext} from '../state/modals';
 import {useSettings} from './SettingsContext';
@@ -35,18 +34,6 @@ export const SettingsNavigationProvider: React.FC<{
 
 	const openSettings = useCallback<OpenSettings>(
 		(tab, publicLicenseKey) => {
-			if (!getStudioExperimentalNewLayout()) {
-				setSelectedModal({
-					type: 'settings',
-					initialTab: tab ?? 'studio',
-					initialPublicLicenseKey:
-						tab === 'license'
-							? publicLicenseKey
-							: (window.remotion_renderDefaults?.publicLicenseKey ?? null),
-				});
-				return;
-			}
-
 			setSelectedModal(null);
 			if (tab !== null) {
 				setSection(tab);

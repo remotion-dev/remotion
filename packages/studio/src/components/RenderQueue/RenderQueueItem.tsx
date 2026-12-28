@@ -3,20 +3,24 @@ import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
-import {getBackgroundFromHoverState, WHITE} from '../../helpers/colors';
-import {HOVERABLE_CLASS_NAME, hoverableStyle} from '../../helpers/hoverable';
 import {
 	getOutputRoute,
 	getRenderJobOutputPath,
 } from '../../helpers/output-path';
 import {getRoute, pushUrl, settingsRoute} from '../../helpers/url-state';
-import {EXPLORER_CONTENT_PADDING_LEFT, Row, Spacing} from '../layout';
+import {Row, Spacing} from '../layout';
 import type {ClientRenderJob} from './client-side-render-types';
 import {isRestoredClientJob} from './client-side-render-types';
 import type {AnyRenderJob} from './context';
 import {isClientRenderJob} from './context';
-import {renderQueueItemSubtitleStyle} from './item-style';
-import {RENDER_QUEUE_ITEM_SELECTED_CLASSNAME} from './item-style';
+import {
+	getRenderQueueRowProps,
+	renderQueueActionGroupProps,
+	RENDER_QUEUE_ITEM_SELECTED_CLASSNAME,
+	renderQueueItemTextStyle,
+	renderQueueItemTitleStyle,
+	renderQueueItemSubtitleStyle,
+} from './item-style';
 import {RenderQueueCancelledMessage} from './RenderQueueCancelledMessage';
 import {
 	RenderQueueCopyToClipboard,
@@ -35,38 +39,6 @@ import {RenderQueueSavingMessage} from './RenderQueueSavingMessage';
 import {useIsRenderJobCancelling} from './use-is-render-job-cancelling';
 import {useRenderOutputFileDrag} from './use-render-output-file-drag';
 
-const container: React.CSSProperties = {
-	padding: 12,
-	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
-	display: 'flex',
-	flexDirection: 'row',
-	paddingBottom: 10,
-	paddingRight: 4,
-	marginBottom: 1,
-	marginLeft: 4,
-	borderRadius: 4,
-	width: 'calc(100% - 4px)',
-};
-
-const title: React.CSSProperties = {
-	fontSize: 13,
-	lineHeight: 1,
-};
-
-const right: React.CSSProperties = {
-	flex: 1,
-	display: 'flex',
-	flexDirection: 'column',
-	overflow: 'hidden',
-};
-
-const subtitle: React.CSSProperties = {
-	maxWidth: '100%',
-	flex: 1,
-	display: 'flex',
-	overflow: 'hidden',
-};
-
 export const RenderQueueItem: React.FC<{
 	readonly job: AnyRenderJob;
 	readonly selected: boolean;
@@ -80,26 +52,6 @@ export const RenderQueueItem: React.FC<{
 	const isBrowserStudio = getBrowserStudioOperations() !== null;
 	const {canDrag, isDragging, onDragEnd, onDragStart} =
 		useRenderOutputFileDrag(job);
-
-	const isHoverable =
-		job.status === 'done' && (isClientJob || job.type !== 'sequence');
-
-	const containerStyle: React.CSSProperties = useMemo(() => {
-		return {
-			...container,
-			...hoverableStyle({
-				idleBackground: getBackgroundFromHoverState({hovered: false, selected}),
-				hoverBackground: getBackgroundFromHoverState({
-					hovered: isHoverable,
-					selected,
-				}),
-				idleColor: WHITE,
-				hoverColor: WHITE,
-			}),
-			userSelect: 'none',
-			WebkitUserSelect: 'none',
-		};
-	}, [isHoverable, selected]);
 
 	const scrollCurrentIntoView = useCallback(() => {
 		document
@@ -198,43 +150,36 @@ export const RenderQueueItem: React.FC<{
 	return (
 		<Row
 			data-render-queue-item={job.id}
-			style={containerStyle}
+			{...getRenderQueueRowProps(selected)}
 			align="center"
 			onClick={onClick}
 			draggable={canDrag}
 			onDragStart={onDragStart}
 			onDragEnd={onDragEnd}
-			className={
-				selected
-					? `${HOVERABLE_CLASS_NAME} ${RENDER_QUEUE_ITEM_SELECTED_CLASSNAME}`
-					: HOVERABLE_CLASS_NAME
-			}
 		>
 			<RenderQueueItemStatus job={job} />
 			<Spacing x={1} />
-			<div style={right}>
-				<div style={title}>{job.compositionId}</div>
-				<div style={subtitle}>
-					{cancelling ? (
-						<span role="status" style={renderQueueItemSubtitleStyle}>
-							Cancelling…
-						</span>
-					) : job.status === 'done' ? (
-						<RenderQueueOutputName job={job} />
-					) : job.status === 'failed' ? (
-						<RenderQueueError job={job} />
-					) : job.status === 'running' ? (
-						<RenderQueueProgressMessage job={job} />
-					) : job.status === 'saving' ? (
-						<RenderQueueSavingMessage />
-					) : job.status === 'cancelled' ? (
-						<RenderQueueCancelledMessage />
-					) : null}
-				</div>
+			<div style={renderQueueItemTextStyle}>
+				<div style={renderQueueItemTitleStyle}>{job.compositionId}</div>
+				{cancelling ? (
+					<span role="status" style={renderQueueItemSubtitleStyle}>
+						Cancelling…
+					</span>
+				) : job.status === 'done' ? (
+					<RenderQueueOutputName job={job} />
+				) : job.status === 'failed' ? (
+					<RenderQueueError job={job} />
+				) : job.status === 'running' ? (
+					<RenderQueueProgressMessage job={job} />
+				) : job.status === 'saving' ? (
+					<RenderQueueSavingMessage />
+				) : job.status === 'cancelled' ? (
+					<RenderQueueCancelledMessage />
+				) : null}
 			</div>
-			<Spacing x={1} />
 			{!isDragging ? (
-				<>
+				<div {...renderQueueActionGroupProps}>
+					<Spacing x={0.5} />
 					{canCopyToClipboard ? (
 						<RenderQueueCopyToClipboard job={job as RenderJob} />
 					) : null}
@@ -248,10 +193,10 @@ export const RenderQueueItem: React.FC<{
 						clientBlobInfo ? (
 							<RenderQueueDownloadItem job={job as ClientRenderJob} />
 						) : isBrowserStudio ? null : (
-							<RenderQueueOpenInFinderItem job={job} />
+							<RenderQueueOpenInFinderItem job={job} inQueue />
 						)
 					) : null}
-				</>
+				</div>
 			) : null}
 		</Row>
 	);

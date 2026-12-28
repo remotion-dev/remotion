@@ -66,10 +66,7 @@ export const EditorContent: React.FC<{
 	);
 
 	const showTimeline =
-		canvasContent !== null &&
-		(canvasContent.type === 'composition' ||
-			(canvasContent.type === 'asset' &&
-				currentAssetMetadata?.asset === canvasContent.asset));
+		canvasContent?.type === 'composition' || currentAssetMetadata !== null;
 
 	const content = (
 		<SplitterContainer

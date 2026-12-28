@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
+import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
@@ -33,15 +34,9 @@ const loadPreviewSizes = (): Record<string, PreviewSize> => {
 // Each composition and asset remembers its own zoom and pan.
 // Anything that was not visited yet opens in "Fit".
 const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
-	return canvasContent?.type === 'composition'
-		? `composition:${canvasContent.compositionId}`
-		: canvasContent?.type === 'asset'
-			? `asset:${canvasContent.asset}`
-			: canvasContent?.type === 'output'
-				? `output:${canvasContent.path}`
-				: canvasContent?.type === 'output-blob'
-					? `output-blob:${canvasContent.displayName}`
-					: fallbackKey;
+	return canvasContent && canvasContent.type !== 'settings'
+		? getTabKey(canvasContent)
+		: fallbackKey;
 };
 
 // Call when a composition or asset was renamed, so it keeps its zoom and pan.
@@ -79,7 +74,10 @@ export const PreviewSizeProvider: React.FC<{
 						prevSizes[sizeKeyRef.current] ?? defaultPreviewSize,
 					),
 				};
-				localStorage.setItem(key, JSON.stringify(newSizes));
+				localStorage.setItem(
+					key,
+					Internals.Timeline.serializeTimelineState(newSizes),
+				);
 				return newSizes;
 			});
 		},
@@ -94,7 +92,10 @@ export const PreviewSizeProvider: React.FC<{
 					getPreviewSizeKey(from),
 					getPreviewSizeKey(to),
 				);
-				localStorage.setItem(key, JSON.stringify(newSizes));
+				localStorage.setItem(
+					key,
+					Internals.Timeline.serializeTimelineState(newSizes),
+				);
 				return newSizes;
 			});
 		},

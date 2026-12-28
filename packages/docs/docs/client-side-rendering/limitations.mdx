@@ -164,8 +164,8 @@ Nested [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) requ
 
 ## Backdrop filters
 
-In Chromium, `backdrop-filter` is <a style={{color: 'orange'}}>partially supported</a> for color adjustments and a single `blur()` of up to 64 output pixels.
-Blurred edges may look different with transforms, masks, rounded corners or [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas).
+In Chromium, the DOM renderer supports color adjustments and at most one `blur()` per `backdrop-filter`, for example `blur(12px) saturate(150%)`.
+The renderer skips the entire filter if the image needed for the blur is too large.
 
 ## Unsupported styles
 
@@ -179,7 +179,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context.
+`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context, including positioned children of static wrappers.
 If nested elements overlap incorrectly, [order your elements from back to front](/docs/layers).
 
 ```tsx twoslash title="The label is drawn on top of the image"

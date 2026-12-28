@@ -1,3 +1,4 @@
+import {getAssetType} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -49,7 +50,6 @@ import {
 	getExplorerRowPadding,
 	getExplorerRowStyle,
 } from './explorer-row-style';
-import {getAssetElementFromPath} from './import-assets';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
@@ -102,7 +102,7 @@ export const getCanDragAsset = ({
 }) => {
 	return (
 		!readOnlyStudio &&
-		(getAssetElementFromPath(relativePath) !== null ||
+		(getAssetType({src: relativePath, contents: null}) !== null ||
 			getPreviewFileType(relativePath) === 'lut')
 	);
 };
@@ -363,6 +363,7 @@ const AssetFolderItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}
@@ -621,6 +622,7 @@ const AssetSelectorItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}

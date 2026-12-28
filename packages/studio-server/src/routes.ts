@@ -34,6 +34,7 @@ import type {
 } from '@remotion/studio-shared';
 import {
 	getConflictingOutputPaths,
+	getConvertOutputPath,
 	getProjectName,
 	validateStudioArtifactFilename,
 } from '@remotion/studio-shared';
@@ -765,12 +766,39 @@ export const handleRoutes = ({
 
 	if (url.pathname.startsWith(`${outputHash}/`)) {
 		let filename: string;
-		try {
-			filename = decodeURIComponent(url.pathname.slice(outputHash.length + 1));
-		} catch {
-			response.writeHead(400);
-			response.end('Invalid output path');
-			return Promise.resolve();
+		const forConvert = url.pathname.startsWith(`${outputHash}/convert/`);
+		if (forConvert) {
+			const render =
+				getRenderQueue().find(
+					(job) =>
+						job.type === 'video' &&
+						job.status === 'done' &&
+						!job.deletedOutputLocation &&
+						getConvertOutputPath({outputHash, job}) === url.pathname,
+				) ??
+				getCompletedClientRenders().find(
+					(job) =>
+						job.type === 'client-video' &&
+						!job.deletedOutputLocation &&
+						getConvertOutputPath({outputHash, job}) === url.pathname,
+				);
+			if (!render) {
+				response.writeHead(404);
+				response.end('Output file not found');
+				return Promise.resolve();
+			}
+
+			filename = render.outName;
+		} else {
+			try {
+				filename = decodeURIComponent(
+					url.pathname.slice(outputHash.length + 1),
+				);
+			} catch {
+				response.writeHead(400);
+				response.end('Invalid output path');
+				return Promise.resolve();
+			}
 		}
 
 		const resolvedOutput = resolveReadableOutputPath({
@@ -790,7 +818,7 @@ export const handleRoutes = ({
 			req: request,
 			res: response,
 			allowOutsidePublicFolder: resolvedOutput.allowOutsideProject,
-			allowRemotionConvertCors: false,
+			allowRemotionConvertCors: forConvert,
 		});
 	}
 

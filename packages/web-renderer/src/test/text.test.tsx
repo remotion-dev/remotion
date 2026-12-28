@@ -1,7 +1,7 @@
 import {expect, onTestFinished, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {cropGridCell, expectNativePixels} from './expect-native-pixels';
 import {fontStretch} from './fixtures/text/font-stretch';
 import '../symbol-dispose';
 import {fontStyle} from './fixtures/text/font-style';
@@ -250,7 +250,14 @@ test('snaps centered, translated and relatively positioned large text in Chromiu
 			),
 		} as const;
 
-		return {composition: largeCaption, frame: 0};
+		return {
+			composition: cropGridCell(largeCaption, {
+				left: 0,
+				width: 400,
+				height: 568,
+			}),
+			frame: 0,
+		};
 	});
 	await expectNativePixels({columns: 3, cases});
 });

@@ -233,12 +233,21 @@ export const getBackgroundImageRect = ({
 		intrinsicSize &&
 		(backgroundSize === 'contain' || backgroundSize === 'cover')
 	) {
+		const widthScale = positioningArea.width / intrinsicSize.width;
+		const heightScale = positioningArea.height / intrinsicSize.height;
 		const factor = (backgroundSize === 'contain' ? Math.min : Math.max)(
-			positioningArea.width / intrinsicSize.width,
-			positioningArea.height / intrinsicSize.height,
+			widthScale,
+			heightScale,
 		);
-		width = intrinsicSize.width * factor;
-		height = intrinsicSize.height * factor;
+		// Preserve the fitted edge exactly so rounding cannot expose a second tile.
+		width =
+			factor === widthScale
+				? positioningArea.width
+				: intrinsicSize.width * factor;
+		height =
+			factor === heightScale
+				? positioningArea.height
+				: intrinsicSize.height * factor;
 		// CSS contain snaps only the dimension derived from the aspect ratio.
 		if (backgroundSize === 'contain') {
 			if (width !== positioningArea.width)

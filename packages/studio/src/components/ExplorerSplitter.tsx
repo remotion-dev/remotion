@@ -1,20 +1,20 @@
 import React, {useCallback, useContext} from 'react';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
 import {ExplorerPanel} from './ExplorerPanel';
+import {MenuToolbar} from './MenuToolbar';
 import {SplitterContainer} from './Splitter/SplitterContainer';
 import {SplitterElement} from './Splitter/SplitterElement';
 import {SplitterHandle} from './Splitter/SplitterHandle';
 
+export const MIN_SIDEBAR_WIDTH = 250;
 export const MAX_SIDEBAR_WIDTH = 350;
 
 export const ExplorerSplitter: React.FC<{
 	readonly readOnlyStudio: boolean;
 	readonly hideSidebar: boolean;
 	readonly children: React.ReactNode;
-	readonly header: React.ReactNode;
-}> = ({readOnlyStudio, hideSidebar, header, children}) => {
+}> = ({readOnlyStudio, hideSidebar, children}) => {
 	const {
 		leftSidebarOverlayOpen,
 		setSidebarCollapsedState,
@@ -29,13 +29,13 @@ export const ExplorerSplitter: React.FC<{
 
 	return (
 		<SplitterContainer
-			header={header}
+			header={<MenuToolbar readOnlyStudio={readOnlyStudio} />}
 			width={null}
 			minFlex={0.15}
 			maxFlex={0.4}
 			defaultFlex={0.2}
 			maxFlexerSize={MAX_SIDEBAR_WIDTH}
-			minFlexerSize={getStudioExperimentalNewLayout() ? 250 : null}
+			minFlexerSize={MIN_SIDEBAR_WIDTH}
 			maxAntiFlexerSize={null}
 			minAntiFlexerSize={null}
 			id="sidebar-to-preview"

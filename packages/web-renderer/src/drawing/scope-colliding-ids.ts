@@ -3,6 +3,7 @@ import {splitAtTopLevel} from './background-image-rect';
 import {rewriteSvgStyleHeaders} from './has-excluded-svg-style-at-rule';
 import {getLocalSvgFragmentId} from './local-svg-fragment';
 import {parseUrlFunction} from './mask-image';
+import {setSvgStyle} from './set-svg-style';
 
 const activeIdMaps = new Map<Element, ReadonlyMap<string, string>>();
 const rootScopes = new WeakMap<
@@ -477,7 +478,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		originalValue: string;
 	}[] = [];
 	const inlineStyles: {
-		element: Element;
+		element: HTMLElement | SVGElement;
 		originalStyle: string;
 	}[] = [];
 	const stylesheetUrlCandidates: {
@@ -529,6 +530,8 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		const inlineStyle = element.getAttribute('style');
 		if (
 			inlineStyle &&
+			(element instanceof ownerWindow.HTMLElement ||
+				element instanceof ownerWindow.SVGElement) &&
 			/[uU][rR][lL]\(/.test(inlineStyle) &&
 			collectCssUrlIds(inlineStyle, element, collidingNodes, referencedIds)
 		) {
@@ -602,7 +605,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		namespaceURI: string | null;
 		originalValue: string;
 	}[] = [];
-	const mutatedStyles: {element: Element; originalStyle: string}[] = [];
+	const mutatedStyles: typeof inlineStyles = [];
 	let overrideSheet: CSSStyleSheet | null = null;
 	let restored = false;
 
@@ -619,7 +622,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 		}
 
 		for (const entry of mutatedStyles) {
-			entry.element.setAttribute('style', entry.originalStyle);
+			setSvgStyle(entry.element, entry.originalStyle);
 		}
 
 		for (const entry of mutatedAttrs) {
@@ -682,7 +685,7 @@ export const scopeCollidingIds = (root: Element): Disposable | null => {
 				resolveId,
 			);
 			if (rewritten !== null) {
-				entry.element.setAttribute('style', rewritten);
+				setSvgStyle(entry.element, rewritten);
 				mutatedStyles.push(entry);
 			}
 		}

@@ -1,0 +1,126 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-compositions.png
+title: Compositions in the Studio
+sidebar_label: Compositions
+crumb: 'Remotion Studio'
+---
+
+import {StudioRecording} from './StudioRecording';
+
+The left sidebar of the [Studio](/docs/studio) lists the [compositions](/docs/terminology/composition) registered in your project.  
+A composition is shown when a [`<Composition>`](/docs/composition) is declared in your code.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/preview-d0da7db0dc1f.mp4"
+  label="Switching between Intro, Orbit and Skyline in the sidebar and playing the Orbit animation"
+  width={1872}
+  height={700}
+/>
+
+## Reference a composition to your agent
+
+Right-click a composition in the sidebar and choose [`Copy context for agents`](/docs/studio/referencing-items).  
+Generally, you can also just reference a composition by its ID. It is always unique.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/reference-bd98a35ff23c.mp4"
+  label="Right-clicking 3DCheck and choosing Copy context for agents"
+  width={1872}
+  height={1032}
+/>
+
+## Folders
+
+Click the plus icon at the bottom of the sidebar and choose `New folder...`.  
+Enter a name and click `Add to root file`.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/folder-9618d6f8c0e5.mp4"
+  label="Creating an Assets folder from the plus menu in the Compositions sidebar"
+  width={1872}
+  height={1036}
+/>
+
+To create a subfolder, right-click an existing [folder](/docs/folder) and choose `New folder...`.  
+Under the hood, this uses the [`<Folder>`](/docs/folder) component.
+
+## Create a composition
+
+Press the plus icon to make a new composition.  
+To create one inside a folder, right-click the folder and choose `New composition...`.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/create-42f2194c6967.mp4"
+  label="Creating a composition called Badge in the Assets folder"
+  width={1872}
+  height={1004}
+/>
+
+## Rename, duplicate, delete
+
+Right-click a composition in the sidebar to rename, duplicate or delete a composition.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/duplicate-69147bf67d35.mp4"
+  label="Duplicating Intro as IntroSquare and setting its width to 720 pixels to match its height"
+  width={1872}
+  height={1008}
+/>
+
+## Edit composition settings
+
+Make sure nothing is selected in the Studio.  
+In the Inspector, you are able to edit dimensions, duration, frame rate and default props.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/settings-109c7404fa19.mp4"
+  label="Changing the width of Intro and editing its title from Liftoff to Launch in the Inspector"
+  width={1676}
+  height={820}
+/>
+
+## Reorder and group compositions
+
+By default, the list is sorted according to the order in your code.  
+In this mode, you can reorder compositions by dragging them.
+
+Use the filter icon at the bottom of the sidebar to change the sorting - we currently offer to display the compositions alphabetically or by the order in the code.
+
+Drag a composition onto the [folder](/docs/folder) to move it inside.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/reorder-0724f1d9be4c.mp4"
+  label="Dragging Skyline above Orbit and moving 3DCheck into the Assets folder"
+  width={1872}
+  height={700}
+/>
+
+## Nest a composition
+
+Drag a composition from the sidebar onto the canvas to position it in another composition.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/nesting-0f188e1df9ec.mp4"
+  label="Dragging 3DCheck onto the canvas of Outro and playing the nested animation"
+  width={1852}
+  height={972}
+/>
+
+Drop it onto the timeline instead to control when it starts.
+
+## Pre-compose layers
+
+Select layers on the timeline. You can then click `Pre-compose` in the Inspector to create a new composition from these layers.  
+The selected layers get replaced with an instance of the new composition.
+
+<StudioRecording
+  src="https://remotion.media/studio-compositions/docs/precompose-a6fa5d4828bc.mp4"
+  label="Pre-composing the Title and Subtitle layers into TitleCard, then switching back to Trailer to see the single layer"
+  width={1820}
+  height={1376}
+/>
+
+## See also
+
+- [Register compositions in code](/docs/compositions)
+- [Render a video in the Studio](/docs/render#remotion-studio)

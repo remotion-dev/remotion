@@ -1,3 +1,4 @@
+import {rewriteSvgStyleHeaders} from './has-excluded-svg-style-at-rule';
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 import {parseUrlFunction} from './mask-image';
 import {appendResourceDefs} from './native-mask-svg';
@@ -10,6 +11,7 @@ import {
 	getActiveScopedIdMap,
 	rewriteScopedCssText,
 } from './scope-colliding-ids';
+import {setSvgStyle} from './set-svg-style';
 import {
 	captureSvgTemplateStyle,
 	sourceRelativeLength,
@@ -207,8 +209,7 @@ const getFixedTemplatePaint = (source: SVGElement, elements: Element[]) => {
 			return declarations;
 		});
 	} finally {
-		if (originalStyle === null) parent.removeAttribute('style');
-		else parent.setAttribute('style', originalStyle);
+		setSvgStyle(parent, originalStyle);
 	}
 };
 
@@ -257,29 +258,19 @@ const snapshotMaskStylesheet = (element: SVGStyleElement, copy: SVGElement) => {
 			'media',
 			!media || view.matchMedia(media).matches ? 'all' : 'not all',
 		);
-	const serialize = (rules: CSSRuleList) =>
-		Array.from(rules, (rule) => rule.cssText).join('\n');
-	let css = sheet.disabled ? '' : serialize(sheet.cssRules);
+	let css = sheet.disabled
+		? ''
+		: Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
 	if (css.includes('@media')) {
-		// Edit a separate CSSOM so nested rules keep their selectors, layers and order.
-		const document = element.ownerDocument.implementation.createHTMLDocument();
-		const style = document.createElement('style');
-		style.textContent = css;
-		document.head.appendChild(style);
-		const freezeMedia = (rules: CSSRuleList) => {
-			for (const rule of rules) {
-				if (rule instanceof view.CSSMediaRule) {
-					rule.media.mediaText = view.matchMedia(rule.conditionText).matches
-						? 'all'
-						: 'not all';
-				}
-
-				if ('cssRules' in rule) freezeMedia(rule.cssRules as CSSRuleList);
-			}
-		};
-
-		freezeMedia(style.sheet!.cssRules);
-		css = serialize(style.sheet!.cssRules);
+		// Parsing the whole sheet with replaceSync() would drop @import rules.
+		const headerSheet = new view.CSSStyleSheet();
+		css = rewriteSvgStyleHeaders(css, (header) => {
+			if (!header.trimStart().startsWith('@media')) return header;
+			headerSheet.replaceSync(`${header}{}`);
+			const rule = headerSheet.cssRules[0];
+			if (!(rule instanceof view.CSSMediaRule)) return header;
+			return `@media ${view.matchMedia(rule.conditionText).matches ? 'all' : 'not all'} `;
+		});
 	}
 
 	const scopedIdMap = getActiveScopedIdMap(element);
@@ -434,8 +425,7 @@ const hasLocalVariable = (element: Element, name: string, value: string) => {
 		parent.style.setProperty(name, 'initial', 'important');
 		return getComputedStyle(element).getPropertyValue(name) === value;
 	} finally {
-		if (original === null) parent.removeAttribute('style');
-		else parent.setAttribute('style', original);
+		setSvgStyle(parent, original);
 	}
 };
 

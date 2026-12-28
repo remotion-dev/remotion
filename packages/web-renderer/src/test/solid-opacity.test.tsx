@@ -28,6 +28,15 @@ test('composites solid and overlapping fills, clips and outlines', async () => {
 			{composition: mixedOpacity, frame: 0},
 			{composition: solidOpacity, frame: 0},
 			{composition: solidOpacity, frame: 1},
+			// Keep the 160px samples together on the third row. Later
+			// tiles can round fractional opacity differently in Chromium.
+			...(server.browser === 'chromium'
+				? [
+						{composition: wrappedOpacity, frame: 0},
+						{composition: wrappedOpacity, frame: 7},
+						{composition: groupedOpacity, frame: 1},
+					]
+				: []),
 			{composition: solidOpacity, frame: 7},
 			{composition: canvasTint, frame: 0},
 			{composition: canvasTint, frame: 1},
@@ -39,7 +48,7 @@ test('composites solid and overlapping fills, clips and outlines', async () => {
 });
 
 // Group opacity can round differently inside an isolated WebKit layer.
-test.runIf(server.browser !== 'firefox')(
+test.runIf(server.browser === 'webkit')(
 	'composites overlapping children as a group',
 	async () => {
 		await expectNativePixels({composition: groupedOpacity, frame: 1, scale: 1});
@@ -48,14 +57,12 @@ test.runIf(server.browser !== 'firefox')(
 
 // Chromium distinguishes fractional transforms from snapped layout offsets.
 test.runIf(server.browser === 'chromium')(
-	'composites translated, wrapped and nested fills at fractional offsets',
+	'composites translated and nested fills at fractional offsets',
 	async () => {
 		await expectNativePixels({
 			columns: 2,
 			cases: [
 				{composition: translatedOpacity, frame: 0},
-				{composition: wrappedOpacity, frame: 0},
-				{composition: wrappedOpacity, frame: 7},
 				{composition: nestedFillOpacity, frame: 1},
 			],
 		});
