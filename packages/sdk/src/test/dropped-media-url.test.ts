@@ -81,7 +81,7 @@ test.each<[string, Record<string, string>, string | null]>([
 		{
 			'text/uri-list': 'https://site.test/page',
 			'text/html':
-				'<img src="data:image/gif;base64,AAAA" srcset="https://cdn.test/a-400.jpg 400w, https://cdn.test/a-800.jpg 800w">',
+				'<img src="data:image/gif;base64,AAAA" srcset="https://cdn.test/a-400.jpg 400w, //cdn.test/a-800.jpg 800w">',
 		},
 		'https://cdn.test/a-800.jpg',
 	],

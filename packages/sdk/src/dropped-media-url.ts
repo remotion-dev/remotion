@@ -98,7 +98,11 @@ const getDraggedImageUrl = (
 	const url = [
 		images[0].getAttribute('src')?.trim() ?? '',
 		...candidates.reverse(),
-	].find(isHttpUrl);
+	]
+		.map((candidate) =>
+			candidate.startsWith('//') ? `https:${candidate}` : candidate,
+		)
+		.find(isHttpUrl);
 	return url ? new URL(url).href : null;
 };
 
