@@ -1730,14 +1730,16 @@ export const turnSvgIntoDrawable = (
 			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');
 		foreignObjectSizes.forEach((size, index) => {
 			if (size === null) return;
-			let declarations = children[index].getAttribute('style') ?? '';
+			const child = children[index];
+			let declarations =
+				getRepairedStyle(child) ?? child.getAttribute('style') ?? '';
 			for (const property of ['width', 'height'] as const) {
 				if (size[property].endsWith('px')) {
 					declarations += `;${property}:${size[property]} !important;`;
 				}
 			}
 
-			setSvgStyle(children[index], declarations);
+			setSvgStyle(child, declarations);
 		});
 	}
 
@@ -1977,7 +1979,33 @@ export const turnSvgIntoDrawable = (
 		}
 	}
 
-	const serializedSvg = serializeSvg(imageRoot);
+	const serializeImage = () => {
+		const markup = serializeSvg(imageRoot);
+		if (
+			!hasRepairedStyles ||
+			!svg.ownerDocument.head?.querySelector('[data-remotion-styles]')
+		) {
+			return markup;
+		}
+
+		// WebKit folds the repaired longhands back into "corner" on CSSOM writes.
+		// Let XMLSerializer escape the final declarations without setting inline styles.
+		let alias = 'data-remotion-repaired-style';
+		while (markup.includes(alias)) alias += '-';
+		const copy = imageRoot.cloneNode(true) as SVGSVGElement;
+		const targets = [copy, ...copy.querySelectorAll('[style]')];
+		[imageRoot, ...imageRoot.querySelectorAll('[style]')].forEach(
+			(element, index) => {
+				const repaired = getRepairedStyle(element);
+				if (repaired === null) return;
+				targets[index].removeAttribute('style');
+				targets[index].setAttribute(alias, repaired);
+			},
+		);
+		return serializeSvg(copy).replaceAll(` ${alias}="`, ' style="');
+	};
+
+	const serializedSvg = serializeImage();
 
 	for (const child of childOpacities) {
 		setSvgStyle(child.child, child.style);
@@ -2038,7 +2066,7 @@ export const turnSvgIntoDrawable = (
 				);
 			}
 
-			markup = serializeSvg(imageRoot);
+			markup = serializeImage();
 		}
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {
