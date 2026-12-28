@@ -11,6 +11,7 @@ test('ensureBrowser() recovers after a rejected call', async () => {
 	} catch (err) {
 		caughtMessage = err instanceof Error ? err.message : String(err);
 	}
+
 	expect(caughtMessage).toContain('/missing/remotion-chrome');
 
 	const recovered = await ensureBrowser({browserExecutable: process.execPath});
