@@ -102,7 +102,7 @@ const getDraggedImageUrl = (
 
 	return uriListUrl !== null && isInSrcset(images[0], new URL(uriListUrl))
 		? uriListUrl
-		: src;
+		: new URL(src).href;
 };
 
 /**
