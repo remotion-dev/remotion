@@ -657,6 +657,15 @@ export const articles = [
 		slug: 'captions/caption',
 	},
 	{
+		id: 'captions/caption-track',
+		title: 'CaptionTrack',
+		relativePath: 'docs/captions/caption-track.mdx',
+		compId: 'articles-docs-captions-caption-track',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/caption-track',
+	},
+	{
 		id: 'captions/concat-caption-tracks',
 		title: 'concatCaptionTracks()',
 		relativePath: 'docs/captions/concat-caption-tracks.mdx',

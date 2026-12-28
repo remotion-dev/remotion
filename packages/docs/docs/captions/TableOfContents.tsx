@@ -10,6 +10,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'Caption'}</strong>
 					<div>An object shape for captions</div>
 				</TOCItem>
+				<TOCItem link="/docs/captions/caption-track">
+					<strong>{'CaptionTrack'}</strong>
+					<div>Captions and timing for a rendered video or audio file</div>
+				</TOCItem>
 				<TOCItem link="/docs/captions/parse-srt">
 					<strong>{'parseSrt()'}</strong>
 					<div>
