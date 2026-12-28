@@ -4,6 +4,7 @@ import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
@@ -74,6 +75,7 @@ export const useDeleteTimelineItems = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
+			const selectionRevision = getTimelineSelectionRevision();
 			const deletePromise = deleteSelectedTimelineItems({
 				currentSelection,
 				selections: selectedItems,
@@ -116,7 +118,10 @@ export const useDeleteTimelineItems = () => {
 				} else {
 					deletePromise
 						.then((deleted) => {
-							if (deleted) {
+							if (
+								deleted &&
+								selectionRevision === getTimelineSelectionRevision()
+							) {
 								updateSelectionAfterDeletion();
 							}
 						})

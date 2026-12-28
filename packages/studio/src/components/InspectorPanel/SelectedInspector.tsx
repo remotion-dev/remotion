@@ -12,7 +12,7 @@ import {GuideInspector} from './GuideInspector';
 import {isSequenceSectionSelection} from './inspector-selection';
 import {KeyframeInspector} from './KeyframeInspector';
 import {SequenceSelectionInspector} from './SequenceSelectionInspector';
-import {container, selectedContainer} from './styles';
+import {container, scrollableContainer, selectedContainer} from './styles';
 
 const SelectedInspectorContent: React.FC<{
 	readonly selection: TimelineSelection;
@@ -47,16 +47,30 @@ const SelectedInspectorContent: React.FC<{
 });
 
 export const SelectedInspector: React.FC<{
+	readonly children: React.ReactNode;
 	readonly heading: React.ReactElement;
-	readonly selection: TimelineSelection;
+	readonly selection: TimelineSelection | null;
 	readonly readOnlyStudio: boolean;
-}> = ({heading, selection, readOnlyStudio}) => {
+}> = ({children, heading, selection, readOnlyStudio}) => {
 	const panel = useRef<HTMLDivElement>(null);
+	const scroller = useRef<HTMLDivElement>(null);
+	const compositionScrollTop = useRef(0);
 	const transition = useRef<(() => void) | null>(null);
 	const [displayedSelection, setDisplayedSelection] = useState(selection);
 	const displayedSelectionRef = useRef(selection);
 	const latestSelection = useRef(selection);
 	latestSelection.current = selection;
+	const displayedHeading = useRef(heading);
+	if (displayedSelection === selection) {
+		displayedHeading.current = heading;
+	}
+
+	useLayoutEffect(() => {
+		if (displayedSelection === null && scroller.current) {
+			scroller.current.scrollTop = compositionScrollTop.current;
+			compositionScrollTop.current = 0;
+		}
+	}, [displayedSelection]);
 
 	useLayoutEffect(() => {
 		return () => transition.current?.();
@@ -72,15 +86,24 @@ export const SelectedInspector: React.FC<{
 			setDisplayedSelection(next);
 		};
 
-		if (
-			panel.current === null ||
-			(previous.type === 'sequence-all-effects') ===
-				(selection.type === 'sequence-all-effects') ||
-			!isSequenceSectionSelection(previous) ||
-			!isSequenceSectionSelection(selection) ||
-			getTimelineSequenceSelectionKey(previous.nodePathInfo) !==
-				getTimelineSequenceSelectionKey(selection.nodePathInfo)
-		) {
+		const markerTransition =
+			(previous === null && selection?.type === 'marker') ||
+			(previous?.type === 'marker' && selection === null);
+		const effectsTransition =
+			previous !== null &&
+			selection !== null &&
+			isSequenceSectionSelection(previous) &&
+			isSequenceSectionSelection(selection) &&
+			(previous.type === 'sequence-all-effects') !==
+				(selection.type === 'sequence-all-effects') &&
+			getTimelineSequenceSelectionKey(previous.nodePathInfo) ===
+				getTimelineSequenceSelectionKey(selection.nodePathInfo);
+
+		if (previous === null && selection?.type === 'marker') {
+			compositionScrollTop.current = scroller.current?.scrollTop ?? 0;
+		}
+
+		if (!panel.current || (!markerTransition && !effectsTransition)) {
 			update();
 			return;
 		}
@@ -94,7 +117,10 @@ export const SelectedInspector: React.FC<{
 				},
 			],
 			direction:
-				selection.type === 'sequence-all-effects' ? 'forward' : 'backward',
+				selection?.type === 'sequence-all-effects' ||
+				selection?.type === 'marker'
+					? 'forward'
+					: 'backward',
 			update,
 		});
 		if (transition.current === null) {
@@ -109,24 +135,33 @@ export const SelectedInspector: React.FC<{
 			className="__remotion-inspector-viewport"
 		>
 			<div
+				ref={scroller}
 				key={
-					isSequenceSectionSelection(displayedSelection) &&
-					displayedSelection.type !== 'sequence-all-effects'
-						? 'sequence'
-						: displayedSelection.type
+					displayedSelection === null
+						? 'composition'
+						: isSequenceSectionSelection(displayedSelection) &&
+							  displayedSelection.type !== 'sequence-all-effects'
+							? 'sequence'
+							: displayedSelection.type
 				}
 				style={
-					displayedSelection.type === 'sequence-all-effects'
-						? container
-						: selectedContainer
+					displayedSelection === null
+						? scrollableContainer
+						: displayedSelection.type === 'sequence-all-effects'
+							? container
+							: selectedContainer
 				}
 				className={VERTICAL_SCROLLBAR_CLASSNAME}
 			>
-				{heading}
-				<SelectedInspectorContent
-					selection={displayedSelection}
-					readOnlyStudio={readOnlyStudio}
-				/>
+				{displayedHeading.current}
+				{displayedSelection === null ? (
+					children
+				) : (
+					<SelectedInspectorContent
+						selection={displayedSelection}
+						readOnlyStudio={readOnlyStudio}
+					/>
+				)}
 			</div>
 		</div>
 	);

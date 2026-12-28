@@ -10,6 +10,7 @@ import {useZodIfPossible, useZodTypesIfPossible} from './get-zod-if-possible';
 import {InlineAction} from './InlineAction';
 import {InspectorPanel} from './InspectorPanel';
 import {InspectorSectionHeader} from './InspectorPanel/common';
+import {MarkerNavigation} from './InspectorPanel/CompositionMarkersSection';
 import {
 	getSameSequenceInspectorSelection,
 	isSequenceSectionSelection,
@@ -93,8 +94,7 @@ export const OptionsPanel: React.FC<{
 		return null;
 	}, [canvasContent, compositions]);
 
-	const {selectedItems: timelineSelectedItems, selectItems} =
-		useTimelineSelection();
+	const {selectedItems: timelineSelectedItems} = useTimelineSelection();
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const selectedItems = useMemo(() => {
 		if (pendingDeletions.size === 0) {
@@ -117,18 +117,10 @@ export const OptionsPanel: React.FC<{
 		selectedItems[0].type === 'sequence-all-effects'
 			? selectedItems[0]
 			: null;
-	const onEffectsBack = useCallback(() => {
-		if (effectsSelection === null) {
-			return;
-		}
-
-		selectItems([
-			{
-				type: 'sequence',
-				nodePathInfo: {...effectsSelection.nodePathInfo, auxiliaryKeys: []},
-			},
-		]);
-	}, [effectsSelection, selectItems]);
+	const markerSelection =
+		selectedItems.length === 1 && selectedItems[0].type === 'marker'
+			? selectedItems[0]
+			: null;
 	const inspectorTitle = useMemo(() => {
 		if (effectsSelection !== null) {
 			return 'Add effect';
@@ -342,7 +334,7 @@ export const OptionsPanel: React.FC<{
 	);
 
 	const backButton =
-		effectsSelection === null ? null : (
+		effectsSelection === null && markerSelection === null ? null : (
 			<ActionTooltip
 				label="Back to inspector"
 				shortcut={null}
@@ -352,7 +344,7 @@ export const OptionsPanel: React.FC<{
 				<InlineAction
 					aria-label="Back to inspector"
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-					onClick={onEffectsBack}
+					onClick={() => currentSelection.current.stepBackSelection(false)}
 					style={inspectorBackStyle}
 					variant="compact"
 					renderAction={(color) => (
@@ -392,6 +384,9 @@ export const OptionsPanel: React.FC<{
 						<div style={sectionHeaderRow}>
 							{backButton}
 							<h2 style={staticSectionTitle}>{inspectorTitle}</h2>
+							{markerSelection ? (
+								<MarkerNavigation selection={markerSelection} />
+							) : null}
 							{resetButton}
 						</div>
 					</InspectorSectionHeader>

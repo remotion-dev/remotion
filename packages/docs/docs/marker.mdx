@@ -36,7 +36,7 @@ export const MyVideo = () => {
 The frame where the marker starts. Must be a finite number.
 
 Inside a [`<Sequence>`](/docs/sequence), the frame is relative to the start of that sequence, like the value of [`useCurrentFrame()`](/docs/use-current-frame).  
-A marker that lies outside of the duration of the composition is not displayed.
+The timeline ruler hides markers outside the composition's duration. You can still find them in the [composition inspector](/docs/studio/markers#review-comments).
 
 ### `durationInFrames?`
 
@@ -48,7 +48,7 @@ The display name for the marker, shown in the inspector.
 
 ### `children?`
 
-The text note shown in the tooltip.
+The comment shown in the timeline tooltip and the composition inspector.
 
 ### `color?`
 
