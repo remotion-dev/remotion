@@ -10,7 +10,7 @@ import React, {
 import {Internals} from 'remotion';
 import {checkFullscreenSupport} from '../helpers/check-fullscreen-support';
 import {BACKGROUND, DIVIDER_COLOR} from '../helpers/colors';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getCanvasFileType} from '../helpers/get-preview-file-type';
 import {
 	useIsStill,
 	useIsVideoComposition,
@@ -140,9 +140,7 @@ export const PreviewToolbar: React.FC<{
 	const isVideoComposition = useIsVideoComposition();
 	const showCompositionControls = canvasContent?.type === 'composition';
 	const showCanvasViewControls =
-		showCompositionControls ||
-		(canvasContent?.type === 'asset' &&
-			getPreviewFileType(canvasContent.asset) === 'video');
+		showCompositionControls || getCanvasFileType(canvasContent) === 'video';
 
 	const isStill = useIsStill();
 

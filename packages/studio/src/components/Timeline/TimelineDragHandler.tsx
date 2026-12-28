@@ -92,9 +92,7 @@ export const TimelineDragHandler: React.FC = () => {
 	}, [timelineWidth]);
 
 	const hasPlayableContent =
-		canvasContent?.type === 'composition' ||
-		(canvasContent?.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset);
+		canvasContent?.type === 'composition' || currentAssetMetadata !== null;
 	if (!hasPlayableContent) {
 		return null;
 	}

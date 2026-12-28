@@ -23,6 +23,7 @@ import {
 	type AssetMetadata,
 } from '../helpers/get-asset-metadata';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getTabKey} from '../helpers/get-tab-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
 import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-composition-operations';
@@ -69,33 +70,6 @@ import {useSelectAsset} from './use-select-asset';
 
 const storageKey = 'remotion.canvasTabs';
 const canvasTabDragMimeType = 'application/vnd.remotion.canvas-tab';
-const blobTabIds = new WeakMap<() => Promise<Blob>, number>();
-let nextBlobTabId = 0;
-
-const getTabKey = (content: CanvasContent): string => {
-	switch (content.type) {
-		case 'settings':
-			return 'settings';
-		case 'composition':
-			return `composition:${content.compositionId}`;
-		case 'asset':
-			return `asset:${content.asset}`;
-		case 'output':
-			return `output:${content.path}`;
-		case 'output-blob': {
-			let id = blobTabIds.get(content.getBlob);
-			if (id === undefined) {
-				id = nextBlobTabId++;
-				blobTabIds.set(content.getBlob, id);
-			}
-
-			return `output-blob:${id}:${content.displayName}`;
-		}
-
-		default:
-			throw new Error('Unknown canvas content type');
-	}
-};
 
 const getTabLabel = (content: CanvasContent): string => {
 	switch (content.type) {
@@ -344,17 +318,17 @@ const CanvasTab: React.FC<{
 			return;
 		}
 
-		let cancelled = false;
-		getAssetMetadata(metadataTab, metadataTab.type === 'output').then(
-			(value) => {
-				if (!cancelled) {
-					setLoadedMetadata({version: metadataVersion, value});
-				}
-			},
-		);
-		return () => {
-			cancelled = true;
-		};
+		const controller = new AbortController();
+		getAssetMetadata({
+			canvasContent: metadataTab,
+			addTime: metadataTab.type === 'output',
+			signal: controller.signal,
+		}).then((value) => {
+			if (!controller.signal.aborted) {
+				setLoadedMetadata({version: metadataVersion, value});
+			}
+		});
+		return () => controller.abort();
 	}, [assetMetadata, metadataTab, metadataVersion, tooltipHovered]);
 	const compositionMetadataRequested = useRef(false);
 	const dragFocusTimer = useRef<number | null>(null);

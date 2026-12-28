@@ -6,7 +6,7 @@ import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getCanvasFileType} from '../helpers/get-preview-file-type';
 import {pickColor} from '../helpers/pick-color';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
 import {useKeybinding} from '../helpers/use-keybinding';
@@ -64,9 +64,7 @@ export const GlobalKeybindings: React.FC = () => {
 	);
 	const showGuides = canvasContent?.type === 'composition';
 	const showCanvasViewControls =
-		showGuides ||
-		(canvasContent?.type === 'asset' &&
-			getPreviewFileType(canvasContent.asset) === 'video');
+		showGuides || getCanvasFileType(canvasContent) === 'video';
 
 	useEffect(() => {
 		if (!showCanvasViewControls) return;

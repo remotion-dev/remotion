@@ -98,7 +98,10 @@ export const AssetInfo: React.FC<{
 	const [isMakingComposition, setIsMakingComposition] = useState(false);
 	const [isEditingName, setIsEditingName] = useState(false);
 	const volumeMetadata =
-		currentAssetMetadata?.asset === assetName ? currentAssetMetadata : null;
+		currentAssetMetadata?.content.type === 'asset' &&
+		currentAssetMetadata.content.asset === assetName
+			? currentAssetMetadata
+			: null;
 	const connectionStatus = useContext(StudioServerConnectionCtx)
 		.previewServerState.type;
 	const browserStudioOperations = getBrowserStudioOperations();

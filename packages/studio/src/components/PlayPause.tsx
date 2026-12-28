@@ -202,22 +202,30 @@ const PlayPauseInner: React.FC<{
 
 	const keybindings = useKeybinding();
 
-	const onAssetArrowKey = useCallback(
+	const onMediaArrowKey = useCallback(
 		(event: KeyboardEvent) => {
 			// Compositions handle arrow seeking and layer nudging in their outline.
-			if (compositionManagerRef.current.canvasContent?.type !== 'asset') {
+			if (
+				compositionManagerRef.current.currentAssetMetadata === null ||
+				event.defaultPrevented ||
+				event.isComposing ||
+				isKeyboardEventOwnedByControl(event)
+			) {
 				return;
 			}
 
 			event.preventDefault();
+			const frames = event.shiftKey
+				? Math.max(1, Math.round(getCurrentFps()))
+				: 1;
 			const backwards = event.key === 'ArrowLeft';
 			const durationInFrames = getCurrentDuration();
 			if (event.altKey) {
 				seek(backwards ? 0 : durationInFrames - 1);
 			} else if (backwards) {
-				frameBack(event.shiftKey ? getCurrentFps() : 1);
+				frameBack(frames);
 			} else {
-				frameForward(event.shiftKey ? getCurrentFps() : 1);
+				frameForward(frames);
 			}
 
 			ensureFrameIsInViewport({
@@ -230,11 +238,11 @@ const PlayPauseInner: React.FC<{
 	);
 
 	useEffect(() => {
-		const assetArrowBindings = ['ArrowLeft', 'ArrowRight'].map((key) =>
+		const mediaArrowBindings = ['ArrowLeft', 'ArrowRight'].map((key) =>
 			keybindings.registerKeybinding({
 				event: 'keydown',
 				key,
-				callback: onAssetArrowKey,
+				callback: onMediaArrowKey,
 				commandCtrlKey: false,
 				preventDefault: false,
 				triggerIfInputFieldFocused: false,
@@ -301,7 +309,7 @@ const PlayPauseInner: React.FC<{
 		});
 
 		return () => {
-			for (const binding of assetArrowBindings) {
+			for (const binding of mediaArrowBindings) {
 				binding.unregister();
 			}
 
@@ -317,7 +325,7 @@ const PlayPauseInner: React.FC<{
 		onEffectsOrJumpToEnd,
 		jumpToStart,
 		keybindings,
-		onAssetArrowKey,
+		onMediaArrowKey,
 		onEnter,
 		onSpace,
 		oneFrameBack,

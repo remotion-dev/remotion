@@ -7,10 +7,11 @@ import {remotion_outputsBase} from '../../helpers/get-asset-metadata';
 import {getFileManagerName} from '../../helpers/get-file-manager-name';
 import {getPreviewFileType} from '../../helpers/get-preview-file-type';
 import {noop} from '../../helpers/noop';
-import type {RenderOutputPlaybackContent} from '../../helpers/render-output-playback';
-import {useMediaMetadata} from '../../helpers/use-media-metadata';
 import {ExpandedFolderIcon} from '../../icons/folder';
-import {RenderOutputMetadataContext} from '../../state/render-output-metadata';
+import {
+	RenderOutputMetadataContext,
+	type RenderOutputContent,
+} from '../../state/render-output-metadata';
 import {fixLinkClassName, fixLinkStyle} from '../fix-link-style';
 import {useSelectComposition} from '../InitialCompositionLoader';
 import {InlineEditableTitle} from '../InlineEditableTitle';
@@ -49,7 +50,7 @@ const compositionLink: React.CSSProperties = {
 };
 
 export const RenderOutputInspector: React.FC<{
-	readonly canvasContent: RenderOutputPlaybackContent;
+	readonly canvasContent: RenderOutputContent;
 	readonly readOnlyStudio: boolean;
 }> = ({canvasContent, readOnlyStudio}) => {
 	const {jobs} = useContext(RenderQueueContext);
@@ -64,12 +65,7 @@ export const RenderOutputInspector: React.FC<{
 			: canvasContent.displayName;
 	const fileName = path.split(/[/\\]/).at(-1) ?? path;
 	const fileType = getPreviewFileType(fileName);
-	const blobMetadata = useMediaMetadata(
-		fileType === 'video' || fileType === 'audio'
-			? (output?.blobUrl ?? null)
-			: null,
-	);
-	const media = output?.metadata.mediaMetadata ?? blobMetadata;
+	const media = output?.metadata.mediaMetadata;
 	const mediaSections = media
 		? getFileMediaSections({mediaMetadata: media, showUnknownCodecs: false})
 		: null;

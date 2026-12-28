@@ -1,11 +1,15 @@
 import React, {createContext, useState} from 'react';
+import type {CanvasContent} from 'remotion';
 import type {AssetMetadata} from '../helpers/get-asset-metadata';
-import type {RenderOutputPlaybackContent} from '../helpers/render-output-playback';
+
+export type RenderOutputContent = Extract<
+	CanvasContent,
+	{type: 'output' | 'output-blob'}
+>;
 
 type RenderOutputMetadata = {
-	readonly content: RenderOutputPlaybackContent;
+	readonly content: RenderOutputContent;
 	readonly metadata: Extract<AssetMetadata, {type: 'found'}>;
-	readonly blobUrl: string | null;
 };
 
 export const RenderOutputMetadataContext =

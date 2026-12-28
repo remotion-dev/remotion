@@ -51,7 +51,9 @@ The shape of inputs and outputs is not currently stable.
 Tools that edit sequences or guides require a composition to be open.
 Playback tools work with compositions and, from v4.0.540, ready audio and video asset and rendered-output previews. This includes local browser-rendered outputs. Images, image-sequence directories and text files are not supported by playback tools.
 
-Playback tools run locally in all four Studio modes: regular, detached, read-only deployed and remotion.new. They require a ready preview, not an attached Studio server. Rendered outputs use their native audio/video controls and keep their own volume, mute, rate and loop settings. They have no timeline zoom and do not support reverse playback.
+Playback tools run locally in regular Studio, detached Studio, deployed read-only Studio and remotion.new. They require a ready preview and work without an attached Studio server.
+
+From v4.0.552, rendered audio and video use the same Studio timeline and playback controls as assets. This includes timeline zoom, in and out points, and reverse playback. Compositions, assets and render outputs share volume, mute, playback rate and looping preferences.
 
 From v4.0.543, rendering over the file in an open output tab preserves its playback position and settings. A paused preview stays paused. A playing preview resumes when the replacement loads. A paused position beyond the new duration moves to the end.
 
@@ -1196,29 +1198,29 @@ The preview's frame rate, used to interpret `currentFrame` and `seek_to_frame`. 
 
 #### `durationInFrames`<AvailableFrom v="4.0.540" />
 
-The current preview's duration in its frame clock, or `null` when unavailable. A rendered video uses the length of its video track when available, with frame `0` at the first picture. While trailing audio finishes, the playhead stays on the last picture. Audio outputs and videos without track timing use the native media duration. An asset preview includes the full soundtrack, even when the audio extends past the video.
+The number of frames in the current preview, or `null` when unavailable. Media previews include the full soundtrack, even when the audio extends past the video.
 
 The duration remains the full preview duration when in and out points are set.
 
 #### `inFrame`<AvailableFrom v="4.0.543" />
 
-The marked first included playback frame, using the current preview's zero-based frame clock. For a ready composition or audio/video asset, `null` uses frame `0`.
+The first frame included in the marked range, using the preview's zero-based frame clock. For a ready preview, `null` uses frame `0`.
 
-Each composition and asset keeps its own marks. These fields follow the range shown in the timeline in regular Studio, detached Studio, deployed read-only Studio and remotion.new. Both `inFrame` and `outFrame` are `null` for render-output previews, unsupported or unready content, and one-frame compositions.
+Each composition, asset and render output keeps its own marks. The values follow the range shown in the timeline. Both `inFrame` and `outFrame` are `null` for unsupported or unready content and one-frame previews.
 
 #### `outFrame`<AvailableFrom v="4.0.543" />
 
-The marked last included playback frame, using the current preview's zero-based frame clock. For a ready composition or audio/video asset, `null` uses `durationInFrames - 1`. For example, `inFrame: 225` and `outFrame: 374` mark 150 frames.
+The last frame included in the marked range. For a ready preview, `null` uses `durationInFrames - 1`. For example, `inFrame: 225` and `outFrame: 374` mark 150 frames.
 
 #### `playbackStartFrame`<AvailableFrom v="4.0.540" />
 
-The rendered output's remembered playback-start frame, using its `fps` clock. It updates when playback starts, including through native media controls, and stays unchanged while pausing or seeking. It is `null` before playback has started, and for compositions, assets and unready content.
+From v4.0.552, this field is always `null`. Earlier versions returned the frame where playback last started for rendered outputs.
 
-To pause an output and return to this frame, call `pause`, then `seek_to_frame` with `playbackStartFrame` while the same output remains open.
+To return to a specific frame after playback, save `currentFrame` before calling `play`. Call `pause`, then `seek_to_frame` with the saved frame.
 
 #### `timelineZoom`
 
-`null` for rendered outputs because their native media preview has no Studio timeline.
+The current timeline zoom, from `0` (fully zoomed out) to `1` (maximum zoom). Returns `null` for unsupported or unready content.
 
 #### `currentContent`
 
@@ -1641,7 +1643,7 @@ The IDs of the removed markers. An empty array means that there was nothing to r
 
 ### `play`
 
-Starts playback from the current frame. Composition and asset previews with only one frame cannot be played. A rendered output can play whenever its native media has a positive duration, including one-frame outputs. The tool waits for native playback to start and reports playback errors or navigation away from that output.
+Starts playback from the current frame. Previews with only one frame cannot be played.
 
 ```ts title="Input"
 {
@@ -1705,9 +1707,7 @@ Unmutes audio playback.
 
 ### `set_volume`<AvailableFrom v="4.0.540" />
 
-Sets playback volume for the current composition or ready audio/video asset or rendered output. Available locally in all four Studio modes. This changes preview volume, not the composition's audio source properties, and does not change the muted state.
-
-Composition and asset previews share Studio's volume. A rendered output keeps its own volume while mounted.
+Sets the shared preview volume for compositions, assets and render outputs in all four Studio modes. The muted state and the composition's audio source properties stay unchanged.
 
 ```ts title="Input"
 {
@@ -1728,7 +1728,7 @@ Required. A finite number from `0` (silent) through `1` (full volume). Invalid v
 
 ### `set_timeline_zoom`
 
-Sets the timeline zoom using a normalized value between `0` (fully zoomed out) and `1` (maximum zoom). The output contains the effective normalized zoom after Studio applies its supported zoom step. Still compositions and asset previews with only one frame do not have timeline zoom. Rendered-output previews reject this tool because they have no Studio timeline.
+Sets the timeline zoom for a composition, asset or render output using a normalized value between `0` (fully zoomed out) and `1` (maximum zoom). Returns the effective zoom after Studio applies its supported zoom step. Previews with only one frame do not have timeline zoom.
 
 ```ts title="Input"
 {
@@ -1740,16 +1740,14 @@ Sets the timeline zoom using a normalized value between `0` (fully zoomed out) a
 
 ```ts title="Output"
 {
-  currentContent:
-    | {type: 'composition'; compositionId: string}
-    | {type: 'asset'; asset: string};
+  currentContent: CurrentContent;
   timelineZoom: number;
 }
 ```
 
 ### `set_looping`<AvailableFrom v="4.0.540" />
 
-Enables or disables looping for the current composition or ready audio/video preview. For compositions and assets, it updates the Loop control immediately and saves the preference for subsequent previews. For rendered outputs with a positive duration, it changes only the mounted native media element. Returns an error if no supported preview is ready or a composition or asset preview has only one frame.
+Enables or disables looping for the current preview. This updates the Loop control immediately and saves the preference for subsequent previews. Returns an error if no supported preview is ready or the preview has only one frame.
 
 ```ts title="Input"
 {
@@ -1768,7 +1766,7 @@ Enables or disables looping for the current composition or ready audio/video pre
 
 ### `set_playback_rate`
 
-Sets the playback multiplier. Negative values play backwards in compositions and asset previews. Rendered outputs accept only positive rates and retain their own playback rate; a negative rate returns an error without changing playback preferences.
+Sets the playback multiplier for the current preview and saves the preference for subsequent previews. Negative values play backwards.
 
 ```ts title="Input"
 {
@@ -1796,7 +1794,7 @@ Sets the playback multiplier. Negative values play backwards in compositions and
 
 ### `seek_to_frame`
 
-Seeks to a zero-based frame. Values beyond the duration are clamped to the final frame. Read `fps` and `durationInFrames` from `get_playback_state` to interpret rendered-output frames. A seek updates the native media element used by the preview controls.
+Moves the playhead to a zero-based frame. Values beyond the duration are clamped to the final frame. Read `fps` and `durationInFrames` from `get_playback_state` to interpret the preview's frame numbers.
 
 ```ts title="Input"
 {

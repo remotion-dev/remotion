@@ -1,6 +1,7 @@
 import type React from 'react';
 import {useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
+import {getTabKey} from '../helpers/get-tab-key';
 import {TimelineZoomCtx} from '../state/timeline-zoom';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 
@@ -9,7 +10,10 @@ const makeKey = () => {
 };
 
 const persistCurrentZoom = (zoom: Record<string, number>) => {
-	localStorage.setItem(makeKey(), JSON.stringify(zoom));
+	localStorage.setItem(
+		makeKey(),
+		Internals.Timeline.serializeTimelineState(zoom),
+	);
 };
 
 export const getZoomFromLocalStorage = (): Record<string, number> => {
@@ -25,14 +29,9 @@ export const ZoomPersistor: React.FC = () => {
 	const urlState = deriveCanvasContentFromUrl();
 
 	const isActive =
-		urlState &&
-		canvasContent &&
-		((urlState.type === 'composition' &&
-			canvasContent.type === 'composition' &&
-			urlState.compositionId === canvasContent.compositionId) ||
-			(urlState.type === 'asset' &&
-				canvasContent.type === 'asset' &&
-				urlState.asset === canvasContent.asset));
+		urlState !== null &&
+		canvasContent !== null &&
+		getTabKey(urlState) === getTabKey(canvasContent);
 
 	useEffect(() => {
 		if (!isActive) {
@@ -40,7 +39,7 @@ export const ZoomPersistor: React.FC = () => {
 		}
 
 		persistCurrentZoom(zoom);
-	}, [zoom, isActive, playing, urlState]);
+	}, [zoom, isActive, playing]);
 
 	return null;
 };

@@ -49,6 +49,7 @@ import {EditorShowGuidesRefContext} from '../state/editor-guides';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {EditorZoomGesturesContext} from '../state/editor-zoom-gestures';
 import {SetSelectedModalContext} from '../state/modals';
+import {SetRenderOutputMetadataContext} from '../state/render-output-metadata';
 import {getActiveStudioDialog} from '../state/studio-dialog';
 import {handleCanvasCaptureDrop} from './canvas-capture-drop';
 import {getCompositionDragPreviewMetadata} from './composition-drag-data';
@@ -270,7 +271,8 @@ export const Canvas: React.FC<{
 	} | null>(null);
 	const assetResolution =
 		loadedAsset?.content === canvasContent ? loadedAsset.metadata : null;
-	const metadataRequestRef = useRef(0);
+	const [metadataRevision, setMetadataRevision] = useState(0);
+	const setOutputMetadata = useContext(SetRenderOutputMetadataContext);
 
 	const currentCompositionId =
 		canvasContent.type === 'composition' ? canvasContent.compositionId : null;
@@ -738,50 +740,63 @@ export const Canvas: React.FC<{
 		};
 	}, [keybindings, onReset, onZoomIn, onZoomOut]);
 
-	const loadMetadata = useCallback(async () => {
-		const request = ++metadataRequestRef.current;
+	useEffect(() => {
+		setLoadedAsset(null);
 		if (
 			canvasContent.type === 'composition' ||
 			canvasContent.type === 'settings'
 		) {
-			setCurrentAssetMetadata(null);
 			return;
 		}
 
-		const metadata = await getAssetMetadata(canvasContent, true);
-		if (request !== metadataRequestRef.current) {
-			return;
-		}
+		let controller: AbortController | null = null;
+		const loadMetadata = async () => {
+			controller?.abort();
+			controller = new AbortController();
+			const {signal} = controller;
+			const metadata = await getAssetMetadata({
+				canvasContent,
+				addTime: true,
+				signal,
+			});
+			if (signal.aborted) {
+				return;
+			}
 
-		setLoadedAsset({content: canvasContent, metadata});
-		setCurrentAssetMetadata(getAssetPreviewMetadata({canvasContent, metadata}));
-	}, [canvasContent, setCurrentAssetMetadata]);
-
-	const fetchMetadata = useCallback(() => {
-		setLoadedAsset(null);
-		return loadMetadata();
-	}, [loadMetadata]);
-
-	useEffect(() => {
-		if (canvasContent.type === 'output') {
-			return watchRenderOutput(canvasContent.path, loadMetadata);
-		}
-
-		if (canvasContent.type !== 'asset') {
-			return;
-		}
-
-		const file = watchStaticFile(canvasContent.asset, () => {
-			fetchMetadata();
-		});
-		return () => {
-			file.cancel();
+			setLoadedAsset({content: canvasContent, metadata});
+			setCurrentAssetMetadata(
+				getAssetPreviewMetadata({canvasContent, metadata}),
+			);
+			if (canvasContent.type !== 'asset') {
+				setOutputMetadata(
+					metadata.type === 'found' ? {content: canvasContent, metadata} : null,
+				);
+			}
 		};
-	}, [canvasContent, fetchMetadata, loadMetadata]);
 
-	useEffect(() => {
-		fetchMetadata();
-	}, [fetchMetadata]);
+		loadMetadata();
+		let unsubscribe: (() => void) | null = null;
+		if (canvasContent.type === 'output') {
+			unsubscribe = watchRenderOutput(canvasContent.path, loadMetadata);
+		} else if (canvasContent.type === 'asset') {
+			const file = watchStaticFile(canvasContent.asset, loadMetadata);
+			unsubscribe = () => file.cancel();
+		}
+
+		return () => {
+			unsubscribe?.();
+			controller?.abort();
+			setCurrentAssetMetadata(null);
+			if (canvasContent.type !== 'asset') {
+				setOutputMetadata(null);
+			}
+		};
+	}, [
+		canvasContent,
+		metadataRevision,
+		setCurrentAssetMetadata,
+		setOutputMetadata,
+	]);
 
 	const onDragOver = useCallback(
 		(event: DragEvent) => {
@@ -1350,7 +1365,9 @@ export const Canvas: React.FC<{
 						contentDimensions={contentDimensions}
 						canvasSize={size}
 						assetMetadata={assetResolution}
-						onRetryAssetMetadata={fetchMetadata}
+						onRetryAssetMetadata={() =>
+							setMetadataRevision((revision) => revision + 1)
+						}
 					/>
 				) : null}
 				{compositionDropPreviewStyle === null ? null : (

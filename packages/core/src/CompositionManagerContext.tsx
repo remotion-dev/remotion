@@ -19,13 +19,6 @@ export type BaseMetadata = Pick<
 	| 'defaultSampleRate'
 >;
 
-export type AssetPreviewMetadata = BaseMetadata & {
-	asset: string;
-	src: string;
-};
-
-export const getAssetPreviewCompositionId = (asset: string) => `asset:${asset}`;
-
 export type CanvasContent =
 	| {type: 'settings'}
 	| {
@@ -48,6 +41,12 @@ export type CanvasContent =
 			height: number;
 			sizeInBytes: number;
 	  };
+
+export type AssetPreviewMetadata = BaseMetadata & {
+	content: Extract<CanvasContent, {type: 'asset' | 'output' | 'output-blob'}>;
+	id: string;
+	src: string;
+};
 
 export type CompositionManagerSetters = {
 	setCanvasContent: React.Dispatch<React.SetStateAction<CanvasContent | null>>;

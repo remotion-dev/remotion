@@ -71,8 +71,10 @@ export const CompositionManagerProvider = ({
 	const [canvasContent, setCanvasContent] = useState<CanvasContent | null>(
 		initialCanvasContent,
 	);
-	const [currentAssetMetadata, setCurrentAssetMetadata] =
+	const [loadedAssetMetadata, setCurrentAssetMetadata] =
 		useState<AssetPreviewMetadata | null>(null);
+	const currentAssetMetadata =
+		loadedAssetMetadata?.content === canvasContent ? loadedAssetMetadata : null;
 	const onCommitRegistrations = useCallback(
 		(pending: CommittedCompositionSnapshot) => {
 			const previousKeys = committedKeysRef.current;
