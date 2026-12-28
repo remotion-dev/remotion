@@ -48,28 +48,19 @@ const getUrlFromHtml = (html: string): string | null => {
 	return fallback && isHttpUrl(fallback) ? decodeHtmlAttribute(fallback) : null;
 };
 
-const isInSrcset = (image: HTMLImageElement, url: URL): boolean => {
-	return (image.getAttribute('srcset') ?? '')
-		.split(/\s+[\d.]+[wx]\s*,?\s*|,\s+/)
-		.some((candidate) => {
-			if (candidate.trim() === '') {
-				return false;
-			}
-
-			try {
-				// Chromium leaves the addresses relative to a page that is not known here.
-				const {origin, pathname, search} = new URL(
-					candidate.trim(),
-					url.origin,
-				);
-				return (
-					origin === url.origin &&
-					(url.pathname + url.search).endsWith(pathname + search)
-				);
-			} catch {
-				return false;
-			}
-		});
+const isInSrcset = (candidates: string[], url: URL): boolean => {
+	return candidates.some((candidate) => {
+		try {
+			// Chromium leaves the addresses relative to a page that is not known here.
+			const {origin, pathname, search} = new URL(candidate, url.origin);
+			return (
+				origin === url.origin &&
+				(url.pathname + url.search).endsWith(pathname + search)
+			);
+		} catch {
+			return false;
+		}
+	});
 };
 
 // If an image inside a link is dragged, the uri-list contains the link.
@@ -95,14 +86,20 @@ const getDraggedImageUrl = (
 		return null;
 	}
 
-	const src = images[0].getAttribute('src')?.trim() ?? '';
-	if (!isHttpUrl(src)) {
-		return null;
+	const candidates = (images[0].getAttribute('srcset') ?? '')
+		.split(/\s+[\d.]+[wx]\s*,?\s*|,\s+/)
+		.map((candidate) => candidate.trim())
+		.filter((candidate) => candidate !== '');
+	if (uriListUrl !== null && isInSrcset(candidates, new URL(uriListUrl))) {
+		return uriListUrl;
 	}
 
-	return uriListUrl !== null && isInSrcset(images[0], new URL(uriListUrl))
-		? uriListUrl
-		: new URL(src).href;
+	// The src of a lazy image can be a placeholder. The last candidate is usually the largest.
+	const url = [
+		images[0].getAttribute('src')?.trim() ?? '',
+		...candidates.reverse(),
+	].find(isHttpUrl);
+	return url ? new URL(url).href : null;
 };
 
 /**

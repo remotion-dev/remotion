@@ -68,6 +68,24 @@ test.each<[string, Record<string, string>, string | null]>([
 		'https://site.test/small.png',
 	],
 	[
+		'image with a placeholder and several sizes',
+		{
+			'text/uri-list': 'https://cdn.test/a-400.jpg',
+			'text/html':
+				'<img src="data:image/gif;base64,AAAA" srcset="https://cdn.test/a-400.jpg 400w, https://cdn.test/a-800.jpg 800w">',
+		},
+		'https://cdn.test/a-400.jpg',
+	],
+	[
+		'image with a placeholder and several sizes inside a link',
+		{
+			'text/uri-list': 'https://site.test/page',
+			'text/html':
+				'<img src="data:image/gif;base64,AAAA" srcset="https://cdn.test/a-400.jpg 400w, https://cdn.test/a-800.jpg 800w">',
+		},
+		'https://cdn.test/a-800.jpg',
+	],
+	[
 		'link that contains two images',
 		{
 			'text/uri-list': 'https://site.test/page',
