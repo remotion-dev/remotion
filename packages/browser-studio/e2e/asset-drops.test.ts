@@ -134,7 +134,8 @@ export const RemotionRoot = () => (
 			previewSizes: Object.fromEntries(
 				['Drops', 'Square'].map((name) => [
 					`composition:${name}`,
-					{size: zoom, translation: {x: 0, y: 0}},
+					// Chromium truncates drag coordinates. Align the centered canvas to whole CSS pixels.
+					{size: zoom, translation: {x: 0, y: 0.5}},
 				]),
 			),
 		},

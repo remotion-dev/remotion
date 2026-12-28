@@ -75,14 +75,15 @@ const getScale = async (studio: FrameLocator) => {
 const readClips = async (studio: FrameLocator, layers: Locator[]) => {
 	const {origin, pixelsPerFrame} = await getScale(studio);
 	const boxes = await Promise.all(layers.map((layer) => layer.boundingBox()));
-	return boxes.map((box) =>
-		box === null
-			? null
-			: [
-					Math.round((box.x - origin) / pixelsPerFrame),
-					Math.round(box.width / pixelsPerFrame),
-				],
-	);
+	return boxes.map((box) => {
+		if (box === null) return null;
+		const left = box.x - origin;
+		const visibleWidth = box.width + Math.min(0, left);
+		return [
+			left < 0 ? `${left}px` : Math.round(left / pixelsPerFrame),
+			Math.round(visibleWidth / pixelsPerFrame),
+		];
+	});
 };
 
 const pressHandle = async (
@@ -804,7 +805,7 @@ export const Layers: React.FC = () => {
 	const two = clip(studio, 'Two');
 	const second = clip(studio, 'Second');
 	const layers = [keyed, inner, clip(studio, 'One'), two, second];
-	const expectClips = (expected: [number, number][]) =>
+	const expectClips = (expected: [number | `${number}px`, number][]) =>
 		expect.poll(() => readClips(studio, layers)).toEqual(expected);
 	const expectLevel = (level: number) =>
 		expect(
@@ -814,7 +815,7 @@ export const Layers: React.FC = () => {
 
 	await expectClips([
 		[40, 40],
-		[-2, 32],
+		['-16px', 30],
 		[0, 30],
 		[30, 30],
 		[30, 40],
@@ -873,7 +874,9 @@ export const Layers: React.FC = () => {
 		const dragBy = await startTrimAtStart(page, studio, inner);
 		await dragBy(-10);
 		await expect.poll(() => readTooltip(studio)).toBe('00:00.00\n00:00.00');
-		await expect.poll(() => readClips(studio, [inner])).toEqual([[-2, 32]]);
+		await expect
+			.poll(() => readClips(studio, [inner]))
+			.toEqual([['-16px', 30]]);
 		await dragBy(10);
 		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:00.10');
 		await expect.poll(() => readClips(studio, [inner])).toEqual([[10, 20]]);

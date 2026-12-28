@@ -393,7 +393,7 @@ test.describe('error overlay dismissal', () => {
 			})
 			.click();
 		await expect(page.getByText('Default editor', {exact: true})).toBeVisible();
-		await page.keyboard.press('Escape');
+		await page.getByRole('button', {name: 'Close Settings tab'}).click();
 
 		// 2. Fix the bug: restore the `radius: 24` argument. The error UI should
 		//    dismiss once HMR applies the fix.
