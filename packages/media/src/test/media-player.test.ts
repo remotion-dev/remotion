@@ -6,7 +6,7 @@ import {
 	VideoSampleSink,
 } from 'mediabunny';
 import type {EffectDefinitionAndStack} from 'remotion';
-import {Internals} from 'remotion';
+import {createEffect, Internals} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {acquireSharedInput} from '../get-shared-input';
 import {MediaPlayer} from '../media-player';
@@ -1204,3 +1204,77 @@ test.each([false, true])(
 		}
 	},
 );
+
+test('seeking during an in-flight 2D effect redraw reports only the new frame', async () => {
+	let release = () => {};
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let reached = () => {};
+	const held = new Promise<void>((resolve) => {
+		reached = resolve;
+	});
+	const canvas = document.createElement('canvas');
+	const chain = Internals.createEffectChainState(320, 180);
+	const edit = createEffect<{id: number}, null>({
+		type: 'seek-redraw',
+		label: 'Seek redraw',
+		backend: '2d',
+		documentationLink: null,
+		schema: {},
+		calculateKey: ({id}) => String(id),
+		validateParams: () => {},
+		setup: () => null,
+		cleanup: () => {},
+		apply: ({source, target}) =>
+			target.getContext('2d')!.drawImage(source, 0, 0),
+	});
+	let effects: EffectDefinitionAndStack<unknown>[] = [];
+	const reportedFrames: number[] = [];
+	let canvasUpdates = 0;
+	const player = makeAudioPlayer(null, null, 'video', {
+		canvas,
+		src: '/bigbuckbunny.mp4',
+		onVideoFrameCallback: (_frame, metadata) => {
+			reportedFrames.push(metadata.localFrame);
+		},
+		getEffects: () => effects,
+		getEffectChainState: () => chain,
+	});
+	player.setCanvasUpdateCallback(() => {
+		canvasUpdates++;
+	});
+	const originalBitmap = window.createImageBitmap.bind(window);
+	let holdNextBitmap = false;
+	const bitmap = vi
+		.spyOn(window, 'createImageBitmap')
+		.mockImplementation(async (...args) => {
+			const result = await originalBitmap(...args);
+			if (holdNextBitmap) {
+				holdNextBitmap = false;
+				reached();
+				await gate;
+			}
+
+			return result;
+		});
+	try {
+		expect((await player.initialize(0, true, 1, null)).type).toBe('success');
+		reportedFrames.length = 0;
+		canvasUpdates = 0;
+		effects = [{...edit({id: 1}), memoized: true}];
+		holdNextBitmap = true;
+		const redraw = player.redrawVideoEffects({localFrame: 0, mediaTime: 0});
+		await held;
+		const seek = player.seekTo(1, null);
+		release();
+		await Promise.all([redraw, seek]);
+		expect(reportedFrames).toEqual([30]);
+		expect(canvasUpdates).toBe(1);
+	} finally {
+		release();
+		bitmap.mockRestore();
+		await player.dispose();
+		Internals.cleanupEffectChainState(chain);
+	}
+});
