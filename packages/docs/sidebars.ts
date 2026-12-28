@@ -1194,10 +1194,10 @@ const sidebars: SidebarsConfig = {
 			items: [
 				'studio/start',
 				'studio/referencing-items',
-				'studio/open-in-editor',
-				'studio/shortcuts',
-				'studio/quick-switcher',
 				'studio/markers',
+				'studio/open-in-editor',
+				'studio/quick-switcher',
+				'studio/shortcuts',
 				'studio/timeline-performance',
 				'studio/browse-elements',
 				'studio/interactivity',

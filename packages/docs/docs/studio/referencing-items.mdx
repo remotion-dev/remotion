@@ -5,11 +5,11 @@ sidebar_label: Reference items
 crumb: 'Remotion Studio'
 ---
 
-In [Remotion Studio](/docs/studio), you can point your coding agent to a whole composition, a layer or even a single keyframe.
+In the [Studio](/docs/studio), you can select items and copy their location in code, so that agents know what to edit.
 
-<Step>1</Step> Select a layer on the timeline.<br />
-<Step>2</Step> Right-click it and choose **Copy context for agents**.<br />
-<Step>3</Step> Paste the reference into your agent's chat and describe what to change.
+<Step>1</Step> Right-click something.<br />
+<Step>2</Step> Choose `Copy context for agents`.<br />
+<Step>3</Step> Paste the reference into your agent and describe your change.
 
 <video
   src="https://remotion.media/docs/studio/referencing-items-322fd4252f8e.mp4"
@@ -23,50 +23,29 @@ In [Remotion Studio](/docs/studio), you can point your coding agent to a whole c
   style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
-Studio copies the item's name, file path and line number. In this example, the agent can find `Title` on line 24 of `src/Intro.tsx`.
-
-<SuggestedPrompt prompt={`Make this title fade in over 30 frames.
-
-Title in src/Intro.tsx:24`} />
+The item's name, file path and line number will be copied, for example: `Title in src/Intro.tsx:24`
 
 ## What you can reference
 
-Expand a layer on the timeline to see its properties, effects and keyframes.
+The following items can be right-clicked:
 
-| Item                                         | Where to right-click             | Example request                         |
-| -------------------------------------------- | -------------------------------- | --------------------------------------- |
-| [Composition](/docs/terminology/composition) | Its name in the sidebar          | Make this a square video.               |
-| Folder                                       | Its name in the sidebar          | Sort these compositions alphabetically. |
-| [Sequence](/docs/terminology/sequence)       | Its bar on the timeline          | Start this 10 frames earlier.           |
-| Layer on the canvas                          | The selected layer's outline     | Center this logo horizontally.          |
-| Property                                     | A row such as **Opacity**        | Animate this from 0 to 1.               |
-| [Effect](/docs/effects)                      | The effect's name under a layer  | Reduce the blur by half.                |
-| Keyframe                                     | The keyframe on the timeline     | Move this to frame 45.                  |
-| Easing                                       | The line between two keyframes   | Slow down near the end.                 |
-| [Marker](/docs/studio/markers)               | The marker on the timeline ruler | Cut to the next scene here.             |
-
-A keyframe reference includes the property and frame number. An easing reference includes both the start and end frames.
-
-<SuggestedPrompt prompt={`Move this keyframe 10 frames later. Keep the others in place.
-
-Property "style.opacity", keyframe at frame 25 in src/Intro.tsx:24`} />
+- A [composition](/docs/terminology/composition) or folder
+- An item on the timeline
+- A layer on the canvas
+- A property such as `Opacity`
+- An [effect](/docs/effects) or an effect property
+- A keyframe
+- The easing line between two keyframes
+- A [marker](/docs/studio/markers)
 
 ## Referencing multiple items
 
-Hold <kbd>⌘</kbd> on macOS or <kbd>Ctrl</kbd> on Windows and Linux while clicking sequences on the timeline. Right-click one of the selected sequences and choose **Copy context for agents**.
+Multi-selection is supported.<br />
+Hold <kbd>⌘</kbd> on macOS or <kbd>Ctrl</kbd> on Windows and Linux while clicking sequences on the timeline.
 
-Studio copies each unique reference on a separate line.
+## Double-click to copy
 
-<SuggestedPrompt prompt={`Start the subtitle 5 frames after the title, then bring in the logo 5 frames later.
-
-Title in src/Intro.tsx:24
-Subtitle in src/Intro.tsx:38
-Logo in src/Intro.tsx:52`} />
-
-## Faster ways to copy
-
-- Click the copy button at the top of the Inspector.
-- In **Settings → Apps**, set [**Double-click action**](/docs/studio/open-in-editor#double-click-action) to **Copy context for agents**. To open the item directly in your preferred agent, choose **Open in coding agent**.
+By default, double-clicking something does open it in your code editor. You can change the default by going to `Settings → Apps`, set [`Double-click action`](/docs/options/double-click-action) to `Copy context for agents`.
 
 ## See also
 
