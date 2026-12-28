@@ -48,8 +48,8 @@ export const LayerCropHandles: React.FC<{
   // The element of the <Player>, from player.getContainerNode()
   container: HTMLElement;
   getSequencePropStatuses: EditorSequencePropStatusResolver;
-  // Your function: writes the changes into the source code and clears the optimistic values once the new code is mounted
-  persist: (changes: readonly EditorSequencePropChange[]) => void;
+  // Your function: writes the changes into the source code, clears the optimistic values once the new code is mounted, then resolves
+  persist: (changes: readonly EditorSequencePropChange[]) => Promise<void>;
 }> = ({controller, player, container, getSequencePropStatuses, persist}) => {
   const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
   const {selectedItems} = useEditorSelection(controller.selection);
@@ -163,10 +163,12 @@ export const LayerCropHandles: React.FC<{
             onDragEnd: ({changes}) => {
               cancelDrag.current = null;
               setDragging(false);
-              setPreviewed({});
-              if (changes.length > 0) {
-                persist(changes);
+              if (changes.length === 0) {
+                setPreviewed({});
+                return;
               }
+              // Keeps showing the new crop until the new code is mounted
+              persist(changes).then(() => setPreviewed({}));
             },
           });
         };
