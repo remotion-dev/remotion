@@ -10039,6 +10039,15 @@ export const articles = [
 		slug: 'studio/reevaluate-composition',
 	},
 	{
+		id: 'studio/referencing-items',
+		title: 'Referencing items for agents',
+		relativePath: 'docs/studio/referencing-items.mdx',
+		compId: 'articles-docs-studio-referencing-items',
+		crumb: 'Remotion Studio',
+		noAi: false,
+		slug: 'studio/referencing-items',
+	},
+	{
 		id: 'studio/remotion-dev-new',
 		title: 'remotion.new',
 		relativePath: 'docs/studio/remotion-dev-new.mdx',
