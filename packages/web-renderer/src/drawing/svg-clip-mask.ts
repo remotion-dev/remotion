@@ -58,6 +58,7 @@ const copyClipText = (
 			'dominant-baseline',
 			'alignment-baseline',
 			'baseline-shift',
+			'text-rendering',
 			'text-transform',
 			'writing-mode',
 			'text-orientation',
