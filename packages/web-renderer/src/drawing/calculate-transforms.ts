@@ -12,7 +12,7 @@ import {
 	hasAnyTransformCssValue,
 	hasTransformCssValue,
 } from './has-transform';
-import {preserves3d} from './isolation';
+import {createsBackdropRoot, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -1079,6 +1079,7 @@ export const calculateTransforms = ({
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
+	let backdropRoot = false;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
@@ -1155,6 +1156,11 @@ export const calculateTransforms = ({
 			elementComputedStyle = computedStyle;
 			opacity = parseFloat(computedStyle.opacity);
 			const maskImageValue = getMaskImageValue(computedStyle);
+			// Read the authored effects before the layer temporarily removes them.
+			backdropRoot = createsBackdropRoot(
+				computedStyle,
+				maskImageValue !== null,
+			);
 			maskImageInfo = maskImageValue
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
@@ -2113,6 +2119,7 @@ export const calculateTransforms = ({
 		opacity,
 		maskImageInfo,
 		precompositing: {
+			backdropRoot,
 			needs3DTransformViaWebGL,
 			needsMaskImage: maskImageInfo,
 			needsSvgClip: svgClip,

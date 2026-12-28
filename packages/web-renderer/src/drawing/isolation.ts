@@ -4,24 +4,48 @@ import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
 
-const willChangeStackingContextProperties = new Set([
+const willChangeBackdropRootProperties = new Set([
 	'opacity',
-	'transform',
-	'translate',
-	'scale',
-	'rotate',
-	'perspective',
 	'filter',
 	'backdrop-filter',
 	'clip-path',
 	'mask',
 	'mask-image',
 	'mix-blend-mode',
+]);
+
+const willChangeStackingContextProperties = new Set([
+	...willChangeBackdropRootProperties,
+	'transform',
+	'translate',
+	'scale',
+	'rotate',
+	'perspective',
 	'view-transition-name',
 	'isolation',
 	'position',
 	'contain',
 ]);
+
+// A transform isolates blending but does not stop backdrop sampling.
+// https://drafts.csswg.org/filter-effects-2/#BackdropRoot
+export const createsBackdropRoot = (
+	style: CSSStyleDeclaration,
+	hasMask: boolean,
+) =>
+	style.display !== 'contents' &&
+	(hasMask ||
+		style.opacity !== '1' ||
+		style.filter !== 'none' ||
+		style.clipPath !== 'none' ||
+		style.backdropFilter !== 'none' ||
+		style.mixBlendMode !== 'normal' ||
+		(style.willChange !== 'auto' &&
+			style.willChange
+				.split(',')
+				.some((property) =>
+					willChangeBackdropRootProperties.has(property.trim()),
+				)));
 
 // Layout and paint containment require a principal box and do not
 // apply to non-atomic inlines or internal table boxes other than cells.

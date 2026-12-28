@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropFilter, parseBackdropFilter} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -540,11 +540,14 @@ export const processNode = async ({
 		!precompositing.needsBlendMode;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
-	// Keep the mask and the blur on the same local surface, including
+	const hasBackdrop = Boolean(
+		computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
+	);
+	// Keep the mask and the backdrop on the same local surface, including
 	// when a text child would otherwise rasterize in screen coordinates.
 	const transformedMask =
 		precompositing.needsMaskImage &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		hasBackdrop &&
 		opacity === 1 &&
 		scale === 1 &&
 		measured.is2D &&
@@ -608,17 +611,19 @@ export const processNode = async ({
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	// Keep the panel transform available to project the parent backdrop
 	// into local coordinates, even when the panel also contains text.
-	const fadingBlur =
+	const fadingBackdropFilter =
 		unfilteredOpacity &&
 		precompositing.needsIsolation &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
-		scale === 1 &&
+		hasBackdrop &&
+		(scale === 1 || totalMatrix.isIdentity) &&
 		computedStyle.clipPath === 'none' &&
 		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;
 	const fadingPanel =
-		fadingBlur && totalMatrix.is2D && !precompositing.needs3DTransformViaWebGL;
+		fadingBackdropFilter &&
+		totalMatrix.is2D &&
+		!precompositing.needs3DTransformViaWebGL;
 	// The local sample is already pixel aligned. Use the snapped pivot
 	// without moving the foreground a second time.
 	if (
@@ -812,6 +817,7 @@ export const processNode = async ({
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
 	const userAgent =
+		hasBackdrop ||
 		unfilteredOpacity ||
 		precompositing.needsSvgClip !== null ||
 		precompositing.needsFilterPrecompositing
@@ -1424,9 +1430,6 @@ export const processNode = async ({
 			);
 		}
 
-		const hasBackdrop = Boolean(
-			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
-		);
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1736,36 +1739,37 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const backdropBlur = computedStyle.backdropFilter?.startsWith('blur(');
 		const planeBackdrop =
-			is3DPrecomposition &&
-			(layerScale === scale ||
-				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
-		// A fading panel blurs the paint behind it before the group
-		// opacity is applied to both the blur and its children.
+			is3DPrecomposition && (layerScale >= scale || fullLayer.backdropOrigin);
+		// Sample before applying group opacity to the filtered backdrop and children.
 		const fadingBackdrop = Boolean(
-			fadingPanel && layerScale === 1 && !fullLayer.projectedRect,
+			fadingPanel && layerScale === scale && !fullLayer.projectedRect,
 		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			computedStyle.clip === 'auto' &&
-			backdropBlur &&
 			(totalMatrix.isIdentity || transformedMask) &&
-			scale === 1 &&
 			(layerScale === scale ||
 				(transformedMask && layerScale === totalMatrix.a));
-		// The isolated layer is initially transparent. Its root must sample the
-		// paint behind the plane before filtering in local coordinates.
+		// Keep the render target transparent. Retain a read-only link to the
+		// preceding paint until a descendant actually needs to sample it.
+		const outerBackdrop = internalState.projectedBackdrop;
+		// Chromium isolates an active blend group even when its wrapper only
+		// establishes a stacking context through a transform.
+		const passThrough =
+			!precompositing.backdropRoot && !precompositing.needsIsolation;
+		const sampleParent =
+			hasBackdrop && (planeBackdrop || maskedBackdrop || fadingBackdrop);
 		const projectedBackdrop =
-			hasBackdrop &&
-			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop || fadingBackdrop)
+			!fullLayer.projectedRect && (sampleParent || passThrough)
 				? {
-						// The restarted walk has already removed the CSS mask.
+						root: hasBackdrop ? element : null,
+						outer: outerBackdrop?.root === null ? outerBackdrop : null,
+						parentScale: scale,
+						scale: layerScale,
 						masked: Boolean(maskedBackdrop),
-						element,
-						fading: fadingBackdrop || Boolean(planeBackdrop && fadingBlur),
+						fading:
+							fadingBackdrop || Boolean(planeBackdrop && fadingBackdropFilter),
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -1876,6 +1880,7 @@ export const processNode = async ({
 					internalState.flatProjection ||
 					textMaskLayer ||
 					projectedBackdrop ||
+					outerBackdrop ||
 					!internalState.layoutTranslation.scrollRoot ||
 					outer.x ||
 					outer.y ||
@@ -2338,9 +2343,13 @@ export const processNode = async ({
 			if (
 				(finalOpacity ||
 					rasterizeInDeviceSpace ||
+					// A rectangular backdrop fills the group, even without children.
+					// Rounded panels already have partially covered edge pixels.
+					(projectedBackdrop &&
+						opacity < 1 &&
+						unitTransform &&
+						computedStyle.borderRadius === '0px') ||
 					(plainOpacity &&
-						// For a blurred backdrop, drawImage preserves the sampled
-						// channels better than the pattern used for plain groups.
 						!fadingBackdrop &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
@@ -2424,9 +2433,18 @@ export const processNode = async ({
 					),
 				})
 			: null;
+		const blendBackdrop =
+			precompositing.needsBlendMode && hasBackdrop
+				? parseBackdropFilter(
+						scalePixelLengths(
+							computedStyle.backdropFilter,
+							element.currentCSSZoom ?? 1,
+						),
+						true,
+					)
+				: null;
 		if (
-			precompositing.needsBlendMode &&
-			computedStyle.backdropFilter?.startsWith('blur(') &&
+			blendBackdrop &&
 			!hidden &&
 			opacity === 1 &&
 			!precompositing.needsMaskImage &&
@@ -2458,18 +2476,16 @@ export const processNode = async ({
 			);
 			const left = Math.max(0, box.left);
 			const top = Math.max(0, box.top);
-			await drawBackdropBlur({
+			await drawBackdropFilter({
 				context,
 				ownerDocument: element.ownerDocument,
-				filter: scalePixelLengths(
-					computedStyle.backdropFilter,
-					element.currentCSSZoom ?? 1,
-				),
+				filter: blendBackdrop,
 				radius: 0,
 				tint: 'rgba(0, 0, 0, 0)',
 				border: null,
 				shadow: null,
 				paintCaption: null,
+				// The foreground blends only with this stacking context.
 				plane: null,
 				enlarged: false,
 				roundedBox: null,
@@ -2725,6 +2741,7 @@ export const processNode = async ({
 		// Each new transform walk must include translations above the panel.
 		return {
 			...internalState,
+			projectedBackdrop: null,
 			disableTextSnap:
 				internalState.disableTextSnap ||
 				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),

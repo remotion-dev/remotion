@@ -7,10 +7,9 @@ import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {
-	drawBackdropBlur,
-	drawBackdropColor,
+	drawBackdropFilter,
 	drawRotatedBackdrop,
-	isBackdropColorFilter,
+	parseBackdropFilter,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
@@ -267,11 +266,22 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const {projectedBackdrop} = internalState;
+	const inheritedBackdrop =
+		projectedBackdrop?.root === null ? projectedBackdrop : null;
 	const plane =
-		chromiumBackdrop && internalState.projectedBackdrop?.element === element
-			? internalState.projectedBackdrop
+		chromiumBackdrop && projectedBackdrop?.root === element
+			? projectedBackdrop
 			: null;
-	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
+	const zoom = element.currentCSSZoom ?? 1;
+	const filter =
+		backdropFilter && backdropFilter !== 'none'
+			? parseBackdropFilter(
+					scalePixelLengths(backdropFilter, zoom),
+					Boolean(chromiumBackdrop),
+				)
+			: null;
+	const colorFilter = filter?.type === 'color';
 	const rotated =
 		chromiumBackdrop &&
 		computedStyle.borderRadius === '0px' &&
@@ -290,7 +300,6 @@ export const drawElement = async ({
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0;
-	const zoom = element.currentCSSZoom ?? 1;
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
@@ -307,9 +316,7 @@ export const drawElement = async ({
 
 	if (
 		!hidden &&
-		(colorFilter ||
-			backdropFilter?.startsWith('blur(') ||
-			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
+		filter &&
 		context.filter === 'none' &&
 		(computedStyle.opacity === '1' || plane?.masked || plane?.fading) &&
 		computedStyle.clipPath === 'none' &&
@@ -329,7 +336,6 @@ export const drawElement = async ({
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
-		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
 		const plainBackdrop =
@@ -519,6 +525,7 @@ export const drawElement = async ({
 			plane.matrix.a === scale &&
 			scale !== 1;
 		const alignEdges =
+			(axisAligned && inheritedBackdrop) ||
 			(plane?.masked && !plane.matrix.isIdentity) ||
 			plane?.fading ||
 			scaledBackdrop ||
@@ -584,8 +591,8 @@ export const drawElement = async ({
 			});
 		}
 
-		const options: Parameters<typeof drawBackdrop>[0] = {
-			plane,
+		const options: Parameters<typeof drawBackdropFilter>[0] = {
+			plane: plane ?? inheritedBackdrop,
 			enlarged: Boolean(
 				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
 			),
@@ -656,7 +663,7 @@ export const drawElement = async ({
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
-			filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+			filter,
 			left: input.x,
 			top: input.y,
 			width: input.width,
@@ -664,13 +671,8 @@ export const drawElement = async ({
 			scale: backdropScale,
 		};
 		blurred = rotated
-			? await drawRotatedBackdrop(
-					options,
-					totalMatrix,
-					parentRect,
-					Boolean(colorFilter),
-				)
-			: await drawBackdrop(options);
+			? await drawRotatedBackdrop(options, totalMatrix, parentRect)
+			: await drawBackdropFilter(options);
 		if (blurred && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();

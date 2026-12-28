@@ -165,6 +165,7 @@ Nested [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) requ
 ## Backdrop filters
 
 In Chromium, `backdrop-filter` is <a style={{color: 'orange'}}>partially supported</a> for color adjustments and a single `blur()` of up to 64 output pixels.
+A panel inside a transformed wrapper can filter the background behind the wrapper. Setting the wrapper’s `opacity` below `1` limits the panel to the wrapper’s contents.
 Blurred edges may look different with transforms, masks, rounded corners or [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas).
 
 ## Unsupported styles

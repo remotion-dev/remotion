@@ -6,6 +6,22 @@ import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
+export type BackdropLayer = {
+	// A root samples its parent for its own filter only. Otherwise descendants
+	// can read through this layer, including everything painted here so far.
+	root: Element | null;
+	outer: BackdropLayer | null;
+	canvas: OffscreenCanvas;
+	parent: DOMRect;
+	parentScale: number;
+	rect: DOMRect;
+	scale: number;
+	matrix: DOMMatrix;
+	origin: {x: number; y: number} | null;
+	fading: boolean;
+	masked: boolean;
+};
+
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
 	gl: WebGLRenderingContext;
@@ -115,16 +131,7 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
-		projectedBackdrop: null as {
-			fading: boolean;
-			masked: boolean;
-			element: Element;
-			canvas: OffscreenCanvas;
-			parent: DOMRect;
-			origin: {x: number; y: number} | null;
-			rect: DOMRect;
-			matrix: DOMMatrix;
-		} | null,
+		projectedBackdrop: null as BackdropLayer | null,
 		backdropRoot: null as {
 			element: Element;
 			tinted: boolean;
