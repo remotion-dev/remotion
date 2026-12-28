@@ -3377,7 +3377,7 @@ export const WebMcp: FC = () => {
 					name: 'seek_to_frame',
 					title: 'Seek Studio timeline',
 					description:
-						'Seek the current Remotion Studio composition or ready audio/video asset or render-output preview to a frame. Frames past the end are clamped to the final frame. Read get_playback_state for the preview frame rate and duration.',
+						'Seek the current Remotion Studio composition or ready audio/video asset or render-output preview to a frame. Frames past the end are clamped to the final frame. The timeline updates before the tool returns, but media may still be loading. Read get_playback_state for the preview frame rate and duration.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3410,9 +3410,12 @@ export const WebMcp: FC = () => {
 							Math.max(0, frame),
 							durationInFrames - 1,
 						);
-						if (target.type === 'output')
+						if (target.type === 'output') {
 							target.output.seekToFrame(currentFrame);
-						else seek(currentFrame);
+						} else {
+							flushSync(() => seek(currentFrame));
+						}
+
 						return Promise.resolve({
 							currentFrame,
 							currentContent: currentContentRef.current,
