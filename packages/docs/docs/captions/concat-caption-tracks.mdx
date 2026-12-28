@@ -6,17 +6,15 @@ crumb: '@remotion/captions'
 
 # concatCaptionTracks()<AvailableFrom v="4.0.552" />
 
-Joins [caption tracks](/docs/renderer/types#captiontrack) from separately rendered chunks into a single track.
-Pass the tracks in playback order. The function shifts each caption by the duration of the preceding chunks and rejoins captions that span a cut.
+If you render a video using [`@remotion/renderer`](/docs/renderer) or [`@remotion/web-renderer`](/docs/web-renderer), you retrieve the captions from the return value.
 
-Import `concatCaptionTracks()` from [`@remotion/captions`](/docs/captions/api) on the server or in the browser.
-It accepts tracks from both [`@remotion/renderer`](/docs/renderer) and [`@remotion/web-renderer`](/docs/web-renderer).
+If you use some form of [distributed rendering](/docs/distributed-rendering), you will end up with multiple caption tracks.  
+Use `concatCaptionTracks()` to concatenate them together.
 
 ## Example
 
-At 30 fps, the cut between frames 29 and 30 falls at 1000 ms.
-If a word starts at 800 ms and ends at 1300 ms, the first chunk contains 800–1000 ms and the second contains 0–300 ms.
-The combined track contains the word once, from 800 to 1300 ms.
+This renders a video in multiple chunks and concatenates the transcripts.  
+Note that this example does not show the best practices for [distributed rendering](/docs/distributed-rendering) in full.
 
 ```ts twoslash title="render-chunks.ts"
 import {concatCaptionTracks} from '@remotion/captions';
@@ -45,15 +43,12 @@ console.log(combined.captions);
 
 ### `tracks`
 
-An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack) or a previous call to `concatCaptionTracks()`.
-An empty array or tracks with different frame rates cause an error.
-
-For [distributed rendering](/docs/distributed-rendering), send the entire track as JSON. The `captions` array alone loses the information needed to distinguish a split word from two consecutive occurrences of the same word.
+An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects.  
+Must have at least 1 item and all items must have the same frame rate.
 
 ## Return value
 
-A new [`CaptionTrack`](/docs/renderer/types#captiontrack) with the same `fps` and the sum of the input tracks' `durationInFrames`.
-The function leaves the input tracks unchanged.
+A new [`CaptionTrack`](/docs/renderer/types#captiontrack). The original values stay unmutated.
 
 ## Compatibility
 
