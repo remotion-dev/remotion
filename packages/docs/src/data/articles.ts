@@ -5031,6 +5031,15 @@ export const articles = [
 		slug: 'miscellaneous/cross-origin-isolation',
 	},
 	{
+		id: 'miscellaneous/csp',
+		title: 'Content Security Policy',
+		relativePath: 'docs/miscellaneous/csp.mdx',
+		compId: 'articles-docs-miscellaneous-csp',
+		crumb: 'Miscellaneous',
+		noAi: false,
+		slug: 'miscellaneous/csp',
+	},
+	{
 		id: 'embed-studio',
 		title: 'Can I embed the Remotion Studio?',
 		relativePath: 'docs/miscellaneous/embed-remotion-studio.mdx',

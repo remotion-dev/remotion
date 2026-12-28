@@ -1,0 +1,51 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-miscellaneous-csp.png
+title: 'Content Security Policy'
+sidebar_label: 'Content Security Policy'
+crumb: 'Miscellaneous'
+---
+
+# Remotion in a page with Content Security Policy<AvailableFrom v="4.0.553" />
+
+If you use [`<Player>`](/docs/player/player), [`<Thumbnail>`](/docs/player/thumbnail) or [`@remotion/web-renderer`](/docs/web-renderer) on a site that has a Content Security Policy (CSP), you might need to perform an extra step to ensure Remotion can insert its stylesheets, because by default the CSP will block it.
+
+Place one of the following tags in `<head>` before your app's stylesheets to give Remotion's styles lower priority.
+
+There should be only one tag with a `data-remotion-styles` attribute.
+
+## With a nonce
+
+Generate a fresh, unpredictable nonce for each response.  
+Replace `{{nonce}}` with the same value in the CSP header and the HTML.
+
+```text title="HTTP response header"
+Content-Security-Policy: style-src 'nonce-{{nonce}}'
+```
+
+```html title="Document head"
+<style data-remotion-styles nonce="{{nonce}}"></style>
+```
+
+## With `style-src 'self'`
+
+Serve an empty CSS file from the same origin as the page.
+
+```html title="Document head"
+<link rel="stylesheet" href="/remotion.css" data-remotion-styles />
+```
+
+Include the `<link>` in the HTML or add it dynamically before mounting a Player or Thumbnail or starting a render.
+An `async` script can run while the stylesheet is still loading, even if the `<link>` appears first in the HTML.
+
+Players and Thumbnails mount immediately and apply their styles when the stylesheet loads.
+To avoid a layout shift, wait for the stylesheet to load before mounting them.
+The web renderer waits for the stylesheet before mounting the composition.
+
+## Troubleshooting
+
+If the stylesheet is unavailable or still loading after 10 seconds, the Player and Thumbnail log a warning once per document.
+Players and Thumbnails stay mounted and can still apply the styles if the stylesheet loads later.
+
+Web renders reject if the stylesheet fails to load or cannot be used, or if the wait exceeds [`delayRenderTimeoutInMilliseconds`](/docs/web-renderer/render-media-on-web#delayrendertimeoutinmilliseconds) (30 seconds by default).
+
+Check that the stylesheet is loaded, enabled and allowed by [`style-src`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src) or, if set, `style-src-elem`.
