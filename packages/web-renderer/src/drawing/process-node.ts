@@ -1468,6 +1468,30 @@ export const processNode = async ({
 			);
 		}
 
+		// Mask and filter bounds can bring offscreen children back into a
+		// projected layer. Crop before their size can lower its raster scale.
+		if (
+			is3DPrecomposition &&
+			(filter || precompositing.needsMaskImage) &&
+			!filter?.includes('url(')
+		) {
+			const crop = getVisibleLayerGeometry({
+				element,
+				// Work in local CSS pixels until the projected density is known.
+				layer: {
+					rect: precomposeRect,
+					drawRect: precomposeRect,
+					pixelWidth: null,
+					pixelHeight: null,
+					scale: 1,
+				},
+				filter,
+				totalMatrix,
+				parentRect: rasterParent,
+			});
+			if (crop) precomposeRect = crop.rect;
+		}
+
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1623,8 +1647,8 @@ export const processNode = async ({
 			!filter.includes('url(') &&
 			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
 		const boundedFilter = spatialFilter || canvasGroup;
-		// The filter bounds can reintroduce distant children after the 3D
-		// viewport crop. Keep the original texture grid for smaller planes.
+		// Even the visible part of a projected plane can exceed the texture
+		// limit. Bound that raster after accounting for the projected scale.
 		const oversizedPlane =
 			is3DPrecomposition &&
 			filter &&
