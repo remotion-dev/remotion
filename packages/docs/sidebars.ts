@@ -2224,6 +2224,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/start-canvas-layer-scale-drag',
 				'sdk/use-canvas-outlines',
 				'sdk/get-canvas-selectable-outlines',
+				'sdk/get-asset-type',
+				'sdk/get-layer-addition',
 				'sdk/get-timeline-layer-duplication',
 				'sdk/get-timeline-duplicated-selection',
 				'sdk/get-timeline-deletion',

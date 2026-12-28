@@ -114,6 +114,14 @@ export const TableOfContents: React.FC = () => {
 					<strong>getCanvasSelectableOutlines()</strong>
 					<div>Get the layers that can get an outline</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-asset-type">
+					<strong>getAssetType()</strong>
+					<div>Recognize images, videos and audio</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-layer-addition">
+					<strong>getLayerAddition()</strong>
+					<div>Get where and when a new layer is added</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
 					<strong>getTimelineLayerDuplication()</strong>
 					<div>Duplicate the selected layers</div>

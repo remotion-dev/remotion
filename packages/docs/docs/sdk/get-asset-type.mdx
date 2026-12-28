@@ -1,0 +1,68 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-asset-type.png
+title: getAssetType()
+crumb: '@remotion/sdk'
+---
+
+# getAssetType()
+
+Returns what kind of media a file is, or `null` if it is not media that can become a layer. Use it to check a file before [adding it to a composition](/docs/sdk/adding-elements).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="get-file-type.ts"
+// @moduleResolution: bundler
+import {getAssetType, type AssetType} from '@remotion/sdk';
+
+export const getFileType = async (file: File): Promise<AssetType | null> => {
+  const contents = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+  return getAssetType({src: file.name, contents});
+};
+```
+
+The function does not download anything and does not read the dimensions or the duration of the file.
+
+## Parameters
+
+An object with the following properties.
+
+### src
+
+The name or path of the file. For a URL, pass its `pathname`, because a query hides the ending.
+
+### contents
+
+The first bytes of the file as a `Uint8Array`. The bytes decide the type, even if the ending says something else. The first 64 KB are enough for most files.
+
+An SVG is text and is not recognized by its bytes. The ending of `src` has to be `.svg`.
+
+Pass `null` to decide by the ending of `src` alone, for example in a list of files that are not loaded yet.
+
+## Return value
+
+An `AssetType`, or `null` if the file is not supported. The value can be used as the `assetType` in [`getLayerAddition()`](/docs/sdk/get-layer-addition) and [`addElement()`](/docs/codemods/add-element#assettype).
+
+| Value              | Media                | Component that [`addElement()`](/docs/codemods/add-element) writes |
+| ------------------ | -------------------- | ------------------------------------------------------------------ |
+| `'image'`          | Still image or SVG   | [`<CanvasImage>`](/docs/canvasimage)                               |
+| `'animated-image'` | Animated PNG or WebP | [`<AnimatedImage>`](/docs/animatedimage)                           |
+| `'gif'`            | GIF                  | [`<Gif>`](/docs/gif)                                               |
+| `'video'`          | Video                | [`<Video>`](/docs/media/video)                                     |
+| `'audio'`          | Sound                | [`<Audio>`](/docs/media/audio)                                     |
+
+The project needs the [package](/docs/sdk/dependencies) of the component: [`@remotion/gif`](/docs/gif) for a GIF and [`@remotion/media`](/docs/media) for video and audio.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/asset-type.ts)
+- [`getLayerAddition()`](/docs/sdk/get-layer-addition)
+- [Adding elements](/docs/sdk/adding-elements)
+- [Assets](/docs/sdk/assets)

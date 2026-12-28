@@ -36,6 +36,7 @@ import {
   type PreviewRequest,
 } from "./bridge";
 import { observeGestures } from "./gestures";
+import { observeMediaDrops } from "./media-drop";
 import { ScaleEdges } from "./scale-edges";
 import { createSourceVersionTracker } from "./source-versions";
 
@@ -544,6 +545,10 @@ export const startPreview = (hub: MessageHub) => {
   window.addEventListener("copy", clipboardListener);
   window.addEventListener("cut", clipboardListener);
   window.addEventListener("paste", clipboardListener);
+  const stopObservingMediaDrops = observeMediaDrops({
+    getCanvas: store.getState,
+    onDrop: (drop) => send({ type: "media-drop", drop }),
+  });
   const gestures = observeGestures({
     onArrowKeyReleased: () => send({ type: "arrow-key-released" }),
   });
@@ -770,6 +775,7 @@ export const startPreview = (hub: MessageHub) => {
     window.removeEventListener("copy", clipboardListener);
     window.removeEventListener("cut", clipboardListener);
     window.removeEventListener("paste", clipboardListener);
+    stopObservingMediaDrops();
     gestures.dispose();
     for (const render of renders.values()) {
       render.abort();
