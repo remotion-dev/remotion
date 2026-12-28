@@ -48,11 +48,28 @@ const getUrlFromHtml = (html: string): string | null => {
 	return fallback && isHttpUrl(fallback) ? decodeHtmlAttribute(fallback) : null;
 };
 
-const getSrcsetUrls = (image: HTMLImageElement, src: string): string[] => {
+const isInSrcset = (image: HTMLImageElement, url: URL): boolean => {
 	return (image.getAttribute('srcset') ?? '')
 		.split(/\s+[\d.]+[wx]\s*,?\s*|,\s+/)
-		.filter((candidate) => URL.canParse(candidate.trim(), src))
-		.map((candidate) => new URL(candidate.trim(), src).href);
+		.some((candidate) => {
+			if (candidate.trim() === '') {
+				return false;
+			}
+
+			try {
+				// Chromium leaves the addresses relative to a page that is not known here.
+				const {origin, pathname, search} = new URL(
+					candidate.trim(),
+					url.origin,
+				);
+				return (
+					origin === url.origin &&
+					(url.pathname + url.search).endsWith(pathname + search)
+				);
+			} catch {
+				return false;
+			}
+		});
 };
 
 // If an image inside a link is dragged, the uri-list contains the link.
@@ -67,7 +84,7 @@ const getDraggedImageUrl = (
 	}
 
 	const html = dataTransfer.getData('text/html');
-	if (html === '') {
+	if (html === '' || dataTransfer.getData('text/uri-list') === '') {
 		return null;
 	}
 
@@ -83,8 +100,7 @@ const getDraggedImageUrl = (
 		return null;
 	}
 
-	return uriListUrl !== null &&
-		getSrcsetUrls(images[0], src).includes(new URL(uriListUrl).href)
+	return uriListUrl !== null && isInSrcset(images[0], new URL(uriListUrl))
 		? uriListUrl
 		: src;
 };

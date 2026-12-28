@@ -7,8 +7,12 @@ export const mayContainMedia = (dataTransfer: DataTransfer | null) =>
     dataTransfer.types.includes("text/uri-list"));
 
 export const getDroppedAddress = (dataTransfer: DataTransfer) => {
-  // Without media, the address is still needed to say why it is refused.
-  const url =
-    getDroppedMediaUrl({ dataTransfer }) ?? dataTransfer.getData("URL");
+  const address = dataTransfer.getData("URL");
+  // The editor refuses these addresses with a text.
+  if (/^(blob|data):/i.test(address)) {
+    return address;
+  }
+
+  const url = getDroppedMediaUrl({ dataTransfer }) ?? address;
   return url === "" && dataTransfer.types.includes("Files") ? null : url;
 };

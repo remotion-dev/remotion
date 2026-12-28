@@ -1,7 +1,7 @@
 import {expect, test} from 'bun:test';
 import {getDroppedMediaUrl} from '../dropped-media-url';
 
-// The data was recorded in Chromium 159 and Firefox 159.
+// The drags of images and links are shortened recordings of Chromium 159 and Firefox 159.
 test.each<[string, Record<string, string>, string | null]>([
 	[
 		'image',
@@ -42,6 +42,41 @@ test.each<[string, Record<string, string>, string | null]>([
 		'https://site.test/big.png',
 	],
 	[
+		'image with several sizes, relative to the page',
+		{
+			'text/uri-list': 'https://site.test/dir/img/a-640.png',
+			'text/html':
+				'<img src="https://site.test/dir/img/a-320.png" srcset="img/a-320.png 80w, img/a-640.png 160w" sizes="80px">',
+		},
+		'https://site.test/dir/img/a-640.png',
+	],
+	[
+		'image with several sizes on two hosts',
+		{
+			'text/uri-list': 'https://site.test/b.png',
+			'text/html': '<img src="https://cdn.test/a.png" srcset="/b.png 2x">',
+		},
+		'https://site.test/b.png',
+	],
+	[
+		'image with several sizes inside a link to the home page',
+		{
+			'text/uri-list': 'https://site.test/',
+			'text/html':
+				'<img src="https://site.test/small.png" srcset="small.png 1x, big.png 2x">',
+		},
+		'https://site.test/small.png',
+	],
+	[
+		'link that contains two images',
+		{
+			'text/uri-list': 'https://site.test/page',
+			'text/html':
+				'<a href="https://site.test/page"><img src="https://site.test/badge.png"><img src="https://site.test/photo.png"></a>',
+		},
+		'https://site.test/page',
+	],
+	[
 		'image with several sizes inside a link',
 		{
 			'text/uri-list': 'https://site.test/page',
@@ -55,7 +90,7 @@ test.each<[string, Record<string, string>, string | null]>([
 		{
 			'text/uri-list': 'https://site.test/page',
 			'text/html':
-				'<img src="https://site.test/photo.png" data-src="https://site.test/{width}.png">',
+				'<img src="https://site.test/photo.png" data-src="https://shop.test/hi.png">',
 		},
 		'https://site.test/photo.png',
 	],
@@ -82,9 +117,9 @@ test.each<[string, Record<string, string>, string | null]>([
 		{
 			'text/plain': 'Read x now',
 			'text/html':
-				'<span>Read </span><img src="https://site.test/photo.png"><span> now</span>',
+				'<span>Read </span><a href="https://site.test/page">this</a><img src="https://site.test/photo.png?a=1&amp;b=2"><span> now</span>',
 		},
-		'https://site.test/photo.png',
+		'https://site.test/photo.png?a=1&b=2',
 	],
 	[
 		'address as text',
