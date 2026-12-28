@@ -1,17 +1,22 @@
 import type { PlayerRef } from "@remotion/player";
 import {
+  getCanvasLayerCrop,
   getCanvasLayerRotation,
   getCanvasLayerRotationPivot,
   getCanvasLayerScale,
   getCanvasLayerScaleEdge,
   getCanvasSelectableOutlines,
+  getCanvasSelectionHandleMode,
+  startCanvasLayerCropDrag,
   startCanvasLayerRotationDrag,
   startCanvasLayerScaleDrag,
   useCanvasOutlines,
   useEditorSelection,
+  type CanvasLayerCropHandle,
   type CanvasLayerScaledLayers,
   type CanvasOutlineEdge,
   type CanvasOutlineLayoutTarget,
+  type CanvasOutlineTargetsOptions,
   type EditorController,
   type EditorOptimisticValue,
   type EditorOptimisticValuesController,
@@ -22,6 +27,7 @@ import {
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import React, {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -31,12 +37,16 @@ import React, {
 
 const edges: CanvasOutlineEdge[] = ["top", "right", "bottom", "left"];
 const corners = ["top-left", "top-right", "bottom-right", "bottom-left"];
-const noCrop = { left: 0, right: 0, top: 0, bottom: 0 };
-const getTargets = ({
-  targets,
-}: {
-  targets: readonly CanvasOutlineLayoutTarget[];
-}) => targets.map((target) => ({ ...target, crop: noCrop }));
+const cropCursors: Record<CanvasLayerCropHandle, string> = {
+  "top-left": "nwse-resize",
+  top: "ns-resize",
+  "top-right": "nesw-resize",
+  right: "ew-resize",
+  "bottom-right": "nwse-resize",
+  bottom: "ns-resize",
+  "bottom-left": "nesw-resize",
+  left: "ew-resize",
+};
 
 const getScaleCursor = (normal: { x: number; y: number }): string => {
   const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
@@ -88,6 +98,12 @@ export const SelectionHandles: React.FC<{
     controller.layers.getSnapshot,
   );
   const { selectedItems } = useEditorSelection(controller.selection);
+  const mode = useMemo(
+    () => getCanvasSelectionHandleMode({ selectedItems }),
+    [selectedItems],
+  );
+  const cropKey = mode?.mode === "crop" ? mode.sequenceKey : null;
+  const keyframeFrame = mode?.mode === "crop" ? mode.displayFrame : null;
   const [frame, setFrame] = useState(() => player.getCurrentFrame());
   useEffect(() => {
     const onFrame = (event: { detail: { frame: number } }) =>
@@ -116,6 +132,42 @@ export const SelectionHandles: React.FC<{
   const sequences = useMemo(
     () => layers.map((layer) => layer.sequence),
     [layers],
+  );
+  // Setting an optimistic value does not render again. This state lets the
+  // outline and the handles follow a crop drag.
+  const [cropPreview, setCropPreview] = useState<
+    Record<string, EditorOptimisticValue>
+  >({});
+  const getCrop = useCallback(
+    (target: CanvasOutlineLayoutTarget, atFrame: number) =>
+      getCanvasLayerCrop({
+        layer: { ...target, nodePathInfo: target.registeredNodePathInfo },
+        frame: atFrame,
+        keyframeFrame,
+        getSequencePropStatuses,
+        getOptimisticValues:
+          target.key === cropKey
+            ? (nodePathInfo) => ({
+                ...getOptimisticValues(nodePathInfo),
+                ...cropPreview,
+              })
+            : getOptimisticValues,
+      }),
+    [
+      cropKey,
+      cropPreview,
+      getOptimisticValues,
+      getSequencePropStatuses,
+      keyframeFrame,
+    ],
+  );
+  const getTargets = useCallback(
+    ({ targets, frame: targetFrame }: CanvasOutlineTargetsOptions) =>
+      targets.map((target) => ({
+        ...target,
+        crop: getCrop(target, targetFrame).crop,
+      })),
+    [getCrop],
   );
   const { outlines, targetsByKey } = useCanvasOutlines({
     contentRoot: container,
@@ -200,13 +252,91 @@ export const SelectionHandles: React.FC<{
           return [];
         }
 
+        const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
+        if (target.key === cropKey) {
+          // A status that is not known yet can arrive without a new render,
+          // so the press reads the crop again.
+          const { reason: cropReason } = getCrop(target, frame);
+          if (cropReason === null || cropReason === "status-unknown") {
+            const middle = (
+              a: { x: number; y: number },
+              b: { x: number; y: number },
+            ) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+            const cropHandles: [
+              CanvasLayerCropHandle,
+              { x: number; y: number },
+            ][] = [
+              ["top-left", topLeft],
+              ["top", middle(topLeft, topRight)],
+              ["top-right", topRight],
+              ["right", middle(topRight, bottomRight)],
+              ["bottom-right", bottomRight],
+              ["bottom", middle(bottomRight, bottomLeft)],
+              ["bottom-left", bottomLeft],
+              ["left", middle(bottomLeft, topLeft)],
+            ];
+
+            return cropHandles.map(([handle, point]) => {
+              const onPointerDown = (
+                event: React.PointerEvent<SVGRectElement>,
+              ) => {
+                const rect = container.getBoundingClientRect();
+                cancelDrag.current?.();
+                cancelDrag.current = startCanvasLayerCropDrag({
+                  event,
+                  captureTarget: event.currentTarget,
+                  handle,
+                  points: outline.uncroppedPoints ?? outline.points,
+                  dimensions: outline.dimensions,
+                  pointsOrigin: { x: rect.left, y: rect.top },
+                  getCrop: () => getCrop(target, player.getCurrentFrame()),
+                  optimisticValues: {
+                    set: (options) => {
+                      optimisticValues.set(options);
+                      setCropPreview((values) => ({
+                        ...values,
+                        [options.key]: options.value,
+                      }));
+                    },
+                    clear: optimisticValues.clear,
+                  },
+                  onDragStart: () => setDragging(true),
+                  onDragEnd: (result) => {
+                    setCropPreview({});
+                    onDragEnd(result);
+                  },
+                });
+              };
+
+              return (
+                <rect
+                  key={`${outline.key}-crop-${handle}`}
+                  x={point.x - 4}
+                  y={point.y - 4}
+                  width={8}
+                  height={8}
+                  fill="white"
+                  stroke="#0b84f3"
+                  strokeWidth={1.5}
+                  data-crop-handle={handle}
+                  onPointerDown={onPointerDown}
+                  style={{
+                    cursor: cropCursors[handle],
+                    pointerEvents: "all",
+                    touchAction: "none",
+                  }}
+                />
+              );
+            });
+          }
+        }
+
         const [reason] = getScale([target]).reasons;
         const mayScaleAtPress = reason === null || reason === "status-unknown";
         const [rotationReason] = getRotation([target]).reasons;
         const mayRotateAtPress =
           rotationReason === null || rotationReason === "status-unknown";
 
-        const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
         const width =
           (Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y) +
             Math.hypot(
