@@ -13,8 +13,8 @@ export const GettingStarted: React.FC = () => (
 			<div>Try the Studio in your browser without installing anything.</div>
 		</TOCItem>
 		<TOCItem link="/docs/studio/compositions">
-			<strong>Manage compositions</strong>
-			<div>Organize compositions and use one inside another.</div>
+			<strong>Compositions</strong>
+			<div>View and organize compositions</div>
 		</TOCItem>
 		<TOCItem link="/docs/studio/referencing-items">
 			<strong>Reference items</strong>
