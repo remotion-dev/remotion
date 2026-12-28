@@ -640,25 +640,26 @@ export const getTimelineSequenceRollingEditTargets = ({
 			ripplePrevious: {
 				...left,
 				maximumDuration: Math.max(left.initialDuration, maximumDuration),
-				maximumDurationReason: getTimelineTrimLimitReason(
-					Math.max(left.initialDuration, maximumDuration),
-					[
+				maximumDurationReason:
+					getTimelineTrimLimitReason(
+						Math.max(left.initialDuration, maximumDuration),
 						[
-							leftLimits.maximumDuration,
-							leftLimits.limitReasons.maximumDuration,
+							[
+								leftLimits.maximumDuration,
+								leftLimits.limitReasons.maximumDuration,
+							],
+							[
+								mediaLimits
+									? toParentDelta(
+											getParentClock(leftTrack, leftTrack.cascadedStart),
+											mediaLimits.maximumDuration,
+										)
+									: Infinity,
+								'source-end',
+							],
+							[naturalDuration ?? Infinity, 'content-end'],
 						],
-						[
-							mediaLimits
-								? toParentDelta(
-										getParentClock(leftTrack, leftTrack.cascadedStart),
-										mediaLimits.maximumDuration,
-									)
-								: Infinity,
-							'source-end',
-						],
-						[naturalDuration ?? Infinity, 'content-end'],
-					],
-				),
+					) ?? 'trim-limit',
 			},
 			timingLimits: getTimelineSequenceTimingLimits({
 				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
@@ -1220,7 +1221,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 								const limits = target.timingLimits;
 								const targetLimitReason =
 									dragState.mode === 'source-only'
-										? getTimelineTrimLimitReason(
+										? (getTimelineTrimLimitReason(
 												nextValues.trimBefore -
 													NoReactInternals.getPlaybackPosition(
 														target.playbackRate,
@@ -1244,7 +1245,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 															null,
 													],
 												],
-											)
+											) ?? 'trim-limit')
 										: getTimelineSequenceLeftEdgeDragLimitReason({
 												target,
 												nextValues,

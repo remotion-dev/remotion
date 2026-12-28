@@ -374,14 +374,15 @@ export const getTimelineSequenceTimingLimits = ({
 			: parentEnd === timelineDurationInFrames
 				? 'composition-edge'
 				: 'parent-edge';
-	const minimumDurationReason = getTimelineTrimLimitReason(minimumDuration, [
-		[keyframeMinimumDuration, keyframeLimits.minimumReason],
-		[
-			transitionLimits.minimum,
-			transitionLimits.minimum > 1 ? 'transition-limit' : 'minimum-duration',
-		],
-		[minimumDuration, 'minimum-duration'],
-	]);
+	const minimumDurationReason =
+		getTimelineTrimLimitReason(minimumDuration, [
+			[keyframeMinimumDuration, keyframeLimits.minimumReason],
+			[
+				transitionLimits.minimum,
+				transitionLimits.minimum > 1 ? 'transition-limit' : 'minimum-duration',
+			],
+			[minimumDuration, 'minimum-duration'],
+		]) ?? 'trim-limit';
 	const minimumFromReason: TimelineTrimLimitReason =
 		minimumFrom === parentFrame(minimumNeighbourStart)
 			? 'adjacent-clip'
@@ -408,41 +409,41 @@ export const getTimelineSequenceTimingLimits = ({
 		maximumTrimBefore,
 		limitReasons: {
 			minimumDuration: minimumDurationReason,
-			maximumDuration: getTimelineTrimLimitReason(
-				Math.max(minimumDuration, maximumDuration),
-				[
+			maximumDuration:
+				getTimelineTrimLimitReason(Math.max(minimumDuration, maximumDuration), [
 					[keyframeMaximumDuration, keyframeLimits.maximumReason],
 					[spatialMaximumDuration, spatialLimitReason],
 					[minimumDuration, minimumDurationReason],
 					[maximumDuration, isMedia ? 'source-end' : 'content-end'],
-				],
-			),
+				]) ?? 'trim-limit',
 			minimumFrom: minimumFromReason,
-			minimumTrimBefore: getTimelineTrimLimitReason(minimumTrimBefore, [
-				[
-					keyframeLimits.minimumEnd - localDuration,
-					keyframeLimits.minimumReason,
-				],
-				[0, 'source-start'],
-				[
-					minimumTrimBefore,
-					isMedia && !Number.isFinite(sourceEnd)
-						? 'unknown-media-duration'
-						: spatialLimitReason,
-				],
-			]),
-			maximumTrimBefore: getTimelineTrimLimitReason(maximumTrimBefore, [
-				[
-					keyframeLimits.maximumEnd - localDuration,
-					keyframeLimits.maximumReason,
-				],
-				[
-					maximumTrimBefore,
-					isMedia && !Number.isFinite(sourceEnd)
-						? 'unknown-media-duration'
-						: 'source-end',
-				],
-			]),
+			minimumTrimBefore:
+				getTimelineTrimLimitReason(minimumTrimBefore, [
+					[
+						keyframeLimits.minimumEnd - localDuration,
+						keyframeLimits.minimumReason,
+					],
+					[0, 'source-start'],
+					[
+						minimumTrimBefore,
+						isMedia && !Number.isFinite(sourceEnd)
+							? 'unknown-media-duration'
+							: spatialLimitReason,
+					],
+				]) ?? 'trim-limit',
+			maximumTrimBefore:
+				getTimelineTrimLimitReason(maximumTrimBefore, [
+					[
+						keyframeLimits.maximumEnd - localDuration,
+						keyframeLimits.maximumReason,
+					],
+					[
+						maximumTrimBefore,
+						isMedia && !Number.isFinite(sourceEnd)
+							? 'unknown-media-duration'
+							: 'source-end',
+					],
+				]) ?? 'trim-limit',
 		},
 		maximumTrimAfter:
 			inferredDuration && !loops

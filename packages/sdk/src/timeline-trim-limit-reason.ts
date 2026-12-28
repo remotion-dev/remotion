@@ -17,7 +17,11 @@ export type TimelineTrimLimitReason =
 export const getTimelineTrimLimitReason = (
 	value: number,
 	candidates: readonly (readonly [number, TimelineTrimLimitReason | null])[],
-): TimelineTrimLimitReason => {
+): TimelineTrimLimitReason | null => {
+	if (!Number.isFinite(value)) {
+		return null;
+	}
+
 	return (
 		candidates.find(
 			([limit, reason]) =>
