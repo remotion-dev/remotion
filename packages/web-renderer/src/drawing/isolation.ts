@@ -198,8 +198,8 @@ export const preserves3d = (
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
 
-// Each layer already isolates its root. Descendants with partial opacity need
-// their own layer, as do stacking contexts containing a blending descendant.
+// Each layer already isolates its root. Isolate partial opacity groups, the
+// nearest stacking context for blending and the nearest backdrop root for filtering.
 export const getElementsNeedingIsolation = ({
 	interleavedGroups,
 	visibility,
@@ -300,6 +300,28 @@ export const getElementsNeedingIsolation = ({
 		const opacity = parseFloat(style.opacity);
 		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
 			isolatedElements.add(element);
+		}
+
+		if (
+			style.display !== 'contents' &&
+			style.backdropFilter &&
+			style.backdropFilter !== 'none'
+		) {
+			let parent = element.parentElement;
+			while (parent && parent !== rootElement) {
+				const parentStyle = getComputedStyle(parent);
+				const hasMask = getMaskImageValue(parentStyle) !== null;
+				if (createsBackdropRoot(parentStyle, hasMask)) {
+					// A backdrop filter already separates its foreground in drawElement().
+					if (parentStyle.backdropFilter === 'none') {
+						isolatedElements.add(parent);
+					}
+
+					break;
+				}
+
+				parent = parent.parentElement;
+			}
 		}
 
 		if (style.mixBlendMode === 'normal') {
