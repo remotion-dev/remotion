@@ -1193,6 +1193,7 @@ const sidebars: SidebarsConfig = {
 			link: {type: 'doc', id: 'studio/index'},
 			items: [
 				'studio/start',
+				'studio/compositions',
 				'studio/referencing-items',
 				'studio/markers',
 				'studio/open-in-editor',

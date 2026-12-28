@@ -9895,6 +9895,15 @@ export const articles = [
 		slug: 'studio/browse-elements',
 	},
 	{
+		id: 'studio/compositions',
+		title: 'Compositions in the Studio',
+		relativePath: 'docs/studio/compositions.mdx',
+		compId: 'articles-docs-studio-compositions',
+		crumb: 'Remotion Studio',
+		noAi: false,
+		slug: 'studio/compositions',
+	},
+	{
 		id: 'studio/delete-static-file',
 		title: 'deleteStaticFile()',
 		relativePath: 'docs/studio/delete-static-file.mdx',
