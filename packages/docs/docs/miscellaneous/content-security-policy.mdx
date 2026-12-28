@@ -5,17 +5,17 @@ sidebar_label: 'Content Security Policy (CSP)'
 crumb: 'Miscellaneous'
 ---
 
-# Content Security Policy<AvailableFrom v="4.0.552" />
+# Remotion in a page with Content Security Policy<AvailableFrom v="4.0.553" />
 
-By default, [`<Player>`](/docs/player/player) and [`@remotion/web-renderer`](/docs/web-renderer) add `<style>` elements to the page. If a Content Security Policy (CSP) blocks these elements, provide a stylesheet that the policy allows.
+If you use the [`<Player>`](/docs/player/player) or [`@remotion/web-renderer`](/docs/web-renderer) on a site that has a Content Security Policy (CSP), you might need to perform an extra step to ensure Remotion can insert its stylesheets, because by default the CSP will block it.
 
-Add exactly one of the following elements to `<head>`. All Players and client-side renders in the document share this stylesheet. Start with an empty stylesheet and reserve it for Remotion.
-
-Place it before the app's stylesheets so that app styles win when selectors have equal specificity. The stylesheet must be loaded and active before the first Player mounts or a render starts.
+Place these tags before your apps stylesheets to give them lower priority.  
+There should be only one tag with a `data-remotion-styles` attribute.
 
 ## With a nonce
 
-Generate a fresh, unpredictable nonce for each response. Replace `{{nonce}}` with the same value in the CSP header and the HTML.
+Generate a fresh, unpredictable nonce for each response.  
+Replace `{{nonce}}` with the same value in the CSP header and the HTML.
 
 ```text title="HTTP response header"
 Content-Security-Policy: style-src 'nonce-{{nonce}}'
@@ -37,6 +37,5 @@ If the app adds the `<link>` dynamically, wait for its `load` event.
 
 ## Troubleshooting
 
-Remotion throws an error if multiple elements have `data-remotion-styles` or if it cannot use the marked stylesheet. Check that the stylesheet is loaded, enabled and allowed by [`style-src`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src) or, if set, `style-src-elem`.
-
-This setup covers Remotion's stylesheets only. The app's own styles must also comply with the policy. If the policy blocks [`style` attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-attr) in server-rendered HTML, mount the Player on the client.
+Remotion throws an error if multiple elements have `data-remotion-styles` or if it cannot use the marked stylesheet.  
+Check that the stylesheet is loaded, enabled and allowed by [`style-src`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src) or, if set, `style-src-elem`.
