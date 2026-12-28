@@ -70,6 +70,7 @@ import {useSelectAsset} from './use-select-asset';
 
 const storageKey = 'remotion.canvasTabs';
 const canvasTabDragMimeType = 'application/vnd.remotion.canvas-tab';
+const maxRecentlyClosedTabs = 20;
 
 const getTabLabel = (content: CanvasContent): string => {
 	switch (content.type) {
@@ -160,6 +161,8 @@ const loadTabs = (): CanvasContent[] => {
 };
 
 const tabFadeWidth = 20;
+const tabCloseSize = 20;
+const tabCloseInset = 3;
 
 const titleBarContainer: React.CSSProperties = {
 	height: MENU_TOOLBAR_HEIGHT,
@@ -204,7 +207,7 @@ const tabStyle: React.CSSProperties = {
 	borderRadius: WORKSPACE_CORNER_RADIUS,
 	display: 'flex',
 	alignItems: 'center',
-	padding: '0 23px 0 8px',
+	padding: `0 ${tabCloseSize + tabCloseInset}px 0 8px`,
 	textAlign: 'left',
 	cursor: 'default',
 	userSelect: 'none',
@@ -248,12 +251,12 @@ const tooltipTitleStyle: React.CSSProperties = {
 };
 
 const closeStyle: React.CSSProperties = {
-	height: 20,
+	height: tabCloseSize,
 	position: 'absolute',
-	right: 3,
+	right: tabCloseInset,
 	top: '50%',
 	transform: 'translateY(-50%)',
-	width: 20,
+	width: tabCloseSize,
 	// Let the tab's CSS control visibility instead of InlineAction's defaults.
 	opacity: undefined,
 	pointerEvents: undefined,
@@ -518,6 +521,7 @@ const CanvasTab: React.FC<{
 			triggerStyle={tooltipTriggerStyle}
 		>
 			<span
+				className="__remotion-canvas-tab-label"
 				data-annotation-composition-id={
 					tab.type === 'composition' ? tab.compositionId : undefined
 				}
@@ -648,6 +652,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const [tabs, setTabs] = useState<CanvasContent[]>(loadTabs);
+	const recentlyClosed = useRef<{tab: CanvasContent; index: number}[]>([]);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const scrollableRef = useRef<HTMLDivElement>(null);
 	const draggedTabKey = useRef<string | null>(null);
@@ -663,6 +668,9 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		}
 
 		const keys = tabs.map(getTabKey);
+		recentlyClosed.current = recentlyClosed.current.filter(
+			({tab}) => !keys.includes(getTabKey(tab)),
+		);
 		const addedIndex = keys.findLastIndex(
 			(key) => !previousTabKeys.current.includes(key),
 		);
@@ -822,6 +830,21 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[compositions, selectAsset, selectComposition, setCanvasContent],
 	);
 
+	const closeTabsExcept = useCallback(
+		(remaining: CanvasContent[]) => {
+			const keptKeys = new Set(remaining.map(getTabKey));
+			const closed = tabs.flatMap((tab, index) =>
+				keptKeys.has(getTabKey(tab)) ? [] : [{tab, index}],
+			);
+			recentlyClosed.current = [...closed, ...recentlyClosed.current].slice(
+				0,
+				maxRecentlyClosedTabs,
+			);
+			setTabs(remaining);
+		},
+		[tabs],
+	);
+
 	const closeTab = useCallback(
 		(content: CanvasContent) => {
 			const key = getTabKey(content);
@@ -831,7 +854,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			}
 
 			const remaining = tabs.filter((tab) => getTabKey(tab) !== key);
-			setTabs(remaining);
+			closeTabsExcept(remaining);
 			if (canvasContent === null || getTabKey(canvasContent) !== key) {
 				return;
 			}
@@ -850,7 +873,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				setCanvasContent(null);
 			}
 		},
-		[canvasContent, selectTab, setCanvasContent, tabs],
+		[canvasContent, closeTabsExcept, selectTab, setCanvasContent, tabs],
 	);
 	useImperativeHandle(
 		canvasTabsRef,
@@ -882,7 +905,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 
 	const closeOtherTabs = useCallback(
 		(content: CanvasContent) => {
-			setTabs([content]);
+			closeTabsExcept([content]);
 			if (
 				canvasContent === null ||
 				getTabKey(canvasContent) !== getTabKey(content)
@@ -890,8 +913,49 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				selectTab(content, true);
 			}
 		},
-		[canvasContent, selectTab],
+		[canvasContent, closeTabsExcept, selectTab],
 	);
+
+	const getTabBarMenuItems = useCallback((): ComboboxValue[] => {
+		const lastClosed = recentlyClosed.current.find(
+			({tab}) =>
+				tab.type !== 'composition' ||
+				compositions.some(
+					(composition) => composition.id === tab.compositionId,
+				),
+		);
+
+		return [
+			{
+				type: 'item',
+				id: 'reopen-closed-canvas-tab',
+				value: 'reopen-closed-canvas-tab',
+				label: 'Reopen Closed Tab',
+				keyHint: null,
+				leftItem: null,
+				quickSwitcherLabel: null,
+				subMenu: null,
+				disabled: !lastClosed,
+				onClick: () => {
+					if (!lastClosed) {
+						return;
+					}
+
+					const {tab, index} = lastClosed;
+					setTabs((current) => {
+						if (current.some((open) => getTabKey(open) === getTabKey(tab))) {
+							return current;
+						}
+
+						const next = [...current];
+						next.splice(index, 0, tab);
+						return next;
+					});
+					selectTab(tab, false);
+				},
+			},
+		];
+	}, [compositions, selectTab]);
 
 	const getDropIndex = useCallback((clientX: number) => {
 		const children = scrollableRef.current?.firstElementChild?.children;
@@ -1099,10 +1163,6 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[],
 	);
 
-	if (tabs.length === 0) {
-		return null;
-	}
-
 	return (
 		<div
 			ref={scrollableRef}
@@ -1113,7 +1173,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			onDrop={onDrop}
 			onPointerDown={onPointerDown}
 		>
-			<div style={tabsStyle}>
+			<ContextMenu style={tabsStyle} getItems={getTabBarMenuItems}>
 				{tabs.map((tab, index) => {
 					const key = getTabKey(tab);
 					return (
@@ -1140,12 +1200,17 @@ export const CanvasTabs: React.FC = React.memo(() => {
 						/>
 					);
 				})}
-			</div>
+			</ContextMenu>
 			<style>{`
 				@media (hover: hover) {
-					.__remotion-canvas-tab:not([data-selected="true"]):not(:hover):not(:focus-within) .__remotion-canvas-tab-close {
-						opacity: 0;
-						pointer-events: none;
+					.__remotion-canvas-tab[data-selected="false"]:not(:hover):not(:focus-within) {
+						.__remotion-canvas-tab-label {
+							min-width: calc(100% + ${tabCloseSize}px);
+						}
+						.__remotion-canvas-tab-close {
+							opacity: 0;
+							pointer-events: none;
+						}
 					}
 				}
 			`}</style>
