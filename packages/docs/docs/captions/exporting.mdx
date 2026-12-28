@@ -55,7 +55,7 @@ In Studio and the Player the text is visible; during rendering the component sti
 
 ```ts twoslash title="export-captions.ts"
 import {writeFileSync} from 'node:fs';
-import {createTikTokStyleCaptions, serializeSrt, serializeVtt} from '@remotion/captions';
+import {serializeSrt, serializeVtt} from '@remotion/captions';
 import {renderMedia, selectComposition} from '@remotion/renderer';
 
 const serveUrl = '/path/to/bundle';
@@ -64,18 +64,31 @@ const result = await renderMedia({composition, serveUrl, codec: 'h264', outputLo
 const captions = result.captionTrack.captions;
 writeFileSync('captions.json', JSON.stringify(captions, null, 2));
 
-// Group tokens into subtitle lines. Choose a grouping that suits your content.
-const {pages} = createTikTokStyleCaptions({captions, combineTokensWithinMilliseconds: 3000});
-const lines = pages.map(({tokens}) =>
-  tokens.map(({text, fromMs, toMs}) => ({
-    text, startMs: fromMs, endMs: toMs, timestampMs: null, confidence: null,
-  })),
-);
+// Each caption in this example is already a complete subtitle cue.
+const lines = captions.map((caption) => [caption]);
 writeFileSync('captions.srt', serializeSrt({lines}));
 writeFileSync('captions.vtt', serializeVtt({lines}));
 ```
 
-The serializers take `Caption[][]`: each inner array is a line of adjacent tokens, not the flat `Caption[]`. They use the first start and last end time for each cue. Preserve spaces in token text; `pageBreakAfter` can force a new cue. Choose line breaks suitable for your subtitles.
+The serializers take `Caption[][]`: each inner array is one subtitle cue. For complete phrases, keep one caption per cue as above. For word-level captions, preserve token spaces and group words instead. Set a silence threshold to avoid keeping unrelated phrases on screen through a long pause; `pageBreakAfter` can force a new cue. For example, replace the `lines` assignment above with `groupWordCaptions(captions)` using this helper:
+
+```ts twoslash title="group-word-captions.ts"
+import type {Caption} from '@remotion/captions';
+import {createTikTokStyleCaptions} from '@remotion/captions';
+
+export const groupWordCaptions = (captions: Caption[]): Caption[][] => {
+  const {pages} = createTikTokStyleCaptions({
+    captions,
+    combineTokensWithinMilliseconds: 3000,
+    breakOnSilenceAfterMilliseconds: 1000,
+  });
+  return pages.map(({tokens}) => tokens.map(({text, fromMs, toMs}) => ({
+    text, startMs: fromMs, endMs: toMs, timestampMs: null, confidence: null,
+  })));
+};
+```
+
+Choose durations and breaks that suit the speech.
 
 ### Captions across a render cut
 
@@ -162,10 +175,7 @@ The artifact will be saved to `out/[composition-id]/subtitles.srt` when renderin
 
 For collected captions, keep the interactive component mounted and hide its visual output while rendering, as shown above. Unmounting it prevents collection.
 
-For captions that you manage manually, you can also conditionally mount the visual component:
-
-
-Use `isRendering` from [`useRemotionEnvironment()`](/docs/use-remotion-environment) to keep captions visible in Studio and the Player while leaving them out of the rendered video.
+For captions that you manage manually, use `isRendering` from [`useRemotionEnvironment()`](/docs/use-remotion-environment) to conditionally mount the visual component in Studio and the Player while leaving it out of the rendered video:
 
 ```tsx twoslash title="MyVideo.tsx"
 // @filename: SimpleCaptions.tsx

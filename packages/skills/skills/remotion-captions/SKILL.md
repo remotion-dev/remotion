@@ -45,7 +45,7 @@ For an SRT or VTT from caption elements, use the render result rather than the o
 
 ```ts
 import {writeFileSync} from 'node:fs';
-import {createTikTokStyleCaptions, serializeSrt, serializeVtt} from '@remotion/captions';
+import {serializeSrt, serializeVtt} from '@remotion/captions';
 import {renderMedia, selectComposition} from '@remotion/renderer';
 
 const serveUrl = '/path/to/bundle';
@@ -53,15 +53,30 @@ const composition = await selectComposition({serveUrl, id: 'MyVideo'});
 const {captionTrack} = await renderMedia({serveUrl, composition, codec: 'h264', outputLocation: 'out.mp4'});
 const captions = captionTrack.captions;
 writeFileSync('captions.json', JSON.stringify(captions, null, 2));
-const {pages} = createTikTokStyleCaptions({captions, combineTokensWithinMilliseconds: 3000});
-const lines = pages.map(({tokens}) => tokens.map(({text, fromMs, toMs}) => ({
-  text, startMs: fromMs, endMs: toMs, timestampMs: null, confidence: null,
-})));
+const lines = captions.map((caption) => [caption]);
 writeFileSync('captions.srt', serializeSrt({lines}));
 writeFileSync('captions.vtt', serializeVtt({lines}));
 ```
 
-Choose grouping for the content; each inner array is a subtitle line. Preserve token spaces. For distributed rendering, retain each complete `CaptionTrack` including boundaries and use `concatCaptionTracks(tracks)` in output order, with matching fps, before serializing. This restores captions spanning a cut; concatenating flat arrays does not.
+The serializers take `Caption[][]`: each inner array is one subtitle cue. For complete phrases, keep one caption per cue as above. For word-level captions, preserve token spaces and group words instead. Set a silence threshold to avoid keeping unrelated phrases on screen through a long pause; `pageBreakAfter` can force a new cue. For example, replace the `lines` assignment above with `groupWordCaptions(captions)` using this helper:
+
+```ts
+import type {Caption} from '@remotion/captions';
+import {createTikTokStyleCaptions} from '@remotion/captions';
+
+export const groupWordCaptions = (captions: Caption[]): Caption[][] => {
+  const {pages} = createTikTokStyleCaptions({
+    captions,
+    combineTokensWithinMilliseconds: 3000,
+    breakOnSilenceAfterMilliseconds: 1000,
+  });
+  return pages.map(({tokens}) => tokens.map(({text, fromMs, toMs}) => ({
+    text, startMs: fromMs, endMs: toMs, timestampMs: null, confidence: null,
+  })));
+};
+```
+
+Choose durations and breaks that suit the speech. For distributed rendering, retain each complete `CaptionTrack` including boundaries and use `concatCaptionTracks(tracks)` in output order, with matching fps, before serializing. This restores captions spanning a cut; concatenating flat arrays does not.
 
 See [Exporting subtitles](https://www.remotion.dev/docs/captions/exporting), [CaptionTrack](https://www.remotion.dev/docs/captions/caption-track), and [concatCaptionTracks()](https://www.remotion.dev/docs/captions/concat-caption-tracks).
 
