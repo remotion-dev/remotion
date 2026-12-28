@@ -53,7 +53,6 @@ export const studioCssVariables = `
   --remotion-studio-selected-guide: #d22d3a;
   --remotion-studio-line-color: #363A3E;
   --remotion-studio-light-gray: #ccc;
-  --remotion-studio-keyboard-shortcut-key-color: #eee;
   --remotion-studio-notification-background: #111111;
   --remotion-studio-render-status-background: #222;
   --remotion-studio-error-code-frame-background: #070707;
@@ -73,7 +72,6 @@ export const studioCssVariables = `
   --remotion-studio-timeline-drop-blue-alpha-75: rgba(0, 155, 255, 0.75);
   --remotion-studio-timeline-marquee-blue-alpha-16: rgba(70, 130, 255, 0.16);
   --remotion-studio-timeline-marquee-blue-alpha-75: rgba(70, 130, 255, 0.75);
-  --remotion-studio-easing-selected-background: rgba(11, 132, 243, 0.18);
   --remotion-studio-info-blue-background: rgba(59, 130, 246, 0.15);
   --remotion-studio-color-picker-checker-background-color: var(--remotion-studio-background);
   --remotion-studio-color-picker-hue-gradient: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
