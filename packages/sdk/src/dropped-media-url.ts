@@ -1,5 +1,3 @@
-const remoteAssetDragTypes = ['text/uri-list', 'text/html', 'text/plain'];
-
 const isHttpUrl = (value: string): boolean => {
 	try {
 		const url = new URL(value);
@@ -18,17 +16,7 @@ const decodeHtmlAttribute = (value: string): string => {
 		.replace(/&gt;/g, '>');
 };
 
-export const hasRemoteAssetDragData = (
-	dataTransfer: DataTransfer | null,
-): boolean => {
-	return remoteAssetDragTypes.some((type) =>
-		Array.from(dataTransfer?.types ?? []).includes(type),
-	);
-};
-
-export const getRemoteAssetUrlFromUriList = (
-	uriList: string,
-): string | null => {
+const getUrlFromUriList = (uriList: string): string | null => {
 	const lines = uriList.split(/\r?\n/g);
 	for (const line of lines) {
 		const trimmed = line.trim();
@@ -44,7 +32,7 @@ export const getRemoteAssetUrlFromUriList = (
 	return null;
 };
 
-export const getRemoteAssetUrlFromHtml = (html: string): string | null => {
+const getUrlFromHtml = (html: string): string | null => {
 	const imgSrc = html.match(
 		/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
 	);
@@ -78,10 +66,12 @@ const getDraggedImageUrl = (
 		return firefoxUrl;
 	}
 
-	const {body} = new DOMParser().parseFromString(
-		dataTransfer.getData('text/html'),
-		'text/html',
-	);
+	const html = dataTransfer.getData('text/html');
+	if (html === '') {
+		return null;
+	}
+
+	const {body} = new DOMParser().parseFromString(html, 'text/html');
 	const images = body.querySelectorAll('img');
 	// With text, it is a link that also contains an icon.
 	if (images.length !== 1 || body.textContent?.trim()) {
@@ -99,28 +89,22 @@ const getDraggedImageUrl = (
 		: src;
 };
 
-export const getRemoteAssetUrlFromDataTransfer = (
-	dataTransfer: DataTransfer | null,
-): string | null => {
-	if (!dataTransfer) {
-		return null;
-	}
-
-	const uriListUrl = getRemoteAssetUrlFromUriList(
-		dataTransfer.getData('text/uri-list'),
-	);
-	const imageUrl = getDraggedImageUrl(dataTransfer, uriListUrl);
-	if (imageUrl) {
-		return imageUrl;
-	}
-
-	if (uriListUrl) {
-		return uriListUrl;
-	}
-
-	const htmlUrl = getRemoteAssetUrlFromHtml(dataTransfer.getData('text/html'));
-	if (htmlUrl) {
-		return htmlUrl;
+/**
+ * @description Returns the address of the media in a drop, or null if there is none.
+ * @see [Documentation](https://www.remotion.dev/docs/sdk/get-dropped-media-url)
+ */
+export const getDroppedMediaUrl = ({
+	dataTransfer,
+}: {
+	dataTransfer: DataTransfer;
+}): string | null => {
+	const uriListUrl = getUrlFromUriList(dataTransfer.getData('text/uri-list'));
+	const url =
+		getDraggedImageUrl(dataTransfer, uriListUrl) ??
+		uriListUrl ??
+		getUrlFromHtml(dataTransfer.getData('text/html'));
+	if (url !== null) {
+		return url;
 	}
 
 	const plainText = dataTransfer.getData('text/plain').trim();

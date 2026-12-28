@@ -1,31 +1,5 @@
 import {expect, test} from 'bun:test';
-import {
-	getRemoteAssetUrlFromDataTransfer,
-	getRemoteAssetUrlFromHtml,
-	getRemoteAssetUrlFromUriList,
-} from '../helpers/remote-asset-drag';
-
-test('extracts the first HTTP URL from a uri-list', () => {
-	expect(
-		getRemoteAssetUrlFromUriList(
-			'# comment\r\nfile:///tmp/image.png\r\nhttps://example.com/image.png',
-		),
-	).toBe('https://example.com/image.png');
-});
-
-test('extracts image sources from HTML drag data', () => {
-	expect(
-		getRemoteAssetUrlFromHtml(
-			'<a href="https://example.com"><img src="https://img.example.com/photo.jpg?size=large&amp;x=1"></a>',
-		),
-	).toBe('https://img.example.com/photo.jpg?size=large&x=1');
-});
-
-test('falls back to HTTP URLs in HTML drag data', () => {
-	expect(
-		getRemoteAssetUrlFromHtml('<p>https://example.com/image.webp</p>'),
-	).toBe('https://example.com/image.webp');
-});
+import {getDroppedMediaUrl} from '../dropped-media-url';
 
 // The data was recorded in Chromium 159 and Firefox 159.
 test.each<[string, Record<string, string>, string | null]>([
@@ -118,10 +92,33 @@ test.each<[string, Record<string, string>, string | null]>([
 		'https://site.test/a.png',
 	],
 	['text', {'text/plain': 'Hello', 'text/html': '<b>Hello</b>'}, null],
+	[
+		'uri-list with a comment and a file',
+		{
+			'text/uri-list':
+				'# comment\r\nfile:///tmp/image.png\r\nhttps://example.com/image.png',
+		},
+		'https://example.com/image.png',
+	],
+	[
+		'HTML of an image inside a link',
+		{
+			'text/html':
+				'<a href="https://example.com"><img src="https://img.example.com/photo.jpg?size=large&amp;x=1"></a>',
+		},
+		'https://img.example.com/photo.jpg?size=large&x=1',
+	],
+	[
+		'address in HTML',
+		{'text/html': '<p>https://example.com/image.webp</p>'},
+		'https://example.com/image.webp',
+	],
 ])('address of a drag: %s', (_, data, expected) => {
 	expect(
-		getRemoteAssetUrlFromDataTransfer({
-			getData: (type: string) => data[type] ?? '',
-		} as unknown as DataTransfer),
+		getDroppedMediaUrl({
+			dataTransfer: {
+				getData: (type: string) => data[type] ?? '',
+			} as unknown as DataTransfer,
+		}),
 	).toBe(expected);
 });
