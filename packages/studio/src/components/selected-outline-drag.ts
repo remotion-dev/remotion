@@ -33,9 +33,6 @@ export const {
 	getSelectedOutlineRotationDragValues,
 	selectedOutlineRotationSnapStepDegrees,
 	snapSelectedOutlineRotationDeltaDegrees,
-	getSelectedOutlineCropDragChanges,
-	getSelectedOutlineCropDragValues,
-	getSelectedOutlineCropFollowingTransformOrigin,
 }: typeof EditorInternals = EditorInternals;
 
 export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
