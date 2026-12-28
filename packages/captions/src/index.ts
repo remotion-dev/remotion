@@ -1,7 +1,12 @@
 import {ensureMaxCharactersPerLine} from './ensure-max-characters-per-line';
 
 export type {Caption} from './caption';
-export {type CaptionTrack, concatCaptionTracks} from './concat-caption-tracks';
+export {
+	type CaptionTrack,
+	concatCaptionTracks,
+	type TrackBoundaries,
+	type TrackBoundary,
+} from './concat-caption-tracks';
 export {
 	createTikTokStyleCaptions,
 	type CreateTikTokStyleCaptionsInput,

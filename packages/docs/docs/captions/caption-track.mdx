@@ -6,12 +6,14 @@ crumb: '@remotion/captions'
 
 # CaptionTrack<AvailableFrom v="4.0.553" />
 
-[`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack) and [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack) return a `captionTrack` containing the [captions](/docs/captions/caption) in the rendered output.
+When you render a video, you retrieve the captions that were in the video in the shape of a `CaptionTrack`:
 
 ```ts twoslash title="Caption track type"
 import type {CaptionTrack} from '@remotion/captions';
 //            ^?
 ```
+
+You can access the track through the `captionTrack` property returned by [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack) and [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack).
 
 ## Fields
 
@@ -36,7 +38,20 @@ The number of rendered frames, including frames without captions.
 
 ### `boundaries`
 
-Information used by [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) to join captions that span a cut.
+A `TrackBoundaries` object with a `start` array and an `end` array.
+Each `TrackBoundary` describes a caption that touches that edge of the rendered range.
+Its `captionIndex` points to the corresponding entry in [`captions`](#captions).
+
+```ts twoslash title="Caption track boundaries"
+import type {
+  TrackBoundaries,
+  // ^?
+  TrackBoundary,
+  // ^?
+} from '@remotion/captions';
+```
+
+[`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) matches the `end` of one track with the `start` of the next to join captions that span a cut.
 Keep this field intact when saving or sending the track as JSON.
 
 ## Compatibility

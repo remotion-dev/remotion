@@ -1,11 +1,18 @@
 import type {Caption} from './caption';
 
-type TrackBoundary = {
+export type TrackBoundary = {
+	/** Index of the caption in the track's captions array. */
 	captionIndex: number;
 	source: string;
 	compositionFrame: number;
 	localFrame: number;
+	/** Timestamp in output frames before clipping it to the rendered range. */
 	timestampFrame: number | null;
+};
+
+export type TrackBoundaries = {
+	start: TrackBoundary[];
+	end: TrackBoundary[];
 };
 
 // Keep this type and the boundary matching in sync with core/src/merge-captions.ts.
@@ -15,7 +22,7 @@ export type CaptionTrack = {
 	fps: number;
 	durationInFrames: number;
 	/** Preserve these entries when serializing a track for concatCaptionTracks(). */
-	boundaries: {start: TrackBoundary[]; end: TrackBoundary[]};
+	boundaries: TrackBoundaries;
 };
 
 /**

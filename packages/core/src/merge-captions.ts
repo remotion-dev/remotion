@@ -11,6 +11,11 @@ type Boundary = {
 
 type TrackBoundary = Boundary & {timestampFrame: number | null};
 
+type TrackBoundaries = {
+	start: TrackBoundary[];
+	end: TrackBoundary[];
+};
+
 // Keep this type and the boundary matching in sync with captions/src/concat-caption-tracks.ts.
 export type CaptionTrack = {
 	/** Captions relative to the beginning of the rendered output. */
@@ -18,7 +23,7 @@ export type CaptionTrack = {
 	fps: number;
 	durationInFrames: number;
 	/** Preserve these entries when serializing a track for concatCaptionTracks(). */
-	boundaries: {start: TrackBoundary[]; end: TrackBoundary[]};
+	boundaries: TrackBoundaries;
 };
 
 type Cue = Pick<
