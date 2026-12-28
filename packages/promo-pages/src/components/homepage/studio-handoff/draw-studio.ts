@@ -182,10 +182,12 @@ export const drawStudio = (
 	const toolbarY = timelineY - 41;
 	const canvasHeight = toolbarY - headerHeight;
 	const leftWidth = 288;
-	const rightWidth = 322;
-	const leftOccupied = leftWidth * (1 - responsivenessProgress);
-	const rightOccupied = rightWidth * (1 - responsivenessProgress);
-	const workspaceWidth = width - leftOccupied;
+	const rightWidth = 316;
+	const sidebarVisibility = 1 - responsivenessProgress;
+	const leftOccupied = leftWidth * sidebarVisibility;
+	const rightOccupied = rightWidth * sidebarVisibility;
+	const workspaceX = (leftWidth + 1) * sidebarVisibility;
+	const workspaceWidth = width - workspaceX;
 	const canvasWidth = workspaceWidth - rightOccupied;
 
 	ctx.save();
@@ -199,13 +201,13 @@ export const drawStudio = (
 		ctx.clip();
 		ctx.fillStyle = LIGHT_TEXT;
 		ctx.fillRect(dividerX, 7, 1, 16);
-		ctx.globalAlpha *= 1 - responsivenessProgress;
+		ctx.globalAlpha *= sidebarVisibility;
 		ctx.fillRect(side === 'left' ? x : dividerX + 1, 7, 5, 16);
 		ctx.restore();
 	}
 
 	drawStudioIcon(ctx, 'RemotionGlyph', 42, 8, 14, LIGHT_TEXT);
-	const tabX = Math.max(65, leftOccupied + 4);
+	const tabX = Math.max(65, workspaceX);
 	roundedRect(ctx, tabX, 3, 123, 24, 5, SELECTED_BACKGROUND);
 	drawStudioIcon(ctx, 'VideoIcon', tabX + 8, 8, 14, '#fff');
 	textInRow(ctx, 'WhatsNew', {
@@ -225,14 +227,21 @@ export const drawStudio = (
 	ctx.save();
 	clip(ctx, 0, headerHeight, leftOccupied, height - headerHeight);
 	ctx.translate(leftOccupied - leftWidth, headerHeight);
-	textInRow(ctx, 'announcements', {
+	const projectName = 'announcements';
+	textInRow(ctx, projectName, {
 		...sidebarLabel,
 		x: 12,
 		top: 4,
 		weight: 700,
 	});
-	drawStudioIcon(ctx, 'VscodeIcon', leftWidth - 101, 7, 18, '#1594f6');
-	caret(ctx, leftWidth - 75, 10, 10, true, LIGHT_TEXT);
+	caret(
+		ctx,
+		12 + ctx.measureText(projectName).width + 12,
+		11,
+		10,
+		true,
+		LIGHT_TEXT,
+	);
 	drawStudioIcon(ctx, 'SearchIcon', leftWidth - 54, 8, 16, LIGHT_TEXT);
 	drawStudioIcon(ctx, 'SettingsIcon', leftWidth - 26, 8, 16, LIGHT_TEXT);
 	const segments = ['Compositions', 'Assets', 'Renders'];
@@ -263,7 +272,7 @@ export const drawStudio = (
 		const x = isComposition ? 23 : 12;
 		const color = index === 3 ? '#fff' : LIGHT_TEXT;
 		if (index === 3) {
-			roundedRect(ctx, 5, y, leftWidth - 10, 28, 5, SELECTED_BACKGROUND);
+			roundedRect(ctx, 5, y, leftWidth - 8, 28, 5, SELECTED_BACKGROUND);
 		}
 
 		drawStudioIcon(
@@ -297,7 +306,7 @@ export const drawStudio = (
 	drawStudioIcon(ctx, 'SortIcon', leftWidth - 25, 10.5, 16, LIGHT_TEXT);
 	ctx.restore();
 
-	ctx.translate(leftOccupied, 0);
+	ctx.translate(workspaceX, 0);
 	roundedRect(
 		ctx,
 		0,
@@ -647,9 +656,7 @@ export const drawStudio = (
 		fontStyle: null,
 	});
 	const trackX = TIMELINE_LABELS_WIDTH + 1 + TIMELINE_PADDING;
-	const scrollbarWidth = 6;
-	const zoom =
-		(workspaceWidth - trackX - TIMELINE_PADDING - scrollbarWidth) / DURATION;
+	const zoom = (workspaceWidth - trackX - TIMELINE_PADDING) / DURATION;
 	const filmstrip = assets.studioFilmstrip;
 	let brightenedFilmstrip = filmstrip
 		? brightenedFilmstrips.get(filmstrip)
