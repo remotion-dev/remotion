@@ -1,5 +1,5 @@
 import type { PlayerRef } from "@remotion/player";
-import { getDroppedMediaUrl, mayContainMedia } from "../layers/media-drag";
+import { getDroppedAddress, mayContainMedia } from "../layers/media-drag";
 import type { PreviewMediaDrop } from "./bridge";
 
 // A drag over an iframe sends its events to the iframe, not to the page around it.
@@ -42,7 +42,7 @@ export const observeMediaDrops = ({
       (event.clientY - rect.top - rect.height / 2) / scale +
       composition.height / 2;
     onDrop({
-      url: getDroppedMediaUrl(event.dataTransfer!),
+      url: getDroppedAddress(event.dataTransfer!),
       dropPosition: {
         centerX: Math.min(composition.width, Math.max(0, x)),
         centerY: Math.min(composition.height, Math.max(0, y)),

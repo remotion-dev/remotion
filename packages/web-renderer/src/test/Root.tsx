@@ -190,6 +190,7 @@ import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
 import {
 	maskImageUrlSizing,
 	rasterMaskTiles,
+	singleMaskTile,
 	unclippedRasterMask,
 	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
@@ -362,6 +363,7 @@ import {
 	svgFullSourceUrlContain,
 	svgFullSourceBlobContain,
 } from './fixtures/svg-full-source';
+import {svgIconPaint} from './fixtures/svg-icon-paint';
 import {
 	svgInactiveTitleMediaCache,
 	svgInactiveTitleModes,
@@ -606,6 +608,7 @@ export const Root: React.FC = () => {
 			<Composition {...svgFullSourceUrlContainFractional} />
 			<Composition {...svgFullSourceBlobContainFractional} />
 			<Composition {...svgPreserveAspectRatioNone} />
+			<Composition {...svgIconPaint} />
 			<Composition {...svgLayoutViewport} />
 			<Composition {...svgViewportLengthValues} />
 			<Composition {...svgViewportMedia} />
@@ -689,6 +692,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
 				<Composition {...rasterMaskTiles} />
+				<Composition {...singleMaskTile} />
 				<Composition {...unclippedRasterMask} />
 				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />

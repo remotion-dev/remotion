@@ -113,14 +113,17 @@ export const RemotionRoot = () => <Composition id="MediaDrops" component={MediaD
 		const client = await page.context().newCDPSession(page);
 		const drop = async (
 			point: {x: number; y: number},
-			payload: {url: string} | {file: string},
+			payload: {url: string; html?: string} | {file: string},
 		) => {
 			const data = {
 				dragOperationsMask: 1,
 				files: 'file' in payload ? [payload.file] : [],
 				items:
 					'url' in payload
-						? [{mimeType: 'text/uri-list', data: payload.url}]
+						? [
+								{mimeType: 'text/uri-list', data: payload.url},
+								{mimeType: 'text/html', data: payload.html ?? ''},
+							]
 						: [],
 			};
 			for (const type of [
@@ -169,6 +172,15 @@ export const RemotionRoot = () => <Composition id="MediaDrops" component={MediaD
 				`from={60} style={{position: 'absolute', translate: '384px 104px'}}`,
 			);
 			await expectSelected('<CanvasImage>');
+			await undo();
+		});
+
+		await test.step('an image inside a link is added, not the link', async () => {
+			await drop(pointer, {
+				url: 'https://example.com/page',
+				html: `<img src="${imageUrl}">`,
+			});
+			await expect.poll(readSource).toContain(`src="${imageUrl}"`);
 			await undo();
 		});
 

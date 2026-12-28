@@ -203,15 +203,20 @@ const dragFiles = async (
 
 // Drags from other pages cannot be made with real input. `dropEffect` cannot be
 // set on a synthetic event, `defaultPrevented` tells if the drop is accepted.
+type DragItem = {mimeType: string; payload: string};
+
 const dropData = async (
 	studio: FrameLocator,
 	point: Point,
-	data: {mimeType: string; payload: string},
+	data: DragItem | DragItem[],
 ) => {
 	const accepted = await canvasOf(studio).evaluate(
-		(element, {mimeType, payload, x, y}) => {
+		(element, {items, x, y}) => {
 			const dataTransfer = new DataTransfer();
-			dataTransfer.setData(mimeType, payload);
+			for (const {mimeType, payload} of items) {
+				dataTransfer.setData(mimeType, payload);
+			}
+
 			const [, dragOver] = ['dragenter', 'dragover', 'drop'].map((type) => {
 				const event = new DragEvent(type, {
 					bubbles: true,
@@ -226,8 +231,7 @@ const dropData = async (
 			return dragOver;
 		},
 		{
-			mimeType: data.mimeType,
-			payload: data.payload,
+			items: [data].flat(),
 			...(await canvasPoint(studio, point)),
 		},
 	);
@@ -653,6 +657,27 @@ ${style('744px 244px', [512, 512])}
 			],
 		});
 		await expectPreview(studio, 'canvas', [744, 244, 512, 512]);
+		await undo(page, 'Drops');
+	});
+
+	await test.step('an image inside a link is downloaded, not the link', async () => {
+		await dropData(studio, {x: 1000, y: 500}, [
+			{mimeType: 'text/uri-list', payload: 'https://media.test/page'},
+			{
+				mimeType: 'text/html',
+				payload:
+					'<img src="https://media.test/effects-noise-displacement-text.png">',
+			},
+		]);
+		await expectSource(page, 'Drops', {
+			imports: [remotionImport('CanvasImage', 'staticFile')],
+			layers: [
+				`<CanvasImage
+	src={staticFile('effects-noise-displacement-text.png')}
+${style('40px -40px', [1920, 1080])}
+/>`,
+			],
+		});
 		await undo(page, 'Drops');
 	});
 

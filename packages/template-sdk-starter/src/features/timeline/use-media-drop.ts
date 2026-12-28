@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useEditor } from "../editor/editor-context";
-import { getDroppedMediaUrl, mayContainMedia } from "../layers/media-drag";
+import { getDroppedAddress, mayContainMedia } from "../layers/media-drag";
 
 export const useMediaDrop = ({
   frameFromClientX,
@@ -50,7 +50,7 @@ export const useMediaDrop = ({
         event.preventDefault();
         setDropFrame(null);
         void actions.addMedia({
-          url: getDroppedMediaUrl(event.dataTransfer),
+          url: getDroppedAddress(event.dataTransfer),
           acceptDataUrl: false,
           dropPosition: composition && {
             centerX: composition.width / 2,

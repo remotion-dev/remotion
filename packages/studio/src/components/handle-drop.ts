@@ -1,5 +1,5 @@
+import {getDroppedMediaUrl} from '@remotion/sdk';
 import type {Dimensions} from '../helpers/is-current-selected-still';
-import {getRemoteAssetUrlFromDataTransfer} from '../helpers/remote-asset-drag';
 import {
 	getAssetDragPath,
 	getComponentDragData,
@@ -186,7 +186,9 @@ export const handleDrop = async ({
 		return;
 	}
 
-	const remoteAssetUrl = getRemoteAssetUrlFromDataTransfer(event.dataTransfer);
+	const remoteAssetUrl = event.dataTransfer
+		? getDroppedMediaUrl({dataTransfer: event.dataTransfer})
+		: null;
 	if (remoteAssetUrl === null) {
 		return;
 	}
