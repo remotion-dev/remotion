@@ -1,6 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
@@ -34,17 +33,15 @@ export const drawOpacityGroup = (
 		left,
 		top,
 		scale,
-		generated,
 		projection,
 	}: {
 		left: number;
 		top: number;
 		scale: number;
-		generated: boolean;
 		projection: DOMMatrix | null;
 	},
 ) => {
-	if (!generated && !projection && !preferPattern()) return false;
+	if (!projection && !preferPattern()) return false;
 	if (!Number.isInteger(left * scale) || !Number.isInteger(top * scale)) {
 		// The fractional cutout can cancel a translation on the parent
 		// canvas. Test the final device origin before rejecting the pattern.
@@ -118,10 +115,7 @@ export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) =>
-	!element.hasChildNodes() &&
-	isPlainBox(element, style) &&
-	!hasGeneratedBoxes(element);
+) => !element.hasChildNodes() && isPlainBox(element, style);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.

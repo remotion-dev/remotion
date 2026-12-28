@@ -278,7 +278,7 @@ test('Firefox keeps a motion path on its own face behind a hidden card', async (
 	});
 });
 
-test('keeps animated and generated planes behind a hidden card', async (t) => {
+test('keeps animated and rotated planes behind a hidden card', async (t) => {
 	if (t.task.file.projectName === 'webkit') return t.skip();
 	const tile = {
 		position: 'absolute',
@@ -295,11 +295,6 @@ test('keeps animated and generated planes behind a hidden card', async (t) => {
 			durationInFrames: 1,
 			component: () => (
 				<div style={{...preserve3d, background: 'black'}}>
-					<style>
-						{
-							'.projected-badge::before { content:"";position:absolute;left:18px;top:0;width:12px;height:12px;background:red;transform:rotateY(180deg); }'
-						}
-					</style>
 					<div
 						style={{
 							...preserve3d,
@@ -336,7 +331,6 @@ test('keeps animated and generated planes behind a hidden card', async (t) => {
 							style={{...tile, left: 16}}
 						/>
 						<div
-							className="projected-badge"
 							style={{
 								...tile,
 								left: 0,
@@ -345,7 +339,17 @@ test('keeps animated and generated planes behind a hidden card', async (t) => {
 								background: 'transparent',
 								perspective: 100,
 							}}
-						/>
+						>
+							<div
+								style={{
+									...tile,
+									left: 18,
+									top: 0,
+									background: 'red',
+									transform: 'rotateY(180deg)',
+								}}
+							/>
+						</div>
 					</div>
 				</div>
 			),

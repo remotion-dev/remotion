@@ -213,11 +213,7 @@ export const GlobalKeybindings: React.FC = () => {
 			return;
 		}
 
-		const renderButton = document.getElementById(
-			'render-modal-button',
-		) as HTMLDivElement;
-
-		renderButton.click();
+		document.getElementById('render-modal-button')?.click();
 	}, [video]);
 
 	useEffect(() => {

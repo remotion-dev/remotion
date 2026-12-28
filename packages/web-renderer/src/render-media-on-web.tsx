@@ -19,8 +19,8 @@ import {createBackgroundKeepalive} from './background-keepalive';
 import {canUseWebFsWriter} from './can-use-webfs-target';
 import {createAudioSampleSource} from './create-audio-sample-source';
 import {checkForError, createScaffold} from './create-scaffold';
+import {getCapturePlan} from './drawing/capture-plan';
 import {getRealFrameRange, type FrameRange} from './frame-range';
-import {supportsNativeHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
 import {makeInternalState} from './internal-state';
 import {makeOutputWithCleanup} from './mediabunny-cleanups';
@@ -416,29 +416,12 @@ const internalRenderMediaOnWeb = async <
 		htmlInCanvasContext,
 	} = scaffold;
 
-	if (allowHtmlInCanvas && !htmlInCanvasContext) {
-		if (!supportsNativeHtmlInCanvas()) {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
-				shouldWarn: false,
-			});
-		} else {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
-				shouldWarn: true,
-			});
-		}
-	} else if (!allowHtmlInCanvas) {
-		onHtmlInCanvasLayerOutcome({
-			native: false,
-			reason: 'allowHtmlInCanvas is false; using the built-in DOM composer.',
-			shouldWarn: false,
-		});
-	}
+	const setup = getCapturePlan(div, scale, {
+		type: 'setup',
+		allowHtmlInCanvas,
+		context: htmlInCanvasContext,
+	});
+	if (setup?.outcome) onHtmlInCanvasLayerOutcome(setup.outcome);
 
 	using internalState = makeInternalState({
 		signal,

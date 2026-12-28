@@ -1,7 +1,12 @@
-import {containsLayoutSubtreeCanvas} from '../html-in-canvas';
+import {HtmlInCanvas} from 'remotion';
+import {
+	containsLayoutSubtreeCanvas,
+	supportsNativeHtmlInCanvas,
+	type HtmlInCanvasContext,
+} from '../html-in-canvas';
+import {contains3dTransform} from './contains-3d-transform';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
 import {createsStackingContext} from './isolation';
-import {hasUrlMaskImage} from './mask-image';
 import {getOverlayBlur} from './overlay-blur';
 import {canRoundBackdrop} from './round-backdrop';
 
@@ -133,23 +138,72 @@ const supportsBlur = (
 	);
 };
 
-// Chromium's paint record samples backdrop blur differently from the compositor.
-// Reuse the URL mask walk and only switch if every panel can use the DOM blur.
-export const getCapturePlan = (root: HTMLElement, scale: number) => {
+type CaptureEnvironment =
+	| {
+			type: 'setup';
+			allowHtmlInCanvas: boolean;
+			context: HtmlInCanvasContext | null;
+	  }
+	| {type: 'layer'; context: HtmlInCanvasContext};
+
+const domPlan = (reason: string | null, shouldWarn = false) => ({
+	outcome:
+		reason === null ? null : {native: false as const, reason, shouldWarn},
+	overlay: null,
+	retryNative: false as const,
+});
+
+// Check browser support once at setup. A layer can also be inspected outside
+// the render scaffold, in which case only its contents affect the plan.
+export const getCapturePlan = (
+	root: HTMLElement,
+	scale: number,
+	environment: CaptureEnvironment | null = null,
+) => {
+	if (environment?.type === 'setup') {
+		if (!environment.allowHtmlInCanvas)
+			return domPlan(
+				'allowHtmlInCanvas is false; using the built-in DOM composer.',
+			);
+		if (environment.context) return null;
+		if (!supportsNativeHtmlInCanvas())
+			return domPlan(
+				'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
+			);
+		return domPlan(
+			'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
+			true,
+		);
+	}
+
+	// The failed paint was already reported when the timeout occurred.
+	const context = environment?.context;
+	if (context?.paintTimedOut) return domPlan(null);
+
+	if (contains3dTransform(root))
+		return domPlan(
+			'The composition contains a CSS 3D transform. The built-in DOM composer is used to preserve perspective and plane depth.',
+		);
+
+	const nested = containsLayoutSubtreeCanvas(root);
+	if (nested && !HtmlInCanvas.isNestingSupported())
+		return domPlan(
+			'The composition contains an <HtmlInCanvas> element. Nested HTML-in-canvas capture requires Chrome 157 or newer, so the built-in DOM composer is used.',
+		);
+
+	if (context && root.parentElement !== context.layoutCanvas)
+		return domPlan(
+			'The composition contains a hidden backface that can crash Chromium inside a drawable canvas.',
+		);
+
+	// Chromium samples backdrop blur differently in its paint record. Only
+	// switch when the DOM composer can reproduce every visible panel.
+	if (nested) return null;
 	const children = root.querySelectorAll('*');
 	let blur = false;
-	let unsupported = false;
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
-		if (hasUrlMaskImage(style))
-			return {
-				reason:
-					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
-				overlay: null,
-				retryNative: false,
-			};
-		if (unsupported) continue;
 		const hasBlur = style.backdropFilter && style.backdropFilter !== 'none';
 		const fragments = hasBlur ? node.getClientRects() : null;
 		if (fragments && (style.visibility !== 'visible' || !fragments.length))
@@ -159,23 +213,28 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 			style.mixBlendMode !== 'normal' ||
 			(style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
 		) {
-			unsupported = true;
-			continue;
+			return null;
 		}
 
 		if (!fragments) continue;
 		blur = true;
 		// A union rectangle would also blur the gutter between columns.
-		unsupported =
+		if (
 			fragments.length !== 1 ||
-			!supportsBlur(root, node, style, scale, fragments[0]);
+			!supportsBlur(root, node, style, scale, fragments[0])
+		)
+			return null;
 	}
 
-	if (!blur || unsupported || containsLayoutSubtreeCanvas(root)) return null;
+	if (!blur) return null;
 	return {
-		reason:
-			'The built-in DOM composer is used to match Chromium backdrop blur.',
+		outcome: {
+			native: false as const,
+			reason:
+				'The built-in DOM composer is used to match Chromium backdrop blur.',
+			shouldWarn: false,
+		},
 		overlay: getOverlayBlur(root, scale),
-		retryNative: true,
+		retryNative: true as const,
 	};
 };

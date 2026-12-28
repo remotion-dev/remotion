@@ -376,33 +376,45 @@ export const drawText = ({
 				if (token.mirror) contextToDraw.direction = originalDirection;
 			};
 
-			// Draw text shadows from last to first (so first shadow appears on top)
-			for (let i = textShadows.length - 1; i >= 0; i--) {
-				const shadow = textShadows[i];
-				// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
-				contextToDraw.save();
-				contextToDraw.setTransform(
-					ctm.a,
-					ctm.b,
-					ctm.c,
-					ctm.d,
-					ctm.e - shadowOnlyOffset,
-					ctm.f,
-				);
-				// CSS shadows use glyph coverage even when the text fill is transparent.
-				if (before.length || translucentFill) contextToDraw.fillStyle = 'black';
-				contextToDraw.shadowColor = shadow.color;
-				contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
-				contextToDraw.shadowOffsetX =
-					shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
-				contextToDraw.shadowOffsetY =
-					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
-				drawDecorations(before);
-				for (const token of tokens) paint(token, false);
+			// Chromium paints the shadow with the fill pass. With stroke first,
+			// the shadow can cover the outline but the fill still covers the shadow.
+			const earlyStroke =
+				isChromium && hasStroke && strokeFirst && textShadows.length > 0;
+			const drawShadows = (firstToken: number, end: number) => {
+				// Draw text shadows from last to first (so first shadow appears on top)
+				for (let i = textShadows.length - 1; i >= 0; i--) {
+					const shadow = textShadows[i];
+					// WebKit can lose globalAlpha across consecutive shadow draws without restoring state.
+					contextToDraw.save();
+					contextToDraw.setTransform(
+						ctm.a,
+						ctm.b,
+						ctm.c,
+						ctm.d,
+						ctm.e - shadowOnlyOffset,
+						ctm.f,
+					);
+					// CSS shadows use glyph coverage even when the text fill is transparent.
+					if (before.length || translucentFill)
+						contextToDraw.fillStyle = 'black';
+					contextToDraw.shadowColor = shadow.color;
+					contextToDraw.shadowBlur = shadow.blurRadius * blurScale;
+					contextToDraw.shadowOffsetX =
+						shadow.offsetX * ctm.a + shadow.offsetY * ctm.c + shadowOnlyOffset;
+					contextToDraw.shadowOffsetY =
+						shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
+					drawDecorations(before);
+					for (let j = firstToken; j < end; j++) paint(tokens[j], false);
 
-				contextToDraw.restore();
-			}
+					contextToDraw.restore();
+				}
+			};
 
+			// With underlines Chromium strokes during the shadow pass and again
+			// over the decoration. Both passes contribute at antialiased edges.
+			if (earlyStroke && before.length)
+				for (const token of tokens) paint(token, true);
+			if (!earlyStroke || before.length) drawShadows(0, tokens.length);
 			// Reset shadow and draw the actual text on top
 			contextToDraw.shadowColor = 'transparent';
 			contextToDraw.shadowBlur = 0;
@@ -419,6 +431,8 @@ export const drawText = ({
 				const end = wordEnds ? wordEnds[word] : start + 1;
 				if (hasStroke)
 					for (let i = start; i < end; i++) paint(tokens[i], strokeFirst);
+				// Keep each wrapped run's stroke, shadow and fill together.
+				if (earlyStroke && !before.length) drawShadows(start, end);
 				for (let i = start; i < end; i++)
 					paint(tokens[i], hasStroke && !strokeFirst);
 				start = end;

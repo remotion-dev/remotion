@@ -1,7 +1,6 @@
 import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {getPaddingBox} from './get-padding-box';
 import {isSingleBackgroundFill} from './opacity';
 import {
@@ -148,8 +147,7 @@ export const setOverflow = ({
 				options.rect.top * transform.d + transform.f,
 				options.rect.bottom * transform.d + transform.f,
 			].every(Number.isInteger) ||
-			!element.querySelector(':scope > div:empty') ||
-			hasGeneratedBoxes(element)
+			!element.querySelector(':scope > div:empty')
 		)
 			return applyOverflow(options);
 		branches.set(element, 'mixed');

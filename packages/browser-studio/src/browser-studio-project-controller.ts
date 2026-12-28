@@ -42,6 +42,15 @@ type ProjectMutation = {
 
 const MAX_HISTORY_ENTRIES = 100;
 
+const imageMimeTypes = new Map([
+	['.apng', 'image/png'],
+	['.avif', 'image/avif'],
+	['.gif', 'image/gif'],
+	['.png', 'image/png'],
+	['.svg', 'image/svg+xml'],
+	['.webp', 'image/webp'],
+]);
+
 const onlySourceLocationsChanged = (files: ProjectNodePathMutationFiles) => {
 	return (
 		files.length > 0 &&
@@ -290,11 +299,10 @@ export const createBrowserStudioPublicFileManager = ({
 			: new Blob([
 					typeof contents === 'string' ? contents : contents.slice().buffer,
 				]);
-		// Unlike raster images, SVGs need a MIME type to render from a Blob URL.
+		const extension = name.slice(name.lastIndexOf('.')).toLowerCase();
+		const mimeType = imageMimeTypes.get(extension);
 		const url = resolvedCreateObjectUrl(
-			name.toLowerCase().endsWith('.svg')
-				? blob.slice(0, blob.size, 'image/svg+xml')
-				: blob,
+			mimeType ? blob.slice(0, blob.size, mimeType) : blob,
 		);
 		objectUrls.set(name, {
 			contents:

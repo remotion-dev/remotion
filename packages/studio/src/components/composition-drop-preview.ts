@@ -2,7 +2,7 @@ import type {PreviewSize} from 'remotion';
 import {calculateStudioScale} from '../helpers/studio-fit-padding';
 import type {Guide} from '../state/editor-guides';
 import {
-	getCompositionPositionForDrop,
+	getElementPositionForDrop,
 	type InsertElementDropPosition,
 } from './import-assets';
 import type {SelectedOutline} from './selected-outline-geometry';
@@ -108,9 +108,10 @@ export const getCompositionDropPreviewBox = ({
 		compositionWidth: destinationDimensions.width,
 		previewSize: previewSize.size,
 	});
-	const position = getCompositionPositionForDrop({
-		compositionDimensions: preview.compositionDimensions,
-		dropPosition: preview.dropPosition,
+	const {compositionDimensions, dropPosition} = preview;
+	const position = getElementPositionForDrop({
+		dimensions: compositionDimensions,
+		dropPosition,
 	});
 	const contentLeft =
 		canvasSize.width / 2 -
@@ -124,7 +125,7 @@ export const getCompositionDropPreviewBox = ({
 	return {
 		left: contentLeft + (position?.x ?? 0) * scale,
 		top: contentTop + (position?.y ?? 0) * scale,
-		width: preview.compositionDimensions.width * scale,
-		height: preview.compositionDimensions.height * scale,
+		width: compositionDimensions.width * scale,
+		height: compositionDimensions.height * scale,
 	};
 };
