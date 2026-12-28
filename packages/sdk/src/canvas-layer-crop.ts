@@ -437,6 +437,14 @@ const getCropDragFields = ({
 	  } => {
 	const fields: Partial<SelectedOutlineCropDragTarget['fields']> = {};
 
+	if (
+		Object.values(cropFieldKeys).some(
+			(fieldKey) => activeSchema?.[fieldKey]?.type !== 'number',
+		)
+	) {
+		return {fields: null, reason: 'no-crop-prop'};
+	}
+
 	for (const fieldKey of Object.values(cropFieldKeys)) {
 		const fieldSchema = activeSchema?.[fieldKey];
 		const propStatus = propStatuses?.[fieldKey];
