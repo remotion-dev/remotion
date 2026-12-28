@@ -623,11 +623,6 @@ The return value is an object with the following properties:
 
 If `outputLocation` is not specified or `null`, contains a buffer, otherwise `null`.
 
-### `captionTrack`<AvailableFrom v="4.0.553" />
-
-A [`CaptionTrack`](/docs/renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
-`captionTrack.captions` is an empty array if no captions overlap the rendered frames.
-
 ### `slowestFrames`
 
 An array of the 10 slowest frames in the shape of `{frame:<Frame number>, time:<Time to render frame ms>}`. You can use this information to optimise your render times.
@@ -635,6 +630,10 @@ An array of the 10 slowest frames in the shape of `{frame:<Frame number>, time:<
 ### `contentType`<AvailableFrom v="4.0.426" />
 
 The content type of the rendered output, e.g. `"video/mp4"`, `"video/webm"`, `"image/gif"`.
+
+### `captionTrack`<AvailableFrom v="4.0.553" />
+
+The captions [displayed](/docs/captions/displaying) in your video as [CaptionTrack](/docs/renderer/types#captiontrack).
 
 _**from v3.0.26**:_
 
