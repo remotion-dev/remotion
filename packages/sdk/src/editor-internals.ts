@@ -113,27 +113,20 @@ export {
 	canEditSelectedOutlineCrop,
 	cropFieldKeys,
 	getSelectedOutlineCropDragChanges,
-	getSelectedOutlineCropDragTarget,
 	getSelectedOutlineCropDragValues,
 	getSelectedOutlineCropFollowingTransformOrigin,
-	getSelectedOutlineCropValues,
-	startSelectedOutlineCropDrag,
 } from './canvas-layer-crop';
 export type {
 	SelectedOutlineCropDragChange,
-	SelectedOutlineCropDragReason,
 	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropEdge,
 	SelectedOutlineCropField,
 	SelectedOutlineCropFieldKey,
-	SelectedOutlineCropHandle,
 	SelectedOutlineCropValues,
 } from './canvas-layer-crop';
 export {
 	getKeyframeOrEasingField,
 	getSelectedCropInfo,
-	getSelectedRotationInfo,
-	getSelectedTransformOriginInfo,
 } from './canvas-handle-mode';
 export type {
 	SelectedCropInfo,

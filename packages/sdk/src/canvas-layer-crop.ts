@@ -9,13 +9,30 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import type {
+	CanvasLayerInput,
+	CanvasLayerOptimisticValuesResolver,
+} from './canvas-layer-props';
+import {getCanvasLayerProps} from './canvas-layer-props';
+import {getTransformOriginValueForRotation} from './canvas-layer-rotation';
 import type {SelectedOutlineScaleDragChange} from './canvas-layer-scale';
 import {startCanvasPointerDrag} from './canvas-pointer-drag';
+import type {EditorOptimisticValuesController} from './editor-controller';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {KeyframeSourceFrame} from './keyframe-frames';
 import {resolveKeyframeSourceFrame} from './keyframe-frames';
 import {clamp} from './linked-scale';
-import type {CanvasOutline, CanvasOutlineUv} from './outline-geometry';
+import type {
+	CanvasOutline,
+	CanvasOutlineCrop,
+	CanvasOutlinePoint,
+	CanvasOutlineUv,
+} from './outline-geometry';
 import {getCanvasOutlineUv} from './outline-geometry';
+import type {
+	EditorSequencePropChange,
+	EditorSequencePropStatusResolver,
+} from './sequence-props-change';
 import {
 	parsedTransformOriginToUv,
 	parseTransformOrigin,
@@ -61,7 +78,8 @@ export const canEditSelectedOutlineCrop = ({
 	return true;
 };
 
-export type SelectedOutlineCropHandle =
+/** A crop handle of an outline: a corner or the middle of an edge. */
+export type CanvasLayerCropHandle =
 	| 'top-left'
 	| 'top-right'
 	| 'bottom-left'
@@ -86,7 +104,6 @@ export type SelectedOutlineCropField = {
 };
 
 export type SelectedOutlineCropDragTarget = {
-	readonly clientId: string;
 	readonly fields: Record<
 		SelectedOutlineCropFieldKey,
 		SelectedOutlineCropField
@@ -101,8 +118,8 @@ export type SelectedOutlineCropDragTarget = {
 	} | null;
 };
 
-/** Why a layer cannot be cropped. The application writes the text. */
-export type SelectedOutlineCropDragReason =
+/** Why the crop of a layer cannot be dragged. The application writes the text. */
+export type CanvasLayerCropReason =
 	| 'not-linked-to-source'
 	| 'no-crop-prop'
 	| 'status-unknown'
@@ -172,7 +189,7 @@ export const getSelectedOutlineCropFollowingTransformOrigin = ({
 };
 
 const cropHandleIncludes = (
-	handle: SelectedOutlineCropHandle,
+	handle: CanvasLayerCropHandle,
 	edge: 'left' | 'right' | 'top' | 'bottom',
 ) => handle === edge || handle.includes(edge);
 
@@ -184,7 +201,7 @@ export const getSelectedOutlineCropDragValues = ({
 }: {
 	readonly crop: SelectedOutlineCropValues;
 	readonly dimensions: CanvasOutline['dimensions'];
-	readonly handle: SelectedOutlineCropHandle;
+	readonly handle: CanvasLayerCropHandle;
 	readonly uv: readonly [number, number];
 }): SelectedOutlineCropValues => {
 	const minimumVisibleX = dimensions === null ? 0.001 : 1 / dimensions.width;
@@ -354,8 +371,7 @@ const getEffectiveCropValue = ({
 	return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 };
 
-/** The crop of a layer at a frame of its own clock, with optimistic values. */
-export const getSelectedOutlineCropValues = ({
+const getSelectedOutlineCropValues = ({
 	activeSchema,
 	dragOverrides,
 	frame,
@@ -417,7 +433,7 @@ const getCropDragFields = ({
 	  }
 	| {
 			readonly fields: null;
-			readonly reason: SelectedOutlineCropDragReason;
+			readonly reason: CanvasLayerCropReason;
 	  } => {
 	const fields: Partial<SelectedOutlineCropDragTarget['fields']> = {};
 
@@ -458,11 +474,7 @@ const getCropDragFields = ({
 	};
 };
 
-/**
- * Whether the crop of a layer can be dragged, and from which values. The
- * application adds its `clientId`.
- */
-export const getSelectedOutlineCropDragTarget = ({
+const getSelectedOutlineCropDragTarget = ({
 	schema,
 	activeSchema,
 	cropValues,
@@ -480,12 +492,12 @@ export const getSelectedOutlineCropDragTarget = ({
 	readonly transformOriginValue: string;
 }):
 	| {
-			readonly target: Omit<SelectedOutlineCropDragTarget, 'clientId'>;
+			readonly target: SelectedOutlineCropDragTarget;
 			readonly reason: null;
 	  }
 	| {
 			readonly target: null;
-			readonly reason: SelectedOutlineCropDragReason;
+			readonly reason: CanvasLayerCropReason;
 	  } => {
 	if (schema === null) {
 		return {target: null, reason: 'not-linked-to-source'};
@@ -522,6 +534,104 @@ export const getSelectedOutlineCropDragTarget = ({
 	};
 };
 
+/** Where a crop drag starts from. */
+export type CanvasLayerCropStart = SelectedOutlineCropDragTarget & {
+	readonly nodePathInfo: SequenceNodePathInfo;
+};
+
+/** The crop of a layer, and whether it can be dragged. */
+export type CanvasLayerCrop = {
+	/**
+	 * The part of each side that is cropped away, from 0 to 1, as the layer
+	 * shows it at the frame, with optimistic values. Use it as the `crop` of
+	 * the outline target.
+	 */
+	readonly crop: CanvasOutlineCrop;
+	/** Why the crop cannot be dragged, or `null` if it can. */
+	readonly reason: CanvasLayerCropReason | null;
+	/**
+	 * Where a crop drag starts from. `null` if `reason` is not `null`. Pass the
+	 * whole object to `startCanvasLayerCropDrag()`.
+	 */
+	readonly start: CanvasLayerCropStart | null;
+};
+
+const cropPropKeys = [...Object.values(cropFieldKeys), transformOriginFieldKey];
+
+/**
+ * The crop of a layer at a frame, and whether it can be cropped by dragging
+ * `cropLeft`, `cropRight`, `cropTop` and `cropBottom`.
+ */
+export const getCanvasLayerCrop = ({
+	layer,
+	frame,
+	keyframeFrame,
+	getSequencePropStatuses,
+	getOptimisticValues,
+}: {
+	readonly layer: CanvasLayerInput;
+	/** The frame of the composition at which the crop is read. */
+	readonly frame: number;
+	/**
+	 * The frame of the composition at which a keyframed crop gets its keyframe,
+	 * usually `displayFrame` of `getCanvasSelectionHandleMode()`. `null` for
+	 * `frame`.
+	 */
+	readonly keyframeFrame: number | null;
+	/** A layer whose statuses are `null` cannot be cropped yet (`'status-unknown'`). */
+	readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
+	/** The optimistic values that are currently shown, or `null`. */
+	readonly getOptimisticValues: CanvasLayerOptimisticValuesResolver;
+}): CanvasLayerCrop => {
+	const props = getCanvasLayerProps({
+		layer,
+		frame,
+		keys: cropPropKeys,
+		getSequencePropStatuses,
+		getOptimisticValues,
+	});
+	if (props === null) {
+		return {
+			crop: {left: 0, right: 0, top: 0, bottom: 0},
+			reason: 'not-linked-to-source',
+			start: null,
+		};
+	}
+
+	const {nodePathInfo, propStatuses, optimisticValues, activeSchema} = props;
+	const cropValues = getSelectedOutlineCropValues({
+		activeSchema,
+		dragOverrides: optimisticValues,
+		frame: props.localFrame,
+		propStatuses,
+		runtimeValues: props.runtimeValues,
+	});
+	const {target, reason} = getSelectedOutlineCropDragTarget({
+		schema: props.controls.schema,
+		activeSchema,
+		cropValues,
+		propStatuses,
+		nodePath: nodePathInfo.sequenceSubscriptionKey,
+		sourceFrame: {
+			displayFrame: keyframeFrame ?? frame,
+			keyframeDisplayOffset: props.keyframeDisplayOffset,
+			keyframePlaybackRate: layer.keyframePlaybackRate,
+		},
+		transformOriginValue: getTransformOriginValueForRotation({
+			transformOriginFieldSchema: activeSchema[transformOriginFieldKey],
+			transformOriginPropStatus: propStatuses?.[transformOriginFieldKey],
+			dragOverrideValue: optimisticValues[transformOriginFieldKey],
+			frame: props.localFrame,
+		}),
+	});
+
+	return {
+		crop: Internals.resolveSequenceCrop(cropValues),
+		reason,
+		start: target === null ? null : {...target, nodePathInfo},
+	};
+};
+
 const getCropValues = (
 	target: SelectedOutlineCropDragTarget,
 ): SelectedOutlineCropValues => ({
@@ -532,44 +642,74 @@ const getCropValues = (
 });
 
 /**
- * Handles a press on a crop handle. There is no drag threshold: the first
- * move crops. Returns a function that cancels the drag.
+ * Handles a pointer press on a crop handle of a layer on the canvas. It crops
+ * the layer while the pointer is dragged, and moves a `transform-origin` that
+ * is at the center of the crop with it. There is no drag threshold: the first
+ * move crops. Returns a function that cancels the drag, or `null` if the press
+ * cannot become a drag.
  */
-export const startSelectedOutlineCropDrag = ({
+export const startCanvasLayerCropDrag = ({
 	event,
 	captureTarget,
 	handle,
-	cropDrag,
+	points,
 	dimensions,
-	uncroppedPoints,
-	svgRect,
-	setDragOverrides,
+	pointsOrigin,
+	getCrop,
+	optimisticValues,
 	onDragStart,
 	onDragEnd,
 }: {
 	readonly event: Pick<
 		PointerEvent,
-		'button' | 'pointerId' | 'clientX' | 'clientY'
+		| 'button'
+		| 'pointerId'
+		| 'clientX'
+		| 'clientY'
+		| 'preventDefault'
+		| 'stopPropagation'
 	>;
 	readonly captureTarget: Element;
-	readonly handle: SelectedOutlineCropHandle;
-	readonly cropDrag: SelectedOutlineCropDragTarget;
+	readonly handle: CanvasLayerCropHandle;
+	/** The outline of the layer without its crop (`uncroppedPoints ?? points`). */
+	readonly points: CanvasOutline['points'];
 	readonly dimensions: CanvasOutline['dimensions'];
-	readonly uncroppedPoints: CanvasOutline['points'];
-	readonly svgRect: Pick<DOMRect, 'left' | 'top'>;
-	readonly setDragOverrides: (
-		nodePath: SequencePropsSubscriptionKey,
-		key: string,
-		value: DragOverrideValue,
-	) => void;
+	/** Where `{x: 0, y: 0}` of `points` is, in the coordinates of the pointer. */
+	readonly pointsOrigin: CanvasOutlinePoint;
+	/** Called once, at the press. No drag starts if it returns `null` or a crop that cannot be dragged. */
+	readonly getCrop: () => CanvasLayerCrop | null;
+	readonly optimisticValues: EditorOptimisticValuesController;
 	readonly onDragStart: (() => void) | null;
+	/** Called once if a drag was possible, also after a click and a cancellation. */
 	readonly onDragEnd: (end: {
-		readonly commit: boolean;
-		readonly dragStarted: boolean;
-		/** Empty unless `commit`. */
-		readonly changes: readonly SelectedOutlineCropDragChange[];
+		/**
+		 * The values that differ from the source. Empty if the pointer did not
+		 * move or returned to the start, or if the drag was cancelled. The SDK
+		 * then clears the optimistic values of the layer.
+		 */
+		readonly changes: readonly EditorSequencePropChange[];
+		readonly dragged: boolean;
 	}) => void;
-}): (() => void) => {
+}): (() => void) | null => {
+	if (event.button !== 0) {
+		return null;
+	}
+
+	event.preventDefault();
+	event.stopPropagation();
+
+	const cropDrag = getCrop()?.start ?? null;
+	if (cropDrag === null) {
+		return null;
+	}
+
+	const setDragOverrides = (key: string, value: DragOverrideValue) =>
+		optimisticValues.set({
+			nodePathInfo: cropDrag.nodePathInfo,
+			key,
+			effectIndex: null,
+			value,
+		});
 	const initialValues = getCropValues(cropDrag);
 	let lastValues = initialValues;
 	let moveEvent: Pick<PointerEvent, 'clientX' | 'clientY'> = event;
@@ -582,9 +722,9 @@ export const startSelectedOutlineCropDrag = ({
 			moveEvent = pointerEvent;
 		},
 		onUpdate: () => {
-			const uv = getCanvasOutlineUv(uncroppedPoints, {
-				x: moveEvent.clientX - svgRect.left,
-				y: moveEvent.clientY - svgRect.top,
+			const uv = getCanvasOutlineUv(points, {
+				x: moveEvent.clientX - pointsOrigin.x,
+				y: moveEvent.clientY - pointsOrigin.y,
 			});
 			lastValues = getSelectedOutlineCropDragValues({
 				crop: initialValues,
@@ -607,7 +747,6 @@ export const startSelectedOutlineCropDrag = ({
 				}
 
 				setDragOverrides(
-					cropDrag.nodePath,
 					fieldKey,
 					field.propStatus.status === 'keyframed'
 						? Internals.makeKeyframedDragOverride({
@@ -624,7 +763,6 @@ export const startSelectedOutlineCropDrag = ({
 
 			if (transformOrigin !== null) {
 				setDragOverrides(
-					cropDrag.nodePath,
 					transformOriginFieldKey,
 					Internals.makeStaticDragOverride(transformOrigin),
 				);
@@ -632,17 +770,40 @@ export const startSelectedOutlineCropDrag = ({
 		},
 		onDragStart,
 		onDragEnd: ({released, dragged}) => {
-			onDragEnd({
-				commit: released,
-				dragStarted: dragged,
-				changes: released
-					? getSelectedOutlineCropDragChanges({
-							dimensions,
-							target: cropDrag,
-							values: lastValues,
-						})
-					: [],
-			});
+			const changes = released
+				? getSelectedOutlineCropDragChanges({
+						dimensions,
+						target: cropDrag,
+						values: lastValues,
+					}).map((change): EditorSequencePropChange => {
+						const base = {
+							nodePathInfo: cropDrag.nodePathInfo,
+							key: change.fieldKey,
+							value: change.value,
+							schema: change.schema,
+						};
+						if (change.type === 'keyframed') {
+							return {...base, type: 'keyframe', frame: change.sourceFrame};
+						}
+
+						const defaultValue =
+							change.fieldKey === transformOriginFieldKey
+								? cropDrag.transformOrigin?.defaultValue
+								: Object.entries(cropDrag.fields).find(
+										([fieldKey]) => fieldKey === change.fieldKey,
+									)?.[1].defaultValue;
+						return {
+							...base,
+							type: 'static',
+							defaultValue: defaultValue ?? null,
+						};
+					})
+				: [];
+			if (dragged && changes.length === 0) {
+				optimisticValues.clear(cropDrag.nodePathInfo);
+			}
+
+			onDragEnd({changes, dragged});
 		},
 	}).cancel;
 };

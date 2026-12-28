@@ -5,7 +5,11 @@ import type {
 	EditorLayer,
 	SequenceNodePathInfo,
 } from './get-timeline-sequence-sort-key';
-import {getKeyframeLocalFrame, getKeyframeSourceFrame} from './keyframe-frames';
+import {
+	getKeyframeDisplayOffset,
+	getKeyframeLocalFrame,
+	getKeyframeSourceFrame,
+} from './keyframe-frames';
 import {
 	getKeyframeRanges,
 	getLayerKeyframeTiming,
@@ -92,6 +96,11 @@ export const getCanvasLayerProps = ({
 		nodePathInfo,
 		controls,
 		propStatuses,
+		keyframeDisplayOffset: getKeyframeDisplayOffset({
+			propStatus: firstKeyframedStatus ?? null,
+			keyframeDisplayOffset,
+			keyframePlaybackRate,
+		}),
 		localFrame,
 		optimisticValues,
 		runtimeValues,

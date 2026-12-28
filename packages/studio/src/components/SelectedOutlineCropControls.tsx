@@ -1,4 +1,7 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	startCanvasLayerCropDrag,
+	type CanvasLayerCropHandle as SelectedOutlineCropHandle,
+} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {BLUE, TRANSPARENT} from '../helpers/colors';
@@ -9,25 +12,16 @@ import {
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
 import {showNotification} from './Notifications/NotificationCenter';
-import type {
-	SelectedOutlineDragChange,
-	SelectedOutlineKeyframedDragChange,
-	SelectedOutlineStaticDragChange,
-} from './selected-outline-drag';
 import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
 import {
 	midpoint,
 	vectorBetween,
 	vectorLength,
 } from './selected-outline-measurement';
-import type {
-	SelectedOutlineCropHandle,
-	SelectedOutlineTarget,
-} from './selected-outline-types';
+import {getSelectedOutlineMoveSaveRequest} from './selected-outline-move';
+import type {SelectedOutlineTarget} from './selected-outline-types';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
 import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
-
-const {startSelectedOutlineCropDrag} = EditorInternals;
 
 const CROP_HANDLE_THICKNESS = 5;
 const CROP_HANDLE_LENGTH = 20;
@@ -202,23 +196,12 @@ const CropHandle: React.FC<{
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGPathElement>) => {
-			if (event.button !== 0 || cropDrag === null) {
-				return;
-			}
-
-			event.preventDefault();
-			event.stopPropagation();
-			if (commitPendingInspectorFields()) {
-				return;
-			}
-
 			const svg = event.currentTarget.ownerSVGElement;
-			if (svg === null) {
+			if (cropDrag === null || svg === null) {
 				return;
 			}
 
 			const svgRect = svg.getBoundingClientRect();
-			const uncroppedPoints = outline.uncroppedPoints ?? outline.points;
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -230,97 +213,80 @@ const CropHandle: React.FC<{
 			});
 			let onSessionEnd: (() => void) | null = null;
 
-			const finishDrag = ({
-				commit,
-				dragStarted,
-				changes,
-			}: {
-				readonly commit: boolean;
-				readonly dragStarted: boolean;
-				readonly changes: readonly SelectedOutlineDragChange[];
-			}) => {
-				onSessionEnd?.();
-				if (dragStarted) {
-					stopForcingSpecificCursor();
-					onDraggingChange(false);
-				}
-
-				if (!commit) {
-					preview.cancel();
-					return;
-				}
-
-				const changesToSave: (
-					| SelectedOutlineStaticDragChange
-					| SelectedOutlineKeyframedDragChange
-				)[] = [];
-				for (const change of changes) {
-					const nodePath = preview.getNodePath(change.nodePath);
-					if (nodePath === null) {
-						preview.cancel();
-						return;
-					}
-
-					changesToSave.push({...change, nodePath});
-				}
-
-				const staticChanges = changesToSave.filter(
-					(change): change is SelectedOutlineStaticDragChange =>
-						change.type === 'static',
-				);
-				const keyframedChanges = changesToSave.filter(
-					(change): change is SelectedOutlineKeyframedDragChange =>
-						change.type === 'keyframed',
-				);
-
-				saveSequencePropsWithResult({
-					changes: staticChanges,
-					effectChanges: null,
-					addedKeyframes: keyframedChanges,
-					movedKeyframes: null,
-					setPropStatuses: preview.setPropStatuses,
-					clientId: cropDrag.clientId,
-					actionLabel: 'Crop sequence',
-				})
-					.then((response) => {
-						if (response && !response.canUpdate) {
-							throw new Error(
-								'The layer could not be updated. Try the edit again.',
-							);
-						}
-
-						preview.acknowledge(response);
-					})
-					.catch((err) => {
-						preview.fail();
-						showNotification(
-							`Could not save crop: ${
-								err instanceof Error ? err.message : String(err)
-							}`,
-							4000,
-						);
-					});
-			};
-
-			const cancelDrag = startSelectedOutlineCropDrag({
+			const cancelDrag = startCanvasLayerCropDrag({
 				event,
 				captureTarget: event.currentTarget,
 				handle,
-				cropDrag,
+				points: outline.uncroppedPoints ?? outline.points,
 				dimensions: outline.dimensions,
-				uncroppedPoints,
-				svgRect,
-				setDragOverrides: preview.setDragOverrides,
+				pointsOrigin: {x: svgRect.left, y: svgRect.top},
+				getCrop: () => (commitPendingInspectorFields() ? null : cropDrag.crop),
+				optimisticValues: {
+					set: ({nodePathInfo, key, value}) =>
+						preview.setDragOverrides(
+							nodePathInfo.sequenceSubscriptionKey,
+							key,
+							value,
+						),
+					clear: () => undefined,
+				},
 				onDragStart: () => {
 					onDraggingChange(true);
 					forceSpecificCursor(cursor ?? 'default');
 				},
-				onDragEnd: finishDrag,
+				onDragEnd: ({changes, dragged}) => {
+					onSessionEnd?.();
+					if (dragged) {
+						stopForcingSpecificCursor();
+						onDraggingChange(false);
+					}
+
+					const request =
+						changes.length === 0
+							? null
+							: getSelectedOutlineMoveSaveRequest({
+									changes,
+									getNodePath: preview.getNodePath,
+								});
+					if (request === null) {
+						preview.cancel();
+						return;
+					}
+
+					saveSequencePropsWithResult({
+						...request,
+						effectChanges: null,
+						movedKeyframes: null,
+						setPropStatuses: preview.setPropStatuses,
+						clientId: cropDrag.clientId,
+						actionLabel: 'Crop sequence',
+					})
+						.then((response) => {
+							if (response && !response.canUpdate) {
+								throw new Error(
+									'The layer could not be updated. Try the edit again.',
+								);
+							}
+
+							preview.acknowledge(response);
+						})
+						.catch((err) => {
+							preview.fail();
+							showNotification(
+								`Could not save crop: ${
+									err instanceof Error ? err.message : String(err)
+								}`,
+								4000,
+							);
+						});
+				},
 			});
-			startEscapeCancelableSession((onEnd) => {
-				onSessionEnd = onEnd;
-				return cancelDrag;
-			});
+			if (cancelDrag !== null) {
+				startEscapeCancelableSession((onEnd) => {
+					onSessionEnd = onEnd;
+					return cancelDrag;
+				});
+			}
 		},
 		[
 			cropDrag,

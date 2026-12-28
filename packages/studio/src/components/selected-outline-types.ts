@@ -1,11 +1,11 @@
 import {
 	EditorInternals,
+	type CanvasLayerCrop,
 	type CanvasLayerRotation,
 	type CanvasLayerScale,
 	type CanvasOutlineCrop,
 	type CanvasOutlineLayoutTarget,
 	type CanvasSelectableOutline,
-	type SelectedOutlineCropDragTarget,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
@@ -60,7 +60,10 @@ export type SelectedOutlineLayoutTarget = CanvasOutlineLayoutTarget & {
 export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
 	readonly canCrop: boolean;
 	readonly pathDrag: SelectedOutlinePathDragTarget | null;
-	readonly cropDrag: SelectedOutlineCropDragTarget | null;
+	readonly cropDrag: {
+		readonly crop: CanvasLayerCrop;
+		readonly clientId: string;
+	} | null;
 	readonly canScale: boolean;
 	readonly rotationDrag: CanvasLayerRotation['layers'][number] | null;
 	readonly transformOriginDrag: SelectedOutlineTransformOriginDragTarget | null;
@@ -86,7 +89,6 @@ export type {
 	SelectedOutlineCropEdge,
 	SelectedOutlineCropField,
 	SelectedOutlineCropFieldKey,
-	SelectedOutlineCropHandle,
 } from '@remotion/sdk';
 
 export type SelectedOutlineSelection =

@@ -160,7 +160,6 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 		value,
 	});
 	const target = {
-		clientId: 'client',
 		fields: {
 			cropLeft: staticField(0.1),
 			cropRight: {

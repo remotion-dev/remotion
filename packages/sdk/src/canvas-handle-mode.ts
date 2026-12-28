@@ -109,6 +109,24 @@ export const getSelectedTransformOriginInfo = (
 	};
 };
 
+/** Which handles a selection shows on its layer instead of the scale and rotation handles. */
+export type CanvasSelectionHandleMode = {
+	/**
+	 * `'crop'`: a crop prop, or a keyframe or easing of one, is selected.
+	 * `'rotation'`: `style.rotate` or one of its keyframes or easings.
+	 * `'transform-origin'`: `style.transformOrigin` or one of its keyframes or
+	 * easings.
+	 */
+	readonly mode: 'crop' | 'rotation' | 'transform-origin';
+	/** The `key` of the outline target of the layer. */
+	readonly sequenceKey: string;
+	/**
+	 * The frame of the selected keyframe, or of the start of the selected
+	 * easing. `null` if the prop itself is selected.
+	 */
+	readonly displayFrame: number | null;
+};
+
 export const getSelectedRotationInfo = (
 	selectedItems: readonly EditorSelectionItem[],
 ): SelectedRotationInfo | null => {
@@ -143,4 +161,32 @@ export const getSelectedRotationInfo = (
 				? selectedItem.frame
 				: selectedItem.fromFrame,
 	};
+};
+
+/**
+ * The handle mode of a selection: which handles the layer of a selected prop,
+ * keyframe or easing shows. `null` unless exactly one item is selected and it
+ * belongs to a crop, rotation or transform origin prop.
+ */
+export const getCanvasSelectionHandleMode = ({
+	selectedItems,
+}: {
+	readonly selectedItems: readonly EditorSelectionItem[];
+}): CanvasSelectionHandleMode | null => {
+	const crop = getSelectedCropInfo(selectedItems);
+	if (crop !== null) {
+		return {mode: 'crop', ...crop};
+	}
+
+	const rotation = getSelectedRotationInfo(selectedItems);
+	if (rotation !== null) {
+		return {mode: 'rotation', ...rotation};
+	}
+
+	const transformOrigin = getSelectedTransformOriginInfo(selectedItems);
+	if (transformOrigin !== null) {
+		return {mode: 'transform-origin', ...transformOrigin};
+	}
+
+	return null;
 };
