@@ -63,6 +63,41 @@ test('Crop handles update normalized crop values and keep one pixel visible', ()
 	});
 });
 
+test('Each crop edge stops one pixel of its own axis before the opposite edge', () => {
+	const crop = {cropLeft: 0.1, cropRight: 0.2, cropTop: 0.15, cropBottom: 0.25};
+	const cases = [
+		{handle: 'left', uv: [1, 0.5], expected: {cropLeft: 0.79}},
+		{handle: 'right', uv: [0, 0.5], expected: {cropRight: 0.89}},
+		{handle: 'top', uv: [0.5, 1], expected: {cropTop: 0.745}},
+		{handle: 'bottom', uv: [0.5, 0], expected: {cropBottom: 0.845}},
+		{
+			handle: 'top-left',
+			uv: [1, 1],
+			expected: {cropLeft: 0.79, cropTop: 0.745},
+		},
+	] as const;
+
+	for (const {handle, uv, expected} of cases) {
+		expect(
+			getSelectedOutlineCropDragValues({
+				crop,
+				dimensions: {width: 100, height: 200},
+				handle,
+				uv,
+			}),
+		).toEqual({...crop, ...expected});
+	}
+
+	expect(
+		getSelectedOutlineCropDragValues({
+			crop,
+			dimensions: null,
+			handle: 'bottom',
+			uv: [0.5, 0],
+		}),
+	).toEqual({...crop, cropBottom: 0.849});
+});
+
 test('Crop is only available when all crop fields can be edited', () => {
 	const numberField = {
 		type: 'number' as const,

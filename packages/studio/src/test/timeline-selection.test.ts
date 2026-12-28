@@ -3357,6 +3357,36 @@ test('UV handles are requested for selected effect keyframes and easings', () =>
 	});
 });
 
+test('UV handles are requested for a selected effect keyframe or easing alone', () => {
+	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
+	const effectPropNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '1', 'rays'],
+	);
+	const sequenceKey = getTimelineSequenceSelectionKey(sequenceNodePathInfo);
+	const selections = [
+		{type: 'keyframe', nodePathInfo: effectPropNodePathInfo, frame: 10},
+		{
+			type: 'easing',
+			nodePathInfo: effectPropNodePathInfo,
+			fromFrame: 10,
+			toFrame: 20,
+			segmentIndex: 0,
+		},
+	] as const;
+
+	for (const selection of selections) {
+		expect(
+			getSelectedEffectFieldsBySequenceKey([selection])
+				.get(sequenceKey)
+				?.get(1),
+		).toEqual({
+			allFields: false,
+			fieldKeys: new Set(['rays']),
+		});
+	}
+});
+
 test('UV handles are requested for keyframed selected effect props', () => {
 	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const effectPropNodePathInfo = makeNodePathInfo(

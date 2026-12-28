@@ -229,9 +229,7 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 						? [{...item, message: {type: 'set-prop-statuses', statuses: {}}}]
 						: [item];
 				});
-				return items.length === 0
-					? undefined
-					: post.call(this, items, ...rest);
+				return items.length === 0 ? undefined : post.call(this, items, ...rest);
 			};
 		});
 
@@ -308,7 +306,9 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 					const box = await preview
 						.locator('line[data-scale-edge="left"]')
 						.boundingBox();
-					return box === null ? null : toLayer({x: box.x + box.width / 2, y: 0})[0];
+					return box === null
+						? null
+						: toLayer({x: box.x + box.width / 2, y: 0})[0];
 				})
 				.toBe(50);
 			await expect(cropButton).toHaveAttribute('aria-pressed', 'false');
@@ -316,7 +316,9 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			await expect(cropButton).toHaveAttribute('aria-pressed', 'true');
 			await expect(cropHandles).toHaveCount(8);
 			await expect(scaleEdges).toHaveCount(0);
-			await expect(preview.locator('circle[data-rotation-corner]')).toHaveCount(0);
+			await expect(preview.locator('circle[data-rotation-corner]')).toHaveCount(
+				0,
+			);
 			expect(toLayer(await getHandle('top-left'))).toEqual([50, 0]);
 			expect(toLayer(await getHandle('bottom-right'))).toEqual([200, 100]);
 
@@ -380,6 +382,14 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 					"'62.5% 70%'\n\t\t}}\n\t\tcropRight={0.1}\n\t\tcropTop={0.4}\n\t>Cropped",
 				),
 			);
+
+			// A second press goes back to the layer and its scale edges.
+			await cropButton.click();
+			await expect(cropButton).toHaveAttribute('aria-pressed', 'false');
+			await expect(cropHandles).toHaveCount(0);
+			await expect(scaleEdges).toHaveCount(4);
+			await cropButton.click();
+			await expect(cropHandles).toHaveCount(8);
 
 			// The handle under the pointer disappears with crop mode, and <Canvas>
 			// selects again only after the pointer left it.

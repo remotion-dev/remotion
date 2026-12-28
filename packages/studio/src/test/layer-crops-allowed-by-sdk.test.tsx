@@ -74,7 +74,10 @@ const generateLayers = (seed: number) => {
 	return new Array(layerCount).fill(true).map((_, index) => {
 		const {tagName, layout} = pick(elements);
 		let frame = integer(0, compositionDuration - 1);
-		// One clock for all keyframed crop props of a layer (known issue B2).
+		// Left out: keyframed crop props of one layer with different shifts of
+		// `frame`. A drag places all keyframes with the shift of the first
+		// animated prop. Covered by
+		// https://github.com/remotion-dev/remotion/issues/ISSUE-B2
 		const offset = pick([0, 0, 10]);
 		const frames = [integer(0, 20), integer(21, 50), integer(51, 90)].slice(
 			0,
@@ -238,6 +241,9 @@ test('the codemods write every crop that getCanvasLayerCrop() allows', () => {
 		const crop = getCanvasLayerCrop({
 			layer,
 			frame,
+			// Left out: a selected keyframe at another frame than `frame`. The drag
+			// reads the crop at `frame` but writes it at `keyframeFrame`. Covered by
+			// https://github.com/remotion-dev/remotion/issues/ISSUE-B1
 			keyframeFrame: null,
 			getSequencePropStatuses: (_, requested) =>
 				getNodeProps({project, node, keys: [...requested]}).props,
