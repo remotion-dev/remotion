@@ -574,15 +574,35 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
-	// At the start of a zoom the canvas or its parent can have scale(1).
-	// That identity matrix leaves the fitted edges on the layout grid.
+	// A fade or clip can move the zoom into the intermediate surface.
+	// For contain, align the letterbox edges before that zoom when the
+	// canvas starts on the layer grid. The fitted size can be fractional.
+	const layerBox =
+		isChromium &&
+		drawable instanceof HTMLCanvasElement &&
+		objectFit === 'contain' &&
+		layerTranslation &&
+		!layerTranslation.x &&
+		!layerTranslation.y &&
+		!parentZoom &&
+		!inset
+			? drawable.getBoundingClientRect()
+			: null;
+	const alignedLayer =
+		layerBox && Number.isInteger(layerBox.x) && Number.isInteger(layerBox.y);
+	// The walker moves transforms on the canvas or its ancestors into
+	// the drawing context. Allow the remaining identity matrices when
+	// the measured bounds still use the layout pixel grid.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(
 			drawable,
-			fitted && contextToDraw.getTransform().isIdentity
+			fitted &&
+				(contextToDraw.getTransform().isIdentity ||
+					(!layerTranslation && !parentZoom) ||
+					alignedLayer)
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
@@ -656,7 +676,7 @@ const drawReplacedElement = async ({
 	const snapOrigin = snappedCover
 		? dimensions
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-			? drawable.getBoundingClientRect()
+			? (layerBox ?? drawable.getBoundingClientRect())
 			: null;
 	const visibleOverflow = getVisibleOverflow(computedStyle, userAgent);
 	const result = calculateObjectFit({
@@ -845,7 +865,6 @@ const drawReplacedElement = async ({
 			Number.isInteger(borderBox.x) &&
 			Number.isInteger(borderBox.y)) ||
 			((objectFit === 'cover' || objectFit === 'contain') &&
-				computedStyle.objectPosition === '50% 50%' &&
 				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&
