@@ -74,6 +74,12 @@ const hoverable = `.${HOVERABLE_CLASS_NAME}.${HOVERABLE_CLASS_NAME}`;
 const hoverGroup = `.${HOVER_GROUP_CLASS_NAME}`;
 const reveal = `.${HOVER_GROUP_REVEAL_CLASS_NAME}.${HOVER_GROUP_REVEAL_CLASS_NAME}`;
 const revealKeepSpace = `.${HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME}.${HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME}`;
+const activeHoverGroup = `${hoverGroup}:is(
+  :hover,
+  :focus-visible,
+  :has(:focus-visible),
+  :has(:is(${reveal}, ${revealKeepSpace}) [aria-expanded="true"])
+)`;
 const inputHover = `.${INPUT_HOVER_CLASS_NAME}`;
 
 export const makeHoverableCSS = () => `
@@ -124,9 +130,7 @@ export const makeHoverableCSS = () => `
       overflow: hidden;
     }
 
-    ${hoverGroup}:hover ${reveal},
-    ${hoverGroup}:focus-within ${reveal},
-    ${hoverGroup}:has([aria-expanded="true"]) ${reveal} {
+    ${activeHoverGroup} ${reveal} {
       opacity: 1;
       width: auto;
       overflow: visible;
@@ -137,9 +141,7 @@ export const makeHoverableCSS = () => `
       pointer-events: none;
     }
 
-    ${hoverGroup}:hover ${revealKeepSpace},
-    ${hoverGroup}:focus-within ${revealKeepSpace},
-    ${hoverGroup}:has([aria-expanded="true"]) ${revealKeepSpace} {
+    ${activeHoverGroup} ${revealKeepSpace} {
       opacity: 1;
       pointer-events: auto;
     }
