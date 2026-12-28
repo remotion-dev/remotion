@@ -7,14 +7,19 @@
 	color: #fff;
 	display: inline-flex;
 	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	font-size: 14px;
+	font-weight: 600;
 	gap: 8px;
 	height: 53px;
+	justify-content: center;
+	letter-spacing: -0.01em;
+	line-height: 1;
+	min-width: 198px;
 	padding: 7px 10px;
 	text-decoration: none !important;
 	transition:
 		background-color 120ms ease,
 		transform 120ms ease;
-	width: 198px;
 }
 
 .button:hover {
@@ -35,15 +40,17 @@
 	outline-offset: 3px;
 }
 
-.icon {
-	display: flex;
-	flex: none;
+.button svg {
+	width: 28px;
+	height: 28px;
 }
 
-.label {
-	font-size: 14px;
-	font-weight: 600;
-	letter-spacing: -0.01em;
-	line-height: 1;
-	white-space: nowrap;
+.claude {
+	background: #d97757;
+	border-color: #c96445;
+	justify-content: flex-start;
+}
+
+.claude:hover {
+	background: #e58766;
 }
