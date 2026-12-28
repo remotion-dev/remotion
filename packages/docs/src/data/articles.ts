@@ -8507,6 +8507,15 @@ export const articles = [
 		slug: 'sdk/get-effect-catalog',
 	},
 	{
+		id: 'sdk/get-dropped-media-url',
+		title: 'getDroppedMediaUrl()',
+		relativePath: 'docs/sdk/get-dropped-media-url.mdx',
+		compId: 'articles-docs-sdk-get-dropped-media-url',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-dropped-media-url',
+	},
+	{
 		id: 'sdk/get-asset-type',
 		title: 'getAssetType()',
 		relativePath: 'docs/sdk/get-asset-type.mdx',

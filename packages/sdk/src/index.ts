@@ -185,6 +185,7 @@ export type {
 } from './effects';
 export {getAssetType} from './asset-type';
 export type {AssetType} from './asset-type';
+export {getDroppedMediaUrl} from './dropped-media-url';
 export {getLayerAddition} from './layer-addition';
 export type {LayerAddition} from './layer-addition';
 export {

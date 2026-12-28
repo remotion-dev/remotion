@@ -10,7 +10,7 @@ import {
 import type { EditorSelectionItem } from "@remotion/sdk";
 import type { ActionCore } from "../editor/use-editor-actions";
 import { createLayerActions } from "./actions";
-import { getDroppedMediaUrl, mayContainMedia } from "./media-drag";
+import { getDroppedAddress, mayContainMedia } from "./media-drag";
 import { getMediaRefusalText } from "./media-texts";
 
 const png = new Uint8Array([
@@ -616,17 +616,22 @@ test("only drags with a file or a URL may contain media", () => {
   // Chromium adds a file to the image of another page.
   const both = drag({ "text/uri-list": "https://example.com/a", Files: "" });
   const noAddress = drag({ "text/uri-list": "" });
+  const blob = drag({
+    "text/uri-list": "blob:https://example.com/id",
+    "text/html": '<img src="blob:https://example.com/id">',
+  });
   expect([file, link, both, noAddress].map(mayContainMedia)).toEqual([
     true,
     true,
     true,
     true,
   ]);
-  expect([file, link, both, noAddress].map(getDroppedMediaUrl)).toEqual([
+  expect([file, link, both, noAddress, blob].map(getDroppedAddress)).toEqual([
     null,
     "https://example.com/a.png",
     "https://example.com/a",
     "",
+    "blob:https://example.com/id",
   ]);
   expect(
     [
