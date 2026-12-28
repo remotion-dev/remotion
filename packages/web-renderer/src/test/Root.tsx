@@ -115,6 +115,7 @@ import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {glassPill} from './fixtures/glass-pill';
 import {gradientOrigin} from './fixtures/gradient-origin';
+import {gradientTitleShadow} from './fixtures/gradient-title-shadow';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
 	canvasBackdrop,
@@ -794,6 +795,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
 				<Composition {...gradientOrigin} />
+				<Composition {...gradientTitleShadow} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
 				<Composition {...transformedGradient} />
