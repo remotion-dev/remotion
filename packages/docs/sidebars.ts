@@ -1190,8 +1190,9 @@ const sidebars: SidebarsConfig = {
 		{
 			type: 'category',
 			label: 'Studio',
+			link: {type: 'doc', id: 'studio/index'},
 			items: [
-				'studio/studio',
+				'studio/start',
 				'studio/open-in-editor',
 				'studio/shortcuts',
 				'studio/quick-switcher',

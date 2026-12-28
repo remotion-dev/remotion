@@ -369,6 +369,9 @@ const siteConfig: VercelConfig = {
 		routes.redirect('/docs/audio/muting.md', '/docs/audio/volume.md#muting', {
 			permanent: true,
 		}),
+		routes.redirect('/docs/studio/studio.md', '/docs/studio/start.md', {
+			permanent: true,
+		}),
 		routes.redirect(
 			'/docs/studio/creating-elements',
 			'/docs/elements/creating',
