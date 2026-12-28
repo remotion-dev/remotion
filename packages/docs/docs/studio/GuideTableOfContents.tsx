@@ -29,10 +29,10 @@ export const Editing: React.FC = () => (
 			<strong>Markers</strong>
 			<div>Leave notes at specific points on the timeline.</div>
 		</TOCItem>
-		<TOCItem link="/docs/studio/showing-unmounted-components">
-			<strong>Show unmounted components</strong>
+		<TOCItem link="/docs/studio/timeline-performance">
+			<strong>Timeline performance</strong>
 			<div>
-				See layers on the timeline before they start and after they end.
+				Limit how many unmounted components Studio shows on the timeline.
 			</div>
 		</TOCItem>
 	</Grid>

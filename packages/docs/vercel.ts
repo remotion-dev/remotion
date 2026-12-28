@@ -373,6 +373,16 @@ const siteConfig: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect(
+			'/docs/studio/showing-unmounted-components',
+			'/docs/studio/timeline-performance',
+			{permanent: true},
+		),
+		routes.redirect(
+			'/docs/studio/showing-unmounted-components.md',
+			'/docs/studio/timeline-performance.md',
+			{permanent: true},
+		),
+		routes.redirect(
 			'/docs/studio/creating-elements',
 			'/docs/elements/creating',
 			{permanent: true},

@@ -10084,15 +10084,6 @@ export const articles = [
 		slug: 'studio/shortcuts',
 	},
 	{
-		id: 'studio/showing-unmounted-components',
-		title: 'Showing unmounted components',
-		relativePath: 'docs/studio/showing-unmounted-components.mdx',
-		compId: 'articles-docs-studio-showing-unmounted-components',
-		crumb: 'Remotion Studio',
-		noAi: false,
-		slug: 'studio/showing-unmounted-components',
-	},
-	{
 		id: 'studio/shut-down-studio',
 		title: 'shutDownStudio()',
 		relativePath: 'docs/studio/shut-down-studio.mdx',
@@ -10109,6 +10100,15 @@ export const articles = [
 		crumb: 'Remotion Studio',
 		noAi: false,
 		slug: 'studio/start',
+	},
+	{
+		id: 'studio/timeline-performance',
+		title: 'Timeline performance',
+		relativePath: 'docs/studio/timeline-performance.mdx',
+		compId: 'articles-docs-studio-timeline-performance',
+		crumb: 'Remotion Studio',
+		noAi: false,
+		slug: 'studio/timeline-performance',
 	},
 	{
 		id: 'studio/toggle',

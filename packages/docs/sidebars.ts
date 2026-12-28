@@ -1197,7 +1197,7 @@ const sidebars: SidebarsConfig = {
 				'studio/shortcuts',
 				'studio/quick-switcher',
 				'studio/markers',
-				'studio/showing-unmounted-components',
+				'studio/timeline-performance',
 				'studio/browse-elements',
 				'studio/interactivity',
 				'agents/webmcp',

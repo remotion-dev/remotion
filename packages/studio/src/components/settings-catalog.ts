@@ -49,8 +49,7 @@ export const settingsCatalog = {
 		name: 'Visualize unmounted components',
 		description: 'Affects how many items you see in the timeline at once.',
 		keywords: 'sequence activity limit infinity timeline',
-		documentation:
-			'https://www.remotion.dev/docs/studio/showing-unmounted-components',
+		documentation: 'https://www.remotion.dev/docs/studio/timeline-performance',
 	},
 	preservePitchOnPlayback: {
 		tab: 'studio',
