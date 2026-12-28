@@ -293,7 +293,16 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
-	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+	// CSS reduces overlapping uniform corners to half the shorter side.
+	// Limit the painted radius before applying the compositor allocation cap.
+	const deviceRadius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
+	const radius =
+		chromiumBackdrop && deviceRadius > 0
+			? Math.min(
+					deviceRadius,
+					(Math.min(rect.width, rect.height) * backdropScale) / 2,
+				)
+			: deviceRadius;
 
 	if (
 		!hidden &&
