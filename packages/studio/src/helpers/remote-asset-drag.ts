@@ -60,6 +60,45 @@ export const getRemoteAssetUrlFromHtml = (html: string): string | null => {
 	return fallback && isHttpUrl(fallback) ? decodeHtmlAttribute(fallback) : null;
 };
 
+const getSrcsetUrls = (image: HTMLImageElement, src: string): string[] => {
+	return (image.getAttribute('srcset') ?? '')
+		.split(/\s+[\d.]+[wx]\s*,?\s*|,\s+/)
+		.filter((candidate) => URL.canParse(candidate.trim(), src))
+		.map((candidate) => new URL(candidate.trim(), src).href);
+};
+
+// If an image inside a link is dragged, the uri-list contains the link.
+const getDraggedImageUrl = (
+	dataTransfer: DataTransfer,
+	uriListUrl: string | null,
+): string | null => {
+	// Only Firefox sets it, to the image under the pointer.
+	const firefoxUrl = dataTransfer.getData('application/x-moz-file-promise-url');
+	if (isHttpUrl(firefoxUrl)) {
+		return firefoxUrl;
+	}
+
+	const {body} = new DOMParser().parseFromString(
+		dataTransfer.getData('text/html'),
+		'text/html',
+	);
+	const images = body.querySelectorAll('img');
+	// With text, it is a link that also contains an icon.
+	if (images.length !== 1 || body.textContent?.trim()) {
+		return null;
+	}
+
+	const src = images[0].getAttribute('src')?.trim() ?? '';
+	if (!isHttpUrl(src)) {
+		return null;
+	}
+
+	return uriListUrl !== null &&
+		getSrcsetUrls(images[0], src).includes(new URL(uriListUrl).href)
+		? uriListUrl
+		: src;
+};
+
 export const getRemoteAssetUrlFromDataTransfer = (
 	dataTransfer: DataTransfer | null,
 ): string | null => {
@@ -70,6 +109,11 @@ export const getRemoteAssetUrlFromDataTransfer = (
 	const uriListUrl = getRemoteAssetUrlFromUriList(
 		dataTransfer.getData('text/uri-list'),
 	);
+	const imageUrl = getDraggedImageUrl(dataTransfer, uriListUrl);
+	if (imageUrl) {
+		return imageUrl;
+	}
+
 	if (uriListUrl) {
 		return uriListUrl;
 	}
