@@ -1,4 +1,5 @@
 import type {ProjectedOrigin} from './drawing/calculate-transforms';
+import type {BackdropFilter} from './drawing/draw-backdrop-filter';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
@@ -9,8 +10,11 @@ import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 export type BackdropLayer = {
 	// A root samples its parent for its own filter only. Otherwise descendants
 	// can read through this layer, including everything painted here so far.
-	root: Element | null;
+	root: {element: Element; filter: BackdropFilter} | null;
 	outer: BackdropLayer | null;
+	// A foreground filter or blend needs the sampled image separately
+	// until its own transparent group has finished painting.
+	underlay: {canvas: OffscreenCanvas | null} | null;
 	canvas: OffscreenCanvas;
 	parent: DOMRect;
 	parentScale: number;
@@ -18,7 +22,6 @@ export type BackdropLayer = {
 	scale: number;
 	matrix: DOMMatrix;
 	origin: {x: number; y: number} | null;
-	fading: boolean;
 	masked: boolean;
 };
 

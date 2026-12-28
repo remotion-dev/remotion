@@ -299,9 +299,23 @@ type BackdropOptions = {
 	scale: number;
 };
 
-type BackdropFilter =
+export type BackdropFilter =
 	| {type: 'color'; value: string}
 	| {type: 'blur'; value: string; before: string; after: string};
+
+const isColorOperation = (part: string) =>
+	/^(brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]+\)$/.test(
+		part,
+	);
+
+export const isPointwiseFilter = (filter: string) =>
+	filter !== 'none' &&
+	filter
+		.split(' ')
+		.every(
+			(operation) =>
+				operation.startsWith('opacity(') || isColorOperation(operation),
+		);
 
 // Computed values contain resolved numbers and angles. Keep the order on
 // either side of the single supported blur and reject unsupported lists whole.
@@ -314,12 +328,7 @@ export const parseBackdropFilter = (
 	for (const [index, part] of parts.entries()) {
 		if (part.startsWith('blur(') && blur === -1) {
 			blur = index;
-		} else if (
-			!allowColor ||
-			!/^(brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]+\)$/.test(
-				part,
-			)
-		) {
+		} else if (!allowColor || !isColorOperation(part)) {
 			return null;
 		}
 	}
@@ -889,9 +898,7 @@ export const drawBackdropFilter = async (options: BackdropOptions) => {
 	}
 };
 
-// Sample in panel coordinates so blur mirrors the panel edges, not the
-// axis-aligned bounds of the rotated rectangle.
-export const drawRotatedBackdrop = async (
+export const drawRotatedBackdropColor = async (
 	options: BackdropOptions,
 	matrix: DOMMatrix,
 	parent: DOMRect,
@@ -915,75 +922,33 @@ export const drawRotatedBackdrop = async (
 		.scale(1 / scale);
 	// Color filters are pointwise. Clip the filtered screen pixels instead of
 	// interpolating them twice on the way into and out of panel coordinates.
-	if (options.filter.type === 'color') {
-		const corners = [
-			[0, 0],
-			[width, 0],
-			[width, height],
-			[0, height],
-		].map(([px, py]) => panel.transformPoint({x: px, y: py}));
-		const xs = corners.map((point) => point.x);
-		const ys = corners.map((point) => point.y);
-		const x = Math.max(0, Math.floor(Math.min(...xs)));
-		const y = Math.max(0, Math.floor(Math.min(...ys)));
-		const right = Math.min(context.canvas.width, Math.ceil(Math.max(...xs)));
-		const bottom = Math.min(context.canvas.height, Math.ceil(Math.max(...ys)));
-		if (right <= x || bottom <= y) return true;
-		context.save();
-		try {
-			context.setTransform(panel);
-			const clip = new Path2D();
-			clip.rect(0, 0, width, height);
-			context.clip(clip);
-			return await drawBackdropColor({
-				...options,
-				left: x,
-				top: y,
-				width: right - x,
-				height: bottom - y,
-			});
-		} finally {
-			context.restore();
-		}
-	}
-
-	const layer = new OffscreenCanvas(width, height);
+	const corners = [
+		[0, 0],
+		[width, 0],
+		[width, height],
+		[0, height],
+	].map(([px, py]) => panel.transformPoint({x: px, y: py}));
+	const xs = corners.map((point) => point.x);
+	const ys = corners.map((point) => point.y);
+	const x = Math.max(0, Math.floor(Math.min(...xs)));
+	const y = Math.max(0, Math.floor(Math.min(...ys)));
+	const right = Math.min(context.canvas.width, Math.ceil(Math.max(...xs)));
+	const bottom = Math.min(context.canvas.height, Math.ceil(Math.max(...ys)));
+	if (right <= x || bottom <= y) return true;
+	context.save();
 	try {
-		const ctx = layer.getContext('2d');
-		if (!ctx) return false;
-		using sample = getBackdropSource(
-			options.plane,
-			options.colorState,
-			context.canvas,
-		);
-		if (!sample) return false;
-		ctx.setTransform(panel.inverse());
-		ctx.drawImage(sample.canvas, -sample.x, -sample.y);
-		ctx.resetTransform();
-		// The source is already present on the destination canvas. Keep only
-		// the filtered result here to avoid blending translucent pixels twice.
-		ctx.globalCompositeOperation = 'copy';
-		if (
-			!(await drawBackdropFilter({
-				...options,
-				plane: null,
-				context: ctx,
-				left: 0,
-				top: 0,
-			}))
-		)
-			return false;
-		context.save();
-		try {
-			context.setTransform(panel);
-			context.drawImage(layer, 0, 0);
-		} finally {
-			context.restore();
-		}
-
-		return true;
+		context.setTransform(panel);
+		const clip = new Path2D();
+		clip.rect(0, 0, width, height);
+		context.clip(clip);
+		return await drawBackdropColor({
+			...options,
+			left: x,
+			top: y,
+			width: right - x,
+			height: bottom - y,
+		});
 	} finally {
-		layer.width = 0;
-		layer.height = 0;
+		context.restore();
 	}
 };
