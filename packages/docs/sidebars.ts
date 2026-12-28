@@ -1731,6 +1731,7 @@ const sidebars: SidebarsConfig = {
 				'standalone',
 				'miscellaneous/emojis',
 				'miscellaneous/cross-origin-isolation',
+				'miscellaneous/content-security-policy',
 				'cors-issues',
 				'react-native',
 				'detect-remotion',

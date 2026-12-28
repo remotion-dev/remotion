@@ -1,0 +1,42 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-miscellaneous-content-security-policy.png
+title: 'Content Security Policy'
+sidebar_label: 'Content Security Policy (CSP)'
+crumb: 'Miscellaneous'
+---
+
+# Content Security Policy<AvailableFrom v="4.0.552" />
+
+By default, [`<Player>`](/docs/player/player) and [`@remotion/web-renderer`](/docs/web-renderer) add `<style>` elements to the page. If a Content Security Policy (CSP) blocks these elements, provide a stylesheet that the policy allows.
+
+Add exactly one of the following elements to `<head>`. All Players and client-side renders in the document share this stylesheet. Start with an empty stylesheet and reserve it for Remotion.
+
+Place it before the app's stylesheets so that app styles win when selectors have equal specificity. The stylesheet must be loaded and active before the first Player mounts or a render starts.
+
+## With a nonce
+
+Generate a fresh, unpredictable nonce for each response. Replace `{{nonce}}` with the same value in the CSP header and the HTML.
+
+```text title="HTTP response header"
+Content-Security-Policy: style-src 'nonce-{{nonce}}'
+```
+
+```html title="Document head"
+<style data-remotion-styles nonce="{{nonce}}"></style>
+```
+
+## With `style-src 'self'`
+
+Serve an empty CSS file from the same origin as the page.
+
+```html title="Document head"
+<link rel="stylesheet" href="/remotion.css" data-remotion-styles />
+```
+
+If the app adds the `<link>` dynamically, wait for its `load` event.
+
+## Troubleshooting
+
+Remotion throws an error if multiple elements have `data-remotion-styles` or if it cannot use the marked stylesheet. Check that the stylesheet is loaded, enabled and allowed by [`style-src`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src) or, if set, `style-src-elem`.
+
+This setup covers Remotion's stylesheets only. The app's own styles must also comply with the policy. If the policy blocks [`style` attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src-attr) in server-rendered HTML, mount the Player on the client.

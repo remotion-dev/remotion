@@ -521,14 +521,18 @@ const PlayerFn = <
 	if (typeof window !== 'undefined') {
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		useLayoutEffect(() => {
-			// Inject CSS only on client, and also only after the Player has hydrated
-			Internals.CSSUtils.injectCSS(
+			const internalClassName =
+				overrideInternalClassName === undefined
+					? playerCssClassname()
+					: CSS.escape(overrideInternalClassName);
+			return Internals.CSSUtils.injectPreviewCSS(
 				Internals.CSSUtils.makeDefaultPreviewCSS(
-					`.${playerCssClassname(overrideInternalClassName)}`,
+					`.${internalClassName}`,
 					'#fff',
 				),
+				logLevel,
 			);
-		}, [overrideInternalClassName]);
+		}, [overrideInternalClassName, logLevel]);
 	}
 
 	const playbackRange = useMemo(

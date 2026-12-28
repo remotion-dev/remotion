@@ -5,6 +5,7 @@ import {
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {setSvgStyle} from './set-svg-style';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
 
@@ -464,10 +465,7 @@ const overrideInlineInputs = (
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
 		return null;
 	const original = getRepairedStyle(parent) ?? parent.getAttribute('style');
-	const restore = () => {
-		if (original === null) parent.removeAttribute('style');
-		else parent.setAttribute('style', original);
-	};
+	const restore = () => setSvgStyle(parent, original);
 
 	const computed = getComputedStyle(parent);
 	if (
@@ -1710,10 +1708,12 @@ export const turnSvgIntoDrawable = (
 	if (hasRepairedStyles) {
 		[
 			svgForSerialization,
-			...svgForSerialization.querySelectorAll('[style]'),
+			...svgForSerialization.querySelectorAll<SVGElement | HTMLElement>(
+				'[style]',
+			),
 		].forEach((element, index) => {
 			const style = repairedStyles[index];
-			if (style !== null) element.setAttribute('style', style);
+			if (style !== null) setSvgStyle(element, style);
 		});
 	}
 
@@ -1737,7 +1737,7 @@ export const turnSvgIntoDrawable = (
 				}
 			}
 
-			children[index].setAttribute('style', declarations);
+			setSvgStyle(children[index], declarations);
 		});
 	}
 
@@ -1980,18 +1980,10 @@ export const turnSvgIntoDrawable = (
 	const serializedSvg = serializeSvg(imageRoot);
 
 	for (const child of childOpacities) {
-		if (child.style === null) {
-			child.child.removeAttribute('style');
-		} else {
-			child.child.setAttribute('style', child.style);
-		}
+		setSvgStyle(child.child, child.style);
 	}
 
-	if (originalStyle === null) {
-		svg.removeAttribute('style');
-	} else {
-		svg.setAttribute('style', originalStyle);
-	}
+	setSvgStyle(svg, originalStyle);
 
 	if (needsExplicitDimensions) {
 		if (originalWidth === null) {

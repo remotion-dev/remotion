@@ -5022,6 +5022,15 @@ export const articles = [
 		slug: 'miscellaneous/cloud-gpu',
 	},
 	{
+		id: 'miscellaneous/content-security-policy',
+		title: 'Content Security Policy',
+		relativePath: 'docs/miscellaneous/content-security-policy.mdx',
+		compId: 'articles-docs-miscellaneous-content-security-policy',
+		crumb: 'Miscellaneous',
+		noAi: false,
+		slug: 'miscellaneous/content-security-policy',
+	},
+	{
 		id: 'cross-origin-isolation',
 		title: 'Cross-Origin Isolation',
 		relativePath: 'docs/miscellaneous/cross-origin-isolation.mdx',

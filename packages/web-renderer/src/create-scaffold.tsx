@@ -265,8 +265,9 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const scaffoldClassName = `remotion-scaffold-${Math.random().toString(36).substring(2, 15)}`;
 	div.className = scaffoldClassName;
 
-	const cleanupCSS = Internals.CSSUtils.injectCSS(
+	const cleanupCSS = Internals.CSSUtils.injectPreviewCSS(
 		Internals.CSSUtils.makeDefaultPreviewCSS(`.${scaffoldClassName}`, 'white'),
+		logLevel,
 	);
 
 	wrapper.appendChild(div);
