@@ -317,6 +317,7 @@ export const videoIteratorManager = async ({
 
 	const redrawCurrentFrame = async (
 		target: VideoFrameMetadata,
+		nonce: Nonce | null,
 	): Promise<void> => {
 		if (!lastDrawnFrame) {
 			return;
@@ -346,8 +347,8 @@ export const videoIteratorManager = async ({
 		}
 
 		const picture = lastDrawnFrame;
-		const painted = await paintFrame(frame, picture.mediaTime, null);
-		if (!painted || destroyed) {
+		const painted = await paintFrame(frame, picture.mediaTime, nonce);
+		if (!painted || destroyed || nonce?.isStale()) {
 			return;
 		}
 
@@ -500,7 +501,7 @@ export const videoIteratorManager = async ({
 					chainState !== lastPaintedEffectChainState) &&
 				(effects.length > 0 || lastPaintedEffects.length > 0)
 			) {
-				await redrawCurrentFrame(target);
+				await redrawCurrentFrame(target, null);
 			} else if (lastDrawnFrame.localFrame !== localFrame) {
 				lastDrawnFrame = {frame, ...target};
 				getOnVideoFrameCallback()?.(frame.canvas, target);
