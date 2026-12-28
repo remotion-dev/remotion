@@ -13,7 +13,10 @@ export type Layer = Pick<
 
 // Computed longhands can have different list lengths. CSS cycles each
 // list independently, starting with the topmost image.
-export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
+const parseLayers = (
+	style: CSSStyleDeclaration,
+	blended: boolean,
+): Layer[] | null => {
 	const serialized = style.backgroundImage;
 	// Computed image functions are separated by a comma after the closing
 	// parenthesis. A disabled overlay still occupies a slot in each list.
@@ -36,16 +39,12 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 		return (index: number) => values[index % values.length];
 	};
 
-	const clip = layerValues(style.backgroundClip);
 	const blend = layerValues(style.backgroundBlendMode);
-	// Separate box clips can share the border-box surface.
-	// Text masks still need a common coverage mask.
+	if (images.some((_, i) => blend(i) !== 'normal') !== blended) return null;
+	const clip = layerValues(style.backgroundClip);
 	if (
-		images.some((_, i) => blend(i) !== 'normal') &&
-		images.some((_, i) => clip(i) !== clip(0)) &&
-		images.some(
-			(_, i) => !['content-box', 'border-box', 'padding-box'].includes(clip(i)),
-		)
+		blended &&
+		(clip(0) === 'text' || images.some((_, i) => clip(i) !== clip(0)))
 	)
 		return null;
 	const origin = layerValues(style.backgroundOrigin);
@@ -62,3 +61,10 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 		backgroundSize: size(index),
 	}));
 };
+
+// Only independently painted layers need the renderer's group filter pass.
+export const getLinearLayers = (style: CSSStyleDeclaration) =>
+	parseLayers(style, false);
+
+export const getBlendedLayers = (style: CSSStyleDeclaration) =>
+	parseLayers(style, true);

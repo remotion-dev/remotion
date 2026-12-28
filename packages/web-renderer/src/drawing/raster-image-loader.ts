@@ -1,8 +1,4 @@
-type RasterImageResource = {
-	image: ImageBitmap;
-	blob: Blob;
-	dataUrl: string | null;
-};
+type RasterImageResource = {image: ImageBitmap; blob: Blob};
 
 type CacheEntry = {
 	promise: Promise<RasterImageResource>;
@@ -133,7 +129,7 @@ const loadRasterImage = async ({
 			);
 		}
 
-		return {image: await createImageBitmap(blob), blob, dataUrl: null};
+		return {image: await createImageBitmap(blob), blob};
 	})();
 	operation.then(
 		(resource) => {
@@ -231,14 +227,8 @@ export const imageBlobDataUrl = async (
 // SVG image documents cannot fetch the original URL themselves. Embed the
 // bytes already fetched and validated by the incumbent raster resource loader.
 export const getEmbeddedRasterImage = async (request: RasterImageRequest) => {
-	const resource: RasterImageResource = await getRasterImageResource(request);
-	// A moving panel can reuse the same raster on every frame. Keep its
-	// encoded bytes only for the lifetime of the loader's existing entry.
-	resource.dataUrl ??= await imageBlobDataUrl(
-		resource.blob,
-		request.state.signal,
-	);
-	return {image: resource.image, src: resource.dataUrl};
+	const {blob, image} = await getRasterImageResource(request);
+	return {image, src: await imageBlobDataUrl(blob, request.state.signal)};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.

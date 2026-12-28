@@ -26,11 +26,7 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {
-	drawRoundedFill,
-	hasRepeatingGradient,
-	needsBlendedGradient,
-} from './rounded-fill';
+import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -827,16 +823,12 @@ export const drawElement = async ({
 		!shadowBox &&
 		!hidden &&
 		(nativeGradient ||
-			needsBlendedGradient(computedStyle) ||
 			slices ||
 			outlined ||
 			computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			textMask: false,
-			paintOutline: true,
-			rasterState: internalState.rasterImageLoaderState,
 			slices,
 			ctx: context,
 			element,
@@ -867,26 +859,12 @@ export const drawElement = async ({
 				inset: false,
 			});
 		const layers = getLinearLayers(computedStyle);
-		const blended = layers?.some(
-			(image) => image.backgroundBlendMode !== 'normal',
-		)
-			? layers
-			: null;
-		const last = blended ? 0 : (layers?.length ?? 1) - 1;
+		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
-			const layer =
-				blended?.find((image) => image.backgroundImage !== 'none') ??
-				layers?.[i] ??
-				computedStyle;
-			const clip = blended?.some(
-				(image) => image.backgroundClip !== layer.backgroundClip,
-			)
-				? 'border-box'
-				: layers
-					? layer.backgroundClip
-					: backgroundClip;
+			const layer = layers?.[i] ?? computedStyle;
+			const clip = layers ? layer.backgroundClip : backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
 				ctx: context,
@@ -918,8 +896,6 @@ export const drawElement = async ({
 						? totalMatrix
 						: null,
 				layer,
-				blended,
-				borderRadius,
 				blurred,
 				hasCssTransform,
 				snapGradientBox:
