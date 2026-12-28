@@ -722,8 +722,8 @@ export const processNode = async ({
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
+		totalMatrix.a > 0 &&
+		totalMatrix.d === totalMatrix.a &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
 		!precompositing.needs3DTransformViaWebGL &&
@@ -739,6 +739,12 @@ export const processNode = async ({
 				!element.hasChildNodes())) &&
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
+					getSnappedBox: () =>
+						transforms.snapGradientBox(
+							dimensions,
+							new DOMRect(),
+							internalState.layoutTranslation,
+						),
 					ctx: context,
 					filter: precompositing.needsFilterPrecompositing,
 					visibility:
@@ -750,7 +756,21 @@ export const processNode = async ({
 							: null,
 					element,
 					style: computedStyle,
-					dimensions,
+					// For borderless cards, snap fractional positions without resizing
+					// the box or moving the origin used to measure clipped children.
+					dimensions:
+						!transforms.hasCssTransform &&
+						(computedStyle.borderWidth !== '0px' ||
+							(computedStyle.overflow === 'visible' &&
+								Number.isInteger(dimensions.width) &&
+								Number.isInteger(dimensions.height) &&
+								(element.currentCSSZoom ?? 1) === 1))
+							? transforms.snapGradientBox(
+									dimensions,
+									new DOMRect(),
+									internalState.layoutTranslation,
+								)
+							: dimensions,
 					totalMatrix,
 					parentRect,
 					// The caller applies group opacity when compositing the layer root.
