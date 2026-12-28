@@ -88,7 +88,7 @@ Use this for knowledge about compositions, animations, layout, typography, media
 
 ### `/remotion-studio`
 
-Launch the Studio to see a preview of your video.
+[Launch the Studio](https://www.remotion.dev/docs/studio/start#using-an-ai-agent) to preview your video.
 
 > `/remotion-studio`
 
