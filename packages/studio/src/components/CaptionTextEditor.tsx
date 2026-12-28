@@ -1,11 +1,10 @@
 import type {Caption} from '@remotion/captions';
 import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {
-	getDividerColor,
+	DIVIDER_BORDER,
 	BACKGROUND,
 	BLUE,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WHITE,
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
@@ -31,7 +30,7 @@ const list: React.CSSProperties = {
 const row: React.CSSProperties = {
 	alignItems: 'center',
 	backgroundColor: 'var(--remotion-active-caption-background, transparent)',
-	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
+	borderBottom: DIVIDER_BORDER,
 	display: 'grid',
 	gap: 8,
 	gridTemplateColumns: '100px minmax(0, 1fr) 24px',

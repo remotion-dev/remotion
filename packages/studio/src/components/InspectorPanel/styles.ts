@@ -1,9 +1,8 @@
 import type React from 'react';
 import {
-	getDividerColor,
+	DIVIDER_COLOR,
 	BACKGROUND,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_40,
@@ -39,7 +38,7 @@ export const inspectorOverviewSection: React.CSSProperties = {
 };
 
 export const sequenceHeaderDivider: React.CSSProperties = {
-	backgroundColor: getDividerColor(LINE_COLOR),
+	backgroundColor: DIVIDER_COLOR,
 	flexShrink: 0,
 	height: 1,
 	margin: '4px 0',

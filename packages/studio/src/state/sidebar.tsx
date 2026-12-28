@@ -6,7 +6,6 @@ import React, {
 	useState,
 } from 'react';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 
 export const SIDEBAR_RESPONSIVE_BREAKPOINTS = {
@@ -51,38 +50,13 @@ const storageKey = (sidebar: Sidebars) => {
 	return 'remotion.sidebarCollapsing.v2';
 };
 
-const readSidebarPreference = (
-	classicKey: string,
-	experimentalKey: string,
-	defaultValue: string,
-): string => {
-	const storage = window.localStorage;
-	const classicValue = storage.getItem(classicKey) ?? defaultValue;
-	if (!getStudioExperimentalNewLayout()) {
-		return classicValue;
-	}
-
-	const experimentalValue = storage.getItem(experimentalKey);
-	if (experimentalValue !== null) {
-		return experimentalValue;
-	}
-
-	storage.setItem(experimentalKey, classicValue);
-	return classicValue;
-};
-
 const getSavedCollapsedState = (side: Sidebars): SidebarCollapsedState => {
-	const key = storageKey(side);
-	const state = readSidebarPreference(key, `${key}.experimental`, 'responsive');
+	const state = window.localStorage.getItem(storageKey(side));
 	return state === 'expanded' || state === 'collapsed' ? state : 'responsive';
 };
 
 const saveCollapsedState = (type: SidebarCollapsedState, sidebar: Sidebars) => {
-	const key = storageKey(sidebar);
-	window.localStorage.setItem(
-		getStudioExperimentalNewLayout() ? `${key}.experimental` : key,
-		type,
-	);
+	window.localStorage.setItem(storageKey(sidebar), type);
 };
 
 export const SidebarContext = createContext<Context>({
@@ -125,11 +99,7 @@ export const SidebarContextProvider: React.FC<{
 		useState(false);
 
 	const [selectedSidebarPanel, setPanel] = useState<SidebarPanel>(() => {
-		const saved = readSidebarPreference(
-			'remotion.sidebarPanel',
-			activityPanelStorageKey,
-			'compositions',
-		);
+		const saved = window.localStorage.getItem(activityPanelStorageKey);
 		return saved === 'assets' || saved === 'renders' ? saved : 'compositions';
 	});
 	const setSelectedSidebarPanel = useCallback((panel: SidebarPanel) => {
@@ -165,12 +135,11 @@ export const SidebarContextProvider: React.FC<{
 
 	const mobileLayout = useMobileLayout();
 	const narrowLeftSidebar = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.left);
-	const expanded = mobileLayout
-		? leftSidebarOverlayOpen
-		: sidebarCollapsedState.left === 'expanded' ||
-			(sidebarCollapsedState.left === 'responsive' && !narrowLeftSidebar);
+	const expanded =
+		sidebarCollapsedState.left === 'expanded' ||
+		(sidebarCollapsedState.left === 'responsive' && !narrowLeftSidebar);
 	useEffect(() => {
-		if (getStudioExperimentalNewLayout() && !mobileLayout) {
+		if (!mobileLayout) {
 			setLeftSidebarOverlayOpen(false);
 		}
 	}, [mobileLayout]);

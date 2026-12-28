@@ -16,7 +16,6 @@ import {
 import {getKeysToExpand} from '../helpers/create-folder-tree';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {
 	closedAllCanvasTabsStorageKey,
 	getNavigationWindow,
@@ -30,7 +29,6 @@ import {
 } from '../state/composition-list';
 import {FolderContext} from '../state/folders';
 import {SidebarContext} from '../state/sidebar';
-import {explorerSidebarTabs} from './ExplorerPanelRef';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 import {useSelectAsset} from './use-select-asset';
 import {useStaticFiles} from './use-static-files';
@@ -65,9 +63,7 @@ export const useSelectComposition = () => {
 				pushUrl(`/${c.id}`);
 			}
 
-			if (!getStudioExperimentalNewLayout()) {
-				explorerSidebarTabs.current?.selectCompositionPanel();
-			} else if (selectedSidebarPanel === 'assets') {
+			if (selectedSidebarPanel === 'assets') {
 				setSelectedSidebarPanel('compositions');
 			}
 

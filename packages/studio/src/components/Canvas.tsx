@@ -264,9 +264,12 @@ export const Canvas: React.FC<{
 	const [isAddingAsset, setIsAddingAsset] = useState(false);
 	const [compositionDropPreview, setCompositionDropPreview] =
 		useState<CompositionDropPreview | null>(null);
-	const [assetResolution, setAssetResolution] = useState<AssetMetadata | null>(
-		null,
-	);
+	const [loadedAsset, setLoadedAsset] = useState<{
+		content: CanvasContent;
+		metadata: AssetMetadata;
+	} | null>(null);
+	const assetResolution =
+		loadedAsset?.content === canvasContent ? loadedAsset.metadata : null;
 	const metadataRequestRef = useRef(0);
 
 	const currentCompositionId =
@@ -750,12 +753,12 @@ export const Canvas: React.FC<{
 			return;
 		}
 
-		setAssetResolution(metadata);
+		setLoadedAsset({content: canvasContent, metadata});
 		setCurrentAssetMetadata(getAssetPreviewMetadata({canvasContent, metadata}));
 	}, [canvasContent, setCurrentAssetMetadata]);
 
 	const fetchMetadata = useCallback(() => {
-		setAssetResolution(null);
+		setLoadedAsset(null);
 		return loadMetadata();
 	}, [loadMetadata]);
 

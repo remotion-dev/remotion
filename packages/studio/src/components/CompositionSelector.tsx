@@ -23,7 +23,6 @@ import {
 	useOptimisticCompositionOperations,
 } from '../helpers/optimistic-composition-operations';
 import {ExpandedFoldersContext} from '../helpers/persist-open-folders';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {FolderContext} from '../state/folders';
 import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
@@ -37,7 +36,6 @@ import {ContextMenuForTarget} from './ContextMenu';
 import {CompositionPanelFooter} from './ExplorerPanelFooter';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
-import {ExplorerQuickSwitcherTrigger} from './QuickSwitcher/ExplorerQuickSwitcherTrigger';
 import {getRootCompositionMenuItems} from './root-composition-menu-items';
 
 export const useCompositionNavigation = () => {
@@ -162,7 +160,6 @@ const getAutoScrollSpeed = ({
 export const CompositionSelector: React.FC<{
 	readonly onCompositionSelected: (() => void) | null;
 }> = ({onCompositionSelected}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {compositions, canvasContent, folders} = useContext(
 		Internals.CompositionManager,
 	);
@@ -414,12 +411,6 @@ export const CompositionSelector: React.FC<{
 				triggerRef={listRef}
 				getItems={getRootContextMenuItems}
 			/>
-			{experimentalLayout ? null : (
-				<ExplorerQuickSwitcherTrigger
-					mode="compositions"
-					getActions={getRootContextMenuItems}
-				/>
-			)}
 			<div
 				ref={listRef}
 				className="__remotion-vertical-scrollbar"
@@ -460,12 +451,10 @@ export const CompositionSelector: React.FC<{
 					<div data-composition-root-reorder-line style={rootReorderLine} />
 				) : null}
 			</div>
-			{experimentalLayout ? (
-				<CompositionPanelFooter
-					menuItems={menuItems}
-					sortOrder={compositionSortOrder}
-				/>
-			) : null}
+			<CompositionPanelFooter
+				menuItems={menuItems}
+				sortOrder={compositionSortOrder}
+			/>
 		</div>
 	);
 };

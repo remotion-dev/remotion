@@ -47,7 +47,6 @@ import {
 	projectEffectSequence,
 } from '../helpers/optimistic-effect-projection';
 import {getRenderOutputPlaybackTarget} from '../helpers/render-output-playback';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {useTimelineInOutFramePosition} from '../state/in-out';
@@ -975,7 +974,7 @@ export const WebMcp: FC = () => {
 					name: 'remove_video_background',
 					title: 'Remove video background',
 					description:
-						'Remove the background from a video asset in the public folder and add the work to the Jobs queue. If assetPath is omitted, the asset currently open in Studio is used.',
+						'Remove the background from a video asset in the public folder and add the job to the Renders tab. If assetPath is omitted, the asset currently open in Studio is used.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -1345,29 +1344,27 @@ export const WebMcp: FC = () => {
 				},
 				{signal: controller.signal},
 			),
-			getStudioExperimentalNewLayout()
-				? modelContext.registerTool(
-						{
-							name: 'open_settings',
-							title: 'Open Studio Settings',
-							description:
-								'Open the Settings canvas tab or focus it if it is already open.',
-							inputSchema: {
-								type: 'object',
-								properties: {},
-								additionalProperties: false,
-							},
-							annotations: {readOnlyHint: false},
-							execute: () => {
-								flushSync(() => openSettings(null, null));
-								return Promise.resolve({
-									currentContent: currentContentRef.current,
-								});
-							},
-						},
-						{signal: controller.signal},
-					)
-				: null,
+			modelContext.registerTool(
+				{
+					name: 'open_settings',
+					title: 'Open Studio Settings',
+					description:
+						'Open the Settings canvas tab or focus it if it is already open.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: () => {
+						flushSync(() => openSettings(null, null));
+						return Promise.resolve({
+							currentContent: currentContentRef.current,
+						});
+					},
+				},
+				{signal: controller.signal},
+			),
 			modelContext.registerTool(
 				{
 					name: 'get_sequences',

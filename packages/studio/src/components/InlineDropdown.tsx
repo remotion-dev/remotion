@@ -144,7 +144,6 @@ const InlineDropdownMenu = ({
 								menuTrigger={
 									triggerRef.current?.querySelector('button') ?? null
 								}
-								onNextMenu={noop}
 								onPreviousMenu={noop}
 								values={values}
 								onHide={onHide}

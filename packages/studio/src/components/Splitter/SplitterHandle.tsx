@@ -10,7 +10,6 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
@@ -346,8 +345,7 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: context.id === 'sidebar-to-preview' &&
-							  getStudioExperimentalNewLayout()
+						: context.id === 'sidebar-to-preview'
 							? fullHeightSidebarHandle
 							: containerColumn
 			}

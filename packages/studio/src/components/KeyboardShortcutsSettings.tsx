@@ -16,7 +16,7 @@ import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BLACK_ALPHA_60,
-	SUBTLE_DIVIDER_BORDER,
+	DIVIDER_BORDER,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
 	TRANSPARENT,
@@ -70,7 +70,7 @@ const shortcutSectionTitle: React.CSSProperties = {
 
 const shortcutRow: React.CSSProperties = {
 	alignItems: 'center',
-	borderBottom: SUBTLE_DIVIDER_BORDER,
+	borderBottom: DIVIDER_BORDER,
 	columnGap: 4,
 	display: 'grid',
 	gridTemplateColumns: 'minmax(0, 1fr) minmax(76px, max-content) 14px',

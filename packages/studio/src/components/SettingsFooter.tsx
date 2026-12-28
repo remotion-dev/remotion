@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {restartStudio} from '../api/restart-studio';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BLUE, CURRENT_COLOR, LIGHT_TEXT} from '../helpers/colors';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {InspectorOpenInEditor} from './InspectorOpenInEditor';
 import {InspectorQuickAction} from './InspectorPanel/common';
 import {Spacing} from './layout';
@@ -13,12 +12,15 @@ import {useSettings} from './SettingsContext';
 
 const footer: React.CSSProperties = {
 	flex: 'none',
+	minWidth: 0,
 };
 
 const footerRow: React.CSSProperties = {
 	alignItems: 'center',
 	display: 'flex',
-	height: 28,
+	flexWrap: 'wrap',
+	minHeight: 28,
+	gap: 4,
 	justifyContent: 'space-between',
 };
 
@@ -29,7 +31,7 @@ const configFileHint: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	fontSize: 13,
 	lineHeight: '20px',
-	whiteSpace: 'nowrap',
+	flexWrap: 'wrap',
 };
 
 const configFileName: React.CSSProperties = {
@@ -48,10 +50,9 @@ const externalLinkIndicator: React.CSSProperties = {
 	width: 12,
 };
 
-export const SettingsModalFooter: React.FC<{
+export const SettingsFooter: React.FC<{
 	readonly showLicenseFaq: boolean;
 }> = ({showLicenseFaq}) => {
-	const allowWrapping = getStudioExperimentalNewLayout() || showLicenseFaq;
 	const {restartRequired} = useContext(StudioServerConnectionCtx);
 	const {studioRuntimeConfig} = useSettings();
 	const [restarting, setRestarting] = useState(false);
@@ -78,29 +79,9 @@ export const SettingsModalFooter: React.FC<{
 	}, []);
 
 	return (
-		<ModalFooterContainer
-			style={allowWrapping ? {...footer, minWidth: 0} : footer}
-		>
-			<div
-				style={
-					allowWrapping
-						? {
-								...footerRow,
-								flexWrap: 'wrap',
-								height: 'auto',
-								minHeight: 28,
-								gap: 4,
-							}
-						: footerRow
-				}
-			>
-				<div
-					style={
-						allowWrapping
-							? {...configFileHint, flexWrap: 'wrap', whiteSpace: 'normal'}
-							: configFileHint
-					}
-				>
+		<ModalFooterContainer style={footer}>
+			<div style={footerRow}>
+				<div style={configFileHint}>
 					{restartRequired ? (
 						'Restart the server to apply changes'
 					) : studioRuntimeConfig?.configFileStudioSettings === null ? (

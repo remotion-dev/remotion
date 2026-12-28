@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import {Internals} from 'remotion';
 import {checkFullscreenSupport} from '../helpers/check-fullscreen-support';
-import {getDividerColor, BACKGROUND, BLACK_ALPHA_50} from '../helpers/colors';
+import {BACKGROUND, DIVIDER_COLOR} from '../helpers/colors';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {
 	useIsStill,
@@ -44,7 +44,7 @@ const container: React.CSSProperties = {
 	display: 'flex',
 	position: 'relative',
 	justifyContent: 'center',
-	boxShadow: `inset 0 1px var(--remotion-preview-toolbar-line-color, ${getDividerColor(BLACK_ALPHA_50)})`,
+	boxShadow: `inset 0 1px ${DIVIDER_COLOR}`,
 	alignItems: 'center',
 	flexDirection: 'row',
 	background: BACKGROUND,
@@ -152,11 +152,7 @@ export const PreviewToolbar: React.FC<{
 	const isFullscreenSupported = checkFullscreenSupport();
 
 	return (
-		<div
-			ref={ref}
-			style={containerStyle}
-			className="css-reset remotion-preview-toolbar"
-		>
+		<div ref={ref} style={containerStyle} className="css-reset">
 			<div className="remotion-preview-toolbar-splitter" style={splitter}>
 				<SplitterHandle
 					label={null}

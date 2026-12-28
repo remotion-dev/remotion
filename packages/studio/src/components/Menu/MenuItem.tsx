@@ -1,5 +1,4 @@
 import {PlayerInternals} from '@remotion/player';
-import type {SetStateAction} from 'react';
 import React, {useCallback, useLayoutEffect, useMemo, useRef} from 'react';
 import ReactDOM from 'react-dom';
 import {
@@ -7,11 +6,11 @@ import {
 	HOVERABLE_CLASS_NAME,
 	selectableHoverStyle,
 } from '../../helpers/hoverable';
+import {noop} from '../../helpers/noop';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
 import {navigationIconButtonStyle, WORKSPACE_CORNER_RADIUS} from '../layout';
 import {MENU_TOOLBAR_HEIGHT} from '../menu-toolbar-height';
@@ -30,20 +29,15 @@ const container: React.CSSProperties = {
 	fontSize: 13,
 	height: MENU_ITEM_HEIGHT,
 	justifyContent: 'center',
-	padding: '0 8px',
+	borderRadius: WORKSPACE_CORNER_RADIUS,
+	...navigationIconButtonStyle,
 	cursor: 'default',
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	border: 'none',
 };
 
-export type MenuId =
-	| 'remotion'
-	| 'file'
-	| 'view'
-	| 'composition'
-	| 'tools'
-	| 'help';
+type MenuId = 'remotion' | 'file' | 'view' | 'composition' | 'tools' | 'help';
 
 export type Menu = {
 	id: MenuId;
@@ -57,34 +51,17 @@ export type Menu = {
 };
 
 export const MenuItem: React.FC<{
-	readonly label: React.ReactNode;
-	readonly id: MenuId;
-	readonly selected: boolean;
-	readonly onItemSelected: (s: SetStateAction<string | null>) => void;
-	readonly onItemHovered: (id: MenuId) => void;
-	readonly onItemQuit: () => void;
-	readonly onPreviousMenu: () => void;
-	readonly onNextMenu: () => void;
 	readonly menu: Menu;
-	readonly leaveLeftPadding: boolean;
-}> = ({
-	label: itemName,
-	selected,
-	id,
-	onItemSelected,
-	onItemHovered,
-	onItemQuit,
-	onPreviousMenu,
-	onNextMenu,
-	menu,
-}) => {
+	readonly selected: boolean;
+	readonly setSelected: React.Dispatch<React.SetStateAction<boolean>>;
+	readonly onItemQuit: () => void;
+}> = ({menu, selected, setSelected, onItemQuit}) => {
 	const ref = useRef<HTMLButtonElement>(null);
 	const size = PlayerInternals.useElementSize(ref, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
 	});
 	const {tabIndex, getPortal} = useZIndex();
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const refreshSize = size?.refresh;
 	useLayoutEffect(() => {
 		if (selected) {
@@ -95,13 +72,9 @@ export const MenuItem: React.FC<{
 	const containerStyle = useMemo((): React.CSSProperties => {
 		return {
 			...container,
-			borderRadius: id === 'remotion' ? WORKSPACE_CORNER_RADIUS : 3,
-			...(experimentalLayout && id === 'remotion'
-				? navigationIconButtonStyle
-				: null),
 			...selectableHoverStyle(selected),
 		};
-	}, [experimentalLayout, id, selected]);
+	}, [selected]);
 
 	const portalStyle = useMemo((): React.CSSProperties | null => {
 		if (!selected || !size) {
@@ -111,18 +84,10 @@ export const MenuItem: React.FC<{
 		return {
 			...menuContainerTowardsBottom,
 			left: size.left,
-			transform: experimentalLayout
-				? `translateX(min(0px, calc(${size.windowSize.width - size.left}px - 100%)))`
-				: undefined,
+			transform: `translateX(min(0px, calc(${size.windowSize.width - size.left}px - 100%)))`,
 			top: size.top + size.height + MENU_ITEM_VERTICAL_MARGIN,
 		};
-	}, [experimentalLayout, selected, size]);
-
-	// Not for styling (which is done via CSS :hover), but for switching
-	// between menus when a menu is already open.
-	const onPointerEnter = useCallback(() => {
-		onItemHovered(id);
-	}, [id, onItemHovered]);
+	}, [selected, size]);
 
 	const onPointerDown: React.PointerEventHandler<HTMLButtonElement> =
 		useCallback(
@@ -133,7 +98,7 @@ export const MenuItem: React.FC<{
 					return;
 				}
 
-				onItemSelected(id);
+				setSelected(true);
 
 				startCapturedPointerSession({
 					event: e.nativeEvent,
@@ -151,7 +116,7 @@ export const MenuItem: React.FC<{
 					},
 				});
 			},
-			[id, onItemQuit, onItemSelected],
+			[onItemQuit, setSelected],
 		);
 
 	const onMenuPointerDown = useCallback(
@@ -171,11 +136,9 @@ export const MenuItem: React.FC<{
 				return;
 			}
 
-			onItemSelected((p) => {
-				return p === null ? id : null;
-			});
+			setSelected((previous) => !previous);
 		},
-		[id, onItemSelected],
+		[setSelected],
 	);
 
 	const outerStyle = useMemo(() => {
@@ -191,16 +154,15 @@ export const MenuItem: React.FC<{
 				ref={ref}
 				role="button"
 				aria-label={menu.ariaLabel ?? undefined}
-				aria-expanded={experimentalLayout ? selected : undefined}
+				aria-expanded={selected}
 				tabIndex={tabIndex}
-				onPointerEnter={onPointerEnter}
 				onPointerDown={onPointerDown}
 				onClick={onClick}
 				style={containerStyle}
 				type="button"
 				className={`${MENU_INITIATOR_CLASSNAME} ${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 			>
-				{itemName}
+				{menu.label}
 			</button>
 			{portalStyle
 				? ReactDOM.createPortal(
@@ -209,8 +171,7 @@ export const MenuItem: React.FC<{
 								<div style={portalStyle} onPointerDown={onMenuPointerDown}>
 									<MenuContent
 										menuTrigger={ref.current}
-										onNextMenu={onPreviousMenu}
-										onPreviousMenu={onNextMenu}
+										onPreviousMenu={noop}
 										values={menu.items}
 										onHide={onItemQuit}
 										leaveLeftSpace={menu.leaveLeftPadding}

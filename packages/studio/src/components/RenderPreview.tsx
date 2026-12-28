@@ -10,6 +10,7 @@ import {
 	getRenderOutputVideoClock,
 	getMediaPreviewClock,
 } from '../helpers/use-media-metadata';
+import {SetRenderOutputMetadataContext} from '../state/render-output-metadata';
 import {FilePreview} from './FilePreview';
 
 const msgStyle: React.CSSProperties = {
@@ -89,6 +90,20 @@ export const RenderPreview: React.FC<{
 
 	const blobUrl =
 		blobSource?.identity === blobIdentity ? (blobSource?.url ?? null) : null;
+	const setOutputMetadata = useContext(SetRenderOutputMetadataContext);
+	useEffect(() => {
+		if (assetMetadata?.type !== 'found') {
+			return;
+		}
+
+		setOutputMetadata({
+			content: outputPlaybackContent,
+			metadata: assetMetadata,
+			blobUrl,
+		});
+		return () => setOutputMetadata(null);
+	}, [assetMetadata, blobUrl, outputPlaybackContent, setOutputMetadata]);
+
 	const blobError =
 		blobFailure?.identity === blobIdentity
 			? (blobFailure?.error ?? null)

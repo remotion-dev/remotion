@@ -10,7 +10,6 @@ import {
 	replayStudioHistory,
 	subscribeToStudioHistory,
 } from '../helpers/studio-history';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
@@ -116,10 +115,6 @@ export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
 	);
 	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
 	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
-
-	if (!canUndo && !canRedo && !getStudioExperimentalNewLayout()) {
-		return null;
-	}
 
 	return (
 		<>

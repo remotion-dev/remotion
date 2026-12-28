@@ -77,7 +77,7 @@ Installs an npm package into the current Remotion project. Remotion packages use
 
 ### `transcribe_asset`<AvailableFrom v="4.0.523" />
 
-Transcribes an audio or video asset from the `public/` folder and adds the work to the Jobs queue. The output is a JSON file containing a [`Caption[]`](/docs/captions/caption) array.
+Transcribes an audio or video asset from the `public/` folder and adds the job to the Renders tab. The output is a JSON file containing a [`Caption[]`](/docs/captions/caption) array.
 
 If `assetPath` is omitted, the asset currently open in the Studio is used.
 
@@ -109,7 +109,7 @@ The default model is `small.en`. The default output is `<asset>-captions.json`. 
 }
 ```
 
-`success: true` acknowledges that the job was queued. The job continues in the background. Find the returned job ID in `get_transcription_jobs` to follow its progress and outcome, or use the Jobs panel. `outputPath` identifies the intended destination. A `done` status confirms that the file was written.
+`success: true` acknowledges that the job was queued. The job continues in the background. Find the returned job ID in `get_transcription_jobs` to follow its progress and outcome, or use the Renders tab. `outputPath` identifies the intended destination. A `done` status confirms that the file was written.
 
 This tool is always exposed. If `@remotion/whisper-webgpu` is not installed, it returns:
 
@@ -162,7 +162,7 @@ The identifier returned by `transcribe_asset` and accepted as `jobId` by `cancel
 
 ##### `displayName`
 
-The source label shown in the Jobs panel.
+The source label shown in the Renders tab.
 
 ##### `src`
 
@@ -186,7 +186,7 @@ Progress from `0` to `1` while running or saving. Queued jobs report `0`, comple
 
 ##### `progressMessage`
 
-The progress message shown in the Jobs panel while running or saving, otherwise `null`.
+The progress message shown in the Renders tab while running or saving, otherwise `null`.
 
 ##### `captionCount`
 
@@ -198,7 +198,7 @@ The failure message and available stack for a failed job, otherwise `null`.
 
 ### `cancel_transcription_job`<AvailableFrom v="4.0.543" />
 
-Requests cancellation using the same action as the UI's Cancel transcription control. Only running jobs can be cancelled. Queued jobs can be cleared in the Jobs panel. Available for local transcription jobs in all four Studio modes, including with a detached server.
+Requests cancellation using the same action as the UI's Cancel transcription control. Only running jobs can be cancelled. Queued jobs can be cleared in the Renders tab. Available for local transcription jobs in all four Studio modes, including with a detached server.
 
 ```ts title="Input"
 {
@@ -225,7 +225,7 @@ Required. A non-empty transcription job identifier returned by `get_transcriptio
 
 ### `remove_video_background`<AvailableFrom v="4.0.523" />
 
-Removes a video asset's background and saves a transparent WebM file in the `public/` folder. The work is added to the Jobs queue.
+Removes a video asset's background and saves a transparent WebM file in the `public/` folder. Follow the job in the Renders tab.
 
 If `assetPath` is omitted, the video asset currently open in the Studio is used.
 
@@ -255,7 +255,7 @@ The default model is `ben2-base`, the input audio is kept, and video quality def
 }
 ```
 
-The job continues in the background and can be followed in the Jobs panel.
+The job continues in the background and can be followed in the Renders tab.
 
 This tool is always exposed. If `@remotion/video-matting` is not installed, it returns:
 
@@ -538,7 +538,7 @@ Opens a registered composition by ID. From v4.0.540, the tool acknowledges after
 
 ### `open_settings`
 
-Available in the new Studio layout. Opens the Settings tab or selects it if it is already open.
+Opens the Settings tab or selects it if it is already open.
 Takes no arguments and returns once Studio has selected the tab.
 
 ```ts title="Output"
@@ -1222,7 +1222,7 @@ To pause an output and return to this frame, call `pause`, then `seek_to_frame` 
 
 #### `currentContent`
 
-Identifies the open canvas content. When Settings is active in the new Studio layout, `currentContent` is `{type: 'settings'}`.
+Identifies the open canvas content. When the Settings tab is active, `currentContent` is `{type: 'settings'}`.
 Server outputs report their path. Local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
 
 ### `get_selection`

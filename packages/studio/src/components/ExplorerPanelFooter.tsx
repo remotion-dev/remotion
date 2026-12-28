@@ -2,7 +2,6 @@ import React from 'react';
 import {WHITE_ALPHA_08} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {CaretDown} from '../icons/caret';
-import {UploadIcon} from '../icons/upload';
 import type {CompositionSortOrder} from '../state/folders';
 import {ActionTooltip} from './ActionTooltip';
 import {EXPLORER_ROW_MARGIN_LEFT} from './explorer-row-style';
@@ -28,6 +27,12 @@ const labeledButton: React.CSSProperties = {
 	whiteSpace: 'nowrap',
 };
 
+const FooterPlus: React.FC<{readonly color: string}> = ({color}) => (
+	<svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
+		<path d="M1 7.5h13M7.5 1v13" stroke={color} strokeLinecap="round" />
+	</svg>
+);
+
 export const CompositionPanelFooter: React.FC<{
 	readonly menuItems: ReturnType<typeof getRootCompositionMenuItems>;
 	readonly sortOrder: CompositionSortOrder;
@@ -50,13 +55,7 @@ export const CompositionPanelFooter: React.FC<{
 				values={menuItems.creationItems}
 				renderAction={(color) => (
 					<>
-						<svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
-							<path
-								d="M1 7.5h13M7.5 1v13"
-								stroke={color}
-								strokeLinecap="round"
-							/>
-						</svg>
+						<FooterPlus color={color} />
 						<CaretDown color={color} />
 					</>
 				)}
@@ -105,8 +104,8 @@ export const AssetPanelFooter: React.FC<{
 				onClick={onUpload}
 				renderAction={(color) => (
 					<>
-						<UploadIcon color={color} width={16} height={16} />
-						Import
+						<FooterPlus color={color} />
+						Add media
 					</>
 				)}
 			/>

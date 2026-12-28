@@ -345,7 +345,6 @@ export const Combobox: React.FC<{
 									<div style={portalStyle}>
 										<MenuContent
 											menuTrigger={ref.current}
-											onNextMenu={noop}
 											onPreviousMenu={noop}
 											values={values}
 											onHide={onHide}

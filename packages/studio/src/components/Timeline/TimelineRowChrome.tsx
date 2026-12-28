@@ -1,5 +1,5 @@
 import React, {useCallback, useContext, useMemo} from 'react';
-import {TIMELINE_TRACK_SEPARATOR} from '../../helpers/colors';
+import {DIVIDER_COLOR} from '../../helpers/colors';
 import {createDragAwareDoubleClickTracker} from '../../helpers/drag-aware-double-click';
 import {Padder} from './Padder';
 import {
@@ -221,7 +221,7 @@ export const TimelineRowChrome: React.FC<{
 
 		return {
 			height: outerHeight,
-			borderBottom: `1px solid ${showBottomBorder ? TIMELINE_TRACK_SEPARATOR : 'transparent'}`,
+			borderBottom: `1px solid ${showBottomBorder ? DIVIDER_COLOR : 'transparent'}`,
 			display: 'flex',
 			flexDirection: 'column',
 			justifyContent: 'center',

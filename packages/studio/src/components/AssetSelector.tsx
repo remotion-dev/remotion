@@ -7,7 +7,6 @@ import {BACKGROUND, LIGHT_TEXT, WHITE_ALPHA_06} from '../helpers/colors';
 import {buildAssetFolderStructure} from '../helpers/create-folder-tree';
 import {toggleBooleanMapKey} from '../helpers/persist-boolean-map';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import useAssetDragEvents, {
 	getRenderOutputDragData,
 	isAssetUploadDragEvent,
@@ -18,9 +17,7 @@ import {AssetFolderTree} from './AssetSelectorItem';
 import {AssetPanelFooter} from './ExplorerPanelFooter';
 import {pickFilesToImport} from './import-assets';
 import {inlineCodeSnippet} from './Menu/styles';
-import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
-import {ExplorerQuickSwitcherTrigger} from './QuickSwitcher/ExplorerQuickSwitcherTrigger';
 import {useStaticFiles} from './use-static-files';
 
 const container: React.CSSProperties = {
@@ -58,7 +55,6 @@ const list: React.CSSProperties = {
 export const AssetSelector: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({readOnlyStudio}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {tabIndex} = useZIndex();
 	const {assetFoldersExpanded, setAssetFoldersExpanded} =
 		useContext(FolderContext);
@@ -217,22 +213,6 @@ export const AssetSelector: React.FC<{
 		[writeFilesToPublicFolder],
 	);
 	const uploadToRoot = useCallback(() => uploadAssets(null), [uploadAssets]);
-	const getAssetActions = useCallback((): ComboboxValue[] => {
-		return [
-			{
-				id: 'upload-assets',
-				keyHint: null,
-				label: 'Upload...',
-				leftItem: null,
-				onClick: uploadToRoot,
-				quickSwitcherLabel: 'Upload assets...',
-				subMenu: null,
-				type: 'item',
-				value: 'upload-assets',
-				disabled: !shouldAllowUpload,
-			},
-		];
-	}, [shouldAllowUpload, uploadToRoot]);
 
 	return (
 		<div
@@ -241,12 +221,6 @@ export const AssetSelector: React.FC<{
 			onDragOver={shouldAllowUpload ? onDragOver : undefined}
 			onDrop={shouldAllowUpload ? onDrop : undefined}
 		>
-			{experimentalLayout ? null : (
-				<ExplorerQuickSwitcherTrigger
-					mode="assets"
-					getActions={getAssetActions}
-				/>
-			)}
 			{staticFiles.length === 0 ? (
 				publicFolderExists ? (
 					<div style={emptyState}>
@@ -289,12 +263,7 @@ export const AssetSelector: React.FC<{
 					/>
 				</div>
 			)}
-			{experimentalLayout ? (
-				<AssetPanelFooter
-					onUpload={uploadToRoot}
-					disabled={!shouldAllowUpload}
-				/>
-			) : null}
+			<AssetPanelFooter onUpload={uploadToRoot} disabled={!shouldAllowUpload} />
 		</div>
 	);
 };

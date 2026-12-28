@@ -6,7 +6,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
 	BACKGROUND,
 	BLUE,
-	SUBTLE_DIVIDER_BORDER,
+	DIVIDER_BORDER,
 	LIGHT_TEXT,
 	WHITE,
 	WHITE_ALPHA_15,
@@ -99,7 +99,7 @@ const releaseNotesFrame: React.CSSProperties = {
 
 const releaseNotesTitle: React.CSSProperties = {
 	...title,
-	borderBottom: SUBTLE_DIVIDER_BORDER,
+	borderBottom: DIVIDER_BORDER,
 	width: '100%',
 };
 
