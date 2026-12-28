@@ -45,7 +45,7 @@ console.log(combined.captions);
 
 ### `tracks`
 
-An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack), [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web#captiontrack) or a previous call to `concatCaptionTracks()`.
+An array of one or more [`CaptionTrack`](/docs/renderer/types#captiontrack) objects from [`renderMedia()`](/docs/renderer/render-media#captiontrack), [`renderFrames()`](/docs/renderer/render-frames#captiontrack), [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack) or a previous call to `concatCaptionTracks()`.
 An empty array or tracks with different frame rates cause an error.
 
 For [distributed rendering](/docs/distributed-rendering), send the entire track as JSON. The `captions` array alone loses the information needed to distinguish a split word from two consecutive occurrences of the same word.

@@ -42,7 +42,6 @@ export type {
 export {renderFramesOnWeb, renderStillOnWeb} from './render-still-on-web';
 export type {
 	RenderFramesOnWebOptions,
-	RenderFramesOnWebResult,
 	RenderStillOnWebEncodeOptions,
 	RenderStillOnWebImageFormat,
 	RenderStillOnWebOptions,

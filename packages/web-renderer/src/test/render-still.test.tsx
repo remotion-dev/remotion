@@ -4,10 +4,7 @@ import {useCurrentFrame, useDelayRender} from 'remotion';
 import {expect, expectTypeOf, test} from 'vitest';
 import {renderFramesOnWeb, renderStillOnWeb} from '../index';
 import {renderMediaOnWeb} from '../render-media-on-web';
-import type {
-	RenderFramesOnWebResult,
-	RenderStillOnWebResult,
-} from '../render-still-on-web';
+import type {RenderStillOnWebResult} from '../render-still-on-web';
 import '../symbol-dispose';
 import {testImage} from './utils';
 
@@ -196,7 +193,7 @@ test('captures sparse frames without remounting and waits for each seek', async 
 		frames: [20, 0, 10],
 		inputProps: {},
 	});
-	expectTypeOf(results).toEqualTypeOf<RenderFramesOnWebResult>();
+	expectTypeOf(results).toEqualTypeOf<RenderStillOnWebResult[]>();
 	expect(mounts).toBe(1);
 	expect(unmounts).toBe(1);
 	expect(metadataCalls).toBe(1);
