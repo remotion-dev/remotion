@@ -332,7 +332,6 @@ test('the transform origin of the start', () => {
 
 type DragOptions = Parameters<typeof startCanvasLayerCropDrag>[0];
 
-// A 200 x 100 outline whose top left corner is at (110, 70) in client pixels.
 const points = [
 	{x: 100, y: 50},
 	{x: 300, y: 50},

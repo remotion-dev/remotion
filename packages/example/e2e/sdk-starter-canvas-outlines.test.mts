@@ -349,7 +349,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			);
 
 			const written = await getSource('Cropped');
-			// Escape reaches the drag only while the preview has the focus.
 			await page.locator('iframe[title="Composition preview"]').focus();
 			await dragHandle('bottom', 0, -20, async () => {
 				await expect
@@ -383,7 +382,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				),
 			);
 
-			// A second press goes back to the layer and its scale edges.
 			await cropButton.click();
 			await expect(cropButton).toHaveAttribute('aria-pressed', 'false');
 			await expect(cropHandles).toHaveCount(0);
@@ -391,8 +389,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			await cropButton.click();
 			await expect(cropHandles).toHaveCount(8);
 
-			// The handle under the pointer disappears with crop mode, and <Canvas>
-			// selects again only after the pointer left it.
 			await page.mouse.move(5, 5);
 			await page.keyboard.press('Escape');
 			await expect(cropHandles).toHaveCount(0);

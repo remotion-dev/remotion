@@ -2196,12 +2196,10 @@ const cropHandleCursors: Record<CropHandle, string> = {
 	'bottom-left': 'nesw-resize',
 };
 
-// A layer's props and style entries in the order the codemod writes them.
 type CropLayerState = {
 	readonly position: string;
 	readonly attributes: [string, string][];
 	readonly styles: [string, string][];
-	// Props that the codemod adds go after the style.
 	readonly addedAttributes: [string, string][];
 	text: string;
 };
@@ -2451,8 +2449,6 @@ const openCropCanvas = async (page: Page) => {
 		await page.mouse.up({button: 'right'});
 	};
 
-	// The anchors of the crop handles that are drawn, in composition pixels:
-	// the middle of an edge handle, the corner of a corner handle.
 	const readCropHandles = () =>
 		container.evaluate((element, width) => {
 			const origin = element.getBoundingClientRect();
@@ -2510,8 +2506,6 @@ const openCropCanvas = async (page: Page) => {
 	const expectNoCropHandles = () =>
 		expect.poll(async () => (await readCropHandles()).length).toBe(0);
 
-	// Presses a crop handle of the visible part `quad`, and moves by a distance
-	// in composition pixels.
 	const pressCropHandle = async (quad: Point[], handle: CropHandle) => {
 		const point = getCropHandlePoint(quad, handle);
 		const screen = await toScreen(point);
@@ -2551,8 +2545,6 @@ const openCropCanvas = async (page: Page) => {
 				).__browserStudioProject.files['/project/src/Layers.tsx'],
 		);
 
-	// The props and style of a layer as written, read with a tolerance because
-	// the pointer lands on fractional pixels.
 	const readLayer = async (name: string) => {
 		const file = await readFile();
 		const start = file.indexOf(`name="${name}"`);
@@ -2569,9 +2561,6 @@ const openCropCanvas = async (page: Page) => {
 
 	type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
 
-	// Waits until the written crop of a layer is close to `expected`, stores the
-	// written text in the layer state, and returns the written numbers. A
-	// keyframed field is read as the value of its keyframe at `keyframeAt`.
 	const expectWrittenCrop = async (
 		name: string,
 		expected: Partial<Record<CropKey, number>>,
@@ -2615,14 +2604,12 @@ const openCropCanvas = async (page: Page) => {
 		const writtenLayer = await readLayer(name);
 		for (const key of Object.keys(expected) as CropKey[]) {
 			setAttribute(layers[name], key, `{${writtenLayer[key]}}`);
-			// Up to four decimals.
 			expect(Number((written[key] * 10000).toFixed(6)) % 1).toBe(0);
 		}
 
 		return {written, origin: writtenLayer.transformOrigin};
 	};
 
-	// The origin that follows the center of the crop, as written.
 	const expectOriginAtCropCenter = async (
 		name: string,
 		crop: Record<CropKey, number>,
@@ -2777,12 +2764,10 @@ test('crop handles crop the layer in crop mode', async ({page}) => {
 			sources.push(getCropSource(layers));
 		}
 
-		// The fourth decimal is used, not only allowed.
 		expect(
 			writtenValues.some((value) => Math.round(value * 1000) !== value * 1000),
 		).toBe(true);
 
-		// One undo step per drag, with the crop and the origin together.
 		sources.pop();
 		for (const source of sources.reverse()) {
 			await undo();

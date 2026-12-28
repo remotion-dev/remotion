@@ -301,9 +301,6 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 		},
 	]);
 
-	// The value shown at the press can differ from the code (an optimistic
-	// value). A drag back to the code value, or of an absent prop to its
-	// default, writes nothing.
 	expect(
 		getSelectedOutlineCropDragChanges({
 			dimensions: {width: 100, height: 200},

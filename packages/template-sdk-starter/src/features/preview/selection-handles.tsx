@@ -133,8 +133,6 @@ export const SelectionHandles: React.FC<{
     () => layers.map((layer) => layer.sequence),
     [layers],
   );
-  // Setting an optimistic value does not render again. This state lets the
-  // outline and the handles follow a crop drag.
   const [cropPreview, setCropPreview] = useState<
     Record<string, EditorOptimisticValue>
   >({});
@@ -254,8 +252,6 @@ export const SelectionHandles: React.FC<{
 
         const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
         if (target.key === cropKey) {
-          // A status that is not known yet can arrive without a new render,
-          // so the press reads the crop again.
           const { reason: cropReason } = getCrop(target, frame);
           if (cropReason === null || cropReason === "status-unknown") {
             const middle = (

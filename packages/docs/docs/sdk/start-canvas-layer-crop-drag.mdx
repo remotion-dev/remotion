@@ -193,9 +193,9 @@ export const LayerCropHandles: React.FC<{
 
 ## What a drag does
 
-The drag has no threshold: the first move of the pointer crops. A handle sets the edges that it is on to the position of the pointer on the layer without its crop, also if the layer is rotated or scaled. The values are rounded to 4 decimals and kept between `0` and the opposite edge, so that at least 1 pixel stays visible. If [`dimensions`](#dimensions) is `null`, at least a fraction of `0.001` stays visible.
+The drag has no threshold. The first move of the pointer crops. A handle sets the edges that it is on to the position of the pointer on the layer without its crop, also if the layer is rotated or scaled. The function rounds the values to 4 decimals and keeps them between `0` and the opposite edge, so that at least 1 pixel stays visible. If [`dimensions`](#dimensions) is `null`, at least a fraction of `0.001` stays visible.
 
-A static crop prop is replaced. An animated crop prop gets a keyframe at the frame that [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop#keyframeframe) was called with.
+A drag replaces a static crop prop. An animated crop prop gets a keyframe at the frame that [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop#keyframeframe) was called with.
 
 If the `style.transformOrigin` of the layer is not written in the source code, or is written as a static value at the center of the crop, it moves with the center of the crop. Its third value, if any, is kept. An animated or computed `transform-origin` does not move.
 

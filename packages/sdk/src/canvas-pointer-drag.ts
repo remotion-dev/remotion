@@ -18,7 +18,6 @@ export const startCanvasPointerDrag = ({
 		'button' | 'pointerId' | 'clientX' | 'clientY'
 	>;
 	readonly captureTarget: Element;
-	/** `null`: the first move starts the drag. */
 	readonly threshold: 'outline' | null;
 	readonly onPointerMove: ((moveEvent: PointerEvent) => void) | null;
 	readonly onUpdate: (delta: {
