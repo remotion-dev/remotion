@@ -223,7 +223,6 @@ export const commandFlags = {
 		'chromium-features',
 		'chromium-blink-features',
 		'enable-multiprocess-on-linux',
-		'timeout',
 		'disable-headless',
 		'dark-mode',
 		'quiet',
