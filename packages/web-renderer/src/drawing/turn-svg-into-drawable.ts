@@ -1979,30 +1979,38 @@ export const turnSvgIntoDrawable = (
 		}
 	}
 
-	const serializeImage = () => {
-		const markup = serializeSvg(imageRoot);
-		if (
-			!hasRepairedStyles ||
-			!svg.ownerDocument.head?.querySelector('[data-remotion-styles]')
-		) {
-			return markup;
+	const repairs: {element: Element; style: string}[] = [];
+	if (
+		hasRepairedStyles &&
+		svg.ownerDocument.head?.querySelector('[data-remotion-styles]')
+	) {
+		for (const element of [
+			imageRoot,
+			...imageRoot.querySelectorAll('[style*="corner"]'),
+		]) {
+			const style = getRepairedStyle(element);
+			if (style === null) continue;
+			element.removeAttribute('style');
+			repairs.push({element, style});
 		}
+	}
 
-		// WebKit folds the repaired longhands back into "corner" on CSSOM writes.
-		// Let XMLSerializer escape the final declarations without setting inline styles.
+	const serializeImage = () => {
+		if (repairs.length === 0) return serializeSvg(imageRoot);
+
+		// The repair path already owns a detached clone. Retry only if authored
+		// markup or embedded font CSS contains the same attribute token.
 		let alias = 'data-remotion-repaired-style';
-		while (markup.includes(alias)) alias += '-';
-		const copy = imageRoot.cloneNode(true) as SVGSVGElement;
-		const targets = [copy, ...copy.querySelectorAll('[style]')];
-		[imageRoot, ...imageRoot.querySelectorAll('[style]')].forEach(
-			(element, index) => {
-				const repaired = getRepairedStyle(element);
-				if (repaired === null) return;
-				targets[index].removeAttribute('style');
-				targets[index].setAttribute(alias, repaired);
-			},
-		);
-		return serializeSvg(copy).replaceAll(` ${alias}="`, ' style="');
+		for (;;) {
+			while (repairs.some(({element}) => element.hasAttribute(alias)))
+				alias += '-';
+			for (const {element, style} of repairs)
+				element.setAttribute(alias, style);
+			const parts = serializeSvg(imageRoot).split(` ${alias}="`);
+			for (const {element} of repairs) element.removeAttribute(alias);
+			if (parts.length === repairs.length + 1) return parts.join(' style="');
+			alias += '-';
+		}
 	};
 
 	const serializedSvg = serializeImage();
