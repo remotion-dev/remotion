@@ -148,8 +148,12 @@ const validateElement = (
 			validateDimension('height', element.dimensions.height);
 		}
 
-		if (element.durationInFrames !== null) {
-			validateDimension('durationInFrames', element.durationInFrames);
+		const {durationInFrames} = element;
+		if (
+			durationInFrames !== null &&
+			(!Number.isFinite(durationInFrames) || durationInFrames <= 0)
+		) {
+			throw new Error('durationInFrames must be a positive number');
 		}
 
 		return;
