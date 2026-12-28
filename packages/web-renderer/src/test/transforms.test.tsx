@@ -954,6 +954,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	t.onTestFinished(() => root.remove());
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
+			scale: 1,
 			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {
@@ -1926,7 +1927,7 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 		color: null,
 		sampleThinStrip: false,
 	});
-	const texture = {canvas: source.canvas, x: 1, y: 1};
+	const texture = {source: source.canvas, x: 1, y: 1, width: 4, height: 4};
 	source.fillStyle = 'red';
 	source.fillRect(1, 1, 4, 4);
 	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(true);
@@ -1962,7 +1963,13 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 		const drawn = await renderer.draw(context, [
 			{
 				color: null,
-				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
+				texture: {
+					source: new OffscreenCanvas(4, 4),
+					x: 0,
+					y: 0,
+					width: 4,
+					height: 4,
+				},
 				dimensions: new DOMRect(0, 0, 4, 4),
 				matrix: new DOMMatrix(),
 				opacity: 1,

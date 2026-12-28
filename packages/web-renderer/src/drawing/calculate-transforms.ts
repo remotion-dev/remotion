@@ -196,6 +196,7 @@ type TransformStyle = Pick<
 	| 'display'
 	| 'filter'
 	| 'offsetPath'
+	| 'overflow'
 	| 'rotate'
 	| 'scale'
 	| 'transform'
@@ -372,6 +373,7 @@ const snapshotTransformStyle = (
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
+		overflow: computedStyle.overflow,
 		insets: contentInsets(computedStyle, element),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
@@ -722,6 +724,7 @@ const composeTransforms = ({
 }) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
+	let fittedLayout: DOMRect | null = null;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -808,6 +811,23 @@ const composeTransforms = ({
 				precise || pendingY || !Number.isInteger(parentY * 64)
 					? snapTextOffset
 					: Math.round;
+			// A bitmap laid out inside this layer still has a fractional
+			// position relative to the layer. Resolve object-fit on that box
+			// before snapping the fitted edges and the content clip separately.
+			if (
+				i === 0 &&
+				!text &&
+				transform.element instanceof HTMLImageElement &&
+				operations.every((m) => m.isIdentity)
+			) {
+				fittedLayout = new DOMRect(
+					left + bounds.left - parentX,
+					top + bounds.top - parentY,
+					bounds.width,
+					bounds.height,
+				);
+			}
+
 			left += snapX(bounds.left - parentX - pendingX) + pendingX;
 			top += snapY(bounds.top - parentY - pendingY) + pendingY;
 			pendingX = 0;
@@ -855,6 +875,7 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
+			fittedLayout,
 			layerOffset: textParent
 				? {x: textParent.left - left, y: textParent.top - top}
 				: null,
@@ -869,7 +890,7 @@ const composeTransforms = ({
 				Math.round(sourceRect.height),
 			)
 		: sourceRect;
-	return {matrix, dimensions};
+	return {matrix, dimensions, fittedLayout};
 };
 
 // Scroll displacement is already in the measured bounds. Snapping it as
@@ -1997,25 +2018,38 @@ export const calculateTransforms = ({
 		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
 			getSnappedLayer(origin)?.matrix ?? null,
 		getSnappedLayer,
-		// The canvas itself may contribute an identity matrix during measurement.
-		hasCanvasParentZoom: () =>
-			!hasMotionPath &&
-			transforms.some((layer) => layer.element === element.parentElement) &&
-			transforms.every(
-				(layer) =>
-					!layer.translate &&
-					!layer.perspective &&
-					!layer.unresolved &&
-					(layer.element === element.parentElement ||
-						layer.matrices.every((m) => m.isIdentity)),
-			),
+		// The layer supplying the zoom may sit above layout-only wrappers.
+		// Its background and clip determine edge coverage for the bitmap.
+		getCanvasZoomHost: () => {
+			if (hasMotionPath) return null;
+			let host: Element | null = null;
+			for (const layer of transforms) {
+				if (layer.translate || layer.perspective || layer.unresolved)
+					return null;
+				if (layer.matrices.every((m) => m.isIdentity)) continue;
+				if (host || layer.element === element) return null;
+				host = layer.element;
+			}
+
+			return host;
+		},
+		hasTransformedClip: () =>
+			transforms.some((layer) => {
+				const overflow = transformStyleCache.get(layer.element)?.overflow;
+				return (
+					(overflow === 'hidden' || overflow === 'clip') &&
+					layer.matrices.some((m) => !m.isIdentity)
+				);
+			}),
 		hasMatrixTranslation: () =>
 			transforms.some(({matrices}) =>
 				matrices.some(({e, f}) => e !== 0 || f !== 0),
 			),
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
-		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+		getProjectedFillGeometry: (
+			origin: ProjectedOrigin | {x: number; y: number} | null,
+		) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||
@@ -2039,7 +2073,7 @@ export const calculateTransforms = ({
 						scrollBetween: null,
 						inherited: origin,
 					})
-				: {matrix: totalMatrix, dimensions},
+				: {matrix: totalMatrix, dimensions, fittedLayout: null},
 		totalMatrix,
 		hasCssTransform,
 		// Even translate: 0 establishes a local SVG filter region in WebKit.

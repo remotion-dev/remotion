@@ -88,7 +88,13 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 // Extend the outer texels over the AA ramp. Sampling transparent
 // padding instead makes edge softness depend on the perspective scale.
 @fragment fn shadeTexture(vertex: Vertex) -> @location(0) vec4f {
-  let uv = vertex.local / vec2f(textureDimensions(source));
+  // Keep partially visible texels, but never blend across a crop edge
+  // into a source row or column that was completely clipped by object-fit.
+  let panel = panels[0];
+  let start = vec2f(panel.xAxis.w, panel.yAxis.w);
+  let lo = floor(start) + 0.5;
+  let hi = ceil(start + panel.sizeAndScale.xy) - 0.5;
+  let uv = clamp(vertex.local, lo, hi) / vec2f(textureDimensions(source));
   let texel = textureSampleLevel(source, linearSampler, uv, 0.);
   // Apply the plane coverage once, after blending the premultiplied texel
   // over its solid backing. A transparent backing leaves the texel intact.
@@ -134,7 +140,9 @@ export type ProjectedPanel = {
 	| {color: string; texture?: never}
 	| {
 			texture: {
-				canvas: OffscreenCanvas | HTMLCanvasElement;
+				source: OffscreenCanvas | HTMLCanvasElement | HTMLImageElement;
+				width: number;
+				height: number;
 				x: number;
 				y: number;
 			};
@@ -463,12 +471,7 @@ const createRenderer = async (signal: AbortSignal) => {
 
 			pass.setPipeline(pipeline);
 			if (input && prepared.sampler) {
-				// A canvas crop still samples neighboring texels at fractional edges.
-				const bounds =
-					input.canvas instanceof HTMLCanvasElement
-						? input.canvas
-						: panels[0].dimensions;
-				const size: GPUExtent3D = [bounds.width, bounds.height];
+				const size: GPUExtent3D = [input.width, input.height];
 				pixels = device.createTexture({
 					size,
 					format: 'rgba8unorm',
@@ -478,7 +481,7 @@ const createRenderer = async (signal: AbortSignal) => {
 						GPUTextureUsage.RENDER_ATTACHMENT,
 				});
 				device.queue.copyExternalImageToTexture(
-					{source: input.canvas, origin: [input.x, input.y]},
+					{source: input.source, origin: [input.x, input.y]},
 					{texture: pixels, premultipliedAlpha: true},
 					size,
 				);

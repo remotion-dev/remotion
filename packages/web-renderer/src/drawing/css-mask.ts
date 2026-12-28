@@ -5,6 +5,7 @@ import {
 	applyMaskComposite,
 	type MaskImageInfo,
 	isBoxClippedTiledMask,
+	isGradientMask,
 } from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
 import {getEmbeddedRasterImage} from './raster-image-loader';
@@ -61,6 +62,9 @@ export const createCssMask = async ({
 		firstLayer.usesCustomBox &&
 		/Firefox\//.test(navigator.userAgent);
 	if (expand) images.push('linear-gradient(transparent,transparent)');
+	// Resolve gradients and their absolute lengths in the original CSS box.
+	// Scaling the finished mask keeps auto, percentages and lengths equivalent.
+	const gradient = scale !== 1 && isGradientMask(maskImageInfo);
 	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
@@ -71,8 +75,19 @@ export const createCssMask = async ({
 		referenceRect: maskRect,
 		width,
 		height,
-		scale,
+		scale: gradient ? 1 : scale,
 	});
+	if (gradient) {
+		const dx = (maskRect.x - precomposeRect.x) * scale;
+		const dy = (maskRect.y - precomposeRect.y) * scale;
+		Object.assign(target.style, {
+			top: '0px',
+			left: '0px',
+			transformOrigin: '0 0',
+			transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+		});
+	}
+
 	await appendMaskResources(
 		svg,
 		resources,

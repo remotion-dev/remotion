@@ -99,6 +99,7 @@ export const makeInternalState = ({
 		textPivotRoot: null as Element | null,
 		textPivotY: null as number | null,
 		projectedOrigin: null as ProjectedOrigin | null,
+		willBeProjected: false,
 		flatProjection: null as {
 			root: Element;
 			solid: {rect: DOMRect; color: string} | null;

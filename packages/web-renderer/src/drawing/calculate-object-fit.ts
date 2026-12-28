@@ -18,6 +18,19 @@ export type ObjectFitResult = {
 	destHeight: number;
 };
 
+export const getIntrinsicSize = (
+	drawable: HTMLCanvasElement | HTMLImageElement,
+) =>
+	drawable instanceof HTMLImageElement
+		? {width: drawable.naturalWidth, height: drawable.naturalHeight}
+		: {width: drawable.width, height: drawable.height};
+
+export const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
+	drawable instanceof HTMLImageElement &&
+	(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
+		(drawable.currentSrc !== '' &&
+			new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
+
 type ObjectFitParams = {
 	zoom: number;
 	contentOffset: {left: number; top: number} | null;

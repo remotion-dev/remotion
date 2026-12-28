@@ -12,8 +12,7 @@ import {
 import {
 	drawZoomedOpacityGroup,
 	getCanvasZoom,
-	groupsRotatedCanvas,
-	hasMatchingCanvasClip,
+	getRotatedCanvas,
 } from './canvas-zoom';
 import {
 	getNarrowerRect,
@@ -41,7 +40,7 @@ import {
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
-import {getProjectedCanvas, isClippedCanvasGroup} from './get-projected-canvas';
+import {getProjectedBitmap, isClippedCanvasGroup} from './get-projected-canvas';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -67,6 +66,7 @@ import {getInsetPaint, hasLocalLayers} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
 import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
+import {isGradientMask} from './mask-image';
 import {
 	drawWebKitOpacityFill,
 	isWebKit,
@@ -209,6 +209,17 @@ const projectsToRect = (m: DOMMatrix) =>
 	[m.a, m.d, m.e, m.f].every(Number.isFinite) &&
 	Number.isFinite(m.inverse().m11);
 
+// The homogeneous divisor is affine on the source rectangle, so its
+// minimum is at a corner. Keep planes crossing the camera on the clipped path.
+const inFrontOfCamera = (
+	matrix: DOMMatrixReadOnly,
+	bounds: DOMRectReadOnly,
+) => {
+	const x = matrix.m14 < 0 ? bounds.right : bounds.left;
+	const y = matrix.m24 < 0 ? bounds.bottom : bounds.top;
+	return matrix.m14 * x + matrix.m24 * y + matrix.m44 > 0;
+};
+
 // Depth partitioning and painting must use the same plane. Otherwise
 // the split can cut through the wrong card after snapping a layer origin.
 export const getProjectedFill = (
@@ -261,15 +272,11 @@ export const getProjectedFill = (
 	}
 
 	const geometry = transforms.getProjectedFillGeometry(origin);
-	if (opacity !== 1 || origin) {
-		// drawPerspectiveFill rejects a face crossing the camera plane. Use
-		// layout bounds for both the fallback texture and depth splitting.
-		// The minimum w is at a corner since w is affine on this rectangle.
-		const {matrix, dimensions} = geometry;
-		const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;
-		const y = matrix.m24 < 0 ? dimensions.bottom : dimensions.top;
-		if (matrix.transformPoint({x, y}).w <= 0) return null;
-	}
+	if (
+		(opacity !== 1 || origin) &&
+		!inFrontOfCamera(geometry.matrix, geometry.dimensions)
+	)
+		return null;
 
 	return {in3DGroup, ...geometry, opacity, color};
 };
@@ -317,12 +324,12 @@ const rebaseProjectedOrigin = (
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
-const getTexturePlacement = (
+export const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 	origin: ProjectedOrigin | null,
 ) => {
-	const {precompositing, dimensions, totalMatrix} = transforms;
+	const {precompositing, dimensions} = transforms;
 	const mask = precompositing.needsMaskImage;
 	if (
 		(mask?.type === 'layers' &&
@@ -330,26 +337,23 @@ const getTexturePlacement = (
 		(precompositing.needsSvgClip &&
 			typeof precompositing.needsSvgClip !== 'string') ||
 		precompositing.needsFilterPrecompositing?.includes('url(') ||
-		// A flat child inside a projected surface still uses the plane’s pixel grid.
-		(!origin &&
-			totalMatrix.m14 === 0 &&
-			totalMatrix.m24 === 0 &&
-			totalMatrix.m13 === 0 &&
-			totalMatrix.m23 === 0) ||
 		(!origin &&
 			Number.isInteger(dimensions.x) &&
 			Number.isInteger(dimensions.y) &&
 			!transforms.hasIndividualTranslation()) ||
 		!Number.isInteger(dimensions.width) ||
 		!Number.isInteger(dimensions.height) ||
-		!(element instanceof HTMLDivElement) ||
-		hasPreserve3dParent(element) ||
+		!(element instanceof HTMLElement) ||
+		!precompositing.needs3DTransformViaWebGL ||
+		(hasPreserve3dParent(element) &&
+			!supportsProjectedGroups(navigator.userAgent)) ||
 		!/Chrome\/|Chromium\//.test(navigator.userAgent)
 	)
 		return null;
 	const projected = transforms.getProjectedFillGeometry(origin);
 	// Motion paths and fractional scrollers retain the original measurement.
 	if (projected.dimensions === dimensions) return null;
+	if (!inFrontOfCamera(projected.matrix, projected.dimensions)) return null;
 	const left = Math.round(projected.dimensions.x);
 	const top = Math.round(projected.dimensions.y);
 	const dx = left - dimensions.x;
@@ -498,7 +502,8 @@ export const processNode = async ({
 	}
 
 	const {opacity, computedStyle, precompositing} = transforms;
-	const rotatedClip = groupsRotatedCanvas(element, transforms, scale)
+	const rotatedCanvas = getRotatedCanvas(element, transforms, scale);
+	const rotatedClip = rotatedCanvas
 		? transforms.getProjectedFillGeometry(null)
 		: null;
 	const bitmapOffset = rotatedClip
@@ -513,7 +518,7 @@ export const processNode = async ({
 	}
 
 	const canvasGeometry = rotatedClip
-		? {...rotatedClip, opacityCanvas: null}
+		? {...rotatedClip, opacityCanvas: null, encloseCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
@@ -571,6 +576,7 @@ export const processNode = async ({
 	const scaledLayer =
 		uniformScale &&
 		(transformedMask ||
+			isGradientMask(precompositing.needsMaskImage) ||
 			(unfilteredOpacity && precompositing.needsIsolation) ||
 			(scaledInset && !scaledInsetPaint))
 			? transforms.getSnappedLayer(internalState.layoutTranslation)
@@ -598,7 +604,7 @@ export const processNode = async ({
 				}
 			: null);
 	const plane =
-		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
+		scale === 1 && precompositing.needs3DTransformViaWebGL
 			? getTexturePlacement(element, transforms, alignment)
 			: null;
 	// A solid face can snap to this grid without needing a texture.
@@ -1619,6 +1625,83 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
+		// Either the source or the finished layer can be projected as one
+		// texture. A mask, backdrop or blend must see the composed subtree.
+		const canProjectTexture =
+			is3DPrecomposition &&
+			!hidden &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			!hasBackdrop &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			context.filter === 'none' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			navigator.gpu &&
+			!hasHardImageEdges() &&
+			inFrontOfCamera(totalMatrix, rasterDimensions);
+		// Project the fitted source in one pass. A layer cropped to the
+		// viewport or rounded to CSS pixels would resample it before the tilt.
+		if (
+			canProjectTexture &&
+			[
+				rasterDimensions.width,
+				rasterDimensions.height,
+				rasterDimensions.x,
+				rasterDimensions.y,
+			].every(Number.isInteger) &&
+			(element instanceof HTMLCanvasElement ||
+				element instanceof HTMLImageElement ||
+				element.querySelector('canvas, img'))
+		) {
+			const projection = await getProjectedBitmap({
+				buffers: internalState.imageCropBuffer,
+				host: element,
+				parent: computedStyle,
+				dimensions: rasterDimensions,
+				visibility: internalState.visibility,
+				projectedScale: fullLayer.projectedScale ?? fullLayer.scale,
+			});
+			if (projection) {
+				const {bitmap, source, intrinsicSize, drawable} = projection;
+				const matrix = new DOMMatrix()
+					.scale(scale)
+					.translate(-rasterParent.x, -rasterParent.y)
+					.multiply(totalMatrix)
+					.translate(
+						rasterDimensions.x + bitmap.x,
+						rasterDimensions.y + bitmap.y,
+					)
+					.scale(
+						bitmap.width / intrinsicSize.width,
+						bitmap.height / intrinsicSize.height,
+					);
+				if (
+					await internalState.projectedFill.draw(context, [
+						{
+							color: computedStyle.backgroundColor.startsWith('rgb(')
+								? computedStyle.backgroundColor
+								: null,
+							texture: {source: drawable, x: 0, y: 0, ...intrinsicSize},
+							matrix,
+							dimensions: source,
+							opacity: 1,
+							sampleThinStrip: false,
+						},
+					])
+				) {
+					internalState.addPrecompose({
+						canvasWidth: intrinsicSize.width,
+						canvasHeight: intrinsicSize.height,
+					});
+					if (waitForPageResponsiveness !== null)
+						await waitForPageResponsiveness();
+					return {type: 'skip-children'};
+				}
+			}
+		}
+
 		if (
 			is3DPrecomposition &&
 			scale === 1 &&
@@ -1950,6 +2033,7 @@ export const processNode = async ({
 					filter ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
+					is3DPrecomposition ||
 					softwareOrigin ||
 					flatProjection ||
 					internalState.flatProjection ||
@@ -1989,7 +2073,9 @@ export const processNode = async ({
 										? element
 										: null,
 								zoomedCanvas: opacityCanvas,
-								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
+								rotatedCanvas,
+								willBeProjected:
+									is3DPrecomposition || internalState.willBeProjected,
 								layoutTranslation: {
 									scrollRoot:
 										internalState.layoutTranslation.scrollRoot ?? rootElement,
@@ -2219,100 +2305,44 @@ export const processNode = async ({
 			const x = rasterDimensions.left - layerRect.left;
 			const y = rasterDimensions.top - layerRect.top;
 			const {width, height} = rasterDimensions;
-			// A projected canvas can use the backing store even if the viewport
-			// clips the temporary layer. The quad itself clips the original bitmap.
-			const directBitmap =
-				element instanceof HTMLCanvasElement &&
-				(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0) &&
-				[width, height, rasterDimensions.x, rasterDimensions.y].every(
-					Number.isInteger,
-				)
-					? getProjectedCanvas(
-							element,
-							computedStyle,
-							rasterDimensions,
-							internalState.visibility,
-						)
-					: null;
 			if (
-				!hidden &&
-				!preserve3d &&
-				!needsGroup &&
-				!filter &&
-				opacity === 1 &&
-				!precompositing.needsMaskImage &&
+				canProjectTexture &&
 				scale === 1 &&
 				layerScale === 1 &&
-				context.filter === 'none' &&
-				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-				navigator.gpu &&
-				!hasHardImageEdges() &&
-				rasterDimensions.left * totalMatrix.m14 +
-					rasterDimensions.top * totalMatrix.m24 +
-					totalMatrix.m44 +
-					Math.min(0, width * totalMatrix.m14) +
-					Math.min(0, height * totalMatrix.m24) >
-					0 &&
-				(directBitmap ||
-					(element instanceof HTMLDivElement &&
-						((element.hasChildNodes() &&
-							(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
-							isPlainBox(element, computedStyle)) ||
-							// The entire gradient is already painted into the layer.
-							// Project its outer edges with the same coverage as a bitmap.
-							(!element.hasChildNodes() &&
-								computedStyle.backgroundImage.includes('gradient(') &&
-								computedStyle.borderRadius === '0px' &&
-								hasPlainBoxGeometry(element, computedStyle) &&
-								hasLocalLayers(computedStyle.backgroundImage))) &&
-						[x, y, width, height].every(Number.isInteger) &&
-						width > 0 &&
-						height > 0 &&
-						x >= 0 &&
-						y >= 0 &&
-						x + width <= groupCanvas.width &&
-						y + height <= groupCanvas.height &&
-						(computedStyle.overflow === 'hidden' ||
-							(computedStyle.overflow === 'visible' &&
-								x === y &&
-								x === parseFloat(computedStyle.outlineWidth) &&
-								hasEmptyOutlinePadding(groupCanvas, rasterDimensions, x)))))
+				element instanceof HTMLDivElement &&
+				((element.hasChildNodes() &&
+					(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+					isPlainBox(element, computedStyle)) ||
+					// The entire gradient is already painted into the layer.
+					// Project its outer edges with the same coverage as a bitmap.
+					(!element.hasChildNodes() &&
+						computedStyle.backgroundImage.includes('gradient(') &&
+						computedStyle.borderRadius === '0px' &&
+						hasPlainBoxGeometry(element, computedStyle) &&
+						hasLocalLayers(computedStyle.backgroundImage))) &&
+				[x, y, width, height].every(Number.isInteger) &&
+				width > 0 &&
+				height > 0 &&
+				x >= 0 &&
+				y >= 0 &&
+				x + width <= groupCanvas.width &&
+				y + height <= groupCanvas.height &&
+				(computedStyle.overflow === 'hidden' ||
+					(computedStyle.overflow === 'visible' &&
+						x === y &&
+						x === parseFloat(computedStyle.outlineWidth) &&
+						hasEmptyOutlinePadding(groupCanvas, rasterDimensions, x)))
 			) {
-				const projection =
-					directBitmap ??
-					getProjectedCanvas(
-						element,
-						computedStyle,
-						rasterDimensions,
-						internalState.visibility,
-					);
 				if (
 					await internalState.projectedFill.draw(context, [
 						{
-							color:
-								projection && computedStyle.backgroundColor.startsWith('rgb(')
-									? computedStyle.backgroundColor
-									: null,
-							texture: projection
-								? {canvas: projection.canvas, x: 0, y: 0}
-								: {canvas: groupCanvas, x, y},
+							color: null,
+							texture: {source: groupCanvas, x, y, width, height},
 							matrix: new DOMMatrix()
 								.translate(-rasterParent.x, -rasterParent.y)
 								.multiply(totalMatrix)
-								.translate(
-									rasterDimensions.x + (projection?.bitmap.x ?? 0),
-									rasterDimensions.y + (projection?.bitmap.y ?? 0),
-								)
-								.scale(
-									projection
-										? projection.bitmap.width / projection.canvas.width
-										: 1,
-									projection
-										? projection.bitmap.height / projection.canvas.height
-										: 1,
-								),
-							dimensions:
-								projection?.source ?? new DOMRect(0, 0, width, height),
+								.translate(rasterDimensions.x, rasterDimensions.y),
+							dimensions: new DOMRect(0, 0, width, height),
 							opacity: 1,
 							sampleThinStrip: false,
 						},
@@ -2765,14 +2795,52 @@ export const processNode = async ({
 		hasPlainBoxPaint(element, computedStyle) &&
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	// Textures already account for the plane's fractional layout origin.
+	// Measure the content and its clipping box on that same grid.
+	const projectedContent =
+		origin !== null &&
+		totalMatrix.isIdentity &&
+		(element instanceof HTMLCanvasElement ||
+			element instanceof HTMLImageElement ||
+			element instanceof SVGSVGElement);
+	// Position a transformed clip and its contents from the same layout origin.
+	const alignBox =
+		scale === 1 &&
+		transforms.hasCssTransform &&
+		totalMatrix.is2D &&
+		!unitTransform &&
+		!canvasGeometry &&
+		!maskPivot &&
+		draw === null &&
+		transforms.hasTransformedClip() &&
+		element instanceof HTMLElement &&
+		!(element instanceof HTMLCanvasElement) &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	const layoutOrigin =
+		origin ?? (alignBox && (inherited.x || inherited.y) ? inherited : null);
 	const alignedGeometry =
-		snappedCover || snapRounded
-			? transforms.getProjectedFillGeometry(null)
+		snappedCover || snapRounded || projectedContent || alignBox
+			? transforms.getProjectedFillGeometry(layoutOrigin)
 			: null;
-	if (alignedGeometry) {
-		rect.x = alignedGeometry.dimensions.x - parentRect.x;
-		rect.y = alignedGeometry.dimensions.y - parentRect.y;
+	if (alignedGeometry && alignedGeometry.dimensions !== transforms.dimensions) {
+		// Adjacent images can share a fractional edge inside the clip.
+		// Preserve their offsets while moving the enclosing layer.
+		const aligned =
+			!snappedCover && alignBox && alignedGeometry.fittedLayout
+				? alignedGeometry.fittedLayout
+				: alignedGeometry.dimensions;
+		rect.x = aligned.x - projectedParent.x;
+		rect.y = aligned.y - projectedParent.y;
 	}
+
+	const fittedLayout = snappedCover ? alignedGeometry?.fittedLayout : null;
+
+	const snapFit =
+		snappedCover ||
+		projectedContent ||
+		snappedCanvas ||
+		(element === internalState.rotatedCanvas &&
+			computedStyle.objectFit !== 'fill');
 
 	const getBackdropState = (tinted: boolean) => {
 		const outer = transforms.getOuterTranslation(origin);
@@ -2808,8 +2876,7 @@ export const processNode = async ({
 	const {cleanupAfterChildren, backdrop} = await drawElement({
 		backdropFilter,
 		chromiumBackdrop,
-		encloseCanvas:
-			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
+		encloseCanvas: canvasGeometry?.encloseCanvas ?? null,
 		inlineFragments: transforms.inlineFragments,
 		getBackdropState,
 		waitForPageResponsiveness,
@@ -2822,12 +2889,21 @@ export const processNode = async ({
 			drawDomElement(
 				element,
 				internalState,
-				snappedCover ||
-					snappedCanvas ||
-					(element === internalState.rotatedCanvas &&
-						computedStyle.objectFit !== 'fill'),
-				snappedCanvas ? transforms.dimensions : null,
-				snappedCanvas && transforms.hasCanvasParentZoom(),
+				snapFit
+					? {
+							fittedLayout: fittedLayout
+								? new DOMRect(
+										fittedLayout.x - projectedParent.x,
+										fittedLayout.y - projectedParent.y,
+										fittedLayout.width,
+										fittedLayout.height,
+									)
+								: snappedCanvas
+									? transforms.dimensions
+									: null,
+							zoomHost: snappedCanvas ? transforms.getCanvasZoomHost() : null,
+						}
+					: null,
 			),
 		drawContent: drawContent
 			? (args) =>

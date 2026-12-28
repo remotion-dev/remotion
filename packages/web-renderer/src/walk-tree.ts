@@ -21,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill} from './drawing/process-node';
+import {getProjectedFill, getTexturePlacement} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -96,6 +96,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	scale,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -107,6 +108,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	scale: number;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -539,9 +541,19 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			const texture =
+				fill || scale !== 1
+					? null
+					: getTexturePlacement(element, transforms, projectedOrigin);
 			const {left, top, right, bottom} =
 				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+			const measured =
+				texture && projectedOrigin
+					? new DOMMatrix()
+							.translate(projectedOrigin.x, projectedOrigin.y)
+							.multiply(texture.measure)
+					: texture?.measure;
+			const matrix = fill?.matrix ?? measured ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

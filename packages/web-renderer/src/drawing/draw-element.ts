@@ -198,7 +198,7 @@ export const drawElement = async ({
 }: {
 	backdropFilter: BackdropFilter | null;
 	chromiumBackdrop: boolean;
-	encloseCanvas: boolean;
+	encloseCanvas: Set<HTMLCanvasElement> | null;
 	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
@@ -847,7 +847,7 @@ export const drawElement = async ({
 			filtered,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
-				!hasCssTransform &&
+				(!hasCssTransform || totalMatrix.isIdentity) &&
 				scale === 1 &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
@@ -857,7 +857,7 @@ export const drawElement = async ({
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const hardCanvas = encloseCanvas && hasHardImageEdges();
+	const hardCanvas = encloseCanvas !== null && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -1050,16 +1050,18 @@ export const drawElement = async ({
 
 	restoreBoxClip?.();
 
-	if (encloseCanvas) {
-		overflowRect = snapCanvasBox(
-			overflowRect,
-			context.getTransform(),
-			hardCanvas,
-		);
-	}
-
 	const applyOverflow = () =>
 		setOverflow({
+			canvasClip: encloseCanvas
+				? {
+						elements: encloseCanvas,
+						rect: snapCanvasBox(
+							overflowRect,
+							context.getTransform(),
+							hardCanvas,
+						),
+					}
+				: null,
 			fillClips: internalState.fillClips,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
