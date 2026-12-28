@@ -7,6 +7,7 @@ import {
 export const startCanvasPointerDrag = ({
 	event,
 	captureTarget,
+	threshold,
 	onPointerMove,
 	onUpdate,
 	onDragStart,
@@ -17,6 +18,8 @@ export const startCanvasPointerDrag = ({
 		'button' | 'pointerId' | 'clientX' | 'clientY'
 	>;
 	readonly captureTarget: Element;
+	/** `null`: the first move starts the drag. */
+	readonly threshold: 'outline' | null;
 	readonly onPointerMove: ((moveEvent: PointerEvent) => void) | null;
 	readonly onUpdate: (delta: {
 		readonly deltaX: number;
@@ -38,7 +41,10 @@ export const startCanvasPointerDrag = ({
 
 	const update = () => {
 		if (!dragged) {
-			if (!isCanvasOutlineDragPastThreshold({deltaX, deltaY})) {
+			if (
+				threshold !== null &&
+				!isCanvasOutlineDragPastThreshold({deltaX, deltaY})
+			) {
 				return;
 			}
 

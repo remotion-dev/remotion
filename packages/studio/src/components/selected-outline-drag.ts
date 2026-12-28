@@ -5,20 +5,12 @@ import {
 	type ParsedTranslate,
 	type ParsedRotation,
 } from '@remotion/sdk';
-import {
-	clamp,
-	type OutlinePoint,
-	type SelectedOutline,
-} from './selected-outline-geometry';
+import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
 import type {
-	SelectedOutlineCropDragTarget,
-	SelectedOutlineCropFieldKey,
-	SelectedOutlineCropHandle,
 	SelectedOutlineTarget,
 	SelectedOutlineTransformOriginDragTarget,
 } from './selected-outline-types';
 import {
-	cropFieldKeys,
 	transformOriginFieldKey,
 	translateFieldKey,
 } from './selected-outline-types';
@@ -26,12 +18,6 @@ import {getUvHandlePosition, type UvCoordinate} from './selected-outline-uv';
 import type {AddSequenceKeyframeChange} from './Timeline/call-add-keyframe';
 import {resolveKeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 import type {SaveSequencePropChange} from './Timeline/save-sequence-prop';
-import {roundToDecimalPlaces} from './Timeline/timeline-field-utils';
-import {
-	parseTransformOrigin,
-	parsedTransformOriginToUv,
-	serializeTransformOrigin,
-} from './Timeline/transform-origin-utils';
 
 // Moving outlines is shared with @remotion/sdk; the Studio adds scale,
 // rotation, crop and transform-origin editing on top.
@@ -47,6 +33,9 @@ export const {
 	getSelectedOutlineRotationDragValues,
 	selectedOutlineRotationSnapStepDegrees,
 	snapSelectedOutlineRotationDeltaDegrees,
+	getSelectedOutlineCropDragChanges,
+	getSelectedOutlineCropDragValues,
+	getSelectedOutlineCropFollowingTransformOrigin,
 }: typeof EditorInternals = EditorInternals;
 
 export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
@@ -81,214 +70,6 @@ export type SelectedOutlineKeyframedDragChange = AddSequenceKeyframeChange & {
 export type SelectedOutlineDragChange =
 	| SelectedOutlineStaticDragChange
 	| SelectedOutlineKeyframedDragChange;
-
-export type SelectedOutlineCropValues = Record<
-	SelectedOutlineCropFieldKey,
-	number
->;
-
-const getSelectedOutlineCropCenter = (
-	crop: SelectedOutlineCropValues,
-): UvCoordinate => [
-	(crop.cropLeft + 1 - crop.cropRight) / 2,
-	(crop.cropTop + 1 - crop.cropBottom) / 2,
-];
-
-export const getSelectedOutlineCropFollowingTransformOrigin = ({
-	dimensions,
-	initialCrop,
-	nextCrop,
-	transformOrigin,
-}: {
-	readonly dimensions: SelectedOutline['dimensions'];
-	readonly initialCrop: SelectedOutlineCropValues;
-	readonly nextCrop: SelectedOutlineCropValues;
-	readonly transformOrigin: SelectedOutlineCropDragTarget['transformOrigin'];
-}): string | null => {
-	if (
-		dimensions === null ||
-		transformOrigin === null ||
-		transformOrigin.propStatus.status !== 'static'
-	) {
-		return null;
-	}
-
-	const parsed = parseTransformOrigin(transformOrigin.value);
-	if (parsed === null) {
-		return null;
-	}
-
-	const currentOrigin = parsedTransformOriginToUv({
-		parsed,
-		width: dimensions.width,
-		height: dimensions.height,
-	});
-	if (currentOrigin === null) {
-		return null;
-	}
-
-	const initialCenter = getSelectedOutlineCropCenter(initialCrop);
-	const originIsAbsent = transformOrigin.propStatus.codeValue === undefined;
-	const originIsAtCropCenter =
-		Math.abs(currentOrigin[0] - initialCenter[0]) <= 0.0001 &&
-		Math.abs(currentOrigin[1] - initialCenter[1]) <= 0.0001;
-	if (!originIsAbsent && !originIsAtCropCenter) {
-		return null;
-	}
-
-	return serializeTransformOrigin({
-		uv: getSelectedOutlineCropCenter(nextCrop),
-		z: parsed.z,
-	});
-};
-
-const cropHandleIncludes = (
-	handle: SelectedOutlineCropHandle,
-	edge: 'left' | 'right' | 'top' | 'bottom',
-) => handle === edge || handle.includes(edge);
-
-export const getSelectedOutlineCropDragValues = ({
-	crop,
-	dimensions,
-	handle,
-	uv,
-}: {
-	readonly crop: SelectedOutlineCropValues;
-	readonly dimensions: SelectedOutline['dimensions'];
-	readonly handle: SelectedOutlineCropHandle;
-	readonly uv: readonly [number, number];
-}): SelectedOutlineCropValues => {
-	const minimumVisibleX = dimensions === null ? 0.001 : 1 / dimensions.width;
-	const minimumVisibleY = dimensions === null ? 0.001 : 1 / dimensions.height;
-	const roundCrop = (value: number, max: number) =>
-		clamp(roundToDecimalPlaces(value, 4), 0, Math.max(0, max));
-	const next = {...crop};
-
-	if (cropHandleIncludes(handle, 'left')) {
-		next.cropLeft = roundCrop(uv[0], 1 - crop.cropRight - minimumVisibleX);
-	}
-
-	if (cropHandleIncludes(handle, 'right')) {
-		next.cropRight = roundCrop(1 - uv[0], 1 - crop.cropLeft - minimumVisibleX);
-	}
-
-	if (cropHandleIncludes(handle, 'top')) {
-		next.cropTop = roundCrop(uv[1], 1 - crop.cropBottom - minimumVisibleY);
-	}
-
-	if (cropHandleIncludes(handle, 'bottom')) {
-		next.cropBottom = roundCrop(1 - uv[1], 1 - crop.cropTop - minimumVisibleY);
-	}
-
-	return next;
-};
-
-export const getSelectedOutlineCropDragChanges = ({
-	dimensions,
-	target,
-	values,
-}: {
-	readonly dimensions: SelectedOutline['dimensions'];
-	readonly target: SelectedOutlineCropDragTarget;
-	readonly values: SelectedOutlineCropValues;
-}): SelectedOutlineDragChange[] => {
-	const changes: SelectedOutlineDragChange[] = [];
-
-	for (const fieldKey of Object.values(cropFieldKeys)) {
-		const field = target.fields[fieldKey];
-		const value = values[fieldKey];
-		if (value === field.value) {
-			continue;
-		}
-
-		if (field.propStatus.status === 'keyframed') {
-			changes.push({
-				type: 'keyframed',
-				fileName: target.nodePath.absolutePath,
-				nodePath: target.nodePath,
-				fieldKey,
-				sourceFrame: resolveKeyframeSourceFrame(
-					target.sourceFrame,
-					field.propStatus,
-				),
-				value,
-				schema: target.schema,
-			});
-			continue;
-		}
-
-		const defaultValue =
-			field.defaultValue === undefined
-				? null
-				: JSON.stringify(field.defaultValue);
-		const stringifiedValue = JSON.stringify(value);
-		const shouldSave =
-			value !== field.propStatus.codeValue &&
-			!(
-				defaultValue === stringifiedValue &&
-				field.propStatus.codeValue === undefined
-			);
-
-		if (shouldSave) {
-			changes.push({
-				type: 'static',
-				fileName: target.nodePath.absolutePath,
-				nodePath: target.nodePath,
-				fieldKey,
-				value,
-				defaultValue,
-				schema: target.schema,
-			});
-		}
-	}
-
-	if (
-		changes.length === 0 ||
-		target.transformOrigin === null ||
-		target.transformOrigin.propStatus.status !== 'static'
-	) {
-		return changes;
-	}
-
-	const transformOrigin = getSelectedOutlineCropFollowingTransformOrigin({
-		dimensions,
-		initialCrop: {
-			cropLeft: target.fields.cropLeft.value,
-			cropRight: target.fields.cropRight.value,
-			cropTop: target.fields.cropTop.value,
-			cropBottom: target.fields.cropBottom.value,
-		},
-		nextCrop: values,
-		transformOrigin: target.transformOrigin,
-	});
-	if (transformOrigin === null) {
-		return changes;
-	}
-
-	const transformOriginDefaultValue =
-		target.transformOrigin.defaultValue === undefined
-			? null
-			: JSON.stringify(target.transformOrigin.defaultValue);
-	const shouldSaveTransformOrigin =
-		transformOrigin !== target.transformOrigin.propStatus.codeValue &&
-		!(
-			transformOriginDefaultValue === JSON.stringify(transformOrigin) &&
-			target.transformOrigin.propStatus.codeValue === undefined
-		);
-	if (shouldSaveTransformOrigin) {
-		changes.push({
-			type: 'static',
-			fileName: target.nodePath.absolutePath,
-			nodePath: target.nodePath,
-			fieldKey: transformOriginFieldKey,
-			value: transformOrigin,
-			defaultValue: transformOriginDefaultValue,
-			schema: target.schema,
-		});
-	}
-
-	return changes;
-};
 
 export const compensateTranslateForTransformOrigin = ({
 	startTranslate,

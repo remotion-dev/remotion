@@ -809,6 +809,7 @@ export const startCanvasLayerRotationDrag = ({
 	const drag = startCanvasPointerDrag({
 		event,
 		captureTarget,
+		threshold: 'outline',
 		onPointerMove: (moveEvent) => {
 			pendingMove = moveEvent;
 		},
@@ -887,6 +888,7 @@ export const startCanvasLayerRotationSurfaceDrag = ({
 	return startCanvasPointerDrag({
 		event,
 		captureTarget,
+		threshold: 'outline',
 		onPointerMove: (pointerEvent) => {
 			moveEvent = pointerEvent;
 		},

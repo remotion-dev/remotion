@@ -1,21 +1,18 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {BLUE, TRANSPARENT} from '../helpers/colors';
-import {startEscapeCancelableCapturedPointerSession} from '../helpers/escape-cancelable-pointer-session';
-import {isPointerSessionRelease} from '../helpers/pointer-session';
+import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
 import {createCanvasDragPreview} from './canvas-drag-preview';
 import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
 import {showNotification} from './Notifications/NotificationCenter';
-import {
-	getSelectedOutlineCropDragChanges,
-	getSelectedOutlineCropDragValues,
-	getSelectedOutlineCropFollowingTransformOrigin,
-	type SelectedOutlineCropValues,
-	type SelectedOutlineKeyframedDragChange,
-	type SelectedOutlineStaticDragChange,
+import type {
+	SelectedOutlineDragChange,
+	SelectedOutlineKeyframedDragChange,
+	SelectedOutlineStaticDragChange,
 } from './selected-outline-drag';
 import type {OutlinePoint, SelectedOutline} from './selected-outline-geometry';
 import {
@@ -23,16 +20,14 @@ import {
 	vectorBetween,
 	vectorLength,
 } from './selected-outline-measurement';
-import {
-	cropFieldKeys,
-	transformOriginFieldKey,
-	type SelectedOutlineCropHandle,
-	type SelectedOutlineTarget,
+import type {
+	SelectedOutlineCropHandle,
+	SelectedOutlineTarget,
 } from './selected-outline-types';
-import {getUvCoordinateForPoint} from './selected-outline-uv';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
-import {resolveKeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 import {saveSequencePropsWithResult} from './Timeline/save-sequence-prop';
+
+const {startSelectedOutlineCropDrag} = EditorInternals;
 
 const CROP_HANDLE_THICKNESS = 5;
 const CROP_HANDLE_LENGTH = 20;
@@ -130,15 +125,6 @@ const getCropHandlePath = ({
 	return `M ${pointString(pathStart)} L ${pointString(pathEnd)}`;
 };
 
-const getCropValues = (
-	target: NonNullable<SelectedOutlineTarget['cropDrag']>,
-): SelectedOutlineCropValues => ({
-	cropLeft: target.fields.cropLeft.value,
-	cropRight: target.fields.cropRight.value,
-	cropTop: target.fields.cropTop.value,
-	cropBottom: target.fields.cropBottom.value,
-});
-
 const makeCropPreviewMask = (crop: SelectedOutlineTarget['crop']): string => {
 	const x = crop.left * 100;
 	const y = crop.top * 100;
@@ -233,7 +219,6 @@ const CropHandle: React.FC<{
 
 			const svgRect = svg.getBoundingClientRect();
 			const uncroppedPoints = outline.uncroppedPoints ?? outline.points;
-			const initialValues = getCropValues(cropDrag);
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -243,67 +228,18 @@ const CropHandle: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			let lastValues = initialValues;
-			let dragStarted = false;
+			let onSessionEnd: (() => void) | null = null;
 
-			const onPointerMove = (moveEvent: PointerEvent) => {
-				moveEvent.preventDefault();
-				if (!dragStarted) {
-					dragStarted = true;
-					onDraggingChange(true);
-					forceSpecificCursor(cursor ?? 'default');
-				}
-
-				const uv = getUvCoordinateForPoint(uncroppedPoints, {
-					x: moveEvent.clientX - svgRect.left,
-					y: moveEvent.clientY - svgRect.top,
-				});
-				lastValues = getSelectedOutlineCropDragValues({
-					crop: initialValues,
-					dimensions: outline.dimensions,
-					handle,
-					uv,
-				});
-				const transformOrigin = getSelectedOutlineCropFollowingTransformOrigin({
-					dimensions: outline.dimensions,
-					initialCrop: initialValues,
-					nextCrop: lastValues,
-					transformOrigin: cropDrag.transformOrigin,
-				});
-
-				for (const fieldKey of Object.values(cropFieldKeys)) {
-					const field = cropDrag.fields[fieldKey];
-					const value = lastValues[fieldKey];
-					if (value === field.value) {
-						continue;
-					}
-
-					preview.setDragOverrides(
-						cropDrag.nodePath,
-						fieldKey,
-						field.propStatus.status === 'keyframed'
-							? Internals.makeKeyframedDragOverride({
-									status: field.propStatus,
-									frame: resolveKeyframeSourceFrame(
-										cropDrag.sourceFrame,
-										field.propStatus,
-									),
-									value,
-								})
-							: Internals.makeStaticDragOverride(value),
-					);
-				}
-
-				if (transformOrigin !== null) {
-					preview.setDragOverrides(
-						cropDrag.nodePath,
-						transformOriginFieldKey,
-						Internals.makeStaticDragOverride(transformOrigin),
-					);
-				}
-			};
-
-			const finishDrag = (commit: boolean) => {
+			const finishDrag = ({
+				commit,
+				dragStarted,
+				changes,
+			}: {
+				readonly commit: boolean;
+				readonly dragStarted: boolean;
+				readonly changes: readonly SelectedOutlineDragChange[];
+			}) => {
+				onSessionEnd?.();
 				if (dragStarted) {
 					stopForcingSpecificCursor();
 					onDraggingChange(false);
@@ -314,11 +250,6 @@ const CropHandle: React.FC<{
 					return;
 				}
 
-				const changes = getSelectedOutlineCropDragChanges({
-					dimensions: outline.dimensions,
-					target: cropDrag,
-					values: lastValues,
-				});
 				const changesToSave: (
 					| SelectedOutlineStaticDragChange
 					| SelectedOutlineKeyframedDragChange
@@ -371,13 +302,24 @@ const CropHandle: React.FC<{
 					});
 			};
 
-			startEscapeCancelableCapturedPointerSession({
+			const cancelDrag = startSelectedOutlineCropDrag({
 				event,
 				captureTarget: event.currentTarget,
-				onMove: onPointerMove,
-				onEnd: (reason, endEvent) => {
-					finishDrag(isPointerSessionRelease(reason, endEvent));
+				handle,
+				cropDrag,
+				dimensions: outline.dimensions,
+				uncroppedPoints,
+				svgRect,
+				setDragOverrides: preview.setDragOverrides,
+				onDragStart: () => {
+					onDraggingChange(true);
+					forceSpecificCursor(cursor ?? 'default');
 				},
+				onDragEnd: finishDrag,
+			});
+			startEscapeCancelableSession((onEnd) => {
+				onSessionEnd = onEnd;
+				return cancelDrag;
 			});
 		},
 		[

@@ -189,6 +189,7 @@ export const startCanvasLayerDrag = ({
 	const drag = startCanvasPointerDrag({
 		event,
 		captureTarget,
+		threshold: 'outline',
 		onPointerMove: (moveEvent) => {
 			axisLocked = moveEvent.shiftKey;
 			snappingDisabled =

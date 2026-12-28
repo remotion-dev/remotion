@@ -3,12 +3,6 @@ import {BLACK, WHITE} from '../helpers/colors';
 import {studioCssVariables} from '../helpers/studio-css-variables';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {
-	cropFieldKeys,
-	rotateFieldKey,
-	transformOriginFieldKey,
-} from './selected-outline-types';
-import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
-import {
 	getTimelineSequenceSelectionKey,
 	type TimelineSelection,
 } from './Timeline/TimelineSelection';
@@ -26,9 +20,13 @@ export const {
 	getOutlineCenter,
 	getAngleDegrees,
 	getSelectedOutlineRotationDeltaDegrees,
+	getSelectedCropInfo,
+	getSelectedRotationInfo,
+	getSelectedTransformOriginInfo,
 }: typeof EditorInternals = EditorInternals;
 
 export {getCanvasLayerRotationPivot as getSelectedOutlineRotationPivot} from '@remotion/sdk';
+export type {SelectedCropInfo, SelectedRotationInfo} from '@remotion/sdk';
 
 export type SelectedOutlineRotationCorner =
 	| 'top-left'
@@ -96,17 +94,11 @@ export const getSelectedOutlineRotationCornerInfo = (
 	};
 };
 
+const {getKeyframeOrEasingField} = EditorInternals;
+
 type SelectedEffectFields = {
 	allFields: boolean;
 	fieldKeys: Set<string>;
-};
-
-const getKeyframeOrEasingField = (item: TimelineSelection) => {
-	if (item.type !== 'keyframe' && item.type !== 'easing') {
-		return null;
-	}
-
-	return parseKeyframeFieldFromNodePath(item.nodePathInfo.auxiliaryKeys);
 };
 
 export const getSelectedEffectFieldsBySequenceKey = (
@@ -177,133 +169,4 @@ export const getSelectedEffectFieldsBySequenceKey = (
 	}
 
 	return selectedEffects;
-};
-
-type SelectedTransformOriginInfo = {
-	readonly sequenceKey: string;
-	readonly displayFrame: number | null;
-};
-
-export type SelectedRotationInfo = {
-	readonly sequenceKey: string;
-	readonly displayFrame: number | null;
-};
-
-export type SelectedCropInfo = {
-	readonly sequenceKey: string;
-	readonly displayFrame: number | null;
-};
-
-const isCropFieldKey = (key: string): boolean =>
-	Object.values(cropFieldKeys).some((cropFieldKey) => cropFieldKey === key);
-
-export const getSelectedCropInfo = (
-	selectedItems: readonly TimelineSelection[],
-): SelectedCropInfo | null => {
-	if (selectedItems.length !== 1) {
-		return null;
-	}
-
-	const [selectedItem] = selectedItems;
-	if (
-		selectedItem.type === 'sequence-prop' &&
-		isCropFieldKey(selectedItem.key)
-	) {
-		return {
-			sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-			displayFrame: null,
-		};
-	}
-
-	if (selectedItem.type !== 'keyframe' && selectedItem.type !== 'easing') {
-		return null;
-	}
-
-	const field = getKeyframeOrEasingField(selectedItem);
-	if (field?.type !== 'sequence' || !isCropFieldKey(field.fieldKey)) {
-		return null;
-	}
-
-	return {
-		sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-		displayFrame:
-			selectedItem.type === 'keyframe'
-				? selectedItem.frame
-				: selectedItem.fromFrame,
-	};
-};
-
-export const getSelectedTransformOriginInfo = (
-	selectedItems: readonly TimelineSelection[],
-): SelectedTransformOriginInfo | null => {
-	if (selectedItems.length !== 1) {
-		return null;
-	}
-
-	const [selectedItem] = selectedItems;
-	if (
-		selectedItem.type === 'sequence-prop' &&
-		selectedItem.key === transformOriginFieldKey
-	) {
-		return {
-			sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-			displayFrame: null,
-		};
-	}
-
-	if (selectedItem.type !== 'keyframe' && selectedItem.type !== 'easing') {
-		return null;
-	}
-
-	const field = getKeyframeOrEasingField(selectedItem);
-	if (
-		field?.type !== 'sequence' ||
-		field.fieldKey !== transformOriginFieldKey
-	) {
-		return null;
-	}
-
-	return {
-		sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-		displayFrame:
-			selectedItem.type === 'keyframe'
-				? selectedItem.frame
-				: selectedItem.fromFrame,
-	};
-};
-
-export const getSelectedRotationInfo = (
-	selectedItems: readonly TimelineSelection[],
-): SelectedRotationInfo | null => {
-	if (selectedItems.length !== 1) {
-		return null;
-	}
-
-	const [selectedItem] = selectedItems;
-	if (
-		selectedItem.type === 'sequence-prop' &&
-		selectedItem.key === rotateFieldKey
-	) {
-		return {
-			sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-			displayFrame: null,
-		};
-	}
-
-	if (selectedItem.type !== 'keyframe' && selectedItem.type !== 'easing') {
-		return null;
-	}
-
-	const field = getKeyframeOrEasingField(selectedItem);
-	if (field?.type !== 'sequence' || field.fieldKey !== rotateFieldKey) {
-		return null;
-	}
-
-	return {
-		sequenceKey: getTimelineSequenceSelectionKey(selectedItem.nodePathInfo),
-		displayFrame:
-			selectedItem.type === 'keyframe'
-				? selectedItem.frame
-				: selectedItem.fromFrame,
-	};
 };

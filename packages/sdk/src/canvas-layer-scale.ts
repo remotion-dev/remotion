@@ -661,6 +661,7 @@ export const startCanvasLayerScaleDrag = ({
 	return startCanvasPointerDrag({
 		event,
 		captureTarget,
+		threshold: 'outline',
 		onPointerMove: null,
 		onUpdate: ({deltaX, deltaY}) => {
 			const result = getCanvasLayerScaleChanges({

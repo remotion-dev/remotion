@@ -1,16 +1,16 @@
-import type {
-	CanvasLayerRotation,
-	CanvasLayerScale,
-	CanvasOutlineCrop,
-	CanvasOutlineLayoutTarget,
-	CanvasSelectableOutline,
+import {
+	EditorInternals,
+	type CanvasLayerRotation,
+	type CanvasLayerScale,
+	type CanvasOutlineCrop,
+	type CanvasOutlineLayoutTarget,
+	type CanvasSelectableOutline,
+	type SelectedOutlineCropDragTarget,
 } from '@remotion/sdk';
 import type {
-	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
 	InteractivitySchema,
-	InteractivitySchemaField,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {ComboboxValue} from './NewComposition/ComboBox';
@@ -76,81 +76,18 @@ export type SelectedOutlinePathDragTarget = {
 	readonly sourceFrame: KeyframeSourceFrame;
 };
 
-export const cropFieldKeys = {
-	left: 'cropLeft',
-	right: 'cropRight',
-	top: 'cropTop',
-	bottom: 'cropBottom',
-} as const;
+export const {
+	canEditSelectedOutlineCrop,
+	cropFieldKeys,
+}: typeof EditorInternals = EditorInternals;
 
-export type SelectedOutlineCropEdge = keyof typeof cropFieldKeys;
-export type SelectedOutlineCropFieldKey =
-	(typeof cropFieldKeys)[SelectedOutlineCropEdge];
-
-export const canEditSelectedOutlineCrop = ({
-	schema,
-	propStatuses,
-}: {
-	readonly schema: InteractivitySchema | null;
-	readonly propStatuses:
-		| Record<string, CanUpdateSequencePropStatus>
-		| undefined;
-}): boolean => {
-	for (const fieldKey of Object.values(cropFieldKeys)) {
-		const fieldSchema = schema?.[fieldKey];
-		const propStatus = propStatuses?.[fieldKey];
-		const canEditStatus =
-			propStatus?.status === 'static' ||
-			(propStatus?.status === 'keyframed' &&
-				propStatus.interpolationFunction === 'interpolate');
-
-		if (fieldSchema?.type !== 'number' || !canEditStatus) {
-			return false;
-		}
-	}
-
-	return true;
-};
-
-export type SelectedOutlineCropHandle =
-	| 'top-left'
-	| 'top-right'
-	| 'bottom-left'
-	| 'bottom-right'
-	| 'top'
-	| 'right'
-	| 'bottom'
-	| 'left';
-
-type CropNumberFieldSchema = Extract<
-	InteractivitySchemaField,
-	{type: 'number'}
->;
-
-export type SelectedOutlineCropField = {
-	readonly defaultValue: number | null | undefined;
-	readonly fieldSchema: CropNumberFieldSchema;
-	readonly propStatus:
-		| CanUpdateSequencePropStatusStatic
-		| CanUpdateSequencePropStatusKeyframed;
-	readonly value: number;
-};
-
-export type SelectedOutlineCropDragTarget = {
-	readonly clientId: string;
-	readonly fields: Record<
-		SelectedOutlineCropFieldKey,
-		SelectedOutlineCropField
-	>;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly schema: InteractivitySchema;
-	readonly sourceFrame: KeyframeSourceFrame;
-	readonly transformOrigin: {
-		readonly defaultValue: string | undefined;
-		readonly propStatus: CanUpdateSequencePropStatus;
-		readonly value: string;
-	} | null;
-};
+export type {
+	SelectedOutlineCropDragTarget,
+	SelectedOutlineCropEdge,
+	SelectedOutlineCropField,
+	SelectedOutlineCropFieldKey,
+	SelectedOutlineCropHandle,
+} from '@remotion/sdk';
 
 export type SelectedOutlineSelection =
 	| {readonly type: 'empty'}
