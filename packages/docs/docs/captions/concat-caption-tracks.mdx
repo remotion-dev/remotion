@@ -1,0 +1,61 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-concat-caption-tracks.png
+title: concatCaptionTracks()
+crumb: '@remotion/captions'
+---
+
+# concatCaptionTracks()<AvailableFrom v="4.0.553" />
+
+If you render a video using [`@remotion/renderer`](/docs/renderer) or [`@remotion/web-renderer`](/docs/web-renderer), you retrieve the captions from the return value.
+
+If you use some form of [distributed rendering](/docs/distributed-rendering), you will end up with multiple caption tracks.  
+Use `concatCaptionTracks()` to concatenate them together.
+
+## Example
+
+This renders a video in multiple chunks and concatenates the transcripts.  
+Note that this example does not show the best practices for [distributed rendering](/docs/distributed-rendering) in full.
+
+```ts twoslash title="render-chunks.ts"
+import {concatCaptionTracks} from '@remotion/captions';
+import {renderMedia, selectComposition} from '@remotion/renderer';
+
+const serveUrl = '/path/to/bundle';
+const composition = await selectComposition({serveUrl, id: 'MyVideo'});
+
+const renderChunk = async (start: number, end: number) => {
+  const {captionTrack} = await renderMedia({
+    composition,
+    serveUrl,
+    codec: 'h264',
+    frameRange: [start, end],
+    outputLocation: `chunk-${start}.mp4`,
+  });
+  return captionTrack;
+};
+
+const tracks = await Promise.all([renderChunk(0, 29), renderChunk(30, 59)]);
+const combined = concatCaptionTracks(tracks);
+console.log(combined.captions);
+```
+
+## Arguments
+
+### `tracks`
+
+An array of one or more [`CaptionTrack`](/docs/captions/caption-track) objects.<br />
+Must have at least 1 item and all items must have the same frame rate.
+
+## Return value
+
+A new [`CaptionTrack`](/docs/captions/caption-track). The original values stay unmutated.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/concat-caption-tracks.ts)
+- [`combineChunks()`](/docs/renderer/combine-chunks)
+- [`@remotion/captions`](/docs/captions/api)

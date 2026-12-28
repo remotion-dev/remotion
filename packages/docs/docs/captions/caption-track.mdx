@@ -1,0 +1,59 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-captions-caption-track.png
+title: CaptionTrack
+crumb: '@remotion/captions'
+---
+
+# CaptionTrack<AvailableFrom v="4.0.553" />
+
+When you render a video, you retrieve the [captions](/docs/captions/displaying) that were in the video in the shape of a `CaptionTrack`:
+
+```ts twoslash title="Caption track type"
+import type {CaptionTrack} from '@remotion/captions';
+//            ^?
+```
+
+The following APIs return a caption track:
+
+- [`renderMedia()`](/docs/renderer/render-media#captiontrack)
+- [`renderFrames()`](/docs/renderer/render-frames#captiontrack)
+- [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#captiontrack)
+
+## Fields
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption).
+Timings are relative to the first rendered frame.
+
+### `fps`
+
+The output frame rate. If [`everyNthFrame`](/docs/renderer/render-media#everynthframe) is set, the value is already divided by it.
+
+### `durationInFrames`
+
+The number of rendered frames, including frames without captions.
+
+### `boundaries`
+
+Metadata that is needed for [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks).
+
+```ts twoslash title="Caption track boundaries"
+import type {
+  TrackBoundaries,
+  // ^?
+  TrackBoundary,
+  // ^?
+} from '@remotion/captions';
+```
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this type](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/concat-caption-tracks.ts)
+- [`Caption`](/docs/captions/caption)
+- [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks)
+- [`@remotion/captions`](/docs/captions/api)

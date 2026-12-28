@@ -280,11 +280,13 @@ const sidebars: SidebarsConfig = {
 			},
 			items: [
 				'captions/caption',
+				'captions/caption-track',
 				'captions/parse-srt',
 				'captions/parse-vtt',
 				'captions/serialize-srt',
 				'captions/serialize-vtt',
 				'captions/create-tiktok-style-captions',
+				'captions/concat-caption-tracks',
 			],
 		},
 		{
