@@ -145,7 +145,8 @@ const StudioNavigation: React.FC<{
 					display: 'flex',
 					boxSizing: 'border-box',
 					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
-					padding: '0 4px 0 8px',
+					paddingLeft: 8,
+					gap: 4,
 					width: leftSidebarOverlayOpen
 						? SIDEBAR_OVERLAY_WIDTH
 						: leftSidebarStatus === 'expanded' &&
@@ -156,19 +157,19 @@ const StudioNavigation: React.FC<{
 				}}
 			>
 				<SidebarCollapserControl side="left" />
+				<MenuItem
+					id={menu.id}
+					label={menu.label}
+					leaveLeftPadding={menu.leaveLeftPadding}
+					menu={menu}
+					selected={selected !== null}
+					onItemSelected={setSelected}
+					onItemHovered={noop}
+					onItemQuit={closeMenu}
+					onPreviousMenu={noop}
+					onNextMenu={noop}
+				/>
 			</div>
-			<MenuItem
-				id={menu.id}
-				label={menu.label}
-				leaveLeftPadding={menu.leaveLeftPadding}
-				menu={menu}
-				selected={selected !== null}
-				onItemSelected={setSelected}
-				onItemHovered={noop}
-				onItemQuit={closeMenu}
-				onPreviousMenu={noop}
-				onNextMenu={noop}
-			/>
 			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
 				<CanvasTabs />
 			</div>

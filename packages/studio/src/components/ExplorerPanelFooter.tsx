@@ -2,7 +2,6 @@ import React from 'react';
 import {WHITE_ALPHA_08} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {CaretDown} from '../icons/caret';
-import {Plus} from '../icons/plus';
 import {UploadIcon} from '../icons/upload';
 import type {CompositionSortOrder} from '../state/folders';
 import {ActionTooltip} from './ActionTooltip';
@@ -51,8 +50,13 @@ export const CompositionPanelFooter: React.FC<{
 				values={menuItems.creationItems}
 				renderAction={(color) => (
 					<>
-						<Plus color={color} width={16} height={16} />
-						New
+						<svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
+							<path
+								d="M1 7.5h13M7.5 1v13"
+								stroke={color}
+								strokeLinecap="round"
+							/>
+						</svg>
 						<CaretDown color={color} />
 					</>
 				)}
