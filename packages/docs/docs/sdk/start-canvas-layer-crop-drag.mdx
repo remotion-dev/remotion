@@ -1,0 +1,281 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-canvas-layer-crop-drag.png
+title: startCanvasLayerCropDrag()
+crumb: '@remotion/sdk'
+---
+
+# startCanvasLayerCropDrag()
+
+Crops a [layer](/docs/sdk/layers) while a handle of its outline is dragged, by changing its `cropLeft`, `cropRight`, `cropTop` and `cropBottom` props. A corner handle changes two of them, a handle in the middle of an edge one.
+
+Call the function from the `pointerdown` handler of a handle. While the pointer moves, the function previews the new crop on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the pointer is released, it reports the changes for the application to save.
+
+[`<Canvas>`](/docs/sdk/canvas) draws no crop handles. Use this function to draw them over the outlines of `<Canvas>`.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This component draws eight crop handles on a layer while one of its crop props, or a keyframe of one, is selected, as [`getCanvasSelectionHandleMode()`](/docs/sdk/get-canvas-selection-handle-mode) reports. It goes into an element that covers the `<Player>` exactly, next to a `<Canvas>` that selects the layers.
+
+The outlines are cropped with the crop that [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop) reads. While a handle is dragged, the component keeps the values that it previews, so that the outline and the handles follow the pointer.
+
+```tsx twoslash title="LayerCropHandles.tsx"
+// @moduleResolution: bundler
+import React, {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import type {PlayerRef} from '@remotion/player';
+import {
+  getCanvasLayerCrop,
+  getCanvasSelectableOutlines,
+  getCanvasSelectionHandleMode,
+  startCanvasLayerCropDrag,
+  useCanvasOutlines,
+  useEditorSelection,
+  type CanvasLayerCropHandle,
+  type CanvasOutlineLayoutTarget,
+  type CanvasOutlineTargetsOptions,
+  type EditorController,
+  type EditorOptimisticValue,
+  type EditorSequencePropChange,
+  type EditorSequencePropStatusResolver,
+} from '@remotion/sdk';
+
+export const LayerCropHandles: React.FC<{
+  controller: EditorController;
+  player: PlayerRef;
+  // The element of the <Player>, from player.getContainerNode()
+  container: HTMLElement;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+  // Your function: writes the changes into the source code and clears the optimistic values once the new code is mounted
+  persist: (changes: readonly EditorSequencePropChange[]) => void;
+}> = ({controller, player, container, getSequencePropStatuses, persist}) => {
+  const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
+  const {selectedItems} = useEditorSelection(controller.selection);
+  const mode = useMemo(() => getCanvasSelectionHandleMode({selectedItems}), [selectedItems]);
+  const [frame, setFrame] = useState(() => player.getCurrentFrame());
+  useEffect(() => {
+    const onFrame = (event: {detail: {frame: number}}) => setFrame(event.detail.frame);
+    player.addEventListener('frameupdate', onFrame);
+    player.addEventListener('seeked', onFrame);
+    return () => {
+      player.removeEventListener('frameupdate', onFrame);
+      player.removeEventListener('seeked', onFrame);
+    };
+  }, [player]);
+
+  const cancelDrag = useRef<(() => void) | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // The values that the drag previews, by prop
+  const [previewed, setPreviewed] = useState<Record<string, EditorOptimisticValue>>({});
+  useEffect(() => {
+    return () => cancelDrag.current?.();
+  }, []);
+
+  const cropKey = mode?.mode === 'crop' ? mode.sequenceKey : null;
+  const keyframeFrame = mode?.mode === 'crop' ? mode.displayFrame : null;
+  const getCrop = useCallback(
+    (target: CanvasOutlineLayoutTarget, atFrame: number) => {
+      return getCanvasLayerCrop({
+        // Optimistic values are set on the source node
+        layer: {...target, nodePathInfo: target.registeredNodePathInfo},
+        frame: atFrame,
+        keyframeFrame,
+        getSequencePropStatuses,
+        getOptimisticValues: target.key === cropKey ? () => previewed : null,
+      });
+    },
+    [cropKey, getSequencePropStatuses, keyframeFrame, previewed],
+  );
+  const getTargets = useCallback(
+    ({targets, frame: targetFrame}: CanvasOutlineTargetsOptions) => {
+      return targets.map((target) => ({...target, crop: getCrop(target, targetFrame).crop}));
+    },
+    [getCrop],
+  );
+
+  const selectableOutlines = useMemo(() => {
+    return getCanvasSelectableOutlines({layers, frame: null, resolveSequenceNodePathInfo: null});
+  }, [layers]);
+  const sequences = useMemo(() => layers.map((layer) => layer.sequence), [layers]);
+  const {outlines, targetsByKey} = useCanvasOutlines({
+    contentRoot: container,
+    selectableOutlines,
+    sequences,
+    frame,
+    selectedItems,
+    hoverController: controller.hover,
+    measureAll: false,
+    freezeOrder: dragging,
+    clearStaleCanvasHover: false,
+    runtimeValueLayers: 'active',
+    getTargets,
+  });
+
+  const target = cropKey === null ? undefined : targetsByKey.get(cropKey);
+  const outline = outlines.find((candidate) => candidate.key === cropKey);
+  if (!target || !outline) {
+    return null;
+  }
+
+  // A status that is not known yet can arrive without a new render. The press reads it again.
+  const {reason} = getCrop(target, frame);
+  if (reason !== null && reason !== 'status-unknown') {
+    return null;
+  }
+
+  const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
+  const middle = (a: {x: number; y: number}, b: {x: number; y: number}) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+  const handles: [CanvasLayerCropHandle, {x: number; y: number}][] = [
+    ['top-left', topLeft],
+    ['top', middle(topLeft, topRight)],
+    ['top-right', topRight],
+    ['right', middle(topRight, bottomRight)],
+    ['bottom-right', bottomRight],
+    ['bottom', middle(bottomRight, bottomLeft)],
+    ['bottom-left', bottomLeft],
+    ['left', middle(bottomLeft, topLeft)],
+  ];
+
+  return (
+    <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none'}}>
+      {handles.map(([handle, point]) => {
+        const onPointerDown = (event: React.PointerEvent<SVGRectElement>) => {
+          // The outlines are in pixels of the container, the pointer in pixels of the screen
+          const rect = container.getBoundingClientRect();
+          cancelDrag.current = startCanvasLayerCropDrag({
+            event,
+            captureTarget: event.currentTarget,
+            handle,
+            points: outline.uncroppedPoints ?? outline.points,
+            dimensions: outline.dimensions,
+            pointsOrigin: {x: rect.left, y: rect.top},
+            getCrop: () => getCrop(target, player.getCurrentFrame()),
+            optimisticValues: {
+              set: (options) => {
+                controller.optimisticValues.set(options);
+                setPreviewed((values) => ({...values, [options.key]: options.value}));
+              },
+              clear: controller.optimisticValues.clear,
+            },
+            onDragStart: () => setDragging(true),
+            onDragEnd: ({changes}) => {
+              cancelDrag.current = null;
+              setDragging(false);
+              setPreviewed({});
+              if (changes.length > 0) {
+                persist(changes);
+              }
+            },
+          });
+        };
+
+        return (
+          <rect
+            key={handle}
+            x={point.x - 5}
+            y={point.y - 5}
+            width={10}
+            height={10}
+            fill="white"
+            stroke="#0b84f3"
+            strokeWidth={2}
+            onPointerDown={onPointerDown}
+            style={{cursor: 'crosshair', pointerEvents: 'all', touchAction: 'none'}}
+          />
+        );
+      })}
+    </svg>
+  );
+};
+```
+
+## What a drag does
+
+The drag has no threshold: the first move of the pointer crops. A handle sets the edges that it is on to the position of the pointer on the layer without its crop, also if the layer is rotated or scaled. The values are rounded to 4 decimals and kept between `0` and the opposite edge, so that at least 1 pixel stays visible. If [`dimensions`](#dimensions) is `null`, at least a fraction of `0.001` stays visible.
+
+A static crop prop is replaced. An animated crop prop gets a keyframe at the frame that [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop#keyframeframe) was called with.
+
+If the `style.transformOrigin` of the layer is not written in the source code, or is written as a static value at the center of the crop, it moves with the center of the crop. Its third value, if any, is kept. An animated or computed `transform-origin` does not move.
+
+Only the primary button is handled. The function calls `preventDefault()` and `stopPropagation()` of the event in this case, also if no drag starts.
+
+Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
+
+## Parameters
+
+An object with the following properties:
+
+### event
+
+The `PointerEvent` of the press, or the event that React passes to `onPointerDown`.
+
+### captureTarget
+
+The element that captures the pointer until it is released, usually the handle that was pressed.
+
+### handle
+
+The handle that was pressed: `'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`, `'top'`, `'right'`, `'bottom'` or `'left'`. Its type is exported as `CanvasLayerCropHandle`. The edges are those of the layer before its rotation.
+
+### points
+
+The four corners of the layer without its crop, from the `uncroppedPoints` of its outline in [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines), or its `points` if `uncroppedPoints` is `null`. The order is top left, top right, bottom right, bottom left.
+
+### dimensions
+
+The `dimensions` of the outline: the width and height of the layer in its own pixels, or `null` if they are not known.
+
+### pointsOrigin
+
+Where `{x: 0, y: 0}` of [`points`](#points) is in the coordinates in which the pointer moves, usually the top left corner of the element that the outlines are measured in, in pixels of the screen.
+
+### getCrop
+
+Returns the return value of [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop), or `null` to not start a drag. The function calls it once, at the press. If your application has input that is not saved yet, this is the place to save it. No drag starts if the layer cannot be cropped.
+
+### optimisticValues
+
+The [`optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) of the `EditorController` that previews the composition.
+
+### onDragStart
+
+Called at the first move of the pointer, or `null`.
+
+### onDragEnd
+
+Called once when the pointer is released or the drag is cancelled, also after a click. It is not called if the function returned `null`. It receives an object with the following properties:
+
+#### changes
+
+One `EditorSequencePropChange` for every prop that changed, as in [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`. Write them into the source code as one undo step, and clear the optimistic values once the new code is mounted.
+
+The array is empty after a click, if the crop returned to the start, or if the drag was cancelled. After a drag without changes, the function clears the optimistic values of the layer.
+
+#### dragged
+
+Whether the pointer moved.
+
+## Return value
+
+A function that cancels the drag, or `null` if the press cannot become a drag. Call it when the handle is unmounted.
+
+## Known issues
+
+- If an edge is dragged away and back to where it started while the pointer is held, the canvas keeps showing the crop of the furthest position until the pointer is released. [Issue #ISSUE-B3](https://github.com/remotion-dev/remotion/issues/ISSUE-B3)
+- If an edge is dragged up to the opposite edge, the crop can be written with more than 4 decimals, for example `0.7433333333333334` for a layer that is 150 pixels wide. [Issue #ISSUE-C-limit](https://github.com/remotion-dev/remotion/issues/ISSUE-C-limit)
+- The keyframe of an animated crop can be added at another frame than the one that the crop was read at. See the [known issues of `getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop#known-issues).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-crop.ts)
+- [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop)
+- [`getCanvasSelectionHandleMode()`](/docs/sdk/get-canvas-selection-handle-mode)
+- [`startCanvasLayerRotationDrag()`](/docs/sdk/start-canvas-layer-rotation-drag)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)
+- [Outlines](/docs/sdk/outlines)

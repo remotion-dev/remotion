@@ -8291,6 +8291,15 @@ export const articles = [
 		slug: 'sdk/get-editor-keyframes',
 	},
 	{
+		id: 'sdk/get-canvas-layer-crop',
+		title: 'getCanvasLayerCrop()',
+		relativePath: 'docs/sdk/get-canvas-layer-crop.mdx',
+		compId: 'articles-docs-sdk-get-canvas-layer-crop',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-canvas-layer-crop',
+	},
+	{
 		id: 'sdk/get-canvas-layer-move-changes',
 		title: 'getCanvasLayerMoveChanges()',
 		relativePath: 'docs/sdk/get-canvas-layer-move-changes.mdx',
@@ -8361,6 +8370,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/get-canvas-selectable-outlines',
+	},
+	{
+		id: 'sdk/get-canvas-selection-handle-mode',
+		title: 'getCanvasSelectionHandleMode()',
+		relativePath: 'docs/sdk/get-canvas-selection-handle-mode.mdx',
+		compId: 'articles-docs-sdk-get-canvas-selection-handle-mode',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-canvas-selection-handle-mode',
 	},
 	{
 		id: 'sdk/get-editor-markers',
@@ -8910,6 +8928,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/start-timeline-keyframe-drag',
+	},
+	{
+		id: 'sdk/start-canvas-layer-crop-drag',
+		title: 'startCanvasLayerCropDrag()',
+		relativePath: 'docs/sdk/start-canvas-layer-crop-drag.mdx',
+		compId: 'articles-docs-sdk-start-canvas-layer-crop-drag',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/start-canvas-layer-crop-drag',
 	},
 	{
 		id: 'sdk/start-canvas-layer-drag',

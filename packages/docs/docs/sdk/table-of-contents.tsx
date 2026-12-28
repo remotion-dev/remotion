@@ -118,6 +118,23 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerRotationDrag()</strong>
 					<div>Rotate layers by dragging a corner of their outline</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-crop">
+					<strong>getCanvasLayerCrop()</strong>
+					<div>
+						Read the crop of a layer and check whether it can be cropped
+					</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-crop-drag">
+					<strong>startCanvasLayerCropDrag()</strong>
+					<div>Crop a layer by dragging a handle of its outline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-selection-handle-mode">
+					<strong>getCanvasSelectionHandleMode()</strong>
+					<div>
+						Check whether the selection shows crop, rotation or transform origin
+						handles
+					</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/use-canvas-outlines">
 					<strong>useCanvasOutlines()</strong>
 					<div>Measure the outlines of the selected and hovered layers</div>

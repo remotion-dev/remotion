@@ -1,0 +1,72 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-selection-handle-mode.png
+title: getCanvasSelectionHandleMode()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasSelectionHandleMode()
+
+Reads from the [selection](/docs/sdk/create-editor-selection-controller) which handles the canvas shows on a layer instead of its scale and rotation handles: crop handles while a crop prop of the layer is selected, rotation handles while its `style.rotate` is selected, or a transform origin handle while its `style.transformOrigin` is selected.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example enters crop mode for a layer by selecting its `cropLeft` prop, and checks whether the crop handles of a layer should be shown.
+
+```ts twoslash title="crop-mode.ts"
+// @moduleResolution: bundler
+import {getCanvasSelectionHandleMode, type CanvasOutlineLayoutTarget, type EditorController} from '@remotion/sdk';
+
+export const enterCropMode = (controller: EditorController, target: CanvasOutlineLayoutTarget) => {
+  controller.selection.setSelectedItems([{type: 'sequence-prop', nodePathInfo: target.selection.nodePathInfo, key: 'cropLeft'}]);
+};
+
+export const showsCropHandles = (controller: EditorController, target: CanvasOutlineLayoutTarget) => {
+  const mode = getCanvasSelectionHandleMode({selectedItems: controller.selection.getSnapshot().selectedItems});
+  return mode?.mode === 'crop' && mode.sequenceKey === target.key;
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### selectedItems
+
+The selected items, as `selectedItems` of [`useEditorSelection()`](/docs/sdk/use-editor-selection).
+
+## Return value
+
+`null`, unless exactly one item is selected and it is one of the following:
+
+- A prop of a layer: `cropLeft`, `cropRight`, `cropTop`, `cropBottom`, `style.rotate` or `style.transformOrigin`.
+- A keyframe of one of these props.
+- An easing between two keyframes of one of these props.
+
+Otherwise a `CanvasSelectionHandleMode` object with the following properties. It can be sent with `postMessage()`.
+
+### mode
+
+`'crop'`, `'rotation'` or `'transform-origin'`, after the selected prop.
+
+### sequenceKey
+
+The `key` of the layer, as the `key` of its target and its outline in [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines).
+
+### displayFrame
+
+The frame of the composition of the selected keyframe, or of the first keyframe of the selected easing. `null` if the prop itself is selected. For crop handles, pass it as [`keyframeFrame`](/docs/sdk/get-canvas-layer-crop#keyframeframe) to `getCanvasLayerCrop()`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering={false} serverSideRendering player studio="" />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-handle-mode.ts)
+- [`getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop)
+- [`startCanvasLayerCropDrag()`](/docs/sdk/start-canvas-layer-crop-drag)
+- [`useEditorSelection()`](/docs/sdk/use-editor-selection)
