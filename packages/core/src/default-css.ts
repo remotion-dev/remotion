@@ -12,8 +12,7 @@ const injected = new WeakMap<
 	Map<string, InjectedStyle>
 >();
 const warned = new WeakSet<Document>();
-const cspDocs =
-	'https://remotion.dev/docs/miscellaneous/content-security-policy';
+const cspDocs = 'https://remotion.dev/docs/miscellaneous/csp';
 
 const insertRules = (sheet: CSSStyleSheet, css: string) => {
 	const parsed = new CSSStyleSheet();
