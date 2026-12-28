@@ -121,10 +121,14 @@ const readClips = async (studio: FrameLocator, name: string) => {
 	const origin = await clip(studio, '<AbsoluteFill>').evaluate(
 		(element) => element.getBoundingClientRect().x,
 	);
-	return boxes.map(({x, width}) => [
-		Math.round((x - origin) / pixelsPerFrame),
-		Math.round(width / pixelsPerFrame),
-	]);
+	return boxes.map(({x, width}) => {
+		const left = x - origin;
+		const visibleWidth = width + Math.min(0, left);
+		return [
+			left < 0 ? `${left}px` : Math.round(left / pixelsPerFrame),
+			Math.round(visibleWidth / pixelsPerFrame),
+		];
+	});
 };
 
 const seek = async (page: Page, studio: FrameLocator, frame: number) => {
@@ -390,7 +394,7 @@ ${child}
 		</Track>`,
 		clips: [
 			[0, 200],
-			[-2, 42],
+			['-16px', 40],
 			[40, 40],
 		],
 		clock: 'Early: 60',

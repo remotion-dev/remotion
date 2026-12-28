@@ -46,8 +46,6 @@ import {
 	getProjectedEffectPropStatuses,
 	projectEffectSequence,
 } from '../helpers/optimistic-effect-projection';
-import {getRenderOutputPlaybackTarget} from '../helpers/render-output-playback';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {useTimelineInOutFramePosition} from '../state/in-out';
@@ -445,46 +443,15 @@ export const WebMcp: FC = () => {
 		const getCurrentPlaybackTarget = () => {
 			const {canvasContent: content, currentAssetMetadata} =
 				compositionManagerRef.current;
-			if (content?.type === 'output' || content?.type === 'output-blob') {
-				const output = getRenderOutputPlaybackTarget(content);
-				if (output === null) return null;
-				const state = output.getState();
-				return {
-					type: 'output' as const,
-					id: output.id,
-					durationInFrames: state.durationInFrames,
-					fps: state.fps,
-					state,
-					output,
-				};
-			}
-
 			const composition = resolvedCompositionRef.current;
 			if (
 				content?.type === 'composition' &&
 				composition?.id === content.compositionId
 			) {
-				return {
-					type: 'timeline' as const,
-					id: composition.id,
-					durationInFrames: composition.durationInFrames,
-					fps: composition.fps,
-				};
+				return composition;
 			}
 
-			if (
-				content?.type === 'asset' &&
-				currentAssetMetadata?.asset === content.asset
-			) {
-				return {
-					type: 'timeline' as const,
-					id: `asset:${content.asset}`,
-					durationInFrames: currentAssetMetadata.durationInFrames,
-					fps: currentAssetMetadata.fps,
-				};
-			}
-
-			return null;
+			return currentAssetMetadata;
 		};
 
 		const requireCurrentPlaybackTarget = () => {
@@ -975,7 +942,7 @@ export const WebMcp: FC = () => {
 					name: 'remove_video_background',
 					title: 'Remove video background',
 					description:
-						'Remove the background from a video asset in the public folder and add the work to the Jobs queue. If assetPath is omitted, the asset currently open in Studio is used.',
+						'Remove the background from a video asset in the public folder and add the job to the Renders tab. If assetPath is omitted, the asset currently open in Studio is used.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -1345,29 +1312,27 @@ export const WebMcp: FC = () => {
 				},
 				{signal: controller.signal},
 			),
-			getStudioExperimentalNewLayout()
-				? modelContext.registerTool(
-						{
-							name: 'open_settings',
-							title: 'Open Studio Settings',
-							description:
-								'Open the Settings canvas tab or focus it if it is already open.',
-							inputSchema: {
-								type: 'object',
-								properties: {},
-								additionalProperties: false,
-							},
-							annotations: {readOnlyHint: false},
-							execute: () => {
-								flushSync(() => openSettings(null, null));
-								return Promise.resolve({
-									currentContent: currentContentRef.current,
-								});
-							},
-						},
-						{signal: controller.signal},
-					)
-				: null,
+			modelContext.registerTool(
+				{
+					name: 'open_settings',
+					title: 'Open Studio Settings',
+					description:
+						'Open the Settings canvas tab or focus it if it is already open.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: () => {
+						flushSync(() => openSettings(null, null));
+						return Promise.resolve({
+							currentContent: currentContentRef.current,
+						});
+					},
+				},
+				{signal: controller.signal},
+			),
 			modelContext.registerTool(
 				{
 					name: 'get_sequences',
@@ -2197,7 +2162,7 @@ export const WebMcp: FC = () => {
 					name: 'get_playback_state',
 					title: 'Get Studio playback state',
 					description:
-						'Read the current frame, frame rate, duration, marked in/out points, playing state, audio state, playback rate, looping state, and normalized timeline zoom for the composition or ready audio/video asset or render-output preview. Marked points are inclusive, with null for an unset boundary. All playback fields are null for unsupported or unready content. Render outputs return null for inFrame, outFrame and timelineZoom, and expose playbackStartFrame for returning to their last playback start with pause and seek_to_frame.',
+						'Read the current frame, frame rate, duration, marked in/out points, playing state, audio state, playback rate, looping state, and normalized timeline zoom for the composition or ready audio/video asset or render-output preview. Marked points are inclusive, with null for an unset boundary. All playback fields are null for unsupported or unready content.',
 					inputSchema: {
 						type: 'object',
 						properties: {},
@@ -2220,25 +2185,6 @@ export const WebMcp: FC = () => {
 								volume: null,
 								playbackRate: null,
 								looping: null,
-								timelineZoom: null,
-							});
-						}
-
-						if (target.type === 'output') {
-							const {state} = target;
-							return Promise.resolve({
-								currentContent: currentContentRef.current,
-								currentFrame: state.frame,
-								playbackStartFrame: state.playbackStartFrame,
-								fps: state.fps,
-								durationInFrames: state.durationInFrames,
-								inFrame: null,
-								outFrame: null,
-								playing: state.playing,
-								muted: state.muted,
-								volume: state.volume,
-								playbackRate: state.playbackRate,
-								looping: state.loop,
 								timelineZoom: null,
 							});
 						}
@@ -2310,10 +2256,7 @@ export const WebMcp: FC = () => {
 							),
 						});
 						return Promise.resolve({
-							currentFrame:
-								target?.type === 'timeline'
-									? getCurrentFrame()
-									: (target?.state.frame ?? 0),
+							currentFrame: target === null ? 0 : getCurrentFrame(),
 							currentSelection: getCurrentSelectionRef.current(),
 							currentContent: currentContentRef.current,
 							selectionType:
@@ -3008,33 +2951,13 @@ export const WebMcp: FC = () => {
 						additionalProperties: false,
 					},
 					annotations: {readOnlyHint: false},
-					execute: async () => {
-						const target = requireCurrentPlaybackTarget();
-						const {durationInFrames} = target;
+					execute: () => {
+						const {durationInFrames} = requireCurrentPlaybackTarget();
 
-						if (target.type === 'timeline' && durationInFrames <= 1) {
+						if (durationInFrames <= 1) {
 							throw new Error(
 								'The current preview has only one frame and cannot play.',
 							);
-						}
-
-						if (target.type === 'output') {
-							await target.output.play();
-							if (
-								getRenderOutputPlaybackTarget(
-									compositionManagerRef.current.canvasContent,
-								) !== target.output
-							) {
-								target.output.pause();
-								throw new Error(
-									'The rendered output preview changed while playback was starting.',
-								);
-							}
-
-							return {
-								currentContent: currentContentRef.current,
-								playing: target.output.getState().playing,
-							};
 						}
 
 						if (Internals.timeValueRef.current === null) {
@@ -3064,9 +2987,7 @@ export const WebMcp: FC = () => {
 					annotations: {readOnlyHint: false},
 					execute: () => {
 						const target = requireCurrentPlaybackTarget();
-						if (target.type === 'output') {
-							target.output.pause();
-						} else if (target.durationInFrames > 1) {
+						if (target.durationInFrames > 1) {
 							if (Internals.timeValueRef.current === null) {
 								throw new Error('Studio playback controls are not ready.');
 							}
@@ -3095,13 +3016,9 @@ export const WebMcp: FC = () => {
 					},
 					annotations: {readOnlyHint: false},
 					execute: () => {
-						const target = requireCurrentPlaybackTarget();
-
-						if (target.type === 'output') target.output.setMuted(true);
-						else {
-							setPlayerMuted(true);
-							persistMuteOption(true);
-						}
+						requireCurrentPlaybackTarget();
+						setPlayerMuted(true);
+						persistMuteOption(true);
 
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
@@ -3124,13 +3041,9 @@ export const WebMcp: FC = () => {
 					},
 					annotations: {readOnlyHint: false},
 					execute: () => {
-						const target = requireCurrentPlaybackTarget();
-
-						if (target.type === 'output') target.output.setMuted(false);
-						else {
-							setPlayerMuted(false);
-							persistMuteOption(false);
-						}
+						requireCurrentPlaybackTarget();
+						setPlayerMuted(false);
+						persistMuteOption(false);
 
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
@@ -3145,7 +3058,7 @@ export const WebMcp: FC = () => {
 					name: 'set_volume',
 					title: 'Set Studio preview volume',
 					description:
-						'Set playback volume from 0 to 1 for the current composition or ready audio/video preview in any Studio mode. Render-output volume is local to the mounted output. This does not change source audio settings or the muted state.',
+						'Set playback volume from 0 to 1 for the current composition or ready audio/video preview in any Studio mode. The volume applies to all Studio previews. This does not change source audio settings or the muted state.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3173,12 +3086,9 @@ export const WebMcp: FC = () => {
 							);
 						}
 
-						const target = requireCurrentPlaybackTarget();
-						if (target.type === 'output') target.output.setVolume(volume);
-						else {
-							mediaVolumeRef.current = volume;
-							setMediaVolume(volume);
-						}
+						requireCurrentPlaybackTarget();
+						mediaVolumeRef.current = volume;
+						setMediaVolume(volume);
 
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
@@ -3193,7 +3103,7 @@ export const WebMcp: FC = () => {
 					name: 'set_timeline_zoom',
 					title: 'Set Studio timeline zoom',
 					description:
-						'Set the timeline zoom for the current Remotion Studio composition or ready audio/video asset preview. Use 0 for fully zoomed out and 1 for the maximum zoom supported by the preview duration.',
+						'Set the timeline zoom for the current Remotion Studio composition or ready audio/video asset or render-output preview. Use 0 for fully zoomed out and 1 for the maximum zoom supported by the preview duration.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3219,14 +3129,7 @@ export const WebMcp: FC = () => {
 							throw new Error('zoom must be a finite number between 0 and 1.');
 						}
 
-						const target = requireCurrentPlaybackTarget();
-						if (target.type === 'output') {
-							throw new Error(
-								'Render-output previews do not have timeline zoom.',
-							);
-						}
-
-						const {id, durationInFrames} = target;
+						const {id, durationInFrames} = requireCurrentPlaybackTarget();
 						if (durationInFrames <= 1) {
 							throw new Error(
 								'The current preview has only one frame and has no timeline zoom.',
@@ -3269,7 +3172,7 @@ export const WebMcp: FC = () => {
 					name: 'set_looping',
 					title: 'Set Studio looping',
 					description:
-						'Enable or disable looping for the current Remotion Studio composition or ready audio/video preview. Render-output looping is local to the mounted output; composition and asset looping updates the Loop control and saved playback preference.',
+						'Enable or disable looping for the current Remotion Studio composition or ready audio/video preview. This updates the Loop control and saves the preference for subsequent previews.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3287,20 +3190,11 @@ export const WebMcp: FC = () => {
 							throw new Error('looping must be a boolean.');
 						}
 
-						const target = requireCurrentPlaybackTarget();
-						const {durationInFrames} = target;
-						if (target.type === 'timeline' && durationInFrames <= 1) {
+						const {durationInFrames} = requireCurrentPlaybackTarget();
+						if (durationInFrames <= 1) {
 							throw new Error(
 								'The current preview has only one frame and cannot loop.',
 							);
-						}
-
-						if (target.type === 'output') {
-							target.output.setLoop(looping);
-							return Promise.resolve({
-								currentContent: currentContentRef.current,
-								looping,
-							});
 						}
 
 						if (loopSetterRef.current === null) {
@@ -3324,7 +3218,7 @@ export const WebMcp: FC = () => {
 					name: 'set_playback_rate',
 					title: 'Set Studio playback rate',
 					description:
-						'Set the playback rate for the current Remotion Studio composition or ready audio/video preview. Negative values play backwards in compositions and assets; rendered outputs only support positive rates and keep their own rate.',
+						'Set the playback rate for the current Remotion Studio composition or ready audio/video preview. Negative values play backwards.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3349,19 +3243,7 @@ export const WebMcp: FC = () => {
 							);
 						}
 
-						const target = requireCurrentPlaybackTarget();
-						if (target.type === 'output') {
-							if (playbackRate < 0)
-								throw new Error(
-									'Render-output previews do not support reverse playback.',
-								);
-							target.output.setPlaybackRate(playbackRate);
-							return Promise.resolve({
-								currentContent: currentContentRef.current,
-								playbackRate: target.output.getState().playbackRate,
-							});
-						}
-
+						requireCurrentPlaybackTarget();
 						setPlaybackRate(() => playbackRate);
 						persistPlaybackRate(playbackRate);
 						return Promise.resolve({
@@ -3396,10 +3278,8 @@ export const WebMcp: FC = () => {
 							throw new Error('frame must be an integer.');
 						}
 
-						const target = requireCurrentPlaybackTarget();
-						const {durationInFrames} = target;
+						const {durationInFrames} = requireCurrentPlaybackTarget();
 						if (
-							target.type !== 'output' &&
 							durationInFrames > 1 &&
 							Internals.timeValueRef.current === null
 						) {
@@ -3410,11 +3290,7 @@ export const WebMcp: FC = () => {
 							Math.max(0, frame),
 							durationInFrames - 1,
 						);
-						if (target.type === 'output') {
-							target.output.seekToFrame(currentFrame);
-						} else {
-							flushSync(() => seek(currentFrame));
-						}
+						flushSync(() => seek(currentFrame));
 
 						return Promise.resolve({
 							currentFrame,

@@ -64,7 +64,6 @@ import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {
 	buildTimelineTree,
 	flattenVisibleTreeNodes,
@@ -90,7 +89,6 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
-import {selectOptionsSidebarInspectorPanel} from '../options-sidebar-tabs';
 import {
 	getNodeCanEditEasing,
 	getNodeHasKeyframes,
@@ -1535,10 +1533,6 @@ export const TimelineSelectionProvider: React.FC<{
 			advanceTimelineSelectionRevision();
 			clearTextHighlight();
 
-			if (!getStudioExperimentalNewLayout()) {
-				selectOptionsSidebarInspectorPanel();
-			}
-
 			expandParentsForSelectionItem(item);
 			if (options.reveal) {
 				requestRevealSelectionItem(item);
@@ -1586,9 +1580,6 @@ export const TimelineSelectionProvider: React.FC<{
 			advanceTimelineSelectionRevision();
 			if (items.length > 0) {
 				clearTextHighlight();
-				if (!getStudioExperimentalNewLayout()) {
-					selectOptionsSidebarInspectorPanel();
-				}
 			}
 
 			selectionScope.current = timelineSelectionScope;

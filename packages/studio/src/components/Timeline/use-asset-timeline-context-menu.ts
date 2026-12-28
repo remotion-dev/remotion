@@ -6,6 +6,9 @@ import {getFileManagerName} from '../../helpers/get-file-manager-name';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {openInFileExplorer} from '../RenderQueue/actions';
+import {RenderQueueActionsContext} from '../RenderQueue/context';
+import {getRenderJobForOutput} from '../RenderQueue/get-render-job-for-output';
+import {openRenderOutputInFileExplorer} from '../RenderQueue/RenderQueueOpenInFolder';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 
 export const useAssetTimelineContextMenu = (): (() =>
@@ -15,47 +18,75 @@ export const useAssetTimelineContextMenu = (): (() =>
 		Internals.CompositionManagerRefContext,
 	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {getJobs} = useContext(RenderQueueActionsContext);
 
 	return useCallback(() => {
 		const {canvasContent} = compositionManagerRef.current;
-		if (canvasContent?.type !== 'asset') {
+		if (
+			!canvasContent ||
+			canvasContent.type === 'composition' ||
+			canvasContent.type === 'settings'
+		) {
 			return null;
 		}
 
 		const copyContextItem = getCopyContextForAgentsMenuItem({
-			contextForAgents: window.remotion_publicFolderExists
-				? `Asset: ${window.remotion_publicFolderExists}/${canvasContent.asset}`
-				: `Asset: staticFile(${JSON.stringify(canvasContent.asset)})`,
+			contextForAgents:
+				canvasContent.type === 'asset'
+					? window.remotion_publicFolderExists
+						? `Asset: ${window.remotion_publicFolderExists}/${canvasContent.asset}`
+						: `Asset: staticFile(${JSON.stringify(canvasContent.asset)})`
+					: `Render output: ${canvasContent.type === 'output' ? canvasContent.path : canvasContent.displayName}`,
 		});
 
-		if (getBrowserStudioOperations() !== null) {
+		if (
+			canvasContent.type === 'output-blob' ||
+			getBrowserStudioOperations() !== null
+		) {
 			return [copyContextItem];
 		}
 
+		let onClick: () => void;
+		if (canvasContent.type === 'output') {
+			const job = getRenderJobForOutput({jobs: getJobs(), canvasContent});
+			if (!job) {
+				return [copyContextItem];
+			}
+
+			onClick = () => openRenderOutputInFileExplorer(job);
+		} else {
+			onClick = () => {
+				openInFileExplorer({
+					directory:
+						window.remotion_publicFolderExists + '/' + canvasContent.asset,
+				}).catch((err) => {
+					showNotification(`Could not open file: ${err.message}`, 2000);
+				});
+			};
+		}
+
+		const id =
+			canvasContent.type === 'output'
+				? 'open-output-in-explorer'
+				: 'open-asset-in-explorer';
 		return [
 			{
 				type: 'item',
-				id: 'open-asset-in-explorer',
+				id,
 				label: `Show in ${getFileManagerName(window.remotion_fileSystemPlatform)}`,
 				keyHint: null,
 				leftItem: null,
 				quickSwitcherLabel: null,
 				subMenu: null,
-				value: 'open-asset-in-explorer',
+				value: id,
 				disabled:
 					Boolean(window.remotion_isReadOnlyStudio) ||
-					!window.remotion_publicFolderExists ||
+					(canvasContent.type === 'asset' &&
+						!window.remotion_publicFolderExists) ||
 					previewServerState.type !== 'connected',
-				onClick: () => {
-					openInFileExplorer({
-						directory:
-							window.remotion_publicFolderExists + '/' + canvasContent.asset,
-					}).catch((err) => {
-						showNotification(`Could not open file: ${err.message}`, 2000);
-					});
-				},
+				onClick,
 			},
 			copyContextItem,
 		];
-	}, [compositionManagerRef, previewServerState.type]);
+	}, [compositionManagerRef, getJobs, previewServerState.type]);
 };

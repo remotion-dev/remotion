@@ -116,10 +116,6 @@ export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
 	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
 	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
 
-	if (!canUndo && !canRedo) {
-		return null;
-	}
-
 	return (
 		<>
 			<ActionTooltip

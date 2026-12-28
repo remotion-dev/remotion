@@ -56,7 +56,6 @@ import {
 import {useConnectedCompositions} from './ConnectedCompositionsSection';
 import type {SequenceSectionSelection} from './inspector-selection';
 import {PrerenderedVideoActions} from './PrerenderedVideoActions';
-import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {
 	SequenceInspectorSections,
 	useSequenceInspectorSourceLocation,
@@ -514,7 +513,7 @@ const SequenceExpandedInspector: React.FC<{
 	const isMarker = Boolean(track.sequence.marker);
 
 	return (
-		<SelectedInspectorBody>
+		<>
 			<SequenceInspectorSections
 				track={track}
 				selection={selection.type === 'marker' ? null : selection}
@@ -613,7 +612,7 @@ const SequenceExpandedInspector: React.FC<{
 					</CollapsibleInspectorSection>
 				</>
 			)}
-		</SelectedInspectorBody>
+		</>
 	);
 };
 

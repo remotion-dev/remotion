@@ -38,7 +38,6 @@ import {
 import {copyText} from '../../helpers/copy-text';
 import {makeReadOnlyStudioRenderCommand} from '../../helpers/make-render-command';
 import {useRenderModalSections} from '../../helpers/render-modal-sections';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {AudioIcon} from '../../icons/audio';
 import {Checkmark} from '../../icons/Checkmark';
@@ -788,18 +787,11 @@ const RenderModal: React.FC<
 
 	const openRenderQueue = useOpenRenderQueue();
 	const onSubmit = useCallback(() => {
-		if (!getStudioExperimentalNewLayout()) {
-			openRenderQueue();
-		}
-
 		dispatchIfMounted({type: 'submit'});
-	}, [dispatchIfMounted, openRenderQueue]);
+	}, [dispatchIfMounted]);
 
 	const onJobAdded = useCallback(() => {
-		if (getStudioExperimentalNewLayout()) {
-			openRenderQueue();
-		}
-
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [openRenderQueue, setSelectedModal]);
 

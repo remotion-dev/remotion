@@ -127,6 +127,7 @@ const container: React.CSSProperties = {
 	display: 'flex',
 	height: 0,
 	overflowY: 'auto',
+	scrollbarGutter: 'stable',
 	backgroundColor: BACKGROUND,
 };
 

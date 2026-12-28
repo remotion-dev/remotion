@@ -10,11 +10,10 @@ export const studioCssVariables = `
   --remotion-studio-background: rgb(31,36,40);
   --remotion-studio-background-transparent: rgba(31,36,40, 0);
   --remotion-studio-input-background: #2f363d;
-  --remotion-studio-tab-hover-background: #232629;
+  --remotion-studio-selected-background: #383B3D;
   --remotion-studio-light-color: #ddd;
   --remotion-studio-light-text: #BCBDBF;
   --remotion-studio-computed-value-color: var(--remotion-studio-white-alpha-40);
-  --remotion-studio-explorer-shortcut-opacity: 0.6;
   --remotion-studio-ruler-color: #808080;
   --remotion-studio-white-alpha-05: rgba(255, 255, 255, 0.05);
   --remotion-studio-white-alpha-06: rgba(255, 255, 255, 0.06);
@@ -53,10 +52,7 @@ export const studioCssVariables = `
   --remotion-studio-unselected-guide: #7e1219;
   --remotion-studio-selected-guide: #d22d3a;
   --remotion-studio-line-color: #363A3E;
-  --remotion-studio-splitter-color: var(--remotion-studio-black);
-  --remotion-studio-timeline-track-separator: #13161B;
   --remotion-studio-light-gray: #ccc;
-  --remotion-studio-keyboard-shortcut-key-color: #eee;
   --remotion-studio-notification-background: #111111;
   --remotion-studio-render-status-background: #222;
   --remotion-studio-error-code-frame-background: #070707;
@@ -76,7 +72,6 @@ export const studioCssVariables = `
   --remotion-studio-timeline-drop-blue-alpha-75: rgba(0, 155, 255, 0.75);
   --remotion-studio-timeline-marquee-blue-alpha-16: rgba(70, 130, 255, 0.16);
   --remotion-studio-timeline-marquee-blue-alpha-75: rgba(70, 130, 255, 0.75);
-  --remotion-studio-easing-selected-background: rgba(11, 132, 243, 0.18);
   --remotion-studio-info-blue-background: rgba(59, 130, 246, 0.15);
   --remotion-studio-color-picker-checker-background-color: var(--remotion-studio-background);
   --remotion-studio-color-picker-hue-gradient: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
@@ -111,13 +106,10 @@ html[data-remotion-high-contrast] {
   --remotion-studio-background-transparent: rgba(16, 18, 20, 0);
   --remotion-studio-light-text: #eee;
   --remotion-studio-computed-value-color: var(--remotion-studio-light-text);
-  --remotion-studio-explorer-shortcut-opacity: 1;
   --remotion-studio-interactive-text: var(--remotion-studio-info-blue);
   --remotion-studio-primary-button-background: #0976da;
   --remotion-studio-ruler-color: #ccc;
   --remotion-studio-line-color: #85898d;
-  --remotion-studio-splitter-color: var(--remotion-studio-line-color);
-  --remotion-studio-timeline-track-separator: #85898d;
   --remotion-studio-focus-color: #ffe066;
   --remotion-studio-info-blue: #a6d8ff;
 }

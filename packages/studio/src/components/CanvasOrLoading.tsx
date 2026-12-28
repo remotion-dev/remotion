@@ -313,6 +313,11 @@ export const CanvasOrLoading: React.FC<{
 
 	const content = (
 		<>
+			{canvasContent.type !== 'output-blob' &&
+			(resolved?.type === 'success' ||
+				resolved?.type === 'success-and-refreshing') ? (
+				<FramePersistor />
+			) : null}
 			<ZoomPersistor />
 			<Canvas size={size} canvasContent={canvasContent} />
 			{resolved?.type === 'success-and-refreshing' ? (
@@ -320,11 +325,7 @@ export const CanvasOrLoading: React.FC<{
 			) : null}
 		</>
 	);
-	if (canvasContent.type === 'output' || canvasContent.type === 'output-blob') {
-		return content;
-	}
-
-	if (canvasContent.type === 'asset' && resolved === null) {
+	if (canvasContent.type !== 'composition') {
 		return content;
 	}
 
@@ -352,11 +353,7 @@ export const CanvasOrLoading: React.FC<{
 		);
 	}
 
-	return (
-		<>
-			<FramePersistor /> {content}
-		</>
-	);
+	return content;
 };
 
 const loaderContainer: React.CSSProperties = {

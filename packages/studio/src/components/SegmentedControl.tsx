@@ -1,8 +1,10 @@
 import React, {useCallback, useMemo} from 'react';
 import {
+	BLACK_ALPHA_40,
 	BLACK_ALPHA_60,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
+	SELECTED_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
@@ -12,6 +14,7 @@ import {
 	hoverableStyle,
 } from '../helpers/hoverable';
 import {useZIndex} from '../state/z-index';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
 
 const container: React.CSSProperties = {
 	display: 'flex',
@@ -51,6 +54,19 @@ const mediumItem: React.CSSProperties = {
 	padding: '3px 10px',
 };
 
+const sidebarContainer: React.CSSProperties = {
+	display: 'flex',
+	backgroundColor: BLACK_ALPHA_40,
+	borderRadius: WORKSPACE_CORNER_RADIUS,
+};
+
+const sidebarItem: React.CSSProperties = {
+	...mediumItem,
+	minWidth: 0,
+	padding: '2px 0',
+	borderRadius: WORKSPACE_CORNER_RADIUS,
+};
+
 export type SegmentedControlItem = Pick<
 	React.ButtonHTMLAttributes<HTMLButtonElement>,
 	'onDragEnter' | 'onDragLeave' | 'onDrop' | 'aria-description'
@@ -62,6 +78,17 @@ export type SegmentedControlItem = Pick<
 };
 
 type SegmentedControlSize = 'default' | 'medium' | 'compact';
+
+export const SidebarSegmentedControl: React.FC<{
+	readonly items: SegmentedControlItem[];
+}> = ({items}) => (
+	<SegmentedControlBase
+		items={items}
+		style={sidebarContainer}
+		itemStyle={sidebarItem}
+		selectedBackground={SELECTED_BACKGROUND}
+	/>
+);
 
 export const SegmentedControl: React.FC<{
 	readonly items: SegmentedControlItem[];
@@ -84,6 +111,24 @@ export const SegmentedControl: React.FC<{
 		};
 	}, [needsWrapping]);
 
+	return (
+		<SegmentedControlBase
+			items={items}
+			style={controlStyle}
+			selectedBackground={INPUT_BACKGROUND}
+			itemStyle={
+				size === 'compact' ? compactItem : size === 'medium' ? mediumItem : item
+			}
+		/>
+	);
+};
+
+const SegmentedControlBase: React.FC<{
+	readonly items: SegmentedControlItem[];
+	readonly style: React.CSSProperties;
+	readonly itemStyle: React.CSSProperties;
+	readonly selectedBackground: string;
+}> = ({items, style, itemStyle, selectedBackground}) => {
 	const onKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLDivElement>) => {
 			if (
@@ -115,9 +160,14 @@ export const SegmentedControl: React.FC<{
 	);
 
 	return (
-		<div style={controlStyle} onKeyDown={onKeyDown}>
+		<div style={style} onKeyDown={onKeyDown}>
 			{items.map((segment) => (
-				<Item key={segment.key} segment={segment} size={size} />
+				<Item
+					key={segment.key}
+					segment={segment}
+					style={itemStyle}
+					background={segment.selected ? selectedBackground : TRANSPARENT}
+				/>
 			))}
 		</div>
 	);
@@ -125,27 +175,24 @@ export const SegmentedControl: React.FC<{
 
 const Item: React.FC<{
 	readonly segment: SegmentedControlItem;
-	readonly size: SegmentedControlSize;
-}> = ({segment, size}) => {
+	readonly style: React.CSSProperties;
+	readonly background: string;
+}> = ({segment, style, background}) => {
 	const {selected, onClick} = segment;
 	const {tabIndex} = useZIndex();
 
 	const itemStyle: React.CSSProperties = useMemo(() => {
 		return {
-			...(size === 'compact'
-				? compactItem
-				: size === 'medium'
-					? mediumItem
-					: item),
+			...style,
 			opacity: onClick === null ? 0.5 : 1,
 			...hoverableStyle({
-				idleBackground: selected ? INPUT_BACKGROUND : TRANSPARENT,
-				hoverBackground: selected ? INPUT_BACKGROUND : TRANSPARENT,
+				idleBackground: background,
+				hoverBackground: background,
 				idleColor: selected ? WHITE : LIGHT_TEXT,
 				hoverColor: onClick === null ? LIGHT_TEXT : WHITE,
 			}),
 		};
-	}, [onClick, selected, size]);
+	}, [background, onClick, selected, style]);
 
 	return (
 		<button

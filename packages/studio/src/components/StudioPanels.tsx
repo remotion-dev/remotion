@@ -1,18 +1,13 @@
 import React, {useCallback, useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, ZIndexContext} from '../state/z-index';
 import {ElementLibraryModal} from './ElementLibraryModal';
 import {ExplorerSplitter} from './ExplorerSplitter';
-import {MenuToolbar} from './MenuToolbar';
 import MobilePanel from './MobilePanel';
-import {SettingsCanvas, SettingsModal} from './SettingsModal';
+import {SettingsCanvas} from './SettingsCanvas';
 import {WorkspaceCorners} from './WorkspaceCorners';
-
-const classicToolbar: React.CSSProperties = {flexShrink: 0};
-const hiddenToolbar: React.CSSProperties = {visibility: 'hidden'};
 
 const content: React.CSSProperties = {
 	display: 'flex',
@@ -31,7 +26,6 @@ export const StudioPanels: React.FC<{
 	readonly children: React.ReactNode;
 	readonly readOnlyStudio: boolean;
 }> = ({children, readOnlyStudio}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const settingsActive = canvasContent?.type === 'settings';
 	const editorZIndex = useContext(ZIndexContext);
@@ -46,8 +40,6 @@ export const StudioPanels: React.FC<{
 				  selectedModal?.type === 'confirmation-dialog'
 				? selectedModal.library
 				: null;
-	const settings = selectedModal?.type === 'settings' ? selectedModal : null;
-	const hideWorkspace = settings !== null || library !== null;
 	const dismiss = useCallback(() => {
 		setSelectedModal(null);
 	}, [setSelectedModal]);
@@ -55,23 +47,11 @@ export const StudioPanels: React.FC<{
 		setLeftSidebarOverlayOpen(false);
 	}, [setLeftSidebarOverlayOpen]);
 	useEffect(() => {
-		if (experimentalLayout && (selectedModal !== null || settingsActive)) {
+		if (selectedModal !== null || settingsActive) {
 			closeLeftSidebarOverlay();
 		}
-	}, [
-		closeLeftSidebarOverlay,
-		experimentalLayout,
-		selectedModal,
-		settingsActive,
-	]);
+	}, [closeLeftSidebarOverlay, selectedModal, settingsActive]);
 
-	const settingsPanel = settings ? (
-		<SettingsModal
-			key={`${settings.initialTab}-${settings.initialPublicLicenseKey}`}
-			initialTab={settings.initialTab}
-			initialPublicLicenseKey={settings.initialPublicLicenseKey}
-		/>
-	) : null;
 	const libraryPanel = library ? (
 		<ElementLibraryModal
 			name={library.name}
@@ -84,37 +64,6 @@ export const StudioPanels: React.FC<{
 			}
 		/>
 	) : null;
-
-	if (!experimentalLayout) {
-		return (
-			<>
-				<div style={classicToolbar}>
-					<div
-						inert={hideWorkspace}
-						aria-hidden={hideWorkspace}
-						style={hideWorkspace ? hiddenToolbar : undefined}
-					>
-						<MenuToolbar readOnlyStudio={readOnlyStudio} />
-					</div>
-					<HigherZIndex
-						disabled={!hideWorkspace}
-						onEscape={dismiss}
-						onOutsideClick={null}
-					>
-						{settingsPanel}
-						{libraryPanel}
-					</HigherZIndex>
-				</div>
-				<div
-					inert={hideWorkspace}
-					aria-hidden={hideWorkspace}
-					style={{...content, visibility: hideWorkspace ? 'hidden' : undefined}}
-				>
-					{children}
-				</div>
-			</>
-		);
-	}
 
 	return (
 		<>
@@ -136,7 +85,6 @@ export const StudioPanels: React.FC<{
 						/>
 					) : null}
 					<ExplorerSplitter
-						header={<MenuToolbar readOnlyStudio={readOnlyStudio} />}
 						readOnlyStudio={readOnlyStudio}
 						hideSidebar={library !== null}
 					>

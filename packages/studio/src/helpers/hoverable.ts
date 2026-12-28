@@ -2,9 +2,11 @@ import type React from 'react';
 import {
 	BLACK_ALPHA_60,
 	LIGHT_TEXT,
+	SELECTED_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_05,
+	WHITE_ALPHA_06,
 } from './colors';
 
 // Purely visual hover styling must be driven by CSS `:hover` rather than
@@ -53,6 +55,14 @@ export const hoverableStyle = ({
 		[HOVER_COLOR_VARIABLE]: hoverColor,
 	} as React.CSSProperties;
 };
+
+export const selectableHoverStyle = (selected: boolean) =>
+	hoverableStyle({
+		idleBackground: selected ? SELECTED_BACKGROUND : TRANSPARENT,
+		hoverBackground: selected ? SELECTED_BACKGROUND : WHITE_ALPHA_06,
+		idleColor: selected ? WHITE : LIGHT_TEXT,
+		hoverColor: WHITE,
+	});
 
 // The doubled class names give these rules a higher specificity than the
 // `.css-reset, .css-reset *` rule which sets `color` and `background` on

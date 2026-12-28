@@ -22,10 +22,7 @@ import {
 	getSafeSettingsTab,
 	type SettingsTab,
 } from '../helpers/settings-tab-availability';
-import {
-	getStudioAskAIEnabled,
-	getStudioExperimentalNewLayout,
-} from '../helpers/studio-runtime-config';
+import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {AppsIcon} from '../icons/apps';
 import {CloudDownloadIcon} from '../icons/cloud-download';
@@ -44,7 +41,6 @@ import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {ModelsSettings} from './ModelsSettings';
 import {RenderingSettings} from './RenderingSettings';
 import {
-	horizontalLayout,
 	horizontalTab,
 	icon,
 	iconContainer,
@@ -58,10 +54,9 @@ import type {
 } from './settings-search';
 import {getSettingsSearchEntries} from './settings-search';
 import {useSettings} from './SettingsContext';
-import {SettingsModalFooter} from './SettingsModalFooter';
+import {SettingsFooter} from './SettingsFooter';
 import {SettingsSearch} from './SettingsSearch';
 import {SkillsSettings} from './SkillsSettings';
-import {StudioPanel} from './StudioPanel';
 import {StudioSettings} from './StudioSettings';
 import {compactTabBreakpoint, VerticalTab} from './Tabs/vertical';
 import {UpdatesSettings} from './UpdatesSettings';
@@ -92,11 +87,6 @@ const licensePanel: React.CSSProperties = {
 	alignContent: 'stretch',
 };
 
-const settingsLeftSidebar: React.CSSProperties = {
-	...leftSidebar,
-	paddingLeft: 8,
-};
-
 const settingsCanvas: React.CSSProperties = {
 	display: 'grid',
 	gridTemplateColumns: 'max-content minmax(0, 1fr)',
@@ -119,7 +109,6 @@ const canvasNavigation: React.CSSProperties = {
 	padding: '0 8px 8px',
 	borderRight: DIVIDER_BORDER,
 	overflowY: 'auto',
-	scrollbarGutter: 'auto',
 };
 
 const canvasSearch: React.CSSProperties = {
@@ -139,6 +128,7 @@ const canvasDetails: React.CSSProperties = {
 const settingsTab: React.CSSProperties = {
 	...horizontalTab,
 	width: 206,
+	maxWidth: '100%',
 };
 
 const appsIcon: React.CSSProperties = {
@@ -161,29 +151,9 @@ const keyboardIcon: React.CSSProperties = {
 	width: 16,
 };
 
-export const SettingsModal: React.FC<{
-	readonly initialTab: SettingsTab;
-	readonly initialPublicLicenseKey: string | null;
-}> = ({initialPublicLicenseKey, initialTab}) => {
-	const {setPublicLicenseKey} = useSettings();
-	const [tab, setTab] = useState(initialTab);
-	useEffect(() => {
-		setPublicLicenseKey(initialPublicLicenseKey);
-	}, [initialPublicLicenseKey, setPublicLicenseKey]);
-	return <SettingsContent requestedTab={tab} setTab={setTab} />;
-};
-
 export const SettingsCanvas: React.FC = () => {
-	const [tab, setTab] = useContext(SettingsSectionContext);
-	return <SettingsContent requestedTab={tab} setTab={setTab} />;
-};
-
-const SettingsContent: React.FC<{
-	readonly requestedTab: SettingsTab;
-	readonly setTab: (tab: SettingsTab) => void;
-}> = ({requestedTab, setTab}) => {
+	const [requestedTab, setTab] = useContext(SettingsSectionContext);
 	const isCompact = useBreakpoint(compactTabBreakpoint);
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {renderDefaults, studioRuntimeConfig, revision} = useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const isBrowserStudio = getBrowserStudioOperations() !== null;
@@ -483,7 +453,7 @@ const SettingsContent: React.FC<{
 		  tab === 'models' ||
 		  tab === 'updates' ||
 		  tab === 'skills' ? null : (
-			<SettingsModalFooter showLicenseFaq={tab === 'license'} />
+			<SettingsFooter showLicenseFaq={tab === 'license'} />
 		);
 
 	const licenseClass = tab === 'license' ? '__remotion-license-settings' : null;
@@ -628,58 +598,33 @@ const SettingsContent: React.FC<{
 		</>
 	);
 
-	if (experimentalLayout) {
-		return (
-			<div
-				ref={panels}
-				className="css-reset"
-				role="region"
-				aria-label="Settings"
-				style={isCompact ? compactSettingsCanvas : settingsCanvas}
-				onPointerDown={(event) => event.stopPropagation()}
-			>
-				<div
-					style={
-						isCompact ? {...canvasSearch, borderRight: undefined} : canvasSearch
-					}
-				>
-					{search}
-				</div>
-				<nav
-					aria-label="Settings sections"
-					className={`__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`}
-					style={
-						isCompact ? {...canvasNavigation, padding: 8} : canvasNavigation
-					}
-				>
-					{navigation}
-				</nav>
-				<div className={licenseClass ?? undefined} style={canvasDetails}>
-					{details}
-					{footer}
-				</div>
-			</div>
-		);
-	}
-
 	return (
-		<StudioPanel
-			className={licenseClass}
-			ariaLabel="Settings"
-			headerContent={null}
-			sidebarWidth={null}
+		<div
+			ref={panels}
+			className="css-reset"
+			role="region"
+			aria-label="Settings"
+			style={isCompact ? compactSettingsCanvas : settingsCanvas}
+			onPointerDown={(event) => event.stopPropagation()}
 		>
-			<div ref={panels} style={horizontalLayout}>
-				<div
-					style={settingsLeftSidebar}
-					className="__remotion-settings-navigation"
-				>
-					{isCompact ? null : search}
-					{navigation}
-				</div>
-				{details}
+			<div
+				style={
+					isCompact ? {...canvasSearch, borderRight: undefined} : canvasSearch
+				}
+			>
+				{search}
 			</div>
-			{footer}
-		</StudioPanel>
+			<nav
+				aria-label="Settings sections"
+				className={`__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`}
+				style={isCompact ? {...canvasNavigation, padding: 8} : canvasNavigation}
+			>
+				{navigation}
+			</nav>
+			<div className={licenseClass ?? undefined} style={canvasDetails}>
+				{details}
+				{footer}
+			</div>
+		</div>
 	);
 };

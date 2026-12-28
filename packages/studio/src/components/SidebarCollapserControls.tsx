@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	areKeyboardShortcutsDisabled,
@@ -21,13 +20,14 @@ import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
+import {WORKSPACE_CORNER_RADIUS} from './layout';
 import {getSidebarMenuItems} from './sidebar-menu-items';
 
 const style: React.CSSProperties = {
 	display: 'block',
-	width: 16,
-	height: 16,
-	minWidth: 16,
+	width: 18,
+	height: 18,
+	minWidth: 18,
 };
 
 export const SidebarCollapserControl: React.FC<{
@@ -45,7 +45,6 @@ export const SidebarCollapserControl: React.FC<{
 	} = useContext(SidebarContext);
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const settingsActive = canvasContent?.type === 'settings';
-	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const keybindings = useKeybinding();
 	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 	const mobileLayout = useMobileLayout();
@@ -109,67 +108,15 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	const toggleBoth = useCallback(() => {
-		if (experimentalNewLayout || mobileLayout || leftSidebarOverlayOpen) {
-			if (leftSidebarStatus === rightSidebarStatus) {
-				toggleLeft();
-				toggleRight();
-			} else if (rightSidebarStatus === 'expanded') {
-				toggleRight();
-			} else {
-				toggleLeft();
-			}
-
-			return;
-		}
-
-		if (rightSidebarStatus === leftSidebarStatus) {
-			const closeTemporaryRightSidebar =
-				isNarrowLayout &&
-				rightSidebarTemporaryExpansion &&
-				sidebarCollapsedStateRight === 'responsive';
-			if (closeTemporaryRightSidebar) {
-				setRightSidebarTemporaryExpansion(false);
-			}
-
-			setSidebarCollapsedState({
-				left: (s) => {
-					if (s === 'responsive') {
-						return leftSidebarStatus === 'collapsed' ? 'expanded' : 'collapsed';
-					}
-
-					return s === 'collapsed' ? 'expanded' : 'collapsed';
-				},
-				right: closeTemporaryRightSidebar
-					? null
-					: (s) => {
-							if (s === 'responsive') {
-								return rightSidebarStatus === 'collapsed'
-									? 'expanded'
-									: 'collapsed';
-							}
-
-							return s === 'collapsed' ? 'expanded' : 'collapsed';
-						},
-			});
+		if (leftSidebarStatus === rightSidebarStatus) {
+			toggleLeft();
+			toggleRight();
 		} else if (rightSidebarStatus === 'expanded') {
 			toggleRight();
-		} else if (leftSidebarStatus === 'expanded') {
+		} else {
 			toggleLeft();
 		}
-	}, [
-		experimentalNewLayout,
-		isNarrowLayout,
-		leftSidebarOverlayOpen,
-		leftSidebarStatus,
-		mobileLayout,
-		rightSidebarStatus,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-		toggleLeft,
-		toggleRight,
-	]);
+	}, [leftSidebarStatus, rightSidebarStatus, toggleLeft, toggleRight]);
 
 	const getSidebarContextMenuItems = useCallback(() => {
 		return getSidebarMenuItems({
@@ -251,7 +198,7 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedDuringDrag !== side;
 	const label =
 		side === 'left' && (mobileLayout || leftSidebarOverlayOpen)
-			? `${expanded ? 'Close' : 'Open'} ${experimentalNewLayout ? 'left sidebar' : 'compositions'}`
+			? `${expanded ? 'Close' : 'Open'} left sidebar`
 			: `${expanded ? 'Collapse' : 'Expand'} ${side} sidebar`;
 
 	const renderSidebarIcon: RenderInlineAction = useCallback(
@@ -261,7 +208,7 @@ export const SidebarCollapserControl: React.FC<{
 				<svg
 					data-sidebar-toggle={side}
 					style={style}
-					viewBox="0 0 16 16"
+					viewBox="-1 -1 18 18"
 					aria-hidden="true"
 				>
 					{expanded ? (
@@ -269,8 +216,8 @@ export const SidebarCollapserControl: React.FC<{
 							fill={color}
 							d={
 								side === 'left'
-									? 'M3 .5H5.5V15.5H3A2.5 2.5 0 0 1 .5 13V3A2.5 2.5 0 0 1 3 .5Z'
-									: 'M10.5 .5H13A2.5 2.5 0 0 1 15.5 3V13A2.5 2.5 0 0 1 13 15.5H10.5Z'
+									? 'M4.5 .5H5.5V15.5H4.5A4 4 0 0 1 .5 11.5V4.5A4 4 0 0 1 4.5 .5Z'
+									: 'M10.5 .5H11.5A4 4 0 0 1 15.5 4.5V11.5A4 4 0 0 1 11.5 15.5H10.5Z'
 							}
 						/>
 					) : null}
@@ -279,7 +226,7 @@ export const SidebarCollapserControl: React.FC<{
 						y={0.5}
 						width={15}
 						height={15}
-						rx={2.5}
+						rx={4}
 						fill="none"
 						stroke={color}
 						strokeWidth={1}
@@ -309,13 +256,13 @@ export const SidebarCollapserControl: React.FC<{
 				onClick={side === 'left' ? toggleLeft : toggleRight}
 				renderAction={renderSidebarIcon}
 				unhoveredColor={LIGHT_TEXT}
-				style={side === 'left' ? {marginRight: 4} : undefined}
+				style={{
+					borderRadius: WORKSPACE_CORNER_RADIUS,
+				}}
 				aria-label={label}
 				aria-expanded={expanded}
 				aria-controls={
-					experimentalNewLayout && side === 'left' && expanded
-						? 'remotion-explorer-panel'
-						: undefined
+					side === 'left' && expanded ? 'remotion-explorer-panel' : undefined
 				}
 				aria-keyshortcuts={
 					shortcutsDisabled ? undefined : ariaShortcut || undefined

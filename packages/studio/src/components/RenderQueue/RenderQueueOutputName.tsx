@@ -12,7 +12,6 @@ export const RenderQueueOutputName: React.FC<{
 		return {
 			...renderQueueItemSubtitleStyle,
 			textDecoration: deletedOutputLocation ? 'line-through' : 'none',
-			color: renderQueueItemSubtitleStyle.color,
 			cursor: 'inherit',
 		};
 	}, [deletedOutputLocation]);

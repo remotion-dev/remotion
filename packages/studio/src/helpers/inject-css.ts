@@ -1,25 +1,19 @@
 import {Internals} from 'remotion';
 import {DEFAULT_PROPS_PATH_ACTIVE_CLASSNAME} from '../components/RenderModal/SchemaEditor/scroll-to-default-props-path';
 import {
-	BACKGROUND,
-	BLACK,
 	BLUE,
 	BLUE_HOVERED,
 	FOCUS_BOX_SHADOW,
-	LIGHT_TEXT,
-	SPLITTER_COLOR,
+	DIVIDER_COLOR,
 	TEXT_SELECTION_BACKGROUND,
-	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_15,
 	WHITE_ALPHA_25,
-	WHITE_ALPHA_35,
 	WHITE_ALPHA_50,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
 import {prismVscDarkPlus} from './prism-vsc-dark-plus';
-import {getStudioExperimentalNewLayout} from './studio-runtime-config';
 
 const inspectorSectionTransitionDuration = 120;
 const inspectorSectionTransition = `${inspectorSectionTransitionDuration}ms cubic-bezier(0.16, 1, 0.3, 1)`;
@@ -28,15 +22,17 @@ const easingGraphBackground = 'rgba(21, 21, 25, 0.32)';
 const makeDefaultGlobalCSS = () => {
 	const dragAreaFactor = 6;
 	const fromMiddle = 50 / dragAreaFactor;
-	const experimentalLayout = getStudioExperimentalNewLayout();
-	const darkScrollbarSurfaces =
-		':where(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
+	const scrollbarPanels =
+		':is(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport, .__remotion-inspector-viewport)';
+	const panelScrollbars = `:is(
+    ${scrollbarPanels},
+    ${scrollbarPanels} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)
+  )`;
 
 	return `
-	  html {
-	    overscroll-behavior: none;
-	    ${experimentalLayout ? `--remotion-studio-divider-color: ${TIMELINE_BACKGROUND_COLOR};` : ''}
-	  }
+  html {
+    overscroll-behavior: none;
+  }
 
   body {
     overscroll-behavior: none;
@@ -157,18 +153,14 @@ const makeDefaultGlobalCSS = () => {
     background-image: linear-gradient(
       var(--remotion-splitter-direction),
       ${TRANSPARENT} ${50 - fromMiddle}%,
-      ${SPLITTER_COLOR} ${50 - fromMiddle}%,
-      ${SPLITTER_COLOR} ${50 + fromMiddle}%,
+      ${DIVIDER_COLOR} ${50 - fromMiddle}%,
+      ${DIVIDER_COLOR} ${50 + fromMiddle}%,
       ${TRANSPARENT} ${50 + fromMiddle}%
     );
   }
 
   .remotion-preview-toolbar-splitter {
     opacity: 0;
-  }
-
-  html[data-remotion-high-contrast] .remotion-preview-toolbar {
-    --remotion-preview-toolbar-line-color: ${SPLITTER_COLOR};
   }
 
   .remotion-splitter-horizontal {
@@ -326,85 +318,89 @@ const makeDefaultGlobalCSS = () => {
     transition: color 0.2s ease-in-out;
   }
 
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar {
-    height: 0;
+  .__remotion-build-line {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 120ms ease-out;
   }
 
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover::-webkit-scrollbar {
-    height: ${experimentalLayout ? 5 : 6}px;
+  .__remotion-build-line[aria-hidden="false"] {
+    opacity: 1;
   }
 
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar-track {
-    background-color: var(--remotion-scrollbar-track, ${BACKGROUND});
+  .__remotion-build-line::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, ${TRANSPARENT}, ${BLUE} 45%, ${BLUE_HOVERED} 85%, ${TRANSPARENT});
   }
 
-  @-moz-document url-prefix() {
-    .__remotion-horizontal-scrollbar.__remotion-canvas-tabs {
-      scrollbar-width: none;
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes remotion-build-sweep {
+      from { transform: translateX(-50%); }
+      to { transform: translateX(0); }
     }
 
-    .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover {
-      scrollbar-width: thin;
-      scrollbar-color: var(--remotion-scrollbar-thumb-hover, ${BLACK}) var(--remotion-scrollbar-track, ${BACKGROUND});
+    .__remotion-build-line::before {
+      width: 200%;
+      background: linear-gradient(90deg, ${TRANSPARENT}, ${BLUE} 18%, ${BLUE_HOVERED} 34%, ${TRANSPARENT} 40%) 0 0 / 50% 100%;
+      animation: remotion-build-sweep 1.3s linear infinite paused;
+    }
+
+    .__remotion-build-line[aria-hidden="false"]::before {
+      animation-play-state: running;
     }
   }
 
-  ${
-		experimentalLayout
-			? `
-    ${darkScrollbarSurfaces} {
-      --remotion-scrollbar-track: ${TRANSPARENT};
-      --remotion-scrollbar-thumb: ${WHITE_ALPHA_25};
-      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_35};
-      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_50};
-    }
+  ${scrollbarPanels} {
+    --remotion-scrollbar-thumb: ${WHITE_ALPHA_15};
+    --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_25};
+    --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_50};
+  }
 
-    :where(#remotion-explorer-panel, .__remotion-canvas-tabs) {
-      --remotion-scrollbar-thumb: ${WHITE_ALPHA_15};
-      --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_25};
-      --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_35};
-    }
+  ${scrollbarPanels}:hover {
+    --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
+  }
 
-    .__remotion-canvas-tab[data-selected="false"] + .__remotion-canvas-tab[data-selected="false"]::before {
-      content: "";
-      position: absolute;
-      left: -1px;
-      inset-block: 20%;
-      width: 1px;
-      background-color: ${WHITE_ALPHA_15};
-      pointer-events: none;
-    }
+  ${scrollbarPanels}.__remotion-canvas-tabs:not(:hover) {
+    --remotion-scrollbar-thumb: ${TRANSPARENT};
+  }
 
-    #remotion-explorer-panel .__remotion-vertical-scrollbar::-webkit-scrollbar {
-      width: 5px;
-    }
+  #remotion-explorer-panel .__remotion-vertical-scrollbar {
+    /* Keep the scrollbar above the sidebar resize handle. */
+    z-index: 2;
+  }
 
-    ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-track {
-      background-color: var(--remotion-scrollbar-track);
-    }
+  ${panelScrollbars}.__remotion-vertical-scrollbar {
+    scrollbar-gutter: auto;
+  }
 
-    ${darkScrollbarSurfaces}::-webkit-scrollbar-thumb,
-    ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-thumb {
-      border-radius: 3px;
-    }
+  ${panelScrollbars}::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
 
-    html[data-remotion-high-contrast] ${darkScrollbarSurfaces} {
-      --remotion-scrollbar-thumb: ${LIGHT_TEXT};
-      --remotion-scrollbar-thumb-hover: ${WHITE};
-      --remotion-scrollbar-thumb-highlight: ${WHITE};
-    }
+  ${panelScrollbars}::-webkit-scrollbar-track {
+    background-color: ${TRANSPARENT};
+  }
 
-    #remotion-explorer-panel {
-      --remotion-scrollbar-thumb: ${TRANSPARENT};
-      --remotion-scrollbar-thumb-highlight: var(--remotion-scrollbar-thumb-hover);
-    }
+  ${panelScrollbars}::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+  }
 
-    #remotion-explorer-panel:hover {
-      --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
-    }
-  `
-			: ''
-	}
+  .__remotion-canvas-tab[data-selected="false"] + .__remotion-canvas-tab[data-selected="false"]::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    inset-block: 20%;
+    width: 1px;
+    background-color: ${WHITE_ALPHA_15};
+    pointer-events: none;
+  }
   ${makeHoverableCSS()}
   `.trim();
 };

@@ -113,15 +113,6 @@ export const settingsCatalog = {
 		keywords: 'logging debug console verbosity',
 		documentation: null,
 	},
-	experimentalNewLayout: {
-		tab: 'studio',
-		section: 'Development',
-		name: 'Experimental new layout',
-		description:
-			'Show sidebar controls and canvas tabs in the menu bar. Changing this setting reloads the page.',
-		keywords: 'interface navigation sidebar appearance',
-		documentation: null,
-	},
 	showDiagnostics: {
 		tab: 'studio',
 		section: 'Debug',

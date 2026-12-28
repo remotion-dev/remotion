@@ -1,20 +1,17 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	SIDEBAR_RESPONSIVE_BREAKPOINTS,
 	useResponsiveSidebarStatus,
 } from '../helpers/use-responsive-sidebar-status';
 import {RULER_WIDTH} from '../state/editor-rulers';
-import {SelectedModalContext} from '../state/modals';
+import {RenderOutputMetadataProvider} from '../state/render-output-metadata';
 import {SidebarContext} from '../state/sidebar';
 import {CanvasIfSizeIsAvailable} from './CanvasIfSizeIsAvailable';
-import {CanvasTabs} from './CanvasTabs';
 import {useIsRulerVisible} from './EditorRuler/use-is-ruler-visible';
-import {ExplorerSplitter, MAX_SIDEBAR_WIDTH} from './ExplorerSplitter';
+import {MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH} from './ExplorerSplitter';
 import {FullscreenControls} from './FullscreenControls';
-import MobilePanel from './MobilePanel';
 import {ObserveDefaultProps} from './ObserveDefaultPropsContext';
 import {OptionsPanel} from './OptionsPanel';
 import {PreviewToolbar} from './PreviewToolbar';
@@ -37,26 +34,13 @@ const row: React.CSSProperties = {
 	minHeight: 0,
 };
 
-const canvasPanel: React.CSSProperties = {
-	display: 'flex',
-	flex: 1,
-	flexDirection: 'column',
-	minHeight: 0,
-};
-
-const MIN_SIDEBAR_WIDTH = 250;
-
 const TopPanelInner: React.FC<{
 	readonly readOnlyStudio: boolean;
 	readonly onMounted: () => void;
 	readonly drawRef: React.Ref<HTMLDivElement>;
 	readonly bufferStateDelayInMilliseconds: number;
 }> = ({readOnlyStudio, onMounted, drawRef, bufferStateDelayInMilliseconds}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
-	const selectedModal = useContext(SelectedModalContext);
 	const {
-		leftSidebarOverlayOpen,
-		setLeftSidebarOverlayOpen,
 		rightSidebarTemporaryExpansion,
 		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
@@ -85,16 +69,6 @@ const TopPanelInner: React.FC<{
 		}),
 		[rulersAreVisible],
 	);
-
-	const closeLeftSidebarOverlay = useCallback(() => {
-		setLeftSidebarOverlayOpen(false);
-	}, [setLeftSidebarOverlayOpen]);
-
-	useEffect(() => {
-		if (!experimentalLayout && selectedModal !== null) {
-			closeLeftSidebarOverlay();
-		}
-	}, [closeLeftSidebarOverlay, experimentalLayout, selectedModal]);
 
 	const onCollapseRight = useCallback(() => {
 		if (
@@ -130,12 +104,9 @@ const TopPanelInner: React.FC<{
 			orientation="vertical"
 		>
 			<SplitterElement sticky={null} type="flexer">
-				<div style={canvasPanel}>
-					{experimentalLayout ? null : <CanvasTabs />}
-					<div ref={drawRef} style={canvasContainerStyle}>
-						<CanvasIfSizeIsAvailable />
-						<FullscreenControls />
-					</div>
+				<div ref={drawRef} style={canvasContainerStyle}>
+					<CanvasIfSizeIsAvailable />
+					<FullscreenControls />
 				</div>
 			</SplitterElement>
 			{actualStateRight === 'expanded' ? (
@@ -164,26 +135,10 @@ const TopPanelInner: React.FC<{
 			readOnlyStudio={readOnlyStudio}
 		>
 			<div style={container}>
-				{!experimentalLayout &&
-				leftSidebarOverlayOpen &&
-				selectedModal === null ? (
-					<MobilePanel
-						readOnlyStudio={readOnlyStudio}
-						onClose={closeLeftSidebarOverlay}
-					/>
-				) : null}
 				<div style={row}>
-					{experimentalLayout ? (
-						canvasAndInspector
-					) : (
-						<ExplorerSplitter
-							header={null}
-							readOnlyStudio={readOnlyStudio}
-							hideSidebar={false}
-						>
-							{canvasAndInspector}
-						</ExplorerSplitter>
-					)}
+					<RenderOutputMetadataProvider>
+						{canvasAndInspector}
+					</RenderOutputMetadataProvider>
 				</div>
 				<PreviewToolbar
 					bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}

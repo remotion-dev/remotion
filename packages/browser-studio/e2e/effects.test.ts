@@ -83,8 +83,8 @@ const clip = (studio: FrameLocator, name: string) =>
 
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
-		.locator('[draggable]:not(section[aria-label="Effects"] *)')
-		.filter({has: studio.getByRole('group', {name, exact: true})});
+		.getByRole('region', {name: 'Timeline', exact: true})
+		.getByRole('group', {name, exact: true});
 
 const inspectorEffect = (studio: FrameLocator, name: string) =>
 	studio
@@ -186,7 +186,7 @@ const dropEffect = (
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();
 	if (!box) throw new Error('Expected a row');
-	return {x: box.x + 40, y: box.y + box.height / 2, top: box.y};
+	return {x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y};
 };
 
 test('effects of one layer are added, reordered and deleted', async ({

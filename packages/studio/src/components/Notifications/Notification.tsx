@@ -3,12 +3,12 @@ import {
 	NOTIFICATION_BACKGROUND,
 	NOTIFICATION_BORDER,
 	NOTIFICATION_SHADOW,
-	WHITE_HEX,
+	WHITE,
 } from '../../helpers/colors';
 
 const notification: React.CSSProperties = {
 	backgroundColor: NOTIFICATION_BACKGROUND,
-	color: WHITE_HEX,
+	color: WHITE,
 	fontFamily: 'Arial, Helvetica, sans-serif',
 	display: 'inline-flex',
 	padding: '6px 14px',

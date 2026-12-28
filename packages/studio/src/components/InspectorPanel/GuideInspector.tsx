@@ -47,7 +47,6 @@ import {
 	InspectorSectionBody,
 	InspectorSectionHeader,
 } from './common';
-import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {detailLabel} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
@@ -346,7 +345,7 @@ export const GuideInspector: React.FC<{
 		return <InspectorMessage>Guide unavailable</InspectorMessage>;
 
 	return (
-		<SelectedInspectorBody>
+		<>
 			{sections.map(({orientation, guides}) => (
 				<GuideInspectorSection
 					key={orientation}
@@ -412,6 +411,6 @@ export const GuideInspector: React.FC<{
 					</div>
 				</GuideInspectorSection>
 			))}
-		</SelectedInspectorBody>
+		</>
 	);
 };
