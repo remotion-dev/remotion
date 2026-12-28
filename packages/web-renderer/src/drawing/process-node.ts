@@ -59,7 +59,7 @@ import {
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {getInsetPaint} from './inset-paint';
+import {getInsetPaint, hasLocalLayers} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
 import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
@@ -68,6 +68,7 @@ import {
 	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
+	hasPlainBoxGeometry,
 	hasPlainBoxPaint,
 	isPlainBox,
 	wrapsSingleFill,
@@ -722,8 +723,8 @@ export const processNode = async ({
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
+		totalMatrix.a > 0 &&
+		totalMatrix.d === totalMatrix.a &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
 		!precompositing.needs3DTransformViaWebGL &&
@@ -739,6 +740,12 @@ export const processNode = async ({
 				!element.hasChildNodes())) &&
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
+					getSnappedBox: () =>
+						transforms.snapGradientBox(
+							dimensions,
+							new DOMRect(),
+							internalState.layoutTranslation,
+						),
 					ctx: context,
 					filter: precompositing.needsFilterPrecompositing,
 					visibility:
@@ -750,7 +757,21 @@ export const processNode = async ({
 							: null,
 					element,
 					style: computedStyle,
-					dimensions,
+					// For borderless cards, snap fractional positions without resizing
+					// the box or moving the origin used to measure clipped children.
+					dimensions:
+						!transforms.hasCssTransform &&
+						(computedStyle.borderWidth !== '0px' ||
+							(computedStyle.overflow === 'visible' &&
+								Number.isInteger(dimensions.width) &&
+								Number.isInteger(dimensions.height) &&
+								(element.currentCSSZoom ?? 1) === 1))
+							? transforms.snapGradientBox(
+									dimensions,
+									new DOMRect(),
+									internalState.layoutTranslation,
+								)
+							: dimensions,
 					totalMatrix,
 					parentRect,
 					// The caller applies group opacity when compositing the layer root.
@@ -2128,10 +2149,17 @@ export const processNode = async ({
 					Math.min(0, height * totalMatrix.m24) >
 					0 &&
 				(directBitmap ||
-					((totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
-						element instanceof HTMLDivElement &&
-						element.hasChildNodes() &&
-						isPlainBox(element, computedStyle) &&
+					(element instanceof HTMLDivElement &&
+						((element.hasChildNodes() &&
+							(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+							isPlainBox(element, computedStyle)) ||
+							// The entire gradient is already painted into the layer.
+							// Project its outer edges with the same coverage as a bitmap.
+							(!element.hasChildNodes() &&
+								computedStyle.backgroundImage.includes('gradient(') &&
+								computedStyle.borderRadius === '0px' &&
+								hasPlainBoxGeometry(element, computedStyle) &&
+								hasLocalLayers(computedStyle.backgroundImage))) &&
 						[x, y, width, height].every(Number.isInteger) &&
 						width > 0 &&
 						height > 0 &&
