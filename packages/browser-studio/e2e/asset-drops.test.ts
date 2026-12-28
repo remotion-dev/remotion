@@ -502,13 +502,12 @@ test('files dropped in the timeline start at the pointer', async ({page}) => {
 		});
 		for (let index = 0; index < 4; index++) await zoomIn.click();
 		await full.hover();
-		await page.mouse.wheel(300, 0);
-		const list = await getBox(
-			studio.getByRole('separator', {name: 'Timeline labels width'}),
-		);
+		const {origin} = await getScale();
+		const scrollBy = 300;
+		await page.mouse.wheel(scrollBy, 0);
 		await expect
 			.poll(async () => (await getScale()).origin)
-			.toBeLessThan(list.x);
+			.toBe(origin - scrollBy);
 		const drop = await dragToFrame(['zurich-pin.png', 'framer.webm'], 60);
 		await drop();
 		await expectSource(page, 'Drops', {
