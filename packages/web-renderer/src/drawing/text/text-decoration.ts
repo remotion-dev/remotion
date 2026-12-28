@@ -354,51 +354,61 @@ export const drawTextDecoration = ({
 	fontSizePx,
 	measurements,
 	parentRect,
-	textDecorations,
-	token,
-	y,
+	textDecoration,
+	decorationTokens,
+	getLineFragments,
+	baseline,
 }: {
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 	fontSizePx: number;
 	measurements: TextMetrics;
 	parentRect: DOMRect;
-	textDecorations: TextDecoration[];
-	token: {
-		rect: DOMRect;
-	};
-	y: number;
+	textDecoration: TextDecoration;
+	decorationTokens: {rect: DOMRect}[];
+	getLineFragments: () => {rect: DOMRect}[];
+	baseline: (token: {rect: DOMRect}) => number;
 }) => {
-	if (textDecorations.length === 0) {
-		return;
-	}
-
-	const startX = token.rect.left - parentRect.x;
-	const endX = token.rect.right - parentRect.x;
-
-	if (endX <= startX) {
-		return;
-	}
-
 	contextToDraw.save();
 	contextToDraw.lineCap = 'butt';
+	contextToDraw.strokeStyle = textDecoration.color;
+	contextToDraw.lineWidth = textDecoration.thickness;
 
-	for (const textDecoration of textDecorations) {
-		contextToDraw.strokeStyle = textDecoration.color;
-		contextToDraw.lineWidth = textDecoration.thickness;
+	for (const line of textDecoration.lines) {
+		const strikeThickness =
+			line === 'line-through' && measurements.fontBoundingBoxAscent
+				? textDecoration.strikeThickness
+				: null;
+		const continuousUnderline =
+			line === 'underline' &&
+			textDecoration.underlineOffset !== null &&
+			(textDecoration.style === 'solid' || textDecoration.style === 'double');
+		// Fractional word edges leave seams in filled lines. Other decorations
+		// on the same text keep their word boundaries.
+		const fragments =
+			strikeThickness !== null || continuousUnderline
+				? getLineFragments()
+				: decorationTokens;
+		for (const token of fragments) {
+			const startX = token.rect.left - parentRect.x;
+			const endX = token.rect.right - parentRect.x;
+			if (endX <= startX) continue;
 
-		for (const line of textDecoration.lines) {
-			if (
-				line === 'line-through' &&
-				textDecoration.strikeThickness !== null &&
-				measurements.fontBoundingBoxAscent
-			) {
-				const used = textDecoration.strikeThickness;
+			const y = baseline(token);
+			if (strikeThickness !== null) {
 				// The strike is anchored to the font ascent, independent of the
 				// glyphs in this word. Snap its top before truncating the stroke.
 				const top =
-					y + Math.round(-measurements.fontBoundingBoxAscent / 3 - used / 2);
+					y +
+					Math.round(
+						-measurements.fontBoundingBoxAscent / 3 - strikeThickness / 2,
+					);
 				contextToDraw.fillStyle = textDecoration.color;
-				contextToDraw.fillRect(startX, top, endX - startX, Math.floor(used));
+				contextToDraw.fillRect(
+					startX,
+					top,
+					endX - startX,
+					Math.floor(strikeThickness),
+				);
 				continue;
 			}
 
@@ -411,11 +421,7 @@ export const drawTextDecoration = ({
 				fontSizePx,
 			});
 
-			if (
-				line === 'underline' &&
-				textDecoration.underlineOffset !== null &&
-				(textDecoration.style === 'solid' || textDecoration.style === 'double')
-			) {
+			if (continuousUnderline) {
 				contextToDraw.fillStyle = textDecoration.color;
 				contextToDraw.fillRect(
 					startX,

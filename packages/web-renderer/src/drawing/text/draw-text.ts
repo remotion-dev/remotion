@@ -336,44 +336,26 @@ export const drawText = ({
 				return localY;
 			};
 
-			// Solid strikes and underlines can span several words. Drawing the fractional
-			// ends of adjacent words separately leaves seams at the shared edges.
-			const joinStrike =
-				after.length > 0 &&
-				after.every(
-					(line) =>
-						line.strikeThickness !== null &&
-						line.lines.length === 1 &&
-						line.lines[0] === 'line-through',
-				);
-			let continuous: {rect: DOMRect}[] = decorationTokens;
-			if (
-				joinStrike ||
-				(before.length &&
-					before.every(
-						(line) => line.style === 'solid' || line.style === 'double',
-					))
-			) {
+			let lineFragments: {rect: DOMRect}[] | null = null;
+			const getLineFragments = () => {
+				if (lineFragments) return lineFragments;
 				const range = span.ownerDocument.createRange();
 				range.selectNodeContents(span);
-				continuous = Array.from(range.getClientRects(), (rect) => ({rect}));
-			}
+				lineFragments = Array.from(range.getClientRects(), (rect) => ({rect}));
+				return lineFragments;
+			};
 
 			const drawDecorations = (textDecorations: typeof before) => {
-				if (!textDecorations.length) return;
-				const fragments =
-					textDecorations === before || joinStrike
-						? continuous
-						: decorationTokens;
-				for (const token of fragments) {
+				for (const textDecoration of textDecorations) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
 						measurements,
 						parentRect,
-						textDecorations,
-						token,
-						y: baseline(token),
+						textDecoration,
+						decorationTokens,
+						getLineFragments,
+						baseline,
 					});
 				}
 			};
