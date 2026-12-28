@@ -2436,6 +2436,37 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 			schema,
 		},
 	]);
+
+	// The value shown at the press can differ from the code (an optimistic
+	// value). A drag back to the code value, or of an absent prop to its
+	// default, writes nothing.
+	expect(
+		getSelectedOutlineCropDragChanges({
+			dimensions: {width: 100, height: 200},
+			target: {
+				...target,
+				fields: {
+					...target.fields,
+					cropTop: {...staticField(0.15), value: 0.3},
+					cropBottom: {
+						...staticField(0.25),
+						propStatus: {
+							status: 'static',
+							keyframeDisplayOffsetAdjustment: null,
+							codeValue: undefined,
+						},
+						value: 0.1,
+					},
+				},
+			},
+			values: {
+				cropLeft: 0.1,
+				cropRight: 0.2,
+				cropTop: 0.15,
+				cropBottom: 0,
+			},
+		}),
+	).toEqual([]);
 });
 
 test('Crop follows an absent or crop-centered static transform origin', () => {

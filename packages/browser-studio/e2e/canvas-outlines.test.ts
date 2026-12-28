@@ -2172,3 +2172,994 @@ test('rotation corners and the rotation surface rotate the pressed or the select
 	await test.step('a rotation corner rotates the pressed layer around its pivot', () =>
 		rotatePressedLayer(page, canvas));
 });
+
+type CropHandle =
+	| 'left'
+	| 'right'
+	| 'top'
+	| 'bottom'
+	| 'top-left'
+	| 'top-right'
+	| 'bottom-right'
+	| 'bottom-left';
+
+type Point = [number, number];
+
+const cropHandleCursors: Record<CropHandle, string> = {
+	left: 'ew-resize',
+	right: 'ew-resize',
+	top: 'ns-resize',
+	bottom: 'ns-resize',
+	'top-left': 'nwse-resize',
+	'bottom-right': 'nwse-resize',
+	'top-right': 'nesw-resize',
+	'bottom-left': 'nesw-resize',
+};
+
+// A layer's props and style entries in the order the codemod writes them.
+type CropLayerState = {
+	readonly position: string;
+	readonly attributes: [string, string][];
+	readonly styles: [string, string][];
+	// Props that the codemod adds go after the style.
+	readonly addedAttributes: [string, string][];
+	text: string;
+};
+
+const setEntry = (entries: [string, string][], key: string, value: string) => {
+	const entry = entries.find(([name]) => name === key);
+	if (entry) {
+		entry[1] = value;
+	} else {
+		entries.push([key, value]);
+	}
+};
+
+const setAttribute = (state: CropLayerState, key: string, value: string) => {
+	setEntry(
+		state.attributes.some(([name]) => name === key)
+			? state.attributes
+			: state.addedAttributes,
+		key,
+		value,
+	);
+};
+
+const getCropFixture = (): Record<string, CropLayerState> => ({
+	Box: {
+		position: 'left: 60, top: 60, width: 200, height: 100',
+		attributes: [],
+		styles: [],
+		addedAttributes: [],
+		text: 'Box',
+	},
+	Anim: {
+		position: 'left: 340, top: 60, width: 200, height: 100',
+		attributes: [
+			['cropLeft', '{interpolate(frame, [0, 30], [0, 0.4])}'],
+			['cropTop', '{interpolate(frame, [0, 30], [0, 0.2])}'],
+		],
+		styles: [],
+		addedAttributes: [],
+		text: 'Anim',
+	},
+	Late: {
+		position: 'left: 620, top: 60, width: 200, height: 100',
+		attributes: [['cropLeft', '{interpolate(frame, [0, 30], [0, 0.4])}']],
+		styles: [],
+		addedAttributes: [],
+		text: 'Late',
+	},
+	Corner: {
+		position: 'left: 900, top: 60, width: 200, height: 100',
+		attributes: [],
+		styles: [['transformOrigin', "'0% 0%'"]],
+		addedAttributes: [],
+		text: 'Corner',
+	},
+	Turned: {
+		position: 'left: 80, top: 280, width: 200, height: 100',
+		attributes: [],
+		styles: [['rotate', "'30deg'"]],
+		addedAttributes: [],
+		text: 'Turned',
+	},
+	Big: {
+		position: 'left: 420, top: 300, width: 200, height: 100',
+		attributes: [],
+		styles: [['scale', '1.5']],
+		addedAttributes: [],
+		text: 'Big',
+	},
+	Parent: {
+		position: 'left: 760, top: 260, width: 300, height: 200',
+		attributes: [],
+		styles: [['rotate', "'20deg'"]],
+		addedAttributes: [],
+		text: 'Parent',
+	},
+	Child: {
+		position: 'left: 90, top: 70, width: 120, height: 60',
+		attributes: [],
+		styles: [],
+		addedAttributes: [],
+		text: 'Child',
+	},
+	Twin: {
+		position: 'left, top: 540, width: 200, height: 100',
+		attributes: [['cropLeft', '{interpolate(frame, [0, 30], [0, 0.3])}']],
+		styles: [],
+		addedAttributes: [],
+		text: 'Twin',
+	},
+	Fixed: {
+		position: 'left: 1040, top: 560, width: 200, height: 100',
+		attributes: [['cropLeft', '{1 > 0 ? 0.1 : 0}']],
+		styles: [],
+		addedAttributes: [],
+		text: 'Fixed',
+	},
+});
+
+const getCropSource = (layers: Record<string, CropLayerState>) => {
+	const div = (name: string, indent: string, children: string | null) => {
+		const {position, attributes, styles, addedAttributes, text} = layers[name];
+		return `${indent}<Interactive.Div\n${indent}\tname="${name}"\n${attributes
+			.map(([key, value]) => `${indent}\t${key}=${value}\n`)
+			.join('')}${indent}\tstyle={{\n${indent}\t\t${[
+			"position: 'absolute'",
+			...position.split(', '),
+			"background: 'orange'",
+			...styles.map(([key, value]) => `${key}: ${value}`),
+		].join(`,\n${indent}\t\t`)}\n${indent}\t}}\n${addedAttributes
+			.map(([key, value]) => `${indent}\t${key}=${value}\n`)
+			.join('')}${indent}>${children ?? text}</Interactive.Div>`;
+	};
+
+	return `import React from 'react';
+import {Interactive, interpolate, Sequence, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+const Late: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+${div('Late', '\t\t', null)}
+	);
+};
+
+const Twin: React.FC<{readonly left: number}> = ({left}) => {
+	const frame = useCurrentFrame();
+	return (
+${div('Twin', '\t\t', null)}
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Clock />
+${['Box', 'Anim', 'Corner', 'Turned', 'Big', 'Parent', 'Fixed']
+	.map((name) =>
+		div(
+			name,
+			'\t\t\t',
+			name === 'Parent'
+				? `\n\t\t\t\tParent\n${div('Child', '\t\t\t\t', null)}\n\t\t\t`
+				: null,
+		),
+	)
+	.join('\n')}
+			<Sequence name="Later" from={6} layout="none">
+				<Late />
+			</Sequence>
+			<Twin left={60} />
+			<Sequence from={5} layout="none">
+				<Twin left={360} />
+			</Sequence>
+		</>
+	);
+};
+`;
+};
+
+const transformPoints = (
+	points: Point[],
+	{pivot, degrees, scale}: {pivot: Point; degrees: number; scale: number},
+): Point[] => {
+	const radians = (degrees * Math.PI) / 180;
+	return points.map(([x, y]) => {
+		const dx = (x - pivot[0]) * scale;
+		const dy = (y - pivot[1]) * scale;
+		return [
+			pivot[0] + dx * Math.cos(radians) - dy * Math.sin(radians),
+			pivot[1] + dx * Math.sin(radians) + dy * Math.cos(radians),
+		];
+	});
+};
+
+const boxPoints = (
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+): Point[] => [
+	[x, y],
+	[x + width, y],
+	[x + width, y + height],
+	[x, y + height],
+];
+
+const getCropHandlePoint = (quad: Point[], handle: CropHandle): Point => {
+	const [topLeft, topRight, bottomRight, bottomLeft] = quad;
+	const mid = (a: Point, b: Point): Point => [
+		(a[0] + b[0]) / 2,
+		(a[1] + b[1]) / 2,
+	];
+	return {
+		'top-left': topLeft,
+		'top-right': topRight,
+		'bottom-right': bottomRight,
+		'bottom-left': bottomLeft,
+		top: mid(topLeft, topRight),
+		right: mid(topRight, bottomRight),
+		bottom: mid(bottomLeft, bottomRight),
+		left: mid(topLeft, bottomLeft),
+	}[handle];
+};
+
+const openCropCanvas = async (page: Page) => {
+	const layers = getCropFixture();
+	const fixture = getCropSource(getCropFixture());
+	const canvas = await openCanvas(page, fixture, 15);
+	const {studio} = canvas;
+	const container = studio.locator('.remotion-studio-composition-container');
+	const inspector = studio.locator('[data-remotion-inspector-background]');
+
+	const toScreen = async ([x, y]: Point) => {
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		return {x: origin.x + x * scale, y: origin.y + y * scale, scale};
+	};
+
+	const elementAt = async (point: Point) => {
+		const screen = await toScreen(point);
+		return container.evaluate((element, {x, y}) => {
+			const hit = element.ownerDocument.elementFromPoint(x, y);
+			return {
+				outline:
+					hit?.matches('[data-remotion-studio-selected-outline-key]') ?? false,
+				cursor: hit?.getAttribute('cursor') ?? null,
+				tag: hit?.tagName ?? null,
+			};
+		}, screen);
+	};
+
+	const clickAt = async (point: Point, modifiers: Modifier[] = []) => {
+		const screen = await toScreen(point);
+		await page.mouse.move(screen.x, screen.y);
+		await expect.poll(async () => (await elementAt(point)).outline).toBe(true);
+		for (const modifier of modifiers) await page.keyboard.down(modifier);
+		await page.mouse.down();
+		await page.mouse.up();
+		for (const modifier of modifiers) await page.keyboard.up(modifier);
+	};
+
+	const openMenuAt = async (point: Point) => {
+		await clickAt(point);
+		await page.mouse.down({button: 'right'});
+		await page.mouse.up({button: 'right'});
+	};
+
+	// The anchors of the crop handles that are drawn, in composition pixels:
+	// the middle of an edge handle, the corner of a corner handle.
+	const readCropHandles = () =>
+		container.evaluate((element, width) => {
+			const origin = element.getBoundingClientRect();
+			const scale = origin.width / width;
+			return Array.from(
+				element.ownerDocument.querySelectorAll(
+					'svg path[pointer-events="stroke"]',
+				),
+			).flatMap((path) => {
+				const cursor = path.getAttribute('cursor');
+				const matrix = (path as SVGPathElement).getScreenCTM();
+				const numbers = (path.getAttribute('d') ?? '')
+					.split(/[ML ]+/)
+					.filter(Boolean)
+					.map(Number);
+				if (cursor === null || matrix === null) return [];
+				const points: [number, number][] = [];
+				for (let i = 0; i < numbers.length; i += 2) {
+					const screen = new DOMPoint(
+						numbers[i],
+						numbers[i + 1],
+					).matrixTransform(matrix);
+					points.push([
+						(screen.x - origin.x) / scale,
+						(screen.y - origin.y) / scale,
+					]);
+				}
+
+				const anchor =
+					points.length === 3
+						? points[1]
+						: [
+								(points[0][0] + points[1][0]) / 2,
+								(points[0][1] + points[1][1]) / 2,
+							];
+				return [{cursor, anchor}];
+			});
+		}, compositionWidth);
+
+	const hasCropHandlesAt = async (quad: Point[]) => {
+		const handles = await readCropHandles();
+		return (Object.keys(cropHandleCursors) as CropHandle[]).every((handle) => {
+			const [x, y] = getCropHandlePoint(quad, handle);
+			return handles.some(
+				({cursor, anchor}) =>
+					cursor === cropHandleCursors[handle] &&
+					Math.hypot(anchor[0] - x, anchor[1] - y) < 1,
+			);
+		});
+	};
+
+	const expectCropHandles = (quad: Point[]) =>
+		expect.poll(() => hasCropHandlesAt(quad)).toBe(true);
+
+	const expectNoCropHandles = () =>
+		expect.poll(async () => (await readCropHandles()).length).toBe(0);
+
+	// Presses a crop handle of the visible part `quad`, and moves by a distance
+	// in composition pixels.
+	const pressCropHandle = async (quad: Point[], handle: CropHandle) => {
+		const point = getCropHandlePoint(quad, handle);
+		const screen = await toScreen(point);
+		await page.mouse.move(screen.x, screen.y);
+		await expectCropHandles(quad);
+		await expect
+			.poll(async () => (await elementAt(point)).cursor)
+			.toBe(cropHandleCursors[handle]);
+		await page.mouse.down();
+		return {
+			moveBy: (deltaX: number, deltaY: number, steps = 3) =>
+				page.mouse.move(
+					screen.x + deltaX * screen.scale,
+					screen.y + deltaY * screen.scale,
+					{steps},
+				),
+		};
+	};
+
+	const dragCropHandle = async (
+		quad: Point[],
+		handle: CropHandle,
+		[deltaX, deltaY]: Point,
+	) => {
+		const pressed = await pressCropHandle(quad, handle);
+		await pressed.moveBy(deltaX, deltaY);
+		return pressed;
+	};
+
+	const readFile = () =>
+		page.evaluate(
+			() =>
+				(
+					window as typeof window & {
+						__browserStudioProject: {files: Record<string, string>};
+					}
+				).__browserStudioProject.files['/project/src/Layers.tsx'],
+		);
+
+	// The props and style of a layer as written, read with a tolerance because
+	// the pointer lands on fractional pixels.
+	const readLayer = async (name: string) => {
+		const file = await readFile();
+		const start = file.indexOf(`name="${name}"`);
+		const block = file.slice(start, file.indexOf('</Interactive.Div>', start));
+		const read = (pattern: RegExp) => pattern.exec(block)?.[1] ?? null;
+		return {
+			cropLeft: read(/cropLeft=\{([^\n]*)\}\n/),
+			cropRight: read(/cropRight=\{([^\n]*)\}\n/),
+			cropTop: read(/cropTop=\{([^\n]*)\}\n/),
+			cropBottom: read(/cropBottom=\{([^\n]*)\}\n/),
+			transformOrigin: read(/transformOrigin: '([^']*)'/),
+		};
+	};
+
+	type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
+
+	// Waits until the written crop of a layer is close to `expected`, stores the
+	// written text in the layer state, and returns the written numbers. A
+	// keyframed field is read as the value of its keyframe at `keyframeAt`.
+	const expectWrittenCrop = async (
+		name: string,
+		expected: Partial<Record<CropKey, number>>,
+		{
+			keyframeAt = null,
+			tolerance = 0.01,
+		}: {
+			keyframeAt?: {frame: number; to: string} | null;
+			tolerance?: number;
+		} = {},
+	) => {
+		const parse = (text: string | null) => {
+			if (text === null) return null;
+			if (keyframeAt === null) return Number(text);
+			const match = new RegExp(
+				`^interpolate\\(frame, \\[0, ${keyframeAt.frame}, 30\\], \\[0, ([\\d.]+), ${keyframeAt.to.replace('.', '\\.')}\\]\\)$`,
+			).exec(text);
+			return match ? Number(match[1]) : null;
+		};
+
+		let written: Record<string, number> = {};
+		await expect
+			.poll(async () => {
+				const current = await readLayer(name);
+				written = {};
+				for (const [key, value] of Object.entries(expected) as [
+					CropKey,
+					number,
+				][]) {
+					const number = parse(current[key]);
+					if (number === null || Math.abs(number - value) > tolerance) {
+						return `${key}: ${current[key]}`;
+					}
+
+					written[key] = number;
+				}
+
+				return 'written';
+			})
+			.toBe('written');
+		const writtenLayer = await readLayer(name);
+		for (const key of Object.keys(expected) as CropKey[]) {
+			setAttribute(layers[name], key, `{${writtenLayer[key]}}`);
+			// Up to four decimals.
+			expect(Number((written[key] * 10000).toFixed(6)) % 1).toBe(0);
+		}
+
+		return {written, origin: writtenLayer.transformOrigin};
+	};
+
+	// The origin that follows the center of the crop, as written.
+	const expectOriginAtCropCenter = async (
+		name: string,
+		crop: Record<CropKey, number>,
+	) => {
+		const {transformOrigin} = await readLayer(name);
+		const [x, y] = (transformOrigin ?? '').split(' ').map(parseFloat);
+		expect(
+			Math.abs(x - ((crop.cropLeft + 1 - crop.cropRight) / 2) * 100),
+		).toBeLessThan(0.01);
+		expect(
+			Math.abs(y - ((crop.cropTop + 1 - crop.cropBottom) / 2) * 100),
+		).toBeLessThan(0.01);
+		setEntry(layers[name].styles, 'transformOrigin', `'${transformOrigin}'`);
+	};
+
+	const readPreviewClip = (text: string, index: number) =>
+		container.evaluate(
+			(element, {text: wanted, index: at}) =>
+				Array.from(element.querySelectorAll('div'))
+					.filter((div) =>
+						Array.from(div.childNodes).some(
+							(node) =>
+								node.nodeType === Node.TEXT_NODE &&
+								node.textContent?.trim() === wanted,
+						),
+					)
+					.map((div) => ({
+						clipPath: getComputedStyle(div).clipPath,
+						cropPreview: div.hasAttribute('data-remotion-studio-crop-preview'),
+					}))[at],
+			{text, index},
+		);
+
+	return {
+		...canvas,
+		clickAt,
+		dragCropHandle,
+		expectCropHandles,
+		expectNoCropHandles,
+		expectOriginAtCropCenter,
+		expectWrittenCrop,
+		fixture,
+		inspector,
+		layers,
+		openMenuAt,
+		pressCropHandle,
+		readPreviewClip,
+		expectCropSource: () => canvas.expectSource(getCropSource(layers)),
+		resetLayers: () => Object.assign(layers, getCropFixture()),
+		scaleEdges: studio.locator('line[data-remotion-studio-scale-edge]'),
+		rotationCorners: studio.locator(
+			'circle[data-remotion-studio-rotation-corner]',
+		),
+		timeline: studio.getByRole('region', {name: 'Timeline', exact: true}),
+	};
+};
+
+test('crop handles crop the layer in crop mode', async ({page}) => {
+	const canvas = await openCropCanvas(page);
+	const {studio, layers, timeline} = canvas;
+	const menuItem = (name: string) =>
+		studio.getByRole('button', {name, exact: true});
+	const undo = () => page.keyboard.press('ControlOrMeta+z');
+	const box = boxPoints(60, 60, 200, 100);
+	const cropOfBox = ({
+		cropLeft = 0,
+		cropRight = 0,
+		cropTop = 0,
+		cropBottom = 0,
+	}: Partial<
+		Record<'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom', number>
+	>) =>
+		boxPoints(
+			60 + cropLeft * 200,
+			60 + cropTop * 100,
+			(1 - cropLeft - cropRight) * 200,
+			(1 - cropTop - cropBottom) * 100,
+		);
+	const blur = () =>
+		studio
+			.locator('body')
+			.evaluate((body) =>
+				body.ownerDocument.defaultView?.dispatchEvent(new Event('blur')),
+			);
+
+	await test.step('the canvas menu enters crop mode, which replaces the scale edges and rotation corners', async () => {
+		await canvas.clickAt([160, 110]);
+		await canvas.expectSelected('Box');
+		await expect(canvas.scaleEdges).toHaveCount(4);
+		await expect(canvas.rotationCorners).toHaveCount(4);
+		await canvas.openMenuAt([160, 110]);
+		await menuItem('Crop').click();
+		await canvas.expectCropHandles(box);
+		await expect(canvas.scaleEdges).toHaveCount(0);
+		await expect(canvas.rotationCorners).toHaveCount(0);
+		await expect
+			.poll(async () => (await canvas.readPreviewClip('Box', 0)).cropPreview)
+			.toBe(true);
+	});
+
+	await test.step('a 1 pixel move crops, a press without a move writes nothing', async () => {
+		const pressed = await canvas.pressCropHandle(box, 'left');
+		await pressed.moveBy(1.5, 0, 1);
+		await page.mouse.up();
+		const {written} = await canvas.expectWrittenCrop(
+			'Box',
+			{cropLeft: 0.0075},
+			{tolerance: 0.005},
+		);
+		expect(written.cropLeft).toBeGreaterThan(0);
+		await canvas.expectOriginAtCropCenter('Box', {
+			cropLeft: written.cropLeft,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+
+		await canvas.pressCropHandle(cropOfBox(written), 'right');
+		await page.mouse.up();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('each edge and corner crops with up to four decimals, Shift changes nothing, the origin follows the center of the crop', async () => {
+		const crop = {cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0};
+		const drags: [CropHandle, Point, Partial<typeof crop>, boolean][] = [
+			['left', [30, 0], {cropLeft: 0.15}, false],
+			['right', [-30, 0], {cropRight: 0.15}, false],
+			['top', [0, 20], {cropTop: 0.2}, false],
+			['bottom', [0, -20], {cropBottom: 0.2}, false],
+			['top-left', [10, 10], {cropLeft: 0.2, cropTop: 0.3}, false],
+			['top-right', [-10, 10], {cropRight: 0.2, cropTop: 0.4}, false],
+			['bottom-right', [-10, -10], {cropRight: 0.25, cropBottom: 0.3}, false],
+			['bottom-left', [10, -10], {cropLeft: 0.25, cropBottom: 0.4}, true],
+		];
+		const sources = [canvas.fixture];
+		const writtenValues: number[] = [];
+		for (const [handle, delta, expected, shift] of drags) {
+			if (shift) await page.keyboard.down('Shift');
+			await canvas.dragCropHandle(cropOfBox(crop), handle, delta);
+			await canvas.expectVisibleOutline(cropOfBox({...crop, ...expected}));
+			await page.mouse.up();
+			if (shift) await page.keyboard.up('Shift');
+			const {written} = await canvas.expectWrittenCrop('Box', expected);
+			writtenValues.push(...Object.values(written));
+			Object.assign(crop, written);
+			await canvas.expectOriginAtCropCenter('Box', crop);
+			await canvas.expectCropSource();
+			await canvas.expectVisibleOutline(cropOfBox(crop));
+			sources.push(getCropSource(layers));
+		}
+
+		// The fourth decimal is used, not only allowed.
+		expect(
+			writtenValues.some((value) => Math.round(value * 1000) !== value * 1000),
+		).toBe(true);
+
+		// One undo step per drag, with the crop and the origin together.
+		sources.pop();
+		for (const source of sources.reverse()) {
+			await undo();
+			await canvas.expectSource(source);
+		}
+
+		canvas.resetLayers();
+		await canvas.expectVisibleOutline(box);
+	});
+
+	await test.step('the left edge stops before the right edge, the top edge before the bottom edge', async () => {
+		await canvas.dragCropHandle(box, 'left', [400, 0]);
+		await page.mouse.up();
+		setAttribute(layers.Box, 'cropLeft', '{0.995}');
+		setEntry(layers.Box.styles, 'transformOrigin', "'99.75% 50%'");
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+
+		await canvas.dragCropHandle(box, 'top', [0, 300]);
+		await page.mouse.up();
+		setAttribute(layers.Box, 'cropTop', '{0.99}');
+		setEntry(layers.Box.styles, 'transformOrigin', "'50% 99.5%'");
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('Escape, a blur and undo while held cancel the crop; a second drag right after the first starts from its value', async () => {
+		await canvas.dragCropHandle(box, 'left', [30, 0]);
+		await canvas.expectVisibleOutline(cropOfBox({cropLeft: 0.15}));
+		await page.keyboard.press('Escape');
+		await canvas.expectVisibleOutline(box);
+		await page.mouse.up();
+		await canvas.expectCropSource();
+		await canvas.expectCropHandles(box);
+
+		await canvas.dragCropHandle(box, 'left', [30, 0]);
+		await canvas.expectVisibleOutline(cropOfBox({cropLeft: 0.15}));
+		await blur();
+		await canvas.expectVisibleOutline(box);
+		await page.mouse.up();
+		await canvas.expectCropSource();
+
+		const first = await canvas.dragCropHandle(box, 'left', [30, 0]);
+		await page.mouse.up();
+		await page.mouse.down();
+		await first.moveBy(50, 0);
+		await page.mouse.up();
+		const {written} = await canvas.expectWrittenCrop('Box', {cropLeft: 0.25});
+		await canvas.expectOriginAtCropCenter('Box', {
+			cropLeft: written.cropLeft,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+
+		await canvas.dragCropHandle(cropOfBox(written), 'left', [20, 0]);
+		await canvas.expectVisibleOutline(cropOfBox({cropLeft: 0.35}));
+		await undo();
+		await canvas.expectVisibleOutline(cropOfBox({cropLeft: 0.15}));
+		await page.mouse.up();
+		const back = await canvas.expectWrittenCrop('Box', {cropLeft: 0.15});
+		await canvas.expectOriginAtCropCenter('Box', {
+			cropLeft: back.written.cropLeft,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('Escape leaves crop mode and keeps the layer selected, a click on another layer leaves it too', async () => {
+		await canvas.expectCropHandles(box);
+		await page.keyboard.press('Escape');
+		await canvas.expectNoCropHandles();
+		await canvas.expectSelected('Box');
+		await expect(canvas.scaleEdges).toHaveCount(4);
+		await expect
+			.poll(async () => (await canvas.readPreviewClip('Box', 0)).cropPreview)
+			.toBe(false);
+
+		await canvas.openMenuAt([160, 110]);
+		await menuItem('Crop').click();
+		await canvas.expectCropHandles(box);
+		await canvas.clickAt([1000, 110]);
+		await canvas.expectSelected('Corner');
+		await canvas.expectNoCropHandles();
+	});
+
+	await test.step('a keyframed crop gets a keyframe at the playhead, its other keyframed fields get none', async () => {
+		await page.keyboard.press('Escape');
+		await timeline.getByText('Anim', {exact: true}).click({button: 'right'});
+		await menuItem('Crop').click();
+		const anim = boxPoints(380, 70, 160, 90);
+		await canvas.dragCropHandle(anim, 'left', [20, 0]);
+		await canvas.expectVisibleOutline(boxPoints(400, 70, 140, 90));
+		await page.mouse.up();
+		const {written} = await canvas.expectWrittenCrop(
+			'Anim',
+			{cropLeft: 0.3},
+			{keyframeAt: {frame: 15, to: '0.4'}},
+		);
+		await canvas.expectOriginAtCropCenter('Anim', {
+			cropLeft: written.cropLeft,
+			cropRight: 0,
+			cropTop: 0.1,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+
+		await timeline
+			.getByRole('button', {name: 'Expand track properties'})
+			.first()
+			.click();
+		await timeline
+			.getByRole('button', {name: 'Select keyframe at frame 15', exact: true})
+			.first()
+			.click();
+		const cropped = boxPoints(
+			340 + written.cropLeft * 200,
+			70,
+			200 - written.cropLeft * 200,
+			90,
+		);
+		await canvas.dragCropHandle(cropped, 'left', [20, 0]);
+		await page.mouse.up();
+		const second = await canvas.expectWrittenCrop(
+			'Anim',
+			{cropLeft: 0.4},
+			{keyframeAt: {frame: 15, to: '0.4'}},
+		);
+		await canvas.expectOriginAtCropCenter('Anim', {
+			cropLeft: second.written.cropLeft,
+			cropRight: 0,
+			cropTop: 0.1,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('a crop on a shifted clock gets a keyframe at the local frame', async () => {
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.clip('Late').click();
+		await canvas.expectSelected('Late');
+		await canvas.inspector
+			.getByRole('group', {name: 'Crop left', exact: true})
+			.click();
+		await canvas.dragCropHandle(boxPoints(644, 60, 176, 100), 'left', [20, 0]);
+		await canvas.expectVisibleOutline(boxPoints(664, 60, 156, 100));
+		await page.mouse.up();
+		const {written} = await canvas.expectWrittenCrop(
+			'Late',
+			{cropLeft: 0.22},
+			{keyframeAt: {frame: 9, to: '0.4'}},
+		);
+		await canvas.expectOriginAtCropCenter('Late', {
+			cropLeft: written.cropLeft,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('a custom transform origin does not follow the crop', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([1000, 110]);
+		await menuItem('Crop').click();
+		await canvas.dragCropHandle(boxPoints(900, 60, 200, 100), 'left', [20, 0]);
+		await page.mouse.up();
+		await canvas.expectWrittenCrop('Corner', {cropLeft: 0.1});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('rotated, scaled and nested layers are cropped along their own axes', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([180, 330]);
+		await menuItem('Crop').click();
+		const turned = (cropRight: number) => {
+			const width = 200 * (1 - cropRight);
+			return transformPoints(boxPoints(80, 280, width, 100), {
+				pivot: [80 + width / 2, 330],
+				degrees: 30,
+				scale: 1,
+			});
+		};
+
+		const angle = Math.PI / 6;
+		await canvas.dragCropHandle(turned(0), 'right', [
+			-30 * Math.cos(angle),
+			-30 * Math.sin(angle),
+		]);
+		await canvas.expectVisibleOutline(turned(0.15));
+		await page.mouse.up();
+		const turnedCrop = await canvas.expectWrittenCrop('Turned', {
+			cropRight: 0.15,
+		});
+		await canvas.expectOriginAtCropCenter('Turned', {
+			cropLeft: 0,
+			cropRight: turnedCrop.written.cropRight,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([520, 350]);
+		await menuItem('Crop').click();
+		const big = (cropBottom: number) => {
+			const height = 100 * (1 - cropBottom);
+			return transformPoints(boxPoints(420, 300, 200, height), {
+				pivot: [520, 300 + height / 2],
+				degrees: 0,
+				scale: 1.5,
+			});
+		};
+
+		await canvas.dragCropHandle(big(0), 'bottom', [0, -30]);
+		await canvas.expectVisibleOutline(big(0.2));
+		await page.mouse.up();
+		const bigCrop = await canvas.expectWrittenCrop('Big', {cropBottom: 0.2});
+		await canvas.expectOriginAtCropCenter('Big', {
+			cropLeft: 0,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: bigCrop.written.cropBottom,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([910, 360]);
+		await canvas.expectSelected('Child');
+		await menuItem('Crop').click();
+		const child = (cropLeft: number, cropTop: number) =>
+			transformPoints(
+				boxPoints(
+					850 + 120 * cropLeft,
+					330 + 60 * cropTop,
+					120 * (1 - cropLeft),
+					60 * (1 - cropTop),
+				),
+				{pivot: [910, 360], degrees: 20, scale: 1},
+			);
+		const [[deltaX, deltaY]] = transformPoints([[12, 6]], {
+			pivot: [0, 0],
+			degrees: 20,
+			scale: 1,
+		});
+		await canvas.dragCropHandle(child(0, 0), 'top-left', [deltaX, deltaY]);
+		await canvas.expectVisibleOutline(child(0.1, 0.1));
+		await page.mouse.up();
+		const childCrop = await canvas.expectWrittenCrop('Child', {
+			cropLeft: 0.1,
+			cropTop: 0.1,
+		});
+		await canvas.expectOriginAtCropCenter('Child', {
+			cropLeft: childCrop.written.cropLeft,
+			cropRight: 0,
+			cropTop: childCrop.written.cropTop,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('two selected layers have no crop handles; Crop all writes the code once and both instances preview it', async () => {
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.clickAt([160, 110]);
+		await canvas.clickAt([1000, 110], ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await expect(canvas.scaleEdges).not.toHaveCount(0);
+		await canvas.expectNoCropHandles();
+
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([160, 590]);
+		await menuItem('Crop all').click();
+		await canvas.dragCropHandle(boxPoints(90, 540, 170, 100), 'left', [30, 0]);
+		await canvas.expectVisibleOutline(boxPoints(120, 540, 140, 100));
+		await expect
+			.poll(async () => (await canvas.readPreviewClip('Twin', 1)).clipPath)
+			.toMatch(/^inset\(0% 0% 0% (19\.[89]|20\.[01])\d*%\)$/);
+		await page.mouse.up();
+		const {written} = await canvas.expectWrittenCrop(
+			'Twin',
+			{cropLeft: 0.3},
+			{keyframeAt: {frame: 15, to: '0.3'}},
+		);
+		await canvas.expectOriginAtCropCenter('Twin', {
+			cropLeft: written.cropLeft,
+			cropRight: 0,
+			cropTop: 0,
+			cropBottom: 0,
+		});
+		await canvas.expectCropSource();
+		await undo();
+		canvas.resetLayers();
+		await canvas.expectCropSource();
+	});
+
+	await test.step('a computed crop cannot be cropped', async () => {
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([1140, 610]);
+		await canvas.expectSelected('Fixed');
+		await expect(menuItem('Crop')).toBeDisabled();
+		await page.keyboard.press('Escape');
+		await canvas.inspector
+			.getByRole('group', {name: 'Crop left', exact: true})
+			.click();
+		await expect(canvas.scaleEdges).toHaveCount(4);
+		await canvas.expectNoCropHandles();
+	});
+
+	await test.step('the transform origin marker is drawn in transform origin mode', async () => {
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.clickAt([1000, 110]);
+		await canvas.expectSelected('Corner');
+		await canvas.inspector
+			.getByRole('group', {name: 'Origin', exact: true})
+			.click();
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		await expect
+			.poll(async () => {
+				const marker = await studio
+					.locator('[data-remotion-studio-transform-origin-handle] circle')
+					.boundingBox();
+				return marker === null
+					? null
+					: Math.hypot(
+							marker.x + marker.width / 2 - (origin.x + 900 * scale),
+							marker.y + marker.height / 2 - (origin.y + 60 * scale),
+						) < 2;
+			})
+			.toBe(true);
+		await canvas.expectSource(canvas.fixture);
+	});
+
+	await test.step('a press saves unsaved text and does not crop', async () => {
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+		await canvas.openMenuAt([160, 110]);
+		await menuItem('Crop').click();
+		await canvas.textField.fill('Boxed');
+		await canvas.dragCropHandle(box, 'left', [30, 0]);
+		await page.mouse.up();
+		layers.Box.text = 'Boxed';
+		await canvas.expectCropSource();
+		await canvas.expectVisibleOutline(box);
+	});
+});
