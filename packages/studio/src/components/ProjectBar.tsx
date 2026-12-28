@@ -33,7 +33,7 @@ const projectName: React.CSSProperties = {
 };
 
 const renderChevron = (color: string) => (
-	<span style={{display: 'flex', flexShrink: 0, marginLeft: 2}}>
+	<span style={{display: 'flex', flexShrink: 0, marginLeft: 4}}>
 		<CaretDown color={color} />
 	</span>
 );

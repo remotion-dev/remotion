@@ -160,6 +160,8 @@ const loadTabs = (): CanvasContent[] => {
 };
 
 const tabFadeWidth = 20;
+const tabCloseSize = 20;
+const tabCloseInset = 3;
 
 const titleBarContainer: React.CSSProperties = {
 	height: MENU_TOOLBAR_HEIGHT,
@@ -204,7 +206,7 @@ const tabStyle: React.CSSProperties = {
 	borderRadius: WORKSPACE_CORNER_RADIUS,
 	display: 'flex',
 	alignItems: 'center',
-	padding: '0 23px 0 8px',
+	padding: `0 ${tabCloseSize + tabCloseInset}px 0 8px`,
 	textAlign: 'left',
 	cursor: 'default',
 	userSelect: 'none',
@@ -248,12 +250,12 @@ const tooltipTitleStyle: React.CSSProperties = {
 };
 
 const closeStyle: React.CSSProperties = {
-	height: 20,
+	height: tabCloseSize,
 	position: 'absolute',
-	right: 3,
+	right: tabCloseInset,
 	top: '50%',
 	transform: 'translateY(-50%)',
-	width: 20,
+	width: tabCloseSize,
 	// Let the tab's CSS control visibility instead of InlineAction's defaults.
 	opacity: undefined,
 	pointerEvents: undefined,
@@ -518,6 +520,7 @@ const CanvasTab: React.FC<{
 			triggerStyle={tooltipTriggerStyle}
 		>
 			<span
+				className="__remotion-canvas-tab-label"
 				data-annotation-composition-id={
 					tab.type === 'composition' ? tab.compositionId : undefined
 				}
@@ -1143,9 +1146,14 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			</div>
 			<style>{`
 				@media (hover: hover) {
-					.__remotion-canvas-tab:not([data-selected="true"]):not(:hover):not(:focus-within) .__remotion-canvas-tab-close {
-						opacity: 0;
-						pointer-events: none;
+					.__remotion-canvas-tab[data-selected="false"]:not(:hover):not(:focus-within) {
+						.__remotion-canvas-tab-label {
+							min-width: calc(100% + ${tabCloseSize}px);
+						}
+						.__remotion-canvas-tab-close {
+							opacity: 0;
+							pointer-events: none;
+						}
 					}
 				}
 			`}</style>
