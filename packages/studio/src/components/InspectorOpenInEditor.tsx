@@ -47,6 +47,11 @@ const dropdownSegmentStyle: React.CSSProperties = {
 	width: 20,
 };
 
+const labeledMenuStyle: React.CSSProperties = {
+	flexShrink: 1,
+	marginLeft: -6,
+};
+
 const editorButtonIconSize = 18;
 const githubButtonIconSize = 16;
 
@@ -300,10 +305,15 @@ export const InspectorOpenInEditor: React.FC<{
 					idleColor: LIGHT_TEXT,
 					leaveLeftSpace: true,
 					onOpenChange: null,
-					renderContent: menuTrigger.renderIcon,
+					renderContent: (color) => (
+						<>
+							{label}
+							{menuTrigger.renderIcon(color)}
+						</>
+					),
 					segmentId: 'source-location',
 					selectedId: null,
-					style: inspectorHeaderActionStyle,
+					style: label ? null : inspectorHeaderActionStyle,
 					tooltipLabel: showTooltips
 						? (formatFileLocation({location, root: window.remotion_cwd}) ??
 							location?.source ??
@@ -376,17 +386,20 @@ export const InspectorOpenInEditor: React.FC<{
 		showTooltips,
 	]);
 
-	if (getBrowserStudioOperations() !== null) {
-		return null;
-	}
-
-	if (previewServerState.type !== 'connected' && defaultOpenInTarget === null) {
-		return null;
+	if (
+		getBrowserStudioOperations() !== null ||
+		(previewServerState.type !== 'connected' && defaultOpenInTarget === null) ||
+		(menuTrigger !== null && menuItems.length === 0)
+	) {
+		return menuTrigger ? (label ?? null) : null;
 	}
 
 	return (
-		<div ref={annotationTarget} style={{display: 'flex'}}>
-			<SegmentedButton segments={segments} style={null} />
+		<div ref={annotationTarget} style={{display: 'flex', minWidth: 0}}>
+			<SegmentedButton
+				segments={segments}
+				style={menuTrigger && label ? labeledMenuStyle : null}
+			/>
 		</div>
 	);
 };

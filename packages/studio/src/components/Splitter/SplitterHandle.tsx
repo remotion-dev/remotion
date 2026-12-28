@@ -36,7 +36,6 @@ const containerColumn: React.CSSProperties = {
 
 const fullHeightSidebarHandle: React.CSSProperties = {
 	...containerColumn,
-	backgroundImage: 'none',
 	zIndex: 1,
 };
 

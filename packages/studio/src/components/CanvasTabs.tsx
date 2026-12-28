@@ -173,8 +173,9 @@ const tabsStyle: React.CSSProperties = {
 	display: 'flex',
 	flexDirection: 'row',
 	justifyContent: 'flex-start',
+	alignItems: 'center',
 	gap: 1,
-	paddingBlock: 3,
+	height: '100%',
 };
 
 const tabWrapperStyle: React.CSSProperties = {

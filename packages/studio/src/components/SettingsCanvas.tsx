@@ -109,7 +109,6 @@ const canvasNavigation: React.CSSProperties = {
 	padding: '0 8px 8px',
 	borderRight: DIVIDER_BORDER,
 	overflowY: 'auto',
-	scrollbarGutter: 'auto',
 };
 
 const canvasSearch: React.CSSProperties = {
@@ -129,6 +128,7 @@ const canvasDetails: React.CSSProperties = {
 const settingsTab: React.CSSProperties = {
 	...horizontalTab,
 	width: 206,
+	maxWidth: '100%',
 };
 
 const appsIcon: React.CSSProperties = {

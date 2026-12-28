@@ -102,6 +102,7 @@ const StudioNavigation: React.FC<{
 					boxSizing: 'border-box',
 					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
 					paddingLeft: 8,
+					paddingRight: 3,
 					gap: 4,
 					width: leftSidebarOverlayOpen
 						? SIDEBAR_OVERLAY_WIDTH
@@ -120,7 +121,7 @@ const StudioNavigation: React.FC<{
 					onItemQuit={closeMenu}
 				/>
 			</div>
-			<div style={{flex: 1, minWidth: 0, marginInline: 3}}>
+			<div style={{flex: 1, minWidth: 0, marginRight: 3}}>
 				<CanvasTabs />
 			</div>
 		</nav>

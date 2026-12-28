@@ -1,19 +1,15 @@
 import {Internals} from 'remotion';
 import {DEFAULT_PROPS_PATH_ACTIVE_CLASSNAME} from '../components/RenderModal/SchemaEditor/scroll-to-default-props-path';
 import {
-	BACKGROUND,
-	BLACK,
 	BLUE,
 	BLUE_HOVERED,
 	FOCUS_BOX_SHADOW,
-	LIGHT_TEXT,
 	DIVIDER_COLOR,
 	TEXT_SELECTION_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_15,
 	WHITE_ALPHA_25,
-	WHITE_ALPHA_35,
 	WHITE_ALPHA_50,
 } from './colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME, makeHoverableCSS} from './hoverable';
@@ -26,8 +22,12 @@ const easingGraphBackground = 'rgba(21, 21, 25, 0.32)';
 const makeDefaultGlobalCSS = () => {
 	const dragAreaFactor = 6;
 	const fromMiddle = 50 / dragAreaFactor;
-	const darkScrollbarSurfaces =
-		':where(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport)';
+	const scrollbarPanels =
+		':is(#remotion-explorer-panel, .__remotion-settings-navigation, .__remotion-canvas-tabs, .__remotion-timeline-viewport, .__remotion-inspector-viewport)';
+	const panelScrollbars = `:is(
+    ${scrollbarPanels},
+    ${scrollbarPanels} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)
+  )`;
 
 	return `
   html {
@@ -318,29 +318,6 @@ const makeDefaultGlobalCSS = () => {
     transition: color 0.2s ease-in-out;
   }
 
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar {
-    height: 0;
-  }
-
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover::-webkit-scrollbar {
-    height: 5px;
-  }
-
-  .__remotion-horizontal-scrollbar.__remotion-canvas-tabs::-webkit-scrollbar-track {
-    background-color: var(--remotion-scrollbar-track, ${BACKGROUND});
-  }
-
-  @-moz-document url-prefix() {
-    .__remotion-horizontal-scrollbar.__remotion-canvas-tabs {
-      scrollbar-width: none;
-    }
-
-    .__remotion-horizontal-scrollbar.__remotion-canvas-tabs:hover {
-      scrollbar-width: thin;
-      scrollbar-color: var(--remotion-scrollbar-thumb-hover, ${BLACK}) var(--remotion-scrollbar-track, ${BACKGROUND});
-    }
-  }
-
   .__remotion-build-line {
     position: absolute;
     inset: 0 0 auto;
@@ -379,17 +356,39 @@ const makeDefaultGlobalCSS = () => {
     }
   }
 
-  ${darkScrollbarSurfaces} {
-    --remotion-scrollbar-track: ${TRANSPARENT};
-    --remotion-scrollbar-thumb: ${WHITE_ALPHA_25};
-    --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_35};
+  ${scrollbarPanels} {
+    --remotion-scrollbar-thumb: ${WHITE_ALPHA_15};
+    --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_25};
     --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_50};
   }
 
-  :where(#remotion-explorer-panel, .__remotion-canvas-tabs) {
-    --remotion-scrollbar-thumb: ${WHITE_ALPHA_15};
-    --remotion-scrollbar-thumb-hover: ${WHITE_ALPHA_25};
-    --remotion-scrollbar-thumb-highlight: ${WHITE_ALPHA_35};
+  ${scrollbarPanels}:hover {
+    --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
+  }
+
+  ${scrollbarPanels}.__remotion-canvas-tabs:not(:hover) {
+    --remotion-scrollbar-thumb: ${TRANSPARENT};
+  }
+
+  #remotion-explorer-panel .__remotion-vertical-scrollbar {
+    margin-right: ${dragAreaFactor / 2}px;
+  }
+
+  ${panelScrollbars}.__remotion-vertical-scrollbar {
+    scrollbar-gutter: auto;
+  }
+
+  ${panelScrollbars}::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ${panelScrollbars}::-webkit-scrollbar-track {
+    background-color: ${TRANSPARENT};
+  }
+
+  ${panelScrollbars}::-webkit-scrollbar-thumb {
+    border-radius: 3px;
   }
 
   .__remotion-canvas-tab[data-selected="false"] + .__remotion-canvas-tab[data-selected="false"]::before {
@@ -400,34 +399,6 @@ const makeDefaultGlobalCSS = () => {
     width: 1px;
     background-color: ${WHITE_ALPHA_15};
     pointer-events: none;
-  }
-
-  #remotion-explorer-panel .__remotion-vertical-scrollbar::-webkit-scrollbar {
-    width: 5px;
-  }
-
-  ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-track {
-    background-color: var(--remotion-scrollbar-track);
-  }
-
-  ${darkScrollbarSurfaces}::-webkit-scrollbar-thumb,
-  ${darkScrollbarSurfaces} :is(.__remotion-vertical-scrollbar, .__remotion-horizontal-scrollbar)::-webkit-scrollbar-thumb {
-    border-radius: 3px;
-  }
-
-  html[data-remotion-high-contrast] ${darkScrollbarSurfaces} {
-    --remotion-scrollbar-thumb: ${LIGHT_TEXT};
-    --remotion-scrollbar-thumb-hover: ${WHITE};
-    --remotion-scrollbar-thumb-highlight: ${WHITE};
-  }
-
-  #remotion-explorer-panel {
-    --remotion-scrollbar-thumb: ${TRANSPARENT};
-    --remotion-scrollbar-thumb-highlight: var(--remotion-scrollbar-thumb-hover);
-  }
-
-  #remotion-explorer-panel:hover {
-    --remotion-scrollbar-thumb: var(--remotion-scrollbar-thumb-hover);
   }
   ${makeHoverableCSS()}
   `.trim();

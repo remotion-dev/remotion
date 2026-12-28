@@ -406,12 +406,11 @@ const TimelineTimeIndicatorsInner = React.memo<{
 	const style: React.CSSProperties = useMemo(() => {
 		return {
 			...container,
-			width: windowWidth,
-			minWidth: '100%',
+			width: viewportWidth,
 			overflow: 'hidden',
 			pointerEvents: 'none',
 		};
-	}, [windowWidth]);
+	}, [viewportWidth]);
 
 	return (
 		<div ref={timelineRulerRef} data-timeline-ruler style={style}>

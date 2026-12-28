@@ -1,8 +1,9 @@
 import React, {useMemo, useRef} from 'react';
 import {LIGHT_TEXT, WHITE_ALPHA_80} from '../helpers/colors';
+import {CaretDown} from '../icons/caret';
 import {ClippedTextTooltip} from './ActionTooltip';
 import {InspectorOpenInEditor} from './InspectorOpenInEditor';
-import {EXPLORER_CONTENT_PADDING_LEFT} from './layout';
+import {EXPLORER_CONTENT_PADDING_LEFT, fadingLabelStyle} from './layout';
 
 const row: React.CSSProperties = {
 	display: 'flex',
@@ -24,12 +25,18 @@ const nameContainer: React.CSSProperties = {
 };
 
 const projectName: React.CSSProperties = {
+	...fadingLabelStyle,
 	fontSize: 13,
 	fontWeight: 'bold',
 	color: LIGHT_TEXT,
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
+	paddingRight: 10,
 };
+
+const renderChevron = (color: string) => (
+	<span style={{display: 'flex', flexShrink: 0, marginLeft: 2}}>
+		<CaretDown color={color} />
+	</span>
+);
 
 export const ProjectBar: React.FC<{
 	readonly children: React.ReactNode;
@@ -53,25 +60,23 @@ export const ProjectBar: React.FC<{
 				delay={800}
 				dismissOnClick
 			>
-				<span ref={nameRef} style={projectName}>
-					{window.remotion_projectName}
-				</span>
-			</ClippedTextTooltip>
-			<div
-				style={{
-					display: 'flex',
-					flexShrink: 0,
-				}}
-			>
 				<InspectorOpenInEditor
 					sourceTarget={null}
-					menuTrigger={null}
+					menuTrigger={{
+						label: `Open ${window.remotion_projectName} in...`,
+						renderIcon: renderChevron,
+					}}
+					label={
+						<span ref={nameRef} style={projectName}>
+							{window.remotion_projectName}
+						</span>
+					}
 					annotationName={null}
 					location={folderLocation}
 					locationType="folder"
-					showTooltips
+					showTooltips={false}
 				/>
-			</div>
+			</ClippedTextTooltip>
 			{children}
 		</div>
 	);

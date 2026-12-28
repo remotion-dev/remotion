@@ -145,8 +145,15 @@ const TimelineContextMenuArea: React.FC<{
 			return;
 		}
 
-		setScrollbarGutter(element.offsetWidth - element.clientWidth);
-	}, [rowWidth]);
+		const updateGutter = () => {
+			setScrollbarGutter(element.offsetWidth - element.clientWidth);
+		};
+
+		updateGutter();
+		const observer = new ResizeObserver(updateGutter);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
 
 	const splitterWidth =
 		rowWidth === null
