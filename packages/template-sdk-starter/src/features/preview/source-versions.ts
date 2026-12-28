@@ -3,6 +3,7 @@ import {
   getEditorSelectionItemKey,
   remapEditorSelection,
   type EditorController,
+  type EditorOptimisticValue,
   type EditorOptimisticValuesController,
   type EditorOptimisticValuesSetOptions,
   type EditorSelectionItem,
@@ -216,7 +217,11 @@ const itemsAreEqual = (
 
 export const createSourceVersionTracker = (
   controller: EditorController,
-): SourceVersionTracker => {
+): SourceVersionTracker & {
+  readonly getOptimisticValues: (
+    nodePathInfo: SequenceNodePathInfo,
+  ) => Record<string, EditorOptimisticValue>;
+} => {
   const { selection } = controller;
   let mountedVersion: SourceVersion | null = null;
   let changes: SourceChange[] = [];
@@ -436,6 +441,18 @@ export const createSourceVersionTracker = (
       });
     },
     getCurrentNode: (node) => resolveCurrentNode(changes, node),
+    getOptimisticValues: (nodePathInfo) => {
+      const key = getSequenceKey(nodePathInfo);
+      return Object.fromEntries(
+        optimisticValues
+          .filter(
+            ({ options }) =>
+              options.effectIndex === null &&
+              getSequenceKey(options.nodePathInfo) === key,
+          )
+          .map(({ options }) => [options.key, options.value]),
+      );
+    },
     setSequenceNodePaths: (nodePaths) => {
       controller.setSequenceNodePaths(nodePaths);
       if (unconfirmedSelection === null) return;

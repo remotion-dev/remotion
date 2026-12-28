@@ -13,12 +13,12 @@ import {SidebarContext} from '../state/sidebar';
 import {AssetSelector} from './AssetSelector';
 import {CompositionSelector} from './CompositionSelector';
 import {CompSelectorRef} from './CompSelectorRef';
-import {ExplorerPanelHeader} from './ExplorerPanelHeader';
 import {
 	explorerSidebarTabs,
 	type ExplorerSidebarPanel,
 } from './ExplorerPanelRef';
 import {RenderQueue} from './RenderQueue';
+import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {Tab, Tabs} from './Tabs';
 
 const container: React.CSSProperties = {
@@ -58,8 +58,11 @@ export const ExplorerPanel: React.FC<{
 	readonly onCompositionSelected: (() => void) | null;
 }> = ({readOnlyStudio, onCompositionSelected}) => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
-	const {selectedSidebarPanel, leftSidebarOverlayOpen} =
-		useContext(SidebarContext);
+	const {
+		selectedSidebarPanel,
+		setSelectedSidebarPanel,
+		leftSidebarOverlayOpen,
+	} = useContext(SidebarContext);
 	const [explorerPanel, setExplorerPanel] = useState<ExplorerSidebarPanel>(() =>
 		!leftSidebarOverlayOpen &&
 		window.localStorage.getItem('remotion.sidebarPanel') === 'assets'
@@ -92,6 +95,24 @@ export const ExplorerPanel: React.FC<{
 	const [draggingOutput, setDraggingOutput] = useState(false);
 	const panel = experimentalLayout ? selectedSidebarPanel : explorerPanel;
 	const showQueue = panel === 'renders';
+	const onAssetDragEnter: React.DragEventHandler = (event) => {
+		if (
+			panel === 'assets' ||
+			!isAssetUploadDragEvent(event) ||
+			assetTabFocusTimer.current !== null
+		) {
+			return;
+		}
+
+		assetTabFocusTimer.current = window.setTimeout(() => {
+			assetTabFocusTimer.current = null;
+			if (experimentalLayout) {
+				setSelectedSidebarPanel('assets');
+			} else {
+				selectExplorerPanel('assets');
+			}
+		}, 500);
+	};
 
 	return (
 		<CompSelectorRef>
@@ -103,7 +124,12 @@ export const ExplorerPanel: React.FC<{
 				className="css-reset"
 				onPointerDown={(event) => event.stopPropagation()}
 			>
-				{experimentalLayout ? null : (
+				{experimentalLayout ? (
+					<SidebarPanelButtons
+						onAssetDragEnter={onAssetDragEnter}
+						cancelAssetHover={cancelAssetHover}
+					/>
+				) : (
 					<Tabs style={{backgroundColor: BACKGROUND}}>
 						<Tab
 							selected={panel === 'compositions'}
@@ -114,20 +140,8 @@ export const ExplorerPanel: React.FC<{
 						<Tab
 							selected={panel === 'assets'}
 							onClick={() => selectExplorerPanel('assets')}
-							onDragEnter={(event) => {
-								if (
-									isAssetUploadDragEvent(event) &&
-									assetTabFocusTimer.current === null
-								) {
-									assetTabFocusTimer.current = window.setTimeout(() => {
-										selectExplorerPanel('assets');
-										assetTabFocusTimer.current = null;
-									}, 500);
-								}
-							}}
-							onDragLeave={(event) => {
-								if (isAssetUploadDragEvent(event)) cancelAssetHover();
-							}}
+							onDragEnter={onAssetDragEnter}
+							onDragLeave={cancelAssetHover}
 						>
 							Assets
 						</Tab>
@@ -139,7 +153,7 @@ export const ExplorerPanel: React.FC<{
 				{panel === 'assets' ? (
 					<AssetSelector readOnlyStudio={readOnlyStudio} />
 				) : null}
-				{/* Keep the native drag source mounted when hovering the Assets icon. */}
+				{/* Keep the native drag source mounted when hovering Assets. */}
 				{showQueue || draggingOutput ? (
 					<div
 						style={showQueue ? renderQueue : draggingQueue}
@@ -150,7 +164,6 @@ export const ExplorerPanel: React.FC<{
 						}}
 						onDragEnd={() => setDraggingOutput(false)}
 					>
-						<ExplorerPanelHeader title="Renders" actions={null} />
 						<RenderQueue />
 					</div>
 				) : null}

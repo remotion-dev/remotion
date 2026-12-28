@@ -102,8 +102,7 @@ export function getChromeDownloadUrl({
 	version: string | null;
 	chromeMode: ChromeMode;
 }): string {
-	// Preserve explicit Playwright revision overrides on Linux ARM64. Default
-	// downloads and Chrome version overrides use Google's CDN on every platform.
+	// Preserve explicit Playwright revision overrides on Linux ARM64.
 	if (platform === 'linux-arm64' && version && /^\d+$/.test(version)) {
 		const archive =
 			chromeMode === 'chrome-for-testing'
@@ -114,19 +113,17 @@ export function getChromeDownloadUrl({
 
 	if (chromeMode === 'headless-shell' && version === null) {
 		if (platform === 'mac-arm64' || platform === 'win64') {
-			return REMOTION_CHROME_URLS[platform] + '?clear';
+			return REMOTION_CHROME_URLS[platform];
 		}
 
 		if (platform === 'linux64' || platform === 'linux-arm64') {
 			const architecture = platform === 'linux64' ? 'x64' : 'arm64';
 			if (isAmazonLinux2023()) {
-				return (
-					REMOTION_CHROME_URLS[`amazon-linux2023-${architecture}`] + '?clear'
-				);
+				return REMOTION_CHROME_URLS[`amazon-linux2023-${architecture}`];
 			}
 
 			if (canUseRemotionMediaBinaries()) {
-				return REMOTION_CHROME_URLS[platform] + '?clear';
+				return REMOTION_CHROME_URLS[platform];
 			}
 		}
 	}

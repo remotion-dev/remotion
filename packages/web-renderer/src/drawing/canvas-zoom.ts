@@ -224,7 +224,6 @@ export const drawZoomedOpacityGroup = (
 			left: Math.round(matrix.a * left + matrix.e),
 			top: Math.round(matrix.d * top + matrix.f),
 			scale: 1,
-			generated: false,
 			projection,
 		});
 	} finally {
@@ -243,7 +242,6 @@ export const hasMatchingCanvasClip = (
 		totalMatrix.a <= 1 ||
 		totalMatrix.a >= 2 ||
 		(style.overflow !== 'hidden' && style.overflow !== 'clip') ||
-		isColorTransparent(style.backgroundColor) ||
 		style.borderRadius !== '0px' ||
 		style.padding !== '0px' ||
 		style.borderWidth !== '0px' ||
@@ -255,7 +253,10 @@ export const hasMatchingCanvasClip = (
 	if (!(canvas instanceof HTMLCanvasElement)) return false;
 	const child = getComputedStyle(canvas);
 	if (
-		(child.objectFit !== 'cover' && child.objectFit !== 'contain') ||
+		// A cover crop can extend past the clip even without a painted backing.
+		(child.objectFit !== 'cover' &&
+			(child.objectFit !== 'contain' ||
+				isColorTransparent(style.backgroundColor))) ||
 		child.boxShadow !== 'none' ||
 		child.outlineStyle !== 'none' ||
 		child.imageRendering !== 'auto'

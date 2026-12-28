@@ -1,7 +1,8 @@
-import {beforeEach, expect, test} from 'bun:test';
+import {afterEach, beforeEach, expect, test} from 'bun:test';
 import {
 	EditorInternals,
 	getTimelineCopy,
+	getTimelineLayerTrim,
 	getTimelinePaste,
 } from '@remotion/sdk';
 import {
@@ -11,7 +12,6 @@ import {
 import type {RefObject} from 'react';
 import {
 	Internals,
-	type _InternalTypes,
 	type EffectDefinition,
 	type InteractivitySchema,
 	type PropStatuses,
@@ -51,19 +51,11 @@ import {
 	compensateTranslateForTransformOrigin,
 	getOutlineSelectionInteraction,
 	getSelectedEffectFieldsBySequenceKey,
-	getSelectedOutline3DRotationDragValues,
 	getSelectedOutlineActiveSchema,
 	getSelectedOutlineCropDragChanges,
 	getSelectedOutlineCropDragValues,
 	getSelectedOutlineCropFollowingTransformOrigin,
 	getSelectedOutlineRotationCornerInfo,
-	getSelectedOutlineRotationDeltaDegrees,
-	getSelectedOutlineRotationDragChanges,
-	getSelectedOutlineRotationDragValues,
-	getSelectedOutlineRotationPivot,
-	getSelectedOutlineScaleDragChanges,
-	getSelectedOutlineScaleDragValues,
-	getSelectedOutlineScaleEdgeInfo,
 	getSelectedOutlineTransformOriginDragChanges,
 	getSelectedOutlineTransformOriginLockedAxis,
 	getSelectedSequenceKeys,
@@ -71,11 +63,8 @@ import {
 	orderOutlinesForRendering,
 	selectedOutlineTransformOriginSnapThresholdPx,
 	selectedOutlineUvSnapThresholdPx,
-	snapSelectedOutlineRotationDeltaDegrees,
 	snapSelectedOutlineTransformOriginUv,
 	snapSelectedOutlineUv,
-	type SelectedOutlineRotationDragState,
-	type SelectedOutlineScaleDragState,
 } from '../components/SelectedOutlineOverlay';
 import {getSelectedOutlineUvHandleTimelineSelection} from '../components/SelectedOutlineUvControls';
 import {callDeleteKeyframes} from '../components/Timeline/call-delete-keyframe';
@@ -83,16 +72,9 @@ import {deleteSelectedKeyframes} from '../components/Timeline/delete-selected-ke
 import {deleteSelectedTimelineItems} from '../components/Timeline/delete-selected-timeline-item';
 import {duplicateSelectedTimelineItems} from '../components/Timeline/duplicate-selected-timeline-item';
 import {getParentTimelineSelection} from '../components/Timeline/get-parent-timeline-selection';
-import {
-	getKeyframeClipboardDataFromSelections,
-	getPasteKeyframeTarget,
-	type PasteKeyframeTarget,
-} from '../components/Timeline/keyframe-clipboard';
 import {propUpdateToSaveChange} from '../components/Timeline/prop-update-to-save-change';
 import {getTimelinePropResetTargets as getResetTargets} from '../components/Timeline/reset-selected-timeline-props';
 import {shouldSubscribeToSequenceProps} from '../components/Timeline/should-subscribe-to-sequence-props';
-import {parseCssRotationToEuler} from '../components/Timeline/timeline-rotation-utils';
-import {getEasingClipboardDataFromSelection} from '../components/Timeline/TimelineClipboardKeybindings';
 import {getSelectedKeyframeControlNodePathInfos} from '../components/Timeline/TimelineKeyframeControls';
 import {
 	type TimelineSelection,
@@ -116,24 +98,14 @@ import {
 	timelineMarqueeRectsIntersect,
 } from '../components/Timeline/TimelineSelection';
 import {
-	getTimelineSequenceDurationDragChanges,
-	getTimelineSequenceDurationDragTargets,
-	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceMediaDurationDragLimits,
-	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
-	getTimelineSequenceLeftEdgeDragValues,
+	getTimelineSequenceRollingEditTargets,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
-import {
-	parsedTransformOriginToUv,
-	parseTransformOrigin,
-	serializeTransformOrigin,
-} from '../components/Timeline/transform-origin-utils';
 import {
 	getEasingSelections,
 	getSelectedEasingUpdate,
 	getSelectedEasingUpdates,
-	isSelectedEasingSegmentGone,
 	makeEasingDragOverride,
 	updateSelectedTimelineEasings,
 } from '../components/Timeline/update-selected-easing';
@@ -158,7 +130,11 @@ beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
 
+afterEach(() => Internals.OptimisticEffects.clear());
+
 const {
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceLeftEdgeDragChanges,
 	isCascadingSequence,
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
@@ -721,383 +697,6 @@ test('keyframe diamond target resolution falls back to clicked row when it is no
 	).toEqual([opacity]);
 });
 
-test('copying selected keyframes preserves their frame deltas', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		opacity: {type: 'number', default: 1, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				opacity: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [
-						{frame: 10, value: 0.4},
-						{frame: 30, value: 0.8},
-					],
-					easing: [],
-					clamping: {left: 'clamp', right: 'clamp'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getKeyframeClipboardDataFromSelections({
-			selections: [
-				{type: 'keyframe', nodePathInfo, frame: 30},
-				{type: 'keyframe', nodePathInfo, frame: 10},
-				{
-					type: 'easing',
-					nodePathInfo,
-					fromFrame: 10,
-					toFrame: 30,
-					segmentIndex: 0,
-				},
-			],
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema, from: 20})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({
-		type: 'keyframe',
-		version: 1,
-		remotionClipboard: 'keyframe',
-		fieldType: 'number',
-		field: {type: 'sequence', fieldKey: 'opacity'},
-		keyframes: [
-			{frameOffset: 0, value: 0.4},
-			{frameOffset: 20, value: 0.8},
-		],
-		easing: [{type: 'linear'}],
-	});
-});
-
-test('copy and paste keep an easing across speed changes on the parent clock', () => {
-	const schema = Internals.sequenceSchema;
-	const nodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'playbackRate'],
-	);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const {tracks} = EditorInternals.createTimelineCalculator()({
-		sequences: [
-			{
-				...makeTimelineSequence({
-					schema,
-					id: 'parent',
-					from: 10,
-					overrideId: 'parent',
-				}),
-				playbackRateCurve: {rate: (f) => (f < 10 ? 1 : 2), behavior: 'repeat'},
-			},
-			makeTimelineSequence({schema, parentId: 'parent'}),
-		],
-		overrideIdsToNodePaths: {override: nodePath},
-	});
-	const ease = {type: 'bezier', x1: 0.2, y1: 0.1, x2: 0.4, y2: 0.5} as const;
-	const status = {
-		durationDependentKeyframes: null,
-		effectsSource: 'editable',
-		canUpdate: true,
-		effects: [],
-		props: {
-			playbackRate: {
-				status: 'keyframed',
-				keyframeSyntax: 'frame-callback',
-				keyframeDisplayOffsetAdjustment: null,
-				interpolationFunction: 'interpolate',
-				keyframes: [
-					{frame: 4, value: 0.5},
-					{frame: 18, value: 2},
-				],
-				easing: [ease],
-				clamping: {left: 'clamp', right: 'clamp'},
-				posterize: undefined,
-				output: undefined,
-				outputType: null,
-			},
-		},
-	} satisfies PropStatuses[string];
-	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	const propStatuses = {[key]: status};
-	const payload = getKeyframeClipboardDataFromSelections({
-		selections: [
-			{type: 'keyframe', nodePathInfo, frame: 14},
-			{type: 'keyframe', nodePathInfo, frame: 24},
-			{
-				type: 'easing',
-				nodePathInfo,
-				fromFrame: 14,
-				toFrame: 24,
-				segmentIndex: 0,
-			},
-		],
-		tracks,
-		propStatuses,
-	});
-	expect(payload).toMatchObject({
-		keyframes: [
-			{frameOffset: 0, value: 0.5},
-			{frameOffset: 10, value: 2},
-		],
-		easing: [ease],
-	});
-	if (!payload) throw new Error('Expected a speed ramp on the clipboard');
-	for (const props of [
-		status.props,
-		{
-			playbackRate: {
-				status: 'static' as const,
-				codeValue: 1,
-				keyframeDisplayOffsetAdjustment: null,
-			},
-		},
-	]) {
-		expect(
-			getPasteKeyframeTarget({
-				selectedItems: [
-					{type: 'sequence-prop', nodePathInfo, key: 'playbackRate'},
-				],
-				payload,
-				timelinePosition: 16,
-				tracks,
-				propStatuses: {[key]: {...status, props}},
-			}),
-		).toMatchObject({
-			type: 'valid',
-			isCallback: true,
-			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
-			easing: [ease],
-		});
-	}
-});
-
-test('copying effect keyframes in a parent with a playbackRate callback uses the parent clock', () => {
-	const nodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['effects', '0', 'amount'],
-		true,
-		[['0', 'amount']],
-	);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const {tracks} = EditorInternals.createTimelineCalculator()({
-		sequences: [
-			{
-				...makeTimelineSequence({
-					schema: Internals.sequenceSchema,
-					id: 'parent',
-					overrideId: 'parent',
-				}),
-				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
-			},
-			makeTimelineSequence({
-				schema: {},
-				parentId: 'parent',
-				effects: [
-					{
-						schema: {
-							amount: {type: 'number', default: 0, hiddenFromList: false},
-						},
-					},
-				],
-			}),
-		],
-		overrideIdsToNodePaths: {override: nodePath},
-	});
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {},
-			effects: [
-				{
-					canUpdate: true,
-					callee: 'brightness',
-					importPath: '@remotion/effects/brightness',
-					hasUnlistedParams: false,
-					effectIndex: 0,
-					props: {
-						amount: {
-							status: 'keyframed',
-							keyframeSyntax: 'expression',
-							keyframeDisplayOffsetAdjustment: null,
-							interpolationFunction: 'interpolate',
-							keyframes: [
-								{frame: 0, value: 0},
-								{frame: 10, value: 0.25},
-								{frame: 30, value: 0.5},
-							],
-							easing: [],
-							clamping: {left: 'clamp', right: 'clamp'},
-							posterize: undefined,
-							output: undefined,
-							outputType: null,
-						},
-					},
-				},
-			],
-		},
-	} satisfies PropStatuses;
-
-	// The child's frame 30 plays at frame 25 of the composition.
-	expect(
-		getKeyframeClipboardDataFromSelections({
-			selections: [
-				{type: 'keyframe', nodePathInfo, frame: 10},
-				{type: 'keyframe', nodePathInfo, frame: 25},
-			],
-			tracks,
-			propStatuses,
-		}),
-	).toMatchObject({
-		keyframes: [
-			{frameOffset: 0, value: 0.25},
-			{frameOffset: 15, value: 0.5},
-		],
-	});
-});
-
-test('pasting keyframes onto a sequence targets the copied property', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		'style.translate': {
-			type: 'translate',
-			default: 'none',
-		},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				'style.translate': {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: 'none',
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getPasteKeyframeTarget({
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			payload: {
-				type: 'keyframe',
-				version: 1,
-				remotionClipboard: 'keyframe',
-				fieldType: 'translate',
-				field: {type: 'sequence', fieldKey: 'style.translate'},
-				keyframes: [
-					{frameOffset: 0, value: '0px 0px'},
-					{frameOffset: 20, value: '100px 0px'},
-				],
-				easing: [{type: 'linear'}],
-			},
-			timelinePosition: 50,
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toMatchObject({
-		type: 'valid',
-		nodePath,
-		fieldKey: 'style.translate',
-		effectIndex: null,
-		keyframes: [
-			{displayFrame: 50, value: '0px 0px'},
-			{displayFrame: 70, value: '100px 0px'},
-		],
-	});
-});
-
-test('copying selected keyframes requires one property', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const opacityNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'opacity'],
-	);
-	const otherNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'otherOpacity'],
-	);
-	const nodePath = opacityNodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		opacity: {type: 'number', default: 1, hiddenFromList: false},
-		otherOpacity: {type: 'number', default: 1, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				opacity: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [{frame: 10, value: 0.4}],
-					easing: [],
-					clamping: {left: 'clamp', right: 'clamp'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-				otherOpacity: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [{frame: 30, value: 2}],
-					easing: [],
-					clamping: {left: 'clamp', right: 'clamp'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getKeyframeClipboardDataFromSelections({
-			selections: [
-				{type: 'keyframe', nodePathInfo: opacityNodePathInfo, frame: 10},
-				{type: 'keyframe', nodePathInfo: otherNodePathInfo, frame: 30},
-			],
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toBe(null);
-});
-
 test('keyframes are not pasted while a layer is still being saved, but onto an effect that was added', () => {
 	const nodePathInfo = makeNodePathInfo(['body', 'being-saved'], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -1132,9 +731,9 @@ test('keyframes are not pasted while a layer is still being saved, but onto an e
 		selection: TimelineSelection,
 		propStatuses: PropStatuses,
 	) =>
-		getPasteKeyframeTarget({
+		getTimelinePaste({
 			selectedItems: [selection],
-			payload: {
+			text: JSON.stringify({
 				type: 'keyframe',
 				version: 1,
 				remotionClipboard: 'keyframe',
@@ -1145,302 +744,51 @@ test('keyframes are not pasted while a layer is still being saved, but onto an e
 					{frameOffset: 20, value: 0.8},
 				],
 				easing: [{type: 'linear'}],
-			},
-			timelinePosition: 0,
-			tracks,
-			propStatuses,
+			}),
+			html: '',
+			playheadFrame: 0,
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses}),
 		});
 
 	expect(
 		getTarget({type: 'sequence-prop', nodePathInfo, key: 'opacity'}, {}),
-	).toEqual({type: 'status-unknown'});
+	).toEqual({canPaste: false, type: 'keyframes', reason: 'source-unknown'});
 	expect(
 		getTarget(
 			{type: 'sequence-effect-prop', nodePathInfo, i: 0, key: 'amount'},
 			{},
 		),
-	).toMatchObject({type: 'valid', effectIndex: 0, fieldKey: 'amount'});
-});
+	).toMatchObject({
+		canPaste: true,
+		changes: [{effectIndex: 0, key: 'amount', schema: {amount}}],
+	});
 
-test('pasting keyframes targets one selected property at the playhead', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		opacity: {type: 'number', default: 1, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				opacity: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: 1,
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getPasteKeyframeTarget({
-			selectedItems: [
-				{type: 'keyframe', nodePathInfo, frame: 10},
-				{type: 'keyframe', nodePathInfo, frame: 30},
-			],
-			payload: {
-				type: 'keyframe',
-				version: 1,
-				remotionClipboard: 'keyframe',
-				fieldType: 'number',
-				field: null,
-				keyframes: [
-					{frameOffset: 0, value: 0.4},
-					{frameOffset: 20, value: 0.8},
-				],
-				easing: [{type: 'linear'}],
-			},
-			timelinePosition: 50,
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema, from: 20})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({
-		type: 'valid',
-		fileName: '/project/src/Comp.tsx',
-		nodePath,
-		fieldKey: 'opacity',
-		effectIndex: null,
-		isCallback: false,
-		callbackRanges: null,
-		sequenceId: 'sequence',
-		keyframeDisplayOffset: 0,
-		keyframePlaybackRate: 1,
-		keyframes: [
-			{displayFrame: 50, value: 0.4},
-			{displayFrame: 70, value: 0.8},
-		],
-		easing: [{type: 'linear'}],
-		schema,
-	} satisfies PasteKeyframeTarget);
-});
-
-test('pasting keyframes prepares display-clock values and copied easing', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		opacity: {type: 'number', default: 1, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				opacity: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [
-						{frame: 40, value: 0},
-						{frame: 60, value: 0.5},
-						{frame: 80, value: 1},
-					],
-					easing: [{type: 'linear'}, {type: 'linear'}],
-					clamping: {left: 'clamp', right: 'clamp'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-	const copiedEasing = {
-		type: 'bezier',
-		x1: 0.42,
-		y1: 0,
-		x2: 0.58,
-		y2: 1,
-	} as const;
-
-	expect(
-		getPasteKeyframeTarget({
-			selectedItems: [{type: 'sequence-prop', nodePathInfo, key: 'opacity'}],
-			payload: {
-				type: 'keyframe',
-				version: 1,
-				remotionClipboard: 'keyframe',
-				fieldType: 'number',
-				field: null,
-				keyframes: [
-					{frameOffset: 0, value: 0.25},
-					{frameOffset: 20, value: 0.75},
-				],
-				easing: [copiedEasing],
-			},
-			timelinePosition: 50,
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({
-		type: 'valid',
-		fileName: '/project/src/Comp.tsx',
-		nodePath,
-		fieldKey: 'opacity',
-		effectIndex: null,
-		isCallback: false,
-		callbackRanges: null,
-		sequenceId: 'sequence',
-		keyframeDisplayOffset: 0,
-		keyframePlaybackRate: 1,
-		keyframes: [
-			{displayFrame: 50, value: 0.25},
-			{displayFrame: 70, value: 0.75},
-		],
-		easing: [copiedEasing],
-		schema,
-	} satisfies PasteKeyframeTarget);
-});
-
-test.each([
-	['background', 'number', [0.4, 0.5], 'linear', 'incompatible'],
-	['points', 'number', [5, 8], 'linear', 'incompatible'],
-	['points', 'number', [5, 8], 'step1', 'valid'],
-	['weight', null, ['normal', 'italic'], 'step1', 'incompatible'],
-	['muted', 'boolean', [true, false], 'step1', 'valid'],
-] as const)(
-	'pasting keyframes onto %s with values of type %s, %p and %s easing is %s',
-	(key, fieldType, values, easing, result) => {
-		const calculate = EditorInternals.createTimelineCalculator();
-		const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', key]);
-		const nodePath = nodePathInfo.sequenceSubscriptionKey;
-		const schema = {
-			background: {type: 'color', default: '#ffffff'},
-			points: {
-				type: 'number',
-				default: 5,
-				integer: true,
-				hiddenFromList: false,
-			},
-			weight: {type: 'font-weight', default: 400},
-			muted: {type: 'boolean', default: false},
-		} satisfies InteractivitySchema;
-		const propStatuses = {
-			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					[key]: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: undefined,
-					},
-				},
-				effects: [],
-			},
-		} satisfies PropStatuses;
-
-		expect(
-			getPasteKeyframeTarget({
-				selectedItems: [{type: 'sequence-prop', nodePathInfo, key}],
-				payload: {
-					type: 'keyframe',
-					version: 1,
-					remotionClipboard: 'keyframe',
-					fieldType,
-					field: null,
-					keyframes: values.map((value, index) => ({
-						frameOffset: index * 10,
-						value,
-					})),
-					easing: [{type: easing}],
-				},
-				timelinePosition: 50,
-				tracks: calculate({
-					sequences: [makeTimelineSequence({schema})],
-					overrideIdsToNodePaths: {override: nodePath},
-				}).tracks,
-				propStatuses,
-			}).type,
-		).toBe(result);
-	},
-);
-
-test('copying a selected sequence easing creates an easing payload', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const opacityNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'opacity'],
-	);
-	const nodePath = opacityNodePathInfo.sequenceSubscriptionKey;
 	const easing = {
-		type: 'bezier',
-		x1: 0.42,
-		y1: 0,
-		x2: 0.58,
-		y2: 1,
-	} as const;
-	const schema = {
-		opacity: {type: 'number', default: 1, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				opacity: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [
-						{frame: 0, value: 0},
-						{frame: 100, value: 1},
-					],
-					easing: [easing],
-					clamping: {left: 'clamp', right: 'clamp'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getEasingClipboardDataFromSelection({
-			selection: {
-				type: 'easing',
-				nodePathInfo: opacityNodePathInfo,
-				fromFrame: 0,
-				toFrame: 100,
-				segmentIndex: 0,
-			},
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({
 		type: 'easing',
-		version: 1,
-		remotionClipboard: 'easing',
-		easing,
+		fromFrame: 0,
+		toFrame: 10,
+		segmentIndex: 0,
+	} as const;
+	const copyEasing = (auxiliaryKeys: string[]) =>
+		getTimelineCopy({
+			selectedItems: [
+				{...easing, nodePathInfo: {...nodePathInfo, auxiliaryKeys}},
+			],
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses: {}}),
+		});
+	expect(copyEasing(['controls', 'opacity'])).toEqual({
+		canCopy: false,
+		type: 'easing',
+		reason: 'source-unknown',
+	});
+	expect(copyEasing(['effects', '0', 'amount'])).toEqual({
+		canCopy: false,
+		type: 'easing',
+		reason: 'not-copyable',
 	});
 });
 
@@ -1601,12 +949,15 @@ test('a stale easing selection whose segment is gone is skipped and sends nothin
 		propStatuses,
 	});
 	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
-	expect(
-		isSelectedEasingSegmentGone({selection: select(2), tracks, propStatuses}),
-	).toBe(true);
-	expect(
-		isSelectedEasingSegmentGone({selection: select(1), tracks, propStatuses}),
-	).toBe(false);
+	const copy = (segmentIndex: number) =>
+		getTimelineCopy({
+			selectedItems: [select(segmentIndex)],
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses}),
+		});
+	expect(copy(2)).toMatchObject({reason: 'segment-not-found'});
+	expect(copy(1)).toMatchObject({canCopy: true, type: 'easing'});
 	expect(
 		makeEasingDragOverride({
 			update: {...updates[0], segmentIndex: 2},
@@ -1633,604 +984,6 @@ test('a stale easing selection whose segment is gone is skipped and sends nothin
 			easing: {type: 'linear'},
 		}),
 	).toBeNull();
-});
-
-test('copying a selected effect easing creates an easing payload', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const effectPropNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['effects', '0', 'intensity'],
-		true,
-		[['0', 'intensity']],
-	);
-	const nodePath = effectPropNodePathInfo.sequenceSubscriptionKey;
-	const schema = {} satisfies InteractivitySchema;
-	const effectSchema = {
-		intensity: {type: 'number', default: 0, hiddenFromList: false},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {},
-			effects: [
-				{
-					canUpdate: true,
-					callee: 'halftone',
-					importPath: '@remotion/effects/halftone',
-					hasUnlistedParams: false,
-					effectIndex: 0,
-					props: {
-						intensity: {
-							status: 'keyframed',
-							keyframeSyntax: 'expression',
-							keyframeDisplayOffsetAdjustment: null,
-							interpolationFunction: 'interpolateColors',
-							keyframes: [
-								{frame: 0, value: 10},
-								{frame: 100, value: 20},
-							],
-							easing: [{type: 'linear'}],
-							clamping: {left: 'clamp', right: 'clamp'},
-							posterize: undefined,
-							output: undefined,
-							outputType: null,
-						},
-					},
-				},
-			],
-		},
-	} satisfies PropStatuses;
-
-	expect(
-		getEasingClipboardDataFromSelection({
-			selection: {
-				type: 'easing',
-				nodePathInfo: effectPropNodePathInfo,
-				fromFrame: 0,
-				toFrame: 100,
-				segmentIndex: 0,
-			},
-			tracks: calculate({
-				sequences: [
-					makeTimelineSequence({
-						schema,
-						effects: [{schema: effectSchema}],
-					}),
-				],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({
-		type: 'easing',
-		version: 1,
-		remotionClipboard: 'easing',
-		easing: {type: 'linear'},
-	});
-});
-
-test('Timeline duration drag applies the same delta to selected sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-			from: 0,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: firstNodePathInfo},
-			{type: 'sequence', nodePathInfo: secondNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				first: firstNodePathInfo.sequenceSubscriptionKey,
-				second: secondNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			firstNodePathInfo.sequenceSubscriptionKey,
-			secondNodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 1000,
-	});
-
-	expect(targets?.map((target) => target.initialDuration)).toEqual([40, 15]);
-	expect(targets?.map((target) => target.maximumDuration)).toEqual([1000, 990]);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -10,
-		}).map((change) => change.value),
-	).toEqual([30, 5]);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -10,
-		}).map((change) => change.schema),
-	).toEqual([schema, schema]);
-});
-
-test('Timeline duration drag clamps each selected media item to its asset end', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-			type: 'video',
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			type: 'audio',
-		}),
-	];
-	const common = {
-		draggedNodePathInfo: firstNodePathInfo,
-		draggedSequenceMediaDurationDragLimits: {
-			initialDuration: 40,
-			maximumDuration: 45,
-		},
-		selectedItems: [
-			{type: 'sequence' as const, nodePathInfo: firstNodePathInfo},
-			{type: 'sequence' as const, nodePathInfo: secondNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				first: firstNodePathInfo.sequenceSubscriptionKey,
-				second: secondNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			firstNodePathInfo.sequenceSubscriptionKey,
-			secondNodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 1000,
-	};
-
-	expect(
-		getTimelineSequenceDurationDragTargets({
-			...common,
-			selectedSequenceMediaDurationDragLimits: null,
-		}),
-	).toBe(null);
-
-	const targets = getTimelineSequenceDurationDragTargets({
-		...common,
-		selectedSequenceMediaDurationDragLimits: new Map([
-			[
-				getTimelineSequenceSelectionKey(secondNodePathInfo),
-				{initialDuration: 15, maximumDuration: 18},
-			],
-		]),
-	});
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 10,
-		}).map((change) => change.value),
-	).toEqual([45, 18]);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -10,
-		}).map((change) => change.value),
-	).toEqual([30, 5]);
-});
-
-test('Timeline duration drag uses the declared duration for negative from values', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 36,
-			from: -3,
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			nodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 1000,
-	});
-
-	expect(targets?.map((target) => target.initialDuration)).toEqual([36]);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 0,
-		}),
-	).toEqual([]);
-});
-
-test.each([
-	{
-		name: 'negative ancestor start',
-		parentFrom: -30,
-		parentPlaybackRate: 1,
-		parentTrimBefore: 0,
-		childFrom: 0,
-		childPlaybackRate: 1,
-		expectedDurationInFrames: 31,
-	},
-	{
-		name: 'positive child start under a negative ancestor',
-		parentFrom: -30,
-		parentPlaybackRate: 1,
-		parentTrimBefore: 0,
-		childFrom: 10,
-		childPlaybackRate: 1,
-		expectedDurationInFrames: 21,
-	},
-	{
-		name: 'ancestor trimBefore',
-		parentFrom: 0,
-		parentPlaybackRate: 1,
-		parentTrimBefore: 30,
-		childFrom: 0,
-		childPlaybackRate: 1,
-		expectedDurationInFrames: 31,
-	},
-	{
-		name: 'sped-up ancestor',
-		parentFrom: -30,
-		parentPlaybackRate: 2,
-		parentTrimBefore: 0,
-		childFrom: 0,
-		childPlaybackRate: 1,
-		expectedDurationInFrames: 62,
-	},
-	{
-		name: 'sped-up ancestor with a slowed-down child',
-		parentFrom: -30,
-		parentPlaybackRate: 2,
-		parentTrimBefore: 0,
-		childFrom: 0,
-		childPlaybackRate: 0.5,
-		expectedDurationInFrames: 31,
-	},
-])('Timeline duration drag retains one visible frame: $name', (scenario) => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const parent = makeTimelineSequence({
-		schema,
-		id: 'parent',
-		overrideId: 'parent',
-		from: scenario.parentFrom,
-		duration: 300,
-		trimBefore: scenario.parentTrimBefore,
-		sequencePlaybackRate: scenario.parentPlaybackRate,
-	});
-	const child = makeTimelineSequence({
-		schema,
-		id: 'child',
-		overrideId: 'child',
-		parentId: parent.id,
-		from: scenario.childFrom,
-		duration: 60 * scenario.parentPlaybackRate,
-		sequencePlaybackRate: scenario.childPlaybackRate,
-	});
-	const overrideIdsToNodePaths = {child: nodePath};
-	const sequences = [parent, child];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths,
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([nodePath]),
-		timelineDurationInFrames: 600,
-	});
-	const changes = getTimelineSequenceDurationDragChanges({
-		targets: targets ?? [],
-		deltaFrames: -1000,
-	});
-
-	expect(changes.map(({fieldKey, value}) => ({fieldKey, value}))).toEqual([
-		{
-			fieldKey: 'durationInFrames',
-			value: scenario.expectedDurationInFrames,
-		},
-	]);
-
-	const resizedTracks = calculate({
-		sequences: [
-			parent,
-			{
-				...child,
-				duration: Number(changes[0].value) / child.sequencePlaybackRate,
-			},
-		],
-		overrideIdsToNodePaths,
-	}).tracks;
-	expect(
-		resizedTracks.find((track) => track.sequence.id === child.id)?.sequence
-			.duration,
-	).toBe(1);
-});
-
-test('Timeline duration drag clamps to the composition end', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 30,
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			nodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 180,
-	});
-
-	expect(targets?.[0].maximumDuration).toBe(150);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 200,
-		})[0].value,
-	).toBe(150);
-});
-
-test('Timeline duration drag supports interactive video clips', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const video = makeTimelineSequence({
-		schema: Internals.baseSchema,
-		type: 'video',
-		duration: 78,
-	});
-
-	expect(isTimelineSequenceDurationDraggable(video)).toBe(true);
-	const sequences = [video];
-	expect(
-		getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			draggedSequenceMediaDurationDragLimits: {
-				initialDuration: 78,
-				maximumDuration: 1000,
-			},
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses: makeDurationPropStatuses([
-				nodePathInfo.sequenceSubscriptionKey,
-			]),
-			timelineDurationInFrames: 1000,
-		}),
-	).toEqual([
-		{
-			fileName: nodePathInfo.sequenceSubscriptionKey.absolutePath,
-			parentPlaybackRate: 1,
-			initialDuration: 78,
-			maximumDuration: 1000,
-			minimumDuration: 1,
-			minimumDurationReason: 'Minimum duration',
-			maximumDurationReason: 'Composition edge',
-			nodePath: nodePathInfo.sequenceSubscriptionKey,
-			schema: Internals.baseSchema,
-			endField: {fieldKey: 'durationInFrames', trimBefore: 0, playbackRate: 1},
-		},
-	]);
-});
-
-test('Timeline edge drags edit durationInFrames in the child clock', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const propStatuses: PropStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				durationInFrames: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: 20,
-				},
-			},
-			effects: [],
-		},
-	};
-	const sequences = [
-		makeTimelineSequence({
-			schema: Internals.baseSchema,
-			duration: 10,
-			sequencePlaybackRate: 2,
-			currentRuntimeValueDotNotation: {
-				durationInFrames: 20,
-				playbackRate: 2,
-				trimBefore: 4,
-			},
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {override: nodePath},
-		}).tracks,
-		propStatuses,
-		timelineDurationInFrames: 1000,
-	});
-
-	expect(targets?.[0].endField).toEqual({
-		fieldKey: 'durationInFrames',
-		trimBefore: 4,
-		playbackRate: 2,
-	});
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 2,
-		})[0],
-	).toMatchObject({fieldKey: 'durationInFrames', value: 24});
-});
-
-test('Left edge trim preserves a recent right edge trim in the child clock', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const sequence = makeTimelineSequence({
-		schema: Internals.baseSchema,
-		duration: 10,
-		sequencePlaybackRate: 2,
-		trimBefore: 4,
-		currentRuntimeValueDotNotation: {
-			durationInFrames: 20,
-			playbackRate: 2,
-			trimBefore: 4,
-		},
-	});
-	const sequences = [sequence];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {override: nodePath},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses([nodePath], true, true, [16]),
-	});
-
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 2,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 2],
-		['durationInFrames', 12],
-		['trimBefore', 8],
-	]);
-});
-
-test('Looping timeline items cannot be resized', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const loopedSequence = {
-		...makeTimelineSequence({
-			schema: Internals.baseSchema,
-			duration: 20,
-		}),
-		loopDisplay: {
-			durationInFrames: 5,
-			sourceDurationInFrames: 5,
-			numberOfTimes: 4,
-			startOffset: 0,
-		},
-	} satisfies TSequence;
-	const selection = {
-		type: 'sequence' as const,
-		nodePathInfo,
-	};
-
-	expect(isTimelineSequenceDurationDraggable(loopedSequence)).toBe(false);
-	const loopedVideo = {
-		...loopedSequence,
-		type: 'video',
-		src: 'video.mp4',
-		muted: false,
-		startMediaFrom: 0,
-		mediaFrameAtSequenceZero: 0,
-		playbackRate: 1,
-		loopVolumeCurveBehavior: 'repeat',
-		frozenMediaFrame: null,
-	} satisfies TSequence;
-	const sequences = [loopedVideo];
-	const resizeTargets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [selection],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			nodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 1000,
-	});
-	expect(resizeTargets).toBeNull();
 });
 
 test('Media duration drag limits account for a negative from', () => {
@@ -2285,203 +1038,6 @@ test('Implicit media can be shortened once its edge reaches the asset end', () =
 	).toEqual({initialDuration: 300, maximumDuration: 434});
 });
 
-test('Timeline duration drag clamps explicit audio and video to the asset end', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	for (const type of ['audio', 'video'] as const) {
-		const nodePathInfo = makeNodePathInfo(['body', type], []);
-		const nodePath = nodePathInfo.sequenceSubscriptionKey;
-		const sequences = [
-			makeTimelineSequence({
-				schema: Internals.baseSchema,
-				type,
-				duration: 200,
-				from: -192,
-			}),
-		];
-		const targets = getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			draggedSequenceMediaDurationDragLimits: {
-				initialDuration: 200,
-				maximumDuration: 225,
-			},
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses: makeDurationPropStatuses([nodePath]),
-			timelineDurationInFrames: 1000,
-		});
-
-		expect(targets?.[0].maximumDuration).toBe(225);
-		expect(
-			getTimelineSequenceDurationDragChanges({
-				targets: targets ?? [],
-				deltaFrames: 100,
-			})[0].value,
-		).toBe(225);
-	}
-});
-
-test('An overlong explicit Video can be shortened without snapping', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema: Internals.baseSchema,
-			type: 'video',
-			duration: 300,
-			from: -192,
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		draggedSequenceMediaDurationDragLimits: {
-			initialDuration: 300,
-			maximumDuration: 225,
-		},
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {override: nodePath},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([nodePath]),
-		timelineDurationInFrames: 1000,
-	});
-
-	expect(targets?.[0].maximumDuration).toBe(300);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 1,
-		}),
-	).toEqual([]);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -1,
-		})[0].value,
-	).toBe(299);
-});
-
-test('Timeline duration drag trims audio and video without an explicit duration', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	for (const type of ['audio', 'video'] as const) {
-		const nodePathInfo = makeNodePathInfo(['body', type], []);
-		const media = makeTimelineSequence({
-			schema: Internals.baseSchema,
-			type,
-			duration: Infinity,
-		});
-		const nodePath = nodePathInfo.sequenceSubscriptionKey;
-		const sequences = [media];
-		const targets = getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			draggedSequenceMediaDurationDragLimits: {
-				initialDuration: 70,
-				maximumDuration: 77,
-			},
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePath,
-				},
-			}).tracks,
-			propStatuses: {
-				[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-					durationDependentKeyframes: null,
-					effectsSource: 'editable',
-					canUpdate: true,
-					props: {
-						durationInFrames: {
-							status: 'static',
-							keyframeDisplayOffsetAdjustment: null,
-							codeValue: undefined,
-						},
-					},
-					effects: [],
-				},
-			},
-			timelineDurationInFrames: 1000,
-		});
-
-		expect(isTimelineSequenceDurationDraggable(media)).toBe(true);
-		expect(targets?.[0].initialDuration).toBe(70);
-		expect(targets?.[0].maximumDuration).toBe(77);
-		expect(
-			getTimelineSequenceDurationDragChanges({
-				targets: targets ?? [],
-				deltaFrames: 10,
-			})[0].value,
-		).toBe(77);
-		expect(
-			getTimelineSequenceDurationDragChanges({
-				targets: targets ?? [],
-				deltaFrames: -10,
-			}),
-		).toEqual([
-			{
-				fileName: nodePath.absolutePath,
-				nodePath,
-				fieldKey: 'durationInFrames',
-				value: 60,
-				defaultValue: null,
-				schema: Internals.baseSchema,
-			},
-		]);
-	}
-});
-
-test('Timeline duration drag waits for an effective implicit media duration', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema: Internals.baseSchema,
-			type: 'video',
-			duration: Infinity,
-		}),
-	];
-	expect(
-		getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			draggedSequenceMediaDurationDragLimits: null,
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses: {
-				[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-					durationDependentKeyframes: null,
-					effectsSource: 'editable',
-					canUpdate: true,
-					props: {
-						durationInFrames: {
-							status: 'static',
-							keyframeDisplayOffsetAdjustment: null,
-							codeValue: undefined,
-						},
-					},
-					effects: [],
-				},
-			},
-			timelineDurationInFrames: 1000,
-		}),
-	).toBe(null);
-});
-
 test('Timeline duration drag supports interactive cascading sequence rows', () => {
 	const baseSequence = makeTimelineSequence({
 		schema: Internals.baseSchema,
@@ -2516,23 +1072,6 @@ test('Timeline duration drag supports interactive cascading sequence rows', () =
 	expect(isTimelineSequenceLeftEdgeDraggable(transitionSeriesSequence)).toBe(
 		true,
 	);
-});
-
-test('Timeline duration drag clamps each selected sequence to one frame', () => {
-	expect(
-		getTimelineSequenceDurationDragValue({
-			initialDuration: 4,
-			deltaFrames: -10,
-			maximumDuration: 1000,
-		}),
-	).toBe(1);
-	expect(
-		getTimelineSequenceDurationDragValue({
-			initialDuration: 20,
-			deltaFrames: -10,
-			maximumDuration: 1000,
-		}),
-	).toBe(10);
 });
 
 test('TransitionSeries.Sequence resize clamps to adjacent transition durations', () => {
@@ -2595,15 +1134,37 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 		}).tracks,
 		propStatuses,
 		timelineDurationInFrames: 1000,
+		getMediaDurationInSeconds: () => null,
 	});
 
 	expect(durationTargets?.[0].minimumDuration).toBe(12);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: durationTargets ?? [],
-			deltaFrames: -100,
-		})[0].value,
-	).toBe(12);
+	const trim = getTimelineLayerTrim({
+		edge: 'end',
+		layers: calculate({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		sequences,
+		draggedNodePathInfo: nodePathInfo,
+		selectedItems,
+		compositionDurationInFrames: 1000,
+		getSourceStatus: ({nodePathInfo: info}) => {
+			const status =
+				propStatuses[
+					Internals.makeSequencePropsSubscriptionKey(
+						info.sequenceSubscriptionKey,
+					)
+				];
+			return status?.canUpdate ? status : null;
+		},
+		getMediaDurationInSeconds: () => null,
+		getMediaDurationDragLimits: () => null,
+	});
+	if (!trim.canTrim) throw new Error(`Expected a trim, got ${trim.reason}`);
+	expect(trim.getResult({delta: -100}).propChanges[0].value).toBe(12);
+	expect(trim.getResult({delta: -100}).limitReasons).toEqual([
+		'transition-limit',
+	]);
 
 	const leftEdgeTargets = getTimelineSequenceLeftEdgeDragTargets({
 		draggedNodePathInfo: nodePathInfo,
@@ -2625,693 +1186,163 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 	).toEqual([['durationInFrames', 8]]);
 });
 
-test('Timeline duration drag is blocked if one selected sequence cannot update duration', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const propStatuses = makeDurationPropStatuses([
-		firstNodePathInfo.sequenceSubscriptionKey,
-	]);
-
-	propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(
-			secondNodePathInfo.sequenceSubscriptionKey,
-		)
-	] = {
-		durationDependentKeyframes: null,
-		effectsSource: 'editable',
-		canUpdate: true,
-		props: {},
-		effects: [],
-	};
-
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-		}),
-	];
-	expect(
-		getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: firstNodePathInfo,
-			draggedSequenceMediaDurationDragLimits: null,
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [
-				{type: 'sequence', nodePathInfo: firstNodePathInfo},
-				{type: 'sequence', nodePathInfo: secondNodePathInfo},
-			],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					first: firstNodePathInfo.sequenceSubscriptionKey,
-					second: secondNodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses,
-			timelineDurationInFrames: 1000,
-		}),
-	).toBe(null);
-});
-
-test('Timeline duration drag is blocked if one selected sequence duration is keyframed', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const propStatuses = makeDurationPropStatuses([
-		firstNodePathInfo.sequenceSubscriptionKey,
-		secondNodePathInfo.sequenceSubscriptionKey,
-	]);
-
-	propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(
-			secondNodePathInfo.sequenceSubscriptionKey,
-		)
-	] = {
-		durationDependentKeyframes: null,
-		effectsSource: 'editable',
-		canUpdate: true,
-		props: {
-			durationInFrames: {
-				status: 'keyframed',
-				keyframeSyntax: 'expression',
-				keyframeDisplayOffsetAdjustment: null,
-				interpolationFunction: 'interpolate',
-				keyframes: [{frame: 0, value: 15}],
-				easing: [{type: 'linear'}],
-				clamping: {left: 'clamp', right: 'clamp'},
-				posterize: undefined,
-				output: undefined,
-				outputType: null,
-			},
-		},
-		effects: [],
-	};
-
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-		}),
-	];
-	expect(
-		getTimelineSequenceDurationDragTargets({
-			draggedNodePathInfo: firstNodePathInfo,
-			draggedSequenceMediaDurationDragLimits: null,
-			selectedSequenceMediaDurationDragLimits: null,
-			selectedItems: [
-				{type: 'sequence', nodePathInfo: firstNodePathInfo},
-				{type: 'sequence', nodePathInfo: secondNodePathInfo},
-			],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					first: firstNodePathInfo.sequenceSubscriptionKey,
-					second: secondNodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses,
-			timelineDurationInFrames: 1000,
-		}),
-	).toBe(null);
-});
-
-test('Timeline duration drag ignores selection if dragged sequence is not selected', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const thirdNodePathInfo = makeNodePathInfo(['body', 2], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'third',
-			overrideId: 'third',
-			duration: 25,
-			from: 20,
-		}),
-	];
-	const targets = getTimelineSequenceDurationDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
-		draggedSequenceMediaDurationDragLimits: null,
-		selectedSequenceMediaDurationDragLimits: null,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: secondNodePathInfo},
-			{type: 'sequence', nodePathInfo: thirdNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				first: firstNodePathInfo.sequenceSubscriptionKey,
-				second: secondNodePathInfo.sequenceSubscriptionKey,
-				third: thirdNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeDurationPropStatuses([
-			firstNodePathInfo.sequenceSubscriptionKey,
-			secondNodePathInfo.sequenceSubscriptionKey,
-			thirdNodePathInfo.sequenceSubscriptionKey,
-		]),
-		timelineDurationInFrames: 1000,
-	});
-
-	expect(targets?.map((target) => target.nodePath)).toEqual([
-		firstNodePathInfo.sequenceSubscriptionKey,
-	]);
-});
-
-test('Timeline left edge drag adjusts from, duration and trimBefore for selected sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-			from: 5,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-			type: 'image',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: firstNodePathInfo},
-			{type: 'sequence', nodePathInfo: secondNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				first: firstNodePathInfo.sequenceSubscriptionKey,
-				second: secondNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[
-				firstNodePathInfo.sequenceSubscriptionKey,
-				secondNodePathInfo.sequenceSubscriptionKey,
-			],
-			true,
-		),
-	});
-
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 11],
-		['durationInFrames', 34],
-		['trimBefore', 6],
-		['from', 16],
-		['durationInFrames', 9],
-		['trimBefore', 6],
-	]);
-});
-
-test.each([
-	{durationInFrames: null, from: 0, parentRate: 1, childRate: 1},
-	{durationInFrames: 465, from: 33, parentRate: 1, childRate: 1},
-	{durationInFrames: 232.5, from: 33, parentRate: 2, childRate: 0.5},
-])(
-	'left edge trimming uses the visible start of a clipped child: %j',
-	({durationInFrames, from, parentRate, childRate}) => {
-		const calculate = EditorInternals.createTimelineCalculator();
-		const schema = {} satisfies InteractivitySchema;
-		const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-		const child = makeTimelineSequence({
-			schema,
-			id: 'captions',
-			parentId: 'parent',
-			from,
-			duration: (durationInFrames ?? 498 * childRate) / childRate,
-			trimBefore: from * childRate,
-			sequencePlaybackRate: childRate,
-		});
-		const sequences = [
-			makeTimelineSequence({
-				schema,
-				id: 'parent',
-				overrideId: 'parent',
-				from: 30,
-				duration: 129 / parentRate,
-				trimBefore: 369,
-				sequencePlaybackRate: parentRate,
-			}),
-			child,
+const getRollChanges = ({
+	sequences,
+	overrideIdsToNodePaths,
+	dragged,
+	draggedTrimBefore,
+	deltaFrames,
+}: {
+	sequences: TSequence[];
+	overrideIdsToNodePaths: Record<string, SequencePropsSubscriptionKey>;
+	dragged: SequenceNodePathInfo;
+	draggedTrimBefore: number;
+	deltaFrames: number;
+}) => {
+	const propStatuses = makeLeftEdgePropStatuses(
+		Object.values(overrideIdsToNodePaths),
+		true,
+	);
+	const draggedStatus =
+		propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(
+				dragged.sequenceSubscriptionKey,
+			)
 		];
-		const overrideIdsToNodePaths = {
-			override: nodePathInfo.sequenceSubscriptionKey,
-		};
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
+	if (!draggedStatus?.canUpdate) throw new Error('Expected a status');
+	draggedStatus.props.trimBefore = {
+		status: 'static',
+		keyframeDisplayOffsetAdjustment: null,
+		codeValue: draggedTrimBefore,
+	};
+	const targets = getTimelineSequenceRollingEditTargets({
+		draggedNodePathInfo: dragged,
+		sequences,
+		tracks: EditorInternals.createTimelineCalculator()({
 			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths,
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses(
-				[nodePathInfo.sequenceSubscriptionKey],
-				true,
-				true,
-				[durationInFrames ?? undefined],
-			),
-		});
-		const changes = getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		});
-		const values = Object.fromEntries(
-			changes.map((change) => {
-				if (typeof change.value !== 'number') {
-					throw new Error('Expected numeric trim values');
-				}
-
-				return [change.fieldKey, change.value] as const;
-			}),
-		);
-		expect(values).toEqual({
-			from: 369 + 6 * parentRate,
-			durationInFrames: (129 - 6 * parentRate) * childRate,
-			trimBefore: (369 + 6 * parentRate) * childRate,
-		});
-		const {tracks} = calculate({
-			sequences: [
-				sequences[0],
-				{
-					...child,
-					from: values.from,
-					duration: values.durationInFrames / childRate,
-					trimBefore: values.trimBefore,
-					autoDuration: false,
-				} as TSequence,
-			],
 			overrideIdsToNodePaths,
-		});
-		expect(
-			tracks.find((track) => track.sequence.id === 'captions')?.sequence,
-		).toMatchObject({from: 36, duration: 129 / parentRate - 6});
-	},
-);
-
-test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			componentIdentity: 'dev.remotion.transitions.TransitionSeries.Sequence',
-			duration: 40,
-			from: 12,
-			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: subscriptionKey,
-			},
 		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
-			},
-		},
-		rippleEdit: false,
+		propStatuses,
+		timelineDurationInFrames: 1000,
+		mediaDurationDragLimits: null,
 	});
+	if (!targets) throw new Error('Expected a roll');
+	return getTimelineSequenceLeftEdgeDragChanges({targets, deltaFrames}).map(
+		(change) => [change.nodePath.nodePath, change.fieldKey, change.value],
+	);
+};
 
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
-	]);
-});
-
-test('Series.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
+test('A roll between two Series.Sequence clips moves the cut and the source of the second clip', () => {
+	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
+	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
+	const seriesSequence = (
+		id: string,
+		from: number,
+		duration: number,
+		timelineOrder: number,
+	) =>
 		makeTimelineSequence({
-			schema,
+			schema: Internals.sequenceSchema,
+			id,
+			overrideId: id,
+			from,
+			duration,
 			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
-			duration: 40,
-			from: 12,
 			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
+			timelineOrder,
+			currentRuntimeValueDotNotation: id === 'second' ? {trimBefore: 20} : {},
+		});
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [
+				seriesSequence('first', 0, 30, 0),
+				seriesSequence('second', 30, 40, 1),
+			],
 			overrideIdsToNodePaths: {
-				override: subscriptionKey,
+				first: firstNodePathInfo.sequenceSubscriptionKey,
+				second: secondNodePathInfo.sequenceSubscriptionKey,
 			},
-		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
-			},
-		},
-		rippleEdit: false,
-	});
-
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		minimumDuration: 1,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
-	]);
-});
-
-test('Timeline left edge drag clamps trimBefore to the visible range', () => {
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 4,
-			initialFrom: 20,
-			initialTrimBefore: 2,
-			deltaFrames: 10,
-			playbackRate: 1,
-		}),
-	).toEqual({
-		durationInFrames: 1,
-		from: 23,
-		trimBefore: 5,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 4,
-			initialFrom: 20,
-			initialTrimBefore: 2,
-			deltaFrames: -10,
-			playbackRate: 1,
-		}),
-	).toEqual({
-		durationInFrames: 6,
-		from: 18,
-		trimBefore: 0,
-	});
-});
-
-test('Timeline left edge drag scales media trimBefore by the runtime playbackRate', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const cases = [
-		{componentIdentity: 'dev.remotion.media.Video', type: 'video'},
-		{componentIdentity: 'dev.remotion.media.Audio', type: 'audio'},
-		{componentIdentity: 'dev.remotion.gif.Gif', type: 'sequence'},
-		{
-			componentIdentity: 'dev.remotion.remotion.AnimatedImage',
-			type: 'sequence',
-		},
-	] as const;
-
-	for (const [index, testCase] of cases.entries()) {
-		const nodePathInfo = makeNodePathInfo(['body', index], []);
-		const sequences = [
-			makeTimelineSequence({
-				schema,
-				componentIdentity: testCase.componentIdentity,
-				currentRuntimeValueDotNotation: {playbackRate: 2},
-				type: testCase.type,
-			}),
-		];
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses(
-				[nodePathInfo.sequenceSubscriptionKey],
-				true,
-			),
+			dragged: secondNodePathInfo,
+			draggedTrimBefore: 20,
+			deltaFrames,
 		});
 
-		expect(targets?.[0].playbackRate).toBe(2);
-		expect(
-			getTimelineSequenceLeftEdgeDragChanges({
-				targets: targets ?? [],
-				deltaFrames: 6,
-			}).find((change) => change.fieldKey === 'trimBefore')?.value,
-		).toBe(12);
-	}
-});
-
-test('Timeline left edge drag clamps scaled trimBefore at zero', () => {
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 10,
-			initialFrom: 20,
-			initialTrimBefore: 8,
-			deltaFrames: -10,
-			playbackRate: 2,
-		}),
-	).toEqual({
-		durationInFrames: 14,
-		from: 16,
-		trimBefore: 0,
-	});
-});
-
-test('Timeline left edge drag reaches exact zero with fractional playback rates', () => {
-	for (const playbackRate of [0.7, 1.4, 1.55, 2.8]) {
-		expect(
-			getTimelineSequenceLeftEdgeDragValues({
-				initialDuration: 300,
-				initialFrom: 400,
-				initialTrimBefore: 252,
-				deltaFrames: -400,
-				playbackRate,
-			}).trimBefore,
-		).toBe(0);
-	}
-
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 300,
-			initialFrom: 400,
-			initialTrimBefore: 252,
-			deltaFrames: -1,
-			playbackRate: 1.5,
-		}).trimBefore,
-	).toBe(250.5);
-});
-
-test('Timeline left edge drag adjusts and clamps media trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 12,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[nodePathInfo.sequenceSubscriptionKey],
-			true,
-		),
-	});
-
-	expect(targets?.map((target) => target.initialTrimBefore)).toEqual([8]);
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -20,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 4],
-		['durationInFrames', 48],
-		['trimBefore', 0],
+	expect(rollBy(10)).toEqual([
+		[['body', 0], 'durationInFrames', 40],
+		[['body', 1], 'durationInFrames', 30],
+		[['body', 1], 'trimBefore', 30],
+	]);
+	expect(rollBy(-100)).toEqual([
+		[['body', 0], 'durationInFrames', 10],
+		[['body', 1], 'durationInFrames', 60],
+		[['body', 1], 'trimBefore', 0],
+	]);
+	expect(rollBy(100)).toEqual([
+		[['body', 0], 'durationInFrames', 69],
+		[['body', 1], 'durationInFrames', 1],
+		[['body', 1], 'trimBefore', 59],
 	]);
 });
 
-test('Timeline left edge drag is blocked without timeline range props', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 0,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[nodePathInfo.sequenceSubscriptionKey],
-			true,
-			false,
-		),
+test('A roll between two clips of a Track moves both edges by the same delta', () => {
+	const leftNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const rightNodePathInfo = makeNodePathInfo(['body', 0, 'children', 1], []);
+	const track = makeTimelineSequence({
+		schema: {},
+		id: 'track',
+		overrideId: 'track',
+		duration: 400,
+		componentIdentity: 'dev.remotion.remotion.Track',
 	});
+	track.timelineTrack = {
+		id: track.id,
+		role: 'track',
+		name: 'Track',
+		seriesOffset: null,
+	};
+	const clip = (id: string, from: number, duration: number) => {
+		const sequence = makeTimelineSequence({
+			schema: {},
+			id,
+			overrideId: id,
+			parentId: track.id,
+			from,
+			duration,
+			trimBefore: id === 'right' ? 50 : null,
+		});
+		sequence.timelineTrack = {
+			id: track.id,
+			role: 'clip',
+			name: 'Track',
+			seriesOffset: null,
+		};
+		return sequence;
+	};
 
-	expect(targets).toBe(null);
-});
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [track, clip('left', 0, 30), clip('right', 30, 40)],
+			overrideIdsToNodePaths: {
+				left: leftNodePathInfo.sequenceSubscriptionKey,
+				right: rightNodePathInfo.sequenceSubscriptionKey,
+			},
+			dragged: rightNodePathInfo,
+			draggedTrimBefore: 50,
+			deltaFrames,
+		});
 
-test('Timeline left edge drag is blocked if trimBefore cannot update', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			type: 'audio',
-		}),
-	];
-	expect(
-		getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses([
-				nodePathInfo.sequenceSubscriptionKey,
-			]),
-		}),
-	).toBe(null);
+	expect(rollBy(10)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 40],
+		[['body', 0, 'children', 1], 'from', 40],
+		[['body', 0, 'children', 1], 'durationInFrames', 30],
+		[['body', 0, 'children', 1], 'trimBefore', 60],
+	]);
+	expect(rollBy(-100)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 1],
+		[['body', 0, 'children', 1], 'from', 1],
+		[['body', 0, 'children', 1], 'durationInFrames', 69],
+		[['body', 0, 'children', 1], 'trimBefore', 21],
+	]);
 });
 
 test('Timeline colors use the Studio palette', () => {
@@ -3504,108 +1535,6 @@ test('Connected composition double-click respects frozen frames', () => {
 			sequenceFrameOffset: 5,
 		}),
 	).toBe(12);
-});
-
-test('Canvas outline hit targets render nested sequences above parents', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'parent',
-					overrideId: 'parent',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'parent',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				parent: parentNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(parentNodePathInfo),
-		getTimelineSequenceSelectionKey(childNodePathInfo),
-	]);
-});
-
-test('Canvas outlines exclude descendants of connected compositions', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const ConnectedChild = () => null;
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const connectedNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const grandchildNodePathInfo = makeNodePathInfo(
-		['body', 0, 'children', 0, 'children', 0],
-		[],
-	);
-	const siblingNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const connectedComposition = {
-		componentFromProps: ConnectedChild,
-	} as unknown as _InternalTypes['AnyComposition'];
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			compositions: [connectedComposition],
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'connected',
-					overrideId: 'connected',
-					refForOutline,
-					singleChildComponent: ConnectedChild,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'connected',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'grandchild',
-					overrideId: 'grandchild',
-					parentId: 'child',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'sibling',
-					overrideId: 'sibling',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				connected: connectedNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-				grandchild: grandchildNodePathInfo.sequenceSubscriptionKey,
-				sibling: siblingNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(connectedNodePathInfo),
-		getTimelineSequenceSelectionKey(siblingNodePathInfo),
-	]);
 });
 
 test('Canvas outline rendering preserves unconstrained outline order', () => {
@@ -4191,107 +2120,6 @@ test('Canvas outline rendering follows hidden intermediate ancestors', () => {
 	]);
 });
 
-test('Canvas outline hit targets exclude sequences hidden from the timeline', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const hiddenNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const visibleNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'hidden',
-					overrideId: 'hidden',
-					refForOutline,
-					showInTimeline: false,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'visible',
-					overrideId: 'visible',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'hidden',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				hidden: hiddenNodePathInfo.sequenceSubscriptionKey,
-				visible: visibleNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key).sort()).toEqual(
-		[
-			getTimelineSequenceSelectionKey(visibleNodePathInfo),
-			getTimelineSequenceSelectionKey(childNodePathInfo),
-		].sort(),
-	);
-});
-
-test('Canvas outline hit targets exclude premounted and postmounted sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const premountedNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const activeNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const postmountedNodePathInfo = makeNodePathInfo(['body', 2], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 10,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'premounted',
-					overrideId: 'premounted',
-					from: 20,
-					duration: 10,
-					premountDisplay: 10,
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'active',
-					overrideId: 'active',
-					from: 10,
-					duration: 10,
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'postmounted',
-					overrideId: 'postmounted',
-					from: 0,
-					duration: 10,
-					postmountDisplay: 10,
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				premounted: premountedNodePathInfo.sequenceSubscriptionKey,
-				active: activeNodePathInfo.sequenceSubscriptionKey,
-				postmounted: postmountedNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(activeNodePathInfo),
-	]);
-});
-
 test('UV handles project semantic outline corners', () => {
 	const points = [
 		{x: 200, y: 200},
@@ -4727,35 +2555,6 @@ test('UV handle pointer position maps back to UV coordinates', () => {
 
 	expect(result[0]).toBeCloseTo(uv[0], 5);
 	expect(result[1]).toBeCloseTo(uv[1], 5);
-});
-
-test('Transform origin parser supports keywords, percentages, px and z', () => {
-	const keyword = parseTransformOrigin('left bottom');
-	expect(keyword).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: keyword!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0, 1]);
-
-	const px = parseTransformOrigin('100px 25% 10px');
-	expect(px).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: px!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0.5, 0.25]);
-	expect(serializeTransformOrigin({uv: [0.5, 0.25], z: px!.z})).toBe(
-		'50% 25% 10px',
-	);
-});
-
-test('Transform origin parser rejects unsupported calc values', () => {
-	expect(parseTransformOrigin('calc(50% + 10px) 50%')).toBeNull();
 });
 
 test('Transform origin compensation supports 2D and 3D rotation', () => {
@@ -6774,575 +4573,6 @@ test('Selected outline active schema exposes default Sequence translate controls
 	expect(translateField.default).toBe('0px 0px');
 });
 
-test('Selected outline edge dragging scales one axis when scale is unlinked', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: false,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1.25,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('2.5 3');
-	expect(
-		getSelectedOutlineScaleDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath,
-			fieldKey: 'style.scale',
-			value: '2.5 3',
-			defaultValue: JSON.stringify(1),
-			schema,
-		},
-	]);
-
-	const negativeValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: -0.5,
-	});
-
-	expect(negativeValues.get(dragStates[0].key)).toBe('-1 3');
-});
-
-test('Selected outline edge dragging rounds scale values', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: false,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1 / 3,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('0.667 3');
-});
-
-test('Selected outline edge dragging preserves aspect ratio when scale is linked', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: true,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1.25,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('2.5 3.75');
-});
-
-test('Selected outline corner dragging rotates selected sequences', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const firstNodePath = makeKey(['body', 0]);
-	const secondNodePath = makeKey(['body', 1]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(firstNodePath),
-			sourceFrame: 12,
-			startDegrees: 45,
-			startRotation: [0, 0, 45],
-			startValue: '45deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '45deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: firstNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(secondNodePath),
-			sourceFrame: 12,
-			startDegrees: -10,
-			startRotation: [0, 0, -10],
-			startValue: '-10deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '-10deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: secondNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 90,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('135deg');
-	expect(lastValues.get(dragStates[1].key)).toBe('80deg');
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath: firstNodePath,
-			fieldKey: 'style.rotate',
-			value: '135deg',
-			defaultValue: JSON.stringify('0deg'),
-			schema,
-		},
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath: secondNodePath,
-			fieldKey: 'style.rotate',
-			value: '80deg',
-			defaultValue: JSON.stringify('0deg'),
-			schema,
-		},
-	]);
-});
-
-test('Selected outline corner dragging rounds rotation values', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 0.480832,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('32.5deg');
-});
-
-test('Selected outline canvas dragging changes X and Y rotation while preserving Z', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 30,
-			startRotation: [10, 20, 30],
-			startValue: '0.386017 0.438014 0.811871 38.630009deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '0.386017 0.438014 0.811871 38.630009deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: true,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutline3DRotationDragValues({
-		dragStates,
-		rotationXDeltaDegrees: -15,
-		rotationYDeltaDegrees: 25,
-	});
-	const rotation = parseCssRotationToEuler(lastValues.get(dragStates[0].key)!);
-
-	expect(rotation[0]).toBeCloseTo(-5, 4);
-	expect(rotation[1]).toBeCloseTo(45, 4);
-	expect(rotation[2]).toBeCloseTo(30, 4);
-});
-
-test('Selected outline corner dragging changes Z rotation while preserving X and Y', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 38.630009,
-			startRotation: [10, 20, 30],
-			startValue: '0.386017 0.438014 0.811871 38.630009deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '0.386017 0.438014 0.811871 38.630009deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: true,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 15,
-	});
-	const rotation = parseCssRotationToEuler(lastValues.get(dragStates[0].key)!);
-
-	expect(rotation[0]).toBeCloseTo(10, 4);
-	expect(rotation[1]).toBeCloseTo(20, 4);
-	expect(rotation[2]).toBeCloseTo(45, 4);
-	expect(
-		snapSelectedOutlineRotationDeltaDegrees({
-			dragStates,
-			rotationDeltaDegrees: 8,
-		}),
-	).toBe(15);
-});
-
-test('Selected outline corner dragging snaps rotation to 15 degree increments', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const rotationDeltaDegrees = snapSelectedOutlineRotationDeltaDegrees({
-		dragStates,
-		rotationDeltaDegrees: 8,
-	});
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees,
-	});
-
-	expect(rotationDeltaDegrees).toBe(13);
-	expect(lastValues.get(dragStates[0].key)).toBe('45deg');
-});
-
-test('Selected outline corner dragging snaps selected rotations from the first drag state', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const firstNodePath = makeKey(['body', 0]);
-	const secondNodePath = makeKey(['body', 1]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(firstNodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: firstNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(secondNodePath),
-			sourceFrame: 12,
-			startDegrees: -10,
-			startRotation: [0, 0, -10],
-			startValue: '-10deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '-10deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: secondNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const rotationDeltaDegrees = snapSelectedOutlineRotationDeltaDegrees({
-		dragStates,
-		rotationDeltaDegrees: 8,
-	});
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees,
-	});
-
-	expect(rotationDeltaDegrees).toBe(13);
-	expect(lastValues.get(dragStates[0].key)).toBe('45deg');
-	expect(lastValues.get(dragStates[1].key)).toBe('3deg');
-});
-
-test('Selected outline corner dragging keyframed rotation adds a keyframe at the source frame', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 20,
-			startDegrees: 45,
-			startRotation: [0, 0, 45],
-			startValue: '45deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [
-						{frame: 0, value: '0deg'},
-						{frame: 40, value: '90deg'},
-					],
-					easing: [{type: 'linear'}],
-					clamping: {left: 'extend', right: 'extend'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 15,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('60deg');
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'keyframed',
-			fileName: '/project/src/Comp.tsx',
-			nodePath,
-			fieldKey: 'style.rotate',
-			sourceFrame: 20,
-			value: '60deg',
-			schema,
-		},
-	]);
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues: new Map([[dragStates[0].key, '45deg']]),
-		}),
-	).toEqual([]);
-});
-
-test('Selected outline rotation delta does not jump at the angle wrap-around', () => {
-	const firstStep = getSelectedOutlineRotationDeltaDegrees({
-		from: 170,
-		to: 175,
-	});
-	const secondStep = getSelectedOutlineRotationDeltaDegrees({
-		from: 175,
-		to: -170,
-	});
-
-	expect(firstStep + secondStep).toBe(20);
-});
-
 test('Selected outline rotation corners use the outline corners and center', () => {
 	const points = [
 		{x: 0, y: 0},
@@ -7412,52 +4642,6 @@ test('Selected outline controls adapt to the screen-space outline size', () => {
 	expect(flat.rotationCorners).toEqual([]);
 });
 
-test('Selected outline rotation pivot follows transform origin', () => {
-	const points = [
-		{x: 0, y: 0},
-		{x: 100, y: 0},
-		{x: 100, y: 50},
-		{x: 0, y: 50},
-	] as const;
-	const dimensions = {width: 100, height: 50};
-
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'center',
-		}),
-	).toEqual({x: 50, y: 25});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'left bottom',
-		}),
-	).toEqual({x: 0, y: 50});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: '25px top',
-		}),
-	).toEqual({x: 25, y: 0});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'calc(50% + 1px) center',
-		}),
-	).toEqual({x: 50, y: 25});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions: null,
-			points,
-			transformOriginValue: 'left top',
-		}),
-	).toEqual({x: 50, y: 25});
-});
-
 test('Selected outline rotation cursors use the outline rotation', () => {
 	const points = [
 		{x: 0, y: 0},
@@ -7494,54 +4678,6 @@ test('Selected outline rotation cursor angle is independent from aspect ratio', 
 	expect(
 		getSelectedOutlineRotationCornerInfo(points, 'bottom-left').cursorDegrees,
 	).toBe(180);
-});
-
-test('Selected outline scale edges project pointer movement onto the edge normal', () => {
-	const points = [
-		{x: 0, y: 0},
-		{x: 100, y: 0},
-		{x: 100, y: 50},
-		{x: 0, y: 50},
-	] as const;
-	const right = getSelectedOutlineScaleEdgeInfo(points, 'right');
-	const top = getSelectedOutlineScaleEdgeInfo(points, 'top');
-
-	expect(right?.axis).toBe('x');
-	expect(right?.cursor).toBe('ew-resize');
-	expect(right?.extent).toBe(100);
-	expect(right?.normal).toEqual({x: 1, y: 0});
-	expect(top?.axis).toBe('y');
-	expect(top?.cursor).toBe('ns-resize');
-	expect(top?.extent).toBe(50);
-	expect(top?.normal).toEqual({x: 0, y: -1});
-});
-
-test('Selected outline scale edge cursors follow rotated outlines', () => {
-	const rotated90Degrees = [
-		{x: 0, y: 0},
-		{x: 0, y: 100},
-		{x: -50, y: 100},
-		{x: -50, y: 0},
-	] as const;
-	const rotated45Degrees = [
-		{x: 0, y: 0},
-		{x: 100, y: 100},
-		{x: 50, y: 150},
-		{x: -50, y: 50},
-	] as const;
-
-	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'right')?.cursor,
-	).toBe('ns-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'top')?.cursor).toBe(
-		'ew-resize',
-	);
-	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'right')?.cursor,
-	).toBe('nwse-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'top')?.cursor).toBe(
-		'nesw-resize',
-	);
 });
 
 test('Backspace reset targets selected effect props', () => {
@@ -9102,7 +6238,12 @@ test('pending effect copies expose their schema and keyframes before source refr
 		'@remotion/effects/test',
 	);
 	expect(
-		getTimelinePaste({...source, text: copied.text, html: ''}),
+		getTimelinePaste({
+			...source,
+			text: copied.text,
+			html: '',
+			playheadFrame: 0,
+		}),
 	).toMatchObject({canPaste: true, changes: [{effectIndex: 1, schema}]});
 	expect(
 		getTimelinePropResetTargets({

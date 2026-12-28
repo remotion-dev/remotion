@@ -1,14 +1,29 @@
 import React, {useCallback} from 'react';
+import {DIVIDER_BORDER} from '../../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {ActionTooltip} from '../ActionTooltip';
-import {ExplorerPanelHeader} from '../ExplorerPanelHeader';
 import type {ExplorerSidebarPanel} from '../ExplorerPanelRef';
 import type {RenderInlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {QuickSwitcherButton} from './QuickSwitcherButton';
+
+const classicHeader: React.CSSProperties = {
+	padding: '4px 4px 4px 8px',
+	borderBottom: DIVIDER_BORDER,
+	display: 'flex',
+	alignItems: 'center',
+	gap: 4,
+};
+
+const panelActions: React.CSSProperties = {
+	position: 'absolute',
+	top: 4,
+	right: 4,
+	display: 'flex',
+};
 
 const ellipsisSvgProps: React.SVGProps<SVGSVGElement> = {
 	style: {
@@ -27,8 +42,8 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 	const moreActionsTitle =
 		mode === 'assets' ? 'More asset actions' : 'More composition actions';
 
-	const actions = (
-		<>
+	return (
+		<div style={experimentalLayout ? panelActions : classicHeader}>
 			{experimentalLayout ? null : (
 				<QuickSwitcherButton mode={mode} variant="explorer-search" />
 			)}
@@ -46,18 +61,6 @@ export const ExplorerQuickSwitcherTrigger: React.FC<{
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				/>
 			</ActionTooltip>
-		</>
-	);
-	return (
-		<ExplorerPanelHeader
-			title={
-				experimentalLayout
-					? mode === 'assets'
-						? 'Assets'
-						: 'Compositions'
-					: null
-			}
-			actions={actions}
-		/>
+		</div>
 	);
 };

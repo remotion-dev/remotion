@@ -11,8 +11,9 @@ import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
+	BACKGROUND,
+	DIVIDER_BORDER,
 	SELECTED_BACKGROUND,
-	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 } from '../helpers/colors';
 import {
@@ -21,8 +22,10 @@ import {
 	getSafeSettingsTab,
 	type SettingsTab,
 } from '../helpers/settings-tab-availability';
-import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
+import {
+	getStudioAskAIEnabled,
+	getStudioExperimentalNewLayout,
+} from '../helpers/studio-runtime-config';
 import {useBreakpoint} from '../helpers/use-breakpoint';
 import {AppsIcon} from '../icons/apps';
 import {CloudDownloadIcon} from '../icons/cloud-download';
@@ -63,7 +66,7 @@ import {StudioSettings} from './StudioSettings';
 import {compactTabBreakpoint, VerticalTab} from './Tabs/vertical';
 import {UpdatesSettings} from './UpdatesSettings';
 import {useUpdateStatus} from './UpdateStatusContext';
-import {WorkspaceCorners} from './WorkspaceCorners';
+import {SettingsSectionContext} from './use-open-settings';
 
 const hiddenPanel: React.CSSProperties = {
 	display: 'none',
@@ -94,20 +97,43 @@ const settingsLeftSidebar: React.CSSProperties = {
 	paddingLeft: 8,
 };
 
-const workspaceSidebar: React.CSSProperties = {
-	...settingsLeftSidebar,
-	backgroundColor: TIMELINE_BACKGROUND_COLOR,
+const settingsCanvas: React.CSSProperties = {
+	display: 'grid',
+	gridTemplateColumns: 'max-content minmax(0, 1fr)',
+	gridTemplateRows: 'auto minmax(0, 1fr)',
+	gridTemplateAreas: '"search details" "navigation details"',
+	flex: 1,
+	minHeight: 0,
+	minWidth: 0,
+	backgroundColor: BACKGROUND,
+};
+
+const compactSettingsCanvas: React.CSSProperties = {
+	...settingsCanvas,
+	gridTemplateAreas: '"navigation search" "navigation details"',
+};
+
+const canvasNavigation: React.CSSProperties = {
+	...leftSidebar,
+	gridArea: 'navigation',
+	padding: '0 8px 8px',
+	borderRight: DIVIDER_BORDER,
 	overflowY: 'auto',
 	scrollbarGutter: 'auto',
 };
 
-const workspaceDetails: React.CSSProperties = {
+const canvasSearch: React.CSSProperties = {
+	gridArea: 'search',
+	padding: '8px 8px 0',
+	borderRight: DIVIDER_BORDER,
+};
+
+const canvasDetails: React.CSSProperties = {
+	gridArea: 'details',
 	display: 'flex',
 	flexDirection: 'column',
-	flex: 1,
 	minWidth: 0,
 	minHeight: 0,
-	position: 'relative',
 };
 
 const settingsTab: React.CSSProperties = {
@@ -139,10 +165,26 @@ export const SettingsModal: React.FC<{
 	readonly initialTab: SettingsTab;
 	readonly initialPublicLicenseKey: string | null;
 }> = ({initialPublicLicenseKey, initialTab}) => {
+	const {setPublicLicenseKey} = useSettings();
+	const [tab, setTab] = useState(initialTab);
+	useEffect(() => {
+		setPublicLicenseKey(initialPublicLicenseKey);
+	}, [initialPublicLicenseKey, setPublicLicenseKey]);
+	return <SettingsContent requestedTab={tab} setTab={setTab} />;
+};
+
+export const SettingsCanvas: React.FC = () => {
+	const [tab, setTab] = useContext(SettingsSectionContext);
+	return <SettingsContent requestedTab={tab} setTab={setTab} />;
+};
+
+const SettingsContent: React.FC<{
+	readonly requestedTab: SettingsTab;
+	readonly setTab: (tab: SettingsTab) => void;
+}> = ({requestedTab, setTab}) => {
 	const isCompact = useBreakpoint(compactTabBreakpoint);
 	const experimentalLayout = getStudioExperimentalNewLayout();
-	const {setPublicLicenseKey, renderDefaults, studioRuntimeConfig, revision} =
-		useSettings();
+	const {renderDefaults, studioRuntimeConfig, revision} = useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const isBrowserStudio = getBrowserStudioOperations() !== null;
 	const {upgradeState} = useUpdateStatus();
@@ -174,7 +216,6 @@ export const SettingsModal: React.FC<{
 			}),
 		[isBrowserStudio, packageManager, previewServerConnected, showUpdates],
 	);
-	const safeInitialTab = getSafeSettingsTab(initialTab, availableTabs);
 	const [renderingState, setRenderingState] =
 		useState<RenderingSettingsDisplayState>(() => ({
 			codec: renderDefaults?.configFileRenderDefaults?.codec ?? null,
@@ -213,28 +254,28 @@ export const SettingsModal: React.FC<{
 			}),
 		[availableTabs, renderingState, shortcutsEnabled, askAIEnabled],
 	);
-	const [tab, setTab] = useState<SettingsTab>(safeInitialTab);
+	const tab = getSafeSettingsTab(requestedTab, availableTabs);
 	const panels = useRef<HTMLDivElement>(null);
 	const revealAnimation = useRef<Animation | null>(null);
 	const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget | null>(
 		null,
 	);
-	const [openedTabs, setOpenedTabs] = useState<SettingsTab[]>([safeInitialTab]);
+	const [openedTabs, setOpenedTabs] = useState<SettingsTab[]>([tab]);
 	const [packagesFooterContainer, setPackagesFooterContainer] =
 		useState<HTMLDivElement | null>(null);
 
-	const selectTab = useCallback((newTab: SettingsTab) => {
-		setSearchTarget(null);
-		revealAnimation.current?.cancel();
-		setTab(newTab);
-		setOpenedTabs((currentOpenedTabs) => {
-			if (currentOpenedTabs.includes(newTab)) {
-				return currentOpenedTabs;
-			}
+	if (!openedTabs.includes(tab)) {
+		setOpenedTabs([...openedTabs, tab]);
+	}
 
-			return [...currentOpenedTabs, newTab];
-		});
-	}, []);
+	const selectTab = useCallback(
+		(newTab: SettingsTab) => {
+			setSearchTarget(null);
+			revealAnimation.current?.cancel();
+			setTab(newTab);
+		},
+		[setTab],
+	);
 	const navigateToSetting = useCallback(
 		(target: SettingsSearchTarget) => {
 			if (
@@ -330,15 +371,6 @@ export const SettingsModal: React.FC<{
 			document.removeEventListener('focusin', cancelPendingReveal, true);
 		};
 	}, [searchEntries, searchTarget, tab]);
-	useLayoutEffect(() => {
-		const safeTab = getSafeSettingsTab(tab, availableTabs);
-		if (safeTab !== tab) {
-			selectTab(safeTab);
-		}
-	}, [availableTabs, selectTab, tab]);
-	useEffect(() => {
-		setPublicLicenseKey(initialPublicLicenseKey);
-	}, [initialPublicLicenseKey, setPublicLicenseKey]);
 
 	const details = (
 		<>
@@ -454,177 +486,200 @@ export const SettingsModal: React.FC<{
 			<SettingsModalFooter showLicenseFaq={tab === 'license'} />
 		);
 
+	const licenseClass = tab === 'license' ? '__remotion-license-settings' : null;
+	const search = (
+		<SettingsSearch entries={searchEntries} onSelect={navigateToSetting} />
+	);
+	const navigation = (
+		<>
+			{availableTabs.includes('studio') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'studio'}
+					onClick={() => selectTab('studio')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<RemotionTriangleIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					Studio
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('rendering') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'rendering'}
+					onClick={() => selectTab('rendering')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<FilmIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					Defaults
+				</VerticalTab>
+			) : null}
+			<VerticalTab
+				draggable={false}
+				style={settingsTab}
+				selected={tab === 'shortcuts'}
+				onClick={() => selectTab('shortcuts')}
+				renderIcon={(color) => (
+					<div style={iconContainer}>
+						<KeyboardIcon color={color} style={keyboardIcon} />
+					</div>
+				)}
+			>
+				Shortcuts
+			</VerticalTab>
+			{availableTabs.includes('packages') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'packages'}
+					onClick={() => selectTab('packages')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<PackageIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					Packages
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('skills') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'skills'}
+					onClick={() => selectTab('skills')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<SkillsIcon color={color} style={skillsIcon} />
+						</div>
+					)}
+				>
+					Skills
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('models') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'models'}
+					onClick={() => selectTab('models')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<ModelsIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					Models
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('apps') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'apps'}
+					onClick={() => selectTab('apps')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<AppsIcon color={color} style={appsIcon} />
+						</div>
+					)}
+				>
+					Apps
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('license') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'license'}
+					onClick={() => selectTab('license')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<LicenseIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					License
+				</VerticalTab>
+			) : null}
+			{availableTabs.includes('updates') ? (
+				<VerticalTab
+					draggable={false}
+					style={settingsTab}
+					selected={tab === 'updates'}
+					onClick={() => selectTab('updates')}
+					renderIcon={(color) => (
+						<div style={iconContainer}>
+							<CloudDownloadIcon color={color} style={icon} />
+						</div>
+					)}
+				>
+					Updates
+				</VerticalTab>
+			) : null}
+		</>
+	);
+
+	if (experimentalLayout) {
+		return (
+			<div
+				ref={panels}
+				className="css-reset"
+				role="region"
+				aria-label="Settings"
+				style={isCompact ? compactSettingsCanvas : settingsCanvas}
+				onPointerDown={(event) => event.stopPropagation()}
+			>
+				<div
+					style={
+						isCompact ? {...canvasSearch, borderRight: undefined} : canvasSearch
+					}
+				>
+					{search}
+				</div>
+				<nav
+					aria-label="Settings sections"
+					className={`__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`}
+					style={
+						isCompact ? {...canvasNavigation, padding: 8} : canvasNavigation
+					}
+				>
+					{navigation}
+				</nav>
+				<div className={licenseClass ?? undefined} style={canvasDetails}>
+					{details}
+					{footer}
+				</div>
+			</div>
+		);
+	}
+
 	return (
 		<StudioPanel
-			placement={experimentalLayout ? 'workspace' : 'fullscreen'}
-			className={tab === 'license' ? '__remotion-license-settings' : null}
+			className={licenseClass}
 			ariaLabel="Settings"
 			headerContent={null}
-			rightAction={null}
 			sidebarWidth={null}
 		>
-			<>
-				<div ref={panels} style={horizontalLayout}>
-					<div
-						style={experimentalLayout ? workspaceSidebar : settingsLeftSidebar}
-						className={
-							experimentalLayout
-								? `__remotion-settings-navigation ${VERTICAL_SCROLLBAR_CLASSNAME}`
-								: '__remotion-settings-navigation'
-						}
-					>
-						{isCompact ? null : (
-							<SettingsSearch
-								entries={searchEntries}
-								onSelect={navigateToSetting}
-							/>
-						)}
-						{availableTabs.includes('studio') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'studio'}
-								onClick={() => selectTab('studio')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<RemotionTriangleIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								Studio
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('rendering') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'rendering'}
-								onClick={() => selectTab('rendering')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<FilmIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								Defaults
-							</VerticalTab>
-						) : null}
-						<VerticalTab
-							draggable={false}
-							style={settingsTab}
-							selected={tab === 'shortcuts'}
-							onClick={() => selectTab('shortcuts')}
-							renderIcon={(color) => (
-								<div style={iconContainer}>
-									<KeyboardIcon color={color} style={keyboardIcon} />
-								</div>
-							)}
-						>
-							Shortcuts
-						</VerticalTab>
-						{availableTabs.includes('packages') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'packages'}
-								onClick={() => selectTab('packages')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<PackageIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								Packages
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('skills') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'skills'}
-								onClick={() => selectTab('skills')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<SkillsIcon color={color} style={skillsIcon} />
-									</div>
-								)}
-							>
-								Skills
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('models') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'models'}
-								onClick={() => selectTab('models')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<ModelsIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								Models
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('apps') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'apps'}
-								onClick={() => selectTab('apps')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<AppsIcon color={color} style={appsIcon} />
-									</div>
-								)}
-							>
-								Apps
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('license') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'license'}
-								onClick={() => selectTab('license')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<LicenseIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								License
-							</VerticalTab>
-						) : null}
-						{availableTabs.includes('updates') ? (
-							<VerticalTab
-								draggable={false}
-								style={settingsTab}
-								selected={tab === 'updates'}
-								onClick={() => selectTab('updates')}
-								renderIcon={(color) => (
-									<div style={iconContainer}>
-										<CloudDownloadIcon color={color} style={icon} />
-									</div>
-								)}
-							>
-								Updates
-							</VerticalTab>
-						) : null}
-					</div>
-					{experimentalLayout ? (
-						<div style={workspaceDetails}>
-							{details}
-							{footer}
-							<WorkspaceCorners />
-						</div>
-					) : (
-						details
-					)}
+			<div ref={panels} style={horizontalLayout}>
+				<div
+					style={settingsLeftSidebar}
+					className="__remotion-settings-navigation"
+				>
+					{isCompact ? null : search}
+					{navigation}
 				</div>
-				{experimentalLayout ? null : footer}
-			</>
+				{details}
+			</div>
+			{footer}
 		</StudioPanel>
 	);
 };

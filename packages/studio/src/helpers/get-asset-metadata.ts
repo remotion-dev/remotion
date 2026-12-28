@@ -101,7 +101,10 @@ export const getAssetPreviewMetadata = ({
 };
 
 export const getAssetMetadata = async (
-	canvasContent: CanvasContent,
+	canvasContent: Extract<
+		CanvasContent,
+		{type: 'asset' | 'output' | 'output-blob'}
+	>,
 	addTime: boolean,
 ): Promise<AssetMetadata> => {
 	if (canvasContent.type === 'output-blob') {
@@ -112,10 +115,6 @@ export const getAssetMetadata = async (
 			fetchedAt: Date.now(),
 			mediaMetadata: null,
 		};
-	}
-
-	if (canvasContent.type === 'composition') {
-		throw new Error('cannot get dimensions for composition');
 	}
 
 	try {

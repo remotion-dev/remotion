@@ -71,7 +71,8 @@ This field does not change caption timing. When it is `false` or omitted, page b
 
 ## Whitespace sensitivity
 
-The [`text`](#text) field is whitespace sensitive. You should include spaces in it, ideally before each word.
+Preserve the original spacing in [`text`](#text). If a space separates two words, include it at the start of the second word.
+For [Chinese and Japanese](/docs/captions/create-tiktok-style-captions#chinese-and-japanese), keep words together without adding spaces.
 
 While rendering, apply the [`white-space: pre`](https://developer.mozilla.org/en-US/docs/Web/CSS/white-space) CSS property to the container of the caption to ensure that the spaces are preserved.
 

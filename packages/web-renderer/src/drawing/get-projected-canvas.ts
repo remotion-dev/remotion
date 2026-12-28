@@ -1,3 +1,4 @@
+import {parseBorderRadius} from './border-radius';
 import {
 	calculateObjectFit,
 	getVisibleOverflow,
@@ -79,11 +80,6 @@ export const getProjectedCanvas = (
 		style.height !== height + 'px'
 	)
 		return null;
-	if (
-		getComputedStyle(host, '::before').content !== 'none' ||
-		getComputedStyle(host, '::after').content !== 'none'
-	)
-		return null;
 	if (!direct) {
 		const box = host.getBoundingClientRect();
 		const child = canvas.getBoundingClientRect();
@@ -134,4 +130,86 @@ export const getProjectedCanvas = (
 			fit.sourceHeight,
 		),
 	};
+};
+
+// Chromium flattens a clipped canvas with its rounded mask or a painted
+// overlay at layout resolution before tilting the group. A lone rectangular
+// bitmap can instead be sampled directly from its backing store.
+export const isClippedCanvasGroup = (
+	host: Element,
+	style: CSSStyleDeclaration,
+	visibility: WeakMap<Element, string>,
+) => {
+	const canvas = host.firstElementChild;
+	if (
+		!(canvas instanceof HTMLCanvasElement) ||
+		host.childElementCount > 2 ||
+		style.overflow !== 'hidden' ||
+		style.padding !== '0px' ||
+		host.shadowRoot ||
+		visibility.get(canvas) !== 'visible'
+	)
+		return false;
+	const bitmap = getComputedStyle(canvas);
+	if (
+		bitmap.transform !== 'none' ||
+		bitmap.translate !== 'none' ||
+		bitmap.scale !== 'none' ||
+		bitmap.rotate !== 'none' ||
+		bitmap.filter !== 'none' ||
+		bitmap.opacity !== '1' ||
+		bitmap.maskImage !== 'none' ||
+		bitmap.clipPath !== 'none' ||
+		bitmap.imageRendering !== 'auto'
+	)
+		return false;
+	const box = host.getBoundingClientRect();
+	const child = canvas.getBoundingClientRect();
+	if (
+		!box.width ||
+		!box.height ||
+		box.x !== child.x ||
+		box.y !== child.y ||
+		box.width !== child.width ||
+		box.height !== child.height
+	)
+		return false;
+	const overlay = canvas.nextElementSibling;
+	if (!overlay) {
+		const corners = parseBorderRadius({
+			borderRadius: style.borderRadius,
+			width: box.width,
+			height: box.height,
+		});
+		return Object.values(corners).some(
+			({horizontal, vertical}) => horizontal > 0 && vertical > 0,
+		);
+	}
+
+	const paint = getComputedStyle(overlay);
+	if (
+		visibility.get(overlay) !== 'visible' ||
+		paint.contentVisibility === 'hidden' ||
+		paint.clip !== 'auto' ||
+		paint.clipPath !== 'none' ||
+		paint.transform !== 'none' ||
+		paint.opacity === '0' ||
+		paint.filter !== 'none' ||
+		paint.backdropFilter !== 'none' ||
+		paint.mixBlendMode !== 'normal' ||
+		// The transparency helper only recognizes computed RGB colors.
+		// Unknown alpha must not cost the underlying canvas its resolution.
+		!/^rgba?\(/.test(paint.backgroundColor) ||
+		isColorTransparent(paint.backgroundColor)
+	)
+		return false;
+	const area = overlay.getBoundingClientRect();
+	return (
+		area.width > 0 &&
+		area.height > 0 &&
+		area.left < box.right &&
+		area.right > box.left &&
+		area.top < box.bottom &&
+		area.bottom > box.top
+	);
 };

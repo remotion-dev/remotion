@@ -536,6 +536,19 @@ Opens a registered composition by ID. From v4.0.540, the tool acknowledges after
 }
 ```
 
+### `open_settings`
+
+Available in the new Studio layout. Opens the Settings tab or selects it if it is already open.
+Takes no arguments and returns once Studio has selected the tab.
+
+```ts title="Output"
+{
+  currentContent: {
+    type: 'settings';
+  }
+}
+```
+
 ### `get_sequences`
 
 Returns the timeline sequences mounted for the current composition, including their hierarchy, timing, effects, source stack and selection support.
@@ -1209,7 +1222,8 @@ To pause an output and return to this frame, call `pause`, then `seek_to_frame` 
 
 #### `currentContent`
 
-Identifies the open canvas content. Server outputs report their path; local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
+Identifies the open canvas content. When Settings is active in the new Studio layout, `currentContent` is `{type: 'settings'}`.
+Server outputs report their path. Local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
 
 ### `get_selection`
 

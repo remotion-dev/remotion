@@ -63,6 +63,12 @@ export type {
 	TimelineLayerMoveResult,
 } from './timeline-layer-move';
 export type {TimelineLayerMoveReason} from './sequence-actions';
+export {getTimelineLayerTrim} from './timeline-layer-trim';
+export type {
+	TimelineLayerTrim,
+	TimelineLayerTrimResult,
+} from './timeline-layer-trim';
+export type {TimelineLayerTrimReason} from './sequence-actions';
 export {
 	getCanvasLayerMove,
 	getCanvasLayerMoveChanges,
@@ -70,6 +76,33 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
+export {
+	getCanvasLayerScale,
+	getCanvasLayerScaleEdge,
+	startCanvasLayerScaleDrag,
+} from './canvas-layer-scale';
+export type {
+	CanvasLayerScale,
+	CanvasLayerScaleEdge,
+	CanvasLayerScaleReason,
+	CanvasLayerScaledLayers,
+	CanvasOutlineEdge,
+} from './canvas-layer-scale';
+export {
+	getCanvasLayerRotation,
+	getCanvasLayerRotationPivot,
+	startCanvasLayerRotationDrag,
+} from './canvas-layer-rotation';
+export type {
+	CanvasLayerRotation,
+	CanvasLayerRotationReason,
+} from './canvas-layer-rotation';
+export {useCanvasOutlines} from './use-canvas-outlines';
+export type {
+	CanvasOutlines,
+	CanvasOutlineTargetsOptions,
+} from './use-canvas-outlines';
+export {getCanvasSelectableOutlines} from './outline-targets';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
@@ -150,6 +183,11 @@ export type {
 	TimelineEffectDuplicationOptions,
 	TimelineEffectDuplicationReason,
 } from './effects';
+export {getAssetType} from './asset-type';
+export type {AssetType} from './asset-type';
+export {getDroppedMediaUrl} from './dropped-media-url';
+export {getLayerAddition} from './layer-addition';
+export type {LayerAddition} from './layer-addition';
 export {
 	getTimelineDuplicatedSelection,
 	getTimelineLayerDuplication,
@@ -246,4 +284,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SelectedOutlineScaleDragState,
+	SelectedOutlineRotationDragState,
 } from './editor-internals';

@@ -11,7 +11,7 @@ import type {WebRendererOnArtifact} from './artifact';
 import {handleArtifacts} from './artifact';
 import {createBackgroundKeepalive} from './background-keepalive';
 import {checkForError, createScaffold} from './create-scaffold';
-import {supportsNativeHtmlInCanvas} from './html-in-canvas';
+import {getCapturePlan} from './drawing/capture-plan';
 import {makeInternalState} from './internal-state';
 import type {CompositionCalculateMetadataOrExplicit} from './props-if-has-props';
 import type {InputPropsIfHasProps} from './render-media-on-web';
@@ -197,29 +197,12 @@ async function internalRenderImagesOnWeb<
 		htmlInCanvasContext,
 	} = scaffold;
 
-	if (allowHtmlInCanvas && !htmlInCanvasContext) {
-		if (!supportsNativeHtmlInCanvas()) {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
-				shouldWarn: false,
-			});
-		} else {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
-				shouldWarn: true,
-			});
-		}
-	} else if (!allowHtmlInCanvas) {
-		onHtmlInCanvasLayerOutcome({
-			native: false,
-			reason: 'allowHtmlInCanvas is false; using the built-in DOM composer.',
-			shouldWarn: false,
-		});
-	}
+	const setup = getCapturePlan(div, scale, {
+		type: 'setup',
+		allowHtmlInCanvas,
+		context: htmlInCanvasContext,
+	});
+	if (setup?.outcome) onHtmlInCanvasLayerOutcome(setup.outcome);
 
 	const artifactsHandler = handleArtifacts();
 	using keepalive = createBackgroundKeepalive({

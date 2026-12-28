@@ -1,15 +1,31 @@
 import {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
+import type {RuntimeValueStore} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHoverController} from './hover';
 import {useEditorHover} from './hover';
-import type {CanvasOutlineTarget} from './outline-geometry';
+import type {
+	CanvasOutline,
+	CanvasOutlineCrop,
+	CanvasOutlineTarget,
+} from './outline-geometry';
 import type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
 import {orderCanvasOutlinesForRendering} from './outline-order';
+import {
+	getCanvasActiveOutlineTargets,
+	getCanvasOutlineLayoutTargets,
+	getCanvasVisibleOutlineTargets,
+	getEditorSelectedSequenceKeys,
+	getEditorSequenceKeysContainingSelection,
+	type CanvasOutlineLayoutTarget,
+	type CanvasSelectableOutline,
+} from './outline-targets';
+import type {EditorSelectionItem} from './selection';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 import {useCanvasOutlineMeasurements} from './use-canvas-outline-measurements';
+import {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
 
 export type CanvasOutlineRenderTarget = Omit<
 	CanvasOutlineTarget,
@@ -20,19 +36,43 @@ export type CanvasOutlineRenderTarget = Omit<
 		readonly showSelectedOutline: boolean;
 	};
 
+/** The measured outlines of `useCanvasOutlines()`. */
+export type CanvasOutlines<Target extends CanvasOutlineLayoutTarget> = {
+	/** Back to front. Drawn in this order, the last one is on top. */
+	readonly outlines: readonly CanvasOutline[];
+	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
+	/** The layers that were measured, also those without an outline. */
+	readonly targets: readonly Target[];
+	readonly targetsByKey: ReadonlyMap<string, Target>;
+	readonly hoveredNodePathKey: string | null;
+};
+
+/** What `getTargets()` of `useCanvasOutlines()` is called with. */
+export type CanvasOutlineTargetsOptions = {
+	readonly targets: readonly CanvasOutlineLayoutTarget[];
+	/** By `sequence.controls.runtimeValues`, for the layers of `runtimeValueLayers`. */
+	readonly runtimeValuesByStore: ReadonlyMap<
+		RuntimeValueStore,
+		Readonly<Record<string, unknown>>
+	>;
+	readonly frame: number;
+};
+
 /** Measure and order a host's outline targets without subscribing to playback. */
-export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
+const useMeasuredCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 	contentRoot,
 	targets,
 	sequences,
 	hoverController,
 	freezeOrder,
+	clearStaleCanvasHover,
 }: {
 	readonly contentRoot: HTMLElement;
 	readonly targets: readonly Target[];
 	readonly sequences: readonly CanvasOutlineSequenceParent[];
 	readonly hoverController: EditorHoverController;
 	readonly freezeOrder: boolean;
+	readonly clearStaleCanvasHover: boolean;
 }) => {
 	const hover = useEditorHover(hoverController);
 	const hoveredNodePathKey = hover?.nodePathKey ?? null;
@@ -158,6 +198,7 @@ export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 
 	useEffect(() => {
 		if (
+			!clearStaleCanvasHover ||
 			hover?.source !== 'canvas' ||
 			(targetsByKey.has(hover.key) && outlinesByKey.has(hover.key))
 		) {
@@ -169,12 +210,182 @@ export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 				? null
 				: current,
 		);
-	}, [hover, hoverController, outlinesByKey, targetsByKey]);
+	}, [
+		clearStaleCanvasHover,
+		hover,
+		hoverController,
+		outlinesByKey,
+		targetsByKey,
+	]);
 
 	return {
-		outlines,
 		outlinesForRendering,
 		outlinesByKey,
+		targetsByKey,
+		hoveredNodePathKey,
+	};
+};
+
+/** Picks, measures and orders the outlines of the layers that are active at the current frame. */
+export const useCanvasOutlines = <
+	Target extends CanvasOutlineLayoutTarget & {
+		readonly crop: CanvasOutlineCrop;
+	} = CanvasOutlineLayoutTarget & {readonly crop: CanvasOutlineCrop},
+>({
+	contentRoot,
+	selectableOutlines,
+	sequences,
+	frame,
+	selectedItems,
+	hoverController,
+	measureAll,
+	freezeOrder,
+	clearStaleCanvasHover,
+	runtimeValueLayers,
+	getTargets,
+}: {
+	/** The hook measures the outlines in the CSS pixels of this element. */
+	readonly contentRoot: HTMLElement;
+	readonly selectableOutlines: readonly CanvasSelectableOutline[];
+	/** Every sequence with its parent, for the stacking order. */
+	readonly sequences: readonly CanvasOutlineSequenceParent[];
+	readonly frame: number;
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly hoverController: EditorHoverController;
+	/** Measure every layer at the frame, not only selected and hovered ones. */
+	readonly measureAll: boolean;
+	/** Keep the stacking order, for example while a layer is dragged. */
+	readonly freezeOrder: boolean;
+	/** Clear a hover with the source `'canvas'` once its layer has no outline here. Only for the application that sets canvas hovers. */
+	readonly clearStaleCanvasHover: boolean;
+	/** Which active layers' runtime values are read for the targets. */
+	readonly runtimeValueLayers: 'active' | 'selected';
+	/** Adds the crop to each layer, and any field that the application needs. */
+	readonly getTargets: (
+		options: CanvasOutlineTargetsOptions,
+	) => readonly Target[];
+}): CanvasOutlines<Target> => {
+	const hover = useEditorHover(hoverController);
+	const hoveredTimelineNodePathKey =
+		hover?.source === 'timeline' ? hover.nodePathKey : null;
+	const selectedSequenceKeys = useMemo(
+		() => getEditorSelectedSequenceKeys(selectedItems),
+		[selectedItems],
+	);
+	const sequenceKeysContainingSelection = useMemo(
+		() => getEditorSequenceKeysContainingSelection(selectedItems),
+		[selectedItems],
+	);
+	const activeOutlineCandidates = useMemo(
+		() =>
+			getCanvasActiveOutlineTargets({
+				targets: selectableOutlines,
+				selectedSequenceKeys,
+				sequenceKeysContainingSelection,
+				hoveredNodePathKey: hoveredTimelineNodePathKey,
+				measureAll,
+			}),
+		[
+			hoveredTimelineNodePathKey,
+			measureAll,
+			selectableOutlines,
+			selectedSequenceKeys,
+			sequenceKeysContainingSelection,
+		],
+	);
+	const selectableOutlinesForLayout = useMemo(
+		() =>
+			getCanvasActiveOutlineTargets({
+				targets: getCanvasVisibleOutlineTargets({
+					targets: activeOutlineCandidates,
+					timelinePosition: frame,
+				}),
+				selectedSequenceKeys,
+				sequenceKeysContainingSelection,
+				hoveredNodePathKey: hoveredTimelineNodePathKey,
+				measureAll,
+			}),
+		[
+			activeOutlineCandidates,
+			frame,
+			hoveredTimelineNodePathKey,
+			measureAll,
+			selectedSequenceKeys,
+			sequenceKeysContainingSelection,
+		],
+	);
+	const outlineRuntimeControls = useMemo(() => {
+		return activeOutlineCandidates.flatMap(({key, sequence}) => {
+			if (
+				runtimeValueLayers === 'selected' &&
+				!selectedSequenceKeys.has(key) &&
+				!sequenceKeysContainingSelection.has(key)
+			) {
+				return [];
+			}
+
+			return sequence.controls ? [sequence.controls] : [];
+		});
+	}, [
+		activeOutlineCandidates,
+		runtimeValueLayers,
+		selectedSequenceKeys,
+		sequenceKeysContainingSelection,
+	]);
+	const outlineRuntimeSnapshots = useEditorRuntimeValueSnapshots(
+		outlineRuntimeControls,
+	);
+	const outlineRuntimeValuesByStore = useMemo(
+		() =>
+			new Map(
+				outlineRuntimeControls.map((controls, index) => [
+					controls.runtimeValues,
+					outlineRuntimeSnapshots[index],
+				]),
+			),
+		[outlineRuntimeControls, outlineRuntimeSnapshots],
+	);
+
+	const targets = useMemo(
+		() =>
+			getTargets({
+				targets: getCanvasOutlineLayoutTargets({
+					selectableOutlines: selectableOutlinesForLayout,
+					selectedSequenceKeys,
+					sequenceKeysContainingSelection,
+					targetKey: null,
+				}),
+				runtimeValuesByStore: outlineRuntimeValuesByStore,
+				frame,
+			}),
+		[
+			frame,
+			getTargets,
+			outlineRuntimeValuesByStore,
+			selectableOutlinesForLayout,
+			selectedSequenceKeys,
+			sequenceKeysContainingSelection,
+		],
+	);
+
+	const {
+		outlinesForRendering,
+		outlinesByKey,
+		targetsByKey,
+		hoveredNodePathKey,
+	} = useMeasuredCanvasOutlines({
+		contentRoot,
+		targets,
+		sequences,
+		hoverController,
+		freezeOrder,
+		clearStaleCanvasHover,
+	});
+
+	return {
+		outlines: outlinesForRendering,
+		outlinesByKey,
+		targets,
 		targetsByKey,
 		hoveredNodePathKey,
 	};

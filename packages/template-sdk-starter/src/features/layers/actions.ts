@@ -5,16 +5,19 @@ import {
   getEditorKeyframeValueChange,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
+  getLayerAddition,
   getTimelineDeletion,
   getTimelineDuplicatedSelection,
   getTimelineLayerDuplication,
   getTimelineLayerMove,
+  getTimelineLayerTrim,
   getTimelineSelectionAfterDeletion,
   getEditorSequenceSplit,
   type EditorSelectionInteraction,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineLayerMoveResult,
+  type TimelineLayerTrimResult,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
 import {
@@ -23,6 +26,7 @@ import {
   deleteNodes as deleteNodesCodemod,
   duplicateNodes as duplicateNodesCodemod,
   reorderNodes as reorderNodesCodemod,
+  resolveCompositionComponent,
   splitSequences,
   updateNodeProps,
   wrapNode,
@@ -33,6 +37,7 @@ import {
 import type { InteractivitySchema } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
 import type { ProjectFiles } from "../project/project-files";
+import { readMedia } from "./dropped-media";
 import {
   getRepeatedLayersConfirmation,
   getReorderReasonText,
@@ -42,9 +47,21 @@ import {
   getLayerReorderSources,
   getNeighborLayer,
 } from "./layer-reorder";
-import { getNodeReference, type ResolvedLayer } from "./layers";
+import {
+  getNodeReference,
+  resolveSequenceNodePaths,
+  type ResolvedLayer,
+} from "./layers";
+import { getMediaRefusalText } from "./media-texts";
 import { commitNodeChanges } from "./node-changes";
 import { createGetSourceStatus } from "./source-status";
+
+// A playback rate turns whole frames into values like 50.00000000000001.
+const withoutFloatNoise = (value: number) => {
+  const rounded = Math.round(value);
+  const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
+  return Math.abs(value - rounded) <= tolerance ? rounded : value;
+};
 
 export const createLayerActions = (core: ActionCore) => {
   const {
@@ -55,11 +72,12 @@ export const createLayerActions = (core: ActionCore) => {
     applyCodemod,
     applyPreviewedCodemod,
     resolveNode,
+    getProject,
     requireComposition,
     currentFrame,
   } = core;
 
-  let duplicatedNodes: {
+  let newNodes: {
     files: ProjectFiles;
     nodes: NodeReference[];
   } | null = null;
@@ -176,19 +194,19 @@ export const createLayerActions = (core: ActionCore) => {
         return result;
       });
       if (duplicated) {
-        duplicatedNodes = { files: sourceState.current.files, nodes: copies };
+        newNodes = { files: sourceState.current.files, nodes: copies };
       }
 
       return duplicated;
     },
-    selectDuplicatedLayers: () => {
+    selectNewLayers: () => {
       const { state, host, layers } = ref.current;
-      if (duplicatedNodes === null || !host) {
+      if (newNodes === null || !host) {
         return;
       }
 
-      if (state.files !== duplicatedNodes.files) {
-        duplicatedNodes = null;
+      if (state.files !== newNodes.files) {
+        newNodes = null;
         return;
       }
 
@@ -196,16 +214,25 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
+      const tracks = layers.map(({ track }) => track);
+      const nodePaths = resolveSequenceNodePaths(tracks, getProject());
       const items = getTimelineDuplicatedSelection({
-        layers: layers.map(({ track }) => track),
-        nodes: duplicatedNodes.nodes.map(({ filePath, nodePath }) => ({
+        layers: tracks.filter(({ sequence, nodePathInfo }) => {
+          const resolved = nodePaths[sequence.controls?.overrideId ?? ""];
+          return (
+            resolved === undefined ||
+            JSON.stringify(resolved.nodePath) ===
+              JSON.stringify(nodePathInfo?.sequenceSubscriptionKey.nodePath)
+          );
+        }),
+        nodes: newNodes.nodes.map(({ filePath, nodePath }) => ({
           absolutePath: filePath,
           nodePath,
         })),
         effectIndices: null,
       });
       if (items !== null) {
-        duplicatedNodes = null;
+        newNodes = null;
         host.controller.selection.setSelectedItems(items);
       }
     },
@@ -463,6 +490,53 @@ export const createLayerActions = (core: ActionCore) => {
         ],
         false,
       ),
+    getLayerTrim: (layer: ResolvedLayer, edge: "start" | "end") => {
+      const { host, compositionDurationInFrames } = ref.current;
+      if (!host) {
+        return null;
+      }
+
+      const { layers, selection } = host.controller;
+      return getTimelineLayerTrim({
+        edge,
+        layers: layers.getSnapshot(),
+        sequences: layers.getSequences(),
+        draggedNodePathInfo: layer.nodePathInfo,
+        selectedItems: selection.getSnapshot().selectedItems,
+        compositionDurationInFrames,
+        getSourceStatus: createGetSourceStatus(core),
+        getMediaDurationInSeconds: () => null,
+        getMediaDurationDragLimits: null,
+      });
+    },
+    previewLayerTrim: ({ optimisticValues }: TimelineLayerTrimResult) => {
+      for (const value of optimisticValues) {
+        ref.current.host?.sourceVersions.optimisticValues.set({
+          ...value,
+          value: {
+            type: "static",
+            value: withoutFloatNoise(value.value.value),
+          },
+        });
+      }
+    },
+    cancelLayerTrim: (nodePathInfos: readonly SequenceNodePathInfo[]) => {
+      for (const nodePathInfo of nodePathInfos) {
+        ref.current.host?.sourceVersions.optimisticValues.clear(nodePathInfo);
+      }
+    },
+    commitLayerTrim: ({ propChanges }: TimelineLayerTrimResult) =>
+      commitNodeChanges(
+        core,
+        propChanges.map((change) => ({
+          ...change,
+          value:
+            typeof change.value === "number"
+              ? withoutFloatNoise(change.value)
+              : change.value,
+        })),
+        false,
+      ),
     renameNode: (node: NodeReference, name: string) =>
       applyCodemod((project) =>
         updateNodeProps({
@@ -490,20 +564,79 @@ export const createLayerActions = (core: ActionCore) => {
           },
         }),
       ),
-    addMedia: (type: "image" | "video" | "audio", src: string) =>
-      addElementAtPlayhead(() =>
-        type === "image"
-          ? createElement({
-              component: "CanvasImage",
-              importPath: "remotion",
-              props: { src },
-            })
-          : createElement({
-              component: type === "video" ? "Video" : "Audio",
-              importPath: "@remotion/media",
-              props: { src },
-            }),
-      ),
+    addMedia: async ({
+      url,
+      acceptDataUrl,
+      dropPosition,
+      frame,
+      preferCompositionStart,
+    }: {
+      url: string | null;
+      acceptDataUrl: boolean;
+      dropPosition: { centerX: number; centerY: number } | null;
+      frame: number;
+      preferCompositionStart: boolean;
+    }) => {
+      try {
+        const { activeComposition, compositionFile } = requireComposition();
+        const composition = {
+          compositionFile,
+          compositionId: activeComposition.id,
+        };
+        const { compositionWidth, compositionHeight, compositionFps } =
+          ref.current;
+        const { canAddContent } = resolveCompositionComponent({
+          project: getProject(),
+          ...composition,
+        });
+        if (!canAddContent) {
+          throw new Error(getMediaRefusalText("no-content-accepted"));
+        }
+
+        const media = await readMedia({ address: url, acceptDataUrl });
+        if (media.type === "refused") {
+          throw new Error(getMediaRefusalText(media.reason));
+        }
+
+        const { element, from } = getLayerAddition({
+          element: {
+            type: "asset",
+            assetType: media.assetType,
+            src: media.src,
+            srcType: "remote",
+            dimensions: media.dimensions,
+            durationInSeconds: media.durationInSeconds,
+          },
+          compositionDimensions: {
+            width: compositionWidth,
+            height: compositionHeight,
+          },
+          fps: compositionFps,
+          dropPosition,
+          frame,
+          preferCompositionStart,
+        });
+        const nodes: NodeReference[] = [];
+        const added = applyCodemod((project) => {
+          const result = addElement({
+            project,
+            element,
+            from,
+            target: { type: "composition", ...composition },
+          });
+          nodes.push(result.insertedNode);
+          return result;
+        });
+        if (added) {
+          newNodes = { files: sourceState.current.files, nodes };
+        }
+
+        return added;
+      } catch (error) {
+        notifyError(error);
+        return false;
+      }
+    },
     addComponent: (importName: string, importPath: string) =>
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),

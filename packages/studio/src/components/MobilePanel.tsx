@@ -51,15 +51,10 @@ export default function MobilePanel({
 				document.activeElement === document.body ||
 				panelElement?.contains(document.activeElement)
 			) {
-				const trigger = experimentalLayout
-					? document.querySelector<HTMLButtonElement>(
-							`button[data-sidebar-panel="${selectedSidebarPanel}"]`,
-						)
-					: originalToggle;
-				trigger?.focus();
+				originalToggle?.focus();
 			}
 		};
-	}, [experimentalLayout, selectedSidebarPanel]);
+	}, []);
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<HTMLDivElement>) => {

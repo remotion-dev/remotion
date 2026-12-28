@@ -101,17 +101,89 @@ export const drawRoundedCanvas = ({
 		return false;
 	const {a, b, c, d} = ctx.getTransform();
 	if (!a || !b || a !== d || b !== -c) return false;
+	const length = Math.hypot(a, b);
+	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
+	let x = destX;
+	let y = destY;
+	let cropWidth = destWidth;
+	let cropHeight = destHeight;
 	if (style.borderRadius === '0px') {
 		const parent = canvas.parentElement;
 		if (!parent) return false;
 		const outer = getComputedStyle(parent);
-		if (
-			outer.borderRadius === '0px' ||
-			outer.overflow !== 'hidden' ||
-			outer.padding !== '0px' ||
-			outer.borderWidth !== '0px'
-		)
-			return false;
+		if (outer.padding !== '0px' || outer.borderWidth !== '0px') return false;
+		if (outer.borderRadius === '0px') {
+			// A positioned wrapper can move the video within the rounded viewport.
+			// Anchor the sampling grid at the viewport, preserving the bitmap offset.
+			const viewport = parent.parentElement;
+			if (
+				!viewport ||
+				parent.offsetParent !== viewport ||
+				(outer.position !== 'absolute' && outer.position !== 'relative') ||
+				outer.overflow !== 'visible' ||
+				style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.scale !== 'none' ||
+				style.rotate !== 'none' ||
+				style.offsetPath !== 'none' ||
+				outer.transform !== 'none' ||
+				outer.translate !== 'none' ||
+				outer.scale !== 'none' ||
+				outer.rotate !== 'none' ||
+				outer.offsetPath !== 'none' ||
+				outer.clipPath !== 'none' ||
+				outer.maskImage !== 'none' ||
+				outer.mixBlendMode !== 'normal' ||
+				outer.backdropFilter !== 'none' ||
+				outer.opacity !== '1' ||
+				outer.filter !== 'none' ||
+				parent.currentCSSZoom !== 1 ||
+				viewport.scrollTop ||
+				viewport.scrollLeft ||
+				parseFloat(outer.width) !== destWidth ||
+				parseFloat(outer.height) !== destHeight
+			)
+				return false;
+			const box = getComputedStyle(viewport);
+			if (
+				box.borderRadius === '0px' ||
+				(box.overflow !== 'hidden' && box.overflow !== 'clip') ||
+				(box.overflow === 'clip' && box.overflowClipMargin !== '0px') ||
+				box.padding !== '0px' ||
+				box.borderWidth !== '0px'
+			)
+				return false;
+			// With zero border and padding, the used CSS size is the clip size.
+			// clientWidth and clientHeight lose fractional pixels before export scaling.
+			const viewportWidth = parseFloat(box.width);
+			const viewportHeight = parseFloat(box.height);
+			if (!Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight))
+				return false;
+			// A snapped destination already includes the rounded layout offset.
+			// For a fractional destination, subtract the used inset instead.
+			const left = parseFloat(outer.left);
+			const top = parseFloat(outer.top);
+			if (
+				!Number.isFinite(left) ||
+				!Number.isFinite(top) ||
+				outer.marginLeft !== '0px' ||
+				outer.marginTop !== '0px' ||
+				left > 0 ||
+				top > 0 ||
+				left + destWidth < viewportWidth ||
+				top + destHeight < viewportHeight
+			)
+				return false;
+			if (
+				Math.abs(left - parent.offsetLeft) > 0.5 ||
+				Math.abs(top - parent.offsetTop) > 0.5
+			)
+				return false;
+			x -= Number.isInteger(destX) ? parent.offsetLeft : left;
+			y -= Number.isInteger(destY) ? parent.offsetTop : top;
+			cropWidth = viewportWidth;
+			cropHeight = viewportHeight;
+		} else if (outer.overflow !== 'hidden') return false;
 		const child = canvas.getBoundingClientRect();
 		const clip = parent.getBoundingClientRect();
 		if (
@@ -123,10 +195,8 @@ export const drawRoundedCanvas = ({
 			return false;
 	}
 
-	const length = Math.hypot(a, b);
-	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
-	const width = destWidth * scale;
-	const height = destHeight * scale;
+	const width = cropWidth * scale;
+	const height = cropHeight * scale;
 	const w = Math.ceil(width);
 	const h = Math.ceil(height);
 	if (!fitsCropBudget(w, h)) return false;
@@ -135,8 +205,16 @@ export const drawRoundedCanvas = ({
 	if (!layer) return false;
 	// Only reuse the backing allocation. A canvas can change every frame.
 	layer.clearRect(0, 0, w, h);
-	layer.drawImage(canvas, 0, 0, width, height);
-	ctx.drawImage(layer.canvas, destX, destY, w / scale, h / scale);
+	// Keep the full fitted bitmap on its original sampling grid. Clipping the
+	// source first changes the texture coordinates when rotating a cover crop.
+	layer.drawImage(
+		canvas,
+		(fit.bitmap.x - x) * scale,
+		(fit.bitmap.y - y) * scale,
+		fit.bitmap.width * scale,
+		fit.bitmap.height * scale,
+	);
+	ctx.drawImage(layer.canvas, x, y, w / scale, h / scale);
 	return true;
 };
 

@@ -96,6 +96,7 @@ export const makeInternalState = ({
 		zoomedCanvas: null as HTMLCanvasElement | null,
 		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
+		uniformCellBorders: new WeakMap<HTMLTableElement, boolean>(),
 		fillClips: new WeakMap<Element, DOMRect>(),
 		overflowClips: new Set<
 			(
@@ -114,19 +115,16 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
-		generatedOpacity: null as {
-			host: Element;
-			value: number;
-			applied: boolean;
-		} | null,
 		projectedBackdrop: null as {
+			fading: boolean;
+			masked: boolean;
 			element: Element;
 			canvas: OffscreenCanvas;
 			parent: DOMRect;
+			origin: {x: number; y: number} | null;
 			rect: DOMRect;
 			matrix: DOMMatrix;
 		} | null,
-		generatedHostMatrix: null as DOMMatrix | null,
 		backdropRoot: null as {
 			element: Element;
 			tinted: boolean;

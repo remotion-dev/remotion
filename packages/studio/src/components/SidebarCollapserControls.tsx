@@ -1,4 +1,5 @@
 import React, {useCallback, useContext, useEffect} from 'react';
+import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
@@ -35,8 +36,6 @@ export const SidebarCollapserControl: React.FC<{
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
-		selectedSidebarPanel,
-		toggleSidebarPanel,
 		rightSidebarTemporaryExpansion,
 		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
@@ -44,6 +43,8 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedStateRight,
 		sidebarCollapsedDuringDrag,
 	} = useContext(SidebarContext);
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsActive = canvasContent?.type === 'settings';
 	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const keybindings = useKeybinding();
 	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
@@ -55,11 +56,6 @@ export const SidebarCollapserControl: React.FC<{
 	const rightSidebarStatus = useResponsiveSidebarStatus('right');
 
 	const toggleLeft = useCallback(() => {
-		if (experimentalNewLayout) {
-			toggleSidebarPanel(selectedSidebarPanel);
-			return;
-		}
-
 		if (mobileLayout || leftSidebarOverlayOpen) {
 			setLeftSidebarOverlayOpen((open) => !open);
 			return;
@@ -76,9 +72,6 @@ export const SidebarCollapserControl: React.FC<{
 			right: null,
 		});
 	}, [
-		experimentalNewLayout,
-		selectedSidebarPanel,
-		toggleSidebarPanel,
 		leftSidebarOverlayOpen,
 		leftSidebarStatus,
 		mobileLayout,
@@ -200,7 +193,7 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	useEffect(() => {
-		if (side === 'right' && !experimentalNewLayout) {
+		if (side !== 'left') {
 			return;
 		}
 
@@ -216,7 +209,7 @@ export const SidebarCollapserControl: React.FC<{
 		const zen = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'toggleBothSidebars',
-			callback: toggleBoth,
+			callback: settingsActive ? toggleLeft : toggleBoth,
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -226,10 +219,10 @@ export const SidebarCollapserControl: React.FC<{
 			left.unregister();
 			zen.unregister();
 		};
-	}, [experimentalNewLayout, keybindings, side, toggleBoth, toggleLeft]);
+	}, [keybindings, side, toggleBoth, toggleLeft, settingsActive]);
 
 	useEffect(() => {
-		if (side !== 'right') {
+		if (side !== 'right' || settingsActive) {
 			return;
 		}
 
@@ -245,18 +238,20 @@ export const SidebarCollapserControl: React.FC<{
 		return () => {
 			right.unregister();
 		};
-	}, [keybindings, side, toggleRight]);
+	}, [keybindings, side, toggleRight, settingsActive]);
 
 	const action = side === 'left' ? 'toggleLeftSidebar' : 'toggleRightSidebar';
 	const shortcut = useKeyboardShortcutLabel(action);
 	const ariaShortcut = useKeyboardShortcutAriaKeyShortcuts(action);
-	const shortcutsDisabled = areKeyboardShortcutsDisabled();
+	const disabled = side === 'right' && settingsActive;
+	const shortcutsDisabled = disabled || areKeyboardShortcutsDisabled();
 	const expanded =
+		!disabled &&
 		(side === 'left' ? leftSidebarStatus : rightSidebarStatus) === 'expanded' &&
 		sidebarCollapsedDuringDrag !== side;
 	const label =
 		side === 'left' && (mobileLayout || leftSidebarOverlayOpen)
-			? `${expanded ? 'Close' : 'Open'} compositions`
+			? `${expanded ? 'Close' : 'Open'} ${experimentalNewLayout ? 'left sidebar' : 'compositions'}`
 			: `${expanded ? 'Collapse' : 'Expand'} ${side} sidebar`;
 
 	const renderSidebarIcon: RenderInlineAction = useCallback(
@@ -310,12 +305,18 @@ export const SidebarCollapserControl: React.FC<{
 		>
 			<InlineAction
 				variant={null}
+				disabled={disabled}
 				onClick={side === 'left' ? toggleLeft : toggleRight}
 				renderAction={renderSidebarIcon}
 				unhoveredColor={LIGHT_TEXT}
 				style={side === 'left' ? {marginRight: 4} : undefined}
 				aria-label={label}
 				aria-expanded={expanded}
+				aria-controls={
+					experimentalNewLayout && side === 'left' && expanded
+						? 'remotion-explorer-panel'
+						: undefined
+				}
 				aria-keyshortcuts={
 					shortcutsDisabled ? undefined : ariaShortcut || undefined
 				}
@@ -323,7 +324,10 @@ export const SidebarCollapserControl: React.FC<{
 		</ActionTooltip>
 	);
 
-	if (side === 'left' && (mobileLayout || leftSidebarOverlayOpen)) {
+	if (
+		disabled ||
+		(side === 'left' && (mobileLayout || leftSidebarOverlayOpen))
+	) {
 		return control;
 	}
 

@@ -80,7 +80,7 @@ const saveKeyframeMoves = ({
 		setPropStatusesBatch: preview.setPropStatusesBatch,
 		clientId,
 	})
-		.then((response) => preview.acknowledgeKeyframes(response.results))
+		.then((response) => preview.acknowledgeKeyframes(response.results, null))
 		.catch((error) => {
 			onError();
 			showNotification(

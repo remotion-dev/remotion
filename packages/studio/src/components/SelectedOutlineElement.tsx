@@ -31,6 +31,7 @@ import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
+	type GetSelectedOutlineRotation,
 	type SelectedOutlineContextMenuOpenHandler,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
@@ -54,6 +55,7 @@ import {
 } from './Timeline/TimelineSelection';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {useDeleteTimelineItems} from './Timeline/use-delete-timeline-items';
+import {useConfigureDefaultApps} from './use-configure-default-apps';
 import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
@@ -71,6 +73,7 @@ type SelectedOutlineElementProps = {
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -97,6 +100,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	getAllDragOutlines,
 	getLatestTargetByKey,
 	getOutlineMove,
+	getOutlineRotation,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -113,6 +117,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		editorInfo,
 	} = useEditorOpening(previewServerState.type === 'connected');
 	const codingAgentInfo = useDefaultCodingAgentInfo(canConfigureApps);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {doubleClickAction} = useSettings();
 	const defaultOpenInTarget = getDefaultOpenInTarget({
 		canOpenInEditor: editorAvailable,
@@ -371,16 +376,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			editorInfo,
 			includeSourceEditItems: sourceEditingEnabled,
 			isProgrammaticallyDuplicated,
-			onConfigureApps: canConfigureApps
-				? () => {
-						setSelectedModal({
-							type: 'settings',
-							initialTab: 'apps',
-							initialPublicLicenseKey:
-								window.remotion_renderDefaults?.publicLicenseKey ?? null,
-						});
-					}
-				: null,
+			onConfigureApps,
 			onDeleteSequenceFromSource: () => {
 				if (sourceEditDisabled || previewServerState.type !== 'connected') {
 					return;
@@ -543,7 +539,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				: null,
 		});
 	}, [
-		canConfigureApps,
+		onConfigureApps,
 		compositionManagerRef,
 		codingAgentInfo,
 		confirm,
@@ -604,6 +600,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			outline.path === null ? (
 				<SelectedOutlineCanvasRotation
 					getLatestTargetByKey={getLatestTargetByKey}
+					getOutlineRotation={getOutlineRotation}
 					layoutTarget={layoutTarget}
 					onDraggingChange={onDraggingChange}
 					outline={outline}

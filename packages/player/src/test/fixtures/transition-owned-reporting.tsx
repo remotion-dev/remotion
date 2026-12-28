@@ -87,14 +87,11 @@ const main = async () => {
 		} as unknown as CanvasRenderingContext2D;
 	} as unknown as typeof HTMLCanvasElement.prototype.getContext;
 	HTMLCanvasElement.prototype.requestPaint = () => undefined;
-	HTMLCanvasElement.prototype.captureElementImage = () =>
-		({
-			width: 32,
-			height: 32,
-			close: () => {
-				closedImages++;
-			},
-		}) as ElementImage;
+	HTMLCanvasElement.prototype.captureElementImage = () => ({
+		close: () => {
+			closedImages++;
+		},
+	});
 	HTMLCanvasElement.prototype.transferControlToOffscreen = function (
 		this: HTMLCanvasElement,
 	) {

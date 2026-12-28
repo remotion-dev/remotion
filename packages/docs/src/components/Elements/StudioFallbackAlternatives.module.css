@@ -56,9 +56,8 @@
 	width: 100%;
 	margin-top: 6px;
 	padding: 6px 4px 6px 10px;
-	border: 1px solid var(--ifm-color-emphasis-300);
 	border-radius: 6px;
-	background: var(--ifm-color-emphasis-100);
+	background: color-mix(in srgb, var(--ifm-font-color-base) 6%, transparent);
 }
 
 .code {

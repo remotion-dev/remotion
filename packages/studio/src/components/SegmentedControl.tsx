@@ -1,4 +1,3 @@
-import type {PropsWithChildren} from 'react';
 import React, {useCallback, useMemo} from 'react';
 import {
 	BLACK_ALPHA_60,
@@ -52,7 +51,10 @@ const mediumItem: React.CSSProperties = {
 	padding: '3px 10px',
 };
 
-export type SegmentedControlItem = {
+export type SegmentedControlItem = Pick<
+	React.ButtonHTMLAttributes<HTMLButtonElement>,
+	'onDragEnter' | 'onDragLeave' | 'onDrop' | 'aria-description'
+> & {
 	label: React.ReactNode;
 	onClick: (() => void) | null;
 	key: string;
@@ -101,6 +103,7 @@ export const SegmentedControl: React.FC<{
 			}
 
 			event.preventDefault();
+			event.stopPropagation();
 			const direction =
 				event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
 			const next =
@@ -113,29 +116,18 @@ export const SegmentedControl: React.FC<{
 
 	return (
 		<div style={controlStyle} onKeyDown={onKeyDown}>
-			{items.map((i) => {
-				return (
-					<Item
-						key={i.key}
-						onClick={i.onClick}
-						selected={i.selected}
-						size={size}
-					>
-						{i.label}
-					</Item>
-				);
-			})}
+			{items.map((segment) => (
+				<Item key={segment.key} segment={segment} size={size} />
+			))}
 		</div>
 	);
 };
 
-const Item: React.FC<
-	PropsWithChildren<{
-		readonly selected: boolean;
-		readonly onClick: (() => void) | null;
-		readonly size: SegmentedControlSize;
-	}>
-> = ({selected, onClick, children, size}) => {
+const Item: React.FC<{
+	readonly segment: SegmentedControlItem;
+	readonly size: SegmentedControlSize;
+}> = ({segment, size}) => {
+	const {selected, onClick} = segment;
 	const {tabIndex} = useZIndex();
 
 	const itemStyle: React.CSSProperties = useMemo(() => {
@@ -159,13 +151,17 @@ const Item: React.FC<
 		<button
 			type="button"
 			aria-pressed={selected}
+			aria-description={segment['aria-description']}
 			disabled={onClick === null}
 			className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 			style={itemStyle}
 			tabIndex={tabIndex}
 			onClick={onClick ?? undefined}
+			onDragEnter={segment.onDragEnter}
+			onDragLeave={segment.onDragLeave}
+			onDrop={segment.onDrop}
 		>
-			{children}
+			{segment.label}
 		</button>
 	);
 };

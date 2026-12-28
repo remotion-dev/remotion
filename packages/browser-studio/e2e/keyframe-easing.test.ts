@@ -1,4 +1,5 @@
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -236,6 +237,18 @@ test('the easing of a prop is edited with presets, the curve, spring, hold, sett
 		],
 		options: [],
 	};
+	await page.addInitScript(() => {
+		const tools = new Map<string, unknown>();
+		Object.defineProperty(window, '__webMcpTools', {value: tools});
+		Object.defineProperty(document, 'modelContext', {
+			value: {
+				registerTool: (tool: {name: string}) => {
+					tools.set(tool.name, tool);
+					return Promise.resolve();
+				},
+			},
+		});
+	});
 	const {
 		expectRows,
 		expectSource,
@@ -285,6 +298,29 @@ export const Layers: React.FC = () => {
 		await expect(rowValue).toHaveText('12.61');
 		// The menu selects the line.
 		await expectRows(['20 60 100 20-60*', '20 100']);
+	});
+
+	await test.step('an agent reads which easing is selected through WebMCP', async () => {
+		const selection = await studio.locator('body').evaluate(() =>
+			(
+				window as typeof window & {
+					__webMcpTools: Map<
+						string,
+						{execute: (input: Record<string, unknown>) => Promise<unknown>}
+					>;
+				}
+			).__webMcpTools
+				.get('get_selection')
+				?.execute({}),
+		);
+		expect(selection).toMatchObject({
+			currentSelection: expect.stringContaining(
+				'Property "level", easing from frame 20 to 60',
+			),
+			selectedItems: [
+				{type: 'easing', fieldKey: 'level', effectIndex: null, segmentIndex: 0},
+			],
+		});
 	});
 
 	await test.step('a handle of the curve follows the pointer and stops at the edges', async () => {
@@ -846,5 +882,476 @@ export const Layers: React.FC = () => {
 		};
 		await expectSource();
 		await expectText('Meter: 10');
+	});
+});
+
+test('keyframes and easings are copied and pasted', async ({context, page}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const easeIn = 'Easing.bezier(0.42, 0, 1, 1)';
+	const snappy = spring([
+		'damping: 10',
+		'mass: 1',
+		'stiffness: 100',
+		'overshootClamping: false',
+	]);
+	const amount: Interpolation = {
+		keyframes: [
+			[20, 0],
+			[100, 0.4],
+		],
+		options: [`easing: [${snappy}]`],
+	};
+	const linearScale: Interpolation = {
+		keyframes: [
+			[20, 1],
+			[100, 2],
+		],
+		options: [],
+	};
+	const opacity: Interpolation = {
+		keyframes: [
+			[20, 0],
+			[60, 0.5],
+			[100, 1],
+		],
+		options: [`easing: [Easing.linear, ${easeIn}]`],
+	};
+	let amounts = [amount];
+	let scale = linearScale;
+	let target: Interpolation | null = null;
+	const {
+		expectBrightness,
+		expectRows,
+		expectSource,
+		line,
+		seek,
+		studio,
+		timeline,
+	} = await openTimeline({
+		page,
+		files: {},
+		getSource: () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {Easing, Interactive, interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+
+const Scene: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Interactive.Div
+			name="Target"
+			title={String(frame)}${
+				target === null
+					? ''
+					: `
+			style={{
+				opacity: ${formatInterpolation(target, 4)}
+			}}`
+			}
+		>
+			Target
+		</Interactive.Div>
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Solid
+				name="Effects"
+				width={100}
+				height={100}
+				color="black"
+				effects={[${amounts
+					.map(
+						(item) => `brightness({
+					amount: ${formatInterpolation(item, 5)}
+				})`,
+					)
+					.join(', ')}]}
+			/>
+			<Interactive.Div
+				name="Source"
+				style={{
+					scale: ${formatInterpolation(scale, 5)},
+					opacity: ${formatInterpolation(opacity, 5)},
+					rotate: \`\${frame}deg\`
+				}}
+			>
+				Source
+			</Interactive.Div>
+			<Sequence name="Fast" from={10} playbackRate={2} layout="none">
+				<Scene />
+			</Sequence>
+		</>
+	);
+};
+`,
+		firstLayer: 'Effects',
+		playhead: 120,
+	});
+	const body = studio.locator('body');
+	const press = (key: 'c' | 'd' | 'v' | 'x' | 'z') =>
+		page.keyboard.press(`ControlOrMeta+${key}`);
+	const clip = (name: string) =>
+		timeline.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
+	const keyframe = (frame: number) =>
+		timeline.getByRole('button', {
+			name: `Select keyframe at frame ${frame}`,
+			exact: true,
+		});
+	const pick = async (...items: Locator[]) => {
+		for (const [index, item] of items.entries()) {
+			await item.click({modifiers: index === 0 ? [] : ['ControlOrMeta']});
+		}
+	};
+
+	const expand = (name: string) =>
+		timeline
+			.getByRole('button', {name: `Expand ${name}`, exact: true})
+			.first()
+			.click();
+	const write = (content: Record<string, string>) =>
+		page.evaluate(
+			(texts) =>
+				navigator.clipboard.write([
+					new ClipboardItem(
+						Object.fromEntries(
+							Object.entries(texts).map(([type, text]) => [
+								type,
+								new Blob([text], {type}),
+							]),
+						),
+					),
+				]),
+			content,
+		);
+	const expectClipboard = (text: string) =>
+		expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toBe(text);
+	const expectTargetOpacity = (value: number) =>
+		expect
+			.poll(() =>
+				studio
+					.locator('.remotion-studio-composition-container')
+					.getByText('Target', {exact: true})
+					.evaluate((node) => Number(getComputedStyle(node).opacity)),
+			)
+			.toBeCloseTo(value, 2);
+
+	await body.evaluate((element) => {
+		const studioWindow = window as typeof window & {__notices: string[]};
+		studioWindow.__notices = [];
+		new MutationObserver((records) => {
+			for (const node of records.flatMap(({addedNodes}) => [...addedNodes])) {
+				const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+				while (texts.nextNode()) {
+					const text = texts.currentNode.nodeValue ?? '';
+					if (
+						/^(Cannot|Copied|Could not|Select|The copied|This layer) /.test(
+							text,
+						)
+					) {
+						studioWindow.__notices.push(text);
+					}
+				}
+			}
+		}).observe(element, {childList: true, subtree: true});
+	});
+	const expectNotices = async (notices: string[]) => {
+		await expect
+			.poll(() =>
+				body.evaluate(
+					() => (window as unknown as {__notices: string[]}).__notices,
+				),
+			)
+			.toEqual(notices);
+		await body.evaluate(() => {
+			(window as unknown as {__notices: string[]}).__notices = [];
+		});
+	};
+
+	const holdSaves = () =>
+		body.evaluate(() => {
+			const studioWindow = window as typeof window & {
+				remotion_browserStudio: BrowserStudioOperations;
+				__releaseSaves: () => void;
+			};
+			const operations = studioWindow.remotion_browserStudio;
+			const {withHistoryId} = operations;
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseSaves = () => {
+					operations.withHistoryId = withHistoryId;
+					resolve();
+				};
+			});
+			operations.withHistoryId = (id) => {
+				const scoped = withHistoryId(id);
+				if (!scoped.effects || !scoped.keyframes) {
+					throw new Error('Expected operations for effects and keyframes');
+				}
+
+				const {duplicateEffects} = scoped.effects;
+				const {addKeyframes, batchUpdateKeyframeSettings} = scoped.keyframes;
+				scoped.effects.duplicateEffects = (request) =>
+					gate.then(() => duplicateEffects(request));
+				scoped.keyframes.addKeyframes = (request) =>
+					gate.then(() => addKeyframes(request));
+				scoped.keyframes.batchUpdateKeyframeSettings = (request) =>
+					gate.then(() => batchUpdateKeyframeSettings(request));
+				return scoped;
+			};
+		});
+	const releaseSaves = () =>
+		body.evaluate(() => {
+			(window as unknown as {__releaseSaves: () => void}).__releaseSaves();
+		});
+
+	const easeInJson = '{"type":"bezier","x1":0.42,"y1":0,"x2":1,"y2":1}';
+	const springJson =
+		'{"type":"spring","allowTail":null,"damping":10,"durationRestThreshold":null,"mass":1,"overshootClamping":false,"stiffness":100}';
+	const keyframePayload = `{"type":"keyframe","version":1,"remotionClipboard":"keyframe","fieldType":"number","field":{"type":"sequence","fieldKey":"style.opacity"},"keyframes":[{"frameOffset":0,"value":0.5},{"frameOffset":40,"value":1}],"easing":[${easeInJson}]}`;
+	const easingPayload = `{"type":"easing","version":1,"remotionClipboard":"easing","easing":${easeInJson}}`;
+	const springPayload = `{"type":"easing","version":1,"remotionClipboard":"easing","easing":${springJson}}`;
+	const cutEffect = `<span data-remotion-effects-clipboard="${encodeURIComponent(
+		JSON.stringify({
+			envelopeVersion: 1,
+			payload: {
+				type: 'effects-additive',
+				version: 3,
+				remotionClipboard: 'effects',
+				effects: [
+					{
+						callee: 'brightness',
+						importPath: '@remotion/effects/brightness',
+						params: {},
+					},
+				],
+			},
+			sourceIdentity: null,
+			originalEffectIndices: [],
+		}),
+	)}">1 Remotion effect</span>`;
+	const rows = ['20 100', '20 100', '20 60 100'];
+
+	await expand('track properties');
+	await expand('Effects section');
+	await expand('brightness() section');
+	await expand('track properties');
+	await expectRows(rows);
+
+	await test.step('keyframes that are not one range of one prop are not copied', async () => {
+		await write({'text/plain': 'nothing'});
+		await pick(keyframe(60), line(20, 60));
+		await press('c');
+		await pick(keyframe(20).nth(2), keyframe(100).nth(2));
+		await press('c');
+		await pick(keyframe(20).first(), keyframe(20).nth(2));
+		await press('c');
+		await expectNotices(
+			Array(3).fill(
+				'Select a continuous keyframe range from one property to copy',
+			),
+		);
+		await expectClipboard('nothing');
+	});
+
+	await test.step('keyframes are pasted onto a layer in a faster parent, twice before the first paste is saved', async () => {
+		await pick(keyframe(60), line(60, 100), keyframe(100).nth(2));
+		await press('c');
+		await expectClipboard(keyframePayload);
+		await press('x');
+		await expectRows(['20 100', '20 100', '20 60* 100* 60-100*']);
+		await clip('Target').click();
+		await holdSaves();
+		await press('v');
+		await expand('track properties');
+		await expectRows([...rows, '120 160']);
+		await seek(140);
+		await expectTargetOpacity(0.5 + 0.5 * 0.3154);
+		await press('v');
+		await expectRows([...rows, '120 140 180']);
+		await expectTargetOpacity(0.5);
+		await expectSource();
+		await releaseSaves();
+		const clamp = ["extrapolateLeft: 'clamp'", "extrapolateRight: 'clamp'"];
+		// Frame 140 of the composition is frame 260 of the target.
+		target = {
+			keyframes: [
+				[220, 0.5],
+				[260, 0.5],
+				[340, 1],
+			],
+			options: [...clamp, `easing: [${easeIn}, ${easeIn}]`],
+		};
+		await expectSource();
+		await press('z');
+		target = {
+			keyframes: [
+				[220, 0.5],
+				[300, 1],
+			],
+			options: [...clamp, `easing: [${easeIn}]`],
+		};
+		await expectSource();
+		await expectRows([...rows, '120 160']);
+		await line(120, 160).click();
+		await press('z');
+		target = null;
+		await expectSource();
+		await expectRows(rows);
+		await press('c');
+		await write({'text/plain': easingPayload});
+		await press('v');
+		await expectNotices([
+			'Cannot copy easing because it cannot be read',
+			'Cannot paste onto an easing that cannot be updated',
+		]);
+		await write({'text/plain': keyframePayload});
+	});
+
+	await test.step('keyframes replace those inside of their range on an effect prop, which stays selected', async () => {
+		await clip('Effects').click();
+		await studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Amount', {exact: true})
+			.click();
+		await seek(70);
+		await press('v');
+		amounts = [
+			{
+				keyframes: [
+					[20, 0],
+					[70, 0.5],
+					[110, 1],
+				],
+				options: [`easing: [${snappy}, ${easeIn}]`],
+			},
+		];
+		await expectSource();
+		await expectBrightness(0.5);
+		await expectRows(['20 70 110', '20 100', '20 60 100']);
+		await seek(60);
+		await press('v');
+		amounts = [
+			{
+				keyframes: [
+					[20, 0],
+					[60, 0.5],
+					[100, 1],
+					[110, 1],
+				],
+				options: [`easing: [${snappy}, ${easeIn}, ${easeIn}]`],
+			},
+		];
+		await expectSource();
+		await press('z');
+		await expectRows(['20 70 110', '20 100', '20 60 100']);
+		await press('z');
+		amounts = [amount];
+		await expectSource();
+		await expectRows(rows);
+	});
+
+	await test.step('a selection that keyframes cannot be pasted onto says why', async () => {
+		await line(20, 100).last().click();
+		await press('v');
+		await clip('Source').click();
+		await studio.getByText('Rotation', {exact: true}).click();
+		await press('v');
+		await pick(keyframe(20).nth(1), keyframe(20).nth(2));
+		await press('v');
+		await pick(keyframe(20).first(), keyframe(100).first());
+		await press('c');
+		const effectPayload = `{"type":"keyframe","version":1,"remotionClipboard":"keyframe","fieldType":"number","field":{"type":"effect","fieldKey":"amount"},"keyframes":[{"frameOffset":0,"value":0},{"frameOffset":80,"value":0.4}],"easing":[${springJson}]}`;
+		await expectClipboard(effectPayload);
+		await clip('Effects').click();
+		await write({'text/plain': effectPayload, 'text/html': cutEffect});
+		await press('v');
+		await write({
+			'text/plain': keyframePayload.replace('"version":1', '"version":2'),
+		});
+		await press('v');
+		await expectNotices([
+			'The copied keyframe is not compatible with this property',
+			'Cannot paste onto a property that cannot be updated',
+			'Select one property or keyframe to paste onto',
+			'Select a property or keyframe to paste onto',
+			'Cannot paste keyframe copied from a different Remotion Studio version',
+		]);
+		await expectSource();
+	});
+
+	await test.step('an effect that is still being saved takes an easing together with a layer, and gives it', async () => {
+		await line(60, 100).click();
+		await press('c');
+		await expectClipboard(easingPayload);
+		await press('x');
+		await holdSaves();
+		await timeline
+			.getByRole('group', {name: 'brightness()', exact: true})
+			.click();
+		await press('d');
+		await expand('brightness() section');
+		const added = line(20, 100).nth(1);
+		await pick(added, line(20, 100).last());
+		await press('v');
+		// Halfway, the spring is at 1.106 and ease in at 0.3154.
+		await expectBrightness(0.4 * (1.106 + 0.3154));
+		await write({'text/plain': 'nothing'});
+		await added.click();
+		await press('c');
+		await expectClipboard(easingPayload);
+		await expectSource();
+		await releaseSaves();
+		const options = [`easing: [${easeIn}]`];
+		amounts = [amount, {...amount, options}];
+		scale = {...linearScale, options};
+		await expectSource();
+		await expectRows(['20 100', '20 100 20-100*', '20 100', '20 60 100']);
+		await press('z');
+		amounts = [amount, amount];
+		scale = linearScale;
+		await expectSource();
+		await expectRows(['20 100', '20 100 20-100*', '20 100', '20 60 100']);
+		await press('z');
+		amounts = [amount];
+		await expectSource();
+		await expectRows(rows);
+	});
+
+	await test.step('a selection that an easing cannot be copied from or pasted onto says why, unless its easing is gone', async () => {
+		await line(20, 100).first().click();
+		await press('c');
+		await expectClipboard(springPayload);
+		await pick(line(20, 100).first(), line(20, 60));
+		await press('c');
+
+		await timeline
+			.getByRole('button', {name: 'Add keyframe', exact: true})
+			.nth(1)
+			.click();
+		await expectRows(['20 100', '20 60* 100', '20 60 100']);
+		await line(60, 100).first().click();
+		await press('z');
+		await expectRows(rows);
+		await press('c');
+		await press('v');
+
+		await keyframe(60).click();
+		await write({'text/plain': easingPayload, 'text/html': cutEffect});
+		await press('v');
+		await write({
+			'text/plain': easingPayload.replace('"version":1', '"version":2'),
+		});
+		await press('v');
+		await expectNotices([
+			...Array(3).fill('Copied easing to clipboard'),
+			'Select one easing to copy',
+			'Select an easing to paste onto',
+			'Cannot paste easing copied from a different Remotion Studio version',
+		]);
+		await expectSource();
 	});
 });

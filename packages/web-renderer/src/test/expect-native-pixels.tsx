@@ -13,6 +13,40 @@ export type NativeGrid = {
 	columns: number;
 };
 
+// Trim blank margins in a grid cell without moving transform origins or
+// changing the containing block used for positioning and text wrapping.
+export const cropNativeFixture = (
+	fixture: NativeFixture,
+	{
+		left,
+		top,
+		width,
+		height,
+	}: {left: number; top: number; width: number; height: number},
+): NativeFixture => ({
+	...fixture,
+	width,
+	height,
+	component: () => (
+		<div
+			style={{
+				position: 'absolute',
+				left: -left,
+				top: -top,
+				width: fixture.width,
+				height: fixture.height,
+			}}
+		>
+			<fixture.component />
+		</div>
+	),
+});
+
+export const cropGridCell = (
+	fixture: NativeFixture,
+	{left, width, height}: {left: number; width: number; height: number},
+): NativeFixture => cropNativeFixture(fixture, {left, top: 0, width, height});
+
 // Viewport-dependent layout and document-wide selectors need their own capture.
 export const makeNativeGrid = (
 	{cases, columns}: NativeGrid,
@@ -79,15 +113,15 @@ export const expectExactPixels = async (
 	reference: Blob,
 	actual: Blob,
 ) => {
-	const {mismatchedPixels, evidence, firstMismatch} = await compareNativePixels(
-		reference,
-		actual,
-	);
+	const {mismatchedPixels, evidence, firstMismatch, width, height} =
+		await compareNativePixels(reference, actual);
 	let message = evidence;
 	if (firstMismatch && 'cases' in composition) {
-		const row = Math.floor(firstMismatch.y / composition.cellHeight);
-		const column = Math.floor(firstMismatch.x / composition.cellWidth);
-		const cell = composition.cases[row * composition.columns + column];
+		const {cases, columns} = composition;
+		const rows = Math.ceil(cases.length / columns);
+		const row = Math.floor((firstMismatch.y * rows) / height);
+		const column = Math.floor((firstMismatch.x * columns) / width);
+		const cell = cases[row * columns + column];
 		const label = cell
 			? `${cell.composition.id} frame ${cell.frame}`
 			: 'grid background';

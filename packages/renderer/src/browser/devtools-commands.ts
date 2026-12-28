@@ -87,6 +87,15 @@ export interface Commands {
 			targetId: string;
 		};
 	};
+	'SystemInfo.getInfo': {
+		paramsType: [];
+		returnType: {
+			gpu: {
+				auxAttributes: {glRenderer: string} | null;
+				featureStatus: Record<string, string> | null;
+			};
+		};
+	};
 	'Browser.close': {
 		paramsType: [];
 		returnType: void;

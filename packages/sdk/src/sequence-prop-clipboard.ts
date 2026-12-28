@@ -66,8 +66,8 @@ export const propStatusToClipboardParam = (
 	};
 };
 
-const getPropStatus = (
-	{nodePathInfo, sequence}: EditorLayer,
+export const getLayerPropStatus = (
+	{nodePathInfo, sequence}: Pick<EditorLayer, 'nodePathInfo' | 'sequence'>,
 	status: ClipboardSourceStatus | null,
 	key: string,
 ): CanUpdateSequencePropStatus | null => {
@@ -102,7 +102,8 @@ export const getSequencePropClipboardData = (
 	const field = layer?.sequence.controls
 		? Internals.getFlatSchemaWithAllKeys(layer.sequence.controls.schema)[key]
 		: undefined;
-	const propStatus = layer && field ? getPropStatus(layer, status, key) : null;
+	const propStatus =
+		layer && field ? getLayerPropStatus(layer, status, key) : null;
 	const param = propStatus ? propStatusToClipboardParam(propStatus) : null;
 	if (!field || !isKeyframeClipboardFieldType(field.type) || param === null) {
 		return isClipboardSourceUnknown(selection, status)
@@ -156,7 +157,7 @@ const getChange = (
 		return 'source-unknown';
 	}
 
-	const propStatus = getPropStatus(layer, status, key);
+	const propStatus = getLayerPropStatus(layer, status, key);
 	if (
 		!propStatus ||
 		(param.type === 'keyframed' &&

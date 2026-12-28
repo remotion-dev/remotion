@@ -14,7 +14,6 @@ export type EditorSequenceTimingLimits = {
 	readonly playbackRate: number;
 	readonly minimumFrom: number;
 	readonly minimumDuration: number;
-	readonly maximumDuration: number;
 	readonly minimumTrimBefore: number;
 	readonly maximumTrimBefore: number;
 	readonly minimumTrimAfter: number;
@@ -80,7 +79,6 @@ export const getEditorSequenceTimingLimits = ({
 		playbackRate: limits.playbackRate,
 		minimumFrom: Math.min(limits.minimumFrom, sequence.from),
 		minimumDuration: Math.min(limits.minimumDuration, limits.initialDuration),
-		maximumDuration: Math.max(limits.maximumDuration, limits.initialDuration),
 		minimumTrimBefore: limits.minimumTrimBefore,
 		maximumTrimBefore: limits.maximumTrimBefore,
 		minimumTrimAfter: limits.minimumTrimAfter,

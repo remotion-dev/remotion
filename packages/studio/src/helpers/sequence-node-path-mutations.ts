@@ -131,6 +131,9 @@ export const getInstalledSequenceNodePathMutationId = (): string | null =>
 
 export const getPendingSequenceNodePathMutations = () =>
 	pendingMutations.slice();
+export const isSequenceNodePathMutationSettled = (mutationId: string) =>
+	seenMutationIds.has(mutationId) &&
+	!pendingMutations.some((mutation) => mutation.mutationId === mutationId);
 export const prepareSequenceSourceRead = () => {
 	const mutations = getPendingSequenceNodePathMutations();
 	const sourceRevision = seenMutationIds.size;

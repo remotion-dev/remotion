@@ -136,7 +136,7 @@ const chordButton: React.CSSProperties = {
 	alignItems: 'center',
 	background: TRANSPARENT,
 	border: 0,
-	cursor: 'pointer',
+	cursor: 'default',
 	display: 'flex',
 	font: 'inherit',
 	margin: 0,
@@ -170,10 +170,11 @@ const ShortcutChords: React.FC<{
 		return <span style={emptyShortcut}>Unassigned</span>;
 	}
 
+	const uniqueChords = new Map(values.map((keys) => [keys.join('-'), keys]));
 	return (
 		<span style={chords}>
-			{values.map((keys, chordIndex) => (
-				<React.Fragment key={keys.join('-')}>
+			{Array.from(uniqueChords, ([id, keys], chordIndex) => (
+				<React.Fragment key={id}>
 					{chordIndex > 0 ? <span style={alternative}>or</span> : null}
 					<span style={chord}>
 						{keys.map((keyboardKey) => (

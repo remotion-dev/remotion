@@ -1,4 +1,5 @@
 import React, {useCallback, useContext} from 'react';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
 import {ExplorerPanel} from './ExplorerPanel';
@@ -34,7 +35,7 @@ export const ExplorerSplitter: React.FC<{
 			maxFlex={0.4}
 			defaultFlex={0.2}
 			maxFlexerSize={MAX_SIDEBAR_WIDTH}
-			minFlexerSize={null}
+			minFlexerSize={getStudioExperimentalNewLayout() ? 250 : null}
 			maxAntiFlexerSize={null}
 			minAntiFlexerSize={null}
 			id="sidebar-to-preview"

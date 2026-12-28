@@ -29,6 +29,7 @@ const background: React.CSSProperties = {
 	height: '100%',
 	flexDirection: 'column',
 	position: 'absolute',
+	isolation: 'isolate',
 };
 
 const RootCompositionLoader: React.FC<{

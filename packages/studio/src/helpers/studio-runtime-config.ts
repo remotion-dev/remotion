@@ -24,7 +24,6 @@ const defaultStudioRuntimeConfig: StudioRuntimeConfig = {
 	keyboardShortcuts: null,
 	maxTimelineTracks: null,
 	publicLicenseKey: null,
-	canvasTabsEnabled: true,
 	configFileStudioSettings: null,
 };
 

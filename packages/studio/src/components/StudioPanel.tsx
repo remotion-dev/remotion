@@ -10,28 +10,17 @@ import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
-const panel: React.CSSProperties = {
+const fullscreenPanel: React.CSSProperties = {
 	display: 'flex',
 	flexDirection: 'column',
 	overflow: 'hidden',
 	backgroundColor: BACKGROUND,
 	color: WHITE,
-};
-
-const fullscreenPanel: React.CSSProperties = {
-	...panel,
 	position: 'fixed',
 	top: 0,
 	left: 0,
 	right: 0,
 	bottom: 0,
-};
-
-const workspacePanel: React.CSSProperties = {
-	...panel,
-	flex: 1,
-	minWidth: 0,
-	minHeight: 0,
 };
 
 const header: React.CSSProperties = {
@@ -75,22 +64,12 @@ const backButton: React.CSSProperties = {
 };
 
 export const StudioPanel: React.FC<{
-	readonly placement: 'workspace' | 'fullscreen';
 	readonly className: string | null;
 	readonly children: React.ReactNode;
 	readonly ariaLabel: string;
 	readonly headerContent: React.ReactNode;
-	readonly rightAction: React.ReactNode;
 	readonly sidebarWidth: number | null;
-}> = ({
-	placement,
-	className,
-	children,
-	ariaLabel,
-	headerContent,
-	rightAction,
-	sidebarWidth,
-}) => {
+}> = ({className, children, ariaLabel, headerContent, sidebarWidth}) => {
 	const {getPortal} = useZIndex();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const goBack = useCallback(() => {
@@ -103,44 +82,39 @@ export const StudioPanel: React.FC<{
 		event.stopPropagation();
 	}, []);
 
-	const content = (
+	return createPortal(
 		<div
 			className={className ? `css-reset ${className}` : 'css-reset'}
 			role="dialog"
 			aria-label={ariaLabel}
-			style={placement === 'fullscreen' ? fullscreenPanel : workspacePanel}
+			style={fullscreenPanel}
 			onPointerDown={onPointerDown}
 		>
-			{placement === 'fullscreen' ? (
-				<div style={header}>
-					<div style={{...headerLeading, width: sidebarWidth ?? undefined}}>
-						<ActionTooltip
-							label="Back to Studio"
-							shortcut={null}
-							delay={800}
-							dismissOnClick
-						>
-							<InlineAction
-								aria-label="Back to Studio"
-								className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-								onClick={goBack}
-								renderAction={renderBackIcon}
-								style={backButton}
-								variant={null}
-							/>
-						</ActionTooltip>
-						{sidebarWidth !== null && sidebarWidth < 100 ? null : (
-							<div style={title}>{ariaLabel}</div>
-						)}
-					</div>
-					<div style={headerContentStyle}>{headerContent}</div>
-					{rightAction}
+			<div style={header}>
+				<div style={{...headerLeading, width: sidebarWidth ?? undefined}}>
+					<ActionTooltip
+						label="Back to Studio"
+						shortcut={null}
+						delay={800}
+						dismissOnClick
+					>
+						<InlineAction
+							aria-label="Back to Studio"
+							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+							onClick={goBack}
+							renderAction={renderBackIcon}
+							style={backButton}
+							variant={null}
+						/>
+					</ActionTooltip>
+					{sidebarWidth !== null && sidebarWidth < 100 ? null : (
+						<div style={title}>{ariaLabel}</div>
+					)}
 				</div>
-			) : null}
+				<div style={headerContentStyle}>{headerContent}</div>
+			</div>
 			{children}
-		</div>
+		</div>,
+		getPortal(),
 	);
-	return placement === 'fullscreen'
-		? createPortal(content, getPortal())
-		: content;
 };

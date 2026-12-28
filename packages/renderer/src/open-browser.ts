@@ -91,7 +91,7 @@ export const getOpenGlRenderer = (
 	}
 
 	if (renderer === null) {
-		return [];
+		return enableV5BreakingChanges ? [] : ['--enable-unsafe-swiftshader'];
 	}
 
 	if (renderer === 'angle' && enableV5BreakingChanges) {

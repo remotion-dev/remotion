@@ -79,6 +79,7 @@ import {
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useAddEffect} from '../use-add-effect';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
@@ -437,8 +438,8 @@ const TimelineSequenceItemInner: React.FC<{
 	const sequenceReorderWrapperRef = useRef<HTMLDivElement>(null);
 	const stopPointerSession = useRef<(() => void) | null>(null);
 	const suppressNextClick = useRef(false);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
 		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
@@ -1399,16 +1400,7 @@ const TimelineSequenceItemInner: React.FC<{
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
@@ -1510,7 +1502,7 @@ const TimelineSequenceItemInner: React.FC<{
 			canAddEffect,
 			canCrop,
 			canRotate,
-			canConfigureApps,
+			onConfigureApps,
 			canOpenInEditor,
 			canRenameThisSequence,
 			codingAgentInfo,

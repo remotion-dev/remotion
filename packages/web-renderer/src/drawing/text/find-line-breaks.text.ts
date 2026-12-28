@@ -116,7 +116,9 @@ export const ellipsizePlainSingleLine = (
 
 // Canvas resolves each token independently. The caret moves left across
 // mirrored punctuation in an RTL run, even inside an LTR paragraph.
-export const caretMovesLeft = (node: Node, index: number, text: string) => {
+const shouldMirror = (node: Node, index: number, text: string) => {
+	if (!/^\p{Bidi_Mirrored}$/u.test(text)) return false;
+
 	const caret = document.createRange();
 	caret.setStart(node, index);
 	caret.collapse(true);
@@ -126,9 +128,6 @@ export const caretMovesLeft = (node: Node, index: number, text: string) => {
 
 	return caret.getBoundingClientRect().left < start;
 };
-
-const shouldMirror = (node: Node, index: number, text: string) =>
-	/^\p{Bidi_Mirrored}$/u.test(text) && caretMovesLeft(node, index, text);
 
 // A word segment can include both CJK and joining scripts, for example
 // a Japanese identifier followed by an underscore and Arabic text.

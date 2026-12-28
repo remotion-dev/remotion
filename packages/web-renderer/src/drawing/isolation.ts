@@ -2,7 +2,7 @@ import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
 import {instanceInput} from './svg-instance-input';
-import {captureSvgVisibility} from './turn-svg-into-drawable';
+import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
 
 const willChangeStackingContextProperties = new Set([
 	'opacity',
@@ -147,52 +147,12 @@ export const createsStackingContext = (element: Element) => {
 	);
 };
 
-// A transparent host with no other paint can travel with its generated
-// boxes when they all participate at the same positive stack level.
-const generatedStackLevel = (element: Element, style: CSSStyleDeclaration) => {
-	if (
-		!(element instanceof HTMLDivElement) ||
-		element.hasChildNodes() ||
-		style.position === 'static' ||
-		style.display === 'contents' ||
-		style.backgroundImage !== 'none' ||
-		style.borderWidth !== '0px' ||
-		style.boxShadow !== 'none' ||
-		style.outlineStyle !== 'none' ||
-		style.overflow !== 'visible' ||
-		style.backgroundColor !== 'rgba(0, 0, 0, 0)'
-	)
-		return 0;
-	let level = 0;
-	for (const selector of ['::before', '::after']) {
-		const pseudo = getComputedStyle(element, selector);
-		if (
-			pseudo.content === 'none' ||
-			pseudo.content === 'normal' ||
-			pseudo.display === 'none'
-		)
-			continue;
-		const z = Number(pseudo.zIndex);
-		if (
-			pseudo.content !== '""' ||
-			pseudo.position === 'static' ||
-			!(z > 0) ||
-			(level !== 0 && level !== z)
-		)
-			return 0;
-		level = z;
-	}
-
-	return level && !createsStackingContext(element) ? level : 0;
-};
-
 // A boxless wrapper never participates as a flex or grid item.
 export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
-	if (style.zIndex === 'auto') return generatedStackLevel(element, style);
-	if (style.display === 'contents') return 0;
 	if (
-		style.position === 'static' &&
-		!isFlexOrGridContainer(element.parentElement)
+		style.zIndex === 'auto' ||
+		style.display === 'contents' ||
+		!zIndexApplies(element, style)
 	)
 		return 0;
 	return Number(style.zIndex);
@@ -303,9 +263,9 @@ export const getElementsNeedingIsolation = ({
 				}
 			}
 
-			// Resolve nested aliases while selectors still see authored attributes.
+			// Resolve shape paint and nested aliases while selectors still see authored attributes.
 			// Transform measurement can add a temporary style to the root SVG.
-			if (element.querySelector('use'))
+			if (element.querySelector(svgShapeSelector))
 				visibility.svgInstances?.set(
 					element,
 					captureSvgVisibility(element, visibility),

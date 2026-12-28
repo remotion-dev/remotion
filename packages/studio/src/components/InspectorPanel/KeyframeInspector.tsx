@@ -530,7 +530,9 @@ export const KeyframeInspector: React.FC<{
 					clientId: previewServerState.clientId,
 				});
 			})
-				.then((response) => preview.acknowledgeKeyframes(response.results))
+				.then((response) =>
+					preview.acknowledgeKeyframes(response.results, null),
+				)
 				.catch((error) => {
 					finishKeyframePreview({
 						preview,

@@ -1,4 +1,5 @@
 import React, {useCallback, useContext, useMemo, useState} from 'react';
+import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -17,7 +18,8 @@ import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {SelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
@@ -26,10 +28,10 @@ import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
+import {QuickSwitcherButton} from './QuickSwitcher/QuickSwitcherButton';
 import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
-import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {SplitterContext} from './Splitter/SplitterContext';
 import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
 import {
@@ -38,6 +40,7 @@ import {
 	MobileToolbarMenuItem,
 } from './ToolbarMenuItems';
 import {UndoRedoButtons} from './UndoRedoButtons';
+import {useOpenSettings} from './use-open-settings';
 
 const ENABLE_DECLARE_LICENSE_BUTTON = false;
 
@@ -77,8 +80,13 @@ const menuItems: React.CSSProperties = {
 
 const DeclareLicenseButton: React.FC = () => {
 	const {studioRuntimeConfig} = useSettings();
-	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const experimentalLayout = getStudioExperimentalNewLayout();
+	const selectedModal = useContext(SelectedModalContext);
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsOpen = experimentalLayout
+		? canvasContent?.type === 'settings'
+		: selectedModal?.type === 'settings';
+	const openSettings = useOpenSettings();
 
 	if (settingsOpen || studioRuntimeConfig?.publicLicenseKey !== null) {
 		return null;
@@ -95,7 +103,7 @@ const DeclareLicenseButton: React.FC = () => {
 				variant={null}
 				className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				aria-label="Declare License"
-				aria-haspopup="dialog"
+				aria-haspopup={experimentalLayout ? undefined : 'dialog'}
 				unhoveredColor={WARNING_COLOR}
 				hoveredColor={WARNING_COLOR}
 				renderAction={(color) => (
@@ -103,16 +111,10 @@ const DeclareLicenseButton: React.FC = () => {
 						color={color}
 						width={20}
 						height={20}
-						style={{marginTop: getStudioExperimentalNewLayout() ? 0 : 1}}
+						style={{marginTop: experimentalLayout ? 0 : 1}}
 					/>
 				)}
-				onClick={() => {
-					setSelectedModal({
-						type: 'settings',
-						initialTab: 'license',
-						initialPublicLicenseKey: null,
-					});
-				}}
+				onClick={() => openSettings('license', null)}
 			/>
 		</ActionTooltip>
 	);
@@ -123,9 +125,11 @@ const StudioNavigation: React.FC<{
 	readonly showUpdates: boolean;
 }> = ({readOnlyStudio, showUpdates}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState<string | null>(null);
 	const closeMenu = useCallback(() => setSelected(null), []);
+	const [menu] = useToolbarMenuStructure(closeMenu, readOnlyStudio);
 	return (
 		<nav
 			aria-label="Studio navigation"
@@ -147,9 +151,12 @@ const StudioNavigation: React.FC<{
 				backgroundColor: TIMELINE_BACKGROUND_COLOR,
 			}}
 		>
-			<MobileToolbarMenuItem
-				readOnlyStudio={readOnlyStudio}
-				closeMenu={closeMenu}
+			<SidebarCollapserControl side="left" />
+			<MenuItem
+				id={menu.id}
+				label={menu.label}
+				leaveLeftPadding={menu.leaveLeftPadding}
+				menu={menu}
 				selected={selected !== null}
 				onItemSelected={setSelected}
 				onItemHovered={noop}
@@ -157,7 +164,11 @@ const StudioNavigation: React.FC<{
 				onPreviousMenu={noop}
 				onNextMenu={noop}
 			/>
-			<SidebarPanelButtons showUpdates={showUpdates} />
+			<QuickSwitcherButton
+				variant="toolbar"
+				mode={selectedSidebarPanel === 'assets' ? 'assets' : 'compositions'}
+			/>
+			<SettingsButton showUpdates={showUpdates} />
 		</nav>
 	);
 };

@@ -1,6 +1,6 @@
 import {getActiveStudioDialog} from '../state/studio-dialog';
 
-const copyWithExecCommand = ({
+export const copyWithExecCommand = ({
 	text,
 	html,
 }: {
@@ -23,6 +23,7 @@ const copyWithExecCommand = ({
 
 	// WebKit only fires the copy event when something is selected, so the
 	// textarea is selected even when the event sets the clipboard data.
+	let wroteHtml = false;
 	const onCopy = (e: ClipboardEvent) => {
 		if (html === null || !e.clipboardData) {
 			return;
@@ -31,6 +32,7 @@ const copyWithExecCommand = ({
 		e.preventDefault();
 		e.clipboardData.setData('text/plain', text);
 		e.clipboardData.setData('text/html', html);
+		wroteHtml = true;
 	};
 
 	document.addEventListener('copy', onCopy);
@@ -45,7 +47,7 @@ const copyWithExecCommand = ({
 		}
 	}
 
-	if (!copied) {
+	if (!copied || (html !== null && !wroteHtml)) {
 		throw new Error('The browser did not allow copying to the clipboard');
 	}
 };
@@ -83,26 +85,6 @@ export const copyText = async (
 	}
 
 	copyWithExecCommand({text: await text, html: null});
-};
-
-export const copyTextAndHtml = async ({
-	text,
-	html,
-}: {
-	text: string;
-	html: string;
-}): Promise<void> => {
-	if (navigator.clipboard) {
-		await navigator.clipboard.write([
-			new ClipboardItem({
-				'text/html': new Blob([html], {type: 'text/html'}),
-				'text/plain': new Blob([text], {type: 'text/plain'}),
-			}),
-		]);
-		return;
-	}
-
-	copyWithExecCommand({text, html});
 };
 
 export const copyContextForAgents = (

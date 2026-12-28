@@ -100,7 +100,6 @@ export const renderFrame = ({
 			reject,
 			width: composition.width,
 			height: composition.height,
-			compId: composition.id,
 			attempt,
 			indent,
 			logLevel,

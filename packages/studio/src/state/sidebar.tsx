@@ -24,7 +24,6 @@ type Context = {
 	selectedSidebarPanel: SidebarPanel;
 	setSelectedSidebarPanel: (panel: SidebarPanel) => void;
 	openSidebarPanel: (panel: SidebarPanel) => void;
-	toggleSidebarPanel: (panel: SidebarPanel) => void;
 	leftSidebarOverlayOpen: boolean;
 	setLeftSidebarOverlayOpen: React.Dispatch<React.SetStateAction<boolean>>;
 
@@ -90,7 +89,6 @@ export const SidebarContext = createContext<Context>({
 	selectedSidebarPanel: 'compositions',
 	setSelectedSidebarPanel: () => undefined,
 	openSidebarPanel: () => undefined,
-	toggleSidebarPanel: () => undefined,
 	leftSidebarOverlayOpen: false,
 	setLeftSidebarOverlayOpen: () => undefined,
 	rightSidebarTemporaryExpansion: false,
@@ -189,31 +187,11 @@ export const SidebarContextProvider: React.FC<{
 		[expanded, mobileLayout, setSelectedSidebarPanel, setSidebarCollapsedState],
 	);
 
-	const toggleSidebarPanel = useCallback(
-		(panel: SidebarPanel) => {
-			if (!expanded || selectedSidebarPanel !== panel) {
-				openSidebarPanel(panel);
-			} else if (mobileLayout) {
-				setLeftSidebarOverlayOpen(false);
-			} else {
-				setSidebarCollapsedState({left: 'collapsed', right: null});
-			}
-		},
-		[
-			expanded,
-			mobileLayout,
-			openSidebarPanel,
-			selectedSidebarPanel,
-			setSidebarCollapsedState,
-		],
-	);
-
 	const value: Context = useMemo(() => {
 		return {
 			selectedSidebarPanel,
 			setSelectedSidebarPanel,
 			openSidebarPanel,
-			toggleSidebarPanel,
 			leftSidebarOverlayOpen,
 			setLeftSidebarOverlayOpen,
 			rightSidebarTemporaryExpansion,
@@ -228,7 +206,6 @@ export const SidebarContextProvider: React.FC<{
 		selectedSidebarPanel,
 		setSelectedSidebarPanel,
 		openSidebarPanel,
-		toggleSidebarPanel,
 		setSidebarCollapsedState,
 		leftSidebarOverlayOpen,
 		rightSidebarTemporaryExpansion,

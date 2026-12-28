@@ -3,9 +3,14 @@ import '../symbol-dispose';
 import {parseBorderRadius} from '../drawing/border-radius';
 import {drawRoundedFill} from '../drawing/rounded-fill';
 import {renderFramesOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {
+	cropGridCell,
+	expectNativePixels,
+	makeNativeGrid,
+	expectExactPixels,
+} from './expect-native-pixels';
 import {roundedFills} from './fixtures/rounded-fills';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {captureNativeReference} from './native-reference';
 
 // The batch below already exercises the translucent shape changes at 5–7.
 // Isolation changes antialiasing on these edges, so keep the remaining cases separate.
@@ -38,15 +43,38 @@ test('updates painted corners when only the shape changes in a batch', async (t)
 		inputProps: {},
 		allowHtmlInCanvas: false,
 	});
-	for (const [i, frame] of frames.entries()) {
-		const reference = await captureNativeReference(roundedFills, frame, {
-			omitBackground: false,
-		});
-		const actual = await batch[i].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+	// Keep the batch at its original size. Align each reference to a 256px
+	// tile so software Chromium preserves the translucent corner coverage.
+	const composition = cropGridCell(roundedFills, {
+		left: 0,
+		width: 256,
+		height: roundedFills.height,
+	});
+	const grid = makeNativeGrid(
+		{
+			columns: frames.length,
+			cases: frames.map((frame) => ({composition, frame})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	const actual = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	actual.fillStyle = 'white';
+
+	for (const [column, result] of batch.entries()) {
+		const left = column * grid.cellWidth;
+		actual.drawImage(await result.canvas(), left, 0);
+		actual.fillRect(
+			left + roundedFills.width,
+			0,
+			grid.cellWidth - roundedFills.width,
+			grid.cellHeight,
+		);
 	}
+
+	await expectExactPixels(grid, reference, await actual.canvas.convertToBlob());
 });
 
 test('avoids image resampling for a fractional device-space origin', async (t) => {

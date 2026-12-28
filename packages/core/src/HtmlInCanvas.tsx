@@ -49,8 +49,8 @@ import {useRemotionEnvironment} from './use-remotion-environment.js';
 import {withInteractivitySchema} from './with-interactivity-schema.js';
 
 // IDL: https://github.com/WICG/html-in-canvas#idl-changes
-// WebGPU's `drawElementImageToTexture` is omitted — `GPUQueue` is not in
-// lib.dom.d.ts and would require pulling in `@webgpu/types`.
+// WebGPU's `drawElementImageToTexture` is typed in the examples because
+// TypeScript 5.x doesn't include `GPUQueue` in lib.dom.d.ts.
 declare global {
 	interface DrawElementImageOptions {
 		preserveElementGeometry?: boolean;
@@ -67,14 +67,17 @@ declare global {
 
 	interface UpdateElementGeometryOptions {
 		preserveHitTestOrder?: boolean;
-		clip?: DOMRectInit;
+		canvasClip?: DOMRectInit;
 		canvasTransform?: DOMMatrixInit;
 	}
 
 	interface ElementImage {
-		readonly width: number;
-		readonly height: number;
 		close(): void;
+	}
+
+	interface ElementImageDefaultSize {
+		width: number;
+		height: number;
 	}
 
 	interface CanvasRenderingContext2D {
@@ -118,13 +121,13 @@ declare global {
 
 	interface OffscreenCanvasRenderingContext2D {
 		drawElementImage(
-			element: Element | ElementImage,
+			element: ElementImage,
 			dx: number,
 			dy: number,
 			options?: DrawElementImageOptions,
 		): void;
 		drawElementImage(
-			element: Element | ElementImage,
+			element: ElementImage,
 			dx: number,
 			dy: number,
 			dwidth: number,
@@ -132,7 +135,7 @@ declare global {
 			options?: DrawElementImageOptions,
 		): void;
 		drawElementImage(
-			element: Element | ElementImage,
+			element: ElementImage,
 			sx: number,
 			sy: number,
 			swidth: number,
@@ -142,7 +145,7 @@ declare global {
 			options?: DrawElementImageOptions,
 		): void;
 		drawElementImage(
-			element: Element | ElementImage,
+			element: ElementImage,
 			sx: number,
 			sy: number,
 			swidth: number,
@@ -165,52 +168,6 @@ declare global {
 			element: Element | ElementImage,
 			config?: WebGLCopyElementImageConfig,
 		): void;
-
-		// Older Chromium builds expose texElementImage2D during the migration.
-		texElementImage2D(
-			target: GLenum,
-			level: GLint,
-			internalformat: GLint,
-			format: GLenum,
-			type: GLenum,
-			element: Element | ElementImage,
-		): void;
-		texElementImage2D(
-			target: GLenum,
-			level: GLint,
-			internalformat: GLint,
-			width: GLsizei,
-			height: GLsizei,
-			format: GLenum,
-			type: GLenum,
-			element: Element | ElementImage,
-		): void;
-		texElementImage2D(
-			target: GLenum,
-			level: GLint,
-			internalformat: GLint,
-			sx: GLfloat,
-			sy: GLfloat,
-			swidth: GLfloat,
-			sheight: GLfloat,
-			format: GLenum,
-			type: GLenum,
-			element: Element | ElementImage,
-		): void;
-		texElementImage2D(
-			target: GLenum,
-			level: GLint,
-			internalformat: GLint,
-			sx: GLfloat,
-			sy: GLfloat,
-			swidth: GLfloat,
-			sheight: GLfloat,
-			width: GLsizei,
-			height: GLsizei,
-			format: GLenum,
-			type: GLenum,
-			element: Element | ElementImage,
-		): void;
 	}
 
 	interface HTMLCanvasElementEventMap {
@@ -223,6 +180,9 @@ declare global {
 		onpaint: ((this: HTMLCanvasElement, ev: Event) => unknown) | null;
 		requestPaint?(): void;
 		captureElementImage(element: Element): ElementImage;
+		getElementImageDefaultSize(
+			element: Element | ElementImage,
+		): ElementImageDefaultSize;
 		updateElementGeometry(
 			element: Element | ElementImage,
 			options?: UpdateElementGeometryOptions,
@@ -232,6 +192,7 @@ declare global {
 	}
 
 	interface OffscreenCanvas {
+		getElementImageDefaultSize(element: ElementImage): ElementImageDefaultSize;
 		updateElementGeometry(
 			element: Element | ElementImage,
 			options?: UpdateElementGeometryOptions,

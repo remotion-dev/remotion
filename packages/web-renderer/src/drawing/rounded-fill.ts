@@ -1,5 +1,10 @@
 import type {BorderRadiusCorners} from './border-radius';
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import {isWebKit} from './opacity';
+
+export const hasRepeatingGradient = (image: string) =>
+	/repeating-(linear|radial|conic)-gradient\(/.test(image);
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -77,9 +82,10 @@ export const drawRoundedFill = async ({
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) ||
+		(!hasRepeatingGradient(style.backgroundImage) &&
+			!/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)) ||
 		// The compositor applies group opacity after painting the fill and text.
 		// Only reject opacity that is already on this canvas.
 		ctx.globalAlpha !== 1
@@ -117,8 +123,7 @@ export const drawRoundedFill = async ({
 		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
-	// The outline extends beyond the border box. Expand only the SVG viewport
-	// so the corner radii and background keep their original dimensions.
+	// Leave room for the outline without resizing the CSS box.
 	const outset = outlined
 		? Math.max(
 				0,
@@ -150,22 +155,29 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 	const shape = style.getPropertyValue('corner-shape');
+	const round = ['', 'round', 'superellipse(1)'].includes(shape);
 	const uniform =
 		rx > 0 &&
 		ry > 0 &&
-		['', 'round', 'superellipse(1)'].includes(shape) &&
+		round &&
 		Object.values(corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
 	const color = style.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Paint the border, outline and fill together so they share antialiased edges.
+	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
+	// Keep the box in normal flow with room for the outline inside foreignObject.
+	const local = cssBox && isWebKit(navigator.userAgent);
 	const layers = cssBox
 		? {
-				position: 'absolute',
-				left: left / zoom + 'px',
-				top: top / zoom + 'px',
+				...(local
+					? {margin: outset + 'px'}
+					: {
+							position: 'absolute',
+							left: left / zoom + 'px',
+							top: top / zoom + 'px',
+						}),
 				color: style.color,
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
@@ -202,7 +214,8 @@ export const drawRoundedFill = async ({
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
-			box.style.setProperty('corner-shape', shape);
+			// Explicit default corners serialize as a shorthand that loses the radius in WebKit.
+			if (!round) box.style.setProperty('corner-shape', shape);
 			let root = box;
 			if (slices) {
 				// Use inline paint for the same antialiasing at curved edges.
@@ -242,20 +255,52 @@ export const drawRoundedFill = async ({
 				}
 			}
 
-			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${local ? paintWidth : width}" height="${local ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left - outset : 0} ${cssBox ? top - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const viewBoxOrigin =
+			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
 			await image.decode();
+			// WebKit caches the tile raster on first paint. Initialize it on a
+			// normal canvas before compositing translucent stops on the readback
+			// surface. Only one pixel of the destination needs to be allocated.
+			if (
+				local &&
+				!slices &&
+				!outset &&
+				style.backgroundRepeat !== 'no-repeat' &&
+				(style.backgroundSize !== 'auto' ||
+					style.backgroundPosition !== '0% 0%')
+			) {
+				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
+			}
 		} catch {
 			return false;
 		}
 
 		cache.set(element, {key, image});
 	}
+
+	if (
+		local &&
+		!slices &&
+		drawImageThroughReadbackCanvas({
+			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
+			context: ctx,
+			drawable: image,
+			fitted: {
+				left: left - outset,
+				top: top - outset,
+				width: paintWidth,
+				height: paintHeight,
+			},
+		})
+	)
+		return true;
 
 	if (slices) {
 		let x = 0;

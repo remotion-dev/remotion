@@ -61,6 +61,7 @@ import {useConfirmationDialog} from '../ConfirmationDialog';
 import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
@@ -709,6 +710,10 @@ const TimelineSequenceBar: React.FC<{
 			background: TRANSPARENT,
 			opacity: 1,
 			pointerEvents: 'none',
+			// A shift-click would otherwise select text across layers, and the
+			// text selection would be copied instead of the selected layers.
+			userSelect: 'none',
+			WebkitUserSelect: 'none',
 		}),
 		[style],
 	);
@@ -1352,8 +1357,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: naturalMediaDuration;
 	const effectiveMaxMediaDuration = s.loopDisplay ? null : maxMediaDuration;
 
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
 		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
@@ -1720,16 +1725,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
@@ -1757,7 +1753,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			getAssetContextMenu,
 			compositionManagerRef,
 			canOpenInEditor,
-			canConfigureApps,
+			onConfigureApps,
 			codingAgentInfo,
 			deleteDisabled,
 			disableInteractivityDisabled,
@@ -1881,12 +1877,12 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		leftTrimStatuses.every(
 			(status) => status?.status === 'static' || status?.status === 'computed',
 		)
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const sourceTrimBlockedReason =
 		previewInteractive &&
 		propStatusesForOverride?.trimBefore?.status === 'computed'
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const showLeftEdgeDragHandle =
 		validatedLocation !== null &&

@@ -1,6 +1,6 @@
 import {
-	EditorInternals,
 	findEditorLayers,
+	getCanvasSelectableOutlines,
 	getEditorMarkers,
 } from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
@@ -47,6 +47,7 @@ import {
 	projectEffectSequence,
 } from '../helpers/optimistic-effect-projection';
 import {getRenderOutputPlaybackTarget} from '../helpers/render-output-playback';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {useTimelineInOutFramePosition} from '../state/in-out';
@@ -115,6 +116,7 @@ import {
 	validateCaptionOutputName,
 } from './Transcription/caption-output-name';
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
+import {useOpenSettings} from './use-open-settings';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
 
@@ -367,6 +369,7 @@ export const WebMcp: FC = () => {
 	const {setZoom: setTimelineZoom, zoom: timelineZoomMap} =
 		useContext(TimelineZoomCtx);
 	const selectComposition = useSelectComposition();
+	const openSettings = useOpenSettings();
 	const {editorShowGuides, guidesListRef, setEditorShowGuides} = useContext(
 		EditorShowGuidesContext,
 	);
@@ -1342,6 +1345,29 @@ export const WebMcp: FC = () => {
 				},
 				{signal: controller.signal},
 			),
+			getStudioExperimentalNewLayout()
+				? modelContext.registerTool(
+						{
+							name: 'open_settings',
+							title: 'Open Studio Settings',
+							description:
+								'Open the Settings canvas tab or focus it if it is already open.',
+							inputSchema: {
+								type: 'object',
+								properties: {},
+								additionalProperties: false,
+							},
+							annotations: {readOnlyHint: false},
+							execute: () => {
+								flushSync(() => openSettings(null, null));
+								return Promise.resolve({
+									currentContent: currentContentRef.current,
+								});
+							},
+						},
+						{signal: controller.signal},
+					)
+				: null,
 			modelContext.registerTool(
 				{
 					name: 'get_sequences',
@@ -1798,17 +1824,15 @@ export const WebMcp: FC = () => {
 						}
 
 						const currentFrame = getCurrentFrame();
-						const selectableOutlines =
-							EditorInternals.getCanvasSelectableOutlines({
-								tracks: calculateTimeline({
-									sequences: sequencesRef.current,
-									overrideIdsToNodePaths:
-										overrideIdToNodePathMappingsRef.current,
-									compositions: compositionsRef.current,
-								}).tracks,
-								timelinePosition: currentFrame,
-								resolveSequenceNodePathInfo: null,
-							});
+						const selectableOutlines = getCanvasSelectableOutlines({
+							layers: calculateTimeline({
+								sequences: sequencesRef.current,
+								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+								compositions: compositionsRef.current,
+							}).tracks,
+							frame: currentFrame,
+							resolveSequenceNodePathInfo: null,
+						});
 						const portalNode = Internals.portalNode();
 						const portalRect = portalNode.getBoundingClientRect();
 						if (portalRect.width === 0 || portalRect.height === 0) {
@@ -3353,7 +3377,7 @@ export const WebMcp: FC = () => {
 					name: 'seek_to_frame',
 					title: 'Seek Studio timeline',
 					description:
-						'Seek the current Remotion Studio composition or ready audio/video asset or render-output preview to a frame. Frames past the end are clamped to the final frame. Read get_playback_state for the preview frame rate and duration.',
+						'Seek the current Remotion Studio composition or ready audio/video asset or render-output preview to a frame. Frames past the end are clamped to the final frame. The timeline updates before the tool returns, but media may still be loading. Read get_playback_state for the preview frame rate and duration.',
 					inputSchema: {
 						type: 'object',
 						properties: {
@@ -3386,9 +3410,12 @@ export const WebMcp: FC = () => {
 							Math.max(0, frame),
 							durationInFrames - 1,
 						);
-						if (target.type === 'output')
+						if (target.type === 'output') {
 							target.output.seekToFrame(currentFrame);
-						else seek(currentFrame);
+						} else {
+							flushSync(() => seek(currentFrame));
+						}
+
 						return Promise.resolve({
 							currentFrame,
 							currentContent: currentContentRef.current,
@@ -3413,6 +3440,7 @@ export const WebMcp: FC = () => {
 		getSplitters,
 		guidesListRef,
 		isPlaying,
+		openSettings,
 		propStatusesRef,
 		removeGuide,
 		renderQueueActions,
