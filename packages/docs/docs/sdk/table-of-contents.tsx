@@ -114,6 +114,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getCanvasSelectableOutlines()</strong>
 					<div>Get the layers that can get an outline</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-dropped-media-url">
+					<strong>getDroppedMediaUrl()</strong>
+					<div>Get the address of media that is dropped</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-asset-type">
 					<strong>getAssetType()</strong>
 					<div>Recognize images, videos and audio</div>

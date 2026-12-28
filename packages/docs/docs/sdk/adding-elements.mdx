@@ -47,7 +47,7 @@ const {element, from} = getLayerAddition({
 
 `frame` is the frame of the playhead in your application, for example from [`playerRef.getCurrentFrame()`](/docs/player/player#getcurrentframe). For a layer that is dropped on the canvas, pass the position of the pointer as [`dropPosition`](/docs/sdk/get-layer-addition#dropposition).
 
-Your application reads the dimensions and the duration, for example with a `<video>` element. They can be `null`. To find out whether a file is an image, a video or audio, call [`getAssetType()`](/docs/sdk/get-asset-type), which returns the `assetType`.
+Your application reads the dimensions and the duration, for example with a `<video>` element. They can be `null`. To find out whether a file is an image, a video or audio, call [`getAssetType()`](/docs/sdk/get-asset-type), which returns the `assetType`. To get the address of media that is dragged from another page, call [`getDroppedMediaUrl()`](/docs/sdk/get-dropped-media-url).
 
 ### Step 2: Insert it into the composition
 
@@ -160,6 +160,7 @@ See [`addElement()`](/docs/codemods/add-element) for all targets.
 
 - [`getLayerAddition()`](/docs/sdk/get-layer-addition)
 - [`getAssetType()`](/docs/sdk/get-asset-type)
+- [`getDroppedMediaUrl()`](/docs/sdk/get-dropped-media-url)
 - [`addElement()`](/docs/codemods/add-element)
 - [`createElement()`](/docs/codemods/create-element)
 - [`resolveCompositionComponent()`](/docs/codemods/resolve-composition-component)
