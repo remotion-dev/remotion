@@ -190,6 +190,7 @@ import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
 import {
 	maskImageUrlSizing,
 	rasterMaskTiles,
+	singleMaskTile,
 	unclippedRasterMask,
 	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
@@ -689,6 +690,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
 				<Composition {...rasterMaskTiles} />
+				<Composition {...singleMaskTile} />
 				<Composition {...unclippedRasterMask} />
 				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
