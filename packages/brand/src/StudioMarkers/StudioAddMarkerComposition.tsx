@@ -8,7 +8,7 @@ import {
 	useCurrentFrame,
 } from 'remotion';
 
-const captureStartFrame = 240;
+const captureStartFrame = 262;
 export const studioAddMarkerDuration = 525 - captureStartFrame;
 
 const StudioAddMarkerCapture = () => {

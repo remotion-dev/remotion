@@ -12,6 +12,14 @@ export const GettingStarted: React.FC = () => (
 			<strong>remotion.new</strong>
 			<div>Try the Studio in your browser without installing anything.</div>
 		</TOCItem>
+		<TOCItem link="/docs/studio/compositions">
+			<strong>Manage compositions</strong>
+			<div>Organize compositions and use one inside another.</div>
+		</TOCItem>
+		<TOCItem link="/docs/studio/referencing-items">
+			<strong>Reference items</strong>
+			<div>Show a coding agent which item to edit.</div>
+		</TOCItem>
 	</Grid>
 );
 
