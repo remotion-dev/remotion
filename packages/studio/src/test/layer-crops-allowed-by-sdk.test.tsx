@@ -77,7 +77,7 @@ const generateLayers = (seed: number) => {
 		// Left out: keyframed crop props of one layer with different shifts of
 		// `frame`. A drag places all keyframes with the shift of the first
 		// animated prop. Covered by
-		// https://github.com/remotion-dev/remotion/issues/ISSUE-B2
+		// https://github.com/remotion-dev/remotion/issues/14991
 		const offset = pick([0, 0, 10]);
 		const frames = [integer(0, 20), integer(21, 50), integer(51, 90)].slice(
 			0,
@@ -243,7 +243,7 @@ test('the codemods write every crop that getCanvasLayerCrop() allows', () => {
 			frame,
 			// Left out: a selected keyframe at another frame than `frame`. The drag
 			// reads the crop at `frame` but writes it at `keyframeFrame`. Covered by
-			// https://github.com/remotion-dev/remotion/issues/ISSUE-B1
+			// https://github.com/remotion-dev/remotion/issues/14990
 			keyframeFrame: null,
 			getSequencePropStatuses: (_, requested) =>
 				getNodeProps({project, node, keys: [...requested]}).props,

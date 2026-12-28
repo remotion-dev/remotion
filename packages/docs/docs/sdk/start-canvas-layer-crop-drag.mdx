@@ -263,8 +263,8 @@ A function that cancels the drag, or `null` if the press cannot become a drag. C
 
 ## Known issues
 
-- If an edge is dragged away and back to where it started while the pointer is held, the canvas keeps showing the crop of the furthest position until the pointer is released. [Issue #ISSUE-B3](https://github.com/remotion-dev/remotion/issues/ISSUE-B3)
-- If an edge is dragged up to the opposite edge, the crop can be written with more than 4 decimals, for example `0.7433333333333334` for a layer that is 150 pixels wide. [Issue #ISSUE-C-limit](https://github.com/remotion-dev/remotion/issues/ISSUE-C-limit)
+- If an edge is dragged away and back to where it started while the pointer is held, the canvas keeps showing the crop of an earlier position until the pointer is released. [Issue #14992](https://github.com/remotion-dev/remotion/issues/14992)
+- If an edge is dragged up to the opposite edge, the crop can be written with more than 4 decimals, for example `0.7433333333333333` for a layer that is 150 pixels wide with a right crop of `0.25`. [Issue #14993](https://github.com/remotion-dev/remotion/issues/14993)
 - The keyframe of an animated crop can be added at another frame than the one that the crop was read at. See the [known issues of `getCanvasLayerCrop()`](/docs/sdk/get-canvas-layer-crop#known-issues).
 
 ## Compatibility

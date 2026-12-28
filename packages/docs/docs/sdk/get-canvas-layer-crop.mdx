@@ -100,8 +100,8 @@ Where a drag starts from, for [`startCanvasLayerCropDrag()`](/docs/sdk/start-can
 
 ## Known issues
 
-- An animated crop is read at [`frame`](#frame), but a drag adds its keyframe at [`keyframeFrame`](#keyframeframe). If they differ, the drag starts from the crop at the playhead and writes it at the selected keyframe. [Issue #ISSUE-B1](https://github.com/remotion-dev/remotion/issues/ISSUE-B1)
-- If the props of a layer are animated with differently shifted frames, for example `interpolate(frame - 10, ...)` for `cropLeft` and `interpolate(frame, ...)` for `style.transformOrigin`, a drag places the keyframes of all crop props with the shift of the first animated prop, so a keyframe can land on another frame than the one at [`keyframeFrame`](#keyframeframe). [Issue #ISSUE-B2](https://github.com/remotion-dev/remotion/issues/ISSUE-B2)
+- An animated crop is read at [`frame`](#frame), but a drag adds its keyframe at [`keyframeFrame`](#keyframeframe). If they differ, the drag starts from the crop at the playhead and writes it at the selected keyframe. [Issue #14990](https://github.com/remotion-dev/remotion/issues/14990)
+- If the props of a layer are animated with differently shifted frames, for example `interpolate(frame - 10, ...)` for `cropLeft` and `interpolate(frame, ...)` for `style.transformOrigin`, a drag places the keyframes of all crop props with the shift of the first animated prop, so a keyframe can land on another frame than the one at [`keyframeFrame`](#keyframeframe). [Issue #14991](https://github.com/remotion-dev/remotion/issues/14991)
 
 ## Compatibility
 
