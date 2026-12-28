@@ -127,6 +127,7 @@ const container: React.CSSProperties = {
 	display: 'flex',
 	height: 0,
 	overflowY: 'auto',
+	scrollbarGutter: 'stable',
 	backgroundColor: BACKGROUND,
 };
 
@@ -145,15 +146,8 @@ const TimelineContextMenuArea: React.FC<{
 			return;
 		}
 
-		const updateGutter = () => {
-			setScrollbarGutter(element.offsetWidth - element.clientWidth);
-		};
-
-		updateGutter();
-		const observer = new ResizeObserver(updateGutter);
-		observer.observe(element);
-		return () => observer.disconnect();
-	}, []);
+		setScrollbarGutter(element.offsetWidth - element.clientWidth);
+	}, [rowWidth]);
 
 	const splitterWidth =
 		rowWidth === null

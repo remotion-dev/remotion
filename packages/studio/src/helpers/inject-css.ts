@@ -371,7 +371,8 @@ const makeDefaultGlobalCSS = () => {
   }
 
   #remotion-explorer-panel .__remotion-vertical-scrollbar {
-    margin-right: ${dragAreaFactor / 2}px;
+    /* Keep the scrollbar above the sidebar resize handle. */
+    z-index: 2;
   }
 
   ${panelScrollbars}.__remotion-vertical-scrollbar {
