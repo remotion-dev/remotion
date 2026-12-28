@@ -140,6 +140,7 @@ export type ProjectedPanel = {
 	| {color: string; texture?: never}
 	| {
 			texture: {
+				clipped: boolean;
 				source: OffscreenCanvas | HTMLCanvasElement | HTMLImageElement;
 				width: number;
 				height: number;
@@ -438,11 +439,16 @@ const createRenderer = async (signal: AbortSignal) => {
 				});
 			}
 
-			device.queue.copyExternalImageToTexture(
-				{source: ctx.canvas},
-				{texture: backdrop ?? texture, premultipliedAlpha: true},
-				[width, height],
-			);
+			// Composite the projected bitmap over the destination once. Replacing
+			// a copied backdrop through a partial clip can reduce its alpha.
+			if (!input?.clipped) {
+				device.queue.copyExternalImageToTexture(
+					{source: ctx.canvas},
+					{texture: backdrop ?? texture, premultipliedAlpha: true},
+					[width, height],
+				);
+			}
+
 			const encoder = device.createCommandEncoder();
 			const pass = encoder.beginRenderPass({
 				colorAttachments: [
@@ -453,7 +459,11 @@ const createRenderer = async (signal: AbortSignal) => {
 								loadOp: 'clear',
 								storeOp: 'discard',
 							}
-						: {view: texture.createView(), loadOp: 'load', storeOp: 'store'},
+						: {
+								view: texture.createView(),
+								loadOp: input?.clipped ? 'clear' : 'load',
+								storeOp: 'store',
+							},
 				],
 			});
 			pass.setScissorRect(0, 0, width, height);
@@ -579,7 +589,7 @@ const createRenderer = async (signal: AbortSignal) => {
 		ctx.save();
 		try {
 			ctx.resetTransform();
-			ctx.globalCompositeOperation = 'copy';
+			if (!input?.clipped) ctx.globalCompositeOperation = 'copy';
 			ctx.drawImage(canvas, 0, 0);
 		} finally {
 			ctx.restore();

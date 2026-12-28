@@ -724,7 +724,7 @@ const composeTransforms = ({
 }) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
-	let fittedLayout: DOMRect | null = null;
+	let localLayout: DOMRect | null = null;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -811,16 +811,15 @@ const composeTransforms = ({
 				precise || pendingY || !Number.isInteger(parentY * 64)
 					? snapTextOffset
 					: Math.round;
-			// A bitmap laid out inside this layer still has a fractional
-			// position relative to the layer. Resolve object-fit on that box
-			// before snapping the fitted edges and the content clip separately.
+			// Preserve both edges inside the snapped parent. Rounding just the
+			// start of a fractional box can open a gap to its next sibling.
 			if (
 				i === 0 &&
 				!text &&
-				transform.element instanceof HTMLImageElement &&
+				transform.element instanceof HTMLElement &&
 				operations.every((m) => m.isIdentity)
 			) {
-				fittedLayout = new DOMRect(
+				localLayout = new DOMRect(
 					left + bounds.left - parentX,
 					top + bounds.top - parentY,
 					bounds.width,
@@ -875,7 +874,7 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
-			fittedLayout,
+			localLayout,
 			layerOffset: textParent
 				? {x: textParent.left - left, y: textParent.top - top}
 				: null,
@@ -890,7 +889,7 @@ const composeTransforms = ({
 				Math.round(sourceRect.height),
 			)
 		: sourceRect;
-	return {matrix, dimensions, fittedLayout};
+	return {matrix, dimensions, localLayout};
 };
 
 // Scroll displacement is already in the measured bounds. Snapping it as
@@ -2033,8 +2032,9 @@ export const calculateTransforms = ({
 
 			return host;
 		},
-		hasTransformedClip: () =>
+		hasTransformedClip: ({includeSelf}: {includeSelf: boolean}) =>
 			transforms.some((layer) => {
+				if (!includeSelf && layer.element === element) return false;
 				const overflow = transformStyleCache.get(layer.element)?.overflow;
 				return (
 					(overflow === 'hidden' || overflow === 'clip') &&
@@ -2073,7 +2073,7 @@ export const calculateTransforms = ({
 						scrollBetween: null,
 						inherited: origin,
 					})
-				: {matrix: totalMatrix, dimensions, fittedLayout: null},
+				: {matrix: totalMatrix, dimensions, localLayout: null},
 		totalMatrix,
 		hasCssTransform,
 		// Even translate: 0 establishes a local SVG filter region in WebKit.

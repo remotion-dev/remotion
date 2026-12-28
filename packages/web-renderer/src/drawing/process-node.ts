@@ -324,7 +324,7 @@ const rebaseProjectedOrigin = (
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
-export const getTexturePlacement = (
+const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 	origin: ProjectedOrigin | null,
@@ -1683,7 +1683,13 @@ export const processNode = async ({
 							color: computedStyle.backgroundColor.startsWith('rgb(')
 								? computedStyle.backgroundColor
 								: null,
-							texture: {source: drawable, x: 0, y: 0, ...intrinsicSize},
+							texture: {
+								clipped: transforms.hasTransformedClip({includeSelf: false}),
+								source: drawable,
+								x: 0,
+								y: 0,
+								...intrinsicSize,
+							},
 							matrix,
 							dimensions: source,
 							opacity: 1,
@@ -2337,7 +2343,14 @@ export const processNode = async ({
 					await internalState.projectedFill.draw(context, [
 						{
 							color: null,
-							texture: {source: groupCanvas, x, y, width, height},
+							texture: {
+								clipped: transforms.hasTransformedClip({includeSelf: false}),
+								source: groupCanvas,
+								x,
+								y,
+								width,
+								height,
+							},
 							matrix: new DOMMatrix()
 								.translate(-rasterParent.x, -rasterParent.y)
 								.multiply(totalMatrix)
@@ -2812,7 +2825,7 @@ export const processNode = async ({
 		!canvasGeometry &&
 		!maskPivot &&
 		draw === null &&
-		transforms.hasTransformedClip() &&
+		transforms.hasTransformedClip({includeSelf: true}) &&
 		element instanceof HTMLElement &&
 		!(element instanceof HTMLCanvasElement) &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
@@ -2823,17 +2836,17 @@ export const processNode = async ({
 			? transforms.getProjectedFillGeometry(layoutOrigin)
 			: null;
 	if (alignedGeometry && alignedGeometry.dimensions !== transforms.dimensions) {
-		// Adjacent images can share a fractional edge inside the clip.
+		// Adjacent boxes can share a fractional edge inside the clip.
 		// Preserve their offsets while moving the enclosing layer.
 		const aligned =
-			!snappedCover && alignBox && alignedGeometry.fittedLayout
-				? alignedGeometry.fittedLayout
+			!snappedCover && alignBox && alignedGeometry.localLayout
+				? alignedGeometry.localLayout
 				: alignedGeometry.dimensions;
 		rect.x = aligned.x - projectedParent.x;
 		rect.y = aligned.y - projectedParent.y;
 	}
 
-	const fittedLayout = snappedCover ? alignedGeometry?.fittedLayout : null;
+	const fittedLayout = snappedCover ? alignedGeometry?.localLayout : null;
 
 	const snapFit =
 		snappedCover ||
