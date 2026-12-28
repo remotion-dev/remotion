@@ -27,8 +27,9 @@ export const getLinkedScale = ({
 		return [clamped, clamped];
 	}
 
-	let factor = newValue / drivingBase;
-	let driving = newValue;
+	const clampedNewValue = clamp(newValue, min, max);
+	let factor = clampedNewValue / drivingBase;
+	let driving = clampedNewValue;
 	let linked = linkedBase * factor;
 	const clampedLinked = clamp(linked, min, max);
 

@@ -88,7 +88,7 @@ test('a linked scale keeps the ratio when the other axis reaches a limit', () =>
 	).toEqual([1, 0.5]);
 });
 
-test('a linked scale clamps the changed axis on its own', () => {
+test('a linked scale keeps the ratio when the changed axis reaches a limit', () => {
 	expect(
 		getLinkedScale({
 			axis: 'x',
@@ -98,7 +98,27 @@ test('a linked scale clamps the changed axis on its own', () => {
 			min: 0,
 			max: 3,
 		}),
-	).toEqual([3, 0.5]);
+	).toEqual([3, 0.3]);
+	expect(
+		getLinkedScale({
+			axis: 'x',
+			newValue: 150,
+			baseX: 60,
+			baseY: 30,
+			min: 0,
+			max: 100,
+		}),
+	).toEqual([100, 50]);
+	expect(
+		getLinkedScale({
+			axis: 'y',
+			newValue: 150,
+			baseX: 30,
+			baseY: 60,
+			min: 0,
+			max: 100,
+		}),
+	).toEqual([50, 100]);
 });
 
 test('a CSS rotation that is not parsed is 0 without DOMMatrix', () => {

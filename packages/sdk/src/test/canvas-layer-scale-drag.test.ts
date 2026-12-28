@@ -412,7 +412,7 @@ test('an edge of an outline in perspective goes from the middle of the opposite 
 	});
 });
 
-test('known bug #14700: a linked scale loses its ratio at the maximum', () => {
+test('a linked scale keeps its ratio at the maximum', () => {
 	const schema = {
 		[key]: {type: 'scale', default: 1, max: 3},
 	} satisfies InteractivitySchema;
@@ -421,7 +421,7 @@ test('known bug #14700: a linked scale loses its ratio at the maximum', () => {
 		status: staticValue('2 1'),
 		getLinked: () => true,
 	});
-	expect(getValues(getChanges(scale, 100))).toEqual(['3 2']);
+	expect(getValues(getChanges(scale, 100))).toEqual(['3 1.5']);
 });
 
 test('known bug: a keyframed scale with different x and y counts as linked', () => {
