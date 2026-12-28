@@ -1,5 +1,4 @@
 import {expect, test} from 'bun:test';
-import type {EditorLayer} from '@remotion/sdk';
 import {Internals, type PropStatuses} from 'remotion';
 import {getKeyframeContextName} from '../components/Timeline/get-keyframe-context-name';
 
@@ -21,10 +20,7 @@ test('the context for agents names the prop, the frames and the frames of a call
 		{from: 0, end: 20, source: 0, rate: 1, clockSegment: 0},
 		{from: 20, end: 40, source: 0, rate: 1, clockSegment: 1},
 	];
-	const track = {
-		nodePathInfo,
-		sequence: {keyframeTiming: {callback, expression: null}},
-	} as unknown as EditorLayer;
+	const keyframeTiming = {callback, expression: null};
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(
 			nodePathInfo.sequenceSubscriptionKey,
@@ -75,7 +71,7 @@ test('the context for agents names the prop, the frames and the frames of a call
 		expect(
 			getKeyframeContextName(
 				{type: 'keyframe', nodePathInfo: info, frame: 25},
-				track,
+				keyframeTiming,
 				propStatuses,
 			),
 		).toBe(keyframe);
@@ -88,7 +84,7 @@ test('the context for agents names the prop, the frames and the frames of a call
 					toFrame: 35,
 					segmentIndex: 0,
 				},
-				track,
+				keyframeTiming,
 				propStatuses,
 			),
 		).toBe(easing);

@@ -732,7 +732,8 @@ export const TimelineSequencePropItem: React.FC<{
 				fieldKey={field.key}
 				propStatus={propStatus}
 				nodePath={nodePath}
-				fileName={validatedLocation.source}
+				validatedLocation={validatedLocation}
+				keyframeTiming={keyframeTiming}
 				keyframeDisplayOffset={keyframeDisplayOffset}
 				keyframePlaybackRate={keyframePlaybackRate}
 				defaultValue={field.fieldSchema.default}

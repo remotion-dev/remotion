@@ -3,7 +3,7 @@ import {
 	getEditorKeyframeSourceFrame,
 	getEditorKeyframeToggle,
 } from '@remotion/sdk';
-import React, {useCallback, useContext, useMemo} from 'react';
+import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
 	DragOverrideValue,
@@ -14,14 +14,17 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals, useVideoConfig} from 'remotion';
+import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {canUseKeyframeOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_GRAY, LIGHT_TEXT, WHITE} from '../../helpers/colors';
+import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
+import {isMac} from '../../helpers/is-mac';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
 	buildTimelineTree,
@@ -29,15 +32,20 @@ import {
 } from '../../helpers/timeline-layout';
 import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 import {ActionTooltip} from '../ActionTooltip';
+import {ContextMenuForTarget} from '../ContextMenu';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
+import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {callAddKeyframes} from './call-add-keyframe';
 import {useDeleteKeyframes} from './call-delete-keyframe';
+import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getKeyframeContextName} from './get-keyframe-context-name';
 import {getKeyframeRequests} from './get-keyframe-requests';
 import {getCurrentFrame} from './imperative-state';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {
 	getStudioSequencePropStatus,
+	type LayerKeyframeTiming,
 	withKeyframeTiming,
 } from './sequence-keyframe-timing';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
@@ -339,7 +347,8 @@ export const TimelineKeyframeControls: React.FC<{
 	readonly fieldKey: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly fileName: string;
+	readonly validatedLocation: CodePosition;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
 	readonly defaultValue: unknown;
@@ -352,7 +361,8 @@ export const TimelineKeyframeControls: React.FC<{
 	fieldKey,
 	propStatus,
 	nodePath,
-	fileName,
+	validatedLocation,
+	keyframeTiming,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
 	defaultValue,
@@ -390,7 +400,7 @@ export const TimelineKeyframeControls: React.FC<{
 		() => ({
 			nodePathInfo,
 			nodePath,
-			fileName,
+			fileName: validatedLocation.source,
 			track: {keyframeDisplayOffset, keyframePlaybackRate},
 			key: fieldKey,
 			propStatus,
@@ -404,13 +414,13 @@ export const TimelineKeyframeControls: React.FC<{
 			dragOverrideValue,
 			effectIndex,
 			fieldKey,
-			fileName,
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
 			nodePath,
 			nodePathInfo,
 			propStatus,
 			schema,
+			validatedLocation.source,
 		],
 	);
 	const {durationInFrames} = videoConfig;
@@ -631,6 +641,23 @@ export const TimelineKeyframeControls: React.FC<{
 		],
 	);
 
+	const getKeyframeContextMenuItems = useCallback(
+		(): ComboboxValue[] => [
+			getCopyContextForAgentsMenuItem({
+				contextForAgents: formatContextForAgents({
+					location: validatedLocation,
+					name: getKeyframeContextName(
+						{type: 'keyframe', nodePathInfo, frame: getCurrentFrame()},
+						keyframeTiming,
+						propStatusesRef.current,
+					),
+					root: window.remotion_cwd,
+				}),
+			}),
+		],
+		[keyframeTiming, nodePathInfo, propStatusesRef, validatedLocation],
+	);
+
 	return (
 		<KeyframeButtons
 			mode={mode}
@@ -643,6 +670,7 @@ export const TimelineKeyframeControls: React.FC<{
 			onPrevious={onPrevious}
 			onNext={onNext}
 			onToggleKeyframe={onToggleKeyframe}
+			getKeyframeContextMenuItems={getKeyframeContextMenuItems}
 		/>
 	);
 };
@@ -658,6 +686,7 @@ const KeyframeButtonsUnmemoized = ({
 	onPrevious,
 	onNext,
 	onToggleKeyframe,
+	getKeyframeContextMenuItems,
 }: {
 	readonly mode: TimelineKeyframeControlsMode;
 	readonly previousDisabled: boolean;
@@ -669,7 +698,9 @@ const KeyframeButtonsUnmemoized = ({
 	readonly onPrevious: React.ReactEventHandler<HTMLButtonElement>;
 	readonly onNext: React.ReactEventHandler<HTMLButtonElement>;
 	readonly onToggleKeyframe: React.ReactEventHandler<HTMLButtonElement>;
+	readonly getKeyframeContextMenuItems: () => ComboboxValue[];
 }) => {
+	const diamondRef = useRef<HTMLButtonElement>(null);
 	const previousStyle = useMemo(
 		(): React.CSSProperties => ({
 			...navButtonStyle,
@@ -706,7 +737,6 @@ const KeyframeButtonsUnmemoized = ({
 	return (
 		<div
 			onPointerDownCapture={(event) => {
-				if (event.button !== 0) return;
 				// Pointer activation leaves Space available to the Studio playhead.
 				event.preventDefault();
 				const active = event.currentTarget.ownerDocument.activeElement;
@@ -753,13 +783,25 @@ const KeyframeButtonsUnmemoized = ({
 				dismissOnClick
 			>
 				<button
+					ref={diamondRef}
 					type="button"
 					style={diamondStyle}
 					className={
 						mode === 'inspector' ? FOCUS_VISIBLE_ONLY_CLASS_NAME : undefined
 					}
 					disabled={toggleDisabled}
-					onPointerDown={toggleDisabled ? undefined : onToggleKeyframe}
+					onPointerDown={
+						toggleDisabled
+							? undefined
+							: (event) => {
+									if (event.button !== 0 || (isMac && event.ctrlKey)) {
+										event.stopPropagation();
+										return;
+									}
+
+									onToggleKeyframe(event);
+								}
+					}
 					onClick={(event) => {
 						if (event.detail === 0) onToggleKeyframe(event);
 					}}
@@ -768,6 +810,12 @@ const KeyframeButtonsUnmemoized = ({
 					<TimelineKeyframeDiamondIcon color={diamondColor} size={12} />
 				</button>
 			</ActionTooltip>
+			{mode === 'inspector' && hasKeyframeAtCurrentFrame ? (
+				<ContextMenuForTarget
+					triggerRef={diamondRef}
+					getItems={getKeyframeContextMenuItems}
+				/>
+			) : null}
 			<ActionTooltip
 				label="Next keyframe"
 				shortcut={null}

@@ -5,6 +5,7 @@ import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getKeyframeContextName} from './get-keyframe-context-name';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
 	getTimelineSelectionKey,
@@ -58,7 +59,11 @@ export const useKeyframeCopyContextMenu = ({
 				const track = targetTracks[index];
 				const stack = track?.sequence.getStack();
 				if (!track || !stack) return [];
-				const name = getKeyframeContextName(item, track, propStatuses.current);
+				const name = getKeyframeContextName(
+					item,
+					getLayerKeyframeTiming(track.sequence),
+					propStatuses.current,
+				);
 				return name ? [{name, stack}] : [];
 			});
 

@@ -1,11 +1,10 @@
 import type {PropStatuses} from 'remotion';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getKeyframeAtDisplayFrameInRanges} from './get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
-	getLayerKeyframeTiming,
+	type LayerKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
 
@@ -16,12 +15,11 @@ type KeyframeSelection = Extract<
 
 export const getSelectionCallbackRange = (
 	item: KeyframeSelection,
-	track: EditorLayer,
+	timing: LayerKeyframeTiming | null,
 	field: ReturnType<typeof parseKeyframeFieldFromNodePath>,
 	propStatuses: PropStatuses,
 ) => {
 	if (field?.type !== 'sequence' || !isCallbackKey(field.fieldKey)) return null;
-	const timing = getLayerKeyframeTiming(track.sequence);
 	const ranges = timing?.callback ?? null;
 	if (ranges === null) return null;
 	const status = getStudioSequencePropStatus(
@@ -51,13 +49,18 @@ export const getSelectionCallbackRange = (
 
 export const getKeyframeContextName = (
 	item: KeyframeSelection,
-	track: EditorLayer,
+	keyframeTiming: LayerKeyframeTiming | null,
 	propStatuses: PropStatuses,
 ): string | null => {
 	const field = parseKeyframeFieldFromNodePath(item.nodePathInfo.auxiliaryKeys);
 	if (!field) return null;
 	const property = field.type === 'effect' ? 'Effect property' : 'Property';
-	const range = getSelectionCallbackRange(item, track, field, propStatuses);
+	const range = getSelectionCallbackRange(
+		item,
+		keyframeTiming,
+		field,
+		propStatuses,
+	);
 	let timing;
 	if (item.type === 'keyframe') {
 		timing = `keyframe at frame ${item.frame}`;
