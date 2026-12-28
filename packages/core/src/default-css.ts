@@ -129,7 +129,7 @@ export const getRemotionStyleInjector = () => {
 		(media && !window.matchMedia(media).matches)
 	) {
 		throw new Error(
-			`The data-remotion-styles stylesheet must be loaded, active and allowed by the Content Security Policy before mounting a Player or rendering. See ${cspDocs}`,
+			`The data-remotion-styles stylesheet must be loaded, active and allowed by the Content Security Policy before a Player or Thumbnail mounts or a render starts. See ${cspDocs}`,
 		);
 	}
 

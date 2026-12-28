@@ -7,7 +7,7 @@ crumb: 'Miscellaneous'
 
 # Remotion in a page with Content Security Policy<AvailableFrom v="4.0.553" />
 
-If you use the [`<Player>`](/docs/player/player) or [`@remotion/web-renderer`](/docs/web-renderer) on a site that has a Content Security Policy (CSP), you might need to perform an extra step to ensure Remotion can insert its stylesheets, because by default the CSP will block it.
+If you use [`<Player>`](/docs/player/player), [`<Thumbnail>`](/docs/player/thumbnail) or [`@remotion/web-renderer`](/docs/web-renderer) on a site that has a Content Security Policy (CSP), you might need to perform an extra step to ensure Remotion can insert its stylesheets, because by default the CSP will block it.
 
 Place these tags before your apps stylesheets to give them lower priority.  
 There should be only one tag with a `data-remotion-styles` attribute.

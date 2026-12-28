@@ -26,7 +26,6 @@ import type {BrowserMediaControlsBehavior} from './browser-mediasession.js';
 import {PlayerEmitterProvider} from './EmitterProvider.js';
 import type {RenderMuteButton} from './MediaVolumeSlider.js';
 import {PlaybackRangeContext} from './playback-range-context.js';
-import {playerCssClassname} from './player-css-classname.js';
 import type {PlayerRef, RenderCustomControls} from './player-methods.js';
 import type {
 	RenderFullscreenButton,
@@ -38,6 +37,7 @@ import type {RenderVolumeSlider} from './render-volume-slider.js';
 import {PLAYER_COMP_ID, SharedPlayerContexts} from './SharedPlayerContext.js';
 import type {TimelineSequenceObserver} from './timeline-sequence-observer-context.js';
 import {TimelineSequenceObserverContext} from './timeline-sequence-observer-context.js';
+import {usePlayerStyles} from './use-player-styles.js';
 import {acknowledgeRemotionLicenseMessage} from './use-remotion-license-acknowledge.js';
 import type {PropsIfHasProps} from './utils/props-if-has-props.js';
 import {validateInOutFrames} from './utils/validate-in-out-frame.js';
@@ -518,22 +518,7 @@ const PlayerFn = <
 		readIsPlaying,
 	]);
 
-	if (typeof window !== 'undefined') {
-		// eslint-disable-next-line react-hooks/rules-of-hooks
-		useLayoutEffect(() => {
-			const internalClassName =
-				overrideInternalClassName === undefined
-					? playerCssClassname()
-					: CSS.escape(overrideInternalClassName);
-			return Internals.CSSUtils.injectPreviewCSS(
-				Internals.CSSUtils.makeDefaultPreviewCSS(
-					`.${internalClassName}`,
-					'#fff',
-				),
-				logLevel,
-			);
-		}, [overrideInternalClassName, logLevel]);
-	}
+	usePlayerStyles(overrideInternalClassName ?? null, logLevel);
 
 	const playbackRange = useMemo(
 		() => ({inFrame: inFrame ?? null, outFrame: outFrame ?? null}),
