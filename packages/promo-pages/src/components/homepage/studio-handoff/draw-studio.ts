@@ -204,9 +204,8 @@ export const drawStudio = (
 		ctx.restore();
 	}
 
-	const menuX = Math.max(36, leftOccupied + 1);
-	drawStudioIcon(ctx, 'RemotionGlyph', menuX + 6, 8, 14, LIGHT_TEXT);
-	const tabX = menuX + 29;
+	drawStudioIcon(ctx, 'RemotionGlyph', 42, 8, 14, LIGHT_TEXT);
+	const tabX = Math.max(65, leftOccupied + 4);
 	roundedRect(ctx, tabX, 3, 123, 24, 5, SELECTED_BACKGROUND);
 	drawStudioIcon(ctx, 'VideoIcon', tabX + 8, 8, 14, '#fff');
 	textInRow(ctx, 'WhatsNew', {
@@ -294,8 +293,7 @@ export const drawStudio = (
 	ctx.fillStyle = 'rgba(255,255,255,0.08)';
 	ctx.fillRect(0, 0, leftWidth, 1);
 	drawStudioIcon(ctx, 'PlusIcon', 12, 10.5, 16, LIGHT_TEXT);
-	textInRow(ctx, 'New', {...sidebarLabel, x: 34, top: 6.5});
-	caret(ctx, 66, 13.5, 10, true, LIGHT_TEXT);
+	caret(ctx, 34, 13.5, 10, true, LIGHT_TEXT);
 	drawStudioIcon(ctx, 'SortIcon', leftWidth - 25, 10.5, 16, LIGHT_TEXT);
 	ctx.restore();
 
@@ -339,6 +337,7 @@ export const drawStudio = (
 	ctx.save();
 	clip(ctx, canvasWidth, headerHeight, rightOccupied, canvasHeight);
 	ctx.translate(canvasWidth, headerHeight);
+	roundedRect(ctx, 0, 0, 1, canvasHeight, 0, TRACK_BACKGROUND);
 	for (const [title, y] of [
 		['<EndCard>', 16],
 		['Controls', 88],
@@ -403,6 +402,7 @@ export const drawStudio = (
 	drawStudioIcon(ctx, 'CubeIcon', 223, 193, 14, LIGHT_TEXT);
 	ctx.restore();
 
+	roundedRect(ctx, 0, toolbarY, workspaceWidth, 1, 0, TRACK_BACKGROUND);
 	const center = Math.floor(workspaceWidth / 2);
 	ctx.save();
 	ctx.translate(0, toolbarY);
@@ -456,6 +456,7 @@ export const drawStudio = (
 	caret(ctx, workspaceWidth - 28, 15, 10, true, LIGHT_TEXT);
 	ctx.restore();
 
+	roundedRect(ctx, 0, timelineY - 1, workspaceWidth, 1, 0, TRACK_BACKGROUND);
 	ctx.save();
 	ctx.translate(0, timelineY);
 	ctx.fillStyle = TRACK_BACKGROUND;
