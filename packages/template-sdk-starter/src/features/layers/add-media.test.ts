@@ -10,7 +10,7 @@ import {
 import type { EditorSelectionItem } from "@remotion/sdk";
 import type { ActionCore } from "../editor/use-editor-actions";
 import { createLayerActions } from "./actions";
-import { getDroppedMediaUrl, mayContainMedia } from "./media-drag";
+import { getDroppedAddress, mayContainMedia } from "./media-drag";
 import { getMediaRefusalText } from "./media-texts";
 
 const png = new Uint8Array([
@@ -622,7 +622,7 @@ test("only drags with a file or a URL may contain media", () => {
     true,
     true,
   ]);
-  expect([file, link, both, noAddress].map(getDroppedMediaUrl)).toEqual([
+  expect([file, link, both, noAddress].map(getDroppedAddress)).toEqual([
     null,
     "https://example.com/a.png",
     "https://example.com/a",
