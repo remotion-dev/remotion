@@ -178,21 +178,21 @@ test('matches native visibility of compressed solids', async (t) => {
 		return t.skip();
 	const cases = [
 		{
-			generated: false,
+			nested: false,
 			flat: false,
 			width: 1000,
 			height: 100,
 			transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
 		},
 		{
-			generated: false,
+			nested: false,
 			flat: false,
 			width: 3000,
 			height: 100,
 			transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
 		},
 		{
-			generated: false,
+			nested: false,
 			flat: false,
 			width: 100,
 			height: 3000,
@@ -200,7 +200,7 @@ test('matches native visibility of compressed solids', async (t) => {
 		},
 		// A singular 3D transform can still have a nonzero projected area.
 		{
-			generated: false,
+			nested: false,
 			flat: true,
 			width: 3000,
 			height: 50,
@@ -208,20 +208,20 @@ test('matches native visibility of compressed solids', async (t) => {
 		},
 
 		{
-			generated: true,
+			nested: true,
 			flat: true,
 			width: 3000,
 			height: 50,
 			transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
 		},
 		{
-			generated: true,
+			nested: true,
 			flat: true,
 			width: 3000,
 			height: 50,
 			transform: 'translateX(-5px) scale3d(0.005,1,1)',
 		},
-	].map(({flat, generated, ...plane}, i) => {
+	].map(({flat, nested, ...plane}, i) => {
 		const composition = {
 			id: 'thin-cropped-face-' + i,
 			width: 64,
@@ -230,13 +230,6 @@ test('matches native visibility of compressed solids', async (t) => {
 			durationInFrames: 1,
 			component: () => (
 				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
-					{generated ? (
-						<style>
-							{
-								'.thin-face::before { content: ""; position: absolute; inset: 0; background: blue; transform: translateZ(1px); }'
-							}
-						</style>
-					) : null}
 					<div
 						style={{
 							position: 'absolute',
@@ -247,15 +240,25 @@ test('matches native visibility of compressed solids', async (t) => {
 						}}
 					>
 						<div
-							className={generated ? 'thin-face' : undefined}
 							style={{
 								position: 'absolute',
 								...plane,
-								backgroundColor: generated ? 'transparent' : 'blue',
-								transformStyle: generated ? 'preserve-3d' : 'flat',
+								backgroundColor: nested ? 'transparent' : 'blue',
+								transformStyle: nested ? 'preserve-3d' : 'flat',
 								transformOrigin: '0 0',
 							}}
-						/>
+						>
+							{nested ? (
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										background: 'blue',
+										transform: 'translateZ(1px)',
+									}}
+								/>
+							) : null}
+						</div>
 					</div>
 				</div>
 			),

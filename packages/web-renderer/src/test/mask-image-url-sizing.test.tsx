@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {createMaskImageLayersGridFixture} from './fixtures/mask-image-layers';
@@ -13,14 +13,11 @@ import {
 	maskImageUrlSizing,
 	rasterMask,
 	rasterMaskTiles,
+	singleMaskTile,
 	unclippedRasterMask,
 	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
-import {
-	captureNativeReference,
-	countNativePixels,
-	compareNativePixels,
-} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('renders raster mask sizing and repeat at scale 2', async () => {
@@ -437,85 +434,70 @@ test(
 	},
 );
 
-for (const layered of [false, true]) {
-	test(
-		'matches native raster space masks at intrinsic size, layered ' + layered,
-		async () => {
-			// Exercise gaps, one tile, clipping, exact fits and fractional gaps.
-			const boxes = [
-				[74, 37],
-				[24, 13],
-				[13, 6],
-				[64, 32],
-				[47, 23],
-			];
-			const composition = {
-				id: 'mask-space',
-				width: 400,
-				height: 200,
-				durationInFrames: 1,
-				fps: 30,
-				component: () => (
-					<div
-						style={{
-							background: 'white',
-							width: 400,
-							height: 200,
-							position: 'relative',
-						}}
-					>
-						{[
-							'space',
-							'space repeat',
-							'repeat space',
-							'space no-repeat',
-							'no-repeat space',
-						].map((maskRepeat, row) =>
-							boxes.map(([width, height], column) => (
-								<div
-									key={maskRepeat + width}
-									style={{
-										position: 'absolute',
-										left: column * 80,
-										top: row * 40,
-										width,
-										height,
-										background: 'black',
-										maskImage:
-											'url("' +
-											rasterMask +
-											'")' +
-											(layered
-												? ', linear-gradient(90deg, black 50%, transparent 50%)'
-												: ''),
-										maskPosition: 'center',
-										maskRepeat,
-										maskComposite: layered ? 'intersect' : 'add',
-									}}
-								/>
-							)),
-						)}
-					</div>
-				),
-			};
-			const native = await captureNativeReference(composition, 0, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
-		},
-	);
-}
+test('matches native raster space masks at intrinsic size with and without a second layer', async () => {
+	const cells = [false, true].map((layered) => {
+		// Exercise gaps, one tile, clipping, exact fits and fractional gaps.
+		const boxes = [
+			[0, 74, 37],
+			[80, 24, 13],
+			[112, 13, 6],
+			[128, 64, 32],
+			[200, 47, 23],
+		];
+		const composition = {
+			id: layered ? 'mask-space-layered' : 'mask-space',
+			width: 248,
+			height: 200,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div
+					style={{
+						background: 'white',
+						width: 248,
+						height: 200,
+						position: 'relative',
+					}}
+				>
+					{[
+						'space',
+						'space repeat',
+						'repeat space',
+						'space no-repeat',
+						'no-repeat space',
+					].map((maskRepeat, row) =>
+						boxes.map(([left, width, height]) => (
+							<div
+								key={maskRepeat + width}
+								style={{
+									position: 'absolute',
+									left,
+									top: row * 40,
+									width,
+									height,
+									background: 'black',
+									maskImage:
+										'url("' +
+										rasterMask +
+										'")' +
+										(layered
+											? ', linear-gradient(90deg, black 50%, transparent 50%)'
+											: ''),
+									maskPosition: 'center',
+									maskRepeat,
+									maskComposite: layered ? 'intersect' : 'add',
+								}}
+							/>
+						)),
+					)}
+				</div>
+			),
+		};
+
+		return {composition, frame: 0};
+	});
+	await expectNativePixels({columns: 2, cases: cells});
+});
 
 test('renders single-axis, round and space URL masks', async () => {
 	await testCompositions({
@@ -913,3 +895,23 @@ test('paints intrinsic single-axis tiles even with an empty content box', async 
 	});
 	await expectNativePixels({columns: 2, cases: cells});
 });
+
+test.each([0, 1])(
+	'clamps a single raster mask tile at frame %i',
+	async (frame) => {
+		// The 16×8 mask is opaque on its left half. At double the box size,
+		// the visible source is exactly those eight opaque columns.
+		const [actual, control] = await renderFramesOnWeb({
+			composition: singleMaskTile,
+			frames: [frame, frame + 2],
+			allowHtmlInCanvas: false,
+			inputProps: {},
+			licenseKey: 'free-license',
+		});
+		const result = await compareNativePixels(
+			await control.blob({format: 'png'}),
+			await actual.blob({format: 'png'}),
+		);
+		expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+	},
+);

@@ -1,6 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
@@ -34,17 +33,15 @@ export const drawOpacityGroup = (
 		left,
 		top,
 		scale,
-		generated,
 		projection,
 	}: {
 		left: number;
 		top: number;
 		scale: number;
-		generated: boolean;
 		projection: DOMMatrix | null;
 	},
 ) => {
-	if (!generated && !projection && !preferPattern()) return false;
+	if (!projection && !preferPattern()) return false;
 	if (!Number.isInteger(left * scale) || !Number.isInteger(top * scale)) {
 		// The fractional cutout can cancel a translation on the parent
 		// canvas. Test the final device origin before rejecting the pattern.
@@ -98,12 +95,11 @@ export const setOpacity = ({
 	};
 };
 
-export const hasPlainBoxPaint = (
+export const hasPlainBoxGeometry = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
-	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
@@ -112,16 +108,18 @@ export const hasPlainBoxPaint = (
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
 
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => style.backgroundImage === 'none' && hasPlainBoxGeometry(element, style);
+
 export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);
 
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) =>
-	!element.hasChildNodes() &&
-	isPlainBox(element, style) &&
-	!hasGeneratedBoxes(element);
+) => !element.hasChildNodes() && isPlainBox(element, style);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.

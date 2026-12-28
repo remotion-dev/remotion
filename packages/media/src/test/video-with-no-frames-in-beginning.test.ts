@@ -55,12 +55,14 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	const nonceManager = makeNonceManager();
 
 	await manager.startVideoIterator({
+		localFrame: 0,
 		time: 0,
 		nonce: nonceManager.createAsyncOperation(),
 		seekRevision: 0,
 		catchUp: false,
 	});
 	await manager.seek({
+		localFrame: 0.9,
 		newTime: 0.03,
 		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
@@ -69,6 +71,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 30,
 		newTime: 1,
 		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
@@ -77,6 +80,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 60,
 		newTime: 2,
 		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
@@ -89,6 +93,7 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 	expect(iteratorsCreated).toBe(1);
 
 	await manager.seek({
+		localFrame: 135,
 		newTime: 4.5,
 		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),

@@ -31,6 +31,7 @@ import {
 	getEffectiveTranslation,
 	getUnboundedCenterPointWhileScrolling,
 } from '../helpers/get-effective-translation';
+import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {useCachedCompositionComponentInfo} from '../helpers/open-in-editor';
 import {
 	MAX_ZOOM,
@@ -231,6 +232,24 @@ const isDragEventInsideCanvas = (event: DragEvent): boolean => {
 	);
 };
 
+const shouldHandleCanvasDrop = (event: DragEvent): boolean => {
+	if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+		return false;
+	}
+
+	if (isStudioInteractivityEnabled()) {
+		return true;
+	}
+
+	event.preventDefault();
+	event.stopPropagation();
+	if (event.dataTransfer) {
+		event.dataTransfer.dropEffect = 'none';
+	}
+
+	return false;
+};
+
 export const Canvas: React.FC<{
 	readonly canvasContent: CanvasContent;
 	readonly size: Size;
@@ -297,7 +316,7 @@ export const Canvas: React.FC<{
 	});
 	const canReceiveElementInstallRequest =
 		previewServerState.type === 'connected' &&
-		!window.remotion_isReadOnlyStudio &&
+		isStudioInteractivityEnabled() &&
 		currentCompositionId !== null &&
 		compositionFile !== null;
 	const canInsertIntoCurrentComposition =
@@ -800,7 +819,7 @@ export const Canvas: React.FC<{
 
 	const onDragOver = useCallback(
 		(event: DragEvent) => {
-			if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+			if (!shouldHandleCanvasDrop(event)) {
 				setCompositionDropPreview(null);
 				return;
 			}
@@ -815,8 +834,7 @@ export const Canvas: React.FC<{
 				return;
 			}
 
-			const mayBeCanvasCapture =
-				isFileDragEvent(event) && !window.remotion_isReadOnlyStudio;
+			const mayBeCanvasCapture = isFileDragEvent(event);
 			const canDropElementIntoNewComposition =
 				cannotAddSequence &&
 				canReceiveElementInstallRequest &&
@@ -980,7 +998,7 @@ export const Canvas: React.FC<{
 		async (event: DragEvent) => {
 			setCompositionDropPreview(null);
 
-			if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+			if (!shouldHandleCanvasDrop(event)) {
 				return;
 			}
 
@@ -993,7 +1011,7 @@ export const Canvas: React.FC<{
 				? Array.from(event.dataTransfer?.files ?? [])
 				: null;
 
-			if (localFiles !== null && !window.remotion_isReadOnlyStudio) {
+			if (localFiles !== null) {
 				event.preventDefault();
 				event.stopPropagation();
 				if (localFiles.length === 1) {
@@ -1171,6 +1189,7 @@ export const Canvas: React.FC<{
 						destinationDimensions:
 							contentDimensions === 'none' ? null : contentDimensions,
 						dropPosition,
+						fps: config.fps,
 						html: figmaHtml,
 					});
 				} finally {
@@ -1191,6 +1210,7 @@ export const Canvas: React.FC<{
 						destinationDimensions:
 							contentDimensions === 'none' ? null : contentDimensions,
 						dropPosition,
+						fps: config.fps,
 						markup: svgMarkup,
 					});
 				} finally {

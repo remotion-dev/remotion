@@ -12,7 +12,7 @@ import {
 import {compareNativePixels} from './native-reference';
 
 test.runIf(server.browser === 'chromium')(
-	'positions wrapped and justified Chinese, Japanese and Korean captions',
+	'positions wrapped and justified CJK captions, ruby and emphasis marks',
 	async () => {
 		await expectNativePixels({
 			columns: 4,

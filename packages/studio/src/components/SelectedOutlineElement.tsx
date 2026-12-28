@@ -31,6 +31,7 @@ import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
+	type GetSelectedOutlineRotation,
 	type SelectedOutlineContextMenuOpenHandler,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
@@ -72,6 +73,7 @@ type SelectedOutlineElementProps = {
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -98,6 +100,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	getAllDragOutlines,
 	getLatestTargetByKey,
 	getOutlineMove,
+	getOutlineRotation,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -597,6 +600,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			outline.path === null ? (
 				<SelectedOutlineCanvasRotation
 					getLatestTargetByKey={getLatestTargetByKey}
+					getOutlineRotation={getOutlineRotation}
 					layoutTarget={layoutTarget}
 					onDraggingChange={onDraggingChange}
 					outline={outline}

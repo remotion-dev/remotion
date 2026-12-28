@@ -1,10 +1,5 @@
 import {drawBackdropBlur} from './draw-backdrop-filter';
 
-const hasGeneratedContent = (node: Element) =>
-	['::before', '::after'].some(
-		(pseudo) => getComputedStyle(node, pseudo).content !== 'none',
-	);
-
 // A canvas and an empty overlay can be painted in two steps without
 // re-rasterizing the canvas corners or painting over foreground content.
 export const getOverlayBlur = (root: HTMLElement, scale: number) => {
@@ -34,9 +29,7 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 		style.order !== background.order ||
 		stage.getAnimations({subtree: true}).length ||
 		style.content !== 'normal' ||
-		style.clip !== 'auto' ||
-		hasGeneratedContent(stage) ||
-		hasGeneratedContent(panel)
+		style.clip !== 'auto'
 	)
 		return null;
 	const box = panel.getBoundingClientRect();

@@ -285,7 +285,13 @@ export const drawBackground = async ({
 		(!hasCssTransform || computedStyle.borderWidth === '0px') &&
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
-		/Chrome\/|Chromium\//.test(agent);
+		(/Chrome\/|Chromium\//.test(agent) ||
+			// WebKit lays out odd collapsed borders on fractional row edges.
+			// Snap the row fill too so it doesn't bleed past a 1px divider.
+			(isWebKit(agent) &&
+				element instanceof HTMLTableRowElement &&
+				computedStyle.borderCollapse === 'collapse' &&
+				backgroundClip === 'border-box'));
 	const clippedBox =
 		snapSolid && backgroundClip === 'content-box'
 			? getChromiumContentBox(element, paintBox, computedStyle, zoom)

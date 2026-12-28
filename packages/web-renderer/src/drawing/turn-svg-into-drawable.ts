@@ -4,6 +4,7 @@ import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
+import {hasExcludedSvgStyleAtRule} from './has-excluded-svg-style-at-rule';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
@@ -802,15 +803,150 @@ const tracksVisibility = ({
 	}
 };
 
+// A page stylesheet is unavailable to the detached image. Snapshot paint
+// on geometry, not on templates whose inheritance depends on each <use>.
+export const svgShapeSelector =
+	'path, rect, circle, ellipse, polygon, polyline, line, g, use, stop';
+// Dense illustrations often supply all paint as SVG attributes. Only skip
+// copying computed styles when the page cannot contribute paint. Bound
+// stylesheet inspection so large applications take the regular path.
+const mayHavePagePaint = (svg: SVGSVGElement) => {
+	if (svg.getRootNode() !== svg.ownerDocument || svg.assignedSlot) return true;
+	const doc = svg.ownerDocument;
+	if (doc.adoptedStyleSheets.length || doc.styleSheets.length > 16) return true;
+	try {
+		let remaining = 64;
+		for (const sheet of doc.styleSheets) {
+			const rules = sheet.cssRules;
+			remaining -= rules.length;
+			if (remaining < 0) return true;
+			for (const rule of rules) {
+				if (!(rule instanceof CSSStyleRule) || rule.cssRules?.length)
+					return true;
+				for (const name of rule.style) {
+					if (
+						!/^(?:box-sizing|object-fit|(?:min-|max-)?(?:width|height)|(?:padding|margin)(?:-.+)?)$/.test(
+							name,
+						)
+					)
+						return true;
+				}
+			}
+		}
+	} catch {
+		return true;
+	}
+
+	for (let parent = svg.parentElement; parent; parent = parent.parentElement) {
+		if (parent.assignedSlot || parent.getAnimations().length) return true;
+		for (const name of parent.style) {
+			if (/^(?:--|stroke|fill|paint-order|font)/.test(name)) return true;
+		}
+	}
+
+	return (
+		svg.querySelector('style, [style], use, animate, animateTransform, set') !==
+			null || svg.getAnimations({subtree: true}).length > 0
+	);
+};
+
+const shapePaint = (
+	svg: SVGSVGElement,
+	isReferenced: (element: Element) => boolean,
+) => {
+	if (!svg.isConnected) return null;
+	// preserveSvgAttributeSelectors cannot rewrite selectors inside @scope
+	// or @import. Adding inline paint could activate a [style] rule there.
+	for (const carrier of svg.querySelectorAll('style')) {
+		if (hasExcludedSvgStyleAtRule(carrier.textContent ?? '')) return null;
+		// insertRule() leaves textContent unchanged. A local <use> or font
+		// carrier can serialize these live rules into the image instead.
+		if (carrier.sheet && !carrier.sheet.disabled) {
+			for (const rule of carrier.sheet.cssRules) {
+				if (hasExcludedSvgStyleAtRule(rule.cssText)) return null;
+			}
+		}
+	}
+
+	const shapes = svg.querySelectorAll<SVGElement>(svgShapeSelector);
+	// Recheck on every frame. Page rules can change without a DOM mutation.
+	if (shapes.length >= 64 && !mayHavePagePaint(svg)) return null;
+	const paints = new Map<number, [string, string][]>();
+	shapes.forEach((node, index) => {
+		if (node instanceof SVGStopElement) {
+			if (!isReferenced(node) && !node.closest('symbol, foreignObject')) {
+				const stopStyle = getComputedStyle(node);
+				paints.set(index, [
+					['stop-color', stopStyle.stopColor],
+					['stop-opacity', stopStyle.stopOpacity],
+				]);
+			}
+
+			return;
+		}
+
+		if (
+			!(
+				node instanceof SVGGeometryElement ||
+				node instanceof SVGGElement ||
+				node instanceof SVGUseElement
+			) ||
+			node.closest(
+				'defs, symbol, pattern, marker, clipPath, mask, foreignObject',
+			) ||
+			isReferenced(node)
+		)
+			return;
+		const style = getComputedStyle(node);
+		const entries: [string, string][] = [];
+		const add = (property: string) => {
+			const value = style.getPropertyValue(property);
+			if (value && !/url\((?!"#)/.test(value)) entries.push([property, value]);
+		};
+
+		if (style.transform !== 'none') {
+			add('transform');
+			add('transform-origin');
+			add('transform-box');
+		}
+
+		if (style.clipPath !== 'none') add('clip-path');
+		if (style.filter !== 'none') add('filter');
+		if (style.display === 'none') entries.push(['display', 'none']);
+		if (style.opacity !== '1') entries.push(['opacity', style.opacity]);
+		if (node instanceof SVGGeometryElement || node instanceof SVGUseElement) {
+			add('fill');
+			add('fill-opacity');
+			add('fill-rule');
+			add('stroke');
+			if (style.stroke !== 'none') {
+				for (const property of [
+					'stroke-width',
+					'stroke-opacity',
+					'stroke-linecap',
+					'stroke-linejoin',
+					'stroke-miterlimit',
+					'stroke-dasharray',
+					'stroke-dashoffset',
+					'paint-order',
+				])
+					add(property);
+			}
+		}
+
+		if (entries.length) paints.set(index, entries);
+	});
+	return paints.size ? paints : null;
+};
+
 export const captureSvgVisibility = (
 	svg: SVGSVGElement,
 	visibility: VisibilitySnapshot | null,
 ) => {
 	const textElements = getSvgTextElements(svg);
-	const referencedTemplates =
-		textElements.length || visibility?.has(svg)
-			? getReferencedTemplates(svg)
-			: new Map<Element, SVGUseElement[]>();
+	const referencedTemplates = svg.querySelector('use')
+		? getReferencedTemplates(svg)
+		: new Map<Element, SVGUseElement[]>();
 	// Templates can inherit fonts and custom properties from each <use>.
 	const getTemplateRoot = (element: Element) => {
 		let ancestor: Element | null = element;
@@ -1497,6 +1633,7 @@ export const captureSvgVisibility = (
 	}
 
 	return {
+		paints: shapePaint(svg, isReferenced),
 		visibilityOverrides,
 		visibilityVariables,
 		registrations,
@@ -1576,6 +1713,7 @@ export const turnSvgIntoDrawable = (
 		: null;
 
 	const {
+		paints,
 		visibilityOverrides,
 		visibilityVariables,
 		registrations,
@@ -1587,10 +1725,13 @@ export const turnSvgIntoDrawable = (
 		textElements,
 	} = visibility?.svgInstances?.get(svg) ??
 	captureSvgVisibility(svg, visibility);
+
 	const inherited = svgInheritedEffects.get(svg);
 	const authoredElements =
 		capturedElements ??
-		(inherited || needsExplicitDimensions
+		(inherited ||
+		(paints && svg.querySelector('style')) ||
+		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
 			: null);
 	const textStyles = textElements.map((element) => {
@@ -1695,6 +1836,7 @@ export const turnSvgIntoDrawable = (
 		registrations.get(name),
 	).filter(Boolean);
 	const svgForSerialization =
+		!paints &&
 		!inherited &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
@@ -1723,6 +1865,14 @@ export const turnSvgIntoDrawable = (
 			if (child instanceof SVGElement)
 				child.style.setProperty(property, value, 'important');
 		}
+	}
+
+	if (paints) {
+		const shapes =
+			svgForSerialization.querySelectorAll<SVGElement>(svgShapeSelector);
+		for (const [index, entries] of paints)
+			for (const [key, value] of entries)
+				shapes[index].style.setProperty(key, value, 'important');
 	}
 
 	if (foreignObjectSizes) {

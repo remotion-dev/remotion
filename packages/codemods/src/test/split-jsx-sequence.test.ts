@@ -375,3 +375,24 @@ test('splitJsxSequence rejects regular DOM elements', () => {
 		'<div> cannot be split',
 	);
 });
+
+test('splitJsxSequence rejects floating-point noise at sequence edges and normalizes interior splits', () => {
+	expect(() =>
+		split('<Sequence from={10} durationInFrames={2} />', 11.999999999999998),
+	).toThrow(/sequence end/);
+	expect(() =>
+		split('<Sequence from={11} durationInFrames={30} />', 40.99999999999999),
+	).toThrow(/sequence end/);
+	expect(() =>
+		split('<Sequence from={10} durationInFrames={20} />', 10.000000000000002),
+	).toThrow(/sequence start/);
+
+	const output = split(
+		'<Sequence from={10} durationInFrames={10} />',
+		14.999999999999998,
+	);
+	expect(output).toContain('<Sequence from={10} durationInFrames={5} />');
+	expect(output).toContain(
+		'<Sequence from={15} durationInFrames={5} trimBefore={5} />',
+	);
+});

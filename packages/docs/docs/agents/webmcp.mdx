@@ -53,7 +53,7 @@ Playback tools work with compositions and, from v4.0.540, ready audio and video 
 
 Playback tools run locally in regular Studio, detached Studio, deployed read-only Studio and remotion.new. They require a ready preview and work without an attached Studio server.
 
-From v4.0.552, rendered audio and video use the same Studio timeline and playback controls as assets. This includes timeline zoom, in and out points, and reverse playback. Compositions, assets and render outputs share volume, mute, playback rate and looping preferences.
+From v4.0.553, rendered audio and video use the same Studio timeline and playback controls as assets. This includes timeline zoom, in and out points, and reverse playback. Compositions, assets and render outputs share volume, mute, playback rate and looping preferences.
 
 From v4.0.543, rendering over the file in an open output tab preserves its playback position and settings. A paused preview stays paused. A playing preview resumes when the replacement loads. A paused position beyond the new duration moves to the end.
 
@@ -1214,7 +1214,7 @@ The last frame included in the marked range. For a ready preview, `null` uses `d
 
 #### `playbackStartFrame`<AvailableFrom v="4.0.540" />
 
-From v4.0.552, this field is always `null`. Earlier versions returned the frame where playback last started for rendered outputs.
+From v4.0.553, this field is always `null`. Earlier versions returned the frame where playback last started for rendered outputs.
 
 To return to a specific frame after playback, save `currentFrame` before calling `play`. Call `pause`, then `seek_to_frame` with the saved frame.
 

@@ -7,32 +7,26 @@ import type {
 	InteractivitySchema,
 	InteractivitySchemaField,
 	SequencePropsSubscriptionKey,
-	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {getSelectedOutlineActiveSchema} from './active-schema';
+import type {
+	CanvasLayerInput,
+	CanvasLayerOptimisticValuesResolver,
+} from './canvas-layer-props';
+import {getCanvasLayerProps} from './canvas-layer-props';
 import {startCanvasPointerDrag} from './canvas-pointer-drag';
 import {getTimelineDisplayDecimalPlaces} from './decimal-places';
 import type {
 	EditorOptimisticValuesController,
 	EditorOptimisticValuesSetOptions,
 } from './editor-controller';
-import type {
-	EditorLayer,
-	SequenceNodePathInfo,
-} from './get-timeline-sequence-sort-key';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeLocalFrame,
 	getKeyframeSourceFrame,
 } from './keyframe-frames';
-import {
-	getKeyframeRanges,
-	getLayerKeyframeTiming,
-	withKeyframeTiming,
-} from './keyframe-ranges';
 import {clamp, getLinkedScale} from './linked-scale';
-import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline, CanvasOutlinePoint} from './outline-geometry';
 import {mixPoint} from './outline-geometry';
 import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
@@ -261,22 +255,13 @@ export const getCanvasLayerScale = ({
 	getOptimisticValues,
 	getLinked,
 }: {
-	readonly layers: readonly (Pick<
-		EditorLayer,
-		'nodePathInfo' | 'keyframeDisplayOffset' | 'keyframePlaybackRate'
-	> & {
-		readonly sequence: Pick<TSequence, 'controls'>;
-	})[];
+	readonly layers: readonly CanvasLayerInput[];
 	/** The frame of the composition at which the layers are scaled. */
 	readonly frame: number;
 	/** A layer whose statuses are `null` cannot be scaled yet (`'status-unknown'`). */
 	readonly getSequencePropStatuses: EditorSequencePropStatusResolver;
 	/** The optimistic values that are currently shown, or `null`. */
-	readonly getOptimisticValues:
-		| ((
-				nodePathInfo: SequenceNodePathInfo,
-		  ) => Record<string, EditorOptimisticValue>)
-		| null;
+	readonly getOptimisticValues: CanvasLayerOptimisticValuesResolver;
 	/**
 	 * Whether both axes of a layer change together. `defaultValue` is whether
 	 * its x and y scale are equal. `null` uses `defaultValue`.
@@ -289,87 +274,44 @@ export const getCanvasLayerScale = ({
 		| null;
 }): CanvasLayerScale => {
 	const scaled: CanvasLayerScaleStart[] = [];
-	const reasons = layers.map(
-		({
-			nodePathInfo,
-			keyframeDisplayOffset,
-			keyframePlaybackRate,
-			sequence,
-		}): CanvasLayerScaleReason | null => {
-			const {controls} = sequence;
-			if (nodePathInfo === null || controls === null) {
-				return 'not-linked-to-source';
-			}
+	const reasons = layers.map((layer): CanvasLayerScaleReason | null => {
+		const props = getCanvasLayerProps({
+			layer,
+			frame,
+			keys: [scaleFieldKey],
+			getSequencePropStatuses,
+			getOptimisticValues,
+		});
+		if (props === null) {
+			return 'not-linked-to-source';
+		}
 
-			const sourcePropStatuses = getSequencePropStatuses(nodePathInfo, [
-				scaleFieldKey,
-			]);
-			const evaluatedPropStatuses =
-				sourcePropStatuses === null
-					? undefined
-					: Internals.evaluateSourcePropStatuses(
-							sourcePropStatuses,
-							controls.videoConfigValues,
-						);
-			const keyframeTiming = getLayerKeyframeTiming(sequence as TSequence);
-			const propStatuses =
-				evaluatedPropStatuses && keyframeTiming
-					? Object.fromEntries(
-							Object.entries(evaluatedPropStatuses).map(([key, status]) => [
-								key,
-								withKeyframeTiming(status, keyframeTiming),
-							]),
-						)
-					: evaluatedPropStatuses;
-			const firstKeyframedStatus = Object.values(propStatuses ?? {}).find(
-				(status) => status.status === 'keyframed',
-			);
-			const localFrame =
-				firstKeyframedStatus && getKeyframeRanges(firstKeyframedStatus)
-					? getKeyframeLocalFrame(
-							getKeyframeSourceFrame({
-								displayFrame: frame,
-								keyframeDisplayOffset,
-								keyframePlaybackRate,
-								propStatus: firstKeyframedStatus,
-							}),
-							firstKeyframedStatus,
-						)
-					: (frame - keyframeDisplayOffset) * keyframePlaybackRate;
-			const optimisticValues = getOptimisticValues?.(nodePathInfo) ?? {};
-			const activeSchema = getSelectedOutlineActiveSchema({
-				schema: controls.schema,
-				currentRuntimeValueDotNotation: controls.runtimeValues.getSnapshot(),
-				dragOverrides: optimisticValues,
-				propStatus: propStatuses,
-				frame: localFrame,
-			});
-			const {target, reason} = getSelectedOutlineScaleDragTarget({
-				schema: controls.schema,
-				scaleFieldSchema: activeSchema[scaleFieldKey],
-				scalePropStatus: propStatuses?.[scaleFieldKey],
-				dragOverrides: optimisticValues,
-				nodePath: nodePathInfo.sequenceSubscriptionKey,
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-				getLinked: (defaultValue) =>
-					getLinked === null
-						? defaultValue
-						: getLinked({nodePathInfo, defaultValue}),
-			});
-			if (target === null) {
-				return reason;
-			}
+		const {nodePathInfo, controls, propStatuses, optimisticValues} = props;
+		const {target, reason} = getSelectedOutlineScaleDragTarget({
+			schema: controls.schema,
+			scaleFieldSchema: props.activeSchema[scaleFieldKey],
+			scalePropStatus: propStatuses?.[scaleFieldKey],
+			dragOverrides: optimisticValues,
+			nodePath: nodePathInfo.sequenceSubscriptionKey,
+			keyframeDisplayOffset: layer.keyframeDisplayOffset,
+			keyframePlaybackRate: layer.keyframePlaybackRate,
+			getLinked: (defaultValue) =>
+				getLinked === null
+					? defaultValue
+					: getLinked({nodePathInfo, defaultValue}),
+		});
+		if (target === null) {
+			return reason;
+		}
 
-			const [start] = getSelectedOutlineScaleDragStates({
-				dragTargets: [target],
-				getDragOverrides: () => optimisticValues,
-				timelinePosition: frame,
-			});
-			scaled.push({...start, nodePathInfo});
-			return null;
-		},
-	);
+		const [start] = getSelectedOutlineScaleDragStates({
+			dragTargets: [target],
+			getDragOverrides: () => optimisticValues,
+			timelinePosition: frame,
+		});
+		scaled.push({...start, nodePathInfo});
+		return null;
+	});
 
 	return {layers: scaled, reasons};
 };
@@ -627,7 +569,10 @@ export const getCanvasLayerScaleChanges = ({
 	return {changes, optimisticValues};
 };
 
-/** Which layers a press on an edge scales: only the pressed one, or the selection. */
+/**
+ * Which layers a press on an edge scales or a press on a corner rotates: only
+ * the pressed one, or the selection.
+ */
 export type CanvasLayerScaledLayers = 'pressed' | 'selected';
 
 /**
