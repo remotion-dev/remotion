@@ -1198,7 +1198,7 @@ test('keeps the entire backdrop blur input inside a partially visible mask', asy
 							style={{
 								position: 'absolute',
 								inset: 0,
-								backdropFilter: blur ? 'blur(4px)' : 'none',
+								backdropFilter: blur ? 'blur(65px)' : 'none',
 							}}
 						/>
 						{overflow ? (

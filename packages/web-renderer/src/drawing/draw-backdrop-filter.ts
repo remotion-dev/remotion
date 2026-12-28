@@ -250,7 +250,7 @@ export const getBackdropBlurPlan = ({
 	if (
 		!(
 			(sigma > 0 || (sigma === 0 && hasColorFilters)) &&
-			sigma <= 64 &&
+			Number.isFinite(sigma) &&
 			width > 0 &&
 			height > 0
 		) ||
