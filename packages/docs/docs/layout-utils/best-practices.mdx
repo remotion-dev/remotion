@@ -201,13 +201,13 @@ export const MyComp: React.FC = () => {
 
 ### Use the `validateFontIsLoaded` option<AvailableFrom v="4.0.136"/>
 
-[`measureText()`](/docs/layout-utils/measure-text), [`fitText()`](/docs/layout-utils/fit-text), [`fillTextBox()`](/docs/layout-utils/fill-text-box), and [`fitTextOnNLines()`](/docs/layout-utils/fit-text-on-n-lines) validate that the font family you passed is actually loaded when `validateFontIsLoaded` is enabled.
+With `validateFontIsLoaded` enabled, [`measureText()`](/docs/layout-utils/measure-text), [`fitText()`](/docs/layout-utils/fit-text), [`fillTextBox()`](/docs/layout-utils/fill-text-box), and [`fitTextOnNLines()`](/docs/layout-utils/fit-text-on-n-lines) check whether the fonts needed to measure the text are ready.
 
 Starting with Remotion 5.0, `validateFontIsLoaded` defaults to `true`. Pass `validateFontIsLoaded: false` to disable the check.
 
-From v4.0.552, the check uses the loading status of the first font family in `fontFamily` if it is a registered web font. It throws if a subset needed for the text is still loading.
+From v4.0.552, if the first family in `fontFamily` is a registered web font, the check throws only if a subset needed for the text is unavailable.
 
-Missing glyphs in a loaded web font are fine. For example, if only the Latin subset of Montserrat is registered and loaded, the browser can use a fallback font for Persian text without triggering an error.
+For example, if an `@font-face` rule registers only the Latin subset of Montserrat, the browser can measure `日本語` using a fallback font before Montserrat loads. Measuring `Hello` still throws until the Latin subset loads.
 
 For system fonts and unregistered font families, the check still compares the text dimensions with those of the default font.
 

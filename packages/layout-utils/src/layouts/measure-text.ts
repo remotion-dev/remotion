@@ -62,16 +62,10 @@ const isFontLoaded = (node: HTMLSpanElement, boundingBox: DOMRect): boolean => {
 	const firstFamily =
 		fontFamily.match(/^"(?:\\.|[^"\\])*"|^[^,]+/)?.[0] ?? fontFamily;
 	const name = normalizeFamily(firstFamily);
-	let registered = false;
 
 	// check() also returns true for a family that was never registered.
 	for (const face of document.fonts) {
 		if (normalizeFamily(face.family) !== name) {
-			continue;
-		}
-
-		registered = true;
-		if (face.status !== 'loaded') {
 			continue;
 		}
 
@@ -86,10 +80,6 @@ const isFontLoaded = (node: HTMLSpanElement, boundingBox: DOMRect): boolean => {
 		node.style.font = font;
 		node.style.fontStretch = fontStretch;
 		return document.fonts.check(node.style.font || font, text);
-	}
-
-	if (registered) {
-		return false;
 	}
 
 	// System fonts are absent from document.fonts. A short sample can match by chance.
