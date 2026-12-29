@@ -30,6 +30,7 @@ import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
+import {MARKER_SIZE, MarkerIcon, markerShapes} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip} from '../ActionTooltip';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
@@ -58,25 +59,7 @@ import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
 
 const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
 
-const FLAG_WIDTH = 15;
-const FLAG_HEIGHT = 15;
 const DRAG_THRESHOLD_PX = 3;
-const FLAG_PATH =
-	'M1.5 0.5h12a1 1 0 0 1 1 1v6.2q0 1.4-1.15 2.25L7.5 14.3 1.65 9.95Q0.5 9.1 0.5 7.7V1.5a1 1 0 0 1 1-1Z';
-
-const flagShapes = {
-	point: {path: FLAG_PATH, width: FLAG_WIDTH, offset: FLAG_WIDTH / 2},
-	start: {
-		path: 'M7.5 0.5v13.8L1.65 9.95Q0.5 9.1 0.5 7.7V1.5a1 1 0 0 1 1-1Z',
-		width: 8,
-		offset: 7.5,
-	},
-	end: {
-		path: 'M0.5 0.5h6a1 1 0 0 1 1 1v6.2q0 1.4-1.15 2.25L0.5 14.3Z',
-		width: 8,
-		offset: 0.5,
-	},
-};
 
 type MarkerFlag =
 	| {edge: 'start'; frame: number; endFrame: number}
@@ -111,7 +94,7 @@ const container: React.CSSProperties = {
 const layer: React.CSSProperties = {
 	position: 'absolute',
 	isolation: 'isolate',
-	top: TIMELINE_TIME_INDICATOR_HEIGHT - 1 - FLAG_HEIGHT,
+	top: TIMELINE_TIME_INDICATOR_HEIGHT - 1 - MARKER_SIZE,
 	left: 0,
 };
 
@@ -132,7 +115,7 @@ const MarkerGlyph: React.FC<{
 	readonly selected: boolean;
 	readonly rangeWidth: number;
 }> = ({edge, color, selected, rangeWidth}) => {
-	const shape = flagShapes[edge];
+	const shape = markerShapes[edge];
 	return (
 		<>
 			{rangeWidth > 0 ? (
@@ -144,26 +127,18 @@ const MarkerGlyph: React.FC<{
 						zIndex: -1,
 						left: shape.offset,
 						top: 2,
-						height: FLAG_HEIGHT - 4,
+						height: MARKER_SIZE - 4,
 						width: rangeWidth,
 						backgroundColor: color,
 						opacity: 0.16,
 					}}
 				/>
 			) : null}
-			<svg
-				width={shape.width}
-				height={FLAG_HEIGHT}
-				viewBox={`0 0 ${shape.width} ${FLAG_HEIGHT}`}
-			>
-				<path
-					d={shape.path}
-					fill={color}
-					stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
-					strokeLinejoin="round"
-					strokeWidth={1}
-				/>
-			</svg>
+			<MarkerIcon
+				edge={edge}
+				fill={color}
+				stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
+			/>
 		</>
 	);
 };
@@ -537,7 +512,7 @@ const TimelineMarkerFlag = React.memo<{
 		}, []);
 
 		const time = renderFrame(frame, fps);
-		const shape = flagShapes[edge];
+		const shape = markerShapes[edge];
 
 		return (
 			<>
@@ -726,7 +701,7 @@ export const TimelineMarkers: React.FC<{
 								top: 0,
 								left:
 									getLeft(markerFlag.frame) -
-									flagShapes[markerFlag.edge].offset,
+									markerShapes[markerFlag.edge].offset,
 								display: 'flex',
 							}}
 						>

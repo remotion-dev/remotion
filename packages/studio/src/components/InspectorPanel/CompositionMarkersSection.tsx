@@ -1,7 +1,7 @@
 import {getEditorMarkers} from '@remotion/sdk';
 import React, {useContext, useMemo, useRef} from 'react';
 import {seek} from '../../api/seek';
-import {LIGHT_TEXT, WHITE_ALPHA_25} from '../../helpers/colors';
+import {LIGHT_TEXT, TIMELINE_BACKGROUND_COLOR} from '../../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
@@ -35,11 +35,7 @@ import {useAddMarker} from '../Timeline/use-add-marker';
 import {useMarkerContextMenu} from '../Timeline/use-marker-context-menu';
 import {useTimelineModel} from '../Timeline/use-timeline-model';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
-import {
-	InspectorQuickAction,
-	InspectorQuickActionsSection,
-	inspectorActionIconStyle,
-} from './common';
+import {InspectorQuickAction, InspectorQuickActionsSection} from './common';
 
 const markerRow: React.CSSProperties = {
 	alignItems: 'flex-start',
@@ -256,11 +252,9 @@ const MarkerRow: React.FC<{
 					onClick={marker.select}
 					renderIcon={() => (
 						<MarkerIcon
-							aria-hidden
-							color={WHITE_ALPHA_25}
+							edge="point"
 							fill={color}
-							width={15}
-							height={15}
+							stroke={TIMELINE_BACKGROUND_COLOR}
 						/>
 					)}
 					style={markerRow}
@@ -330,7 +324,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 							})
 						}
 						renderIcon={(color) => (
-							<MarkerIcon color={color} style={inspectorActionIconStyle} />
+							<MarkerIcon edge="point" fill="none" stroke={color} />
 						)}
 					>
 						Add marker
