@@ -316,9 +316,8 @@ export const CanvasOrLoading: React.FC<{
 
 	const content = (
 		<>
-			{canvasContent.type !== 'output-blob' &&
-			(resolved?.type === 'success' ||
-				resolved?.type === 'success-and-refreshing') ? (
+			{resolved?.type === 'success' ||
+			resolved?.type === 'success-and-refreshing' ? (
 				<FramePersistor />
 			) : null}
 			<ZoomPersistor />

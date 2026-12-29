@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -11,8 +10,10 @@ import {
 	useKeyboardShortcutAriaKeyShortcuts,
 	useKeyboardShortcutLabel,
 } from '../helpers/use-keyboard-shortcut-label';
-import {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../helpers/use-responsive-sidebar-status';
-import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
+import {
+	useResponsiveSidebarStatus,
+	useSetInspectorVisible,
+} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';
@@ -34,8 +35,6 @@ export const SidebarCollapserControl: React.FC<{
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
 		sidebarCollapsedStateLeft,
 		sidebarCollapsedStateRight,
@@ -44,7 +43,7 @@ export const SidebarCollapserControl: React.FC<{
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const settingsActive = canvasContent?.type === 'settings';
 	const keybindings = useKeybinding();
-	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	const setInspectorVisible = useSetInspectorVisible();
 	const mobileLayout = useMobileLayout();
 	const responsiveLeftSidebarStatus = useResponsiveSidebarStatus('left');
 	const leftSidebarStatus = leftSidebarOverlayOpen
@@ -77,33 +76,8 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	const toggleRight = useCallback(() => {
-		if (
-			isNarrowLayout &&
-			rightSidebarTemporaryExpansion &&
-			sidebarCollapsedStateRight === 'responsive'
-		) {
-			setRightSidebarTemporaryExpansion(false);
-			return;
-		}
-
-		setSidebarCollapsedState({
-			right: (s) => {
-				if (s === 'responsive') {
-					return rightSidebarStatus === 'collapsed' ? 'expanded' : 'collapsed';
-				}
-
-				return s === 'collapsed' ? 'expanded' : 'collapsed';
-			},
-			left: null,
-		});
-	}, [
-		isNarrowLayout,
-		rightSidebarStatus,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-	]);
+		setInspectorVisible(rightSidebarStatus === 'collapsed');
+	}, [rightSidebarStatus, setInspectorVisible]);
 
 	const toggleBoth = useCallback(() => {
 		if (leftSidebarStatus === rightSidebarStatus) {

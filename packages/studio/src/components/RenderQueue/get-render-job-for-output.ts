@@ -5,7 +5,11 @@ import type {AnyRenderJob} from './context';
 export const getOutputForRenderJob = (
 	job: AnyRenderJob,
 ): CanvasContent | null => {
-	if (job.status !== 'done' || job.type === 'sequence') {
+	if (
+		job.status !== 'done' ||
+		job.type === 'sequence' ||
+		('deletedOutputLocation' in job && job.deletedOutputLocation)
+	) {
 		return null;
 	}
 

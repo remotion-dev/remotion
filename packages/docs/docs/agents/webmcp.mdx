@@ -15,7 +15,7 @@ Remotion Studio exposes WebMCP tools that allow an AI agent to inspect and steer
 - See selectable items and select them
 - Duplicate sequences and inspect pending edits
 - See available compositions and navigate to them
-- Split the Studio into two panels and open, move or close tabs
+- Split the Studio into two panels and open, reorder, move or close tabs
 - Inspect render jobs, cancel queued or running renders, and reopen saved render settings
 - Read errors shown in each panel and across the Studio
 - Get the current HTML of your composition
@@ -23,7 +23,7 @@ Remotion Studio exposes WebMCP tools that allow an AI agent to inspect and steer
 - Get your current playhead position and playback state
 - Play, pause and seek
 - Set timeline zoom, playback rate, looping, volume and mute state
-- Inspect and resize Studio panels
+- Resize Studio panels and show or hide each panel's inspector
 - See, select, add, move and remove guides
 - See, select, add and remove timeline markers
 - Install packages into the current project
@@ -578,7 +578,7 @@ The tab displayed in that panel, or `null` if the panel is empty.
 
 #### `inspectorVisible`
 
-Whether the panel's inspector is visible.
+Whether the panel's inspector is visible. Use [`set_inspector_visible`](#set_inspector_visible) to show or hide it.
 
 #### `previewReady`
 
@@ -656,20 +656,36 @@ Requires one panel with a tab open. Studio supports up to two panels.
 
 ### `move_tab`
 
-Moves a tab to the other panel and selects it there. If the destination already shows the same content in a tab, Studio keeps the destination tab's ID and closes the source tab.
-Moving the last tab out of a split panel closes that panel.
+Reorders a tab in its panel or moves it to another panel.
+Reordering keeps the active tab and panel focus unchanged.
 
 ```ts title="Input"
 {
   tabId: string;
   toPanelId?: string;
+  index?: number;
 }
 ```
 
 #### `toPanelId`
 
-Required with two panels. With one panel, omit it to move one of several tabs into a new panel on the right.
+Pass the other panel's ID to move the tab there and select it.
+If that panel already has the same content open, Studio keeps the destination tab's ID and closes the source tab.
+Moving the last tab out of a split panel closes that panel.
+
+With one panel, omit both `toPanelId` and `index` to move one of several tabs into a new panel on the right.
 To keep the only open tab in both panels, use [`split_panel`](#split_panel).
+
+#### `index`
+
+The zero-based position in the final tab order. Pass `index` without `toPanelId` to reorder a tab in its own panel.
+This call moves tab `t3` to the first position.
+
+```json title="Input for move_tab"
+{"tabId": "t3", "index": 0}
+```
+
+When moving a tab to another panel, you can also pass `index` to choose its position there.
 
 ### `close_tab`
 
@@ -1241,6 +1257,28 @@ Returns the Audio Levels panel's visibility and the current left and right sampl
 ### `set_audio_levels_visible`
 
 Shows or hides the fixed-width Audio Levels panel to the right of the timeline. Updates the View menu and saves the preference in the browser. The panel is hidden by default. Available in every Studio mode.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  visible: boolean;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  visible: boolean;
+}
+```
+
+### `set_inspector_visible`
+
+Shows or hides one panel's inspector without changing focus.
+Read `inspectorVisible` from [`get_workspace`](#get_workspace) to check its current state.
+Available in every Studio mode. The Settings tab has no inspector.
 
 ```ts title="Input"
 {

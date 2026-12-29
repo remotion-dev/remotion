@@ -1,5 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import React from 'react';
+import {Internals} from 'remotion';
 import {PreviewServerConnection} from '../helpers/client-id';
 import {AudioLevelsProvider} from '../state/audio-levels';
 import {FolderContextProvider} from '../state/folders';
@@ -26,6 +27,7 @@ import {
 import {ShowPixelGridProvider} from './ShowPixelGridProvider';
 import {ShowRulersProvider} from './ShowRulersProvider';
 import {SnappingProvider} from './SnappingProvider';
+import {SequencePropsProvider} from './Timeline/SequencePropsObserver';
 import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
 import {SettingsNavigationProvider} from './use-open-settings';
 import {ZoomGesturesProvider} from './ZoomGesturesProvider';
@@ -54,7 +56,11 @@ export const EditorContexts: React.FC<{
 																<FolderContextProvider>
 																	<HighestZIndexProvider>
 																		<TimelineTickFormatProvider>
-																			{children}
+																			<Internals.VisualModeProvider>
+																				<SequencePropsProvider>
+																					{children}
+																				</SequencePropsProvider>
+																			</Internals.VisualModeProvider>
 																		</TimelineTickFormatProvider>
 																	</HighestZIndexProvider>
 																</FolderContextProvider>

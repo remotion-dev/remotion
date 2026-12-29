@@ -1,9 +1,9 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
-import {PanelWidthContext, useBreakpoint} from '../helpers/use-breakpoint';
+import {PanelWidthContext} from '../helpers/use-breakpoint';
 import {
-	SIDEBAR_RESPONSIVE_BREAKPOINTS,
+	useSetInspectorVisible,
 	useResponsiveSidebarStatus,
 } from '../helpers/use-responsive-sidebar-status';
 import {RULER_WIDTH} from '../state/editor-rulers';
@@ -54,15 +54,9 @@ const TopPanelInner: React.FC<{
 	readonly drawRef: React.Ref<HTMLDivElement>;
 	readonly bufferStateDelayInMilliseconds: number;
 }> = ({readOnlyStudio, onMounted, drawRef, bufferStateDelayInMilliseconds}) => {
-	const {
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		setSidebarCollapsedDuringDrag,
-		sidebarCollapsedStateRight,
-	} = useContext(SidebarContext);
+	const {setSidebarCollapsedDuringDrag} = useContext(SidebarContext);
+	const setInspectorVisible = useSetInspectorVisible();
 	const rulersAreVisible = useIsRulerVisible();
-	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
@@ -85,23 +79,8 @@ const TopPanelInner: React.FC<{
 	);
 
 	const onCollapseRight = useCallback(() => {
-		if (
-			isNarrowLayout &&
-			rightSidebarTemporaryExpansion &&
-			sidebarCollapsedStateRight === 'responsive'
-		) {
-			setRightSidebarTemporaryExpansion(false);
-			return;
-		}
-
-		setSidebarCollapsedState({left: null, right: 'collapsed'});
-	}, [
-		isNarrowLayout,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-	]);
+		setInspectorVisible(false);
+	}, [setInspectorVisible]);
 
 	const panelWidth = useContext(PanelWidthContext);
 	const floating = panelWidth !== null && panelWidth < MIN_SIDEBAR_WIDTH + 180;

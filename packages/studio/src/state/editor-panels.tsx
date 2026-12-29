@@ -126,7 +126,7 @@ const initialWorkspace = (): Workspace => {
 					item: {
 						id: number;
 						tabs: unknown;
-						selected: string;
+						selected: string | null;
 						inspector: unknown;
 						views: Record<string, TabView>;
 					},
@@ -208,7 +208,7 @@ const getTabViews = (panel: EditorPanel, tabs: CanvasContent[]) => {
 	const views: Record<string, TabView> = {};
 	for (const tab of tabs) {
 		const key = getTabKey(tab);
-		if (tab.type !== 'output-blob' && panel.views.current[key]) {
+		if (panel.views.current[key]) {
 			views[key] = panel.views.current[key];
 		}
 	}
@@ -562,13 +562,19 @@ export const EditorPanelsProvider: React.FC<{
 						workspaceKey,
 						JSON.stringify({
 							active: workspace.panels.indexOf(active),
-							panels: workspace.panels.map((panel) => ({
-								id: panel.id,
-								tabs: serializeTabs(panel.tabs),
-								inspector: panel.inspector,
-								views: getTabViews(panel, panel.tabs),
-								selected: panel.selected ? getTabKey(panel.selected) : null,
-							})),
+							panels: workspace.panels.map((panel) => {
+								const tabs = serializeTabs(panel.tabs);
+								return {
+									id: panel.id,
+									tabs,
+									inspector: panel.inspector,
+									views: getTabViews(panel, tabs),
+									selected:
+										panel.selected && panel.selected.type !== 'output-blob'
+											? getTabKey(panel.selected)
+											: null,
+								};
+							}),
 						}),
 					);
 				}

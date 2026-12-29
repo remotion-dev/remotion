@@ -8,7 +8,8 @@ import {TimelineZoomCtx} from '../state/timeline-zoom';
 
 export const FramePersistor: React.FC = () => {
 	const panel = useContext(EditorPanelContext);
-	const active = useContext(ActivePanelContext);
+	const persist =
+		useContext(ActivePanelContext) && panel?.selected?.type !== 'output-blob';
 	const {zoom} = useContext(TimelineZoomCtx);
 	const {size} = useContext(Internals.PreviewSizeContext);
 	const playing = Internals.usePlaying();
@@ -41,9 +42,9 @@ export const FramePersistor: React.FC = () => {
 			);
 		}
 
-		if (active) {
+		if (persist) {
 			persistFrameForVideo(config.id, frame);
 		}
-	}, [active, config.id, frame, playing, setFrameWithoutSeek, storedFrame]);
+	}, [persist, config.id, frame, playing, setFrameWithoutSeek, storedFrame]);
 	return null;
 };

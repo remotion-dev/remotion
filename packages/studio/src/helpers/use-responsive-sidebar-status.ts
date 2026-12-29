@@ -1,4 +1,4 @@
-import {useContext, useMemo} from 'react';
+import {useCallback, useContext, useMemo} from 'react';
 import {SIDEBAR_RESPONSIVE_BREAKPOINTS, SidebarContext} from '../state/sidebar';
 import {useMobileLayout} from './mobile-layout';
 import {useBreakpoint, useWindowBreakpoint} from './use-breakpoint';
@@ -51,4 +51,39 @@ export const useResponsiveSidebarStatus = (
 		rightSidebarTemporaryExpansion,
 		side,
 	]);
+};
+
+export const useSetInspectorVisible = () => {
+	const {
+		rightSidebarTemporaryExpansion,
+		setRightSidebarTemporaryExpansion,
+		setSidebarCollapsedState,
+		sidebarCollapsedStateRight,
+	} = useContext(SidebarContext);
+	const narrow = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	return useCallback(
+		(visible: boolean) => {
+			if (
+				!visible &&
+				narrow &&
+				rightSidebarTemporaryExpansion &&
+				sidebarCollapsedStateRight === 'responsive'
+			) {
+				setRightSidebarTemporaryExpansion(false);
+				return;
+			}
+
+			setSidebarCollapsedState({
+				left: null,
+				right: visible ? 'expanded' : 'collapsed',
+			});
+		},
+		[
+			narrow,
+			rightSidebarTemporaryExpansion,
+			setRightSidebarTemporaryExpansion,
+			setSidebarCollapsedState,
+			sidebarCollapsedStateRight,
+		],
+	);
 };

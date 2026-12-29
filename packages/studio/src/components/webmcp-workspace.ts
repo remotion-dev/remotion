@@ -2,6 +2,7 @@ import type {ContextType} from 'react';
 import {flushSync} from 'react-dom';
 import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
+import {getTabKey} from '../helpers/get-tab-key';
 import type {EditorPanel, EditorPanelsContext} from '../state/editor-panels';
 import type {useRevealBufferingHandle} from './buffering-diagnostics';
 import type {RenderQueueActionsContext} from './RenderQueue/context';
@@ -314,11 +315,7 @@ export const getWebMcpTools = <State extends PanelState>({
 							.getJobs()
 							.find((item) => item.id === jobId);
 						const output = job && getOutputForRenderJob(job);
-						if (
-							!job ||
-							!output ||
-							('deletedOutputLocation' in job && job.deletedOutputLocation)
-						) {
+						if (!output) {
 							throw new Error(
 								'Supply a completed, available render jobId from get_render_jobs.',
 							);
@@ -401,29 +398,60 @@ export const getWebMcpTools = <State extends PanelState>({
 			name: 'move_tab',
 			title: 'Move Studio tab',
 			description:
-				'Move a tab to the other panel. If only one panel exists, omit toPanelId to create a new one. Returns the updated workspace.',
+				'Pass index to reorder a tab in its panel without changing selection or focus. Pass toPanelId to move it to another panel. With one panel, omit both to move the tab to a new panel. Returns the updated workspace.',
 			inputSchema: {
 				type: 'object',
 				properties: {
 					tabId: tabIdSchema,
 					toPanelId: {
 						type: 'string',
-						description:
-							'The destination panel ID. Required when two panels are open.',
+						description: 'The destination panel ID from get_workspace.',
+					},
+					index: {
+						type: 'integer',
+						minimum: 0,
+						description: 'The zero-based position in the final tab order.',
 					},
 				},
 				required: ['tabId'],
 				additionalProperties: false,
 			},
 			annotations: {readOnlyHint: false},
-			execute: ({tabId, toPanelId}) => {
+			execute: ({tabId, toPanelId, index}) => {
 				const {panel, tab} = getTab(tabId);
-				if (workspace.current.panels.length === 1 && toPanelId === undefined) {
+				let dropIndex: number | null = null;
+				if (index !== undefined) {
+					const target = toPanelId === undefined ? panel : getPanel(toPanelId);
+					const key = getTabKey(tab);
+					const previous = target.tabs.findIndex((t) => getTabKey(t) === key);
+					const max = target.tabs.length - (previous === -1 ? 0 : 1);
+					if (
+						typeof index !== 'number' ||
+						!Number.isInteger(index) ||
+						index < 0 ||
+						index > max
+					) {
+						throw new Error(`index must be an integer from 0 to ${max}.`);
+					}
+
+					dropIndex = previous !== -1 && previous < index ? index + 1 : index;
+					if (target === panel) {
+						return navigate({
+							type: 'reorder',
+							panelId: panel.id,
+							content: tab,
+							index: dropIndex,
+						});
+					}
+				} else if (
+					workspace.current.panels.length === 1 &&
+					toPanelId === undefined
+				) {
 					if (panel.tabs.length === 1) {
 						throw new Error('Use split_panel to copy the only open tab.');
 					}
 				} else if (getPanel(toPanelId) === panel) {
-					throw new Error('Choose a different destination panel.');
+					throw new Error('Supply index to reorder a tab in its own panel.');
 				}
 
 				return navigate({
@@ -431,7 +459,7 @@ export const getWebMcpTools = <State extends PanelState>({
 					panelId: panel.id,
 					content: tab,
 					move: true,
-					index: null,
+					index: dropIndex,
 				});
 			},
 		},

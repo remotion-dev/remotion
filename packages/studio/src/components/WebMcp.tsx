@@ -47,7 +47,10 @@ import {
 	getProjectedEffectPropStatuses,
 	projectEffectSequence,
 } from '../helpers/optimistic-effect-projection';
-import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
+import {
+	useResponsiveSidebarStatus,
+	useSetInspectorVisible,
+} from '../helpers/use-responsive-sidebar-status';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {EditorPanelContext, EditorPanelsContext} from '../state/editor-panels';
@@ -278,6 +281,7 @@ const useWebMcpPanelState = () => {
 		PlayerInternals.usePlayerMethods();
 	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	const inspector = useResponsiveSidebarStatus('right');
+	const setInspectorVisible = useSetInspectorVisible();
 
 	const {getSplitters, setSplitterPosition} = useContext(
 		SplitterImperativeContext,
@@ -542,6 +546,7 @@ const useWebMcpPanelState = () => {
 		pause,
 		seek,
 		inspectorVisible,
+		setInspectorVisible,
 		tabId,
 	};
 };
@@ -1962,6 +1967,43 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 			}
 
 			flushSync(() => setAudioLevelsVisible(() => visible));
+
+			return Promise.resolve({visible});
+		},
+	},
+	{
+		scope: 'panel',
+		name: 'set_inspector_visible',
+		title: 'Set inspector visibility',
+		description:
+			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Settings tab.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				visible: {
+					type: 'boolean',
+					description: 'Whether to show the inspector.',
+				},
+			},
+			required: ['visible'],
+			additionalProperties: false,
+		},
+		annotations: {readOnlyHint: false},
+		execute: (
+			{visible},
+			{currentContent, inspectorVisible, setInspectorVisible},
+		) => {
+			if (typeof visible !== 'boolean') {
+				throw new Error('visible must be a boolean.');
+			}
+
+			if (currentContent?.type === 'settings') {
+				throw new Error('The Settings tab has no inspector.');
+			}
+
+			if (visible !== inspectorVisible) {
+				flushSync(() => setInspectorVisible(visible));
+			}
 
 			return Promise.resolve({visible});
 		},

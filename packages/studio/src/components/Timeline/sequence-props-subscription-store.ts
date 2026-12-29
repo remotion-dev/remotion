@@ -23,7 +23,6 @@ import {
 	unsubscribeFromSequenceProps,
 	updateSequencePropsSubscription,
 } from '../sequence-props-api';
-import type {SetPropStatuses} from './save-sequence-prop';
 
 type Key = string;
 
@@ -45,7 +44,6 @@ type Entry = {
 	promise: Promise<SubscribeResult>;
 	subscription: Promise<UnsubscribeFromSequencePropsRequest | null>;
 	listeners: Set<Subscriber>;
-	lastAppliedByProvider: WeakMap<SetPropStatuses, SubscribeResult>;
 	componentIdentity: JsxComponentIdentity | null;
 	// `pending` until the server has resolved the source location to a node.
 	// `lost` once the node could not be read anymore and has to be found again.
@@ -70,7 +68,6 @@ type Entry = {
 // A listener follows its node. It moves when its source location turns out to
 // be a node that already has a subscription.
 type Subscriber = {
-	setPropStatuses: SetPropStatuses;
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
 	onLost: () => void;
@@ -115,18 +112,9 @@ const makeLocationKey = ({
 const makeMetadataKey = ({effects, line, column}: Metadata) =>
 	JSON.stringify([effects, line, column]);
 
-const applyToSubscriber = (listener: Subscriber, result: SubscribeResult) => {
-	const {lastAppliedByProvider} = listener.entry;
-	if (lastAppliedByProvider.get(listener.setPropStatuses) !== result) {
-		lastAppliedByProvider.set(listener.setPropStatuses, result);
-		listener.applyOnce(result);
-	}
-
-	listener.applyEach(result);
-};
-
 const applyResult = (entry: Entry, result: SubscribeResult) => {
-	for (const listener of entry.listeners) applyToSubscriber(listener, result);
+	entry.listeners.values().next().value?.applyOnce(result);
+	for (const listener of entry.listeners) listener.applyEach(result);
 };
 
 const removeEntry = (entry: Entry) => {
@@ -378,7 +366,6 @@ export const acquireSequencePropsSubscription = ({
 	sourceRevision,
 	nodePath,
 	clientId,
-	setPropStatuses,
 	applyOnce,
 	applyEach,
 	onLost,
@@ -394,7 +381,6 @@ export const acquireSequencePropsSubscription = ({
 	sourceRevision: string | null;
 	nodePath: SequenceNodePath | null;
 	clientId: string;
-	setPropStatuses: SetPropStatuses;
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
 	onLost: () => void;
@@ -463,7 +449,6 @@ export const acquireSequencePropsSubscription = ({
 				() => null,
 			),
 			listeners: new Set(),
-			lastAppliedByProvider: new WeakMap(),
 			componentIdentity,
 			state: 'pending',
 			nodeKey: null,
@@ -549,7 +534,6 @@ export const acquireSequencePropsSubscription = ({
 	}
 
 	const listener: Subscriber = {
-		setPropStatuses,
 		applyOnce,
 		applyEach,
 		onLost,
@@ -562,17 +546,14 @@ export const acquireSequencePropsSubscription = ({
 	if (entry.state !== 'pending') {
 		// The node is already known, so there is no answer to wait for.
 		const joined = entry;
-		const {promise} = joined;
-		promise
+		joined.promise
 			.then((result) => {
 				if (
 					listener.entry === joined &&
-					joined.promise === promise &&
 					joined.listeners.has(listener) &&
 					!joined.updating
-				) {
-					applyToSubscriber(listener, result);
-				}
+				)
+					listener.applyEach(result);
 			})
 			.catch(() => {});
 	}
