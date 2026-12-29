@@ -541,15 +541,19 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
-			// A textured face is measured in layout coordinates but painted on its
-			// raster grid. Keep a preserve-3d parent on the same plane as its children.
+			// Snapping a child independently can put it behind its own parent.
+			// Only a face with its own depth transform needs a separate plane.
+			const snap = snapTextures && !projectedOrigin;
+			const onParentPlane = snap && !transforms.changesPlane();
+			const solid = onParentPlane ? null : fill;
 			const texture =
-				!fill && !preserve3d && snapTextures && !projectedOrigin
+				snap && !onParentPlane && !preserve3d && !fill
 					? getTexturePlacement(element, transforms, null)
 					: null;
 			const {left, top, right, bottom} =
-				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? texture?.measure ?? transforms.totalMatrix;
+				solid?.dimensions ?? transforms.dimensions;
+			const matrix =
+				solid?.matrix ?? texture?.measure ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

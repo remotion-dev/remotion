@@ -952,7 +952,8 @@ test('intersecting solid and rounded cards split at the painted axis', (t) => {
 	root.append(group);
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
-	const getSplits = () => {
+	const getPlanes = () => {
+		const treeWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
 		const traversal = createPaintOrderTraversal({
 			snapTextures: true,
 			projectedOrigin: null,
@@ -963,7 +964,7 @@ test('intersecting solid and rounded cards split at the painted axis', (t) => {
 				visibleInstances: null,
 				useVariables: new WeakMap(),
 			}),
-			treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
+			treeWalker,
 			parentRect: root.getBoundingClientRect(),
 			rootElement: root,
 			acceptNode: () => NodeFilter.FILTER_ACCEPT,
@@ -972,20 +973,22 @@ test('intersecting solid and rounded cards split at the painted axis', (t) => {
 			isolatedElements: new WeakSet(),
 		});
 		const splits: number[] = [];
+		let first: Node | null = null;
 		while (traversal.nextNode()) {
+			first ??= treeWalker.currentNode;
 			for (const line of traversal.takeEnteredPlane()?.clip ?? [])
 				splits.push(line.from[0], line.to[0]);
 		}
 
-		return splits;
+		return {splits, first};
 	};
 
-	const snapped = getSplits();
+	const snapped = getPlanes().splits;
 	expect(snapped.length).toBeGreaterThan(0);
 	for (const x of snapped) expect(x).toBeCloseTo(244, 4);
 	for (const child of Array.from(group.children) as HTMLElement[])
 		child.style.borderRadius = '8px';
-	const rounded = getSplits();
+	const rounded = getPlanes().splits;
 	expect(rounded.length).toBeGreaterThan(0);
 	for (const x of rounded) expect(x).toBeCloseTo(244, 4);
 	// With one edge behind the camera the texture pass uses unsnapped geometry.
@@ -998,9 +1001,21 @@ test('intersecting solid and rounded cards split at the painted axis', (t) => {
 		'position:absolute;left:20.5px;top:30px;width:100px;height:60px;background:red;opacity:0.5;transform:rotateY(30deg)';
 	flat.style.cssText =
 		'position:absolute;inset:0;background:blue;transform:translateZ(0)';
-	const clipped = getSplits();
+	const clipped = getPlanes().splits;
 	expect(clipped.length).toBeGreaterThan(0);
 	for (const x of clipped) expect(x).toBeCloseTo(70.5, 4);
+
+	// A coplanar child must stay above its parent at either tilt.
+	root.style.perspective = '500px';
+	group.style.cssText =
+		'position:absolute;left:40.5px;top:20px;width:120px;height:80px;background:red;transform-style:preserve-3d';
+	tilted.style.cssText =
+		'position:absolute;inset:20px;background:blue;border-radius:8px';
+	flat.remove();
+	for (const angle of [-45, 45]) {
+		group.style.transform = 'rotateY(' + angle + 'deg)';
+		expect(getPlanes().first).toBe(group);
+	}
 });
 
 test('keeps nested motion in measured bounds when an important parent path survives reset', (t) => {
