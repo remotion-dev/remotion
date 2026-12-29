@@ -3,7 +3,6 @@ import React, {useLayoutEffect} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT, WHITE} from '../../helpers/colors';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
-import {keyboardEventMatchesShortcut} from '../keyboard-shortcuts';
 import {requestFocusInspectorField} from '../Timeline/focus-inspector-field';
 import {
 	getTimelineSelectionKey,
@@ -16,8 +15,6 @@ import {
 } from '../Timeline/TimelineSequencePropItem';
 import {TimelineTextContentField} from '../Timeline/TimelineTextContentField';
 import {useTimelineExpandedTree} from '../Timeline/use-timeline-expanded-tree';
-
-const doneShortcut = {key: 'Enter', commandOrControl: true};
 
 const commentStyle: React.CSSProperties = {
 	backgroundColor: TRANSPARENT,
@@ -107,13 +104,26 @@ export const InlineMarkerEditor: React.FC<{
 				paddingBottom: INSPECTOR_CONTROL_PADDING,
 			}}
 			onKeyDownCapture={(event) => {
+				if (!(event.target instanceof HTMLTextAreaElement)) return;
+				if (
+					event.nativeEvent.isComposing ||
+					event.nativeEvent.keyCode === 229
+				) {
+					event.stopPropagation();
+					return;
+				}
+
+				if (event.key !== 'Enter') return;
+				event.stopPropagation();
+				if (event.shiftKey || event.altKey) return;
+
+				event.preventDefault();
+				onDone();
+			}}
+			onKeyDown={(event) => {
 				if (
 					event.target instanceof HTMLTextAreaElement &&
-					!event.nativeEvent.isComposing &&
-					keyboardEventMatchesShortcut({
-						event: event.nativeEvent,
-						shortcut: doneShortcut,
-					})
+					event.key === 'Escape'
 				) {
 					event.preventDefault();
 					event.stopPropagation();
