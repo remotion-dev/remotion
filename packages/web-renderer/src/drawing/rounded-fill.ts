@@ -1,5 +1,7 @@
-import {splitAtTopLevel} from './background-image-rect';
-import type {BorderRadiusCorners} from './border-radius';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
+import {parseBorderRadius, type BorderRadiusCorners} from './border-radius';
+import {drawBorderRadius} from './draw-box-shadow';
+import {drawRoundedRectPath} from './draw-rounded';
 import {isLocalLayer} from './inset-paint';
 import {parseUrlFunction} from './mask-image';
 import {
@@ -33,6 +35,19 @@ const cache = new WeakMap<
 	{key: string; backgrounds: string[]; image: HTMLImageElement}
 >();
 
+const clonesInlineDecoration = (style: CSSStyleDeclaration) =>
+	(style.getPropertyValue('box-decoration-break') ||
+		style.getPropertyValue('-webkit-box-decoration-break')) === 'clone';
+
+export const hasClonedLineShadows = (style: CSSStyleDeclaration) =>
+	style.boxShadow !== 'none' &&
+	style.backgroundImage === 'none' &&
+	style.borderWidth === '0px' &&
+	style.outlineStyle === 'none' &&
+	style.writingMode === 'horizontal-tb' &&
+	style.backdropFilter === 'none' &&
+	clonesInlineDecoration(style);
+
 // An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	decoration,
@@ -57,6 +72,48 @@ export const drawRoundedFill = async ({
 	rect: DOMRect;
 }) => {
 	const slices = decoration?.slices ?? null;
+	if (slices && hasClonedLineShadows(style)) {
+		// Resolve percentage radii per line. Padding can overlap the next
+		// fragment, so finish each box before painting the next one.
+		const radius = scalePixelLengths(
+			style.borderRadius,
+			element.currentCSSZoom ?? 1,
+		);
+		const previousFill = ctx.fillStyle;
+		for (const line of slices) {
+			if (line.width <= 0 || line.height <= 0) continue;
+			const borderRadius = parseBorderRadius({
+				borderRadius: radius,
+				width: line.width,
+				height: line.height,
+			});
+			const shadow = {
+				element,
+				ctx,
+				computedStyle: style,
+				rect: line,
+				borderRadius,
+			};
+			drawBorderRadius({...shadow, inset: false});
+			ctx.fillStyle = color;
+			drawRoundedRectPath({
+				ctx,
+				x: line.x,
+				y: line.y,
+				width: line.width,
+				height: line.height,
+				startOffset: null,
+				borderRadius,
+			});
+			ctx.fill();
+			if (style.boxShadow.includes('inset'))
+				drawBorderRadius({...shadow, inset: true});
+		}
+
+		ctx.fillStyle = previousFill;
+		return true;
+	}
+
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
 	if (slices) {
@@ -102,6 +159,7 @@ export const drawRoundedFill = async ({
 			style.maskImage !== 'none' ||
 			style.mixBlendMode !== 'normal' ||
 			(!cssGradient &&
+				!slices &&
 				!/Chrome\/|Chromium\//.test(
 					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 				)) ||
@@ -111,7 +169,8 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
-	const matrix = ctx.getTransform();
+	// The destination transform applies after the CSS strip is sliced.
+	const matrix = slices ? new DOMMatrix() : ctx.getTransform();
 	if (cssGradient) {
 		// The caller still needs to draw the contents of replaced elements.
 		if (
@@ -212,10 +271,7 @@ export const drawRoundedFill = async ({
 		: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
 	if (!cssGradient && !Number.isInteger(outset * matrix.a)) return false;
-	const clone =
-		slices && style.getPropertyValue('box-decoration-break') === 'clone'
-			? slices
-			: null;
+	const clone = slices && clonesInlineDecoration(style) ? slices : null;
 	const cssBox = gradient || bordered || outlined || Boolean(slices);
 	const paintWidth = width + 2 * outset;
 	const paintHeight = height + 2 * outset;

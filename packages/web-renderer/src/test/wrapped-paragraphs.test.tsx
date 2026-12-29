@@ -6,6 +6,7 @@ import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {renderOpaquePixels} from './utils';
 
 test('paints wrapped paragraphs at the browser’s glyph positions', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -372,4 +373,76 @@ test('column rule width alone does not require a paragraph image', () => {
 
 	style.columnRuleWidth = '0px';
 	expect(hasVisibleColumnRule(style)).toBe(false);
+});
+
+test('rotates wrapped highlights and their shadows with each line', async () => {
+	const {check, read} = await renderOpaquePixels(
+		{
+			id: 'RotatedHighlight',
+			width: 192,
+			height: 180,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						background: 'black',
+						color: 'transparent',
+						font: 'bold 20px/32px Arial',
+					}}
+				>
+					{(['clone', 'slice'] as const).map((mode, index) => (
+						<div
+							key={mode}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 96 + 96 * index,
+								width: 180,
+								transformOrigin: '0 0',
+								transform: 'rotate(90deg)',
+							}}
+						>
+							Start{' '}
+							<span
+								style={{
+									backgroundColor: 'orange',
+									borderRadius: 4,
+									padding: '2px 4px',
+									WebkitBoxDecorationBreak: mode,
+									boxDecorationBreak: mode,
+									boxShadow:
+										mode === 'clone' ? '10px 0 blue, inset 8px 0 lime' : 'none',
+								}}
+							>
+								here and continue
+							</span>{' '}
+							today
+						</div>
+					))}
+				</div>
+			),
+		},
+		0,
+		0,
+	);
+	// Each paragraph is rotated by a quarter turn. The words before the
+	// first fragment and after the second must keep the black background.
+	const black = [0, 0, 0];
+	const orange = [255, 165, 0];
+	for (const x of [80, 176]) {
+		check(x, 20, black);
+		check(x, 88, orange);
+		check(x - 32, 40, orange);
+		check(x - 32, 135, black);
+	}
+
+	// Cloned highlights have separate inner and outer shadows on each line.
+	for (const x of [80, 48]) {
+		const line = Array.from({length: 180}, (_, y) => read(x, y));
+		expect(line).toContainEqual([0, 255, 0]);
+		expect(line).toContainEqual([0, 0, 255]);
+	}
 });
