@@ -13,7 +13,10 @@ import {
 	WHITE_ALPHA_10,
 } from '../helpers/colors';
 import {HOVERABLE_CLASS_NAME, hoverableStyle} from '../helpers/hoverable';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
+import {
+	INSPECTOR_CONTROL_MARGIN,
+	INSPECTOR_CONTROL_PADDING,
+} from './InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from './layout';
 
 const titleWrapper: React.CSSProperties = {
@@ -81,9 +84,9 @@ const inspectorTitleWrapper: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	fontSize: 14,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
-	margin: '0 0 0 4px',
+	marginLeft: INSPECTOR_CONTROL_MARGIN,
 	textOverflow: 'clip',
-	width: 'calc(100% - 4px)',
+	width: `calc(100% - ${INSPECTOR_CONTROL_MARGIN}px)`,
 };
 
 const inspectorTitleInner: React.CSSProperties = {
@@ -93,7 +96,7 @@ const inspectorTitleInner: React.CSSProperties = {
 	fontSize: 14,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
 	paddingBottom: 0,
-	paddingLeft: INSPECTOR_PANEL_HORIZONTAL_PADDING - 4,
+	paddingLeft: INSPECTOR_CONTROL_PADDING,
 	paddingRight: 0,
 	paddingTop: 0,
 	width: '100%',
@@ -116,11 +119,13 @@ const inspectorTitleInput: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	fontSize: 14,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
-	marginLeft: -6,
+	justifySelf: 'stretch',
+	marginLeft: -INSPECTOR_CONTROL_PADDING,
+	marginRight: INSPECTOR_CONTROL_MARGIN,
 	maskImage: 'none',
 	padding: '0 5px',
 	WebkitMaskImage: 'none',
-	width: 'calc(100% + 6px)',
+	width: 'auto',
 };
 
 export const InlineEditableTitle: React.FC<{

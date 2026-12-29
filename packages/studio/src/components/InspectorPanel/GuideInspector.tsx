@@ -8,18 +8,12 @@ import React, {
 	useState,
 } from 'react';
 import {
-	LIGHT_TEXT,
-	WHITE,
-	getBackgroundFromHoverState,
-} from '../../helpers/colors';
-import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
 	NO_HOVER_BACKGROUND_STYLE,
-	hoverableStyle,
 } from '../../helpers/hoverable';
 import {noop} from '../../helpers/noop';
 import {observeHover} from '../../helpers/observe-hover';
+import {SCHEMA_FIELD_ROW_HEIGHT} from '../../helpers/timeline-layout';
 import type {Guide} from '../../state/editor-guides';
 import {
 	EditorShowGuidesContext,
@@ -31,12 +25,20 @@ import {useCommitGuide} from '../EditorGuides/use-commit-guide';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {useUpdateGuidePosition} from '../EditorGuides/use-update-guide-position';
 import {InlineAction} from '../InlineAction';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
-import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
+import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from '../Timeline/should-clear-selection-on-pointer-down';
+import {timelineFieldValueColumnStyle} from '../Timeline/timeline-field-row-layout';
 import {
+	draggerStyle,
+	leftAlignedDraggerStyle,
+} from '../Timeline/timeline-field-utils';
+import {TIMELINE_FIELD_LABEL_EXTRA_WIDTH} from '../Timeline/timeline-row-layout';
+import {timelineFieldNameStyle} from '../Timeline/TimelineFieldLabel';
+import {INSPECTOR_TIMELINE_ROW_LAYOUT} from '../Timeline/TimelineRowLayoutContext';
+import {
+	TIMELINE_SELECTED_BACKGROUND,
 	type TimelineSelection,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineGuideSelection,
@@ -47,8 +49,19 @@ import {
 	InspectorSectionBody,
 	InspectorSectionHeader,
 } from './common';
-import {detailLabel} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
+
+const {rowBorderRadius, rowHorizontalMargin} = INSPECTOR_TIMELINE_ROW_LAYOUT;
+
+const guideLabelStyle: React.CSSProperties = {
+	...timelineFieldNameStyle,
+	flex: `0 0 calc(50% + ${TIMELINE_FIELD_LABEL_EXTRA_WIDTH}px)`,
+	padding: `0 ${INSPECTOR_CONTROL_PADDING}px`,
+	cursor: 'default',
+	border: 'none',
+	background: 'transparent',
+	textAlign: 'left',
+};
 
 const GuideInspectorRow: React.FC<{
 	readonly guide: Guide;
@@ -131,7 +144,6 @@ const GuideInspectorRow: React.FC<{
 			<div
 				ref={rowRef}
 				role="listitem"
-				className={HOVERABLE_CLASS_NAME}
 				{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
 				onPointerDownCapture={(event) => {
 					if (event.button !== 0) return;
@@ -139,22 +151,10 @@ const GuideInspectorRow: React.FC<{
 				}}
 				style={{
 					display: 'flex',
-					alignItems: 'center',
-					gap: 12,
-					padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px`,
-					minHeight: COMPACT_CONTROL_ROW_HEIGHT,
-					...hoverableStyle({
-						idleBackground: getBackgroundFromHoverState({
-							selected,
-							hovered: false,
-						}),
-						hoverBackground: getBackgroundFromHoverState({
-							selected,
-							hovered: true,
-						}),
-						idleColor: selected ? WHITE : LIGHT_TEXT,
-						hoverColor: WHITE,
-					}),
+					minHeight: SCHEMA_FIELD_ROW_HEIGHT,
+					marginInline: rowHorizontalMargin,
+					borderRadius: rowBorderRadius,
+					backgroundColor: selected ? TIMELINE_SELECTED_BACKGROUND : undefined,
 				}}
 			>
 				<button
@@ -163,39 +163,32 @@ const GuideInspectorRow: React.FC<{
 					aria-label={`${guide.orientation === 'vertical' ? 'Vertical' : 'Horizontal'} guide at ${guide.position} pixels`}
 					aria-pressed={selected}
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-					style={{
-						...detailLabel,
-						color: 'inherit',
-						cursor: 'default',
-						border: 'none',
-						background: 'transparent',
-						flex: 1,
-						textAlign: 'left',
-						padding: '0 4px',
-						marginLeft: -4,
-						alignSelf: 'stretch',
-					}}
+					style={guideLabelStyle}
 					onClick={(event) => {
 						if (event.detail === 0) onSelect();
 					}}
 				>
 					Guide {index + 1}
 				</button>
-				<InputDragger
-					aria-label={`${guide.orientation === 'vertical' ? 'X' : 'Y'} position of guide ${index + 1}`}
-					onValueChangeCancel={onValueChangeCancel}
-					type="number"
-					value={guide.position}
-					status="ok"
-					onValueChange={onValueChange}
-					onValueChangeEnd={onValueChangeEnd}
-					onTextChange={noop}
-					step={1}
-					min={-Infinity}
-					formatter={(value) => `${Math.round(Number(value))}px`}
-					rightAlign
-					small
-				/>
+				<div style={timelineFieldValueColumnStyle}>
+					<InputDragger
+						aria-label={`${guide.orientation === 'vertical' ? 'X' : 'Y'} position of guide ${index + 1}`}
+						onValueChangeCancel={onValueChangeCancel}
+						type="number"
+						value={guide.position}
+						buttonStyle={leftAlignedDraggerStyle}
+						style={draggerStyle}
+						status="ok"
+						onValueChange={onValueChange}
+						onValueChangeEnd={onValueChangeEnd}
+						onTextChange={noop}
+						step={1}
+						min={-Infinity}
+						formatter={(value) => `${Math.round(Number(value))}px`}
+						rightAlign={false}
+						small
+					/>
+				</div>
 			</div>
 			<ContextMenuForTarget
 				triggerRef={rowRef}
