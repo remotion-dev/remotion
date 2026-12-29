@@ -16,6 +16,21 @@ import {renderRendererFunctionWithRetry} from '../../functions/stream-renderer';
 
 const spies: {mockRestore: () => void}[] = [];
 
+const captionTrack = {
+	fps: 30,
+	durationInFrames: 30,
+	captions: [
+		{
+			text: 'Hello',
+			startMs: 0,
+			endMs: 500,
+			timestampMs: null,
+			confidence: null,
+		},
+	],
+	boundaries: {start: [], end: []},
+};
+
 afterEach(() => {
 	spies.splice(0).forEach((spy) => spy.mockRestore());
 });
@@ -82,7 +97,7 @@ test('an artifact replayed by a retried streaming chunk is idempotent', async ()
 				successType: 'success',
 				message: {
 					type: 'chunk-complete',
-					payload: {start: 100, rendered: 200},
+					payload: {start: 100, rendered: 200, captionTrack},
 				},
 			});
 		}
@@ -148,7 +163,7 @@ test('an artifact replayed by a retried streaming chunk is idempotent', async ()
 	]);
 });
 
-test('a chunk file replayed by a retried streaming chunk is only merged once', async () => {
+test('retried streaming chunks contribute their files and caption track once', async () => {
 	useStreamingTransport(({payload, receivedStreamingPayload}) => {
 		if (payload.type !== ServerlessRoutines.renderer) {
 			throw new Error('Expected renderer payload');
@@ -159,10 +174,6 @@ test('a chunk file replayed by a retried streaming chunk is only merged once', a
 			message: {type: 'audio-chunk-rendered', payload: new Uint8Array()},
 		});
 
-		if (payload.attempt === 1) {
-			return Promise.reject(new Error('socket hang up'));
-		}
-
 		receivedStreamingPayload({
 			successType: 'success',
 			message: {type: 'video-chunk-rendered', payload: new Uint8Array()},
@@ -171,19 +182,33 @@ test('a chunk file replayed by a retried streaming chunk is only merged once', a
 			successType: 'success',
 			message: {
 				type: 'chunk-complete',
-				payload: {start: 100, rendered: 200},
+				payload: {
+					start: 100,
+					rendered: 200,
+					captionTrack:
+						payload.attempt === 1
+							? {...captionTrack, captions: []}
+							: captionTrack,
+				},
 			},
 		});
 
+		if (payload.attempt === 1) {
+			return Promise.reject(new Error('socket hang up'));
+		}
+
 		return Promise.resolve();
 	});
+	let completedChunks = 0;
 	const overallProgress = {
 		addRetry: () => undefined,
-		addChunkCompleted: () => undefined,
+		addChunkCompleted: () => {
+			completedChunks++;
+		},
 	} as unknown as OverallProgressHelper;
 	const files: string[] = [];
 
-	await renderRendererFunctionWithRetry({
+	const track = await renderRendererFunctionWithRetry({
 		payload: {
 			type: 'renderer',
 			output: {type: 'media'},
@@ -206,6 +231,8 @@ test('a chunk file replayed by a retried streaming chunk is only merged once', a
 		expectedBucketOwner: 'owner',
 	});
 
+	expect(track).toEqual(captionTrack);
+	expect(completedChunks).toBe(1);
 	expect(files).toEqual([
 		join('/tmp', 'chunk:00000000:audio'),
 		join('/tmp', 'chunk:00000000:video'),
@@ -246,7 +273,10 @@ test('an artifact replayed after a cut-off stream in the same attempt is idempot
 
 		receivedStreamingPayload({
 			successType: 'success',
-			message: {type: 'chunk-complete', payload: {start: 100, rendered: 200}},
+			message: {
+				type: 'chunk-complete',
+				payload: {start: 100, rendered: 200, captionTrack},
+			},
 		});
 
 		return Promise.resolve();

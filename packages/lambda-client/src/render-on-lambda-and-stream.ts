@@ -29,6 +29,8 @@ export type RenderMediaOnLambdaAndStreamOutput = RenderProgress & {
 
 export type RenderFramesOnLambdaAndStreamOutput = RenderProgress & {
 	done: true;
+	captionTrack: null;
+	captionTrackTooLarge: false;
 	outputSequence: ImageSequenceOutput;
 	outBucket: string;
 };

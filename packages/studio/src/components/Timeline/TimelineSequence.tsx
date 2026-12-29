@@ -60,6 +60,7 @@ import {CompositionOrStillIcon} from '../CompositionOrStillIcon';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
+import {usePanelActions} from '../panel-menu-items';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
@@ -82,7 +83,6 @@ import {
 import {getTimelineSequenceVisibleLayout} from './get-timeline-sequence-visible-layout';
 import {getTimelineTrimHandleLayout} from './get-timeline-trim-handle-layout';
 import {getTimelineVolume} from './get-timeline-volume';
-import {getCurrentFrame} from './imperative-state';
 import {LoopedTimelineIndicator} from './LoopedTimelineIndicators';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {
@@ -95,7 +95,7 @@ import {
 } from './split-selected-timeline-item';
 import {getTimelineAssetLinkInfo} from './timeline-asset-link';
 import {timelineLeftEdgeCursor} from './timeline-left-edge-cursor';
-import {timelineLayerLayoutsRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {timelineRightEdgeCursor} from './timeline-right-edge-cursor';
 import {
 	PACKED_LABEL_BOTTOM,
@@ -710,6 +710,10 @@ const TimelineSequenceBar: React.FC<{
 			background: TRANSPARENT,
 			opacity: 1,
 			pointerEvents: 'none',
+			// A shift-click would otherwise select text across layers, and the
+			// text selection would be copied instead of the selected layers.
+			userSelect: 'none',
+			WebkitUserSelect: 'none',
 		}),
 		[style],
 	);
@@ -1135,6 +1139,8 @@ const TimelineSequenceBar: React.FC<{
 };
 
 const useTimelineSequenceState = (props: TimelineSequenceProps) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {
 		s,
 		connectedCompositions,
@@ -1441,6 +1447,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const getAssetContextMenu = useAssetTimelineContextMenu();
 	const selectComposition = useSelectComposition();
 	const confirm = useConfirmationDialog();
@@ -1493,6 +1500,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			s,
 			selectComposition,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 	const onSequenceClick = useCallback(
@@ -1578,6 +1586,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		selectedItems,
 		selectedSequenceNodePathInfos,
 		sequencesRef,
+		getCurrentFrame,
 	]);
 	const onDeleteSequenceFromSource = useCallback(() => {
 		if (
@@ -1728,6 +1737,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					openInCodingAgent,
 					openInEditor,
 					originalLocation,
+					getOpenInPanelItem: openItem,
 					selectAsset,
 					sequence: s,
 					sourceActions: isStudioInteractivityEnabled()
@@ -1777,6 +1787,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			previewServerState,
 			propStatusesForOverride,
 			s,
+			openItem,
 			selectAsset,
 			selectable,
 			selected,
@@ -1787,6 +1798,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			setPropStatuses,
 			setSelectedModal,
 			validatedLocation,
+			getCurrentFrame,
 		],
 	);
 	const {frozenFrame} = s;
@@ -2013,6 +2025,8 @@ const TimelineSequenceLayoutInner: React.FC<{
 	readonly state: ReturnType<typeof useTimelineSequenceState>;
 	readonly windowWidth: number;
 }> = ({state, windowWidth}) => {
+	const {timelineLayerLayoutsRef} = useTimelineRefs();
+
 	const {
 		s,
 		labelStartFrame,
@@ -2216,7 +2230,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 		return () => {
 			layouts.delete(s.id);
 		};
-	}, [maxMediaDuration, s.id, s.loopDisplay, visibleLayout]);
+	}, [
+		maxMediaDuration,
+		s.id,
+		s.loopDisplay,
+		visibleLayout,
+		timelineLayerLayoutsRef,
+	]);
 	const marqueeHorizontalBounds = useMemo(
 		() => ({cropLeft: visibleLayout?.cropLeft ?? 0, width}),
 		[visibleLayout?.cropLeft, width],

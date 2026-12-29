@@ -51,19 +51,11 @@ import {
 	compensateTranslateForTransformOrigin,
 	getOutlineSelectionInteraction,
 	getSelectedEffectFieldsBySequenceKey,
-	getSelectedOutline3DRotationDragValues,
 	getSelectedOutlineActiveSchema,
 	getSelectedOutlineCropDragChanges,
 	getSelectedOutlineCropDragValues,
 	getSelectedOutlineCropFollowingTransformOrigin,
 	getSelectedOutlineRotationCornerInfo,
-	getSelectedOutlineRotationDeltaDegrees,
-	getSelectedOutlineRotationDragChanges,
-	getSelectedOutlineRotationDragValues,
-	getSelectedOutlineRotationPivot,
-	getSelectedOutlineScaleDragChanges,
-	getSelectedOutlineScaleDragValues,
-	getSelectedOutlineScaleEdgeInfo,
 	getSelectedOutlineTransformOriginDragChanges,
 	getSelectedOutlineTransformOriginLockedAxis,
 	getSelectedSequenceKeys,
@@ -71,11 +63,8 @@ import {
 	orderOutlinesForRendering,
 	selectedOutlineTransformOriginSnapThresholdPx,
 	selectedOutlineUvSnapThresholdPx,
-	snapSelectedOutlineRotationDeltaDegrees,
 	snapSelectedOutlineTransformOriginUv,
 	snapSelectedOutlineUv,
-	type SelectedOutlineRotationDragState,
-	type SelectedOutlineScaleDragState,
 } from '../components/SelectedOutlineOverlay';
 import {getSelectedOutlineUvHandleTimelineSelection} from '../components/SelectedOutlineUvControls';
 import {callDeleteKeyframes} from '../components/Timeline/call-delete-keyframe';
@@ -86,7 +75,6 @@ import {getParentTimelineSelection} from '../components/Timeline/get-parent-time
 import {propUpdateToSaveChange} from '../components/Timeline/prop-update-to-save-change';
 import {getTimelinePropResetTargets as getResetTargets} from '../components/Timeline/reset-selected-timeline-props';
 import {shouldSubscribeToSequenceProps} from '../components/Timeline/should-subscribe-to-sequence-props';
-import {parseCssRotationToEuler} from '../components/Timeline/timeline-rotation-utils';
 import {getSelectedKeyframeControlNodePathInfos} from '../components/Timeline/TimelineKeyframeControls';
 import {
 	type TimelineSelection,
@@ -111,9 +99,8 @@ import {
 } from '../components/Timeline/TimelineSelection';
 import {
 	getTimelineSequenceMediaDurationDragLimits,
-	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
-	getTimelineSequenceLeftEdgeDragValues,
+	getTimelineSequenceRollingEditTargets,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
 	getEasingSelections,
@@ -147,6 +134,7 @@ afterEach(() => Internals.OptimisticEffects.clear());
 
 const {
 	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceLeftEdgeDragChanges,
 	isCascadingSequence,
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
@@ -998,45 +986,6 @@ test('a stale easing selection whose segment is gone is skipped and sends nothin
 	).toBeNull();
 });
 
-test('Left edge trim preserves a recent right edge trim in the child clock', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const sequence = makeTimelineSequence({
-		schema: Internals.baseSchema,
-		duration: 10,
-		sequencePlaybackRate: 2,
-		trimBefore: 4,
-		currentRuntimeValueDotNotation: {
-			durationInFrames: 20,
-			playbackRate: 2,
-			trimBefore: 4,
-		},
-	});
-	const sequences = [sequence];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {override: nodePath},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses([nodePath], true, true, [16]),
-	});
-
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 2,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 2],
-		['durationInFrames', 12],
-		['trimBefore', 8],
-	]);
-});
-
 test('Media duration drag limits account for a negative from', () => {
 	const common = {
 		cascadedStart: -192,
@@ -1237,503 +1186,163 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 	).toEqual([['durationInFrames', 8]]);
 });
 
-test('Timeline left edge drag adjusts from, duration and trimBefore for selected sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
+const getRollChanges = ({
+	sequences,
+	overrideIdsToNodePaths,
+	dragged,
+	draggedTrimBefore,
+	deltaFrames,
+}: {
+	sequences: TSequence[];
+	overrideIdsToNodePaths: Record<string, SequencePropsSubscriptionKey>;
+	dragged: SequenceNodePathInfo;
+	draggedTrimBefore: number;
+	deltaFrames: number;
+}) => {
+	const propStatuses = makeLeftEdgePropStatuses(
+		Object.values(overrideIdsToNodePaths),
+		true,
+	);
+	const draggedStatus =
+		propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(
+				dragged.sequenceSubscriptionKey,
+			)
+		];
+	if (!draggedStatus?.canUpdate) throw new Error('Expected a status');
+	draggedStatus.props.trimBefore = {
+		status: 'static',
+		keyframeDisplayOffsetAdjustment: null,
+		codeValue: draggedTrimBefore,
+	};
+	const targets = getTimelineSequenceRollingEditTargets({
+		draggedNodePathInfo: dragged,
+		sequences,
+		tracks: EditorInternals.createTimelineCalculator()({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		propStatuses,
+		timelineDurationInFrames: 1000,
+		mediaDurationDragLimits: null,
+	});
+	if (!targets) throw new Error('Expected a roll');
+	return getTimelineSequenceLeftEdgeDragChanges({targets, deltaFrames}).map(
+		(change) => [change.nodePath.nodePath, change.fieldKey, change.value],
+	);
+};
+
+test('A roll between two Series.Sequence clips moves the cut and the source of the second clip', () => {
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const sequences = [
+	const seriesSequence = (
+		id: string,
+		from: number,
+		duration: number,
+		timelineOrder: number,
+	) =>
 		makeTimelineSequence({
-			schema,
-			id: 'first',
-			overrideId: 'first',
-			duration: 40,
-			from: 5,
-		}),
-		makeTimelineSequence({
-			schema,
-			id: 'second',
-			overrideId: 'second',
-			duration: 15,
-			from: 10,
-			type: 'image',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
-		selectedItems: [
-			{type: 'sequence', nodePathInfo: firstNodePathInfo},
-			{type: 'sequence', nodePathInfo: secondNodePathInfo},
-		],
-		sequences,
-		tracks: calculate({
-			sequences,
+			schema: Internals.sequenceSchema,
+			id,
+			overrideId: id,
+			from,
+			duration,
+			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
+			isInsideSeries: true,
+			timelineOrder,
+			currentRuntimeValueDotNotation: id === 'second' ? {trimBefore: 20} : {},
+		});
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [
+				seriesSequence('first', 0, 30, 0),
+				seriesSequence('second', 30, 40, 1),
+			],
 			overrideIdsToNodePaths: {
 				first: firstNodePathInfo.sequenceSubscriptionKey,
 				second: secondNodePathInfo.sequenceSubscriptionKey,
 			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[
-				firstNodePathInfo.sequenceSubscriptionKey,
-				secondNodePathInfo.sequenceSubscriptionKey,
-			],
-			true,
-		),
-	});
+			dragged: secondNodePathInfo,
+			draggedTrimBefore: 20,
+			deltaFrames,
+		});
 
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 11],
-		['durationInFrames', 34],
-		['trimBefore', 6],
-		['from', 16],
-		['durationInFrames', 9],
-		['trimBefore', 6],
+	expect(rollBy(10)).toEqual([
+		[['body', 0], 'durationInFrames', 40],
+		[['body', 1], 'durationInFrames', 30],
+		[['body', 1], 'trimBefore', 30],
+	]);
+	expect(rollBy(-100)).toEqual([
+		[['body', 0], 'durationInFrames', 10],
+		[['body', 1], 'durationInFrames', 60],
+		[['body', 1], 'trimBefore', 0],
+	]);
+	expect(rollBy(100)).toEqual([
+		[['body', 0], 'durationInFrames', 69],
+		[['body', 1], 'durationInFrames', 1],
+		[['body', 1], 'trimBefore', 59],
 	]);
 });
 
-test.each([
-	{durationInFrames: null, from: 0, parentRate: 1, childRate: 1},
-	{durationInFrames: 465, from: 33, parentRate: 1, childRate: 1},
-	{durationInFrames: 232.5, from: 33, parentRate: 2, childRate: 0.5},
-])(
-	'left edge trimming uses the visible start of a clipped child: %j',
-	({durationInFrames, from, parentRate, childRate}) => {
-		const calculate = EditorInternals.createTimelineCalculator();
-		const schema = {} satisfies InteractivitySchema;
-		const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-		const child = makeTimelineSequence({
-			schema,
-			id: 'captions',
-			parentId: 'parent',
+test('A roll between two clips of a Track moves both edges by the same delta', () => {
+	const leftNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const rightNodePathInfo = makeNodePathInfo(['body', 0, 'children', 1], []);
+	const track = makeTimelineSequence({
+		schema: {},
+		id: 'track',
+		overrideId: 'track',
+		duration: 400,
+		componentIdentity: 'dev.remotion.remotion.Track',
+	});
+	track.timelineTrack = {
+		id: track.id,
+		role: 'track',
+		name: 'Track',
+		seriesOffset: null,
+	};
+	const clip = (id: string, from: number, duration: number) => {
+		const sequence = makeTimelineSequence({
+			schema: {},
+			id,
+			overrideId: id,
+			parentId: track.id,
 			from,
-			duration: (durationInFrames ?? 498 * childRate) / childRate,
-			trimBefore: from * childRate,
-			sequencePlaybackRate: childRate,
+			duration,
+			trimBefore: id === 'right' ? 50 : null,
 		});
-		const sequences = [
-			makeTimelineSequence({
-				schema,
-				id: 'parent',
-				overrideId: 'parent',
-				from: 30,
-				duration: 129 / parentRate,
-				trimBefore: 369,
-				sequencePlaybackRate: parentRate,
-			}),
-			child,
-		];
-		const overrideIdsToNodePaths = {
-			override: nodePathInfo.sequenceSubscriptionKey,
+		sequence.timelineTrack = {
+			id: track.id,
+			role: 'clip',
+			name: 'Track',
+			seriesOffset: null,
 		};
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths,
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses(
-				[nodePathInfo.sequenceSubscriptionKey],
-				true,
-				true,
-				[durationInFrames ?? undefined],
-			),
-		});
-		const changes = getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		});
-		const values = Object.fromEntries(
-			changes.map((change) => {
-				if (typeof change.value !== 'number') {
-					throw new Error('Expected numeric trim values');
-				}
+		return sequence;
+	};
 
-				return [change.fieldKey, change.value] as const;
-			}),
-		);
-		expect(values).toEqual({
-			from: 369 + 6 * parentRate,
-			durationInFrames: (129 - 6 * parentRate) * childRate,
-			trimBefore: (369 + 6 * parentRate) * childRate,
-		});
-		const {tracks} = calculate({
-			sequences: [
-				sequences[0],
-				{
-					...child,
-					from: values.from,
-					duration: values.durationInFrames / childRate,
-					trimBefore: values.trimBefore,
-					autoDuration: false,
-				} as TSequence,
-			],
-			overrideIdsToNodePaths,
-		});
-		expect(
-			tracks.find((track) => track.sequence.id === 'captions')?.sequence,
-		).toMatchObject({from: 36, duration: 129 / parentRate - 6});
-	},
-);
-
-test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			componentIdentity: 'dev.remotion.transitions.TransitionSeries.Sequence',
-			duration: 40,
-			from: 12,
-			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [track, clip('left', 0, 30), clip('right', 30, 40)],
 			overrideIdsToNodePaths: {
-				override: subscriptionKey,
+				left: leftNodePathInfo.sequenceSubscriptionKey,
+				right: rightNodePathInfo.sequenceSubscriptionKey,
 			},
-		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
-			},
-		},
-		rippleEdit: false,
-	});
+			dragged: rightNodePathInfo,
+			draggedTrimBefore: 50,
+			deltaFrames,
+		});
 
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
+	expect(rollBy(10)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 40],
+		[['body', 0, 'children', 1], 'from', 40],
+		[['body', 0, 'children', 1], 'durationInFrames', 30],
+		[['body', 0, 'children', 1], 'trimBefore', 60],
 	]);
-});
-
-test('Series.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
-			duration: 40,
-			from: 12,
-			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: subscriptionKey,
-			},
-		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
-			},
-		},
-		rippleEdit: false,
-	});
-
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		minimumDuration: 1,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
+	expect(rollBy(-100)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 1],
+		[['body', 0, 'children', 1], 'from', 1],
+		[['body', 0, 'children', 1], 'durationInFrames', 69],
+		[['body', 0, 'children', 1], 'trimBefore', 21],
 	]);
-});
-
-test('Timeline left edge drag clamps trimBefore to the visible range', () => {
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 4,
-			initialFrom: 20,
-			initialTrimBefore: 2,
-			deltaFrames: 10,
-			playbackRate: 1,
-		}),
-	).toEqual({
-		durationInFrames: 1,
-		from: 23,
-		trimBefore: 5,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 4,
-			initialFrom: 20,
-			initialTrimBefore: 2,
-			deltaFrames: -10,
-			playbackRate: 1,
-		}),
-	).toEqual({
-		durationInFrames: 6,
-		from: 18,
-		trimBefore: 0,
-	});
-});
-
-test('Timeline left edge drag scales media trimBefore by the runtime playbackRate', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const cases = [
-		{componentIdentity: 'dev.remotion.media.Video', type: 'video'},
-		{componentIdentity: 'dev.remotion.media.Audio', type: 'audio'},
-		{componentIdentity: 'dev.remotion.gif.Gif', type: 'sequence'},
-		{
-			componentIdentity: 'dev.remotion.remotion.AnimatedImage',
-			type: 'sequence',
-		},
-	] as const;
-
-	for (const [index, testCase] of cases.entries()) {
-		const nodePathInfo = makeNodePathInfo(['body', index], []);
-		const sequences = [
-			makeTimelineSequence({
-				schema,
-				componentIdentity: testCase.componentIdentity,
-				currentRuntimeValueDotNotation: {playbackRate: 2},
-				type: testCase.type,
-			}),
-		];
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses(
-				[nodePathInfo.sequenceSubscriptionKey],
-				true,
-			),
-		});
-
-		expect(targets?.[0].playbackRate).toBe(2);
-		expect(
-			getTimelineSequenceLeftEdgeDragChanges({
-				targets: targets ?? [],
-				deltaFrames: 6,
-			}).find((change) => change.fieldKey === 'trimBefore')?.value,
-		).toBe(12);
-	}
-});
-
-test('Timeline left edge drag clamps scaled trimBefore at zero', () => {
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 10,
-			initialFrom: 20,
-			initialTrimBefore: 8,
-			deltaFrames: -10,
-			playbackRate: 2,
-		}),
-	).toEqual({
-		durationInFrames: 14,
-		from: 16,
-		trimBefore: 0,
-	});
-});
-
-test('Timeline left edge drag reaches exact zero with fractional playback rates', () => {
-	for (const playbackRate of [0.7, 1.4, 1.55, 2.8]) {
-		expect(
-			getTimelineSequenceLeftEdgeDragValues({
-				initialDuration: 300,
-				initialFrom: 400,
-				initialTrimBefore: 252,
-				deltaFrames: -400,
-				playbackRate,
-			}).trimBefore,
-		).toBe(0);
-	}
-
-	expect(
-		getTimelineSequenceLeftEdgeDragValues({
-			initialDuration: 300,
-			initialFrom: 400,
-			initialTrimBefore: 252,
-			deltaFrames: -1,
-			playbackRate: 1.5,
-		}).trimBefore,
-	).toBe(250.5);
-});
-
-test('Timeline left edge drag adjusts and clamps media trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 12,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[nodePathInfo.sequenceSubscriptionKey],
-			true,
-		),
-	});
-
-	expect(targets?.map((target) => target.initialTrimBefore)).toEqual([8]);
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -20,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['from', 4],
-		['durationInFrames', 48],
-		['trimBefore', 0],
-	]);
-});
-
-test('Timeline left edge drag is blocked without timeline range props', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 0,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[nodePathInfo.sequenceSubscriptionKey],
-			true,
-			false,
-		),
-	});
-
-	expect(targets).toBe(null);
-});
-
-test('Timeline left edge drag is blocked if trimBefore cannot update', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			type: 'audio',
-		}),
-	];
-	expect(
-		getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses([
-				nodePathInfo.sequenceSubscriptionKey,
-			]),
-		}),
-	).toBe(null);
 });
 
 test('Timeline colors use the Studio palette', () => {
@@ -4964,575 +4573,6 @@ test('Selected outline active schema exposes default Sequence translate controls
 	expect(translateField.default).toBe('0px 0px');
 });
 
-test('Selected outline edge dragging scales one axis when scale is unlinked', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: false,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1.25,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('2.5 3');
-	expect(
-		getSelectedOutlineScaleDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath,
-			fieldKey: 'style.scale',
-			value: '2.5 3',
-			defaultValue: JSON.stringify(1),
-			schema,
-		},
-	]);
-
-	const negativeValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: -0.5,
-	});
-
-	expect(negativeValues.get(dragStates[0].key)).toBe('-1 3');
-});
-
-test('Selected outline edge dragging rounds scale values', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: false,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1 / 3,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('0.667 3');
-});
-
-test('Selected outline edge dragging preserves aspect ratio when scale is linked', () => {
-	const schema = {
-		'style.scale': {type: 'scale', default: 1, max: 100},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify(1),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 0,
-			startX: 2,
-			startY: 3,
-			startZ: 1,
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '2 3',
-				},
-				fieldDefault: 1,
-				fieldSchema: schema['style.scale'],
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
-				linked: true,
-				nodePath,
-				schema,
-			},
-		},
-	] satisfies SelectedOutlineScaleDragState[];
-
-	const lastValues = getSelectedOutlineScaleDragValues({
-		dragStates,
-		axis: 'x',
-		scaleFactor: 1.25,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('2.5 3.75');
-});
-
-test('Selected outline corner dragging rotates selected sequences', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const firstNodePath = makeKey(['body', 0]);
-	const secondNodePath = makeKey(['body', 1]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(firstNodePath),
-			sourceFrame: 12,
-			startDegrees: 45,
-			startRotation: [0, 0, 45],
-			startValue: '45deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '45deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: firstNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(secondNodePath),
-			sourceFrame: 12,
-			startDegrees: -10,
-			startRotation: [0, 0, -10],
-			startValue: '-10deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '-10deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: secondNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 90,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('135deg');
-	expect(lastValues.get(dragStates[1].key)).toBe('80deg');
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath: firstNodePath,
-			fieldKey: 'style.rotate',
-			value: '135deg',
-			defaultValue: JSON.stringify('0deg'),
-			schema,
-		},
-		{
-			type: 'static',
-			fileName: '/project/src/Comp.tsx',
-			nodePath: secondNodePath,
-			fieldKey: 'style.rotate',
-			value: '80deg',
-			defaultValue: JSON.stringify('0deg'),
-			schema,
-		},
-	]);
-});
-
-test('Selected outline corner dragging rounds rotation values', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 0.480832,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('32.5deg');
-});
-
-test('Selected outline canvas dragging changes X and Y rotation while preserving Z', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 30,
-			startRotation: [10, 20, 30],
-			startValue: '0.386017 0.438014 0.811871 38.630009deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '0.386017 0.438014 0.811871 38.630009deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: true,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutline3DRotationDragValues({
-		dragStates,
-		rotationXDeltaDegrees: -15,
-		rotationYDeltaDegrees: 25,
-	});
-	const rotation = parseCssRotationToEuler(lastValues.get(dragStates[0].key)!);
-
-	expect(rotation[0]).toBeCloseTo(-5, 4);
-	expect(rotation[1]).toBeCloseTo(45, 4);
-	expect(rotation[2]).toBeCloseTo(30, 4);
-});
-
-test('Selected outline corner dragging changes Z rotation while preserving X and Y', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 38.630009,
-			startRotation: [10, 20, 30],
-			startValue: '0.386017 0.438014 0.811871 38.630009deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '0.386017 0.438014 0.811871 38.630009deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: true,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 15,
-	});
-	const rotation = parseCssRotationToEuler(lastValues.get(dragStates[0].key)!);
-
-	expect(rotation[0]).toBeCloseTo(10, 4);
-	expect(rotation[1]).toBeCloseTo(20, 4);
-	expect(rotation[2]).toBeCloseTo(45, 4);
-	expect(
-		snapSelectedOutlineRotationDeltaDegrees({
-			dragStates,
-			rotationDeltaDegrees: 8,
-		}),
-	).toBe(15);
-});
-
-test('Selected outline corner dragging snaps rotation to 15 degree increments', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const rotationDeltaDegrees = snapSelectedOutlineRotationDeltaDegrees({
-		dragStates,
-		rotationDeltaDegrees: 8,
-	});
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees,
-	});
-
-	expect(rotationDeltaDegrees).toBe(13);
-	expect(lastValues.get(dragStates[0].key)).toBe('45deg');
-});
-
-test('Selected outline corner dragging snaps selected rotations from the first drag state', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const firstNodePath = makeKey(['body', 0]);
-	const secondNodePath = makeKey(['body', 1]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(firstNodePath),
-			sourceFrame: 12,
-			startDegrees: 32,
-			startRotation: [0, 0, 32],
-			startValue: '32deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '32deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: firstNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(secondNodePath),
-			sourceFrame: 12,
-			startDegrees: -10,
-			startRotation: [0, 0, -10],
-			startValue: '-10deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '-10deg',
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath: secondNodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const rotationDeltaDegrees = snapSelectedOutlineRotationDeltaDegrees({
-		dragStates,
-		rotationDeltaDegrees: 8,
-	});
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees,
-	});
-
-	expect(rotationDeltaDegrees).toBe(13);
-	expect(lastValues.get(dragStates[0].key)).toBe('45deg');
-	expect(lastValues.get(dragStates[1].key)).toBe('3deg');
-});
-
-test('Selected outline corner dragging keyframed rotation adds a keyframe at the source frame', () => {
-	const schema = {
-		'style.rotate': {type: 'rotation-css', default: '0deg'},
-	} satisfies InteractivitySchema;
-	const nodePath = makeKey(['body', 0]);
-	const dragStates = [
-		{
-			defaultValue: JSON.stringify('0deg'),
-			key: Internals.makeSequencePropsSubscriptionKey(nodePath),
-			sourceFrame: 20,
-			startDegrees: 45,
-			startRotation: [0, 0, 45],
-			startValue: '45deg',
-			target: {
-				clientId: 'client',
-				propStatus: {
-					status: 'keyframed',
-					keyframeSyntax: 'expression',
-					keyframeDisplayOffsetAdjustment: null,
-					interpolationFunction: 'interpolate',
-					keyframes: [
-						{frame: 0, value: '0deg'},
-						{frame: 40, value: '90deg'},
-					],
-					easing: [{type: 'linear'}],
-					clamping: {left: 'extend', right: 'extend'},
-					posterize: undefined,
-					output: undefined,
-					outputType: null,
-				},
-				fieldDefault: '0deg',
-				fieldSchema: schema['style.rotate'],
-				keyframeDisplayOffset: 30,
-				keyframePlaybackRate: 1,
-				nodePath,
-				schema,
-				transform3DMode: false,
-				transformOriginValue: '50% 50%',
-			},
-		},
-	] satisfies SelectedOutlineRotationDragState[];
-
-	const lastValues = getSelectedOutlineRotationDragValues({
-		dragStates,
-		rotationDeltaDegrees: 15,
-	});
-
-	expect(lastValues.get(dragStates[0].key)).toBe('60deg');
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues,
-		}),
-	).toEqual([
-		{
-			type: 'keyframed',
-			fileName: '/project/src/Comp.tsx',
-			nodePath,
-			fieldKey: 'style.rotate',
-			sourceFrame: 20,
-			value: '60deg',
-			schema,
-		},
-	]);
-	expect(
-		getSelectedOutlineRotationDragChanges({
-			dragStates,
-			lastValues: new Map([[dragStates[0].key, '45deg']]),
-		}),
-	).toEqual([]);
-});
-
-test('Selected outline rotation delta does not jump at the angle wrap-around', () => {
-	const firstStep = getSelectedOutlineRotationDeltaDegrees({
-		from: 170,
-		to: 175,
-	});
-	const secondStep = getSelectedOutlineRotationDeltaDegrees({
-		from: 175,
-		to: -170,
-	});
-
-	expect(firstStep + secondStep).toBe(20);
-});
-
 test('Selected outline rotation corners use the outline corners and center', () => {
 	const points = [
 		{x: 0, y: 0},
@@ -5602,52 +4642,6 @@ test('Selected outline controls adapt to the screen-space outline size', () => {
 	expect(flat.rotationCorners).toEqual([]);
 });
 
-test('Selected outline rotation pivot follows transform origin', () => {
-	const points = [
-		{x: 0, y: 0},
-		{x: 100, y: 0},
-		{x: 100, y: 50},
-		{x: 0, y: 50},
-	] as const;
-	const dimensions = {width: 100, height: 50};
-
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'center',
-		}),
-	).toEqual({x: 50, y: 25});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'left bottom',
-		}),
-	).toEqual({x: 0, y: 50});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: '25px top',
-		}),
-	).toEqual({x: 25, y: 0});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions,
-			points,
-			transformOriginValue: 'calc(50% + 1px) center',
-		}),
-	).toEqual({x: 50, y: 25});
-	expect(
-		getSelectedOutlineRotationPivot({
-			dimensions: null,
-			points,
-			transformOriginValue: 'left top',
-		}),
-	).toEqual({x: 50, y: 25});
-});
-
 test('Selected outline rotation cursors use the outline rotation', () => {
 	const points = [
 		{x: 0, y: 0},
@@ -5684,54 +4678,6 @@ test('Selected outline rotation cursor angle is independent from aspect ratio', 
 	expect(
 		getSelectedOutlineRotationCornerInfo(points, 'bottom-left').cursorDegrees,
 	).toBe(180);
-});
-
-test('Selected outline scale edges project pointer movement onto the edge normal', () => {
-	const points = [
-		{x: 0, y: 0},
-		{x: 100, y: 0},
-		{x: 100, y: 50},
-		{x: 0, y: 50},
-	] as const;
-	const right = getSelectedOutlineScaleEdgeInfo(points, 'right');
-	const top = getSelectedOutlineScaleEdgeInfo(points, 'top');
-
-	expect(right?.axis).toBe('x');
-	expect(right?.cursor).toBe('ew-resize');
-	expect(right?.extent).toBe(100);
-	expect(right?.normal).toEqual({x: 1, y: 0});
-	expect(top?.axis).toBe('y');
-	expect(top?.cursor).toBe('ns-resize');
-	expect(top?.extent).toBe(50);
-	expect(top?.normal).toEqual({x: 0, y: -1});
-});
-
-test('Selected outline scale edge cursors follow rotated outlines', () => {
-	const rotated90Degrees = [
-		{x: 0, y: 0},
-		{x: 0, y: 100},
-		{x: -50, y: 100},
-		{x: -50, y: 0},
-	] as const;
-	const rotated45Degrees = [
-		{x: 0, y: 0},
-		{x: 100, y: 100},
-		{x: 50, y: 150},
-		{x: -50, y: 50},
-	] as const;
-
-	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'right')?.cursor,
-	).toBe('ns-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'top')?.cursor).toBe(
-		'ew-resize',
-	);
-	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'right')?.cursor,
-	).toBe('nwse-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'top')?.cursor).toBe(
-		'nesw-resize',
-	);
 });
 
 test('Backspace reset targets selected effect props', () => {

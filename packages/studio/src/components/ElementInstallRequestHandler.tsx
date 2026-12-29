@@ -25,10 +25,12 @@ import {
 } from './element-install-request';
 import {getElementPositionForDrop} from './import-assets';
 import {showNotification} from './Notifications/NotificationCenter';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 
 export const ElementInstallRequestHandler: FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
 	);
@@ -278,7 +280,7 @@ export const ElementInstallRequestHandler: FC = () => {
 				: request;
 			setPendingRequests((requests) => [...requests, requestWithDefaults]);
 		});
-	}, [config]);
+	}, [config, getCurrentFrame]);
 
 	useEffect(() => {
 		if (!canInstallElement || showingExperimentalNotice) {

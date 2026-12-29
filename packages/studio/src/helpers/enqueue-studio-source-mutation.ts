@@ -325,6 +325,7 @@ export const enqueueStudioSourceMutation = <
 					operation.id,
 					isReplay ? action.direction : 'edit',
 					isReplay ? action.expectedEntryId : null,
+					'actionLabel' in body ? body.actionLabel : null,
 				);
 				effectMutation = captureOptimisticEffectMutation(
 					endpoint,

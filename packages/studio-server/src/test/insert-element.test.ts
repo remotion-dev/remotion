@@ -520,6 +520,7 @@ test('invalidates a new-composition install after an external component edit', a
 			'ElementScene.tsx',
 		);
 		expect(getUndoStack()).toHaveLength(1);
+		expect(getUndoStack()[0].actionLabel).toBe('Lower Third Installation');
 		// Wait for fs.watchFile to establish its polling baseline before editing.
 		await new Promise((resolve) => setTimeout(resolve, 500));
 		writeFileSync(

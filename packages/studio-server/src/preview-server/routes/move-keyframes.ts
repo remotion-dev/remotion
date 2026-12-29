@@ -8,6 +8,7 @@ import type {
 	KeyframeMutationResult,
 	MoveSequenceKeyframe,
 } from '@remotion/studio-shared';
+import {getHistoryKeyframeLabel} from '@remotion/studio-shared';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
@@ -294,12 +295,6 @@ export const moveKeyframes = ({
 		});
 	}
 
-	const [firstKeyframe] =
-		sequenceKeyframes.length > 0 ? sequenceKeyframes : effectKeyframes;
-	if (!firstKeyframe) {
-		throw new Error('No keyframes were specified for moving');
-	}
-
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -307,10 +302,7 @@ export const moveKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		actionLabel:
-			totalKeyframes === 1
-				? `Move ${firstKeyframe.key} keyframe from frame ${firstKeyframe.fromFrame} to frame ${firstKeyframe.toFrame}`
-				: `Move ${totalKeyframes} keyframes`,
+		actionLabel: `${getHistoryKeyframeLabel(totalKeyframes)} Move`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? 'keyframe-delete'

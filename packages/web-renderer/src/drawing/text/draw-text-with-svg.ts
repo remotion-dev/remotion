@@ -29,6 +29,9 @@ const textProperties = [
 	'line-height',
 	'overflow-wrap',
 	'paint-order',
+	'ruby-align',
+	'ruby-overhang',
+	'ruby-position',
 	'tab-size',
 	'text-align',
 	'text-align-last',
@@ -38,6 +41,9 @@ const textProperties = [
 	'text-decoration-skip-ink',
 	'text-decoration-style',
 	'text-decoration-thickness',
+	'text-emphasis-color',
+	'text-emphasis-position',
+	'text-emphasis-style',
 	'text-indent',
 	'text-orientation',
 	'text-rendering',
@@ -80,6 +86,22 @@ const copyText = (target: HTMLElement, text: string) => {
 	target.append(text.slice(start));
 };
 
+const inlineRuns = new Set([
+	'span',
+	'strong',
+	'em',
+	'b',
+	'i',
+	's',
+	'u',
+	'small',
+	'sub',
+	'sup',
+	'mark',
+]);
+// Ruby bases and annotations must retain their roles in the inline layout.
+const semanticRuns = new Set(['br', 'ruby', 'rt', 'rp']);
+
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (
@@ -87,13 +109,6 @@ const copyRuns = (
 	target: HTMLElement,
 	horizontal: boolean,
 ): boolean => {
-	// Generated boxes can advance the text but are absent from childNodes.
-	if (
-		horizontal &&
-		(getComputedStyle(source, '::before').content !== 'none' ||
-			getComputedStyle(source, '::after').content !== 'none')
-	)
-		return false;
 	for (const child of source.childNodes) {
 		if (child instanceof Text) {
 			copyText(target, child.data);
@@ -104,9 +119,34 @@ const copyRuns = (
 		if (!(child instanceof Element)) return false;
 		const style = getComputedStyle(child);
 		if (style.display === 'none') continue;
+		const item =
+			child instanceof HTMLLIElement &&
+			(target instanceof HTMLUListElement ||
+				target instanceof HTMLOListElement) &&
+			style.display === 'list-item';
+		// Preserve the live walker for custom counters, images and independently positioned items.
+		if (
+			item &&
+			(getComputedStyle(child, '::marker').content !== 'normal' ||
+				style.contentVisibility !== 'visible' ||
+				style.offsetPath !== 'none' ||
+				style.listStyleImage !== 'none' ||
+				style.counterIncrement !== 'none' ||
+				style.counterReset !== 'none' ||
+				style.counterSet !== 'none' ||
+				style.overflow !== 'visible' ||
+				style.float !== 'none' ||
+				style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.rotate !== 'none' ||
+				style.scale !== 'none')
+		)
+			return false;
 		if (
 			!(child instanceof HTMLElement) ||
-			(!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark') &&
+			(!item &&
+				!inlineRuns.has(child.localName) &&
+				!semanticRuns.has(child.localName) &&
 				!(
 					horizontal &&
 					child.localName === 'a' &&
@@ -115,7 +155,10 @@ const copyRuns = (
 		)
 			return false;
 		if (
-			style.display !== 'inline' ||
+			(!item &&
+				style.display !== 'inline' &&
+				!(child.localName === 'ruby' && style.display === 'ruby') &&
+				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
@@ -134,9 +177,33 @@ const copyRuns = (
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
-			child.localName === 'br' ? 'br' : 'span',
+			item || semanticRuns.has(child.localName) ? child.localName : 'span',
 		);
 		copyTypography(run, style);
+		if (item && run instanceof HTMLLIElement) {
+			run.style.alignContent = style.alignContent;
+			run.style.listStyleType = style.listStyleType;
+			run.style.listStylePosition = style.listStylePosition;
+			run.style.boxSizing = style.boxSizing;
+			run.style.width = style.width;
+			run.style.height = style.height;
+			if (child.hasAttribute('value')) run.value = child.value;
+		}
+
+		if (semanticRuns.has(child.localName)) run.style.display = style.display;
+		if (child.localName === 'rt' || child.localName === 'ruby') {
+			for (const property of [
+				'transform',
+				'transform-origin',
+				'transform-box',
+				'translate',
+				'rotate',
+				'scale',
+			]) {
+				run.style.setProperty(property, style.getPropertyValue(property));
+			}
+		}
+
 		for (const property of [
 			'vertical-align',
 			'background-color',
@@ -157,6 +224,15 @@ const copyRuns = (
 			'visibility',
 		])
 			run.style.setProperty(property, style.getPropertyValue(property));
+		// An absolutely positioned clone cannot collapse its first margin.
+		// The live list's measured origin already includes a collapsed margin.
+		if (
+			item &&
+			!target.firstElementChild &&
+			style.marginTop !== '0px' &&
+			child.getBoundingClientRect().top === source.getBoundingClientRect().top
+		)
+			run.style.marginTop = '0';
 		if (child.hasAttribute('lang')) run.lang = child.lang;
 		if (!copyRuns(child, run, horizontal)) return false;
 		target.append(run);
@@ -280,6 +356,33 @@ function* decoratingAncestors(block: HTMLElement, style: CSSStyleDeclaration) {
 	}
 }
 
+// Only inspect inline runs that copyRuns can reproduce. Block descendants
+// decide independently when the walker reaches them.
+export const hasTextAnnotations = (
+	block: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.textEmphasisStyle && style.textEmphasisStyle !== 'none')
+		return true;
+	for (const child of block.children) {
+		if (
+			child.localName === 'ruby' &&
+			getComputedStyle(child).display !== 'none'
+		)
+			return true;
+		if (!(child instanceof HTMLElement) || !inlineRuns.has(child.localName))
+			continue;
+		const childStyle = getComputedStyle(child);
+		if (
+			childStyle.display === 'inline' &&
+			hasTextAnnotations(child, childStyle)
+		)
+			return true;
+	}
+
+	return false;
+};
+
 export const hasUnderlineGaps = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
@@ -356,7 +459,34 @@ export const drawTextWithSvg = async ({
 	}
 
 	const doc = block.ownerDocument;
-	const textBlock = doc.createElement('div');
+	const list =
+		horizontal &&
+		style.display === 'block' &&
+		(block instanceof HTMLOListElement || block instanceof HTMLUListElement);
+	if (
+		list &&
+		(style.counterReset !== 'none' ||
+			style.counterSet !== 'none' ||
+			style.counterIncrement !== 'none')
+	)
+		return false;
+	const textBlock = doc.createElement(list ? block.localName : 'div');
+	if (list) {
+		// Keep native numbering (including reversed lists and value resets).
+		// The caller already placed the list at its measured margin offset.
+		textBlock.style.margin = '0';
+		if (
+			block instanceof HTMLOListElement &&
+			textBlock instanceof HTMLOListElement
+		) {
+			if (block.hasAttribute('start')) textBlock.start = block.start;
+			textBlock.reversed = block.reversed;
+		}
+
+		// A range excludes outside markers. Include the list padding as well.
+		bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: rect});
+	}
+
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);

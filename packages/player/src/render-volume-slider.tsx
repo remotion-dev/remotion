@@ -2,6 +2,7 @@ import React, {useCallback, useMemo, useState} from 'react';
 import {random} from 'remotion';
 import {ICON_SIZE} from './icons';
 import {VOLUME_SLIDER_WIDTH} from './MediaVolumeSlider';
+import {PlayerStyle} from './PlayerStyle';
 
 const KNOB_SIZE = 12;
 
@@ -112,12 +113,7 @@ const DefaultVolumeSlider: React.FC<RenderVolumeSliderProps> = ({
 
 	return (
 		<div style={sliderContainer}>
-			<style
-				// eslint-disable-next-line react/no-danger
-				dangerouslySetInnerHTML={{
-					__html: sliderStyle,
-				}}
-			/>
+			<PlayerStyle>{sliderStyle}</PlayerStyle>
 			<input
 				ref={inputRef}
 				aria-label="Change volume"

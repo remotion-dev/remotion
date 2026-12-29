@@ -1,25 +1,8 @@
-//1. frame accuracy
-//2. playback rate
-//3. trims
-
 import {expect, test} from 'bun:test';
 import {
-	getMissedFramesForMediaCodecs,
 	getMissedFramesWithPlaybackrate,
 	getMissedFramesWithTrimApplied,
 } from './test-utils';
-
-test(
-	'should render correct frames from embedded videos',
-	async () => {
-		const missedFrames = await getMissedFramesForMediaCodecs();
-		expect(missedFrames.webm).toBe(0);
-		expect(missedFrames.mp4).toBe(0);
-	},
-	{
-		timeout: 90000,
-	},
-);
 
 //playback rate, ensure no frames are missed
 

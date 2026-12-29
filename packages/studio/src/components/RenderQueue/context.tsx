@@ -347,6 +347,7 @@ export const RenderQueueContextProvider: React.FC<{
 				...params,
 				id,
 				startedAt: getLocalJobStartedAt(),
+				deletedOutputLocation: false,
 				status: 'idle',
 			};
 
@@ -368,6 +369,7 @@ export const RenderQueueContextProvider: React.FC<{
 				...params,
 				id,
 				startedAt: getLocalJobStartedAt(),
+				deletedOutputLocation: false,
 				status: 'idle',
 			};
 
@@ -762,7 +764,7 @@ export const RenderQueueContextProvider: React.FC<{
 								...job,
 								deletedOutputLocation: updated.deletedOutputLocation,
 								metadata: updated.metadata,
-							} as ClientRenderJob;
+							};
 						}
 
 						return job;

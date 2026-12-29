@@ -104,6 +104,7 @@ test('splitVideoFromAudioHandler writes success and failure responses', async ()
 		);
 		expect(written).toContain('const untouched  =  { value : "keep" };');
 		expect(getUndoStack().length).toBe(1);
+		expect(getUndoStack()[0].actionLabel).toBe('Audio Separation');
 
 		const failureInput = wrap('<Video from={0} />');
 		writeFileSync(entryPoint, failureInput);

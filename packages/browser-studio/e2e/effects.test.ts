@@ -83,8 +83,8 @@ const clip = (studio: FrameLocator, name: string) =>
 
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
-		.locator('[draggable]:not(section[aria-label="Effects"] *)')
-		.filter({has: studio.getByRole('group', {name, exact: true})});
+		.getByRole('region', {name: 'Timeline', exact: true})
+		.getByRole('group', {name, exact: true});
 
 const inspectorEffect = (studio: FrameLocator, name: string) =>
 	studio
@@ -159,6 +159,7 @@ const layerRow = (studio: FrameLocator, name: string) =>
 const dropEffect = (
 	target: ReturnType<FrameLocator['locator']>,
 	effect: {name: string; config: Record<string, unknown>},
+	link: string | null = null,
 ) => {
 	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
 		type: 'effect',
@@ -169,24 +170,57 @@ const dropEffect = (
 		(dropTarget, data) => {
 			const dataTransfer = new DataTransfer();
 			dataTransfer.setData(data.mimeType, data.payload);
+			if (data.link !== null) {
+				dataTransfer.setData('text/uri-list', data.link);
+			}
+
+			const {left, top, width, height} = dropTarget.getBoundingClientRect();
 			for (const type of ['dragenter', 'dragover', 'drop']) {
 				dropTarget.dispatchEvent(
 					new DragEvent(type, {
 						bubbles: true,
 						cancelable: true,
+						clientX: left + width / 2,
+						clientY: top + height / 2,
 						dataTransfer,
 					}),
 				);
 			}
 		},
-		{mimeType, payload},
+		{mimeType, payload, link},
 	);
 };
+
+test('adds an effect from a link to an existing layer in a conditional composition', async ({
+	page,
+}) => {
+	const studio = await openLayers(
+		page,
+		`import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers = ({hidden = false}: {hidden?: boolean}) =>
+	hidden ? null : (
+		<AbsoluteFill>
+			<Solid name="Single" width={200} height={100} color="black" />
+		</AbsoluteFill>
+	);
+`,
+	);
+	await clip(studio, 'Single').click();
+	await dropEffect(
+		studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
+		{name: 'brightness', config: {amount: 0.5}},
+		'https://www.remotion.dev/docs/effects/brightness',
+	);
+	await expect
+		.poll(() => readSource(page))
+		.toMatch(/effects=\{\[\s*brightness\(/);
+});
 
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();
 	if (!box) throw new Error('Expected a row');
-	return {x: box.x + 40, y: box.y + box.height / 2, top: box.y};
+	return {x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y};
 };
 
 test('effects of one layer are added, reordered and deleted', async ({
@@ -589,14 +623,20 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 			const getSequences = tools.get('get_sequences');
 			const deleteEffect = tools.get('delete_effect');
 			if (!getSequences || !deleteEffect) throw new Error('Expected tools');
-			const {sequences} = (await getSequences.execute({})) as {
-				sequences: {sequenceId: string; name: string | null}[];
+			const {sequences, tabId} = (await getSequences.execute({})) as {
+				tabId: string;
+				sequences: {
+					sequenceId: string;
+					name: string | null;
+					effects: {effectId: string}[];
+				}[];
 			};
 			const single = sequences.find(({name}) => name === 'Single');
 			if (!single) throw new Error('Expected the layer Single');
 			return deleteEffect.execute({
+				tabId,
 				sequenceId: single.sequenceId,
-				effectIndex: 0,
+				effectId: single.effects[0].effectId,
 			});
 		});
 		expect(result).toMatchObject({status: 'success'});
@@ -818,7 +858,6 @@ ${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name)
 				),
 			)
 			.toBe(getSource());
-	// The clipboard is written after the key press.
 	const copy = async (text: string) => {
 		await page.keyboard.press('ControlOrMeta+c');
 		await expect
@@ -1020,6 +1059,95 @@ export const RemotionRoot = () => (
 			effects.Target = [invert, brightness];
 			await expectSource();
 		}
+	});
+
+	await test.step('pasting immediately after a copy uses the copied effect', async () => {
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		// The copy is complete when the key press is, without the Clipboard API.
+		await studio.locator('body').evaluate(() => {
+			const {clipboard} = navigator;
+			clipboard.writeText = () => new Promise(() => {});
+			clipboard.write = () => new Promise(() => {});
+		});
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness, invert];
+		await expectSource();
+		await expect(studio.getByText('Copied effect to clipboard')).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			const clipboard = navigator.clipboard as Partial<Clipboard>;
+			delete clipboard.writeText;
+			delete clipboard.write;
+		});
+	});
+
+	await test.step('a selected effect enables copy without a text selection, highlighted text is copied instead', async () => {
+		// Safari fires the copy event without a text selection only when
+		// `beforecopy` is canceled.
+		const cancelBeforeCopy = (target: 'none' | 'input' | 'text') =>
+			studio.locator('body').evaluate((body, kind) => {
+				const node = document.createElement(kind === 'input' ? 'input' : 'p');
+				node.textContent = 'Highlighted text';
+				body.append(node);
+				if (kind === 'input') {
+					node.focus();
+				} else if (kind === 'text') {
+					getSelection()?.selectAllChildren(node);
+				}
+
+				const event = new Event('beforecopy', {cancelable: true});
+				document.dispatchEvent(event);
+				if (kind !== 'text') {
+					node.remove();
+				}
+
+				return event.defaultPrevented;
+			}, target);
+		await inspectorEffect(studio, 'invert()').click();
+		expect(await cancelBeforeCopy('none')).toBe(true);
+		expect(await cancelBeforeCopy('input')).toBe(false);
+		expect(await cancelBeforeCopy('text')).toBe(false);
+		await copy('Highlighted text');
+
+		// A selection of only whitespace is not visible, so the effect is copied.
+		const highlight = (text: string) =>
+			studio.locator('body').evaluate((body, textContent) => {
+				const node = document.createElement('p');
+				node.textContent = textContent;
+				body.append(node);
+				getSelection()?.selectAllChildren(node);
+			}, text);
+		await highlight(' \n ');
+		await copy('"invert"');
+
+		// Selecting a layer and an effect ends the highlight.
+		await highlight('Highlighted again');
+		await copy('Highlighted again');
+		await clip(studio, 'Target').click();
+		await inspectorEffect(studio, 'invert()').click();
+		await copy('"invert"');
+		await studio.locator('body > p').evaluateAll((nodes) => {
+			for (const node of nodes) {
+				node.remove();
+			}
+		});
+
+		// Shift-clicking layers leaves no text selection behind that would be
+		// copied instead of the selected effect.
+		await clip(studio, 'Source').click();
+		await clip(studio, 'Spread').click({modifiers: ['Shift']});
+		await clip(studio, 'RootImport').click({modifiers: ['Shift']});
+		expect(
+			await studio
+				.locator('body')
+				.evaluate(() => getSelection()?.toString().trim() ?? ''),
+		).toBe('');
+		await clip(studio, 'Target').click();
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {

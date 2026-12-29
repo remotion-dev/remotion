@@ -195,6 +195,6 @@ export const renderImageSequenceChunk = async ({
 	});
 	await onStream({
 		type: 'chunk-complete',
-		payload: {start, rendered: Date.now()},
+		payload: {start, rendered: Date.now(), captionTrack: null},
 	});
 };

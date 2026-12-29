@@ -45,6 +45,7 @@ type ClientRenderJobBase = {
 	startedAt: number;
 	compositionId: string;
 	outName: string;
+	deletedOutputLocation: boolean;
 	downloadOutput: boolean;
 	inputProps: Record<string, unknown>;
 	delayRenderTimeout: number;

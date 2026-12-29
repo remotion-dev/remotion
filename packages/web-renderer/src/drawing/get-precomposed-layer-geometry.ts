@@ -222,6 +222,9 @@ export const getPrecomposedLayerGeometry = ({
 		return {
 			rect: precomposeRect,
 			drawRect: precomposeRect,
+			// A directly sampled source follows the projected edges, even when
+			// the fallback layer is rasterized at a rounded or capped scale.
+			projectedScale: scale * magnification,
 			scale:
 				scale *
 				Math.max(

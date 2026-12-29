@@ -8,12 +8,15 @@ import React, {useCallback, useMemo} from 'react';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {FAIL_COLOR, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import {Spacing} from '../layout';
-import {CircularProgress} from '../RenderQueue/CircularProgress';
+import {
+	CircularProgress,
+	SuccessIcon,
+	StoppedIcon,
+} from '../RenderQueue/RenderQueueIcons';
 import {
 	openRenderOutputInFileExplorer,
 	RenderQueueOpenInFinderItem,
 } from '../RenderQueue/RenderQueueOpenInFolder';
-import {SuccessIcon} from '../RenderQueue/SuccessIcon';
 
 const progressItem: React.CSSProperties = {
 	padding: 10,
@@ -42,9 +45,9 @@ const BundlingProgress: React.FC<{
 	return (
 		<div style={progressItem}>
 			{progress === 1 ? (
-				<SuccessIcon />
+				<SuccessIcon color={LIGHT_TEXT} />
 			) : (
-				<CircularProgress progress={progress} />
+				<CircularProgress color={LIGHT_TEXT} progress={progress} />
 			)}
 			<Spacing x={1} />
 			<div style={label}>
@@ -52,22 +55,6 @@ const BundlingProgress: React.FC<{
 			</div>
 			{doneIn ? <div style={right}>{doneIn}ms</div> : null}
 		</div>
-	);
-};
-
-const failIconStyle: React.CSSProperties = {
-	width: 16,
-	height: 16,
-};
-
-const FailIcon: React.FC = () => {
-	return (
-		<svg style={failIconStyle} viewBox="0 0 512 512">
-			<path
-				fill={FAIL_COLOR}
-				d="M0 160V352L160 512H352L512 352V160L352 0H160L0 160zm353.9 32l-17 17-47 47 47 47 17 17L320 353.9l-17-17-47-47-47 47-17 17L158.1 320l17-17 47-47-47-47-17-17L192 158.1l17 17 47 47 47-47 17-17L353.9 192z"
-			/>
-		</svg>
 	);
 };
 
@@ -82,7 +69,7 @@ const BrowserSetupProgress: React.FC<{
 	if (error) {
 		return (
 			<div style={progressItem}>
-				<FailIcon />
+				<StoppedIcon color={FAIL_COLOR} />
 				<Spacing x={1} />
 				<div style={label}>Failed to download Headless Shell</div>
 			</div>
@@ -96,11 +83,11 @@ const BrowserSetupProgress: React.FC<{
 	return (
 		<div style={progressItem}>
 			{stillChecking ? (
-				<CircularProgress progress={0} />
+				<CircularProgress color={LIGHT_TEXT} progress={0} />
 			) : progress === 1 || alreadyAvailable ? (
-				<SuccessIcon />
+				<SuccessIcon color={LIGHT_TEXT} />
 			) : (
-				<CircularProgress progress={progress} />
+				<CircularProgress color={LIGHT_TEXT} progress={progress} />
 			)}
 			<Spacing x={1} />
 			<div style={label}>
@@ -123,9 +110,12 @@ const RenderingProgress: React.FC<{
 	return (
 		<div style={progressItem}>
 			{progress.frames === progress.totalFrames ? (
-				<SuccessIcon />
+				<SuccessIcon color={LIGHT_TEXT} />
 			) : (
-				<CircularProgress progress={progress.frames / progress.totalFrames} />
+				<CircularProgress
+					color={LIGHT_TEXT}
+					progress={progress.frames / progress.totalFrames}
+				/>
 			)}
 			<Spacing x={1} />
 			<div style={label}>
@@ -144,9 +134,12 @@ const StitchingProgress: React.FC<{
 	return (
 		<div style={progressItem}>
 			{progress.frames === progress.totalFrames ? (
-				<SuccessIcon />
+				<SuccessIcon color={LIGHT_TEXT} />
 			) : (
-				<CircularProgress progress={progress.frames / progress.totalFrames} />
+				<CircularProgress
+					color={LIGHT_TEXT}
+					progress={progress.frames / progress.totalFrames}
+				/>
 			)}
 			<Spacing x={1} />
 			<div style={label}>
@@ -177,9 +170,9 @@ const DownloadsProgress: React.FC<{
 	return (
 		<div style={progressItem}>
 			{progress === 1 ? (
-				<SuccessIcon />
+				<SuccessIcon color={LIGHT_TEXT} />
 			) : (
-				<CircularProgress progress={progress} />
+				<CircularProgress color={LIGHT_TEXT} progress={progress} />
 			)}
 			<Spacing x={1} />
 			<div style={label}>
@@ -211,7 +204,7 @@ const OpenFile: React.FC<{
 
 	return (
 		<div style={progressItem}>
-			<SuccessIcon />
+			<SuccessIcon color={LIGHT_TEXT} />
 			<Spacing x={1} />
 			{isBrowserStudio ? (
 				<div style={labelStyle}>{job.outName}</div>
@@ -221,7 +214,7 @@ const OpenFile: React.FC<{
 				</button>
 			)}
 			<div style={right}>
-				<RenderQueueOpenInFinderItem job={job} />
+				<RenderQueueOpenInFinderItem job={job} inQueue={false} />
 			</div>
 		</div>
 	);

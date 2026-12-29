@@ -1,11 +1,10 @@
+import {PlayerInternals} from '@remotion/player';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
-import {pause} from '../api/pause';
-import {seek} from '../api/seek';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {getRelativeFileLocation} from '../helpers/format-file-location';
 import {useSelectComposition} from './InitialCompositionLoader';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	useCurrentTimelineSelectionStateAsRef,
@@ -19,13 +18,19 @@ export type BufferingEvent = ReturnType<
 export const getBufferingEvents = async ({
 	limit,
 	afterId,
+	panelId,
 }: {
+	panelId: string | null;
 	limit: number;
 	afterId: number | null;
 }) => {
 	const snapshot = Internals.bufferingDiagnostics.getSnapshot();
 	const events = snapshot.events
-		.filter((event) => afterId === null || event.id > afterId)
+		.filter(
+			(event) =>
+				(panelId === null || event.panelId === panelId) &&
+				(afterId === null || event.id > afterId),
+		)
 		.slice(-limit);
 	return {
 		...snapshot,
@@ -69,6 +74,9 @@ export const getBufferingEvents = async ({
 };
 
 export const useRevealBufferingHandle = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+	const {pause, seek} = PlayerInternals.usePlayerMethods();
+
 	const composition = useContext(Internals.CompositionManagerRefContext);
 	const sequences = useContext(Internals.SequenceManagerRefContext);
 	const {overrideIdToNodePathMappings} = useContext(
@@ -163,11 +171,14 @@ export const useRevealBufferingHandle = () => {
 		},
 		[
 			calculateTimeline,
+			pause,
+			seek,
 			composition,
 			overrideIdToNodePathMappings,
 			selectComposition,
 			selection,
 			sequences,
+			getCurrentFrame,
 		],
 	);
 };

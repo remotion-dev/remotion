@@ -290,6 +290,7 @@ const coreCommandNameValueFlags = [
 	'user-agent',
 	'output',
 	'separate-audio-to',
+	'captions-to',
 	'image-sequence-pattern',
 	'element',
 	'composition',

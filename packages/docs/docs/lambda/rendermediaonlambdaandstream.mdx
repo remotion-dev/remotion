@@ -15,7 +15,7 @@ import {renderMediaOnLambdaAndStream} from '@remotion/lambda/client';
 
 const result = await renderMediaOnLambdaAndStream({
   region: 'eu-central-1',
-  functionName: 'remotion-render-4-0-542-mem2048mb-disk2048mb-120sec',
+  functionName: 'remotion-render-4-0-553-mem2048mb-disk2048mb-120sec',
   serveUrl: 'https://example.com/remotion/index.html',
   composition: 'MyComposition',
   codec: 'h264',
@@ -28,6 +28,7 @@ const result = await renderMediaOnLambdaAndStream({
 });
 
 console.log(result.outputFile);
+console.log(result.captionTrack?.captions);
 ```
 
 Also exported from `@remotion/lambda`.
@@ -59,6 +60,16 @@ Both callbacks may return a promise and are awaited in order. Throwing or reject
 ## Return value
 
 Resolves with the final [progress object](/docs/lambda/getrenderprogress#return-value). `done` is `true`, and `outputFile`, `outBucket`, and `outKey` identify the finished media. The result also includes costs, artifacts, and separate audio output when requested.
+
+### `captionTrack`<AvailableFrom v="4.0.553" />
+
+The [`CaptionTrack`](/docs/captions/caption-track) for the entire rendered range, or `null` if Lambda omitted it from a progress response.
+
+### `captionTrackTooLarge`<AvailableFrom v="4.0.553" />
+
+If `true`, [read the track directly from S3](/docs/lambda/getrenderprogress#captiontracktoolarge) using `getRenderProgress()`.
+
+## Errors
 
 The promise rejects if the render fails to start, or on a fatal render error, timeout, callback failure, or observation failure. A `RenderMediaOnLambdaAndStreamError` retains these diagnostic properties:
 

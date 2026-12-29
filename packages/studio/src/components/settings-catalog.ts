@@ -49,8 +49,7 @@ export const settingsCatalog = {
 		name: 'Visualize unmounted components',
 		description: 'Affects how many items you see in the timeline at once.',
 		keywords: 'sequence activity limit infinity timeline',
-		documentation:
-			'https://www.remotion.dev/docs/studio/showing-unmounted-components',
+		documentation: 'https://www.remotion.dev/docs/studio/timeline-performance',
 	},
 	preservePitchOnPlayback: {
 		tab: 'studio',
@@ -111,15 +110,6 @@ export const settingsCatalog = {
 		name: 'Log level',
 		description: 'Verbosity of console output.',
 		keywords: 'logging debug console verbosity',
-		documentation: null,
-	},
-	experimentalNewLayout: {
-		tab: 'studio',
-		section: 'Development',
-		name: 'Experimental new layout',
-		description:
-			'Show sidebar controls and canvas tabs in the menu bar. Changing this setting reloads the page.',
-		keywords: 'interface navigation sidebar appearance',
 		documentation: null,
 	},
 	showDiagnostics: {

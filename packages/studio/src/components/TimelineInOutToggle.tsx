@@ -4,6 +4,7 @@ import React, {
 	useCallback,
 	useEffect,
 	useImperativeHandle,
+	useContext,
 } from 'react';
 import {Internals} from 'remotion';
 import {BLUE} from '../helpers/colors';
@@ -19,6 +20,7 @@ import {
 	TimelineInPointer,
 	TimelineOutPointer,
 } from '../icons/timelineInOutPointer';
+import {ActivePanelContext} from '../state/editor-panels';
 import {
 	useTimelineInOutFramePosition,
 	useTimelineSetInOutFramePosition,
@@ -42,22 +44,14 @@ export const inOutHandles = createRef<{
 	clearMarks: () => void;
 }>();
 
-export const TimelineInOutPointToggle: React.FC = () => {
-	const inShortcut = useKeyboardShortcutLabel('setInPoint');
-	const outShortcut = useKeyboardShortcutLabel('setOutPoint');
-	const inAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('setInPoint');
-	const outAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('setOutPoint');
-	const shortcutsDisabled = areKeyboardShortcutsDisabled();
-	const {inFrame, outFrame} = useTimelineInOutFramePosition();
+export const TimelineInOutPointToggle: React.FC<{
+	readonly hidden: boolean;
+}> = ({hidden}) => {
 	const togglePoint = useToggleTimelineInOutPoint();
 	const {setInAndOutFrames} = useTimelineSetInOutFramePosition();
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const keybindings = useKeybinding();
 	const {getCurrentFrame} = PlayerInternals.usePlayerMethods();
-	const timelinePosition = Internals.Timeline.useTimelinePosition();
-	const isFirstFrame = timelinePosition === 0;
-	const isLastFrame =
-		timelinePosition === (videoConfig?.durationInFrames ?? 1) - 1;
 
 	const onInOutClear = useCallback(
 		(composition: string) => {
@@ -132,19 +126,46 @@ export const TimelineInOutPointToggle: React.FC = () => {
 		};
 	}, [confId, keybindings, onInMark, onInOutClear, onOutMark]);
 
-	useImperativeHandle(inOutHandles, () => {
-		return {
-			clearMarks: () => {
-				if (!confId) {
-					return;
-				}
+	const activePanel = useContext(ActivePanelContext);
+	useImperativeHandle(
+		activePanel ? inOutHandles : null,
+		() => {
+			return {
+				clearMarks: () => {
+					if (!confId) {
+						return;
+					}
 
-				onInOutClear(confId);
-			},
-			inMarkClick: onInMark,
-			outMarkClick: onOutMark,
-		};
-	}, [confId, onInMark, onInOutClear, onOutMark]);
+					onInOutClear(confId);
+				},
+				inMarkClick: onInMark,
+				outMarkClick: onOutMark,
+			};
+		},
+		[confId, onInMark, onInOutClear, onOutMark],
+	);
+
+	return hidden ? null : (
+		<TimelineInOutButtons onInMark={onInMark} onOutMark={onOutMark} />
+	);
+};
+
+const TimelineInOutButtons: React.FC<{
+	readonly onInMark: React.MouseEventHandler<HTMLButtonElement>;
+	readonly onOutMark: React.MouseEventHandler<HTMLButtonElement>;
+}> = ({onInMark, onOutMark}) => {
+	const inShortcut = useKeyboardShortcutLabel('setInPoint');
+	const outShortcut = useKeyboardShortcutLabel('setOutPoint');
+	const inAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('setInPoint');
+	const outAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('setOutPoint');
+	const shortcutsDisabled = areKeyboardShortcutsDisabled();
+	const {inFrame, outFrame} = useTimelineInOutFramePosition();
+	const togglePoint = useToggleTimelineInOutPoint();
+	const videoConfig = Internals.useUnsafeVideoConfig();
+	const timelinePosition = Internals.Timeline.useTimelinePosition();
+	const isFirstFrame = timelinePosition === 0;
+	const isLastFrame =
+		timelinePosition === (videoConfig?.durationInFrames ?? 1) - 1;
 
 	return (
 		<>
