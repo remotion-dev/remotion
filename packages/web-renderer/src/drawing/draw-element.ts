@@ -24,7 +24,6 @@ import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
-import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
@@ -794,15 +793,7 @@ export const drawElement = async ({
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
 	// Keep the CSS gradient stack together in the box's own coordinates.
-	const nativeGradient =
-		backgroundImage !== 'none' &&
-		(needsCssGradient(computedStyle) ||
-			(!hasCssTransform &&
-				!outlined &&
-				computedStyle.borderRadius === '0px' &&
-				computedStyle.borderWidth === '0px' &&
-				computedStyle.backgroundClip === 'border-box' &&
-				needsPremultipliedGradient(backgroundImage)));
+	const nativeGradient = needsCssGradient(computedStyle);
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&

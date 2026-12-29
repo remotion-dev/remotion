@@ -266,8 +266,7 @@ export const drawBackground = async ({
 		!clipText &&
 		!hasCssTransform &&
 		backgroundImage.startsWith('linear-gradient(') &&
-		((computedStyle.borderRadius === '0px' &&
-			/Chrome\/|Chromium\//.test(agent)) ||
+		(computedStyle.borderRadius === '0px' ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	// Snap opposite layout edges independently before filtering.
