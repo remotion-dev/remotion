@@ -19,6 +19,12 @@ export const DelayRenderContextType = createContext<DelayRenderScope | null>(
 	null,
 );
 
+// Set by a canvas that captures its children while rendering. The canvas may
+// have painted before a child finished, so it must paint again afterwards.
+export const RequestCanvasPaintContext = createContext<(() => void) | null>(
+	null,
+);
+
 export const useDelayRender = (): {
 	delayRender: DelayRenderFn;
 	continueRender: ContinueRenderFn;
@@ -30,6 +36,7 @@ export const useDelayRender = (): {
 		useContext(DelayRenderContextType) ??
 		(typeof window !== 'undefined' ? window : undefined);
 	const logLevel = useLogLevel();
+	const requestCanvasPaint = useContext(RequestCanvasPaintContext);
 
 	const delayRender = useCallback<DelayRenderFn>(
 		(label?: string, options?: DelayRenderOptions) => {
@@ -53,6 +60,15 @@ export const useDelayRender = (): {
 				return;
 			}
 
+			// The canvas takes its own hold before this one is released, so that
+			// capture cannot proceed until the canvas has painted the finished child.
+			if (
+				requestCanvasPaint &&
+				scope.remotion_delayRenderHandles.includes(handle)
+			) {
+				requestCanvasPaint();
+			}
+
 			continueRenderInternal({
 				scope,
 				handle,
@@ -60,7 +76,7 @@ export const useDelayRender = (): {
 				logLevel,
 			});
 		},
-		[environment, logLevel, scope],
+		[environment, logLevel, requestCanvasPaint, scope],
 	);
 
 	const scopedCancelRender = useCallback<typeof cancelRender>(
