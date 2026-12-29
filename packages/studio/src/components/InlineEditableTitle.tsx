@@ -19,6 +19,8 @@ import {
 } from './InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from './layout';
 
+const TITLE_INPUT_BORDER_WIDTH = 1;
+
 const titleWrapper: React.CSSProperties = {
 	boxSizing: 'border-box',
 	color: WHITE,
@@ -59,7 +61,7 @@ const titleGridItem: React.CSSProperties = {
 const titleInput: React.CSSProperties = {
 	appearance: 'none',
 	backgroundColor: TRANSPARENT,
-	border: `1px solid ${WHITE_ALPHA_10}`,
+	border: `${TITLE_INPUT_BORDER_WIDTH}px solid ${WHITE_ALPHA_10}`,
 	borderRadius: 3,
 	boxSizing: 'border-box',
 	boxShadow: 'none',
@@ -123,7 +125,7 @@ const inspectorTitleInput: React.CSSProperties = {
 	marginLeft: -INSPECTOR_CONTROL_PADDING,
 	marginRight: INSPECTOR_CONTROL_MARGIN,
 	maskImage: 'none',
-	padding: '0 5px',
+	padding: `0 ${INSPECTOR_CONTROL_PADDING - TITLE_INPUT_BORDER_WIDTH}px`,
 	WebkitMaskImage: 'none',
 	width: 'auto',
 };
