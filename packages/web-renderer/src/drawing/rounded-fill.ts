@@ -1,6 +1,11 @@
 import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
-import {hasLocalLayers} from './inset-paint';
+import {isLocalLayer} from './inset-paint';
+import {parseUrlFunction} from './mask-image';
+import {
+	getEmbeddedRasterImage,
+	type RasterImageLoaderState,
+} from './raster-image-loader';
 
 // Canvas handles ordinary linear layers and a single radial gradient.
 // A repeating gradient has its own period, independent of background-repeat.
@@ -10,15 +15,25 @@ export const needsCssGradient = (style: CSSStyleDeclaration) => {
 	if (/repeating-(linear|radial|conic)-gradient\(/.test(image)) return true;
 
 	// Wrapped inlines need the individual line boxes to position the gradient.
+	if (style.display === 'inline') return false;
+	if (image.includes('conic-gradient(')) return true;
+
+	// Blend the background stack in isolation from children and the page.
+	const blended =
+		style.backgroundBlendMode !== 'normal' &&
+		style.backgroundBlendMode
+			.split(',')
+			.some((mode) => mode.trim() !== 'normal');
 	return (
-		(image.includes('conic-gradient(') ||
-			(image.includes('radial-gradient(') &&
-				splitAtTopLevel(image, ',').length > 1)) &&
-		style.display !== 'inline'
+		(blended || image.includes('radial-gradient(')) &&
+		splitAtTopLevel(image, ',').length > 1
 	);
 };
 
-const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
+const cache = new WeakMap<
+	Element,
+	{key: string; backgrounds: string[]; image: HTMLImageElement}
+>();
 
 // An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
@@ -26,6 +41,7 @@ export const drawRoundedFill = async ({
 	ctx,
 	element,
 	style,
+	rasterImageLoaderState,
 	rect,
 	corners,
 	filtered,
@@ -34,6 +50,7 @@ export const drawRoundedFill = async ({
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
+	rasterImageLoaderState: RasterImageLoaderState;
 	rect: DOMRect;
 	corners: BorderRadiusCorners;
 	filtered: boolean | null;
@@ -126,15 +143,32 @@ export const drawRoundedFill = async ({
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
 	const gradient = style.backgroundImage !== 'none';
+	const backgrounds = gradient
+		? splitAtTopLevel(style.backgroundImage, ',')
+		: [];
 	if (gradient) {
 		if (
 			style.backgroundClip.includes('text') ||
-			!hasLocalLayers(style.backgroundImage) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
 		)
 			return false;
+
+		// The SVG cannot fetch external images. Replace URLs in place so
+		// even a disabled layer keeps its clip and blend mode.
+		for (let i = 0; i < backgrounds.length; i++) {
+			if (isLocalLayer(backgrounds[i])) continue;
+			if (!cssGradient || backgrounds.length === 1) return false;
+			const url = parseUrlFunction(backgrounds[i]);
+			if (url === null) return false;
+			const {src} = await getEmbeddedRasterImage({
+				src: url,
+				state: rasterImageLoaderState,
+				sourceProperty: 'background-image',
+			});
+			backgrounds[i] = src;
+		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
@@ -210,7 +244,7 @@ export const drawRoundedFill = async ({
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
 				outlineOffset: style.outlineOffset,
-				backgroundImage: style.backgroundImage,
+				imageRendering: style.imageRendering,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,
@@ -226,7 +260,13 @@ export const drawRoundedFill = async ({
 		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
-	if (!image || previous?.key !== key) {
+	// Keep encoded photos out of the serialized key on every frame.
+	if (
+		!image ||
+		previous?.key !== key ||
+		previous.backgrounds.length !== backgrounds.length ||
+		backgrounds.some((layer, i) => layer !== previous.backgrounds[i])
+	) {
 		let paint: string;
 		if (simple) {
 			paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
@@ -239,6 +279,11 @@ export const drawRoundedFill = async ({
 				width: width / zoom + 'px',
 				height: height / zoom + 'px',
 				...layers,
+				backgroundImage: backgrounds
+					.map((layer) =>
+						layer.startsWith('data:') ? `url("${layer}")` : layer,
+					)
+					.join(', '),
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
@@ -298,7 +343,7 @@ export const drawRoundedFill = async ({
 			return false;
 		}
 
-		cache.set(element, {key, image});
+		cache.set(element, {key, backgrounds, image});
 	}
 
 	if (slices) {

@@ -38,8 +38,9 @@ See [Z-indexing](#z-indexing) for stacking order.
 
 `background-color`, `background-size`, `background-position` and `background-clip` are <a style={{color: 'green'}}>supported</a>.
 
-`background-image` supports linear and radial gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
-With normal blending, you can stack linear gradients, raster images and `none`.
+`background-image` supports linear, radial and conic gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
+You can stack gradients, raster images and `none`.
+Some gradients may disappear on elements with shadows, filters or dashed borders.
 
 `background-repeat` and `background-origin` are <a style={{color: 'green'}}>supported</a> for raster images and linear gradients.
 
@@ -132,7 +133,7 @@ Browsers that accept `-webkit-mask-composite` can also use its legacy operators.
 All values of `mix-blend-mode` are <a style={{color: 'green'}}>supported</a>.
 Stacking contexts created by properties such as `opacity`, `transform` or `isolation: isolate` limit what an element blends with, as in the browser.
 
-The `background-blend-mode` property is <a style={{color: 'green'}}>supported</a> for a single linear gradient blended with the element's background color.
+`background-blend-mode` is <a style={{color: 'green'}}>supported</a> for blending a linear gradient with the element's background color or a gradient with a raster image.
 
 ## Supported elements
 

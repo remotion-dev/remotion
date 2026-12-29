@@ -856,6 +856,7 @@ export const drawElement = async ({
 			ctx: context,
 			element,
 			style: computedStyle,
+			rasterImageLoaderState: internalState.rasterImageLoaderState,
 			filtered,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
