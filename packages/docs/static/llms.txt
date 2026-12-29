@@ -26,7 +26,8 @@ This is a guide to the main documentation topics. Fetch the linked Markdown page
 
 ## Previewing and rendering
 
-- [Starting the Studio](https://www.remotion.dev/docs/studio/studio.md)
+- [Remotion Studio](https://www.remotion.dev/docs/studio.md)
+- [Starting the Studio](https://www.remotion.dev/docs/studio/start.md)
 - [Render your video](https://www.remotion.dev/docs/render.md)
 - [Command line reference](https://www.remotion.dev/docs/cli/cli.md)
 - [Configuration file](https://www.remotion.dev/docs/config.md)

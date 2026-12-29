@@ -29,6 +29,6 @@ export const disableSequenceInteractivity = ({
 		],
 		setPropStatuses,
 		clientId,
-		actionLabel: 'Disable interactivity',
+		actionLabel: 'Interactivity Change',
 	});
 };

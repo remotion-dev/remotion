@@ -52,7 +52,8 @@ export const TIMELINE_PADDING = 16;
 export const TIMELINE_ITEM_BORDER_BOTTOM = 1;
 
 export const TREE_GROUP_ROW_HEIGHT = 22;
-export const EXPANDED_SECTION_PADDING_RIGHT = 10;
+export const EXPANDED_SECTION_PADDING_RIGHT =
+	'var(--remotion-expanded-section-padding-right, 10px)';
 
 export type TimelineFieldOnSave = (
 	value: unknown,

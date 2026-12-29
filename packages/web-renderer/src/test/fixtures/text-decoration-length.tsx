@@ -192,30 +192,37 @@ export const textDecorationLengths = cases.map((entry) => {
 	};
 });
 
-// Keep both frames on the same grid. The short Ag sample only needs
-// a full 140px column at the largest font size.
-const cellHeight = 136;
+// Stack the two frames in one column for smaller samples. Give the
+// 80px sample a second column so it doesn't set the height of both rows.
+const cellHeight = 96;
 const frames = [0, 1];
 const columnWidth = (size: number) => 20 + Math.ceil(size * 1.5);
-const gridWidth = cases.reduce(
+const rowWidth = cases.reduce(
 	(sum, entry) => sum + columnWidth(entry.fontSize),
 	0,
 );
 export const textDecorationLengthGridCells = frames.flatMap((frame, row) => {
 	let left = 0;
+	let extraLeft = rowWidth;
 	return cases.map((entry) => {
 		const width = columnWidth(entry.fontSize);
+		const tall = entry.fontSize > 48;
+		const secondColumn = tall && row === 1;
 		const cell = {
 			id: `frame ${frame}, ${entry.id}`,
-			left,
-			top: row * cellHeight,
+			left: secondColumn ? extraLeft : left,
+			top: tall ? 0 : row * cellHeight,
 			width,
-			height: cellHeight,
+			height: tall ? 136 : cellHeight,
 		};
+		if (secondColumn) extraLeft += width;
 		left += width;
 		return cell;
 	});
 });
+const gridWidth = Math.max(
+	...textDecorationLengthGridCells.map((c) => c.left + c.width),
+);
 
 const makeGrid = (absolute: boolean) => {
 	const Component = () => (

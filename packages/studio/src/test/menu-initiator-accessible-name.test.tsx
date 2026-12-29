@@ -12,16 +12,10 @@ const noop = () => undefined;
 const renderMenu = (menu: Menu) => {
 	return render(
 		<MenuItem
-			label={menu.label}
-			id={menu.id}
-			selected={false}
-			onItemSelected={noop}
-			onItemHovered={noop}
-			onItemQuit={noop}
-			onPreviousMenu={noop}
-			onNextMenu={noop}
 			menu={menu}
-			leaveLeftPadding={menu.leaveLeftPadding}
+			selected={false}
+			setSelected={noop}
+			onItemQuit={noop}
 		/>,
 	);
 };

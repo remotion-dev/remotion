@@ -1,4 +1,5 @@
 import {createContext} from 'react';
+import {INSPECTOR_CONTROL_MARGIN} from '../InspectorPanelLayout';
 import {
 	INSPECTOR_ROW_BASE_PADDING,
 	TIMELINE_ROW_BASE_PADDING,
@@ -20,7 +21,7 @@ export const INSPECTOR_TIMELINE_ROW_LAYOUT: TimelineRowLayout = {
 	highlightSelectedLabel: false,
 	keyframeControlsPadding: 0,
 	rowBorderRadius: 4,
-	rowHorizontalMargin: 4,
+	rowHorizontalMargin: INSPECTOR_CONTROL_MARGIN,
 	selectable: true,
 };
 

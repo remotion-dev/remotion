@@ -24,11 +24,11 @@ Run the command inside the container or machine that renders your video. Pass th
 npx remotion gpu --gl=angle-egl
 ```
 
-With Chrome Headless Shell, look for the GPU name in the `GL renderer` line. For example, a Cloud Run instance with an NVIDIA L4 can report the following output.
+Look for the GPU name in the `GL renderer` line. For example, a Cloud Run instance with an NVIDIA L4 can report the following output.
 
 ```text
 GL renderer: ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2 NVIDIA 580.196.07)
-webgl: enabled
+WebGL: Hardware accelerated
 ```
 
 If you see `SwiftShader` or `llvmpipe`, Chrome is rendering WebGL on the CPU.
@@ -36,20 +36,20 @@ If you see `SwiftShader` or `llvmpipe`, Chrome is rendering WebGL on the CPU.
 ## Chrome for Testing
 
 ```text title="Example output"
+GL renderer: ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Version 27.2.1 (Build 26B131))
 Canvas: Hardware accelerated
-Canvas out-of-process rasterization: Enabled
-Direct Rendering Display Compositor: Disabled
+Direct Rendering Display Compositor: Enabled
 Compositing: Hardware accelerated
 Multiple Raster Threads: Enabled
 OpenGL: Enabled
 Rasterization: Hardware accelerated
-Raw Draw: Disabled
-Skia Graphite: Disabled
+Skia Graphite: Enabled
+TreesInViz: Enabled
 Video Decode: Hardware accelerated
 Video Encode: Hardware accelerated
 WebGL: Hardware accelerated
-WebGL2: Hardware accelerated
 WebGPU: Hardware accelerated
+WebNN: Disabled
 ```
 
 The output should not be used for automated parsing, as it may change inbetween any Remotion and Chrome versions.

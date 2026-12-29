@@ -4,14 +4,15 @@ import {
 	parseLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
-import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {getBoxBasedOnBackgroundClip, getPaddingBox} from './get-padding-box';
 import {
 	applyMaskComposite,
 	type MaskImageInfo,
 	isBoxClippedTiledMask,
+	isGradientMask,
 } from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
-import {getEmbeddedMaskImage} from './raster-image-loader';
+import {getEmbeddedUrlImage} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -46,7 +47,7 @@ export const createCssMask = async ({
 				return `url("#${encodeURIComponent(layer.resource.id)}")`;
 			}
 
-			const {src, image} = await getEmbeddedMaskImage({
+			const {src, image} = await getEmbeddedUrlImage({
 				src: layer.src,
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
@@ -65,26 +66,27 @@ export const createCssMask = async ({
 		firstLayer.usesCustomBox &&
 		/Firefox\//.test(navigator.userAgent);
 	if (expand) images.push('linear-gradient(transparent,transparent)');
+	// Resolve gradients and their absolute lengths in the original CSS box.
+	// Scaling the finished mask keeps auto, percentages and lengths equivalent.
+	const gradient = scale !== 1 && isGradientMask(maskImageInfo);
 	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
 		// Extra paint changes software Chromium's sampling of fractional tiles.
-		paintCapturePadding: !isBoxClippedTiledMask(maskImageInfo),
+		paintCapturePadding: !gradient && !isBoxClippedTiledMask(maskImageInfo),
 		maskRect,
 		precomposeRect,
 		referenceRect: maskRect,
 		width,
 		height,
-		scale,
+		scale: gradient ? 1 : scale,
 	});
+
 	await appendMaskResources(
 		svg,
 		resources,
 		internalState.rasterImageLoaderState,
 	);
-	// The white child fills the padding box. Paint the border separately
-	// so the child never extends past the right or bottom edge.
-	Object.assign(white.style, {width: '100%', height: '100%'});
 	Object.assign(target.style, maskImageInfo.style, {
 		// The target is measured at the border box. Preserve its inner boxes
 		// for mask-origin and mask-clip, including children of inset clips.
@@ -93,6 +95,29 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
+	if (gradient) {
+		const dx = (maskRect.x - precomposeRect.x) * scale;
+		const dy = (maskRect.y - precomposeRect.y) * scale;
+		Object.assign(target.style, {
+			top: '0px',
+			left: '0px',
+			transformOrigin: '0 0',
+			transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+		});
+		// A transform makes the target the containing block for fixed paint.
+		// Cover the capture in local coordinates so no-clip includes overflow.
+		const padding = getPaddingBox(maskRect, target.style, 1);
+		Object.assign(white.style, {
+			left: `${precomposeRect.left - padding.left}px`,
+			top: `${precomposeRect.top - padding.top}px`,
+			width: `${precomposeRect.width}px`,
+			height: `${precomposeRect.height}px`,
+		});
+	} else {
+		// The border and capture padding are painted separately.
+		Object.assign(white.style, {width: '100%', height: '100%'});
+	}
+
 	// Chromium skips a zero-sized image tile inside a foreignObject,
 	// leaving the target unmasked if every image layer is empty.
 	const empty = maskImageInfo.layers.every((layer, index) => {

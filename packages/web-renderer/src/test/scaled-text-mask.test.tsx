@@ -1,32 +1,40 @@
 import {expect, test} from 'vitest';
+import {page} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {scaledTextMask} from './fixtures/text/scaled-text-mask';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([0, 1, 2, 3])(
-	'samples a scaled gradient caption at device resolution on frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') return t.skip();
-		// The largest scale (1.375) expands the 160×120 line to 220×165.
-		const composition = {...scaledTextMask, width: 256, height: 192};
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: true,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
+test('samples scaled gradient captions at device resolution', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Preserve the 256×192 viewport in a single row. Moving a caption to
+	// another row changes Chromium's subpixel sampling of the gradient.
+	const grid = makeNativeGrid(
+		{
+			columns: 4,
+			cases: [0, 1, 2, 3].map((frame) => ({
+				composition: {...scaledTextMask, width: 256, height: 192},
 				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+			})),
+		},
+		'transparent',
+	);
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(grid.width, grid.height);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: true,
+	});
+	const actual = await renderStillOnWeb({
+		composition: grid,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	await expectExactPixels(grid, reference, await actual.blob({format: 'png'}));
+});
 
 test.for([1, 0.75])(
 	'keeps the scaled mask aligned at opacity %f',

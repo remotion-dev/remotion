@@ -12,6 +12,7 @@ import type {
 } from '@remotion/lambda-client';
 import type {
 	AudioCodec,
+	CaptionTrack,
 	CombineChunksOnProgress,
 	LogLevel,
 	SingleFrameRange,
@@ -24,6 +25,7 @@ import type {OverallProgressHelper} from './overall-render-progress';
 
 type MergeChunksAndFinishRenderInput = {
 	bucketName: string;
+	captionTrack: CaptionTrack;
 	renderId: string;
 	expectedBucketOwner: string | null;
 	numberOfFrames: number;
@@ -101,11 +103,11 @@ export const mergeChunksAndFinishRender = async (
 		outputExtension: RenderInternals.getExtensionOfFilename(options.key),
 	});
 	const encodingStop = Date.now();
-	options.overallProgress.setTimeToCombine(encodingStop - encodingStart);
 
 	try {
 		return await finishRender({
 			bucketName: options.bucketName,
+			captionTrack: options.captionTrack,
 			separateAudioFile,
 			separateAudioCredentials: options.separateAudioCredentials,
 			expectedBucketOwner: options.expectedBucketOwner,

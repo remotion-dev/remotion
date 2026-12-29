@@ -4,6 +4,9 @@ import {useCurrentFrame} from 'remotion';
 const RotatedBitmap = () => {
 	const frame = useCurrentFrame();
 	const fitted = frame >= 3;
+	const cover = frame === 3 || frame === 7 || frame === 8 || frame === 9;
+	// Match the source columns of the center and right crops in the fill controls.
+	const offset = frame === 5 ? 20 : frame === 10 ? 40 : 0;
 	const bitmap = (
 		<canvas
 			ref={(canvas) => {
@@ -12,23 +15,20 @@ const RotatedBitmap = () => {
 				g.fillStyle = '#409afa';
 				g.fillRect(0, 0, canvas.width, canvas.height);
 				g.fillStyle = '#ef417a';
-				// Frame 5 starts at the first visible source column of frame 3.
-				for (let x = frame === 5 ? -20 : 0; x < canvas.width; x += 7)
+
+				for (let x = -offset; x < canvas.width; x += 7)
 					g.fillRect(x, 0, 3, 160);
 			}}
-			width={frame === 3 || frame === 7 ? 200 : 160}
+			width={cover ? 200 : 160}
 			height={160}
 			style={{
 				position: 'absolute',
 				inset: 0,
 				width: '100%',
 				height: '100%',
-				objectFit:
-					frame === 3 || frame === 7
-						? 'cover'
-						: frame === 4
-							? 'contain'
-							: 'fill',
+				objectPosition:
+					frame === 8 ? 'left' : frame === 9 ? 'right' : undefined,
+				objectFit: cover ? 'cover' : frame === 4 ? 'contain' : 'fill',
 			}}
 		/>
 	);
@@ -80,7 +80,7 @@ export const rotatedBitmap = {
 	id: 'RotatedBitmap',
 	width: 64,
 	height: 64,
-	durationInFrames: 8,
+	durationInFrames: 11,
 	fps: 30,
 	component: RotatedBitmap,
 };

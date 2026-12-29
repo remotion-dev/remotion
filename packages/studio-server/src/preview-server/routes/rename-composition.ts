@@ -58,7 +58,7 @@ export const renameCompositionHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Rename composition "${request.idToRename}" to "${request.newId}"`,
+					actionLabel: 'Composition Rename',
 					entryType: 'rename-composition',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

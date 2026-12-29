@@ -109,6 +109,7 @@ export const addStillRenderJob = ({
 export const addSequenceRenderJob = ({
 	compositionId,
 	outName,
+	captionsTo,
 	imageFormat,
 	startFrame,
 	endFrame,
@@ -134,6 +135,7 @@ export const addSequenceRenderJob = ({
 }: {
 	compositionId: string;
 	outName: string;
+	captionsTo: string | null;
 	imageFormat: VideoImageFormat;
 	jpegQuality: number;
 	startFrame: number;
@@ -161,6 +163,7 @@ export const addSequenceRenderJob = ({
 		compositionId,
 		type: 'sequence',
 		outName,
+		captionsTo,
 		imageFormat,
 		jpegQuality,
 		scale,
@@ -229,6 +232,7 @@ export const addVideoRenderJob = ({
 	repro,
 	forSeamlessAacConcatenation,
 	separateAudioTo,
+	captionsTo,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -275,6 +279,7 @@ export const addVideoRenderJob = ({
 	repro: boolean;
 	forSeamlessAacConcatenation: boolean;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
 	chromeMode: ChromeMode;
@@ -331,6 +336,7 @@ export const addVideoRenderJob = ({
 		repro,
 		forSeamlessAacConcatenation,
 		separateAudioTo,
+		captionsTo,
 		metadata,
 		hardwareAcceleration,
 		chromeMode,

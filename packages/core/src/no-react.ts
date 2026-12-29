@@ -5,6 +5,8 @@ import {
 } from './audio/pitch-block.js';
 import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
 import {getLoopDisplaySegments} from './get-loop-display-segments.js';
+import {createCaptionCollector} from './merge-captions.js';
+export type {CaptionTrack} from './merge-captions.js';
 import {
 	createFrameMapping,
 	getPlaybackPosition,
@@ -18,6 +20,7 @@ export type {PreferredEffectBackend} from './effects/effect-types.js';
 import type {
 	ArtifactAsset,
 	AudioOrVideoAsset as InternalAudioOrVideoAsset,
+	CaptionsAsset,
 	InlineAudioAsset,
 } from './CompositionManager';
 import {
@@ -26,7 +29,12 @@ import {
 	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {DEFAULT_SEQUENCE_ACTIVITY_LIMIT} from './sequence-activity-defaults.js';
-export type {ArtifactAsset, InlineAudioAsset} from './CompositionManager';
+export type {
+	ArtifactAsset,
+	CaptionFragment,
+	CaptionsAsset,
+	InlineAudioAsset,
+} from './CompositionManager';
 
 // Older consumers can still supply assets without a pitch preference.
 export type AudioOrVideoAsset = Omit<
@@ -36,7 +44,11 @@ export type AudioOrVideoAsset = Omit<
 	preservePitch?: boolean | null;
 };
 
-export type TRenderAsset = AudioOrVideoAsset | ArtifactAsset | InlineAudioAsset;
+export type TRenderAsset =
+	| AudioOrVideoAsset
+	| ArtifactAsset
+	| InlineAudioAsset
+	| CaptionsAsset;
 export type {DownloadBehavior} from './download-behavior';
 export {
 	assertValidInterpolateEasingOption,
@@ -98,6 +110,7 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	createCaptionCollector,
 	createPitchCurveShifter,
 	getPitchedAudioRange,
 	StreamingPitchShifter,

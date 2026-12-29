@@ -140,7 +140,7 @@ test.describe('error overlay dismissal', () => {
 				},
 			});
 		});
-		const getCurrentError = () => {
+		const getErrors = () => {
 			return page.evaluate(async () => {
 				const tools = (
 					window as typeof window & {
@@ -150,7 +150,7 @@ test.describe('error overlay dismissal', () => {
 						>;
 					}
 				).__remotion_webmcp_tools;
-				const tool = tools.get('get_current_error');
+				const tool = tools.get('get_errors');
 				return tool ? tool.execute() : 'not-registered';
 			});
 		};
@@ -280,13 +280,19 @@ test.describe('error overlay dismissal', () => {
 				(element) => element.scrollWidth > element.clientWidth,
 			),
 		).toBe(true);
-		await expect.poll(getCurrentError).toEqual({
-			name: 'TypeError',
-			message: 'Expected defaults',
-			stack: expect.stringContaining(
-				'webpack-internal:///cannot-symbolicate.js',
-			),
-			symbolicatedStackFrames: null,
+		await expect.poll(getErrors).toEqual({
+			errors: [
+				{
+					panelId: expect.any(String),
+					tabId: expect.any(String),
+					name: 'TypeError',
+					message: 'Expected defaults',
+					stack: expect.stringContaining(
+						'webpack-internal:///cannot-symbolicate.js',
+					),
+					symbolicatedStackFrames: null,
+				},
+			],
 		});
 
 		await page.getByRole('button', {name: 'Copy stack'}).click();
@@ -300,7 +306,7 @@ test.describe('error overlay dismissal', () => {
 
 		// Sanity check: no error visible initially.
 		await expect(errorMessage).toHaveCount(0);
-		await expect.poll(getCurrentError).toBe(null);
+		await expect.poll(getErrors).toEqual({errors: []});
 
 		// 1. Introduce the bug: remove the `radius: 24` argument.
 		await writeAndWaitForRebuild(buggyContent, 'introducing the bug');
@@ -318,18 +324,24 @@ test.describe('error overlay dismissal', () => {
 		await expect(
 			highlightedSourceLine.locator('span.token.function', {hasText: /^blur$/}),
 		).toHaveCSS('color', 'rgb(220, 220, 170)');
-		await expect.poll(getCurrentError).toEqual({
-			name: 'TypeError',
-			message: '"radius" must be a finite number, but got undefined',
-			stack: expect.any(String),
-			symbolicatedStackFrames: expect.arrayContaining([
-				expect.objectContaining({
-					originalFunctionName: 'ErrorOverlayRepro',
-					originalFileName: expect.stringContaining(
-						'src/ErrorOverlayE2e/ErrorOverlayRepro.tsx',
-					),
-				}),
-			]),
+		await expect.poll(getErrors).toEqual({
+			errors: [
+				{
+					panelId: expect.any(String),
+					tabId: expect.any(String),
+					name: 'TypeError',
+					message: '"radius" must be a finite number, but got undefined',
+					stack: expect.any(String),
+					symbolicatedStackFrames: expect.arrayContaining([
+						expect.objectContaining({
+							originalFunctionName: 'ErrorOverlayRepro',
+							originalFileName: expect.stringContaining(
+								'src/ErrorOverlayE2e/ErrorOverlayRepro.tsx',
+							),
+						}),
+					]),
+				},
+			],
 		});
 		await expect(
 			page.getByText('react_stack_bottom_frame', {exact: true}),
@@ -393,13 +405,13 @@ test.describe('error overlay dismissal', () => {
 			})
 			.click();
 		await expect(page.getByText('Default editor', {exact: true})).toBeVisible();
-		await page.keyboard.press('Escape');
+		await page.getByRole('button', {name: 'Close Settings tab'}).click();
 
 		// 2. Fix the bug: restore the `radius: 24` argument. The error UI should
 		//    dismiss once HMR applies the fix.
 		await writeAndWaitForRebuild(originalContent, 'fixing the bug');
 		await expect(errorMessage).toHaveCount(0, {timeout: 15_000});
-		await expect.poll(getCurrentError).toBe(null);
+		await expect.poll(getErrors).toEqual({errors: []});
 
 		// 3. Re-introduce the bug: the error UI should come back. This guards
 		//    against the boundary getting permanently stuck in the success state

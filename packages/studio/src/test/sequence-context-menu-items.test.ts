@@ -172,6 +172,7 @@ test('sequence context menu adds frame copying and normalizes dividers', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: {tagName: 'CANVAS'} as Element,
@@ -238,6 +239,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 	let configured = false;
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: true,
 		codingAgentInfo: {
 			defaultCodingAgent: 'cursor',
@@ -370,6 +372,7 @@ test('Interactive.Svg context menu can copy the rendered SVG', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -416,6 +419,7 @@ test('programmatically duplicated sequence menus apply actions to all instances'
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -452,6 +456,7 @@ test('read-only sequence menus only contain non-mutating actions', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -506,6 +511,7 @@ test('read-only sequence menus open source locations on GitHub', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,

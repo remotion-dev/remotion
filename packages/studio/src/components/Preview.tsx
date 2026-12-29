@@ -12,28 +12,31 @@ import React, {
 } from 'react';
 import {createPortal} from 'react-dom';
 import type {CanvasContent} from 'remotion';
-import {Internals, staticFile} from 'remotion';
+import {Internals} from 'remotion';
 import {ErrorLoader} from '../error-overlay/remotion-overlay/ErrorLoader';
-import {addAssetCacheBust} from '../helpers/add-asset-cache-bust';
 import {
 	checkerboardBackgroundColor,
 	checkerboardBackgroundImage,
 	getCheckerboardBackgroundPos,
 	getCheckerboardBackgroundSize,
 } from '../helpers/checkerboard-background';
+import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT, RULER_COLOR} from '../helpers/colors';
 import type {AssetMetadata} from '../helpers/get-asset-metadata';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {
+	getCanvasFileName,
+	getCanvasFileType,
+} from '../helpers/get-preview-file-type';
 import type {Dimensions} from '../helpers/is-current-selected-still';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {calculateStudioCanvasTransformation} from '../helpers/studio-fit-padding';
 import {AudioFileIcon} from '../icons/audio';
 import {CheckerboardContext} from '../state/checkerboard';
 import {EditorShowPixelGridContext} from '../state/editor-pixel-grid';
+import {FilePreview} from './FilePreview';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
-import {RenderPreview} from './RenderPreview';
 import {SelectedOutlineOverlay} from './SelectedOutlineOverlay';
 import {Spinner} from './Spinner';
-import {StaticFilePreview} from './StaticFilePreview';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
 
@@ -130,6 +133,18 @@ export const VideoPreview: React.FC<{
 	assetMetadata,
 	onRetryAssetMetadata,
 }) => {
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	if (
+		(canvasContent.type === 'asset' || canvasContent.type === 'output') &&
+		previewServerState.type === 'disconnected'
+	) {
+		return (
+			<div style={centeredContainer}>
+				<div style={label}>Studio server disconnected</div>
+			</div>
+		);
+	}
+
 	if (assetMetadata && assetMetadata.type === 'not-found') {
 		return (
 			<div style={centeredContainer}>
@@ -275,19 +290,7 @@ const CompWhenItHasDimensions: React.FC<{
 			scaleX: transformation.scale,
 		};
 	}, [canvasContent.type, canvasSize, contentDimensions, previewSize.size]);
-	const assetFileType =
-		canvasContent.type === 'asset'
-			? getPreviewFileType(canvasContent.asset)
-			: null;
-	const mediaCompositionFileType =
-		(assetFileType === 'audio' || assetFileType === 'video') &&
-		assetMetadata?.type === 'found' &&
-		assetMetadata.mediaMetadata !== null &&
-		canvasContent.type === 'asset' &&
-		currentAssetMetadata?.asset === canvasContent.asset &&
-		contentDimensions !== 'none'
-			? assetFileType
-			: null;
+	const fileType = getCanvasFileType(canvasContent);
 
 	const outer: React.CSSProperties = useMemo(() => {
 		return {
@@ -306,15 +309,9 @@ const CompWhenItHasDimensions: React.FC<{
 			top: centerY - previewSize.translation.y,
 			overflow: canvasContent.type === 'composition' ? 'visible' : 'hidden',
 			justifyContent:
-				canvasContent.type === 'asset' && mediaCompositionFileType === null
-					? 'center'
-					: 'flex-start',
+				fileType !== null && !currentAssetMetadata ? 'center' : 'flex-start',
 			alignItems:
-				canvasContent.type === 'asset' &&
-				mediaCompositionFileType === null &&
-				assetFileType === 'audio'
-					? 'center'
-					: 'normal',
+				fileType === 'audio' && !currentAssetMetadata ? 'center' : 'normal',
 		};
 	}, [
 		contentDimensions,
@@ -325,85 +322,64 @@ const CompWhenItHasDimensions: React.FC<{
 		previewSize.translation.y,
 		centerY,
 		canvasContent,
-		mediaCompositionFileType,
-		assetFileType,
+		currentAssetMetadata,
+		fileType,
 	]);
 
-	if (canvasContent.type === 'asset') {
-		if (
-			mediaCompositionFileType !== null &&
-			assetMetadata?.type === 'found' &&
-			contentDimensions !== 'none'
-		) {
-			return (
-				<div
-					ref={compositionContainerRef}
-					className="remotion-studio-composition-container"
-					style={outer}
-				>
-					{mediaCompositionFileType === 'audio' ? (
-						<AudioFileIcon
-							aria-label="Audio asset"
-							color={LIGHT_TEXT}
-							role="img"
-							style={{
-								height: 64,
-								left: '50%',
-								opacity: 0.25,
-								pointerEvents: 'none',
-								position: 'absolute',
-								top: '50%',
-								transform: 'translate(-50%, -50%)',
-								width: 64,
-							}}
-						/>
-					) : null}
-					<PortalContainer
-						contentDimensions={contentDimensions}
-						offscreen={mediaCompositionFileType === 'audio'}
-						scale={scale}
-						scaleX={scaleX}
-					/>
-					<AssetMediaComposition
-						asset={canvasContent.asset}
-						fetchedAt={assetMetadata.fetchedAt}
-						fileType={mediaCompositionFileType}
-					/>
-				</div>
-			);
-		}
-
+	if (
+		currentAssetMetadata &&
+		(fileType === 'audio' || fileType === 'video') &&
+		contentDimensions !== 'none'
+	) {
 		return (
-			<div style={outer}>
-				<StaticFilePreview
-					assetMetadata={assetMetadata}
-					currentAsset={canvasContent.asset}
+			<div
+				ref={compositionContainerRef}
+				className="remotion-studio-composition-container"
+				style={outer}
+			>
+				{fileType === 'audio' ? (
+					<AudioFileIcon
+						aria-label={
+							canvasContent.type === 'asset' ? 'Audio asset' : 'Audio output'
+						}
+						color={LIGHT_TEXT}
+						role="img"
+						style={{
+							height: 64,
+							left: '50%',
+							opacity: 0.25,
+							pointerEvents: 'none',
+							position: 'absolute',
+							top: '50%',
+							transform: 'translate(-50%, -50%)',
+							width: 64,
+						}}
+					/>
+				) : null}
+				<PortalContainer
+					contentDimensions={contentDimensions}
+					offscreen={fileType === 'audio'}
+					scale={scale}
+					scaleX={scaleX}
+				/>
+				{fileType === 'video' ? <PixelGrid scale={scale} /> : null}
+				<MediaPreviewComposition
+					name={getCanvasFileName(currentAssetMetadata.content)}
+					src={currentAssetMetadata.src}
+					fileType={fileType}
 				/>
 			</div>
 		);
 	}
 
-	if (canvasContent.type === 'output') {
+	if (
+		canvasContent.type !== 'composition' &&
+		!isSpecialTab(canvasContent) &&
+		assetMetadata?.type === 'found'
+	) {
 		return (
 			<div style={outer}>
-				<RenderPreview
-					outputPlaybackContent={canvasContent}
-					path={canvasContent.path}
-					assetMetadata={assetMetadata}
-				/>
-			</div>
-		);
-	}
-
-	if (canvasContent.type === 'output-blob') {
-		return (
-			<div style={outer}>
-				<RenderPreview
-					outputPlaybackContent={canvasContent}
-					path={canvasContent.displayName}
-					assetMetadata={assetMetadata}
-					getBlob={canvasContent.getBlob}
-				/>
+				<FilePreview content={canvasContent} assetMetadata={assetMetadata} />
 			</div>
 		);
 	}
@@ -431,15 +407,12 @@ const CompWhenItHasDimensions: React.FC<{
 	);
 };
 
-const AssetMediaComposition: React.FC<{
-	readonly asset: string;
-	readonly fetchedAt: number;
+const MediaPreviewComposition: React.FC<{
+	readonly name: string;
+	readonly src: string;
 	readonly fileType: 'audio' | 'video';
-}> = ({asset, fetchedAt, fileType}) => {
-	const src = addAssetCacheBust({
-		fetchedAt,
-		src: staticFile(asset),
-	});
+}> = ({name, src, fileType}) => {
+	const portal = Internals.useCompositionPortal();
 	const style: React.CSSProperties = {
 		width: '100%',
 		height: '100%',
@@ -450,14 +423,14 @@ const AssetMediaComposition: React.FC<{
 			<Internals.DisableInteractivityProvider>
 				<div data-testid="asset-media-preview" style={style}>
 					{fileType === 'video' ? (
-						<Video name={asset} src={src} style={style} />
+						<Video name={name} src={src} style={style} />
 					) : (
-						<Audio name={asset} src={src} />
+						<Audio name={name} src={src} />
 					)}
 				</div>
 			</Internals.DisableInteractivityProvider>
 		</Internals.CanUseRemotionHooksProvider>,
-		Internals.portalNode(),
+		portal.getNode(),
 	);
 };
 
@@ -469,6 +442,7 @@ const PortalContainer: React.FC<{
 }> = ({offscreen, scale, scaleX, contentDimensions}) => {
 	const {checkerboard} = useContext(CheckerboardContext);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
+	const portal = Internals.useCompositionPortal();
 	const portalContainer = useRef<HTMLDivElement>(null);
 
 	const style = useMemo((): React.CSSProperties => {
@@ -501,20 +475,20 @@ const PortalContainer: React.FC<{
 
 	useLayoutEffect(() => {
 		const {current} = portalContainer;
-		current?.appendChild(Internals.portalNode());
+		const portalNode = portal.getNode();
+		current?.appendChild(portalNode);
 
 		return () => {
-			const portalNode = Internals.portalNode();
 			if (current && portalNode.parentNode === current) {
 				current.removeChild(portalNode);
-				Internals.setPortalNodeCurrentScale(1);
+				portal.scale.setSnapshot(() => 1);
 			}
 		};
-	}, []);
+	}, [portal]);
 
 	useLayoutEffect(() => {
-		Internals.setPortalNodeCurrentScale(scale);
-	}, [scale]);
+		portal.scale.setSnapshot(() => scale);
+	}, [portal, scale]);
 
 	const onPointerDown = useCallback(
 		(event: PointerEvent) => {

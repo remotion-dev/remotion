@@ -1,16 +1,16 @@
-import React, {createContext, useMemo, useState} from 'react';
+import React, {createContext, useMemo, useState, useRef} from 'react';
 
 type CompositionListState = 'loading' | 'ready';
 
-export const compositionListRenderedRef = {current: false};
-
 export const CompositionListContext = createContext<{
 	compositionListState: CompositionListState;
+	compositionListRenderedRef: React.RefObject<boolean>;
 	setCompositionListState: React.Dispatch<
 		React.SetStateAction<CompositionListState>
 	>;
 }>({
 	compositionListState: 'loading',
+	compositionListRenderedRef: {current: false},
 	setCompositionListState: () => {
 		throw new Error('CompositionListContext provider is missing');
 	},
@@ -19,13 +19,15 @@ export const CompositionListContext = createContext<{
 export const CompositionListProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const compositionListRenderedRef = useRef(false);
 	const [compositionListState, setCompositionListState] =
-		useState<CompositionListState>(() => {
-			compositionListRenderedRef.current = false;
-			return 'loading';
-		});
+		useState<CompositionListState>('loading');
 	const value = useMemo(
-		() => ({compositionListState, setCompositionListState}),
+		() => ({
+			compositionListState,
+			setCompositionListState,
+			compositionListRenderedRef,
+		}),
 		[compositionListState],
 	);
 

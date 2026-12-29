@@ -13,6 +13,7 @@ import {
 	type AnyZodObject,
 	type VideoConfig,
 } from 'remotion';
+import {ActivePanelContext} from './state/editor-panels';
 
 type VideoConfigState =
 	| {
@@ -269,8 +270,9 @@ export const ResolveCompositionConfigInStudio: React.FC<
 		[allEditorProps, compositions, inputProps],
 	);
 
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		Internals.resolveCompositionsRef,
+		activePanel ? Internals.resolveCompositionsRef : null,
 		() => {
 			return {
 				setCurrentRenderModalComposition: (id: string | null) => {

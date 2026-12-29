@@ -1,6 +1,7 @@
 import {decodeSvgImage} from './svg-background';
+
 type UrlImageResource =
-	| {image: ImageBitmap; blob: Blob}
+	| {image: ImageBitmap; blob: Blob; dataUrl: Promise<string> | null}
 	| {image: null; vector: HTMLImageElement};
 
 type CacheEntry = {
@@ -10,6 +11,7 @@ type CacheEntry = {
 
 export type RasterImageLoaderState = {
 	cache: Map<string, CacheEntry>;
+	timedOutBackgrounds: Set<string>;
 	images: Set<ImageBitmap>;
 	signal: AbortSignal | null;
 	timeoutInMilliseconds: number;
@@ -26,6 +28,7 @@ export const makeRasterImageLoaderState = ({
 }): RasterImageLoaderState => {
 	const images = new Set<ImageBitmap>();
 	const cache = new Map<string, CacheEntry>();
+	const timedOutBackgrounds = new Set<string>();
 	const owner = new AbortController();
 	const abort = () => owner.abort();
 	if (signal?.aborted) abort();
@@ -33,6 +36,7 @@ export const makeRasterImageLoaderState = ({
 
 	return {
 		cache,
+		timedOutBackgrounds,
 		images,
 		signal: owner.signal,
 		timeoutInMilliseconds,
@@ -61,6 +65,7 @@ export const makeRasterImageLoaderState = ({
 
 			images.clear();
 			cache.clear();
+			timedOutBackgrounds.clear();
 		},
 	};
 };
@@ -165,7 +170,7 @@ const loadUrlImage = async ({
 			);
 		}
 
-		return {image: await createImageBitmap(blob), blob};
+		return {image: await createImageBitmap(blob), blob, dataUrl: null};
 	})();
 	operation.then(
 		(resource) => {
@@ -185,10 +190,17 @@ const loadUrlImage = async ({
 
 	try {
 		const resource = await Promise.race([operation, aborted]);
+		state.timedOutBackgrounds.delete(src);
 		if (resource.image) state.images.add(resource.image);
 		return resource;
 	} catch (error) {
 		if (timedOut) {
+			// A mixed background can keep rendering without this layer.
+			// Don't wait for the same timeout on every frame of the export.
+			if (sourceProperty === 'background-image' && !state.signal?.aborted) {
+				state.timedOutBackgrounds.add(src);
+			}
+
 			throw new Error(
 				`Timed out loading ${sourceProperty} URL after ${state.timeoutInMilliseconds}ms: ${resolvedSrc}`,
 			);
@@ -250,13 +262,21 @@ export const getUrlImageResource = async (request: UrlImageRequest) => {
 	return resource;
 };
 
-export const getEmbeddedMaskImage = async (request: UrlImageRequest) => {
+// SVG image documents cannot fetch the original URL themselves. Embed the
+// bytes already fetched and validated by the URL image loader.
+export const getEmbeddedUrlImage = async (request: UrlImageRequest) => {
 	const resource = await getUrlImageResource(request);
+	const {signal} = request.state;
+	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
+
 	if (!resource.image) return {image: null, src: resource.vector.src};
-	return {
-		image: resource.image,
-		src: await imageBlobDataUrl(resource.blob, request.state.signal),
-	};
+
+	// An animated gradient can repaint every frame over the same image.
+	resource.dataUrl ??= imageBlobDataUrl(resource.blob, signal).catch((err) => {
+		resource.dataUrl = null;
+		throw err;
+	});
+	return {image: resource.image, src: await resource.dataUrl};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.
