@@ -26,7 +26,7 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
+import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -793,20 +793,16 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
-	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
-	// paints only its own background, so children can still paint separately.
+	// Keep the CSS gradient stack together in the box's own coordinates.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
-		!hasCssTransform &&
-		!outlined &&
-		computedStyle.borderRadius === '0px' &&
-		computedStyle.borderWidth === '0px' &&
-		(hasRepeatingGradient(backgroundImage)
-			? computedStyle.backgroundClip
-					.split(',')
-					.every((clip) => clip.trim() === 'border-box')
-			: computedStyle.backgroundClip === 'border-box' &&
-				needsPremultipliedGradient(backgroundImage));
+		(needsCssGradient(computedStyle) ||
+			(!hasCssTransform &&
+				!outlined &&
+				computedStyle.borderRadius === '0px' &&
+				computedStyle.borderWidth === '0px' &&
+				computedStyle.backgroundClip === 'border-box' &&
+				needsPremultipliedGradient(backgroundImage)));
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&

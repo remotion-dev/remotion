@@ -1,10 +1,24 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
 
-export const hasRepeatingGradient = (image: string) =>
-	/repeating-(linear|radial|conic)-gradient\(/.test(image);
+// Canvas handles ordinary linear layers and a single radial gradient.
+// A repeating gradient has its own period, independent of background-repeat.
+export const needsCssGradient = (style: CSSStyleDeclaration) => {
+	const image = style.backgroundImage;
+	if (image === 'none') return false;
+	if (/repeating-(linear|radial|conic)-gradient\(/.test(image)) return true;
+
+	// Wrapped inlines need the individual line boxes to position the gradient.
+	return (
+		(image.includes('conic-gradient(') ||
+			(image.includes('radial-gradient(') &&
+				splitAtTopLevel(image, ',').length > 1)) &&
+		style.display !== 'inline'
+	);
+};
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -51,14 +65,12 @@ export const drawRoundedFill = async ({
 	}
 
 	const {width, height, left, top} = rect;
+	const cssGradient = needsCssGradient(style);
 	const bordered = style.borderWidth !== '0px';
 	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
-		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
-		) ||
 		(bordered &&
 			(style.borderStyle !== 'solid' ||
 				style.borderImageSource !== 'none' ||
@@ -67,6 +79,29 @@ export const drawRoundedFill = async ({
 		style.boxShadow !== 'none' ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
+		(!filtered && style.filter !== 'none') ||
+		style.backdropFilter !== 'none' ||
+		style.maskImage !== 'none' ||
+		style.mixBlendMode !== 'normal' ||
+		// The compositor applies group opacity after painting the fill and text.
+		// Only reject opacity that is already on this canvas.
+		ctx.globalAlpha !== 1
+	)
+		return false;
+
+	const matrix = ctx.getTransform();
+	if (cssGradient) {
+		// The caller still needs to draw the contents of replaced elements.
+		if (
+			!(element instanceof HTMLElement) ||
+			element instanceof HTMLImageElement ||
+			element instanceof HTMLCanvasElement
+		)
+			return false;
+	} else if (
+		!(
+			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+		) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
 		(style.clipPath !== 'none' &&
 			!(
@@ -76,26 +111,11 @@ export const drawRoundedFill = async ({
 				style.borderRadius === '0px' &&
 				style.backgroundImage.startsWith('linear-gradient(')
 			)) ||
-		(!filtered && style.filter !== 'none') ||
-		style.backdropFilter !== 'none' ||
-		style.maskImage !== 'none' ||
-		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		(!hasRepeatingGradient(style.backgroundImage) &&
-			!/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			)) ||
-		// The compositor applies group opacity after painting the fill and text.
-		// Only reject opacity that is already on this canvas.
-		ctx.globalAlpha !== 1
-	)
-		return false;
-
-	// Whole-pixel translation preserves the coverage of the image.
-	const matrix = ctx.getTransform();
-
-	if (
 		matrix.a <= 0 ||
 		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
@@ -143,8 +163,14 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	let w = slices ? width : paintWidth * matrix.a;
+	let h = slices ? height : paintHeight * matrix.a;
+	if (cssGradient && !slices) {
+		// Each transformed axis determines the raster density, even at 90°.
+		w = Math.max(1, Math.round(paintWidth * Math.hypot(matrix.a, matrix.b)));
+		h = Math.max(1, Math.round(paintHeight * Math.hypot(matrix.c, matrix.d)));
+	}
+
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
@@ -168,7 +194,9 @@ export const drawRoundedFill = async ({
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
 	// Keep the box in normal flow with room for the outline inside foreignObject.
-	const local = cssBox && isWebKit(navigator.userAgent);
+	const webkit = cssBox && isWebKit(navigator.userAgent);
+	// Keep the cached CSS image independent of the box position.
+	const local = webkit || cssGradient;
 	const layers = cssBox
 		? {
 				...(local
@@ -260,7 +288,8 @@ export const drawRoundedFill = async ({
 
 		const viewBoxOrigin =
 			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		// The two axes can have different raster scales. Fill the entire image.
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" preserveAspectRatio="none" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -269,7 +298,7 @@ export const drawRoundedFill = async ({
 			// normal canvas before compositing translucent stops on the readback
 			// surface. Only one pixel of the destination needs to be allocated.
 			if (
-				local &&
+				webkit &&
 				!slices &&
 				!outset &&
 				style.backgroundRepeat !== 'no-repeat' &&
@@ -286,7 +315,7 @@ export const drawRoundedFill = async ({
 	}
 
 	if (
-		local &&
+		webkit &&
 		!slices &&
 		drawImageThroughReadbackCanvas({
 			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
