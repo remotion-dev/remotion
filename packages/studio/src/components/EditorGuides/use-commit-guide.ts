@@ -110,6 +110,12 @@ export const useCommitGuide = () => {
 			if (before === null && select) undoSelection = selectionBefore;
 			apply(committed, guide, select ? guideSelection : null);
 			recordGuideEdit({
+				getActionLabel: () => {
+					if (before === null) return 'Guide Addition';
+					if (guide === null) return 'Guide Deletion';
+					if (before.show !== guide.show) return 'Guide Visibility Change';
+					return 'Guide Move';
+				},
 				undo: () => apply(loadGuidesList(), before, undoSelection),
 				redo: () =>
 					apply(

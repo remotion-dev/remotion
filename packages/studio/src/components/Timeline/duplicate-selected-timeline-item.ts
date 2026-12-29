@@ -112,6 +112,7 @@ const confirmDuplicatingProgrammaticallyDuplicatedSequences = (
 export const duplicateSequencesFromSource = async (
 	nodePathInfos: readonly SequenceNodePathInfo[],
 	confirm: ConfirmationDialogFunction,
+	targetTabId: string | null = null,
 ): Promise<SequenceDuplicationResult> => {
 	const keys = nodePathInfos.map(getDuplicationKey);
 	if (
@@ -130,7 +131,7 @@ export const duplicateSequencesFromSource = async (
 			originalKey: keys[index],
 		})),
 	};
-	const selectionRequest = beginDuplicatedElementSelection();
+	const selectionRequest = beginDuplicatedElementSelection(targetTabId);
 	let copied = false;
 	pendingDuplications.add(pending);
 	const unsubscribeFromMutations = subscribeToSequenceNodePathMutations(
@@ -310,7 +311,7 @@ const duplicateEffectsOfDuplication = (
 			];
 		}),
 	);
-	const selectionRequest = beginDuplicatedElementSelection();
+	const selectionRequest = beginDuplicatedElementSelection(null);
 	const promise = duplicateEffects(
 		effects.map(({nodePathInfo, effectIndex}) => {
 			const nodePath = nodePathInfo.sequenceSubscriptionKey;

@@ -491,12 +491,23 @@ export const splitJsxSequences = ({
 			const finiteEnd =
 				timelineDuration === Infinity ? Infinity : from + timelineDuration;
 
-			if (splitFrame <= from) {
+			const normalizedSplitFrame = normalizeComputedTiming(splitFrame);
+			const startTolerance =
+				Number.EPSILON *
+				Math.max(1, Math.abs(normalizedSplitFrame), Math.abs(from)) *
+				16;
+			if (normalizedSplitFrame <= from + startTolerance) {
 				throw new Error('Cannot split at or before the sequence start');
 			}
 
-			if (splitFrame >= finiteEnd) {
-				throw new Error('Cannot split at or after the sequence end');
+			if (finiteEnd !== Infinity) {
+				const endTolerance =
+					Number.EPSILON *
+					Math.max(1, Math.abs(normalizedSplitFrame), Math.abs(finiteEnd)) *
+					16;
+				if (normalizedSplitFrame >= finiteEnd - endTolerance) {
+					throw new Error('Cannot split at or after the sequence end');
+				}
 			}
 
 			let isInsideTrack = false;
@@ -523,7 +534,7 @@ export const splitJsxSequences = ({
 				jsxElement,
 				jsxPath,
 				right: copy.node as JSXElement,
-				splitFrame,
+				splitFrame: normalizedSplitFrame,
 				timing,
 			};
 		},
@@ -552,6 +563,14 @@ export const splitJsxSequences = ({
 				contentDuration === Infinity
 					? Infinity
 					: normalizeComputedTiming(contentDuration - leftDuration);
+			if (leftDuration <= 0) {
+				throw new Error('Cannot split at or before the sequence start');
+			}
+
+			if (rightDuration !== Infinity && rightDuration <= 0) {
+				throw new Error('Cannot split at or after the sequence end');
+			}
+
 			const rightTrimBefore = normalizeComputedTiming(
 				(timing.trimBefore === null
 					? 0

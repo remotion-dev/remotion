@@ -170,7 +170,6 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 	onProjectChange,
 	remotionPackageSource,
 	showExperimentalNotice = false,
-	experimentalNewLayout = false,
 }) => {
 	const [state, setState] = useState<CompileState>(makeInitialState);
 	const [iframeHtml, setIframeHtml] = useState<string | null>(null);
@@ -698,7 +697,6 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 				sampleRate: null,
 				staticHash: '',
 				studioRuntimeConfig: {
-					experimentalNewLayout,
 					doubleClickAction: null,
 					highContrast: null,
 					preferredEffectBackend: null,
@@ -773,7 +771,6 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 		browserStudioOperations,
 		compileGeneration,
 		dependencyResolver,
-		experimentalNewLayout,
 		hmrAssetManager,
 		publicFileManager,
 		readOnly,

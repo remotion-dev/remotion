@@ -1,8 +1,13 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
-import {getProjectedCanvas} from '../drawing/get-projected-canvas';
+import {
+	getProjectedBitmap,
+	isClippedCanvasGroup,
+} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
+import {tiltedOverlay} from './fixtures/tilted-overlay';
 
 test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	if (
@@ -11,7 +16,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 		hasHardImageEdges()
 	)
 		return t.skip();
-	await expectNativePixels({
+	const grid: NativeGrid = {
 		columns: 2,
 		cases: [
 			{density: 1},
@@ -79,10 +84,13 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			},
 			frame: 0,
 		})),
-	});
+	};
+	for (const frame of [0, 1])
+		grid.cases.push({composition: tiltedOverlay, frame});
+	await expectNativePixels(grid);
 });
 
-test('samples a transformed canvas from its original bitmap', async (t) => {
+test('samples transformed canvas bitmaps and gradient panels', async (t) => {
 	if (
 		t.task.file.projectName !== 'chromium' ||
 		hasHardImageEdges() ||
@@ -92,7 +100,7 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 	await expectNativePixels({
 		composition: {
 			id: 'TiltedCanvas',
-			width: 162,
+			width: 270,
 			height: 48,
 			fps: 30,
 			durationInFrames: 1,
@@ -145,6 +153,23 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 							transform: 'rotateY(60deg)',
 						}}
 					/>
+					{[
+						'linear-gradient(90deg, #f05 50%, #48e 50%)',
+						'radial-gradient(circle, #f05 40%, #48e 40%)',
+					].map((backgroundImage, i) => (
+						<div
+							key={backgroundImage}
+							style={{
+								position: 'absolute',
+								left: 165 + i * 54,
+								top: 8,
+								width: 48,
+								height: 32,
+								backgroundImage,
+								transform: 'perspective(90px) rotateY(30deg)',
+							}}
+						/>
+					))}
 				</div>
 			),
 		},
@@ -153,7 +178,7 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 	});
 });
 
-test('keeps fractional source coordinates when projecting a fitted canvas', (t) => {
+test('keeps fractional source coordinates when projecting a fitted canvas', async (t) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 301;
 	canvas.height = 160;
@@ -162,15 +187,17 @@ test('keeps fractional source coordinates when projecting a fitted canvas', (t) 
 	document.body.append(canvas);
 	t.onTestFinished(() => canvas.remove());
 	const project = () =>
-		getProjectedCanvas(
-			canvas,
-			getComputedStyle(canvas),
-			new DOMRect(0, 0, 100, 80),
-			new WeakMap(),
-		);
+		getProjectedBitmap({
+			buffers: new Map(),
+			host: canvas,
+			parent: getComputedStyle(canvas),
+			dimensions: new DOMRect(0, 0, 100, 80),
+			visibility: new WeakMap(),
+			projectedScale: 1,
+		});
 	// Cover places the bitmap between -12.625 and 137.875 CSS pixels.
 	// Snap those edges to -13 and 138, but keep the source crop fractional.
-	const plane = project();
+	const plane = await project();
 	expect(plane?.bitmap).toEqual({x: -13, y: 0, width: 151, height: 80});
 	expect(plane?.source).toMatchObject({
 		x: (13 * 301) / 151,
@@ -179,9 +206,47 @@ test('keeps fractional source coordinates when projecting a fitted canvas', (t) 
 		height: 160,
 	});
 	canvas.style.borderRadius = '8px';
-	expect(project()).toBeNull();
+	expect(await project()).toBeNull();
 	canvas.style.borderRadius = '0';
 	canvas.height = 1;
 	canvas.width = 8193;
-	expect(project()).toBeNull();
+	expect(await project()).toBeNull();
+});
+
+test('uses layout resolution only for a curved corner or visible overlay', () => {
+	const host = document.createElement('div');
+	host.style.cssText =
+		'position:fixed;left:0;top:0;width:100px;height:80px;overflow:hidden';
+	const canvas = document.createElement('canvas');
+	canvas.style.cssText = 'display:block;width:100%;height:100%';
+	const overlay = document.createElement('div');
+	overlay.style.cssText = 'position:absolute;inset:0;background:red';
+	const visibility = new WeakMap<Element, string>();
+	visibility.set(canvas, 'visible');
+	host.append(canvas);
+	document.body.append(host);
+	const grouped = () =>
+		isClippedCanvasGroup(host, getComputedStyle(host), visibility);
+	try {
+		for (const radius of ['0%', '10px / 0%', '0px 5px / 5px 0px']) {
+			host.style.borderRadius = radius;
+			expect(grouped(), radius).toBe(false);
+		}
+
+		host.style.borderRadius = '0 10% 0 0';
+		expect(grouped()).toBe(true);
+		host.style.borderRadius = '0';
+		host.append(overlay);
+		visibility.set(overlay, 'collapse');
+		expect(grouped()).toBe(false);
+		visibility.set(overlay, 'visible');
+		expect(grouped()).toBe(true);
+		overlay.style.backgroundColor = 'color(srgb 1 0 0 / 0)';
+		expect(grouped()).toBe(false);
+		overlay.style.backgroundColor = 'red';
+		visibility.set(canvas, 'collapse');
+		expect(grouped()).toBe(false);
+	} finally {
+		host.remove();
+	}
 });

@@ -757,10 +757,10 @@ test('chains effect edits before persistence and HMR without losing the latest i
 		await expect.poll(opaqueWidth).toBe(832);
 		await expect(
 			page.getByRole('button', {name: 'Undo', exact: true}),
-		).toHaveCount(0);
+		).toBeDisabled();
 		await expect(
 			page.getByRole('button', {name: 'Redo', exact: true}),
-		).toHaveCount(0);
+		).toBeDisabled();
 		await expect(
 			page.getByText('not found in code', {exact: false}),
 		).toHaveCount(0);

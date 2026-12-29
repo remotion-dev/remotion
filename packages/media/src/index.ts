@@ -17,6 +17,7 @@ export type {MediaRequestInit} from './request-init';
 export {
 	FallbackOffthreadVideoProps,
 	MaxCanvasSinkFrameSize,
+	type OnVideoFrame,
 	VideoObjectFit,
 	VideoProps,
 } from './video/props';

@@ -22,7 +22,7 @@ import {FolderContext} from './Folder.js';
 import {serializeThenDeserializeInStudio} from './input-props-serialization.js';
 import {useIsPlayer} from './is-player.js';
 import {Loading} from './loading-indicator.js';
-import {portalNode} from './portal-node.js';
+import {portalNode, useCompositionPortal} from './portal-node.js';
 import type {InferProps, PropsIfHasProps} from './props-if-has-props.js';
 import type {ProResProfile} from './prores-profile.js';
 import type {PixelFormat, VideoImageFormat} from './render-types.js';
@@ -148,6 +148,7 @@ const InnerComposition = <
 	readonly _remotionInternalStack?: string;
 }) => {
 	const video = useVideo();
+	const portal = useCompositionPortal();
 
 	const lazy = useLazyComponent<Props>({
 		compProps: compProps as CompProps<Props>,
@@ -276,7 +277,7 @@ const InnerComposition = <
 						</Suspense>
 					</CompositionErrorBoundary>
 				</CanUseRemotionHooksProvider>,
-				portalNode(),
+				portal.getNode(),
 			),
 		);
 	}

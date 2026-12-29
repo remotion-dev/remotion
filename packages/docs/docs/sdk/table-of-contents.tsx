@@ -94,6 +94,30 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerDrag()</strong>
 					<div>Select and drag layers with your own outlines</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale">
+					<strong>getCanvasLayerScale()</strong>
+					<div>Check which layers can be scaled on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale-edge">
+					<strong>getCanvasLayerScaleEdge()</strong>
+					<div>Get where an edge of an outline is and how it scales</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-scale-drag">
+					<strong>startCanvasLayerScaleDrag()</strong>
+					<div>Scale layers by dragging an edge of their outline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-rotation">
+					<strong>getCanvasLayerRotation()</strong>
+					<div>Check which layers can be rotated on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-rotation-pivot">
+					<strong>getCanvasLayerRotationPivot()</strong>
+					<div>Get the point that a layer turns around</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-rotation-drag">
+					<strong>startCanvasLayerRotationDrag()</strong>
+					<div>Rotate layers by dragging a corner of their outline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/use-canvas-outlines">
 					<strong>useCanvasOutlines()</strong>
 					<div>Measure the outlines of the selected and hovered layers</div>
@@ -101,6 +125,18 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-canvas-selectable-outlines">
 					<strong>getCanvasSelectableOutlines()</strong>
 					<div>Get the layers that can get an outline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-dropped-media-url">
+					<strong>getDroppedMediaUrl()</strong>
+					<div>Get the address of media that is dropped</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-asset-type">
+					<strong>getAssetType()</strong>
+					<div>Recognize images, videos and audio</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-layer-addition">
+					<strong>getLayerAddition()</strong>
+					<div>Get where and when a new layer is added</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
 					<strong>getTimelineLayerDuplication()</strong>

@@ -216,7 +216,6 @@ export const ElementLibraryModal: React.FC<{
 
 	return (
 		<StudioPanel
-			className={null}
 			ariaLabel="Elements"
 			headerContent={
 				<div style={urlBar}>

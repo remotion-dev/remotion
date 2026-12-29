@@ -14,7 +14,6 @@ export const canRoundBackdrop = (
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
-	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
@@ -22,7 +21,6 @@ export const canRoundBackdrop = (
 			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
-	style.maskImage === 'none' &&
 	['', 'round', 'superellipse(1)'].includes(
 		style.getPropertyValue('corner-shape'),
 	) &&

@@ -2,7 +2,7 @@ import {EditorInternals} from '@remotion/sdk';
 import {Internals} from 'remotion';
 import {startErrorOverlay} from './error-overlay/entry-basic';
 import {addErrorToOverlay} from './error-overlay/runtime-error-store';
-import {BACKGROUND_HEX} from './helpers/colors';
+import {BACKGROUND} from './helpers/colors';
 import {injectCSS} from './helpers/inject-css';
 import {
 	applyStudioHighContrast,
@@ -33,7 +33,7 @@ export const initializeStudioPreview = () => {
 	);
 	Internals.CSSUtils.injectCSS(studioCssVariables);
 	Internals.CSSUtils.injectCSS(
-		Internals.CSSUtils.makeDefaultPreviewCSS(null, BACKGROUND_HEX),
+		Internals.CSSUtils.makeDefaultPreviewCSS(null, BACKGROUND),
 	);
 	injectCSS();
 

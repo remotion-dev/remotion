@@ -1,19 +1,17 @@
 import {formatBytes} from '@remotion/studio-shared';
-import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
 import type {AssetMetadata} from '../helpers/get-asset-metadata';
-import type {AssetFileType} from '../helpers/get-preview-file-type';
 import {
-	registerRenderOutputPlayback,
-	type RenderOutputPlaybackClock,
-	type RenderOutputPlaybackContent,
-} from '../helpers/render-output-playback';
+	type FileContent,
+	getCanvasFileName,
+	getPreviewFileType,
+} from '../helpers/get-preview-file-type';
 import {JSONViewer} from './JSONViewer';
 import {Spacing} from './layout';
 import {LutPreview} from './LutPreview';
-import {showNotification} from './Notifications/NotificationCenter';
-import {RenderOutputKeyboardShortcuts} from './RenderOutputKeyboardShortcuts';
 import {TextViewer} from './TextViewer';
+import {useStaticFiles} from './use-static-files';
 
 const msgStyle: React.CSSProperties = {
 	fontSize: 13,
@@ -109,98 +107,32 @@ const FontPreview: React.FC<{
 	);
 };
 
-type OutputPlayback = {
-	content: RenderOutputPlaybackContent;
-	clock: RenderOutputPlaybackClock | null;
-};
-
-const NativeMediaPreview: React.FC<{
-	readonly src: string;
-	readonly fileType: 'audio' | 'video';
-	readonly outputPlayback: OutputPlayback | null;
-}> = ({src, fileType, outputPlayback}) => {
-	const ref = useRef<HTMLMediaElement | null>(null);
-	const clockRef = useRef(outputPlayback?.clock ?? null);
-	clockRef.current = outputPlayback?.clock ?? null;
-	const content = outputPlayback?.content ?? null;
-	const nativeSrc = content?.type === 'output' ? undefined : src;
-	const playback = useRef<ReturnType<
-		typeof registerRenderOutputPlayback
-	> | null>(null);
-	useLayoutEffect(() => {
-		if (content === null || ref.current === null) return;
-		const registration = registerRenderOutputPlayback({
-			content,
-			element: ref.current,
-			getClock: () => clockRef.current,
-		});
-		playback.current = registration;
-		return () => {
-			playback.current = null;
-			registration.unregister();
-		};
-	}, [content, fileType]);
-	useLayoutEffect(() => {
-		if (content?.type !== 'output') return;
-		playback.current?.setSource(src).catch((error: unknown) => {
-			showNotification(
-				`Could not resume output playback: ${error instanceof Error ? error.message : String(error)}`,
-				3000,
-			);
-		});
-	}, [content, fileType, src]);
-	return (
-		<>
-			{content === null ? null : <RenderOutputKeyboardShortcuts />}
-			{fileType === 'audio' ? (
-				<audio
-					ref={ref as React.RefObject<HTMLAudioElement>}
-					src={nativeSrc}
-					controls
-				/>
-			) : (
-				<video
-					ref={ref as React.RefObject<HTMLVideoElement>}
-					src={nativeSrc}
-					controls
-				/>
-			)}
-		</>
-	);
-};
-
 export const FilePreview: React.FC<{
-	readonly src: string;
-	readonly fileType: AssetFileType;
-	readonly currentAsset: string;
-	readonly assetMetadata: AssetMetadata | null;
-	readonly outputPlayback: OutputPlayback | null;
-}> = ({fileType, src, currentAsset, assetMetadata, outputPlayback}) => {
-	if (!assetMetadata) {
-		throw new Error('expected to have assetMetadata');
-	}
+	readonly content: FileContent;
+	readonly assetMetadata: Extract<AssetMetadata, {type: 'found'}>;
+}> = ({content, assetMetadata}) => {
+	const staticFiles = useStaticFiles();
+	const currentAsset = getCanvasFileName(content);
+	const fileType = getPreviewFileType(currentAsset);
+	const {src} = assetMetadata;
 
-	if (assetMetadata.type === 'not-found') {
-		throw new Error('expected to have assetMetadata, got "not-found"');
-	}
-
-	if (assetMetadata.type === 'metadata-error') {
-		throw new Error('unexpected metadata-error in FilePreview');
-	}
-
-	if (fileType === 'audio' || fileType === 'video') {
+	if (
+		content.type === 'asset' &&
+		!staticFiles.some((file) => file.name === currentAsset)
+	) {
 		return (
-			<NativeMediaPreview
-				key={
-					outputPlayback?.content.type === 'output'
-						? outputPlayback.content.path
-						: src
-				}
-				src={src}
-				fileType={fileType}
-				outputPlayback={outputPlayback}
-			/>
+			<div style={{...msgStyle, color: LIGHT_TEXT}}>
+				{currentAsset} does not exist in your public folder.
+			</div>
 		);
+	}
+
+	if (fileType === 'audio') {
+		return <audio src={src} controls />;
+	}
+
+	if (fileType === 'video') {
+		return <video src={src} controls />;
 	}
 
 	if (fileType === 'image') {

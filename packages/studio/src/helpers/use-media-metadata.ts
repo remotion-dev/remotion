@@ -319,47 +319,6 @@ export const getMediaMetadata = (
 	return request;
 };
 
-export const getRenderOutputVideoClock = async (
-	src: string,
-	signal: AbortSignal,
-) => {
-	const metadata = await getMediaMetadata(src);
-	const clock = getMediaPreviewClock(metadata);
-	const timing = clock.videoTiming;
-	if (
-		!metadata ||
-		!timing ||
-		timing.durationInFrames !== null ||
-		signal.aborted
-	)
-		return clock;
-
-	const lease = acquireMetadataInput(src);
-	if (!lease) return clock;
-	signal.addEventListener('abort', lease.release, {once: true});
-	try {
-		const end = await safeCall(() =>
-			lease.getOrCreateValue('studio-output-video-end', async () => {
-				const track = await lease.resource.getPrimaryVideoTrack();
-				return track ? track.computeDuration({skipLiveWait: true}) : null;
-			}),
-		);
-		const durationInFrames = getVideoFrameCount(
-			end === null ? null : end - timing.startTime,
-			clock.fps,
-			timing.frameRateIsConstant,
-		);
-		if (durationInFrames === null || signal.aborted) return clock;
-		const updated = {...metadata, videoTiming: {...timing, durationInFrames}};
-		cache.set(src, updated);
-		writeMediaMetadataToPersistentCache({src, mediaMetadata: updated});
-		return getMediaPreviewClock(updated);
-	} finally {
-		signal.removeEventListener('abort', lease.release);
-		lease.release();
-	}
-};
-
 export const useMediaMetadata = (src: string | null): MediaMetadata | null => {
 	const resolvedSrc = Internals.usePreload(src ?? '');
 	const metadataSrc = src === null ? null : resolvedSrc;

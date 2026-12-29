@@ -11,14 +11,14 @@ import type {
 } from 'remotion';
 import {Internals, interpolate} from 'remotion';
 import {getKeyframeTrimConstraints} from '../components/Timeline/get-keyframe-trim-constraints';
-import {
-	getTimelineSequenceLeftEdgeDragChanges,
-	getTimelineSequenceLeftEdgeDragTargets,
-} from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
+import {getTimelineSequenceLeftEdgeDragTargets} from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
 
-const {getTimelineSequenceDurationDragTargets} = EditorInternals;
+const {
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceLeftEdgeDragChanges,
+} = EditorInternals;
 
 const config = (durationInFrames: number) => ({
 	durationInFrames,

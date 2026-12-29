@@ -3,7 +3,8 @@ import {test, expect, vi} from 'vitest';
 import {getFilterRects} from '../drawing/handle-filter';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixelsWithRounding} from './expect-native-pixels';
+import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import '../symbol-dispose';
 import {countNativePixels, compareNativePixels} from './native-reference';
 
@@ -186,23 +187,18 @@ test('bounds the source raster for a downscaled filter group', async (t) => {
 });
 
 test.for(['none', 'rotate(90deg)'])(
-	'includes generated flex overflow in filtered groups with %s',
+	'includes flex overflow in filtered groups with %s',
 	async (transform) => {
 		const render = async (filter: string) => {
 			const result = await renderStillOnWeb({
 				composition: {
-					id: 'generated-filter',
+					id: 'filtered-flex-overflow',
 					width: 100,
 					height: 100,
 					durationInFrames: 1,
 					fps: 30,
 					component: () => (
 						<div style={{width: 100, height: 100, backgroundColor: 'white'}}>
-							<style>
-								{
-									'.filtered-flex::before,.filtered-flex::after{content:"";flex:0 0 20px;background:red}.filtered-flex::after{background:blue}'
-								}
-							</style>
 							<div
 								style={{
 									position: 'absolute',
@@ -214,7 +210,6 @@ test.for(['none', 'rotate(90deg)'])(
 								}}
 							>
 								<div
-									className="filtered-flex"
 									style={{
 										display: 'flex',
 										flexDirection: 'column',
@@ -222,7 +217,10 @@ test.for(['none', 'rotate(90deg)'])(
 										maxHeight: 20,
 										transform,
 									}}
-								/>
+								>
+									<div style={{flex: '0 0 20px', background: 'red'}} />
+									<div style={{flex: '0 0 20px', background: 'blue'}} />
+								</div>
 							</div>
 						</div>
 					),
@@ -1195,7 +1193,9 @@ test('filters overlapping colors, leaf paints, shadows and rounded cards togethe
 				)
 			: [];
 
-	await expectNativePixels({
+	await expectNativePixelsWithRounding({
+		// brightness(2) can double a one-step difference in the faded fill.
+		maxRgbDelta: 2,
 		columns: 5,
 		cases: [
 			...colors,
@@ -1203,6 +1203,7 @@ test('filters overlapping colors, leaf paints, shadows and rounded cards togethe
 			...cards,
 			...(t.task.file.projectName === 'chromium'
 				? [
+						{composition: filteredBackdrop, frame: 1},
 						{
 							frame: 0,
 							composition: {

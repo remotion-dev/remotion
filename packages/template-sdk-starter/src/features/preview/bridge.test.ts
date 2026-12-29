@@ -48,6 +48,17 @@ test("accepts the messages of the preview", () => {
     { type: "clipboard", event: { type: "copy" } },
     { type: "clipboard", event: { type: "cut" } },
     { type: "clipboard", event: { type: "paste", text: "{}", html: "" } },
+    {
+      type: "media-drop",
+      drop: {
+        url: "https://example.com/clip.mp4",
+        dropPosition: { centerX: 640, centerY: -12.5 },
+      },
+    },
+    {
+      type: "media-drop",
+      drop: { url: null, dropPosition: { centerX: 0, centerY: 0 } },
+    },
     { type: "response", id: 0, ok: true, value: null },
     { type: "response", id: 1, ok: false, error: "Compile failed" },
     {
@@ -108,6 +119,23 @@ test("rejects malformed messages", () => {
     { type: "key-down", event: { key: "a", code: "KeyA" } },
     { type: "clipboard", event: { type: "paste", text: "{}" } },
     { type: "change-committed", changes: "none" },
+    {
+      type: "media-drop",
+      drop: { dropPosition: { centerX: 0, centerY: 0 } },
+    },
+    {
+      type: "media-drop",
+      drop: { url: 1, dropPosition: { centerX: 0, centerY: 0 } },
+    },
+    { type: "media-drop", drop: { url: null, dropPosition: null } },
+    {
+      type: "media-drop",
+      drop: { url: null, dropPosition: { centerX: Number.NaN, centerY: 0 } },
+    },
+    {
+      type: "media-drop",
+      drop: { url: null, dropPosition: { centerX: 0, centerY: Infinity } },
+    },
   ];
 
   for (const message of malformed) {

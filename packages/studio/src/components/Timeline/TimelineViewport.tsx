@@ -5,6 +5,7 @@ import React, {
 	useLayoutEffect,
 	useState,
 } from 'react';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineViewportWidthContext} from './TimelineWidthProvider';
 
 type TimelineRenderWindow = {
@@ -14,12 +15,6 @@ type TimelineRenderWindow = {
 
 export const TimelineViewportContext =
 	createContext<TimelineRenderWindow | null>(null);
-
-let updateTimelineViewport: (() => void) | null = null;
-
-export const syncTimelineViewport = () => {
-	updateTimelineViewport?.();
-};
 
 export const getTimelineRenderWindow = (
 	scrollLeft: number,
@@ -47,6 +42,7 @@ export const TimelineViewportProvider: React.FC<{
 	readonly children: React.ReactNode;
 	readonly scrollable: React.RefObject<HTMLDivElement | null>;
 }> = ({children, scrollable}) => {
+	const {updateViewport} = useTimelineRefs();
 	const viewportWidth = useContext(TimelineViewportWidthContext) ?? 0;
 	const [renderWindow, setRenderWindow] = useState(() =>
 		getTimelineRenderWindow(0, viewportWidth),
@@ -70,18 +66,18 @@ export const TimelineViewportProvider: React.FC<{
 
 	useLayoutEffect(() => {
 		const element = scrollable.current;
-		updateTimelineViewport = update;
+		updateViewport.current = update;
 		update();
 		element?.addEventListener('scroll', update);
 
 		return () => {
-			if (updateTimelineViewport === update) {
-				updateTimelineViewport = null;
+			if (updateViewport.current === update) {
+				updateViewport.current = null;
 			}
 
 			element?.removeEventListener('scroll', update);
 		};
-	}, [scrollable, update]);
+	}, [scrollable, update, updateViewport]);
 
 	return (
 		<TimelineViewportContext.Provider value={renderWindow}>

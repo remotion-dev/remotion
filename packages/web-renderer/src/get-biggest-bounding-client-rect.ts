@@ -22,10 +22,6 @@ import {
 	getSvgFilterZoom,
 } from './drawing/filter-coordinates';
 import {parseFilterOutsets} from './drawing/filter-outsets';
-import {
-	getGeneratedOverflow,
-	hasGeneratedBoxes,
-} from './drawing/generated-boxes';
 import {getContentBox} from './drawing/get-padding-box';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
@@ -418,8 +414,7 @@ export const getBiggestBoundingClientRect = (
 			computedStyle.filter === 'none' &&
 			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 			computedStyle.overflow === 'visible' &&
-			isPlainBox(currentElement, computedStyle) &&
-			!hasGeneratedBoxes(currentElement);
+			isPlainBox(currentElement, computedStyle);
 		let rect =
 			boxless || transparentWrapper
 				? null
@@ -589,24 +584,13 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
-		// Project the generated surface with the same matrix as shadow ink.
-		const overflow =
-			includePaintOutsets &&
-			!boxless &&
-			currentElement instanceof HTMLDivElement &&
-			!currentElement.hasChildNodes()
-				? getGeneratedOverflow(currentElement, computedStyle)
-				: 0;
-		const generated = overflow > 0 && hasGeneratedBoxes(currentElement);
-		if (generated) shadowBottom = Math.max(shadowBottom, overflow);
-
 		// Opacity groups need the transformed box shadow even when text
 		// overhang is disabled. Keep the text-only padding independent.
 		const transformedBoxShadow =
 			includeShadowInk &&
 			shadows.some((shadow) => 'inset' in shadow && !shadow.inset);
 		const shadowMatrix =
-			generated || ((allowOverhang || transformedBoxShadow) && shadows.length)
+			(allowOverhang || transformedBoxShadow) && shadows.length
 				? getInkMatrix(element, currentElement)
 				: null;
 		if (shadowMatrix && currentElement !== element) {

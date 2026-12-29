@@ -1,4 +1,4 @@
-import type {DownloadBehavior} from 'remotion/no-react';
+import type {CaptionTrack, DownloadBehavior} from 'remotion/no-react';
 import {getAwsRegionMetadata} from './aws-region-metadata';
 import type {AwsRegion} from './regions';
 import {rendersPrefix} from './shared-constants';
@@ -44,6 +44,7 @@ export type S3RendererStatus =
 			completedAt: number;
 			videoKey: string | null;
 			audioKey: string | null;
+			captionTrack: CaptionTrack | null;
 			artifacts: Array<{
 				key: string;
 				metadata: S3RendererArtifactMetadata;
@@ -142,11 +143,18 @@ export const parseS3RendererStatus = ({
 	}
 
 	if (status.state === 'completed') {
+		const track = status.captionTrack as CaptionTrack | null;
 		if (
 			status.lambdaInvoked !== true ||
 			!isNumber(status.completedAt) ||
 			!(typeof status.videoKey === 'string' || status.videoKey === null) ||
 			!(typeof status.audioKey === 'string' || status.audioKey === null) ||
+			(track !== null &&
+				(!isNumber(track?.fps) ||
+					!isNumber(track.durationInFrames) ||
+					!Array.isArray(track.captions) ||
+					!Array.isArray(track.boundaries?.start) ||
+					!Array.isArray(track.boundaries?.end))) ||
 			!Array.isArray(status.artifacts)
 		) {
 			throw new Error('Renderer S3 completed status is invalid');

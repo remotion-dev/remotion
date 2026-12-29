@@ -30,16 +30,13 @@ import {
 	duplicateSequencesFromSource,
 	useIsDuplicatingSequence,
 } from '../Timeline/duplicate-selected-timeline-item';
-import {
-	getCurrentDimensions,
-	getCurrentFps,
-} from '../Timeline/imperative-state';
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
 	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
 import {useDeleteTimelineItems} from '../Timeline/use-delete-timeline-items';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
@@ -56,7 +53,6 @@ import {
 import {useConnectedCompositions} from './ConnectedCompositionsSection';
 import type {SequenceSectionSelection} from './inspector-selection';
 import {PrerenderedVideoActions} from './PrerenderedVideoActions';
-import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {
 	SequenceInspectorSections,
 	useSequenceInspectorSourceLocation,
@@ -140,6 +136,8 @@ const SequenceSourceQuickActions: React.FC<{
 		readonly line: number;
 	};
 }> = ({selection, track, validatedLocation}) => {
+	const {getCurrentFps, getCurrentDimensions} = useTimelineRefs();
+
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
@@ -254,6 +252,8 @@ const SequenceSourceQuickActions: React.FC<{
 		compositionId,
 		compositions,
 		transcriptionDisabledReason,
+		getCurrentFps,
+		getCurrentDimensions,
 	]);
 	const onRemoveBackground = useCallback(() => {
 		if (
@@ -514,7 +514,7 @@ const SequenceExpandedInspector: React.FC<{
 	const isMarker = Boolean(track.sequence.marker);
 
 	return (
-		<SelectedInspectorBody>
+		<>
 			<SequenceInspectorSections
 				track={track}
 				selection={selection.type === 'marker' ? null : selection}
@@ -613,7 +613,7 @@ const SequenceExpandedInspector: React.FC<{
 					</CollapsibleInspectorSection>
 				</>
 			)}
-		</SelectedInspectorBody>
+		</>
 	);
 };
 

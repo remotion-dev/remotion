@@ -8,6 +8,7 @@ import React, {
 	useState,
 } from 'react';
 import {flushSync} from 'react-dom';
+import {EditorPanelContext} from '../../state/editor-panels';
 import {useTimelineFlex} from '../../state/timeline';
 import type {
 	SplitterDragState,
@@ -16,6 +17,7 @@ import type {
 } from './SplitterContext';
 import {
 	getEffectiveSplitterFlex,
+	splitterKinds,
 	SplitterContext,
 	SplitterLayoutContext,
 } from './SplitterContext';
@@ -46,7 +48,7 @@ export const SplitterContainer: React.FC<{
 	readonly minFlexerSize: number | null;
 	readonly maxAntiFlexerSize: number | null;
 	readonly minAntiFlexerSize: number | null;
-	readonly id: string;
+	readonly id: keyof typeof splitterKinds;
 	readonly defaultFlex: number;
 	readonly children: React.ReactNode;
 	readonly header: React.ReactNode;
@@ -62,8 +64,10 @@ export const SplitterContainer: React.FC<{
 	minFlexerSize,
 	maxAntiFlexerSize,
 	minAntiFlexerSize,
-	id,
+	id: splitterId,
 }) => {
+	const panelId = useContext(EditorPanelContext)?.id;
+	const id = panelId ? splitterId + '-panel-' + panelId : splitterId;
 	const parentLayout = useContext(SplitterLayoutContext);
 	const [initialTimelineFlex, persistFlex] = useTimelineFlex(id);
 	const [flexValue, setFlexValueState] = useState(
@@ -173,7 +177,7 @@ export const SplitterContainer: React.FC<{
 			setFlexValue,
 			isDragging,
 			orientation,
-			id,
+			kind: splitterKinds[splitterId],
 			firstPaneId,
 			getPosition,
 			setPosition,
@@ -194,7 +198,7 @@ export const SplitterContainer: React.FC<{
 		getPosition,
 		setPosition,
 		setFlexValue,
-		id,
+		splitterId,
 		maxFlex,
 		maxFlexerSize,
 		minFlexerSize,

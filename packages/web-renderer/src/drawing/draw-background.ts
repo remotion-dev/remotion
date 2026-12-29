@@ -13,8 +13,9 @@ import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
-import {isWebKit} from './opacity';
+import {isSingleBackgroundFill, isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {drawRoundedFill} from './rounded-fill';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -118,6 +119,7 @@ const getClippedFill = async ({
 };
 
 export const drawBackground = async ({
+	cssBackground,
 	maskTransform,
 	inlineFragments,
 	layer,
@@ -137,6 +139,7 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale: exportScale,
 }: {
+	cssBackground: boolean;
 	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
 	inlineFragments: DOMRectList | null;
@@ -266,11 +269,10 @@ export const drawBackground = async ({
 		!clipText &&
 		!hasCssTransform &&
 		backgroundImage.startsWith('linear-gradient(') &&
-		((computedStyle.borderRadius === '0px' &&
-			/Chrome\/|Chromium\//.test(agent)) ||
+		(computedStyle.borderRadius === '0px' ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
-	// Chromium snaps opposite layout edges independently before filtering.
+	// Snap opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
 	// A fractional layout position and paint translation can add up to
 	// an integer. Snap the fill in layout space even when the canvas
@@ -285,7 +287,15 @@ export const drawBackground = async ({
 		(!hasCssTransform || computedStyle.borderWidth === '0px') &&
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
-		/Chrome\/|Chromium\//.test(agent);
+		(/Chrome\/|Chromium\//.test(agent) ||
+			// Fading a plain fill must not change its layout edges at full opacity.
+			(!hasCssTransform && isSingleBackgroundFill(element, computedStyle)) ||
+			// WebKit lays out odd collapsed borders on fractional row edges.
+			// Snap the row fill too so it doesn't bleed past a 1px divider.
+			(isWebKit(agent) &&
+				element instanceof HTMLTableRowElement &&
+				computedStyle.borderCollapse === 'collapse' &&
+				backgroundClip === 'border-box'));
 	const clippedBox =
 		snapSolid && backgroundClip === 'content-box'
 			? getChromiumContentBox(element, paintBox, computedStyle, zoom)
@@ -313,6 +323,7 @@ export const drawBackground = async ({
 	// shared mask for the entire element.
 	if (
 		clipText &&
+		!cssBackground &&
 		computedStyle.backgroundOrigin !== 'content-box' &&
 		computedStyle.backgroundAttachment === 'scroll' &&
 		computedStyle.boxShadow === 'none' &&
@@ -416,6 +427,29 @@ export const drawBackground = async ({
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
 	}
+
+	// If the whole box could not be painted together, keep the background
+	// stack intact. A text mask takes the complete stack as its source.
+	if (
+		cssBackground &&
+		(await drawRoundedFill({
+			decoration: null,
+			backgroundColor,
+			ctx: contextToDraw,
+			element,
+			style: computedStyle,
+			rasterImageLoaderState: internalState.rasterImageLoaderState,
+			rect: clipText
+				? new DOMRect(
+						paintBox.x - offsetLeft,
+						paintBox.y - offsetTop,
+						paintBox.width,
+						paintBox.height,
+					)
+				: paintBox,
+		}))
+	)
+		return;
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
 		paintBox,
@@ -576,10 +610,12 @@ export const drawBackground = async ({
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
 		const x = boundingRect.left - offsetLeft;
 		const y = boundingRect.top - offsetTop;
-		// Chromium applies clip coverage on a transparent surface before
-		// blending with the backdrop. A direct fill rounds the channels differently.
-		if (fillClip) {
-			const m = contextToDraw.getTransform();
+		// A scale composites the clipped fill on a transparent layer. Pure
+		// translations blend directly into the backdrop; a second surface
+		// rounds translucent pixels and edge coverage twice.
+		const m = fillClip ? contextToDraw.getTransform() : null;
+		const softwareClip = m && hasHardImageEdges();
+		if (fillClip && m && (m.a !== scale || softwareClip)) {
 			const left = Math.max(0, Math.floor(x * m.a + m.e));
 			const top = Math.max(0, Math.floor(y * m.d + m.f));
 			const width =
@@ -593,7 +629,7 @@ export const drawBackground = async ({
 					Math.ceil((y + boundingRect.height) * m.d + m.f),
 				) - top;
 			if (width <= 0 || height <= 0) return;
-			const clipped = hasHardImageEdges()
+			const clipped = softwareClip
 				? await getClippedFill({
 						element,
 						clip: fillClip,
@@ -611,6 +647,18 @@ export const drawBackground = async ({
 						]),
 					})
 				: null;
+			if (clipped && m.a === scale) {
+				contextToDraw.save();
+				try {
+					contextToDraw.resetTransform();
+					contextToDraw.drawImage(clipped, left, top);
+				} finally {
+					contextToDraw.restore();
+				}
+
+				return;
+			}
+
 			const surface = new OffscreenCanvas(width, height).getContext('2d');
 			if (surface) {
 				contextToDraw.save();
