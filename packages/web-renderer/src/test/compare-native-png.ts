@@ -6,6 +6,7 @@ export type NativePngComparison = {
 	mismatchedPixels: number;
 	firstMismatch: {x: number; y: number} | null;
 	maxChannelDelta: number;
+	onlyOpaqueDifferences: boolean;
 	diff: string | null;
 };
 
@@ -38,6 +39,7 @@ export const compareNativePngs = (
 			mismatchedPixels: 0,
 			firstMismatch: null,
 			maxChannelDelta: 0,
+			onlyOpaqueDifferences: true,
 			diff: null,
 		};
 	}
@@ -45,6 +47,7 @@ export const compareNativePngs = (
 	let mismatchedPixels = 0;
 	let firstMismatch: NativePngComparison['firstMismatch'] = null;
 	let maxChannelDelta = 0;
+	let onlyOpaqueDifferences = true;
 	let diff: PNG | null = null;
 	for (let offset = 0; offset < expected.data.length; offset += 4) {
 		let differs = false;
@@ -57,6 +60,13 @@ export const compareNativePngs = (
 		}
 
 		if (differs) {
+			if (
+				expected.data[offset + 3] !== 255 ||
+				received.data[offset + 3] !== 255
+			) {
+				onlyOpaqueDifferences = false;
+			}
+
 			firstMismatch ??= {
 				x: (offset / 4) % expected.width,
 				y: Math.floor(offset / 4 / expected.width),
@@ -75,6 +85,7 @@ export const compareNativePngs = (
 		mismatchedPixels,
 		firstMismatch,
 		maxChannelDelta,
+		onlyOpaqueDifferences,
 		diff: diff ? PNG.sync.write(diff).toString('base64') : null,
 	};
 };

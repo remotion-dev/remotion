@@ -51,12 +51,12 @@ const getReadableImageError = (
 	return null;
 };
 
-export const drawImageThroughReadbackCanvas = ({
+const drawImageThroughReadbackCanvas = ({
 	drawable,
 	fitted,
 	context,
 }: {
-	drawable: HTMLImageElement | OffscreenCanvas;
+	drawable: HTMLImageElement;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
 }) => {

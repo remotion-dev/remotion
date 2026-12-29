@@ -13,7 +13,7 @@ import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
-import {isWebKit} from './opacity';
+import {isSingleBackgroundFill, isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
@@ -270,7 +270,7 @@ export const drawBackground = async ({
 			/Chrome\/|Chromium\//.test(agent)) ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
-	// Chromium snaps opposite layout edges independently before filtering.
+	// Snap opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
 	// A fractional layout position and paint translation can add up to
 	// an integer. Snap the fill in layout space even when the canvas
@@ -286,6 +286,8 @@ export const drawBackground = async ({
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
 		(/Chrome\/|Chromium\//.test(agent) ||
+			// Fading a plain fill must not change its layout edges at full opacity.
+			(!hasCssTransform && isSingleBackgroundFill(element, computedStyle)) ||
 			// WebKit lays out odd collapsed borders on fractional row edges.
 			// Snap the row fill too so it doesn't bleed past a 1px divider.
 			(isWebKit(agent) &&
