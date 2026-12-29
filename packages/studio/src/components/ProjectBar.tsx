@@ -1,4 +1,4 @@
-import React, {useMemo, useRef} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {LIGHT_TEXT, WHITE_ALPHA_80} from '../helpers/colors';
 import {CaretDown} from '../icons/caret';
 import {ClippedTextTooltip} from './ActionTooltip';
@@ -25,11 +25,16 @@ const nameContainer: React.CSSProperties = {
 };
 
 const projectName: React.CSSProperties = {
-	...fadingLabelStyle,
+	overflow: 'hidden',
+	whiteSpace: 'nowrap',
 	fontSize: 13,
 	fontWeight: 'bold',
 	color: LIGHT_TEXT,
-	paddingRight: 10,
+};
+
+const clippedProjectName: React.CSSProperties = {
+	...projectName,
+	...fadingLabelStyle,
 };
 
 const renderChevron = (color: string) => (
@@ -42,6 +47,25 @@ export const ProjectBar: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const nameRef = useRef<HTMLSpanElement>(null);
+	const resizeObserver = useRef<ResizeObserver | null>(null);
+	const [nameOverflows, setNameOverflows] = useState(false);
+
+	const setNameRef = useCallback((element: HTMLSpanElement | null) => {
+		resizeObserver.current?.disconnect();
+		nameRef.current = element;
+		if (!element) {
+			return;
+		}
+
+		const update = () => {
+			setNameOverflows(element.scrollWidth > element.clientWidth);
+		};
+
+		update();
+		resizeObserver.current = new ResizeObserver(update);
+		resizeObserver.current.observe(element);
+	}, []);
+
 	const folderLocation = useMemo(() => {
 		return {
 			source: window.remotion_cwd,
@@ -67,7 +91,10 @@ export const ProjectBar: React.FC<{
 						renderIcon: renderChevron,
 					}}
 					label={
-						<span ref={nameRef} style={projectName}>
+						<span
+							ref={setNameRef}
+							style={nameOverflows ? clippedProjectName : projectName}
+						>
 							{window.remotion_projectName}
 						</span>
 					}
