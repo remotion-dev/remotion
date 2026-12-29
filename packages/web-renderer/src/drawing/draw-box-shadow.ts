@@ -163,6 +163,7 @@ export const drawBorderRadius = ({
 							y: paddingRect.top + spread + shadow.offsetY,
 							width: innerWidth,
 							height: innerHeight,
+							startOffset: 0,
 							borderRadius: clampBorderRadius({
 								borderRadius: innerRadius,
 								width: innerWidth,
@@ -204,6 +205,7 @@ export const drawBorderRadius = ({
 							y: insetMargin + spread + shadow.offsetY,
 							width: innerWidth,
 							height: innerHeight,
+							startOffset: 0,
 							borderRadius: clampBorderRadius({
 								borderRadius: innerRadius,
 								width: innerWidth,
@@ -271,6 +273,7 @@ export const drawBorderRadius = ({
 					y: rect.top,
 					width: rect.width,
 					height: rect.height,
+					startOffset: 0,
 					borderRadius,
 					appendToPath: true,
 				});
@@ -282,6 +285,7 @@ export const drawBorderRadius = ({
 					y: shadowTop,
 					width,
 					height,
+					startOffset: 0,
 					borderRadius: shadowRadius,
 				});
 				ctx.fill();
@@ -327,6 +331,7 @@ export const drawBorderRadius = ({
 				y: topOffset - spread,
 				width,
 				height,
+				startOffset: 0,
 				borderRadius: shadowRadius,
 			});
 			newCtx.fill();
@@ -340,6 +345,7 @@ export const drawBorderRadius = ({
 				y: topOffset,
 				width: rect.width,
 				height: rect.height,
+				startOffset: 0,
 				borderRadius,
 			});
 			newCtx.fill();

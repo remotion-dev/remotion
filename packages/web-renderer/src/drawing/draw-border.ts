@@ -364,17 +364,15 @@ const drawUniformBorder = ({
 		ctx.setLineDash([]);
 	}
 
-	drawRoundedRectPath(
-		{
-			ctx,
-			x: rect.left + halfWidth,
-			y: rect.top + halfWidth,
-			width,
-			height,
-			borderRadius: {topLeft, topRight, bottomRight, bottomLeft},
-		},
+	drawRoundedRectPath({
+		ctx,
+		x: rect.left + halfWidth,
+		y: rect.top + halfWidth,
+		width,
+		height,
 		startOffset,
-	);
+		borderRadius: {topLeft, topRight, bottomRight, bottomLeft},
+	});
 	ctx.stroke();
 };
 

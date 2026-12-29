@@ -1,25 +1,24 @@
 import type {BorderRadiusCorners} from './border-radius';
 
-export const drawRoundedRectPath = (
-	{
-		ctx,
-		x,
-		y,
-		width,
-		height,
-		borderRadius,
-		appendToPath = false,
-	}: {
-		ctx: OffscreenCanvasRenderingContext2D;
-		x: number;
-		y: number;
-		width: number;
-		height: number;
-		borderRadius: BorderRadiusCorners;
-		appendToPath?: boolean;
-	},
-	startOffset = 0,
-) => {
+export const drawRoundedRectPath = ({
+	ctx,
+	x,
+	y,
+	width,
+	height,
+	startOffset,
+	borderRadius,
+	appendToPath = false,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	startOffset: number;
+	borderRadius: BorderRadiusCorners;
+	appendToPath?: boolean;
+}) => {
 	if (!appendToPath) {
 		ctx.beginPath();
 	}
