@@ -1278,3 +1278,82 @@ test('seeking during an in-flight 2D effect redraw reports only the new frame', 
 		Internals.cleanupEffectChainState(chain);
 	}
 });
+
+test('same-time seek during an in-flight 2D effect redraw still paints the effect', async () => {
+	let release = () => {};
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	let reached = () => {};
+	const held = new Promise<void>((resolve) => {
+		reached = resolve;
+	});
+	const canvas = document.createElement('canvas');
+	const chain = Internals.createEffectChainState(320, 180);
+	const edit = createEffect<{id: number}, null>({
+		type: 'same-time-seek-redraw',
+		label: 'Same-time seek redraw',
+		backend: '2d',
+		documentationLink: null,
+		schema: {},
+		calculateKey: ({id}) => String(id),
+		validateParams: () => {},
+		setup: () => null,
+		cleanup: () => {},
+		apply: ({target, width, height}) => {
+			const ctx = target.getContext('2d')!;
+			ctx.fillStyle = 'rgb(255, 0, 128)';
+			ctx.fillRect(0, 0, width, height);
+		},
+	});
+	let effects: EffectDefinitionAndStack<unknown>[] = [];
+	const reportedFrames: number[] = [];
+	let canvasUpdates = 0;
+	const player = makeAudioPlayer(null, null, 'video', {
+		canvas,
+		src: '/bigbuckbunny.mp4',
+		onVideoFrameCallback: (_frame, metadata) => {
+			reportedFrames.push(metadata.localFrame);
+		},
+		getEffects: () => effects,
+		getEffectChainState: () => chain,
+	});
+	player.setCanvasUpdateCallback(() => {
+		canvasUpdates++;
+	});
+	const originalBitmap = window.createImageBitmap.bind(window);
+	let holdNextBitmap = false;
+	const bitmap = vi
+		.spyOn(window, 'createImageBitmap')
+		.mockImplementation(async (...args) => {
+			const result = await originalBitmap(...args);
+			if (holdNextBitmap) {
+				holdNextBitmap = false;
+				reached();
+				await gate;
+			}
+
+			return result;
+		});
+	try {
+		expect((await player.initialize(0, true, 1, null)).type).toBe('success');
+		reportedFrames.length = 0;
+		canvasUpdates = 0;
+		effects = [{...edit({id: 1}), memoized: true}];
+		holdNextBitmap = true;
+		const redraw = player.redrawVideoEffects({localFrame: 0, mediaTime: 0});
+		await held;
+		const seek = player.seekTo(0, null);
+		release();
+		await Promise.all([redraw, seek]);
+		const pixel = canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data;
+		expect([pixel[0], pixel[1], pixel[2]]).toEqual([255, 0, 128]);
+		expect(reportedFrames).toEqual([0]);
+		expect(canvasUpdates).toBe(1);
+	} finally {
+		release();
+		bitmap.mockRestore();
+		await player.dispose();
+		Internals.cleanupEffectChainState(chain);
+	}
+});

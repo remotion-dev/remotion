@@ -206,9 +206,7 @@ export const videoIteratorManager = async ({
 		if (context && canvas) {
 			lastPlainFrameTime = null;
 			const effects = getEffects();
-			lastPaintedEffects = effects;
 			const chainState = getFrameEffectState(frame);
-			lastPaintedEffectChainState = chainState;
 			if (
 				effects.length > 0 &&
 				chainState &&
@@ -219,6 +217,8 @@ export const videoIteratorManager = async ({
 					lastCompletedEffectPaint.effects === effects &&
 					lastCompletedEffectPaint.chainState === chainState
 				) {
+					lastPaintedEffects = effects;
+					lastPaintedEffectChainState = chainState;
 					return true;
 				}
 
@@ -260,6 +260,8 @@ export const videoIteratorManager = async ({
 					}
 
 					lastCompletedEffectPaint = {frame, effects, chainState};
+					lastPaintedEffects = effects;
+					lastPaintedEffectChainState = chainState;
 					return true;
 				} finally {
 					if (pendingEffectRun === run) {
@@ -273,6 +275,9 @@ export const videoIteratorManager = async ({
 				if (effects.length === 0) {
 					lastPlainFrameTime = mediaTime;
 				}
+
+				lastPaintedEffects = effects;
+				lastPaintedEffectChainState = chainState;
 			}
 		}
 
