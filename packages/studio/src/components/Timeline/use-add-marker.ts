@@ -14,7 +14,6 @@ import {EditorPanelContext} from '../../state/editor-panels';
 import {callApi} from '../call-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {
-	acknowledgeDrawnMarker,
 	addPendingMarker,
 	removePendingMarker,
 	type PendingMarker,
@@ -90,7 +89,6 @@ export const useAddMarker = () => {
 				}
 
 				pending = {
-					tabId,
 					markerId: String(Math.random()),
 					rulerPreviewId,
 					compositionId,
@@ -150,10 +148,6 @@ export const useAddMarker = () => {
 				);
 				if (!result.success) {
 					throw new Error(result.reason);
-				}
-
-				if (rulerPreviewId !== null) {
-					acknowledgeDrawnMarker(pending, result.insertedNodePath);
 				}
 
 				return {success: true};

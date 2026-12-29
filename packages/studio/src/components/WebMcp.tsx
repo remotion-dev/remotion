@@ -415,7 +415,7 @@ const useWebMcpPanelState = () => {
 						}).tracks,
 					);
 		const deletions = Internals.OptimisticSequenceDeletion.getSnapshot();
-		return getOptimisticMarkers(tabId, compositionId, mounted).flatMap(
+		return getOptimisticMarkers(compositionId, mounted).flatMap(
 			({track, ...marker}) => {
 				const nodePathInfo = track?.nodePathInfo ?? null;
 				if (

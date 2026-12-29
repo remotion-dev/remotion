@@ -9,6 +9,7 @@ import React, {
 	useLayoutEffect,
 	useMemo,
 	useRef,
+	useState,
 } from 'react';
 import {Internals} from 'remotion';
 import {seek} from '../../api/seek';
@@ -22,18 +23,12 @@ import {
 } from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
-import {
-	getInsertedElementSelection,
-	subscribeToInsertedElementSelection,
-} from '../../helpers/inserted-element-selection';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
-import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {Checkmark} from '../../icons/Checkmark';
-import {EditorPanelContext} from '../../state/editor-panels';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip} from '../ActionTooltip';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
@@ -45,13 +40,7 @@ import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscripti
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
-import {
-	finishDrawnMarkerSelection,
-	forgetMarkerTab,
-	getMarkerInsertions,
-	reconcilePendingMarkers,
-	subscribeToPendingMarkers,
-} from './pending-markers';
+import {usePendingMarkers} from './pending-markers';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
@@ -213,7 +202,7 @@ const TimelineMarkerFlag = React.memo<{
 	readonly timelineWidth: number;
 	readonly layerRef: React.RefObject<HTMLDivElement | null>;
 	readonly shouldOpenMenu: (event: MouseEvent) => boolean | Promise<boolean>;
-	readonly awaitingSelection: boolean;
+	readonly drawn: boolean;
 }>(
 	({
 		track,
@@ -228,17 +217,14 @@ const TimelineMarkerFlag = React.memo<{
 		timelineWidth,
 		layerRef,
 		shouldOpenMenu,
-		awaitingSelection,
+		drawn,
 	}) => {
 		const {scrollableRef} = useTimelineRefs();
 
 		const ref = useRef<HTMLButtonElement>(null);
+		const [wasDrawn] = useState(drawn);
 		const {onSelect, selectable, selected, selectedItems, selectionItem} =
 			useTimelineMarkerSelection(track.nodePathInfo);
-		useLayoutEffect(() => {
-			if (awaitingSelection && selected)
-				finishDrawnMarkerSelection(track.sequence.id);
-		}, [awaitingSelection, selected, track.sequence.id]);
 		const deleteTimelineItems = useDeleteTimelineItems();
 		const calculateTimeline = useTimelineCalculator();
 		const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -783,7 +769,7 @@ const TimelineMarkerFlag = React.memo<{
 						<MarkerGlyph
 							edge={edge}
 							color={color}
-							selected={selected || awaitingSelection}
+							selected={selected || (wasDrawn && track.nodePathInfo === null)}
 							rangeWidth={rangeWidth}
 						/>
 					</button>
@@ -805,30 +791,16 @@ export const TimelineMarkers: React.FC<{
 	const {scrollableRef} = useTimelineRefs();
 
 	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
-	const insertions = useSyncExternalStore(
-		subscribeToPendingMarkers,
-		getMarkerInsertions,
-		getMarkerInsertions,
-	);
-	const selection = useSyncExternalStore(
-		subscribeToInsertedElementSelection,
-		getInsertedElementSelection,
-		getInsertedElementSelection,
-	);
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
 	const layerRef = useRef<HTMLDivElement>(null);
 	const compositionId = videoConfig?.id ?? null;
-	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	const durationInFrames = videoConfig?.durationInFrames ?? 0;
 
-	useLayoutEffect(() => () => forgetMarkerTab(tabId), [tabId]);
-
-	useLayoutEffect(() => {
-		if (compositionId !== null) {
-			reconcilePendingMarkers(tabId, compositionId, markers, selection);
-		}
-	}, [tabId, compositionId, insertions, markers, selection]);
+	const {previews: pending, drawing} = usePendingMarkers(
+		compositionId,
+		markers,
+	);
 
 	const visibleMarkers = useMemo(
 		() =>
@@ -888,19 +860,13 @@ export const TimelineMarkers: React.FC<{
 			: 0;
 
 	const previews = [
-		...insertions.flatMap(({marker, mountedSequenceId}) =>
-			mountedSequenceId === null &&
-			marker.compositionId === compositionId &&
-			marker.rulerPreviewId !== null &&
-			marker.rulerPreviewId !== preview?.rulerPreviewId
-				? [marker]
-				: [],
+		...pending.filter(
+			(marker) => marker.rulerPreviewId !== preview?.rulerPreviewId,
 		),
-		...(preview ? [preview] : []),
+		...(preview
+			? [{...preview, markerId: preview.rulerPreviewId, color: null}]
+			: []),
 	];
-	const awaitingSelection = new Set(
-		insertions.map((entry) => entry.mountedSequenceId),
-	);
 
 	return (
 		<div style={container}>
@@ -922,9 +888,7 @@ export const TimelineMarkers: React.FC<{
 								timelineWidth={timelineWidth}
 								layerRef={layerRef}
 								shouldOpenMenu={shouldOpenMenu}
-								awaitingSelection={awaitingSelection.has(
-									marker.track.sequence.id,
-								)}
+								drawn={drawing.has(marker.track.sequence.id)}
 							/>
 						)),
 					)}
@@ -937,7 +901,7 @@ export const TimelineMarkers: React.FC<{
 						durationInFrames,
 					).map((markerFlag) => (
 						<div
-							key={`${range.rulerPreviewId}-${markerFlag.edge}`}
+							key={`${range.markerId}-${markerFlag.edge}`}
 							aria-hidden
 							style={{
 								position: 'absolute',
@@ -950,7 +914,7 @@ export const TimelineMarkers: React.FC<{
 						>
 							<MarkerGlyph
 								edge={markerFlag.edge}
-								color={Internals.DEFAULT_MARKER_COLOR}
+								color={range.color ?? Internals.DEFAULT_MARKER_COLOR}
 								selected
 								rangeWidth={getRangeWidth(markerFlag)}
 							/>

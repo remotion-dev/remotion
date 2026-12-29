@@ -604,7 +604,7 @@ For example, if the left panel has ID `p1` and its active tab has ID `t1`, this 
 
 Panel tools return the targeted `panelId` and `tabId` with their results. The tab ID is `null` if the panel has no active tab.
 
-Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closing and reopening a panel or tab. Read sequence and marker IDs from the target panel, since the same composition can have different runtime IDs in each panel.
+Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closing and reopening a panel or tab. Read sequence IDs from the target panel. Panels showing the same composition share marker IDs.
 
 ### `open_tab`
 
@@ -1697,7 +1697,7 @@ If the guide is selected in that panel, selection moves to the next guide in the
 
 ### `get_markers`
 
-Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately in every view of the composition. Each panel has its own selection and marker IDs. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
+Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately in every view of the composition. Each panel has its own selection. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
 
 ```ts title="Input"
 {
@@ -1731,7 +1731,7 @@ Includes markers whose entire range falls outside the composition. The ruler sho
 
 ##### `markerId`
 
-The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. A newly added marker keeps its ID in the originating panel when it first appears on the ruler. A later remount can give it a new ID.
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. You can use the same ID in either panel showing the composition. A new marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
 
 ##### `from`
 
@@ -1845,7 +1845,7 @@ Required. A CSS color. `null` uses the default color `#0b84f3`.
 }
 ```
 
-The output means that the marker was saved to source. [`get_markers`](#get_markers) includes it as soon as the edit begins. Studio selects it when its source is available and the original tab is still active in that panel.
+The output means that the marker was saved to source. [`get_markers`](#get_markers) includes it as soon as the edit begins, even if you switch or close the original tab while saving. Studio selects it in the original tab if that tab is still active in its panel when the source becomes available.
 
 Invalid inputs cause an error before anything changes. If the marker cannot be added, the tool returns the reason as an error and Studio shows the same notification as for its own action.
 

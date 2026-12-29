@@ -1,12 +1,9 @@
-import type {EditorMarker} from '@remotion/sdk';
+import {getEditorSelectionItemKey, type EditorMarker} from '@remotion/sdk';
+import {useLayoutEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
-import {
-	getInsertedElementSelection,
-	type PendingInsertedElementSelection,
-} from '../../helpers/inserted-element-selection';
+import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 
 export type PendingMarker = {
-	readonly tabId: string | null;
 	readonly markerId: string;
 	readonly rulerPreviewId: number | null;
 	readonly compositionId: string;
@@ -18,165 +15,199 @@ export type PendingMarker = {
 	readonly existingMarkerIds: ReadonlySet<string>;
 };
 
-type MarkerInsertion = {
-	readonly marker: PendingMarker;
-	readonly mountedSequenceId: string | null;
-	readonly selection: 'saving' | PendingInsertedElementSelection | null;
+type MountedMarker = {
+	readonly markerId: string;
+	readonly source: string | null;
+	readonly instance: string;
 };
 
-let insertions: readonly MarkerInsertion[] = [];
-const markerIdsBySequenceId = new Map<
-	string,
-	Pick<PendingMarker, 'tabId' | 'markerId'>
->();
+let pendingMarkers: readonly PendingMarker[] = [];
+const timelines = new Set<{
+	readonly compositionId: string | null;
+	markers: Map<string, MountedMarker>;
+	ids: Set<string>;
+}>();
 const listeners = new Set<() => void>();
 
-export const getMarkerInsertions = () => insertions;
-export const getMarkerId = (sequenceId: string) =>
-	markerIdsBySequenceId.get(sequenceId)?.markerId ?? sequenceId;
+const getPendingMarkers = () => pendingMarkers;
+const getMountedMarkerId = (sequenceId: string) => {
+	for (const timeline of timelines) {
+		const marker = timeline.markers.get(sequenceId);
+		if (marker) return marker.markerId;
+	}
 
-export const subscribeToPendingMarkers = (listener: () => void) => {
+	return null;
+};
+
+export const getMarkerId = (sequenceId: string) =>
+	getMountedMarkerId(sequenceId) ?? sequenceId;
+
+const subscribeToPendingMarkers = (listener: () => void) => {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
 };
 
-const setInsertions = (next: readonly MarkerInsertion[]) => {
-	if (
-		next.length === insertions.length &&
-		next.every((entry, index) => entry === insertions[index])
-	)
-		return;
-
-	insertions = next;
+const setPendingMarkers = (markers: readonly PendingMarker[]) => {
+	pendingMarkers = markers;
 	for (const listener of listeners) listener();
 };
 
 export const addPendingMarker = (marker: PendingMarker) => {
-	setInsertions([
-		...insertions,
-		{marker, mountedSequenceId: null, selection: 'saving'},
-	]);
-};
-
-export const acknowledgeDrawnMarker = (
-	marker: PendingMarker,
-	nodePath: PendingInsertedElementSelection['nodePath'],
-) => {
-	const insertion = insertions.find((entry) => entry.marker === marker);
-	if (!insertion) return;
-	const request = getInsertedElementSelection();
-	const selection =
-		nodePath &&
-		request?.compositionId === marker.compositionId &&
-		request.nodePath?.absolutePath === nodePath.absolutePath &&
-		JSON.stringify(request.nodePath.nodePath) ===
-			JSON.stringify(nodePath.nodePath)
-			? request
-			: null;
-	setInsertions(
-		insertions.map((entry) =>
-			entry === insertion ? {...entry, selection} : entry,
-		),
-	);
+	setPendingMarkers([...pendingMarkers, marker]);
 };
 
 export const removePendingMarker = (marker: PendingMarker) => {
-	const remaining = insertions.filter((entry) => entry.marker !== marker);
-	if (remaining.length !== insertions.length) setInsertions(remaining);
-};
-
-export const finishDrawnMarkerSelection = (sequenceId: string) => {
-	const insertion = insertions.find(
-		(entry) => entry.mountedSequenceId === sequenceId,
-	);
-	if (insertion) removePendingMarker(insertion.marker);
+	if (pendingMarkers.includes(marker)) {
+		setPendingMarkers(pendingMarkers.filter((pending) => pending !== marker));
+	}
 };
 
 export const clearPendingMarkers = () => {
-	if (insertions.length > 0) setInsertions([]);
-};
-
-export const forgetMarkerTab = (tabId: string | null) => {
-	for (const [id, marker] of markerIdsBySequenceId) {
-		if (marker.tabId === tabId) markerIdsBySequenceId.delete(id);
-	}
-
-	setInsertions(insertions.filter((entry) => entry.marker.tabId !== tabId));
+	if (pendingMarkers.length > 0) setPendingMarkers([]);
 };
 
 const matchMountedMarkers = (
-	tabId: string | null,
 	compositionId: string,
 	markers: readonly EditorMarker[],
-): readonly MarkerInsertion[] =>
-	insertions.map((entry) => {
-		const {marker: pending} = entry;
-		if (
-			pending.tabId !== tabId ||
-			pending.compositionId !== compositionId ||
-			entry.mountedSequenceId !== null
-		)
-			return entry;
-		const inserted = markers.find(
-			({from, durationInFrames, name, children, color, track}) =>
-				from === pending.from &&
-				durationInFrames === pending.durationInFrames &&
-				name === (pending.name || null) &&
-				children === (pending.children || null) &&
-				color === (pending.color ?? Internals.DEFAULT_MARKER_COLOR) &&
-				!pending.existingMarkerIds.has(track.sequence.id) &&
-				!markerIdsBySequenceId.has(track.sequence.id),
-		);
-		if (!inserted) return entry;
-		const mountedSequenceId = inserted.track.sequence.id;
-		markerIdsBySequenceId.set(mountedSequenceId, {
-			tabId,
-			markerId: pending.markerId,
-		});
-		return {...entry, mountedSequenceId};
-	});
-
-export const reconcilePendingMarkers = (
-	tabId: string | null,
-	compositionId: string,
-	markers: readonly EditorMarker[],
-	selection: PendingInsertedElementSelection | null,
 ) => {
-	if (markerIdsBySequenceId.size > 0) {
-		const mountedIds = new Set(markers.map(({track}) => track.sequence.id));
-		for (const [id, marker] of markerIdsBySequenceId) {
-			if (marker.tabId === tabId && !mountedIds.has(id)) {
-				markerIdsBySequenceId.delete(id);
-			}
+	const bySource = new Map<string, string>();
+	const byInstance = new Map<string, string>();
+	for (const timeline of timelines) {
+		if (timeline.compositionId !== compositionId) continue;
+		for (const {markerId, source, instance} of timeline.markers.values()) {
+			if (source !== null) bySource.set(source, markerId);
+			byInstance.set(instance, markerId);
 		}
 	}
 
-	setInsertions(
-		matchMountedMarkers(tabId, compositionId, markers).filter((entry) => {
-			if (entry.marker.tabId !== tabId) return true;
-			if (entry.mountedSequenceId === null) return true;
-			return (
-				entry.marker.rulerPreviewId !== null &&
-				(entry.selection === 'saving' ||
-					(selection !== null && entry.selection === selection))
+	const matched = new Map<string, MountedMarker>();
+	const occurrences = new Map<string | null, number>();
+	const ids = new Set<string>();
+	for (const marker of markers) {
+		const {sequence, nodePathInfo} = marker.track;
+		const source =
+			nodePathInfo === null
+				? null
+				: getEditorSelectionItemKey({type: 'marker', nodePathInfo});
+		const stack = sequence.getStack();
+		const index = occurrences.get(stack) ?? 0;
+		occurrences.set(stack, index + 1);
+		const instance = `${index}:${stack}`;
+		const existing =
+			getMountedMarkerId(sequence.id) ??
+			(source === null ? null : bySource.get(source)) ??
+			byInstance.get(instance);
+		let markerId =
+			existing !== undefined && !ids.has(existing) ? existing : null;
+		if (markerId === null) {
+			const pending = pendingMarkers.find(
+				(added) =>
+					added.compositionId === compositionId &&
+					!ids.has(added.markerId) &&
+					!added.existingMarkerIds.has(sequence.id) &&
+					marker.from === added.from &&
+					marker.durationInFrames === added.durationInFrames &&
+					marker.name === (added.name || null) &&
+					marker.children === (added.children || null) &&
+					marker.color === (added.color ?? Internals.DEFAULT_MARKER_COLOR),
 			);
-		}),
+			markerId = pending?.markerId ?? sequence.id;
+		}
+
+		ids.add(markerId);
+		matched.set(sequence.id, {markerId, source, instance});
+	}
+
+	return {markers: matched, ids};
+};
+
+const retireMountedMarkers = (compositionId: string) => {
+	if (pendingMarkers.length === 0) return;
+	const views = Array.from(timelines).filter(
+		(timeline) => timeline.compositionId === compositionId,
 	);
+	if (views.length === 0) return;
+	const remaining = pendingMarkers.filter(
+		(marker) =>
+			marker.compositionId !== compositionId ||
+			views.some((view) => !view.ids.has(marker.markerId)),
+	);
+	if (remaining.length !== pendingMarkers.length) setPendingMarkers(remaining);
+};
+
+export const usePendingMarkers = (
+	compositionId: string | null,
+	markers: readonly EditorMarker[],
+) => {
+	const pending = useSyncExternalStore(
+		subscribeToPendingMarkers,
+		getPendingMarkers,
+		getPendingMarkers,
+	);
+	const timeline = useMemo(
+		() => ({
+			compositionId,
+			markers: new Map<string, MountedMarker>(),
+			ids: new Set<string>(),
+		}),
+		[compositionId],
+	);
+
+	useLayoutEffect(() => {
+		if (compositionId === null) return;
+		timelines.add(timeline);
+		return () => {
+			timelines.delete(timeline);
+			retireMountedMarkers(compositionId);
+		};
+	}, [compositionId, timeline]);
+
+	useLayoutEffect(() => {
+		if (compositionId === null) return;
+		const mounted = matchMountedMarkers(compositionId, markers);
+		timeline.markers = mounted.markers;
+		timeline.ids = mounted.ids;
+		retireMountedMarkers(compositionId);
+	}, [compositionId, timeline, markers]);
+
+	return useMemo(() => {
+		const added = pending.filter(
+			(marker) => marker.compositionId === compositionId,
+		);
+		const drawing = new Set<string>();
+		if (compositionId === null || added.length === 0) {
+			return {previews: added, drawing};
+		}
+
+		const mounted = matchMountedMarkers(compositionId, markers);
+		const drawn = new Set(
+			added
+				.filter((marker) => marker.rulerPreviewId !== null)
+				.map((marker) => marker.markerId),
+		);
+		for (const [sequenceId, {markerId}] of mounted.markers) {
+			if (drawn.has(markerId)) drawing.add(sequenceId);
+		}
+
+		return {
+			previews: added.filter(({markerId}) => !mounted.ids.has(markerId)),
+			drawing,
+		};
+	}, [compositionId, markers, pending]);
 };
 
 export const getOptimisticMarkers = (
-	tabId: string | null,
 	compositionId: string,
 	markers: readonly EditorMarker[],
 ) => {
-	setInsertions(matchMountedMarkers(tabId, compositionId, markers));
+	const {markers: mounted, ids} = matchMountedMarkers(compositionId, markers);
 	return [
 		...markers.map((marker) => ({
 			...marker,
-			markerId: getMarkerId(marker.track.sequence.id),
+			markerId: mounted.get(marker.track.sequence.id)!.markerId,
 		})),
-		...insertions.flatMap(({marker, mountedSequenceId}) =>
-			marker.compositionId === compositionId && mountedSequenceId === null
+		...pendingMarkers.flatMap((marker) =>
+			marker.compositionId === compositionId && !ids.has(marker.markerId)
 				? [
 						{
 							markerId: marker.markerId,
