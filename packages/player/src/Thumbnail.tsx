@@ -29,6 +29,7 @@ import type {ThumbnailMethods} from './player-methods.js';
 import type {ErrorFallback, RenderLoading} from './PlayerUI.js';
 import {PLAYER_COMP_ID, SharedPlayerContexts} from './SharedPlayerContext.js';
 import ThumbnailUI from './ThumbnailUI.js';
+import {usePlayerStyles} from './use-player-styles.js';
 import type {PropsIfHasProps} from './utils/props-if-has-props.js';
 
 export type ThumbnailProps<
@@ -85,6 +86,8 @@ const ThumbnailFn = <
 			window.remotion_isPlayer = true;
 		}, []);
 	}
+
+	usePlayerStyles(overrideInternalClassName ?? null, logLevel);
 
 	const rootRef = useRef<ThumbnailMethods>(null);
 	const audioAndVideoTags = useRef<PlayableMediaTag[]>([]);

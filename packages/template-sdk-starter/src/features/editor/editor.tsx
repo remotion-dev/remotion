@@ -191,6 +191,14 @@ export const Editor: React.FC<{
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
     onClipboardEvent: onPreviewClipboardEvent,
+    onMediaDrop: ({ url, dropPosition }) =>
+      void actions.addMedia({
+        url,
+        acceptDataUrl: false,
+        dropPosition,
+        frame: playback.getSnapshot().frame,
+        preferCompositionStart: true,
+      }),
     onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
   });
@@ -308,7 +316,7 @@ export const Editor: React.FC<{
   });
 
   useEffect(() => {
-    actions.selectDuplicatedLayers();
+    actions.selectNewLayers();
   }, [actions, layers, state.appliedFiles, state.files]);
 
   useEffect(() => {

@@ -6,10 +6,9 @@ import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getCanvasFileType} from '../helpers/get-preview-file-type';
 import {pickColor} from '../helpers/pick-color';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {CheckerboardContext} from '../state/checkerboard';
 import {EditorShowGuidesContext} from '../state/editor-guides';
@@ -22,7 +21,6 @@ import {SidebarContext} from '../state/sidebar';
 import {Transform3DModeStateContext} from '../state/transform-3d-mode';
 import {askAiModalRef} from './AskAiModal';
 import {useCompositionNavigation} from './CompositionSelector';
-import {explorerSidebarTabs} from './ExplorerPanelRef';
 import {showNotification} from './Notifications/NotificationCenter';
 import {rotateFieldKey} from './selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
@@ -66,9 +64,7 @@ export const GlobalKeybindings: React.FC = () => {
 	);
 	const showGuides = canvasContent?.type === 'composition';
 	const showCanvasViewControls =
-		showGuides ||
-		(canvasContent?.type === 'asset' &&
-			getPreviewFileType(canvasContent.asset) === 'video');
+		showGuides || getCanvasFileType(canvasContent) === 'video';
 
 	useEffect(() => {
 		if (!showCanvasViewControls) return;
@@ -213,11 +209,7 @@ export const GlobalKeybindings: React.FC = () => {
 			return;
 		}
 
-		const renderButton = document.getElementById(
-			'render-modal-button',
-		) as HTMLDivElement;
-
-		renderButton.click();
+		document.getElementById('render-modal-button')?.click();
 	}, [video]);
 
 	useEffect(() => {
@@ -225,12 +217,9 @@ export const GlobalKeybindings: React.FC = () => {
 			event: 'keydown',
 			action: 'quickSwitcher',
 			callback: () => {
-				const panel = getStudioExperimentalNewLayout()
-					? selectedSidebarPanel
-					: explorerSidebarTabs.current?.getSelectedPanel();
 				setSelectedModal({
 					type: 'quick-switcher',
-					mode: panel === 'assets' ? 'assets' : 'compositions',
+					mode: selectedSidebarPanel === 'assets' ? 'assets' : 'compositions',
 					invocationTimestamp: Date.now(),
 					assetSelection: null,
 					compositionSelection: null,

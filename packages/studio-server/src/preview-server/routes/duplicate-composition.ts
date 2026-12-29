@@ -69,7 +69,7 @@ export const duplicateCompositionHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Duplicate composition "${request.idToDuplicate}" as "${request.newId}"`,
+					actionLabel: 'Composition Duplication',
 					entryType: 'duplicate-composition',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

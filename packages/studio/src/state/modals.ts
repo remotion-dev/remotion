@@ -41,7 +41,6 @@ import type {CompType} from '../components/NewComposition/DuplicateComposition';
 import type {QuickSwitcherMode} from '../components/QuickSwitcher/NoResults';
 import type {RenderType} from '../components/RenderModal/RenderModalAdvanced';
 import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
-import type {SettingsTab} from '../helpers/settings-tab-availability';
 
 export type WebRenderModalState = {
 	type: 'web-render';
@@ -78,6 +77,7 @@ export type ServerRenderRetrySettings = {
 	outName: string;
 	crf: number | null;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	disallowParallelEncoding: boolean;
 	sequenceImageFormat: VideoImageFormat | null;
 };
@@ -286,11 +286,6 @@ export type ModalState =
 	| {
 			type: 'input-props-override';
 	  }
-	| {
-			type: 'settings';
-			initialTab: SettingsTab;
-			initialPublicLicenseKey: string | null;
-	  }
 	| RenderModalState
 	| WebRenderModalState
 	| {
@@ -386,7 +381,6 @@ export type ModalState =
 				fileTypes: {
 					extensions: string[];
 					description: string;
-					importLabel: string;
 				} | null;
 				onSelectFile: () => void;
 				onSelected: (asset: StaticFile) => void;

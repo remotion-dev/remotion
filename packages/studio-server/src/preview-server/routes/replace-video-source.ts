@@ -28,7 +28,7 @@ export const replaceVideoSourceHandler: ApiHandler<
 					},
 				],
 			}),
-		actionLabel: 'Remove video background',
+		actionLabel: 'Video Background Removal',
 		logMessage: 'Removed video background',
 		entryType: 'replace-video-source',
 	}).then(

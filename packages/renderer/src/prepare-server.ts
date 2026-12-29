@@ -54,78 +54,32 @@ export const prepareServer = async ({
 	forceIPv4,
 	sampleRate,
 }: PrepareServerOptions): Promise<RemotionServer> => {
-	const downloadMap = makeDownloadMap(sampleRate);
-	Log.verbose(
-		{indent, logLevel},
-		'Created directory for temporary files',
-		downloadMap.assetDir,
-	);
-
-	if (isServeUrl(webpackConfigOrServeUrl)) {
-		const {
-			port: offthreadPort,
-			close: closeProxy,
-			compositor: comp,
-		} = await serveStatic(null, {
-			port,
-			downloadMap,
-			remotionRoot,
-			offthreadVideoThreads,
-			logLevel,
-			indent,
-			offthreadVideoCacheSizeInBytes,
-			binariesDirectory,
-			forceIPv4,
-		});
-
-		const normalized = normalizeServeUrl(webpackConfigOrServeUrl);
-
-		let remoteSourceMap: AnySourceMapConsumer | null = null;
-
-		getSourceMapFromRemoteUrl(getBundleMapUrlFromServeUrl(normalized))
-			.then((s) => {
-				remoteSourceMap = s;
-			})
-			.catch((err) => {
-				Log.verbose(
-					{indent, logLevel},
-					'Could not fetch sourcemap for ',
-					normalized,
-					err,
-				);
-			});
-
-		return Promise.resolve({
-			serveUrl: normalized,
-			closeServer: () => {
-				cleanDownloadMap(downloadMap);
-				remoteSourceMap?.destroy();
-				remoteSourceMap = null;
-				return closeProxy();
-			},
-			offthreadPort,
-			compositor: comp,
-			sourceMap: () => remoteSourceMap,
-			downloadMap,
-		});
+	const remote = isServeUrl(webpackConfigOrServeUrl);
+	if (!remote) {
+		const indexFile = path.join(webpackConfigOrServeUrl, 'index.html');
+		if (!existsSync(indexFile)) {
+			throw new Error(
+				`Tried to serve the Webpack bundle on a HTTP server, but the file ${indexFile} does not exist. Is this a valid path to a Webpack bundle?`,
+			);
+		}
 	}
 
-	// Check if the path has a `index.html` file
-	const indexFile = path.join(webpackConfigOrServeUrl, 'index.html');
-	const exists = existsSync(indexFile);
-	if (!exists) {
-		throw new Error(
-			`Tried to serve the Webpack bundle on a HTTP server, but the file ${indexFile} does not exist. Is this a valid path to a Webpack bundle?`,
-		);
-	}
-
-	let localSourceMap: AnySourceMapConsumer | null = null;
-
-	getSourceMapFromLocalFile(
-		path.join(webpackConfigOrServeUrl, NoReactInternals.bundleName),
-	)
+	const remoteUrl = remote ? normalizeServeUrl(webpackConfigOrServeUrl) : null;
+	let sourceMap: AnySourceMapConsumer | null = null;
+	let closed = false;
+	const sourceMapPromise = remoteUrl
+		? getSourceMapFromRemoteUrl(getBundleMapUrlFromServeUrl(remoteUrl))
+		: getSourceMapFromLocalFile(
+				path.join(webpackConfigOrServeUrl, NoReactInternals.bundleName),
+			);
+	sourceMapPromise
 		.then((s) => {
-			localSourceMap = s;
+			if (closed) {
+				s?.destroy();
+				return;
+			}
+
+			sourceMap = s;
 		})
 		.catch((err) => {
 			Log.verbose(
@@ -136,11 +90,27 @@ export const prepareServer = async ({
 			);
 		});
 
+	const downloadMap = makeDownloadMap(sampleRate);
+	Log.verbose(
+		{indent, logLevel},
+		'Created directory for temporary files',
+		downloadMap.assetDir,
+	);
+
+	const cleanup = () => {
+		closed = true;
+		sourceMap?.destroy();
+		sourceMap = null;
+		if (downloadMap.cleanupOnServerClose) {
+			cleanDownloadMap(downloadMap);
+		}
+	};
+
 	const {
 		port: serverPort,
 		close,
 		compositor,
-	} = await serveStatic(webpackConfigOrServeUrl, {
+	} = await serveStatic(remote ? null : webpackConfigOrServeUrl, {
 		port,
 		downloadMap,
 		remotionRoot,
@@ -150,14 +120,15 @@ export const prepareServer = async ({
 		offthreadVideoCacheSizeInBytes,
 		binariesDirectory,
 		forceIPv4,
+	}).catch((err) => {
+		cleanup();
+		throw err;
 	});
 
-	return Promise.resolve({
+	return {
 		closeServer: async (force: boolean) => {
-			localSourceMap?.destroy();
-			localSourceMap = null;
-			cleanDownloadMap(downloadMap);
-			if (!force) {
+			cleanup();
+			if (!remote && !force) {
 				await waitForSymbolicationToBeDone();
 			}
 
@@ -165,12 +136,12 @@ export const prepareServer = async ({
 		},
 		// This should be kept localhost, even if the server is bound to ::1,
 		// to prevent "Failed to load resource: net::ERR_FAILED  Access to image at 'http://localhost:3000/proxy?src=http%3A%2F%2F%5B%3A%3A%5D%3A3000%2Fpublic%2Fframer.webm&time=0&transparent=false' from origin 'http://[::]:3000' has been blocked by CORS policy: The request client is not a secure context and the resource is in more-private address space `local`".
-		serveUrl: `http://localhost:${serverPort}`,
+		serveUrl: remoteUrl ?? `http://localhost:${serverPort}`,
 		offthreadPort: serverPort,
 		compositor,
-		sourceMap: () => localSourceMap,
+		sourceMap: () => sourceMap,
 		downloadMap,
-	});
+	};
 };
 
 export const makeOrReuseServer = async (

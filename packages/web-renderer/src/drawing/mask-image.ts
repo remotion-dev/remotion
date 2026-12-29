@@ -43,6 +43,10 @@ export type MaskImageInfo =
 			composite: string;
 	  };
 
+export const isGradientMask = (mask: MaskImageInfo | null) =>
+	mask?.type === 'layers' &&
+	mask.layers.every((layer) => layer?.type === 'gradient');
+
 export const getMaskImageValue = (
 	computedStyle: CSSStyleDeclaration,
 ): string | null => {
@@ -394,13 +398,4 @@ export const parseMaskImage = (
 		},
 		layers,
 	};
-};
-
-export const hasUrlMaskImage = (style: CSSStyleDeclaration) => {
-	const value = getMaskImageValue(style);
-	return value
-		? splitAtTopLevel(value, ',').some((layer) =>
-				layer.toLowerCase().startsWith('url('),
-			)
-		: false;
 };

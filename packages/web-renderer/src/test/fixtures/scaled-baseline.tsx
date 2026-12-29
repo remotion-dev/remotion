@@ -3,7 +3,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 // A half CSS pixel at zoom 2 scrolls the content by one layout pixel.
 // Use the inverse zoom on the captions to keep their font size constant.
 const scrollColumn = 80;
-const scrollRow = 30;
+const scrollRow = 26;
 const ScrolledCaptions = ({
 	column,
 	rowHeight,
@@ -50,14 +50,16 @@ const ScrolledCaptions = ({
 	</AbsoluteFill>
 );
 
-// Remove extra whitespace from the 16px and 22px rows only. The row
-// centers shift by 8, 20, 24 and 24 CSS pixels, integral at all test scales.
 // Keep each column on integral device pixels at the tested scale. The
 // percentage translation needs extra room to the right of the glyphs.
 const columnFor = (frame: number) =>
 	frame === 22 ? 132 : frame === 4 ? 124 : 122;
 
-const compactRows = [20, 28, 36, 36];
+// Keep shifts of row centers integral in device pixels at fractional scales.
+const rowsFor = (frame: number) =>
+	frame === 4 || frame === 8 || frame === 12
+		? [20, 28, 36, 36]
+		: [18, 24, 30, 32];
 
 const Component = ({
 	compact,
@@ -66,13 +68,15 @@ const Component = ({
 	readonly compact: boolean;
 	readonly column?: number;
 }) => {
+	const frame = useCurrentFrame();
+	const compactRows = rowsFor(frame);
 	const rowHeight = (i: number) =>
 		compact ? compactRows[Math.floor(i / 4)] : 60;
 	const rowTop = (i: number) =>
 		compact
 			? compactRows.slice(0, Math.floor(i / 4)).reduce((sum, h) => sum + h, 0)
 			: Math.floor(i / 4) * 60;
-	const frame = useCurrentFrame();
+
 	if (frame === 19)
 		return (
 			<ScrolledCaptions
@@ -223,7 +227,7 @@ export const baselineForFrame = (frame: number) => {
 				? scaledBaseline.height
 				: frame === 19
 					? 4 * scrollRow
-					: compactRows.reduce((sum, h) => sum + h, 0),
+					: rowsFor(frame).reduce((sum, h) => sum + h, 0),
 		component: () => <Component compact={frame !== 16} column={column} />,
 	};
 };

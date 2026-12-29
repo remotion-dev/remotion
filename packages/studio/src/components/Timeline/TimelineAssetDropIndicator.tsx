@@ -3,7 +3,7 @@ import {Internals} from 'remotion';
 import {RULER_COLOR} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {TimelineAssetDropFrameContext} from './timeline-asset-drop-context';
-import {sliderAreaRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
 const indicator: React.CSSProperties = {
@@ -17,6 +17,8 @@ const indicator: React.CSSProperties = {
 };
 
 export const TimelineAssetDropIndicator: React.FC = () => {
+	const {sliderAreaRef} = useTimelineRefs();
+
 	const frame = useContext(TimelineAssetDropFrameContext);
 	const timelineWidth = useContext(TimelineWidthContext);
 	const videoConfig = Internals.useUnsafeVideoConfig();

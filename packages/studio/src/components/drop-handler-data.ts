@@ -3,7 +3,6 @@ import {
 	type ComponentDragData,
 	type DragPreviewMetadata,
 } from '@remotion/studio-protocol';
-import {hasRemoteAssetDragData} from '../helpers/remote-asset-drag';
 import {
 	getCompositionDragPreviewMetadata,
 	parseCompositionDragData,
@@ -55,7 +54,9 @@ export const isRemoteAssetDragEvent = (event: DragEvent): boolean => {
 		!isComponentDragEvent(event) &&
 		!isElementDragEvent(event) &&
 		!isSfxDragEvent(event) &&
-		hasRemoteAssetDragData(event.dataTransfer)
+		['text/uri-list', 'text/html', 'text/plain'].some((type) =>
+			event.dataTransfer?.types.includes(type),
+		)
 	);
 };
 

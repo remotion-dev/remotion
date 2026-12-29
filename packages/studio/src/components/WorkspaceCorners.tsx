@@ -1,5 +1,6 @@
-import React from 'react';
+import React, {useContext} from 'react';
 import {TIMELINE_BACKGROUND_COLOR, TRANSPARENT} from '../helpers/colors';
+import {EditorPanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {WORKSPACE_CORNER_RADIUS} from './layout';
 
 const workspaceCorner: React.CSSProperties = {
@@ -22,9 +23,17 @@ const bottomCorner: React.CSSProperties = {
 	backgroundImage: `radial-gradient(circle at top right, ${cornerColors})`,
 };
 
-export const WorkspaceCorners: React.FC = () => (
-	<>
-		<span aria-hidden style={topCorner} />
-		<span aria-hidden style={bottomCorner} />
-	</>
-);
+export const WorkspaceCorners: React.FC = () => {
+	const {panels} = useContext(EditorPanelsContext);
+	const panel = useContext(EditorPanelContext);
+	if (panel !== panels[0]) {
+		return null;
+	}
+
+	return (
+		<>
+			<span aria-hidden style={topCorner} />
+			<span aria-hidden style={bottomCorner} />
+		</>
+	);
+};

@@ -17,8 +17,9 @@ export const getRootCompositionMenuItems = ({
 	setSelectedModal: (value: SetStateAction<ModalState | null>) => void;
 	compositionSortOrder: CompositionSortOrder;
 	setCompositionSortOrder: (sortOrder: CompositionSortOrder) => void;
-}): ComboboxValue[] => {
-	return [
+}) => {
+	const creationDisabled = readOnlyStudio || connectionStatus !== 'connected';
+	const creationItems: ComboboxValue[] = [
 		{
 			id: 'new-root-composition',
 			keyHint: null,
@@ -38,7 +39,7 @@ export const getRootCompositionMenuItems = ({
 			subMenu: null,
 			type: 'item',
 			value: 'new-root-composition',
-			disabled: readOnlyStudio || connectionStatus !== 'connected',
+			disabled: creationDisabled,
 		},
 		{
 			id: 'new-root-folder',
@@ -56,12 +57,10 @@ export const getRootCompositionMenuItems = ({
 			subMenu: null,
 			type: 'item',
 			value: 'new-root-folder',
-			disabled: readOnlyStudio || connectionStatus !== 'connected',
+			disabled: creationDisabled,
 		},
-		{
-			id: 'sort-compositions-divider',
-			type: 'divider',
-		},
+	];
+	const sortItems: ComboboxValue[] = [
 		{
 			id: 'sort-compositions-header',
 			label: 'Sort',
@@ -94,4 +93,11 @@ export const getRootCompositionMenuItems = ({
 			value: 'alphabetical' as CompositionSortOrder,
 		},
 	];
+	const allItems: ComboboxValue[] = [
+		...creationItems,
+		{id: 'sort-compositions-divider', type: 'divider'},
+		...sortItems,
+	];
+
+	return {creationItems, creationDisabled, sortItems, allItems};
 };

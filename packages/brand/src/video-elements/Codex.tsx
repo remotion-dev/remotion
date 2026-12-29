@@ -352,7 +352,7 @@ export const CodexComposer: React.FC<{
 						translate: '-3px 0',
 					}}
 				>
-					GPT-6.1 Sol
+					GPT-6.3 Astra
 				</span>
 				<span
 					style={{

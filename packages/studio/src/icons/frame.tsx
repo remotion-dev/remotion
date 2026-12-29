@@ -1,5 +1,5 @@
 import type {SVGProps} from 'react';
-import {CURRENT_COLOR_LOWERCASE} from '../helpers/colors';
+import {CURRENT_COLOR} from '../helpers/colors';
 
 export const PicIcon = ({
 	color,
@@ -18,7 +18,7 @@ export const PicIcon = ({
 			viewBox={`0 0 ${size} ${size}`}
 			{...props}
 			fill="none"
-			stroke={color ?? CURRENT_COLOR_LOWERCASE}
+			stroke={color ?? CURRENT_COLOR}
 			strokeWidth={1}
 		>
 			<rect x={0.5} y={1.5} width={size - 1} height={size - 3} rx={1.5} />

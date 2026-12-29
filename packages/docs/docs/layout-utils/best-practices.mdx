@@ -199,13 +199,9 @@ export const MyComp: React.FC = () => {
 };
 ```
 
-### Use the `validateFontIsLoaded` option<AvailableFrom v="4.0.136"/>
+### Use the `validateFontIsLoaded` option
 
-[`measureText()`](/docs/layout-utils/measure-text), [`fitText()`](/docs/layout-utils/fit-text), [`fillTextBox()`](/docs/layout-utils/fill-text-box), and [`fitTextOnNLines()`](/docs/layout-utils/fit-text-on-n-lines) validate that the font family you passed is actually loaded when `validateFontIsLoaded` is enabled.
-
-Starting with Remotion 5.0, `validateFontIsLoaded` defaults to `true`. Pass `validateFontIsLoaded: false` to disable the check.
-
-This takes a second measurement with the fallback font and if it produces the same measurements, it assumes the fallback font was used and will throw an error.
+Set `validateFontIsLoaded: true` to throw an error if you measure text before the required font has loaded.
 
 ## Match all font properties
 

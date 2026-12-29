@@ -19,6 +19,7 @@ const Component = () => {
 						'repeating-linear-gradient(35deg, #f05 0 9px, #48e 9px 18px)',
 					backgroundPositionX: frame === 0 ? 0 : 5,
 					backgroundRepeat: frame === 2 ? 'repeat' : 'no-repeat',
+					transform: frame === 2 ? 'translateX(4px)' : 'none',
 				}}
 			/>
 			<div

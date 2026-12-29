@@ -8,6 +8,7 @@ import type {
 	BatchUpdateSequenceKeyframeSettings,
 	KeyframeMutationResult,
 } from '@remotion/studio-shared';
+import {getHistoryKeyframeLabel} from '@remotion/studio-shared';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
@@ -236,10 +237,7 @@ export const batchUpdateKeyframeSettings = ({
 		})),
 		logLevel,
 		remotionRoot,
-		actionLabel:
-			totalUpdates === 1
-				? 'Update keyframe settings'
-				: `Update ${totalUpdates} keyframe settings`,
+		actionLabel: `${getHistoryKeyframeLabel(totalUpdates)} Settings Change`,
 		entryType: sequenceKeyframes.length > 0 ? 'sequence-props' : 'effect-props',
 		suppressHmrOnFileRestore: true,
 		undoRedoNavigation: null,

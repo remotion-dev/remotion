@@ -1,0 +1,54 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-referencing-items.png
+title: Referencing items for agents
+sidebar_label: Reference items
+crumb: 'Remotion Studio'
+---
+
+In the [Studio](/docs/studio), you can select items and copy their location in code, so that agents know what to edit.
+
+<Step>1</Step> Right-click something.<br />
+<Step>2</Step> Choose `Copy context for agents`.<br />
+<Step>3</Step> Paste the reference into your agent and describe your change.
+
+<video
+  src="https://remotion.media/docs/studio/referencing-items-322fd4252f8e.mp4"
+  autoPlay
+  loop
+  muted
+  playsInline
+  aria-label="Right-clicking a sequence on the timeline and choosing Copy context for agents"
+  width={1152}
+  height={540}
+  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
+/>
+
+The item's name, file path and line number will be copied, for example: `Title in src/Intro.tsx:24`
+
+## What you can reference
+
+The following items can be right-clicked:
+
+- A [composition](/docs/terminology/composition) or folder
+- An item on the timeline
+- A layer on the canvas
+- A property such as `Opacity`
+- An [effect](/docs/effects) or an effect property
+- A keyframe
+- The easing line between two keyframes
+- A [marker](/docs/studio/markers)
+
+## Referencing multiple items
+
+Multi-selection is supported.<br />
+Hold <kbd>⌘</kbd> on macOS or <kbd>Ctrl</kbd> on Windows and Linux while clicking sequences on the timeline.
+
+## Double-click to copy
+
+By default, double-clicking something does open it in your code editor. You can change the default by going to `Settings → Apps`, set [`Double-click action`](/docs/options/double-click-action) to `Copy context for agents`.
+
+## See also
+
+- [Open in code editor](/docs/studio/open-in-editor)
+- [Keyboard shortcuts](/docs/studio/shortcuts)
+- [WebMCP](/docs/agents/webmcp)

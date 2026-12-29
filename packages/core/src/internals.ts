@@ -49,6 +49,7 @@ import type {CompositionManagerContext} from './CompositionManagerContext.js';
 import {
 	CompositionManager,
 	CompositionManagerRefContext,
+	StudioCanvasContext,
 	CompositionSetters,
 } from './CompositionManagerContext.js';
 import {CompositionManagerProvider} from './CompositionManagerProvider.js';
@@ -198,7 +199,12 @@ import {
 	getPlaybackState,
 	getPlaybackSegments,
 } from './playback-rate.js';
-import {portalNode, setPortalNodeCurrentScale} from './portal-node.js';
+import {
+	portalNode,
+	createCompositionPortal,
+	CompositionPortalContext,
+	useCompositionPortal,
+} from './portal-node.js';
 import {PrefetchProvider} from './prefetch-state.js';
 import {usePreload} from './prefetch.js';
 import {PremountContext} from './PremountContext.js';
@@ -274,6 +280,7 @@ import {
 	VisualModePropStatusesRefContext,
 	VisualModePropStatusesSubscriptionContext,
 	VisualModeSettersContext,
+	VisualModeProvider,
 	type CanUpdateEffectPropsResponse,
 	type CanUpdateEffectPropsResponseFalse,
 	type CanUpdateEffectPropsResponseTrue,
@@ -477,6 +484,7 @@ export const Internals = {
 	VisualModeDragOverridesContext,
 	VisualModeDragOverridesRefContext,
 	VisualModeSettersContext,
+	VisualModeProvider,
 	SequenceManagerProvider,
 	SequenceManagerRefContext,
 	SequenceRegistryContext,
@@ -544,7 +552,10 @@ export const Internals = {
 	getPreviewDomElement,
 	compositionsRef,
 	portalNode,
-	setPortalNodeCurrentScale,
+	createCompositionPortal,
+	CompositionPortalContext,
+	useCompositionPortal,
+	StudioCanvasContext,
 	waitForRoot,
 	SetTimelineContext,
 	CanUseRemotionHooksProvider,

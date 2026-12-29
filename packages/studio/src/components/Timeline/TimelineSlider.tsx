@@ -1,5 +1,4 @@
 import React, {
-	createRef,
 	useCallback,
 	useContext,
 	useImperativeHandle,
@@ -9,8 +8,7 @@ import React, {
 import {Internals, useVideoConfig} from 'remotion';
 import {TIMELINE_PLAYHEAD_COLOR} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
-import {getCurrentDuration, getCurrentFrame} from './imperative-state';
-import {scrollableRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineSliderHandle} from './TimelineSliderHandle';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
@@ -62,10 +60,6 @@ const getTimelineSliderTransform = ({
 	return `translateX(${left - scrollLeft - PLAYHEAD_CENTER_OFFSET}px)`;
 };
 
-export const redrawTimelineSliderFast = createRef<{
-	draw: (frame: number, width?: number) => void;
-}>();
-
 export const TimelineSlider: React.FC = () => {
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
@@ -79,6 +73,13 @@ export const TimelineSlider: React.FC = () => {
 const TimelineSliderInner: React.FC<{
 	readonly timelineWidth: number;
 }> = ({timelineWidth}) => {
+	const {
+		scrollableRef,
+		getCurrentFrame,
+		redrawTimelineSliderFast,
+		getCurrentDuration,
+	} = useTimelineRefs();
+
 	const videoConfig = useVideoConfig();
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const ref = useRef<HTMLDivElement>(null);
@@ -98,7 +99,7 @@ const TimelineSliderInner: React.FC<{
 				width: timelineWidth,
 			});
 		},
-		[timelineWidth, videoConfig.durationInFrames],
+		[timelineWidth, videoConfig.durationInFrames, scrollableRef],
 	);
 
 	useLayoutEffect(() => {
@@ -119,7 +120,7 @@ const TimelineSliderInner: React.FC<{
 		return () => {
 			scrollable.removeEventListener('scroll', onScroll);
 		};
-	}, [draw]);
+	}, [draw, getCurrentFrame, scrollableRef]);
 
 	useImperativeHandle(redrawTimelineSliderFast, () => {
 		return {
@@ -137,7 +138,7 @@ const TimelineSliderInner: React.FC<{
 				});
 			},
 		};
-	}, [timelineWidth]);
+	}, [timelineWidth, getCurrentDuration, scrollableRef]);
 
 	return (
 		<div style={clippingContainer}>

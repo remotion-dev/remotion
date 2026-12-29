@@ -520,7 +520,7 @@ export const SelectedOutlinePathPoints: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: pathDrag.clientId,
-					actionLabel: 'Edit path point',
+					actionLabel: 'Path Point Edit',
 				});
 
 				promise
