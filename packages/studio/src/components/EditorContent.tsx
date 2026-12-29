@@ -1,20 +1,21 @@
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import {AudioLevelsContext} from '../state/audio-levels';
+import {ActivePanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {Diagnostics} from './Diagnostics';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
+import {PanelToolbar} from './PanelToolbar';
+import {SettingsCanvas} from './SettingsCanvas';
 import {SplitterContainer} from './Splitter/SplitterContainer';
 import {SplitterElement} from './Splitter/SplitterElement';
 import {SplitterHandle} from './Splitter/SplitterHandle';
-import {SplitterImperativeProvider} from './Splitter/SplitterImperativeContext';
-import {StudioPanels} from './StudioPanels';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
 import {Timeline} from './Timeline/Timeline';
-import {timelineViewportRef} from './Timeline/timeline-refs';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {TimelineEmptyState} from './Timeline/TimelineEmptyState';
 import {TimelineKeyframeDragStateProvider} from './Timeline/TimelineKeyframeDragState';
 import {
@@ -23,6 +24,7 @@ import {
 } from './Timeline/TimelineSelection';
 import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
 import {WebMcp} from './WebMcp';
+import {WorkspaceCorners} from './WorkspaceCorners';
 
 const noop = () => undefined;
 
@@ -57,9 +59,12 @@ const StudioClearSelectionArea: React.FC<{
 };
 
 export const EditorContent: React.FC<{
-	readonly readOnlyStudio: boolean;
 	readonly children: React.ReactNode;
-}> = ({readOnlyStudio, children}) => {
+}> = ({children}) => {
+	const {timelineViewportRef} = useTimelineRefs();
+
+	const active = useContext(ActivePanelContext);
+	const {panels} = useContext(EditorPanelsContext);
 	const {visible: audioLevelsVisible} = useContext(AudioLevelsContext);
 	const {canvasContent, currentAssetMetadata} = useContext(
 		Internals.CompositionManager,
@@ -118,22 +123,30 @@ export const EditorContent: React.FC<{
 	return (
 		<TimelineTickFormatProvider>
 			<TimelineSelectionProvider>
-				<SplitterImperativeProvider>
-					<WebMcp />
-					<Diagnostics />
-					<Transform3DModeStateProvider>
-						<StudioClearSelectionArea>
-							<InitialCompositionLoader />
-							<TitleUpdater />
-							<GlobalKeybindings />
-							<StudioPanels readOnlyStudio={readOnlyStudio}>
+				{panels.length === 1 ? <WebMcp /> : null}
+				{active ? <Diagnostics /> : null}
+				<Transform3DModeStateProvider>
+					<StudioClearSelectionArea>
+						<InitialCompositionLoader />
+						{active ? (
+							<>
+								<TitleUpdater />
+								<GlobalKeybindings />
+							</>
+						) : null}
+						<PanelToolbar />
+						<div style={{...container, position: 'relative'}}>
+							{canvasContent?.type === 'settings' ? (
+								<SettingsCanvas />
+							) : (
 								<TimelineKeyframeDragStateProvider>
 									{content}
 								</TimelineKeyframeDragStateProvider>
-							</StudioPanels>
-						</StudioClearSelectionArea>
-					</Transform3DModeStateProvider>
-				</SplitterImperativeProvider>
+							)}
+							<WorkspaceCorners />
+						</div>
+					</StudioClearSelectionArea>
+				</Transform3DModeStateProvider>
 			</TimelineSelectionProvider>
 		</TimelineTickFormatProvider>
 	);

@@ -54,7 +54,7 @@ import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import {scrollableRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
 	getTimelineSelectionInteraction,
@@ -228,6 +228,8 @@ const TimelineMarkerFlag = React.memo<{
 		shouldOpenMenu,
 		awaitingSelection,
 	}) => {
+		const {scrollableRef} = useTimelineRefs();
+
 		const ref = useRef<HTMLButtonElement>(null);
 		const {onSelect, selectable, selected, selectedItems, selectionItem} =
 			useTimelineMarkerSelection(track.nodePathInfo);
@@ -738,11 +740,14 @@ const TimelineMarkerFlag = React.memo<{
 			[frame, onSelect, selectable],
 		);
 
-		const onWheel = useCallback((e: React.WheelEvent<HTMLButtonElement>) => {
-			if (!e.ctrlKey && !e.metaKey) {
-				scrollableRef.current?.scrollBy(e.deltaX, 0);
-			}
-		}, []);
+		const onWheel = useCallback(
+			(e: React.WheelEvent<HTMLButtonElement>) => {
+				if (!e.ctrlKey && !e.metaKey) {
+					scrollableRef.current?.scrollBy(e.deltaX, 0);
+				}
+			},
+			[scrollableRef],
+		);
 
 		const time = renderFrame(frame, fps);
 		const shape = flagShapes[edge];
@@ -795,6 +800,8 @@ const TimelineMarkerFlag = React.memo<{
 export const TimelineMarkers: React.FC<{
 	readonly markers: readonly EditorMarker[];
 }> = ({markers}) => {
+	const {scrollableRef} = useTimelineRefs();
+
 	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
 	const insertions = useSyncExternalStore(
 		subscribeToPendingMarkers,
@@ -858,7 +865,7 @@ export const TimelineMarkers: React.FC<{
 		return () => {
 			scrollable.removeEventListener('scroll', onScroll);
 		};
-	}, [hasLayer, timelineWidth]);
+	}, [hasLayer, timelineWidth, scrollableRef]);
 
 	if (videoConfig === null || timelineWidth === null) {
 		return null;

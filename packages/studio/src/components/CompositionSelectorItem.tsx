@@ -58,6 +58,7 @@ import {getFolderMenuItems} from './folder-menu-items';
 import {Row} from './layout';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
 import type {ComboboxValue} from './NewComposition/ComboBox';
+import {usePanelActions} from './panel-menu-items';
 import {SidebarRenderButton} from './SidebarRenderButton';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from './use-open-in-menu-apps';
@@ -332,17 +333,23 @@ export const CompositionSelectorItem: React.FC<{
 		};
 	}, [canReorder, dropPosition]);
 
+	const {openBeside, openItem} = usePanelActions();
 	const onClick = useCallback(
 		(evt: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
 			evt.preventDefault();
 			if (item.type === 'composition') {
+				if (evt.altKey) {
+					openBeside({type: 'composition', compositionId: item.composition.id});
+					return;
+				}
+
 				markCompositionSidebarScrollFromRowClick(item.composition.id);
 				selectComposition(item.composition, true);
 			} else {
 				toggleFolder(item.folderName, item.parentName);
 			}
 		},
-		[item, selectComposition, toggleFolder],
+		[item, selectComposition, toggleFolder, openBeside],
 	);
 
 	const onKeyDown = useCallback(
@@ -370,16 +377,19 @@ export const CompositionSelectorItem: React.FC<{
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (item.type === 'composition') {
-			return getCompositionContextMenuItems({
-				closeMenu: noop,
-				composition: item.composition,
-				connectionStatus,
-				includeCompositionManagementItems: true,
-				openInApps,
-				resolvedLocation,
-				setSelectedModal,
-				readOnlyStudio: window.remotion_isReadOnlyStudio,
-			});
+			return [
+				openItem({type: 'composition', compositionId: item.composition.id}),
+				...getCompositionContextMenuItems({
+					closeMenu: noop,
+					composition: item.composition,
+					connectionStatus,
+					includeCompositionManagementItems: true,
+					openInApps,
+					resolvedLocation,
+					setSelectedModal,
+					readOnlyStudio: window.remotion_isReadOnlyStudio,
+				}),
+			];
 		}
 
 		return getFolderMenuItems({
@@ -392,7 +402,14 @@ export const CompositionSelectorItem: React.FC<{
 			setSelectedModal,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
 		});
-	}, [connectionStatus, item, openInApps, resolvedLocation, setSelectedModal]);
+	}, [
+		connectionStatus,
+		item,
+		openInApps,
+		resolvedLocation,
+		setSelectedModal,
+		openItem,
+	]);
 
 	const onItemDragStart = useCallback(
 		(event: DragEvent<HTMLElement>) => {

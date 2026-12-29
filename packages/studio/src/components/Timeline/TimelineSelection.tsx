@@ -96,17 +96,15 @@ import {
 } from './get-node-keyframes';
 import {getParentTimelineSelection} from './get-parent-timeline-selection';
 import {getKeyframeSegments} from './get-timeline-keyframes';
-import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
 	getSelectedTimelineExpandedRowKeys,
 	isTimelineExpandedNodeSelected,
 } from './timeline-expanded-filter';
-import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	EDGE_SCROLL_VERTICAL_INCREMENT,
 	SCROLL_INCREMENT,
-	startTimelineEdgeAutoScroll,
 } from './timeline-scroll-logic';
 import {TimelineClipboardKeybindings} from './TimelineClipboardKeybindings';
 import {TimelineDeleteKeybindings} from './TimelineDeleteKeybindings';
@@ -999,6 +997,8 @@ export const TimelineSelectableItemsProvider: React.FC<{
 	readonly children: React.ReactNode;
 	readonly timeline: readonly EditorLayer[];
 }> = ({children, timeline}) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -1138,6 +1138,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 		propStatuses,
 		selectedItems,
 		timeline,
+		getCurrentFrame,
 	]);
 	useLayoutEffect(() => {
 		previousSelectionRef.current = selection;
@@ -1852,6 +1853,9 @@ export const useCurrentTimelineSelectionStateAsRef = () => {
 };
 
 export const useTimelineMarqueeSelection = () => {
+	const {scrollableRef, timelineVerticalScroll, startTimelineEdgeAutoScroll} =
+		useTimelineRefs();
+
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const {isHighestContext} = useZIndex();
 	const [marqueeRect, setMarqueeRect] = useState<TimelineMarqueeRect | null>(
@@ -2080,7 +2084,13 @@ export const useTimelineMarqueeSelection = () => {
 				},
 			});
 		},
-		[currentSelection, isHighestContext],
+		[
+			currentSelection,
+			isHighestContext,
+			scrollableRef,
+			startTimelineEdgeAutoScroll,
+			timelineVerticalScroll,
+		],
 	);
 
 	return {marqueeRect, onPointerDownCapture};
@@ -2091,6 +2101,8 @@ export const useTimelineMarqueeSelectableItem = (
 	ref: React.RefObject<Element | null>,
 	horizontalBounds: {readonly cropLeft: number; readonly width: number} | null,
 ) => {
+	const {scrollableRef} = useTimelineRefs();
+
 	const selectionContext = useContext(TimelineRowSelectionContext);
 	const sceneRange = useContext(TimelineSceneRangeContext);
 	const timelineWidth = useContext(TimelineWidthContext);
@@ -2156,6 +2168,7 @@ export const useTimelineMarqueeSelectableItem = (
 		sceneRange,
 		timelineWidth,
 		video,
+		scrollableRef,
 	]);
 };
 

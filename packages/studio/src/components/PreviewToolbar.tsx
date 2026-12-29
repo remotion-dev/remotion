@@ -17,6 +17,7 @@ import {
 } from '../helpers/is-current-selected-still';
 import {MOBILE_LAYOUT_BREAKPOINT} from '../helpers/mobile-layout';
 import {TIMELINE_PADDING} from '../helpers/timeline-layout';
+import {ActivePanelContext} from '../state/editor-panels';
 import {loadLoopOption, loopSetterRef} from '../state/loop';
 import {AddMarkerShortcut} from './AddMarkerShortcut';
 import {CheckboardToggle} from './CheckboardToggle';
@@ -145,7 +146,10 @@ export const PreviewToolbar: React.FC<{
 	const isStill = useIsStill();
 
 	const [loop, setLoop] = useState(loadLoopOption());
-	useImperativeHandle(loopSetterRef, () => setLoop, [setLoop]);
+	const activePanel = useContext(ActivePanelContext);
+	useImperativeHandle(activePanel ? loopSetterRef : null, () => setLoop, [
+		setLoop,
+	]);
 
 	const isFullscreenSupported = checkFullscreenSupport();
 

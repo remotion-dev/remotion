@@ -1,76 +1,32 @@
 import {interpolatePaths} from '@remotion/paths';
 import React, {useLayoutEffect} from 'react';
 import {createPortal} from 'react-dom';
-import type {AudioContextMode} from 'remotion';
 import {Internals} from 'remotion';
-import {Editor} from './components/Editor';
 import {EditorContexts} from './components/EditorContexts';
 import {ServerDisconnected} from './components/Notifications/ServerDisconnected';
 import {PlaybackPitchSettingsProvider} from './components/PlaybackPitchSettingsProvider';
 import {SequenceActivitySettingsProvider} from './components/SequenceActivitySettingsProvider';
+import {StudioPanels} from './components/StudioPanels';
 import {StaticFilesProvider} from './components/use-static-files';
 import {FastRefreshProvider} from './FastRefreshProvider';
+import {BACKGROUND} from './helpers/colors';
 import {injectCSS} from './helpers/inject-css';
-import {ResolveCompositionConfigInStudio} from './ResolveCompositionConfigInStudio';
-import {CompositionListProvider} from './state/composition-list';
+import {noop} from './helpers/noop';
+import {EditorPanelsProvider} from './state/editor-panels';
+import {HigherZIndex} from './state/z-index';
 
 Internals.setInterpolatePaths(interpolatePaths);
-
-declare global {
-	interface Window {
-		remotion_audioContextMode: AudioContextMode | undefined;
-	}
-}
+const background: React.CSSProperties = {
+	display: 'flex',
+	flexDirection: 'column',
+	backgroundColor: BACKGROUND,
+	position: 'absolute',
+	inset: 0,
+	isolation: 'isolate',
+};
 
 const getServerDisconnectedDomElement = () => {
 	return document.getElementById('server-disconnected-overlay');
-};
-
-const StudioInner: React.FC<{
-	readonly rootComponent: React.FC;
-	readonly readOnly: boolean;
-}> = ({rootComponent, readOnly}) => {
-	return (
-		<Internals.CompositionManagerProvider
-			onlyRenderComposition={null}
-			currentCompositionMetadata={null}
-			initialCompositions={[]}
-			initialCanvasContent={null}
-		>
-			<Internals.RemotionRootContexts
-				frameState={null}
-				audioEnabled={window.remotion_audioEnabled}
-				videoEnabled={window.remotion_videoEnabled}
-				logLevel={window.remotion_logLevel ?? 'info'}
-				numberOfAudioTags={window.remotion_numberOfAudioTags}
-				audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
-				previewSampleRate={window.remotion_previewSampleRate}
-				audioContextMode={
-					window.remotion_audioContextMode ?? 'suspend-when-idle'
-				}
-			>
-				<Internals.PreferredEffectBackendContext.Provider
-					value={window.remotion_studioConfig?.preferredEffectBackend ?? 'auto'}
-				>
-					<StaticFilesProvider>
-						<ResolveCompositionConfigInStudio>
-							<EditorContexts>
-								<CompositionListProvider>
-									<Editor readOnlyStudio={readOnly} Root={rootComponent} />
-								</CompositionListProvider>
-								{readOnly
-									? null
-									: createPortal(
-											<ServerDisconnected />,
-											getServerDisconnectedDomElement() as HTMLElement,
-										)}
-							</EditorContexts>
-						</ResolveCompositionConfigInStudio>
-					</StaticFilesProvider>
-				</Internals.PreferredEffectBackendContext.Provider>
-			</Internals.RemotionRootContexts>
-		</Internals.CompositionManagerProvider>
-	);
 };
 
 export const Studio: React.FC<{
@@ -86,7 +42,36 @@ export const Studio: React.FC<{
 		<FastRefreshProvider>
 			<SequenceActivitySettingsProvider>
 				<PlaybackPitchSettingsProvider>
-					<StudioInner rootComponent={rootComponent} readOnly={readOnly} />
+					<Internals.PreferredEffectBackendContext.Provider
+						value={
+							window.remotion_studioConfig?.preferredEffectBackend ?? 'auto'
+						}
+					>
+						<Internals.EditorPropsProvider>
+							<StaticFilesProvider>
+								<EditorContexts>
+									<HigherZIndex
+										onEscape={noop}
+										onOutsideClick={noop}
+										containerStyle={background}
+									>
+										<EditorPanelsProvider>
+											<StudioPanels
+												readOnlyStudio={readOnly}
+												Root={rootComponent}
+											/>
+										</EditorPanelsProvider>
+									</HigherZIndex>
+									{readOnly
+										? null
+										: createPortal(
+												<ServerDisconnected />,
+												getServerDisconnectedDomElement() as HTMLElement,
+											)}
+								</EditorContexts>
+							</StaticFilesProvider>
+						</Internals.EditorPropsProvider>
+					</Internals.PreferredEffectBackendContext.Provider>
 				</PlaybackPitchSettingsProvider>
 			</SequenceActivitySettingsProvider>
 		</FastRefreshProvider>

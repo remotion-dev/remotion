@@ -14,6 +14,7 @@ import {
 	subscribeToRuntimeErrors,
 } from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
+import {getTabKey} from '../helpers/get-tab-key';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
 import {
@@ -23,10 +24,8 @@ import {
 	pushUrl,
 } from '../helpers/url-state';
 import {useSyncExternalStore} from '../helpers/use-sync-external-store';
-import {
-	CompositionListContext,
-	compositionListRenderedRef,
-} from '../state/composition-list';
+import {CompositionListContext} from '../state/composition-list';
+import {ActivePanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {FolderContext} from '../state/folders';
 import {SidebarContext} from '../state/sidebar';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
@@ -106,7 +105,11 @@ export const InitialCompositionLoader: React.FC = () => {
 		Internals.CompositionManager,
 	);
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
-	const {setCompositionListState} = useContext(CompositionListContext);
+	const active = useContext(ActivePanelContext);
+	const {activeId, panels, dispatch} = useContext(EditorPanelsContext);
+	const {setCompositionListState, compositionListRenderedRef} = useContext(
+		CompositionListContext,
+	);
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const staticFiles = useStaticFiles();
@@ -147,6 +150,14 @@ export const InitialCompositionLoader: React.FC = () => {
 			seenCompositionIds.every((id) =>
 				compositions.some((composition) => composition.id === id),
 			);
+
+		if (!active) {
+			if (compositionListIsReady) {
+				setCompositionListState('ready');
+			}
+
+			return;
+		}
 
 		if (canvasContent) {
 			hasShownCanvasContent.current = true;
@@ -226,11 +237,36 @@ export const InitialCompositionLoader: React.FC = () => {
 		setCanvasContent,
 		setCompositionListState,
 		selectAsset,
+		active,
+		compositionListRenderedRef,
 	]);
 
 	useEffect(() => {
-		const onchange = () => {
+		if (!active) {
+			return;
+		}
+
+		const onchange = (event: Event) => {
 			const newCanvas = deriveCanvasContentFromUrl();
+			if (newCanvas && event.type === 'popstate') {
+				const key = getTabKey(newCanvas);
+				const panelId = (event as PopStateEvent).state?.remotionPanelId;
+				const matches = panels.filter((panel) =>
+					panel.tabs.some((tab) => getTabKey(tab) === key),
+				);
+				const target =
+					matches.find((panel) => panel.id === panelId) ??
+					matches.find(
+						(panel) => panel.selected && getTabKey(panel.selected) === key,
+					) ??
+					matches.find((panel) => panel.id === activeId) ??
+					matches[0];
+				if (target && target.id !== activeId) {
+					dispatch({type: 'select', panelId: target.id, content: newCanvas});
+					return;
+				}
+			}
+
 			if (newCanvas && newCanvas.type === 'composition') {
 				const exists = compositions.find(
 					(c) => c.id === newCanvas.compositionId,
@@ -266,6 +302,10 @@ export const InitialCompositionLoader: React.FC = () => {
 			window.removeEventListener(pendingCompositionSelectionEvent, onchange);
 		};
 	}, [
+		activeId,
+		panels,
+		dispatch,
+		active,
 		compositions,
 		selectAsset,
 		selectComposition,

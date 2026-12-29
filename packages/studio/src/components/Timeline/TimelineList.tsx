@@ -2,7 +2,7 @@ import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {BACKGROUND, DIVIDER_BORDER} from '../../helpers/colors';
 import {startSlideViewTransition} from '../../helpers/slide-view-transition';
-import {timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TIMELINE_PACKED_AUXILIARY_ROW_HEIGHT} from './timeline-track-groups';
 import {TimelineSequenceItem} from './TimelineSequenceItem';
 import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
@@ -84,6 +84,8 @@ type SceneListGroup = {
 const TimelineSceneList: React.FC<{
 	readonly groups: readonly SceneListGroup[];
 }> = React.memo(({groups}) => {
+	const {timelineVerticalScroll} = useTimelineRefs();
+
 	const frame = Internals.Timeline.useTimelinePosition();
 	const lastFrame = useRef(frame);
 	const panels = useRef(new Map<string, HTMLDivElement>());
@@ -194,7 +196,7 @@ const TimelineSceneList: React.FC<{
 		}
 
 		transition.current = {pending, cancel};
-	}, [key]);
+	}, [key, timelineVerticalScroll]);
 	useLayoutEffect(() => {
 		lastFrame.current = frame;
 	}, [frame]);

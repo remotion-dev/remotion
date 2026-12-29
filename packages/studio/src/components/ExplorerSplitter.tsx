@@ -1,7 +1,9 @@
 import React, {useCallback, useContext} from 'react';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
+import {WithActivePanel} from './ActivePanel';
 import {ExplorerPanel} from './ExplorerPanel';
+import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import {MenuToolbar} from './MenuToolbar';
 import {SplitterContainer} from './Splitter/SplitterContainer';
 import {SplitterElement} from './Splitter/SplitterElement';
@@ -29,7 +31,11 @@ export const ExplorerSplitter: React.FC<{
 
 	return (
 		<SplitterContainer
-			header={<MenuToolbar readOnlyStudio={readOnlyStudio} />}
+			header={
+				<WithActivePanel>
+					<MenuToolbar readOnlyStudio={readOnlyStudio} />
+				</WithActivePanel>
+			}
 			width={null}
 			minFlex={0.15}
 			maxFlex={0.4}
@@ -43,10 +49,13 @@ export const ExplorerSplitter: React.FC<{
 		>
 			{showSidebar ? (
 				<SplitterElement sticky={null} type="flexer">
-					<ExplorerPanel
-						readOnlyStudio={readOnlyStudio}
-						onCompositionSelected={null}
-					/>
+					<div style={{height: MENU_TOOLBAR_HEIGHT, flexShrink: 0}} />
+					<WithActivePanel>
+						<ExplorerPanel
+							readOnlyStudio={readOnlyStudio}
+							onCompositionSelected={null}
+						/>
+					</WithActivePanel>
 				</SplitterElement>
 			) : null}
 			{showSidebar ? (

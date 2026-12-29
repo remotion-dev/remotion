@@ -1,13 +1,27 @@
-import React, {useCallback, useContext, useEffect} from 'react';
-import {Internals} from 'remotion';
+import React, {
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useRef,
+	useEffect,
+} from 'react';
+import {noop} from '../helpers/noop';
+import {EditorPanelsContext} from '../state/editor-panels';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, ZIndexContext} from '../state/z-index';
+import {ActivePanelProvider, WithActivePanel} from './ActivePanel';
+import {EditorPanel} from './EditorPanel';
 import {ElementLibraryModal} from './ElementLibraryModal';
 import {ExplorerSplitter} from './ExplorerSplitter';
+import {ForceSpecificCursor} from './ForceSpecificCursor';
+import {MenuBuildIndicator} from './MenuBuildIndicator';
 import MobilePanel from './MobilePanel';
-import {SettingsCanvas} from './SettingsCanvas';
-import {WorkspaceCorners} from './WorkspaceCorners';
+import {NotificationCenter} from './Notifications/NotificationCenter';
+import {SplitterContainer} from './Splitter/SplitterContainer';
+import {SplitterElement} from './Splitter/SplitterElement';
+import {SplitterHandle} from './Splitter/SplitterHandle';
+import {SplitterImperativeProvider} from './Splitter/SplitterImperativeContext';
 
 const content: React.CSSProperties = {
 	display: 'flex',
@@ -16,17 +30,40 @@ const content: React.CSSProperties = {
 	minHeight: 0,
 };
 
-const chrome: React.CSSProperties = {display: 'contents'};
-const workspace: React.CSSProperties = {
-	...content,
-	position: 'relative',
+const panelScroller: React.CSSProperties = {
+	display: 'flex',
+	flex: 1,
+	minHeight: 0,
+	overflowX: 'auto',
+	overflowY: 'hidden',
 };
+const minimumPanelWidth = 360;
 
+const chrome: React.CSSProperties = {display: 'contents'};
 export const StudioPanels: React.FC<{
-	readonly children: React.ReactNode;
+	readonly Root: React.FC;
 	readonly readOnlyStudio: boolean;
-}> = ({children, readOnlyStudio}) => {
-	const {canvasContent} = useContext(Internals.CompositionManager);
+}> = ({Root, readOnlyStudio}) => {
+	const {panels, activeId} = useContext(EditorPanelsContext);
+	const scroller = useRef<HTMLDivElement>(null);
+	const activeIndex = panels.findIndex((panel) => panel.id === activeId);
+	useLayoutEffect(() => {
+		const container = scroller.current;
+		if (!container || panels.length < 2) {
+			return;
+		}
+
+		const reveal = () => {
+			container.scrollLeft =
+				activeIndex === 0 ? 0 : container.scrollWidth - container.clientWidth;
+		};
+
+		const observer = new ResizeObserver(reveal);
+		observer.observe(container);
+		reveal();
+		return () => observer.disconnect();
+	}, [activeIndex, panels.length]);
+	const canvasContent = panels.find((panel) => panel.id === activeId)?.selected;
 	const settingsActive = canvasContent?.type === 'settings';
 	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
@@ -66,46 +103,102 @@ export const StudioPanels: React.FC<{
 	) : null;
 
 	return (
-		<>
-			<div
-				style={{...content, visibility: library ? 'hidden' : undefined}}
-				inert={library !== null}
-				aria-hidden={library !== null}
-			>
-				<HigherZIndex
-					disabled={!leftSidebarOverlayOpen}
-					containerStyle={chrome}
-					onEscape={closeLeftSidebarOverlay}
-					onOutsideClick={null}
+		<ActivePanelProvider>
+			<SplitterImperativeProvider>
+				<ForceSpecificCursor />
+				<div
+					style={{...content, visibility: library ? 'hidden' : undefined}}
+					inert={library !== null}
+					aria-hidden={library !== null}
 				>
-					{leftSidebarOverlayOpen && selectedModal === null ? (
-						<MobilePanel
-							readOnlyStudio={readOnlyStudio}
-							onClose={closeLeftSidebarOverlay}
-						/>
-					) : null}
-					<ExplorerSplitter
-						readOnlyStudio={readOnlyStudio}
-						hideSidebar={library !== null}
+					<HigherZIndex
+						disabled={!leftSidebarOverlayOpen}
+						containerStyle={chrome}
+						onEscape={closeLeftSidebarOverlay}
+						onOutsideClick={null}
 					>
-						<div style={workspace}>
+						{leftSidebarOverlayOpen && selectedModal === null ? (
+							<WithActivePanel>
+								<MobilePanel
+									readOnlyStudio={readOnlyStudio}
+									onClose={closeLeftSidebarOverlay}
+								/>
+							</WithActivePanel>
+						) : null}
+						<ExplorerSplitter
+							readOnlyStudio={readOnlyStudio}
+							hideSidebar={library !== null}
+						>
 							<ZIndexContext.Provider value={editorZIndex}>
-								{settingsActive ? <SettingsCanvas /> : children}
+								<div ref={scroller} style={panelScroller}>
+									<div
+										style={{
+											display: 'flex',
+											flex: 1,
+											minWidth:
+												panels.length > 1
+													? panels.length * minimumPanelWidth + 1
+													: 0,
+										}}
+									>
+										<SplitterContainer
+											header={null}
+											orientation="vertical"
+											width={null}
+											id="editor-panels"
+											maxFlex={0.72}
+											minFlex={0.28}
+											defaultFlex={0.5}
+											maxFlexerSize={null}
+											minFlexerSize={
+												panels.length > 1 ? minimumPanelWidth : null
+											}
+											maxAntiFlexerSize={null}
+											minAntiFlexerSize={
+												panels.length > 1 ? minimumPanelWidth : null
+											}
+										>
+											{panels.map((panel, index) => (
+												<React.Fragment key={panel.id}>
+													{index > 0 ? (
+														<SplitterHandle
+															label="Panel width"
+															allowToCollapse="none"
+															onCollapse={noop}
+															onCollapseDuringDrag={null}
+														/>
+													) : null}
+													<SplitterElement
+														type={index === 0 ? 'flexer' : 'anti-flexer'}
+														sticky={null}
+													>
+														<EditorPanel
+															panel={panel}
+															Root={Root}
+															readOnlyStudio={readOnlyStudio}
+														/>
+													</SplitterElement>
+												</React.Fragment>
+											))}
+										</SplitterContainer>
+									</div>
+								</div>
 							</ZIndexContext.Provider>
-							<WorkspaceCorners />
-						</div>
-					</ExplorerSplitter>
-				</HigherZIndex>
-			</div>
-			{libraryPanel === null ? null : (
-				<HigherZIndex
-					onEscape={dismiss}
-					onOutsideClick={null}
-					containerStyle={chrome}
-				>
-					{libraryPanel}
-				</HigherZIndex>
-			)}
-		</>
+						</ExplorerSplitter>
+					</HigherZIndex>
+				</div>
+				{libraryPanel === null ? null : (
+					<HigherZIndex
+						onEscape={dismiss}
+						onOutsideClick={null}
+						containerStyle={chrome}
+					>
+						<WithActivePanel>{libraryPanel}</WithActivePanel>
+					</HigherZIndex>
+				)}
+				<MenuBuildIndicator />
+				<NotificationCenter />
+			</SplitterImperativeProvider>
+		</ActivePanelProvider>
 	);
 };

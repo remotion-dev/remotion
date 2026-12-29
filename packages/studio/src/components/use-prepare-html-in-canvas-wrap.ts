@@ -13,7 +13,7 @@ import {SetSelectedModalContext} from '../state/modals';
 import {getHtmlInCanvasWrapperTiming} from './InspectorPanel/get-html-in-canvas-wrapper-timing';
 import {showNotification} from './Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {wrapNode} from './wrap-node-api';
 
@@ -118,6 +118,8 @@ const measureCanvasSize = (
 };
 
 export const usePrepareHtmlInCanvasWrap = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const calculateTimeline = useTimelineCalculator();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const compositionManagerRef = useContext(
@@ -283,6 +285,7 @@ export const usePrepareHtmlInCanvasWrap = () => {
 			overrideIdToNodePathMappingsRef,
 			sequencesRef,
 			setSelectedModal,
+			getCurrentFrame,
 		],
 	);
 };

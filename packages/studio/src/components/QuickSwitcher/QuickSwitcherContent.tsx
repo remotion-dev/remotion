@@ -14,7 +14,7 @@ import {createFolderTree} from '../../helpers/create-folder-tree';
 import {getPreviewFileType} from '../../helpers/get-preview-file-type';
 import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useCompositionsWithoutPendingDeletions} from '../../helpers/optimistic-composition-operations';
-import {pushUrl} from '../../helpers/url-state';
+import {getTabRoute, pushUrl} from '../../helpers/url-state';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {
 	makeSearchResults,
@@ -297,7 +297,7 @@ export const QuickSwitcherContent: React.FC<{
 									assetSelection.onSelected(asset);
 								} else {
 									selectAsset(asset.name);
-									pushUrl(`/assets/${asset.name}`);
+									pushUrl(getTabRoute({type: 'asset', asset: asset.name}));
 								}
 
 								setSelectedModal(null);
@@ -627,6 +627,9 @@ export const QuickSwitcherContent: React.FC<{
 							<QuickSwitcherResult
 								key={result.id}
 								selected={selectedResultId === result.id}
+								allowOpenBeside={
+									assetSelection === null && compositionSelection === null
+								}
 								result={result}
 							/>
 						);

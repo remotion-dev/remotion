@@ -15,6 +15,7 @@ import {SearchIcon} from '../icons/search';
 import {UploadIcon} from '../icons/upload';
 import {FilmIcon} from '../icons/video';
 import {CompositionListContext} from '../state/composition-list';
+import {ActivePanelContext} from '../state/editor-panels';
 import {SetSelectedModalContext} from '../state/modals';
 import {Canvas} from './Canvas';
 import {canvasTabsRef} from './CanvasTabsRef';
@@ -34,8 +35,7 @@ import {
 	RunningCalculateMetadata,
 	loaderLabel,
 } from './RunningCalculateMetadata';
-import {getCurrentFrame} from './Timeline/imperative-state';
-import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useSelectAsset} from './use-select-asset';
 import {useStaticFiles} from './use-static-files';
 import {ZoomPersistor} from './ZoomPersistor';
@@ -257,6 +257,9 @@ const WelcomeActions: React.FC = () => {
 export const CanvasOrLoading: React.FC<{
 	readonly size: Size;
 }> = ({size}) => {
+	const active = useContext(ActivePanelContext);
+	const {ensureFrameIsInViewport, getCurrentFrame} = useTimelineRefs();
+
 	const resolved = Internals.useResolvedVideoConfig(null);
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const {compositionListState} = useContext(CompositionListContext);
@@ -279,7 +282,7 @@ export const CanvasOrLoading: React.FC<{
 				durationInFrames: c.durationInFrames,
 			});
 		});
-	}, [resolved]);
+	}, [resolved, ensureFrameIsInViewport, getCurrentFrame]);
 
 	if (renderError) {
 		return (
@@ -297,7 +300,7 @@ export const CanvasOrLoading: React.FC<{
 		}
 
 		const route = getRoute();
-		if (route === '' || route === '/') {
+		if (!active || route === '' || route === '/') {
 			return <WelcomeActions />;
 		}
 

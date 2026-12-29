@@ -1,12 +1,13 @@
 import React, {useCallback, useContext, useMemo} from 'react';
 import {CURRENT_COLOR, FAIL_COLOR} from '../../helpers/colors';
-import {pushUrl} from '../../helpers/url-state';
+import {getTabRoute, pushUrl} from '../../helpers/url-state';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {ActionTooltip} from '../ActionTooltip';
 import {InlineAction} from '../InlineAction';
 import {InlineDropdown} from '../InlineDropdown';
 import {Row, Spacing} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
+import {usePanelActions} from '../panel-menu-items';
 import {useSelectAsset} from '../use-select-asset';
 import {RenderQueueContext} from './context';
 import {
@@ -84,6 +85,7 @@ export const VideoMattingQueueItem: React.FC<{
 }> = ({job, selected}) => {
 	const {removeVideoMattingJob} = useContext(RenderQueueContext);
 	const selectAsset = useSelectAsset();
+	const {openBeside, openItem} = usePanelActions();
 	const done = job.status === 'done';
 	const messages =
 		job.status === 'idle'
@@ -101,15 +103,26 @@ export const VideoMattingQueueItem: React.FC<{
 	const revealAsset = useCallback(
 		(assetName: string) => {
 			selectAsset(assetName);
-			pushUrl(`/assets/${assetName}`);
+			pushUrl(getTabRoute({type: 'asset', asset: assetName}));
 		},
 		[selectAsset],
 	);
 	const outputName = job.outName;
-	const onClick = useCallback(() => {
-		if (!done) return;
-		revealAsset(outputName);
-	}, [done, outputName, revealAsset]);
+	const onClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (!done) {
+				return;
+			}
+
+			if (event.altKey) {
+				openBeside({type: 'asset', asset: outputName});
+				return;
+			}
+
+			revealAsset(outputName);
+		},
+		[done, openBeside, outputName, revealAsset],
+	);
 	const revealItems = useMemo((): ComboboxValue[] => {
 		return [
 			{
@@ -124,8 +137,9 @@ export const VideoMattingQueueItem: React.FC<{
 				type: 'item',
 				value: 'reveal-output',
 			},
+			openItem({type: 'asset', asset: outputName}),
 		];
-	}, [outputName, revealAsset]);
+	}, [openItem, outputName, revealAsset]);
 	const onRemove: React.MouseEventHandler = useCallback(
 		(event) => {
 			event.stopPropagation();

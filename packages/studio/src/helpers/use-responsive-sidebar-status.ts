@@ -1,7 +1,7 @@
 import {useContext, useMemo} from 'react';
 import {SIDEBAR_RESPONSIVE_BREAKPOINTS, SidebarContext} from '../state/sidebar';
 import {useMobileLayout} from './mobile-layout';
-import {useBreakpoint} from './use-breakpoint';
+import {useBreakpoint, useWindowBreakpoint} from './use-breakpoint';
 
 export {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../state/sidebar';
 
@@ -14,7 +14,9 @@ export const useResponsiveSidebarStatus = (
 		sidebarCollapsedStateRight,
 	} = useContext(SidebarContext);
 	const isMobileLayout = useMobileLayout();
-	const responsiveStatus = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS[side])
+	const inspectorNarrow = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	const leftNarrow = useWindowBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.left);
+	const responsiveStatus = (side === 'left' ? leftNarrow : inspectorNarrow)
 		? 'collapsed'
 		: 'expanded';
 	const collapsedState =

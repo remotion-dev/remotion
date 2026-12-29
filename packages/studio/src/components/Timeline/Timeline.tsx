@@ -41,6 +41,7 @@ import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-rev
 import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {AudioLevelsContext} from '../../state/audio-levels';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {useToggleTimelineInOutPoint} from '../../state/in-out';
 import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
 import {callApi} from '../call-api';
@@ -54,7 +55,6 @@ import {SplitterContainer} from '../Splitter/SplitterContainer';
 import {SplitterLayoutContext} from '../Splitter/SplitterContext';
 import {SplitterElement} from '../Splitter/SplitterElement';
 import {SplitterHandle} from '../Splitter/SplitterHandle';
-import {getCurrentFrame} from './imperative-state';
 import {reconcilePendingSequenceSplits} from './pending-sequence-splits';
 import {SequencePropsObserver} from './SequencePropsObserver';
 import {shouldShowTrackInTimeline} from './should-show-track-in-timeline';
@@ -65,7 +65,7 @@ import {
 	addTimelineDisplayGroups,
 	type TimelineTrackWithDisplayGroup,
 } from './timeline-display-groups';
-import {timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	filterTimelineTrackContents,
 	getTimelineDisplayRows,
@@ -136,6 +136,9 @@ const noop = () => undefined;
 const TimelineContextMenuArea: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const timelineRefs = useTimelineRefs();
+	const {timelineVerticalScroll, getCurrentFrame} = timelineRefs;
+
 	const rowWidth = useContext(SplitterLayoutContext)?.width ?? null;
 	const {visible: audioLevelsVisible} = useContext(AudioLevelsContext);
 	const [scrollbarGutter, setScrollbarGutter] = useState(0);
@@ -147,7 +150,7 @@ const TimelineContextMenuArea: React.FC<{
 		}
 
 		setScrollbarGutter(element.offsetWidth - element.clientWidth);
-	}, [rowWidth]);
+	}, [rowWidth, timelineVerticalScroll]);
 
 	const splitterWidth =
 		rowWidth === null
@@ -294,6 +297,7 @@ const TimelineContextMenuArea: React.FC<{
 			compositionFile,
 			currentCompositionId,
 			videoConfig,
+			getCurrentFrame,
 		],
 	);
 
@@ -348,6 +352,7 @@ const TimelineContextMenuArea: React.FC<{
 			currentCompositionId,
 			videoConfig,
 			getDropTracks,
+			getCurrentFrame,
 		],
 	);
 
@@ -412,6 +417,7 @@ const TimelineContextMenuArea: React.FC<{
 
 	const getBackgroundMenuItems = (event: MouseEvent): ComboboxValue[] => {
 		const target = getTrackDropTarget(
+			timelineRefs,
 			event.clientX,
 			event.clientY,
 			getDropTracks(),
@@ -458,6 +464,7 @@ const TimelineContextMenuArea: React.FC<{
 
 	const getContextMenuItems = async (event: MouseEvent) => {
 		const frame = getTimelineRulerFrame(
+			timelineRefs,
 			event,
 			videoConfig?.durationInFrames ?? null,
 			getCurrentFrame(),
@@ -503,7 +510,14 @@ const TimelineSplitter: React.FC<{
 			maxFlex={0.5}
 			minFlex={0.15}
 			maxFlexerSize={null}
-			minFlexerSize={MIN_TIMELINE_LABELS_WIDTH}
+			minFlexerSize={
+				width === null
+					? MIN_TIMELINE_LABELS_WIDTH
+					: Math.min(
+							MIN_TIMELINE_LABELS_WIDTH,
+							Math.max(164, Math.round(width * 0.44)),
+						)
+			}
 			maxAntiFlexerSize={null}
 			minAntiFlexerSize={null}
 		>
@@ -543,6 +557,7 @@ const TimelineSplitter: React.FC<{
 };
 
 const TimelineInner: React.FC = () => {
+	const activePanel = useContext(ActivePanelContext);
 	const sequences = Internals.useSequenceManagerSequences();
 	const compactSeries = useCompactSeries();
 	const {canvasContent, compositions} = useContext(
@@ -778,6 +793,10 @@ const TimelineInner: React.FC = () => {
 	);
 	const fastRefreshes = useContext(FastRefreshContext);
 	useLayoutEffect(() => {
+		if (!activePanel) {
+			return;
+		}
+
 		reconcilePendingSequenceSplits({
 			tracks: timeline,
 			compositionId:
@@ -785,7 +804,7 @@ const TimelineInner: React.FC = () => {
 					? canvasContent.compositionId
 					: null,
 		});
-	}, [canvasContent, timeline]);
+	}, [activePanel, canvasContent, timeline]);
 	const pendingSelectionStart = useRef<{
 		selection: PendingInsertedElementSelection;
 		fastRefreshes: number;
@@ -794,6 +813,10 @@ const TimelineInner: React.FC = () => {
 	const selectionBaselineRef = useRef({fastRefreshes, timeline});
 	selectionBaselineRef.current = {fastRefreshes, timeline};
 	useEffect(() => {
+		if (!activePanel) {
+			return;
+		}
+
 		const getBaseline = () => ({
 			fastRefreshes: selectionBaselineRef.current.fastRefreshes,
 			existingSequenceIds: new Set(
@@ -802,7 +825,7 @@ const TimelineInner: React.FC = () => {
 		});
 		setInsertedElementSelectionBaselineGetter(getBaseline);
 		return () => setInsertedElementSelectionBaselineGetter(null);
-	}, []);
+	}, [activePanel]);
 	const subscribeToPendingSelection = useCallback((listener: () => void) => {
 		return subscribeToInsertedElementSelection(() => {
 			const selection = getInsertedElementSelection();
@@ -838,6 +861,7 @@ const TimelineInner: React.FC = () => {
 	);
 	useLayoutEffect(() => {
 		if (
+			!activePanel ||
 			duplicatedSelection === null ||
 			getDuplicatedElementSelection() !== duplicatedSelection
 		) {
@@ -873,6 +897,7 @@ const TimelineInner: React.FC = () => {
 			});
 		}
 	}, [
+		activePanel,
 		canvasContent,
 		currentSelection,
 		duplicatedSelection,
@@ -881,7 +906,7 @@ const TimelineInner: React.FC = () => {
 	]);
 
 	useLayoutEffect(() => {
-		if (pendingInsertedElementSelection === null) {
+		if (!activePanel || pendingInsertedElementSelection === null) {
 			pendingSelectionStart.current = null;
 			return;
 		}
@@ -978,6 +1003,7 @@ const TimelineInner: React.FC = () => {
 			showNotification(pendingInsertedElementSelection.notification, 3000);
 		}
 	}, [
+		activePanel,
 		canvasContent,
 		currentSelection,
 		fastRefreshes,

@@ -332,6 +332,14 @@ export const SplitterHandle: React.FC<{
 			}
 			tabIndex={label === null ? undefined : tabIndex}
 			onKeyDown={onKeyDown}
+			onDoubleClick={
+				context.id === 'editor-panels'
+					? () => {
+							context.setFlexValue(context.defaultFlex);
+							context.persistFlex(context.defaultFlex);
+						}
+					: undefined
+			}
 			className={[
 				'remotion-splitter',
 				FOCUS_VISIBLE_ONLY_CLASS_NAME,
@@ -344,7 +352,8 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: context.id === 'sidebar-to-preview'
+						: context.id === 'sidebar-to-preview' ||
+							  context.id === 'editor-panels'
 							? fullHeightSidebarHandle
 							: containerColumn
 			}

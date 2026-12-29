@@ -90,7 +90,6 @@ import {
 	getKeyframeContextName,
 	getSelectionCallbackRange,
 } from './Timeline/get-keyframe-context-name';
-import {getCurrentFrame} from './Timeline/imperative-state';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
 import {getMarkerId, getOptimisticMarkers} from './Timeline/pending-markers';
 import {
@@ -98,7 +97,7 @@ import {
 	isSequenceSplitPending,
 } from './Timeline/pending-sequence-splits';
 import {shouldShowTrackInTimeline} from './Timeline/should-show-track-in-timeline';
-import {scrollableRef} from './Timeline/timeline-refs';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
@@ -313,6 +312,8 @@ const WebMcpSelectionSync: FC<{
 };
 
 export const WebMcp: FC = () => {
+	const {getCurrentFrame, scrollableRef} = useTimelineRefs();
+
 	const {getSplitters, setSplitterPosition} = useContext(
 		SplitterImperativeContext,
 	);
@@ -411,6 +412,7 @@ export const WebMcp: FC = () => {
 	currentCompositionRef.current = currentComposition;
 	const currentCompositionDefinitionRef = useRef(currentCompositionDefinition);
 	currentCompositionDefinitionRef.current = currentCompositionDefinition;
+	const portal = Internals.useCompositionPortal();
 	const compositionsRef = useRef(compositions);
 	compositionsRef.current = compositions;
 	const overrideIdToNodePathMappingsRef = useRef(overrideIdToNodePathMappings);
@@ -1755,7 +1757,7 @@ export const WebMcp: FC = () => {
 							});
 						}
 
-						const outerHtml = Internals.portalNode().outerHTML;
+						const outerHtml = portal.getNode().outerHTML;
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
 							currentFrame: getCurrentFrame(),
@@ -1798,7 +1800,7 @@ export const WebMcp: FC = () => {
 							frame: currentFrame,
 							resolveSequenceNodePathInfo: null,
 						});
-						const portalNode = Internals.portalNode();
+						const portalNode = portal.getNode();
 						const portalRect = portalNode.getBoundingClientRect();
 						if (portalRect.width === 0 || portalRect.height === 0) {
 							throw new Error('The Studio canvas is not ready to be measured.');
@@ -3333,6 +3335,9 @@ export const WebMcp: FC = () => {
 		setTimelineZoom,
 		timelineSelectionRef,
 		updateGuidePosition,
+		getCurrentFrame,
+		portal,
+		scrollableRef,
 	]);
 
 	return (

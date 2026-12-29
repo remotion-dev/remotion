@@ -8,7 +8,9 @@ import {
 	getRenderJobOutputPath,
 } from '../../helpers/output-path';
 import {getRoute, pushUrl, settingsRoute} from '../../helpers/url-state';
+import {ContextMenu} from '../ContextMenu';
 import {Row, Spacing} from '../layout';
+import {usePanelActions} from '../panel-menu-items';
 import type {ClientRenderJob} from './client-side-render-types';
 import {isRestoredClientJob} from './client-side-render-types';
 import type {AnyRenderJob} from './context';
@@ -72,63 +74,70 @@ export const RenderQueueItem: React.FC<{
 		};
 	}, [isClientJob, job]);
 
-	const onClick: React.MouseEventHandler = useCallback(() => {
-		if (job.status !== 'done') {
-			return;
+	const {openItem, openBeside} = usePanelActions();
+	const output: CanvasContent | null = useMemo(() => {
+		if (job.status !== 'done' || (!isClientJob && job.type === 'sequence')) {
+			return null;
 		}
 
-		// Cannot show folders
-		if (!isClientJob && job.type === 'sequence') {
-			return;
-		}
+		return clientBlobInfo
+			? {type: 'output-blob', displayName: job.outName, ...clientBlobInfo}
+			: {type: 'output', path: outputPath};
+	}, [clientBlobInfo, isClientJob, job, outputPath]);
+	const getItems = useCallback(
+		() => (output ? [openItem(output)] : []),
+		[openItem, output],
+	);
 
-		if (clientBlobInfo) {
-			if (getRoute() === settingsRoute) {
-				pushUrl('/');
+	const onClick: React.MouseEventHandler = useCallback(
+		(event) => {
+			if (!output) {
+				return;
 			}
 
-			setCanvasContent((c: CanvasContent | null): CanvasContent => {
-				if (
-					c?.type === 'output-blob' &&
-					c.getBlob === clientBlobInfo.getBlob &&
-					c.displayName === job.outName
-				) {
-					return c;
+			if (event.altKey) {
+				openBeside(output);
+				return;
+			}
+
+			if (output.type === 'output-blob') {
+				if (getRoute() === settingsRoute) {
+					pushUrl('/');
 				}
 
-				return {
-					type: 'output-blob',
-					displayName: job.outName,
-					getBlob: clientBlobInfo.getBlob,
-					width: clientBlobInfo.width,
-					height: clientBlobInfo.height,
-					sizeInBytes: clientBlobInfo.sizeInBytes,
-				};
-			});
-			return;
-		}
-
-		setCanvasContent((c: CanvasContent | null): CanvasContent => {
-			const isAlreadySelected =
-				c && c.type === 'output' && c.path === outputPath;
-
-			if (isAlreadySelected && !selected) {
-				scrollCurrentIntoView();
-				return c;
+				setCanvasContent((current) =>
+					current?.type === 'output-blob' &&
+					current.getBlob === output.getBlob &&
+					current.displayName === output.displayName
+						? current
+						: output,
+				);
+				return;
 			}
 
-			return {type: 'output', path: outputPath};
-		});
-		pushUrl(getOutputRoute(outputPath));
-	}, [
-		job,
-		outputPath,
-		isClientJob,
-		clientBlobInfo,
-		scrollCurrentIntoView,
-		selected,
-		setCanvasContent,
-	]);
+			setCanvasContent((current) => {
+				if (
+					current?.type === 'output' &&
+					current.path === outputPath &&
+					!selected
+				) {
+					scrollCurrentIntoView();
+					return current;
+				}
+
+				return output;
+			});
+			pushUrl(getOutputRoute(outputPath));
+		},
+		[
+			outputPath,
+			scrollCurrentIntoView,
+			selected,
+			setCanvasContent,
+			openBeside,
+			output,
+		],
+	);
 
 	useEffect(() => {
 		if (selected) {
@@ -148,56 +157,58 @@ export const RenderQueueItem: React.FC<{
 		!(isClientRenderJob(job) && isRestoredClientJob(job));
 
 	return (
-		<Row
-			data-render-queue-item={job.id}
-			{...getRenderQueueRowProps(selected)}
-			align="center"
-			onClick={onClick}
-			draggable={canDrag}
-			onDragStart={onDragStart}
-			onDragEnd={onDragEnd}
-		>
-			<RenderQueueItemStatus job={job} />
-			<Spacing x={1} />
-			<div style={renderQueueItemTextStyle}>
-				<div style={renderQueueItemTitleStyle}>{job.compositionId}</div>
-				{cancelling ? (
-					<span role="status" style={renderQueueItemSubtitleStyle}>
-						Cancelling…
-					</span>
-				) : job.status === 'done' ? (
-					<RenderQueueOutputName job={job} />
-				) : job.status === 'failed' ? (
-					<RenderQueueError job={job} />
-				) : job.status === 'running' ? (
-					<RenderQueueProgressMessage job={job} />
-				) : job.status === 'saving' ? (
-					<RenderQueueSavingMessage />
-				) : job.status === 'cancelled' ? (
-					<RenderQueueCancelledMessage />
-				) : null}
-			</div>
-			{!isDragging ? (
-				<div {...renderQueueActionGroupProps}>
-					<Spacing x={0.5} />
-					{canCopyToClipboard ? (
-						<RenderQueueCopyToClipboard job={job as RenderJob} />
-					) : null}
-					{canRepeat ? <RenderQueueRepeatItem job={job} /> : null}
-					{job.status === 'running' || job.status === 'idle' ? (
-						<RenderQueueCancelButton job={job} />
-					) : job.status === 'saving' || isBrowserStudio ? null : (
-						<RenderQueueRemoveItem job={job} />
-					)}
-					{job.status === 'done' ? (
-						clientBlobInfo ? (
-							<RenderQueueDownloadItem job={job as ClientRenderJob} />
-						) : isBrowserStudio ? null : (
-							<RenderQueueOpenInFinderItem job={job} inQueue />
-						)
+		<ContextMenu getItems={getItems}>
+			<Row
+				data-render-queue-item={job.id}
+				{...getRenderQueueRowProps(selected)}
+				align="center"
+				onClick={onClick}
+				draggable={canDrag}
+				onDragStart={onDragStart}
+				onDragEnd={onDragEnd}
+			>
+				<RenderQueueItemStatus job={job} />
+				<Spacing x={1} />
+				<div style={renderQueueItemTextStyle}>
+					<div style={renderQueueItemTitleStyle}>{job.compositionId}</div>
+					{cancelling ? (
+						<span role="status" style={renderQueueItemSubtitleStyle}>
+							Cancelling…
+						</span>
+					) : job.status === 'done' ? (
+						<RenderQueueOutputName job={job} />
+					) : job.status === 'failed' ? (
+						<RenderQueueError job={job} />
+					) : job.status === 'running' ? (
+						<RenderQueueProgressMessage job={job} />
+					) : job.status === 'saving' ? (
+						<RenderQueueSavingMessage />
+					) : job.status === 'cancelled' ? (
+						<RenderQueueCancelledMessage />
 					) : null}
 				</div>
-			) : null}
-		</Row>
+				{!isDragging ? (
+					<div {...renderQueueActionGroupProps}>
+						<Spacing x={0.5} />
+						{canCopyToClipboard ? (
+							<RenderQueueCopyToClipboard job={job as RenderJob} />
+						) : null}
+						{canRepeat ? <RenderQueueRepeatItem job={job} /> : null}
+						{job.status === 'running' || job.status === 'idle' ? (
+							<RenderQueueCancelButton job={job} />
+						) : job.status === 'saving' || isBrowserStudio ? null : (
+							<RenderQueueRemoveItem job={job} />
+						)}
+						{job.status === 'done' ? (
+							clientBlobInfo ? (
+								<RenderQueueDownloadItem job={job as ClientRenderJob} />
+							) : isBrowserStudio ? null : (
+								<RenderQueueOpenInFinderItem job={job} inQueue />
+							)
+						) : null}
+					</div>
+				) : null}
+			</Row>
+		</ContextMenu>
 	);
 };

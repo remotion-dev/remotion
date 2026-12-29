@@ -11,10 +11,8 @@ import {
 	useKeyboardShortcutAriaKeyShortcuts,
 	useKeyboardShortcutLabel,
 } from '../helpers/use-keyboard-shortcut-label';
-import {
-	SIDEBAR_RESPONSIVE_BREAKPOINTS,
-	useResponsiveSidebarStatus,
-} from '../helpers/use-responsive-sidebar-status';
+import {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../helpers/use-responsive-sidebar-status';
+import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';

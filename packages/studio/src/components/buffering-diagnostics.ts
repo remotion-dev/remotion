@@ -5,7 +5,7 @@ import {seek} from '../api/seek';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {getRelativeFileLocation} from '../helpers/format-file-location';
 import {useSelectComposition} from './InitialCompositionLoader';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	useCurrentTimelineSelectionStateAsRef,
@@ -69,6 +69,8 @@ export const getBufferingEvents = async ({
 };
 
 export const useRevealBufferingHandle = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const composition = useContext(Internals.CompositionManagerRefContext);
 	const sequences = useContext(Internals.SequenceManagerRefContext);
 	const {overrideIdToNodePathMappings} = useContext(
@@ -168,6 +170,7 @@ export const useRevealBufferingHandle = () => {
 			selectComposition,
 			selection,
 			sequences,
+			getCurrentFrame,
 		],
 	);
 };

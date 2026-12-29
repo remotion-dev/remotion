@@ -1,23 +1,59 @@
-import React from 'react';
+import React, {useContext} from 'react';
+import {createTimelineState} from './imperative-state';
+import {createTimelineScrollLogic} from './timeline-scroll-logic';
 
-export const sliderAreaRef = React.createRef<HTMLDivElement>();
-export const scrollableRef = React.createRef<HTMLDivElement>();
-export const timelineVerticalScroll = React.createRef<HTMLDivElement>();
-export const timelineRulerRef = React.createRef<HTMLDivElement>();
-export const timelineViewportRef = React.createRef<HTMLDivElement>();
+const createTimelineElements = () => {
+	const sliderAreaRef = React.createRef<HTMLDivElement>();
+	const scrollableRef = React.createRef<HTMLDivElement>();
+	const timelineVerticalScroll = React.createRef<HTMLDivElement>();
+	const timelineRulerRef = React.createRef<HTMLDivElement>();
+	const timelineViewportRef = React.createRef<HTMLDivElement>();
 
-export const timelineDurationRef = React.createRef<{
-	getDuration: (durationInFrames: number) => number | null;
-}>();
+	const timelineDurationRef = React.createRef<{
+		getDuration: (durationInFrames: number) => number | null;
+	}>();
 
-// Geometry of mounted timeline bars. Reading this ref never subscribes the
-// inspector to timeline updates or walks the underlying sequence tree.
-export const timelineLayerLayoutsRef = {
-	current: new Map<
-		string,
-		{
-			readonly marginLeft: number;
-			readonly media: {readonly left: number; readonly width: number} | null;
-		}
-	>(),
+	// Geometry of mounted timeline bars. Reading this ref never subscribes the
+	// inspector to timeline updates or walks the underlying sequence tree.
+	const timelineLayerLayoutsRef = {
+		current: new Map<
+			string,
+			{
+				readonly marginLeft: number;
+				readonly media: {readonly left: number; readonly width: number} | null;
+			}
+		>(),
+	};
+
+	const updateViewport = React.createRef<() => void>();
+	return {
+		sliderAreaRef,
+		scrollableRef,
+		timelineVerticalScroll,
+		timelineRulerRef,
+		timelineViewportRef,
+		timelineDurationRef,
+		timelineLayerLayoutsRef,
+		inMarkerAreaRef: React.createRef<HTMLDivElement>(),
+		outMarkerAreaRef: React.createRef<HTMLDivElement>(),
+		inPointerHandle: React.createRef<HTMLDivElement>(),
+		outPointerHandle: React.createRef<HTMLDivElement>(),
+		redrawTimelineSliderFast: React.createRef<{
+			draw: (frame: number, width?: number) => void;
+		}>(),
+		updateViewport,
+		syncTimelineViewport: () => updateViewport.current?.(),
+		...createTimelineState(),
+	};
 };
+
+export type TimelineElements = ReturnType<typeof createTimelineElements>;
+
+export const createTimelineRefs = () => {
+	const elements = createTimelineElements();
+	return {...elements, ...createTimelineScrollLogic(elements)};
+};
+
+export type TimelineRefs = ReturnType<typeof createTimelineRefs>;
+export const TimelineRefsContext = React.createContext(createTimelineRefs());
+export const useTimelineRefs = () => useContext(TimelineRefsContext);

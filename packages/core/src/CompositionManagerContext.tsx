@@ -73,6 +73,12 @@ const defaultCompositionManagerContext: CompositionManagerContext = {
 	canvasContent: null,
 };
 
+export const StudioCanvasContext = createContext<{
+	readonly canvasContent: CanvasContent | null;
+	readonly setCanvasContent: CompositionManagerSetters['setCanvasContent'];
+	readonly active: boolean;
+} | null>(null);
+
 export const CompositionManager = createContext<CompositionManagerContext>(
 	defaultCompositionManagerContext,
 );
