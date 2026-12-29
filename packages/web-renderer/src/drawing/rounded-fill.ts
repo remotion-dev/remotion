@@ -1,8 +1,6 @@
 import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
-import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
-import {isWebKit} from './opacity';
 
 // Canvas handles ordinary linear layers and a single radial gradient.
 // A repeating gradient has its own period, independent of background-repeat.
@@ -198,14 +196,10 @@ export const drawRoundedFill = async ({
 	const color = style.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
-	// Keep the box in normal flow with room for the outline inside foreignObject.
-	const webkit = cssBox && isWebKit(navigator.userAgent);
-	// Keep the cached CSS image independent of the box position.
-	const local = webkit || cssGradient;
 	const layers = cssBox
 		? {
-				...(local
+				// Keep the cached gradient independent of the box position.
+				...(cssGradient
 					? {margin: outset + 'px'}
 					: {
 							position: 'absolute',
@@ -289,53 +283,23 @@ export const drawRoundedFill = async ({
 				}
 			}
 
-			paint = `<foreignObject overflow="visible" width="${local ? paintWidth : width}" height="${local ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${cssGradient ? paintWidth : width}" height="${cssGradient ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
 		const viewBoxOrigin =
-			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
+			cssBox && !cssGradient ? `${left - outset} ${top - outset}` : '0 0';
 		// The two axes can have different raster scales. Fill the entire image.
 		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" preserveAspectRatio="none" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
 			await image.decode();
-			// WebKit caches the tile raster on first paint. Initialize it on a
-			// normal canvas before compositing translucent stops on the readback
-			// surface. Only one pixel of the destination needs to be allocated.
-			if (
-				webkit &&
-				!slices &&
-				!outset &&
-				style.backgroundRepeat !== 'no-repeat' &&
-				(style.backgroundSize !== 'auto' ||
-					style.backgroundPosition !== '0% 0%')
-			) {
-				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
-			}
 		} catch {
 			return false;
 		}
 
 		cache.set(element, {key, image});
 	}
-
-	if (
-		webkit &&
-		!slices &&
-		drawImageThroughReadbackCanvas({
-			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
-			context: ctx,
-			drawable: image,
-			fitted: {
-				left: left - outset,
-				top: top - outset,
-				width: paintWidth,
-				height: paintHeight,
-			},
-		})
-	)
-		return true;
 
 	if (slices) {
 		let x = 0;

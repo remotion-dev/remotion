@@ -52,12 +52,10 @@ const getReadableImageError = (
 };
 
 export const drawImageThroughReadbackCanvas = ({
-	preserveOrigin,
 	drawable,
 	fitted,
 	context,
 }: {
-	preserveOrigin: boolean | null;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
@@ -124,11 +122,8 @@ export const drawImageThroughReadbackCanvas = ({
 
 	if (right <= left || bottom <= top) return true;
 
-	// WebKit samples conic gradients relative to the lower left of the canvas.
-	// Retain that origin in the scratch surface, copying only the affected box.
-	const originX = preserveOrigin ? 0 : left;
-	const scratchWidth = right - originX;
-	const scratchHeight = (preserveOrigin ? height : bottom) - top;
+	const scratchWidth = right - left;
+	const scratchHeight = bottom - top;
 	if (
 		scratchWidth > 16384 ||
 		scratchHeight > 16384 ||
@@ -148,19 +143,19 @@ export const drawImageThroughReadbackCanvas = ({
 			context.canvas,
 			left,
 			top,
-			right - left,
-			bottom - top,
-			left - originX,
+			scratchWidth,
+			scratchHeight,
 			0,
-			right - left,
-			bottom - top,
+			0,
+			scratchWidth,
+			scratchHeight,
 		);
 		readbackContext.setTransform(
 			transform.a,
 			transform.b,
 			transform.c,
 			transform.d,
-			transform.e - originX,
+			transform.e - left,
 			transform.f - top,
 		);
 		readbackContext.globalAlpha = context.globalAlpha;
@@ -180,13 +175,13 @@ export const drawImageThroughReadbackCanvas = ({
 		try {
 			context.resetTransform();
 			const copyBounds = new Path2D();
-			copyBounds.rect(left, top, right - left, bottom - top);
+			copyBounds.rect(left, top, scratchWidth, scratchHeight);
 			context.clip(copyBounds);
 			context.globalCompositeOperation = 'copy';
 			context.globalAlpha = 1;
 			context.filter = 'none';
 			context.shadowColor = 'transparent';
-			context.drawImage(scratch, originX, top);
+			context.drawImage(scratch, left, top);
 		} finally {
 			context.restore();
 		}
@@ -222,7 +217,6 @@ const drawSvg = ({
 	if (
 		readback &&
 		drawImageThroughReadbackCanvas({
-			preserveOrigin: null,
 			drawable,
 			fitted,
 			context: contextToDraw,
