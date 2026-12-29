@@ -28,7 +28,6 @@ import {
 	markAssetSidebarScrollFromRowClick,
 	maybeScrollAssetSidebarRowIntoView,
 } from '../helpers/sidebar-scroll-into-view';
-import {getTabRoute, pushUrl} from '../helpers/url-state';
 import useAssetDragEvents, {
 	isAssetUploadDragEvent,
 } from '../helpers/use-asset-drag-events';
@@ -36,6 +35,7 @@ import {getCachedImageMetadata} from '../helpers/use-image-metadata';
 import {getCachedMediaMetadata} from '../helpers/use-media-metadata';
 import {EllipsisIcon} from '../icons/ellipsis';
 import {CollapsedFolderIcon, ExpandedFolderIcon} from '../icons/folder';
+import {useSelectTab} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {
 	getAssetActionAvailability,
@@ -468,7 +468,7 @@ const AssetSelectorItem: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({item, tabIndex, level, parentFolder, readOnlyStudio}) => {
 	const [isDragging, setIsDragging] = useState(false);
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
 	const relativePath = useMemo(() => {
@@ -523,10 +523,9 @@ const AssetSelectorItem: React.FC<{
 			}
 
 			markAssetSidebarScrollFromRowClick(relativePath);
-			setCanvasContent({type: 'asset', asset: relativePath});
-			pushUrl(getTabRoute({type: 'asset', asset: relativePath}));
+			selectTab({type: 'asset', asset: relativePath}, true);
 		},
-		[openBeside, relativePath, setCanvasContent],
+		[openBeside, relativePath, selectTab],
 	);
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(

@@ -4,7 +4,6 @@ import {writeStaticFile} from '../api/write-static-file';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BACKGROUND, WHITE} from '../helpers/colors';
-import {getTabRoute, pushUrl} from '../helpers/url-state';
 import {useBrowseElements} from '../helpers/use-browse-elements';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {BrowseElementsIcon} from '../icons/browse-elements';
@@ -102,16 +101,17 @@ export const WelcomeActions: React.FC = () => {
 				});
 			}
 
+			selectAsset(files[0].name, true);
 			if (files.length > 1 && files.length <= 5) {
 				dispatch({
 					type: 'add-tabs',
 					panelId,
-					tabs: files.map((file) => ({type: 'asset', asset: file.name})),
+					tabs: files
+						.slice(1)
+						.map((file) => ({type: 'asset', asset: file.name})),
 				});
 			}
 
-			selectAsset(files[0].name);
-			pushUrl(getTabRoute({type: 'asset', asset: files[0].name}));
 			showNotification(
 				files.length === 1
 					? `Uploaded ${files[0].name} to public folder`

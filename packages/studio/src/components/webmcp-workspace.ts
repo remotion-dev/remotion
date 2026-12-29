@@ -359,10 +359,9 @@ export const getWebMcpTools = <State extends PanelState>({
 			execute: ({tabId}) => {
 				const {panel, tab} = getTab(tabId);
 				return navigate({
-					type: 'open',
+					type: 'activate',
 					panelId: panel.id,
-					content: tab,
-					index: null,
+					tab,
 				});
 			},
 		},

@@ -26,7 +26,11 @@ import {
 } from '../helpers/url-state';
 import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {CompositionListContext} from '../state/composition-list';
-import {ActivePanelContext, EditorPanelsContext} from '../state/editor-panels';
+import {
+	ActivePanelContext,
+	EditorPanelsContext,
+	useSelectTab,
+} from '../state/editor-panels';
 import {FolderContext} from '../state/folders';
 import {SidebarContext} from '../state/sidebar';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
@@ -45,7 +49,7 @@ export const useSelectComposition = () => {
 	const {selectedSidebarPanel, setSelectedSidebarPanel} =
 		useContext(SidebarContext);
 	const {setCompositionFoldersExpanded} = useContext(FolderContext);
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	// A supplied frame is explicit navigation (for example, opening a nested
 	// composition at its sequence's frame). Plain selection does not seek.
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
@@ -59,10 +63,6 @@ export const useSelectComposition = () => {
 			push: boolean,
 			frame: number | null = null,
 		) => {
-			if (push) {
-				pushUrl(`/${c.id}`);
-			}
-
 			if (selectedSidebarPanel === 'assets') {
 				setSelectedSidebarPanel('compositions');
 			}
@@ -71,7 +71,7 @@ export const useSelectComposition = () => {
 				seekFrame((current) => ({...current, [c.id]: frame}));
 			}
 
-			setCanvasContent({type: 'composition', compositionId: c.id});
+			selectTab({type: 'composition', compositionId: c.id}, push);
 
 			const {folderName, parentFolderName} = c;
 
@@ -92,7 +92,7 @@ export const useSelectComposition = () => {
 			}
 		},
 		[
-			setCanvasContent,
+			selectTab,
 			setCompositionFoldersExpanded,
 			seekFrame,
 			selectedSidebarPanel,
@@ -176,7 +176,7 @@ export const InitialCompositionLoader: React.FC = () => {
 					(c) => c.id === canvasContentFromUrl.compositionId,
 				);
 				if (exists) {
-					selectComposition(exists, false);
+					selectComposition(exists, canvasContent.type === 'new');
 				}
 			}
 

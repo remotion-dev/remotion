@@ -616,6 +616,10 @@ The tab is selected when the call returns. Its preview may still be loading.
 Pass `{type: 'new'}` to open the welcome actions in the New tab. Each panel can have one New tab.
 This works in all four Studio modes. The actions depend on whether Studio can edit the project.
 
+Opening a composition or asset replaces the active New tab in that panel.
+If the content is already open, Studio selects its existing tab and removes the New tab.
+Use [`select_tab`](#select_tab) to switch tabs and keep the New tab open.
+
 ```ts title="Input"
 {panelId?: string} & (
   | {type: 'composition'; compositionId: string}
