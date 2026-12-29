@@ -114,6 +114,7 @@ import {
 	validateCaptionOutputName,
 } from './Transcription/caption-output-name';
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
+import {useUpdateStatus} from './UpdateStatusContext';
 import {useOpenSettings} from './use-open-settings';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
@@ -368,6 +369,9 @@ export const WebMcp: FC = () => {
 		useContext(TimelineZoomCtx);
 	const selectComposition = useSelectComposition();
 	const openSettings = useOpenSettings();
+	const {updateNotification} = useUpdateStatus();
+	const updateNotificationRef = useRef(updateNotification);
+	updateNotificationRef.current = updateNotification;
 	const {editorShowGuides, guidesListRef, setEditorShowGuides} = useContext(
 		EditorShowGuidesContext,
 	);
@@ -1329,6 +1333,49 @@ export const WebMcp: FC = () => {
 						return Promise.resolve({
 							currentContent: currentContentRef.current,
 						});
+					},
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'get_update_notification',
+					title: 'Get Studio update notification',
+					description:
+						'Read the update indicator on the Settings button. Returns null for the type when no notification is visible.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: true},
+					execute: () =>
+						Promise.resolve({
+							type: updateNotificationRef.current?.type ?? null,
+						}),
+				},
+				{signal: controller.signal},
+			),
+			modelContext.registerTool(
+				{
+					name: 'hide_update_until_tomorrow',
+					title: 'Hide Studio update until tomorrow',
+					description:
+						'Hide the update indicator until Studio next loads after local midnight. Requires a connected interactive Studio. Updates remain available in Settings.',
+					inputSchema: {
+						type: 'object',
+						properties: {},
+						additionalProperties: false,
+					},
+					annotations: {readOnlyHint: false},
+					execute: () => {
+						const notification = updateNotificationRef.current;
+						if (!notification) {
+							throw new Error('No update notification is visible.');
+						}
+
+						const hiddenUntil = flushSync(notification.hideUntilTomorrow);
+						return Promise.resolve({hiddenUntil});
 					},
 				},
 				{signal: controller.signal},
