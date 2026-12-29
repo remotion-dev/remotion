@@ -1,6 +1,6 @@
 import React, {useContext, useLayoutEffect, useMemo, useRef} from 'react';
 import type {TSequence} from 'remotion';
-import {TIMELINE_TRACK_SEPARATOR} from '../../helpers/colors';
+import {DIVIDER_COLOR} from '../../helpers/colors';
 import {TIMELINE_ITEM_BORDER_BOTTOM} from '../../helpers/timeline-layout';
 import {getTimelineSceneRange} from './get-timeline-scene-range';
 import {
@@ -183,7 +183,7 @@ export const TimelinePackedTrack: React.FC<{
 						left: 0,
 						right: 0,
 						height: row.height,
-						borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${TIMELINE_TRACK_SEPARATOR}`,
+						borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${DIVIDER_COLOR}`,
 						pointerEvents: 'none',
 					}}
 				/>

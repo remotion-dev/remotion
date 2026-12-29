@@ -1,15 +1,18 @@
 import type React from 'react';
 import {useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
+import {ActivePanelContext} from '../state/editor-panels';
 import {TimelineZoomCtx} from '../state/timeline-zoom';
-import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 
 const makeKey = () => {
 	return `remotion.zoom-map-pixels-per-frame`;
 };
 
 const persistCurrentZoom = (zoom: Record<string, number>) => {
-	localStorage.setItem(makeKey(), JSON.stringify(zoom));
+	localStorage.setItem(
+		makeKey(),
+		Internals.Timeline.serializeTimelineState(zoom),
+	);
 };
 
 export const getZoomFromLocalStorage = (): Record<string, number> => {
@@ -18,29 +21,22 @@ export const getZoomFromLocalStorage = (): Record<string, number> => {
 };
 
 export const ZoomPersistor: React.FC = () => {
-	const playing = Internals.usePlaying();
 	const {zoom} = useContext(TimelineZoomCtx);
-
-	const {canvasContent} = useContext(Internals.CompositionManager);
-	const urlState = deriveCanvasContentFromUrl();
-
-	const isActive =
-		urlState &&
-		canvasContent &&
-		((urlState.type === 'composition' &&
-			canvasContent.type === 'composition' &&
-			urlState.compositionId === canvasContent.compositionId) ||
-			(urlState.type === 'asset' &&
-				canvasContent.type === 'asset' &&
-				urlState.asset === canvasContent.asset));
-
+	const id = Internals.useUnsafeVideoConfig()?.id;
+	const active = useContext(ActivePanelContext);
 	useEffect(() => {
-		if (!isActive) {
+		if (!active || !id) {
 			return;
 		}
 
-		persistCurrentZoom(zoom);
-	}, [zoom, isActive, playing, urlState]);
+		const current = getZoomFromLocalStorage();
+		if (zoom[id] === undefined) {
+			delete current[id];
+		} else {
+			current[id] = zoom[id];
+		}
 
+		persistCurrentZoom(current);
+	}, [active, id, zoom]);
 	return null;
 };

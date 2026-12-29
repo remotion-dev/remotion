@@ -160,9 +160,30 @@ test('streams changed progress and completes real renders through idle and busy 
 			const metadata = await getVideoMetadata(filename);
 			expect(metadata.durationInSeconds).toBeCloseTo(idle ? 1 / 30 : 4, 1);
 			expect(result.done).toBe(true);
+			expect(result.captionTrackTooLarge).toBe(false);
 			expect(result.framesRendered).toBe(idle ? 1 : 120);
+			// At 30 fps the first 40-frame chunk is silent and the cue spans the next two.
+			expect(result.captionTrack).toEqual({
+				fps: 30,
+				durationInFrames: idle ? 1 : 120,
+				captions: idle
+					? []
+					: [
+							{
+								text: 'Across the cut',
+								startMs: 2000,
+								endMs: 3500,
+								timestampMs: 3000,
+								confidence: null,
+							},
+						],
+				boundaries: {start: [], end: []},
+			});
 			expect(updates.at(-1)?.progress.done).toBe(true);
 			const intermediate = updates.filter(({progress}) => !progress.done);
+			expect(
+				intermediate.every(({progress}) => progress.captionTrack === null),
+			).toBe(true);
 			expect(emitted.length).toBe(intermediate.length);
 			for (let i = 1; i < emitted.length; i++) {
 				// Timers can fire up to about 1ms early relative to Date.now().

@@ -68,6 +68,7 @@ const getBaseInput = (): Parameters<
 		locationHref: 'https://example.com/base',
 		compositionId: 'Comp',
 		outName: 'out/video.mp4',
+		captionsTo: null,
 		renderMode: 'video',
 		renderDefaults: getDefaults(),
 		chromiumOptions: {flags: {}, features: {}, blinkFeatures: {}},

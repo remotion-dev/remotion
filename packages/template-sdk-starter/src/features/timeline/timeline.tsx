@@ -66,6 +66,7 @@ import { EasingCurve } from "./easing-curve";
 import { LayerContextMenu } from "../layers/layer-actions";
 import { KeyframeControls } from "./keyframe-controls";
 import { KeyframeDiamond } from "./keyframe-diamond";
+import { useMediaDrop } from "./use-media-drop";
 import { ToolbarButton } from "../editor/top-bar";
 
 const getSelectionInteraction = (event: {
@@ -842,6 +843,10 @@ export const Timeline: React.FC = () => {
     },
     [durationInFrames, pxPerFrame],
   );
+  const { dropFrame, dropHandlers } = useMediaDrop({
+    frameFromClientX,
+    labelWidth: LABEL_WIDTH,
+  });
 
   const scrub = useCallback(
     (event: React.PointerEvent) => {
@@ -1191,6 +1196,7 @@ export const Timeline: React.FC = () => {
       <div
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
+        {...dropHandlers}
         onPointerDownCapture={() => {
           layersDraggedRef.current = false;
         }}
@@ -1399,6 +1405,13 @@ export const Timeline: React.FC = () => {
             />
           ) : null}
           <Playhead pxPerFrame={pxPerFrame} height={contentHeight} />
+          {dropFrame === null ? null : (
+            <div
+              className="bg-primary pointer-events-none absolute inset-y-0 z-[45] w-0.5"
+              style={{ left: LABEL_WIDTH + dropFrame * pxPerFrame }}
+              data-media-drop-line
+            />
+          )}
           {snapFrame === null ? null : (
             <div
               className="bg-primary pointer-events-none absolute top-0 z-[45] w-px"

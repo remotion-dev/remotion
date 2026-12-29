@@ -1,15 +1,35 @@
 /* eslint-disable no-restricted-imports -- Browser entry bundled for the Lambda integration test. */
+import type {Caption} from '@remotion/captions';
 import React, {useEffect, useState} from 'react';
 import {
 	AbsoluteFill,
 	Composition,
 	continueRender,
 	delayRender,
+	Interactive,
 	registerRoot,
 } from 'remotion';
 
+const Captions = Interactive.create({
+	Component: (_props: {captions: Caption[]}) => null,
+	schema: Interactive.captionsSchema,
+	layout: 'absolute-fill',
+});
+
 const Success: React.FC = () => (
-	<AbsoluteFill style={{backgroundColor: 'red'}} />
+	<AbsoluteFill style={{backgroundColor: 'red'}}>
+		<Captions
+			captions={[
+				{
+					text: 'Across the cut',
+					startMs: 2000,
+					endMs: 3500,
+					timestampMs: 3000,
+					confidence: null,
+				},
+			]}
+		/>
+	</AbsoluteFill>
 );
 
 const Timeout: React.FC = () => {

@@ -9,7 +9,7 @@ import {
 	type ServerlessPayload,
 	type RequestHandler,
 } from '@remotion/lambda-client';
-import type {EmittedArtifact, LogLevel} from '@remotion/renderer';
+import type {CaptionTrack, EmittedArtifact, LogLevel} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import type {OnArtifactFromRenderer} from './artifact-registry';
 import {getCurrentRegionInFunction} from './helpers/get-current-region';
@@ -19,6 +19,9 @@ import {artifactFromS3} from './s3-renderer-output';
 type StreamRendererResponse =
 	| {
 			type: 'success';
+			start: number;
+			rendered: number;
+			captionTrack: CaptionTrack | null;
 	  }
 	| {
 			type: 'error';
@@ -50,9 +53,9 @@ const streamRenderer = async ({
 		throw new Error('Expected renderer type');
 	}
 
-	let response: StreamRendererResponse | null = null;
+	let failure: StreamRendererResponse | null = null;
+	let completion: StreamRendererResponse | null = null;
 	const sinks: {stream: WriteStream; closed: Promise<Error | null>}[] = [];
-	let chunkCompleted = false;
 	let invocation = 0;
 	const artifactInvocations = new Map<string, number>();
 	const chunkFilename = (type: 'video' | 'audio') =>
@@ -95,6 +98,7 @@ const streamRenderer = async ({
 	const receivedStreamingPayload: OnMessage = ({message}) => {
 		if (message.type === 'lambda-invoked') {
 			invocation++;
+			completion = null;
 			overallProgress.setLambdaInvoked(
 				payload.chunk,
 				message.payload.memorySizeInMb,
@@ -157,15 +161,10 @@ const streamRenderer = async ({
 		}
 
 		if (message.type === 'chunk-complete') {
-			chunkCompleted = true;
+			completion = {type: 'success', ...message.payload};
 			RenderInternals.Log.verbose(
 				{indent: false, logLevel},
 				`Finished chunk ${payload.chunk}`,
-			);
-			overallProgress.addChunkCompleted(
-				payload.chunk,
-				message.payload.start,
-				message.payload.rendered,
 			);
 			return;
 		}
@@ -197,7 +196,7 @@ const streamRenderer = async ({
 				attempt: payload.attempt,
 			});
 			if (artifactRegistration.type === 'conflict') {
-				response ??= {
+				failure ??= {
 					type: 'error',
 					error: `Chunk ${payload.chunk} emitted an asset filename ${message.payload.artifact.filename} at frame ${message.payload.artifact.frame} but there is already another artifact with the same name. https://remotion.dev/docs/artifacts`,
 					shouldRetry: false,
@@ -238,7 +237,7 @@ const streamRenderer = async ({
 				`Will retry chunk = ${message.payload.shouldRetry}`,
 			);
 
-			response ??= {
+			failure ??= {
 				type: 'error',
 				error: message.payload.error,
 				shouldRetry: message.payload.shouldRetry,
@@ -269,7 +268,7 @@ const streamRenderer = async ({
 			(err as Error).stack?.includes('ECONNRESET') ||
 			false;
 
-		response ??= {
+		failure ??= {
 			type: 'error',
 			error: (err as Error).stack as string,
 			shouldRetry,
@@ -282,7 +281,7 @@ const streamRenderer = async ({
 		const errors = await Promise.all(sinks.map(({closed}) => closed));
 		const writeError = errors.find((error) => error !== null);
 		if (writeError) {
-			response = {
+			failure = {
 				type: 'error',
 				error: writeError.stack ?? writeError.message,
 				shouldRetry: false,
@@ -290,19 +289,14 @@ const streamRenderer = async ({
 		}
 	}
 
-	if (response) {
-		return response;
-	}
-
-	if (payload.output.type === 'sequence' && !chunkCompleted) {
-		return {
+	return (
+		failure ??
+		completion ?? {
 			type: 'error',
-			error: `Image sequence chunk ${payload.chunk} ended without completing its uploads`,
+			error: `Renderer stream for chunk ${payload.chunk} ended without a completion message`,
 			shouldRetry: true,
-		};
-	}
-
-	return {type: 'success'};
+		}
+	);
 };
 
 const wait = (duration: number) =>
@@ -557,11 +551,6 @@ const s3Renderer = async ({
 				}
 
 				files.push(...downloadedFiles);
-				overallProgress.addChunkCompleted(
-					payload.chunk,
-					status.startedAt,
-					status.completedAt,
-				);
 				for (const key of [...downloadedKeys, statusKey]) {
 					await LambdaClientInternals.lambdaDeleteFileImplementation({
 						bucketName: payload.bucketName,
@@ -579,7 +568,12 @@ const s3Renderer = async ({
 					});
 				}
 
-				return {type: 'success'};
+				return {
+					type: 'success',
+					start: status.startedAt,
+					rendered: status.completedAt,
+					captionTrack: status.captionTrack,
+				};
 			}
 		} catch (err) {
 			if (
@@ -635,7 +629,7 @@ export const renderRendererFunctionWithRetry = async ({
 	onArtifact,
 	requestHandler,
 	expectedBucketOwner,
-}: RenderRendererFunctionWithRetryInput): Promise<unknown> => {
+}: RenderRendererFunctionWithRetryInput): Promise<CaptionTrack | null> => {
 	if (payload.type !== ServerlessRoutines.renderer) {
 		throw new Error('Expected renderer type');
 	}
@@ -682,4 +676,11 @@ export const renderRendererFunctionWithRetry = async ({
 			expectedBucketOwner,
 		});
 	}
+
+	overallProgress.addChunkCompleted(
+		payload.chunk,
+		result.start,
+		result.rendered,
+	);
+	return result.captionTrack;
 };

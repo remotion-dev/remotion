@@ -11,14 +11,16 @@ import {
 	type SelectedOutlineMove,
 } from './selected-outline-move';
 import type {SelectedOutlineSelection} from './selected-outline-types';
-import {getCurrentDuration, getCurrentFps} from './Timeline/imperative-state';
-import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 
 type NudgeDelta = NonNullable<ReturnType<typeof getCanvasNudgeDelta>>;
 
 export const SelectedOutlineKeyboardControls: React.FC<{
 	readonly getSelection: () => SelectedOutlineSelection;
 }> = ({getSelection}) => {
+	const {ensureFrameIsInViewport, getCurrentDuration, getCurrentFps} =
+		useTimelineRefs();
+
 	const {setPropStatuses, updateDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
@@ -125,7 +127,15 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 				});
 			}
 		},
-		[frameBack, frameForward, getCurrentFrame, seek],
+		[
+			frameBack,
+			frameForward,
+			getCurrentFrame,
+			seek,
+			ensureFrameIsInViewport,
+			getCurrentDuration,
+			getCurrentFps,
+		],
 	);
 
 	const onArrowKeyDown = useCallback(

@@ -214,11 +214,7 @@ import {VariableGoogleFont} from './VariableGoogleFont/VariableGoogleFont';
 import {VideoOnCanvas} from './VideoOnCanvas';
 import {Greenscreen} from './VideoOnCanvas/greenscreen';
 import {VideoSpeed} from './VideoSpeed';
-import {
-	VideoTesting,
-	VideoTestingFrameAccuracy,
-	VideoTestingMediaFrameAccuracy,
-} from './VideoTesting';
+import {VideoTesting, VideoTestingFrameAccuracy} from './VideoTesting';
 import {VisualMode3D} from './VisualMode3D';
 import {WarpDemoOuter} from './WarpText';
 import {WarpDemo2} from './WarpText/demo2';
@@ -1201,14 +1197,6 @@ export const Index: React.FC = () => {
 						type: 'codec',
 					}}
 				/>
-				<Composition
-					id="video-testing-media-frame-accuracy"
-					component={VideoTestingMediaFrameAccuracy}
-					width={1080}
-					height={540}
-					fps={30}
-					durationInFrames={100}
-				/>
 			</Folder>
 			<Folder name="video-tests">
 				<Composition
@@ -1262,8 +1250,8 @@ export const Index: React.FC = () => {
 				<Composition
 					id="video-testing-frame-accuracy"
 					component={VideoTestingFrameAccuracy}
-					width={1080}
-					height={1080}
+					width={192}
+					height={128}
 					fps={30}
 					durationInFrames={100}
 				/>

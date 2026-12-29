@@ -23,17 +23,8 @@ export const useIsVideoComposition = () => {
 		Internals.CompositionManager,
 	);
 
-	if (canvasContent === null) {
-		return false;
-	}
-
-	if (isStill) {
-		return false;
-	}
-
 	return (
-		canvasContent.type === 'composition' ||
-		(canvasContent.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset)
+		!isStill &&
+		(canvasContent?.type === 'composition' || currentAssetMetadata !== null)
 	);
 };

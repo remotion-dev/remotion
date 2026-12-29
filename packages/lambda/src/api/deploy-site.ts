@@ -44,7 +44,6 @@ type OptionalParameters = {
 		rootDir?: string;
 		bypassBucketNameValidation?: boolean;
 		keyboardShortcutsEnabled?: boolean;
-		experimentalNewLayout?: boolean;
 		askAIEnabled?: boolean;
 		interactivityEnabled?: boolean;
 		rspack?: boolean;
@@ -108,7 +107,6 @@ const mandatoryDeploySite = async ({
 					onSymlinkDetected: () => undefined,
 					outDir: null,
 					askAIEnabled: options.askAIEnabled ?? true,
-					experimentalNewLayout: options.experimentalNewLayout ?? false,
 					interactivityEnabled: options.interactivityEnabled ?? true,
 					audioLatencyHint: null,
 					keyboardShortcutsEnabled: options.keyboardShortcutsEnabled ?? true,

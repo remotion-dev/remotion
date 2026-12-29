@@ -9,13 +9,17 @@ import {
 	useKeyboardShortcutLabel,
 } from '../helpers/use-keyboard-shortcut-label';
 import {FullscreenIcon} from '../icons/fullscreen';
-import {drawRef} from '../state/canvas-ref';
+import {CanvasRefsContext} from '../state/canvas-ref';
+import {ActivePanelContext} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {ControlButton} from './ControlButton';
 
 export const FullScreenToggle: React.FC<{
 	readonly hidden: boolean;
 }> = ({hidden}) => {
+	const {drawRef} = useContext(CanvasRefsContext);
+
+	const activePanel = useContext(ActivePanelContext);
 	const keybindings = useKeybinding();
 	const {setSize} = useContext(Internals.PreviewSizeContext);
 
@@ -30,7 +34,7 @@ export const FullScreenToggle: React.FC<{
 					y: 0,
 				},
 			}));
-	}, [setSize]);
+	}, [setSize, drawRef]);
 	const shortcut = useKeyboardShortcutLabel('enterFullscreen');
 	const ariaKeyShortcuts =
 		useKeyboardShortcutAriaKeyShortcuts('enterFullscreen');
@@ -53,7 +57,7 @@ export const FullScreenToggle: React.FC<{
 
 	return hidden ? (
 		<button
-			id="fullscreen-toggle"
+			id={activePanel ? 'fullscreen-toggle' : undefined}
 			type="button"
 			style={{display: 'none'}}
 			onClick={onClick}
@@ -66,7 +70,7 @@ export const FullScreenToggle: React.FC<{
 			dismissOnClick
 		>
 			<ControlButton
-				id="fullscreen-toggle"
+				id={activePanel ? 'fullscreen-toggle' : undefined}
 				aria-label={accessibilityLabel}
 				aria-keyshortcuts={
 					shortcutsDisabled ? undefined : ariaKeyShortcuts || undefined

@@ -126,6 +126,8 @@ export const getSourceHistorySnapshot = (): SourceHistorySnapshot => {
 		lastEditId,
 		undo: undoStack.map(describe),
 		redo: redoStack.map(describe),
+		undoLabel: undoStack.at(-1)?.actionLabel ?? null,
+		redoLabel: redoStack.at(-1)?.actionLabel ?? null,
 	};
 };
 

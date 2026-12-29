@@ -15,5 +15,4 @@ export const sample = editorCode
 	)
 	.replace('durationInFrames={250}', 'durationInFrames={5 * fps}')
 	.replace('durationInFrames={864}', 'durationInFrames={14 * fps}')
-	.replace('durationInFrames={180}', 'durationInFrames={3 * fps}')
-	.replace('src="score.wav"', "src={staticFile('score.wav')}");
+	.replace('durationInFrames={180}', 'durationInFrames={3 * fps}');

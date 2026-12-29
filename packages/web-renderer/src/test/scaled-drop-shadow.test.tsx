@@ -23,8 +23,8 @@ test.runIf('filter' in OffscreenCanvasRenderingContext2D.prototype)(
 				frame: 0,
 				composition: {
 					id: 'scaled-drop-shadow-' + index,
-					width: 200,
-					height: 200,
+					width: 160,
+					height: 172,
 					fps: 30,
 					durationInFrames: 1,
 					component: () => (

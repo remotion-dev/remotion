@@ -2,10 +2,10 @@ import React, {useMemo} from 'react';
 import {getSelectedOutlineControlLayout} from './selected-outline-control-layout';
 import type {SelectedOutline} from './selected-outline-geometry';
 import type {
+	GetSelectedOutlineRotation,
 	GetSelectedOutlineScale,
 	SelectedOutlineContextMenuOpenHandler,
 	SelectedOutlineLayoutTarget,
-	SelectedOutlineRotationDragTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {SelectedOutlineCropControls} from './SelectedOutlineCropControls';
@@ -19,11 +19,12 @@ import {useSelectedOutlineControlTarget} from './use-selected-outline-control-ta
 
 export const SelectedOutlineEditingHandles: React.FC<{
 	readonly dragging: boolean;
-	readonly getAllRotationDragTargets: () => readonly SelectedOutlineRotationDragTarget[];
+	readonly getAllRotationDragKeys: () => readonly string[];
 	readonly getAllScaleDragKeys: () => readonly string[];
 	readonly getContextMenuOpenByKey: (
 		key: string,
 	) => SelectedOutlineContextMenuOpenHandler | undefined;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly getLatestTargetByKey: (
 		key: string,
@@ -38,9 +39,10 @@ export const SelectedOutlineEditingHandles: React.FC<{
 	readonly outline: SelectedOutline;
 }> = ({
 	dragging,
-	getAllRotationDragTargets,
+	getAllRotationDragKeys,
 	getAllScaleDragKeys,
 	getContextMenuOpenByKey,
+	getOutlineRotation,
 	getOutlineScale,
 	getLatestTargetByKey,
 	layoutTarget,
@@ -105,7 +107,8 @@ export const SelectedOutlineEditingHandles: React.FC<{
 				? controlLayout.rotationCorners.map(({corner, point}) => (
 						<SelectedOutlineRotationCornerHandle
 							key={corner}
-							getAllRotationDragTargets={getAllRotationDragTargets}
+							getAllRotationDragKeys={getAllRotationDragKeys}
+							getOutlineRotation={getOutlineRotation}
 							corner={corner}
 							dragging={dragging}
 							handlePoint={point}

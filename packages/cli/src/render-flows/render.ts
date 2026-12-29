@@ -1,6 +1,7 @@
 import fs, {existsSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {inspect} from 'node:util';
 import type {
 	BundlerOverrideFn,
@@ -13,6 +14,7 @@ import type {
 	Browser,
 	BrowserExecutable,
 	CancelSignal,
+	CaptionTrack,
 	ChromeMode,
 	ChromiumOptions,
 	Codec,
@@ -134,6 +136,7 @@ export const renderVideoFlow = async ({
 	binariesDirectory,
 	forSeamlessAacConcatenation,
 	separateAudioTo,
+	captionsTo,
 	publicPath,
 	metadata,
 	hardwareAcceleration,
@@ -209,6 +212,7 @@ export const renderVideoFlow = async ({
 	binariesDirectory: string | null;
 	forSeamlessAacConcatenation: boolean;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	publicPath: string | null;
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
@@ -230,6 +234,24 @@ export const renderVideoFlow = async ({
 		setting: 'concurrency',
 		checkIfValidForCurrentMachine: true,
 	});
+
+	if (captionsTo !== null && !captionsTo.toLowerCase().endsWith('.json')) {
+		throw new Error('--captions-to expects a .json file path.');
+	}
+
+	const absoluteCaptionsTo =
+		captionsTo === null
+			? null
+			: getAndValidateAbsoluteOutputFile(captionsTo, overwrite, logLevel);
+	const existingCaptionsFile =
+		absoluteCaptionsTo === null
+			? undefined
+			: fs.lstatSync(absoluteCaptionsTo, {throwIfNoEntry: false});
+	if (existingCaptionsFile && !existingCaptionsFile.isFile()) {
+		throw new Error(
+			`--captions-to must point to a file: ${absoluteCaptionsTo}`,
+		);
+	}
 
 	let bundlingProgress: BundlingState | null = null;
 	let renderingProgress: RenderingProgressInput | null = null;
@@ -560,6 +582,16 @@ export const renderVideoFlow = async ({
 
 	const absoluteSeparateAudioTo =
 		separateAudioTo === null ? null : path.resolve(separateAudioTo);
+	if (
+		absoluteCaptionsTo !== null &&
+		(absoluteCaptionsTo === absoluteOutputFile ||
+			absoluteCaptionsTo === absoluteSeparateAudioTo)
+	) {
+		throw new Error(
+			'--captions-to must be different from the other render outputs.',
+		);
+	}
+
 	const exists = existsSync(absoluteOutputFile);
 	const audioExists = absoluteSeparateAudioTo
 		? existsSync(absoluteSeparateAudioTo)
@@ -620,6 +652,39 @@ export const renderVideoFlow = async ({
 		}
 	};
 
+	const writeCaptions = ({captions}: CaptionTrack) => {
+		if (captionsTo === null || absoluteCaptionsTo === null) {
+			return;
+		}
+
+		fs.mkdirSync(path.dirname(absoluteCaptionsTo), {recursive: true});
+		const json = `${JSON.stringify(captions, null, 2)}\n`;
+		fs.writeFileSync(absoluteCaptionsTo, json, {
+			flag: overwrite ? 'w' : 'wx',
+		});
+		if (captions.length === 0) {
+			Log.warn(
+				{indent, logLevel},
+				'No captions were collected. Wrote an empty array.',
+			);
+		}
+
+		const link = makeHyperlink({
+			url: pathToFileURL(absoluteCaptionsTo).href,
+			text: captionsTo,
+			fallback: captionsTo,
+		});
+		Log.info(
+			{indent, logLevel},
+			chalk.blue(
+				`${(existingCaptionsFile ? '○' : '+').padEnd(LABEL_WIDTH)} ${link}`,
+			),
+			chalk.gray(
+				`${captions.length} ${captions.length === 1 ? 'caption' : 'captions'}`,
+			),
+		);
+	};
+
 	if (shouldOutputImageSequence) {
 		fs.mkdirSync(absoluteOutputFile, {
 			recursive: true,
@@ -638,7 +703,7 @@ export const renderVideoFlow = async ({
 
 		Log.verbose({indent, logLevel}, 'Output dir', outputDir);
 
-		await RenderInternals.internalRenderFrames({
+		const {captionTrack} = await RenderInternals.internalRenderFrames({
 			imageFormat,
 			serializedInputPropsWithCustomSchema,
 			onFrameUpdate: (rendered) => {
@@ -720,6 +785,7 @@ export const renderVideoFlow = async ({
 			updateRenderProgress({newline: true, printToConsole: true});
 		}
 
+		writeCaptions(captionTrack);
 		Log.info(
 			{indent, logLevel},
 			chalk.blue(
@@ -737,7 +803,7 @@ export const renderVideoFlow = async ({
 		codec,
 	};
 
-	const {slowestFrames} = await RenderInternals.internalRenderMedia({
+	const result = await RenderInternals.internalRenderMedia({
 		proResBitsPerMacroblock:
 			BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
 				commandLine,
@@ -854,6 +920,7 @@ export const renderVideoFlow = async ({
 		updateRenderProgress({newline: true, printToConsole: true});
 	}
 
+	writeCaptions(result.captionTrack);
 	if (absoluteSeparateAudioTo) {
 		const relativeAudio = path.relative(process.cwd(), absoluteSeparateAudioTo);
 		const audioSize = fs.statSync(absoluteSeparateAudioTo).size;
@@ -876,7 +943,7 @@ export const renderVideoFlow = async ({
 	);
 
 	Log.verbose({indent, logLevel}, `Slowest frames:`);
-	slowestFrames.forEach(({frame, time}) => {
+	result.slowestFrames.forEach(({frame, time}) => {
 		Log.verbose({indent, logLevel}, `  Frame ${frame} (${time.toFixed(3)}ms)`);
 	});
 

@@ -16,13 +16,13 @@ import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 import {inlineCodeSnippet} from '../Menu/styles';
-import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
 import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
 } from '../Timeline/split-selected-timeline-item';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {
 	INSPECTOR_TIMELINE_ROW_LAYOUT,
 	TimelineRowLayoutContext,
@@ -62,6 +62,8 @@ export const MultiSequenceInspector: React.FC<{
 	>[];
 	readonly readOnlyStudio: boolean;
 }> = ({selections, readOnlyStudio}) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const sequences = Internals.useSequenceManagerSequences();
 	const calculateTimeline = useTimelineCalculator();
@@ -178,6 +180,7 @@ export const MultiSequenceInspector: React.FC<{
 		propStatuses,
 		selections,
 		sequences,
+		getCurrentFrame,
 	]);
 
 	return (

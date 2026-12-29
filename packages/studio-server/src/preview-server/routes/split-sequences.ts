@@ -6,6 +6,7 @@ import type {
 	SplitSequencesResponse,
 	SourceFileVersion,
 } from '@remotion/studio-shared';
+import {getHistoryItemLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -97,11 +98,6 @@ export const splitSequencesHandler: ApiHandler<
 				})),
 				null,
 			);
-			const splitDescription =
-				sequences.length === 1
-					? updates[0].nodeLabels[0]
-					: `${sequences.length} JSX sequences`;
-
 			pushTransactionToUndoStack({
 				snapshots: updates.map((update) => ({
 					filePath: update.absolutePath,
@@ -112,7 +108,7 @@ export const splitSequencesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Split ${splitDescription}`,
+				actionLabel: `${getHistoryItemLabel(sequences.length, updates[0].nodeLabels[0])} Split`,
 				entryType: 'split-sequences',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

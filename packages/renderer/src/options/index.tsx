@@ -12,6 +12,7 @@ import {browserArgsOption} from './browser-args';
 import {browserExecutableOption} from './browser-executable';
 import {bundleCacheOption} from './bundle-cache';
 import {canvasTabsOption} from './canvas-tabs';
+import {captionsToOption} from './captions-to';
 import {chromeModeOption} from './chrome-mode';
 import {chromiumBlinkFeaturesOption} from './chromium-blink-features';
 import {chromiumFeaturesOption} from './chromium-features';
@@ -193,6 +194,7 @@ export const allOptions = {
 	binariesDirectoryOption,
 	forSeamlessAacConcatenationOption,
 	separateAudioOption,
+	captionsToOption,
 	publicPathOption,
 	publicDirOption,
 	onBrowserDownloadOption,
