@@ -107,12 +107,11 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		});
 		const paint = (x: number, y: number) =>
 			drawRoundedFill({
-				slices: null,
-				filtered: null,
+				decoration: {slices: null, filtered: null, corners},
+				backgroundColor: style.backgroundColor,
 				ctx,
 				element,
 				style,
-				corners,
 				rasterImageLoaderState: state.rasterImageLoaderState,
 				rect: new DOMRect(x, y, 100, 100),
 			});

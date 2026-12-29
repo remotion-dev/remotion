@@ -14,8 +14,6 @@ export const needsCssGradient = (style: CSSStyleDeclaration) => {
 	if (image === 'none') return false;
 	if (/repeating-(linear|radial|conic)-gradient\(/.test(image)) return true;
 
-	// Wrapped inlines need the individual line boxes to position the gradient.
-	if (style.display === 'inline') return false;
 	if (image.includes('conic-gradient(')) return true;
 
 	// Blend the background stack in isolation from children and the page.
@@ -37,24 +35,28 @@ const cache = new WeakMap<
 
 // An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
-	slices,
+	decoration,
+	backgroundColor: color,
 	ctx,
 	element,
 	style,
 	rasterImageLoaderState,
 	rect,
-	corners,
-	filtered,
 }: {
-	slices: readonly DOMRect[] | null;
+	backgroundColor: string;
+	// A null decoration paints just the background into the current layer.
+	decoration: {
+		slices: readonly DOMRect[] | null;
+		corners: BorderRadiusCorners;
+		filtered: boolean | null;
+	} | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rasterImageLoaderState: RasterImageLoaderState;
 	rect: DOMRect;
-	corners: BorderRadiusCorners;
-	filtered: boolean | null;
 }) => {
+	const slices = decoration?.slices ?? null;
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
 	if (slices) {
@@ -80,30 +82,32 @@ export const drawRoundedFill = async ({
 
 	const {width, height, left, top} = rect;
 	const cssGradient = needsCssGradient(style);
+	if (!decoration && !cssGradient) return false;
 	const bordered = style.borderWidth !== '0px';
-	const outlined = style.outlineStyle !== 'none';
-	const {horizontal: rx, vertical: ry} = corners.topLeft;
+	const outlined = decoration !== null && style.outlineStyle !== 'none';
+	if (!(width > 0 && height > 0)) return false;
 	if (
-		!(width > 0 && height > 0) ||
-		(bordered &&
+		decoration &&
+		((bordered &&
 			(style.borderStyle !== 'solid' ||
 				style.borderImageSource !== 'none' ||
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
-		style.boxShadow !== 'none' ||
-		(outlined &&
-			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
-		(!filtered && style.filter !== 'none') ||
-		style.backdropFilter !== 'none' ||
-		style.maskImage !== 'none' ||
-		style.mixBlendMode !== 'normal' ||
-		(!cssGradient &&
-			!/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			)) ||
-		// The compositor applies group opacity after painting the fill and text.
-		// Only reject opacity that is already on this canvas.
-		ctx.globalAlpha !== 1
+			style.boxShadow !== 'none' ||
+			(outlined &&
+				(style.outlineStyle === 'auto' ||
+					(element.currentCSSZoom ?? 1) !== 1)) ||
+			(!decoration.filtered && style.filter !== 'none') ||
+			style.backdropFilter !== 'none' ||
+			style.maskImage !== 'none' ||
+			style.mixBlendMode !== 'normal' ||
+			(!cssGradient &&
+				!/Chrome\/|Chromium\//.test(
+					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				)) ||
+			// The compositor applies group opacity after painting the fill and text.
+			// Only reject opacity that is already on this canvas.
+			ctx.globalAlpha !== 1)
 	)
 		return false;
 
@@ -111,9 +115,10 @@ export const drawRoundedFill = async ({
 	if (cssGradient) {
 		// The caller still needs to draw the contents of replaced elements.
 		if (
-			!(element instanceof HTMLElement) ||
-			element instanceof HTMLImageElement ||
-			element instanceof HTMLCanvasElement
+			decoration &&
+			(!(element instanceof HTMLElement) ||
+				element instanceof HTMLImageElement ||
+				element instanceof HTMLCanvasElement)
 		)
 			return false;
 	} else if (
@@ -143,12 +148,17 @@ export const drawRoundedFill = async ({
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
 	const gradient = style.backgroundImage !== 'none';
+	const text = style.backgroundClip.includes('text');
 	const backgrounds = gradient
 		? splitAtTopLevel(style.backgroundImage, ',')
 		: [];
 	if (gradient) {
 		if (
-			style.backgroundClip.includes('text') ||
+			(text &&
+				(decoration ||
+					style.backgroundClip
+						.split(',')
+						.some((clip) => clip.trim() !== 'text'))) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
@@ -172,7 +182,7 @@ export const drawRoundedFill = async ({
 	} else if (
 		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
-		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
+		(!bordered && !outlined && color === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
 	// Leave room for the outline without resizing the CSS box.
@@ -220,14 +230,16 @@ export const drawRoundedFill = async ({
 
 	const shape = style.getPropertyValue('corner-shape');
 	const round = ['', 'round', 'superellipse(1)'].includes(shape);
+	const rx = decoration?.corners.topLeft.horizontal ?? 0;
+	const ry = decoration?.corners.topLeft.vertical ?? 0;
 	const uniform =
+		decoration &&
 		rx > 0 &&
 		ry > 0 &&
 		round &&
-		Object.values(corners).every(
+		Object.values(decoration.corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
-	const color = style.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	const layers = cssBox
@@ -241,16 +253,24 @@ export const drawRoundedFill = async ({
 							top: top / zoom + 'px',
 						}),
 				color: style.color,
-				border: bordered ? style.border : undefined,
-				outline: style.outline,
-				outlineOffset: style.outlineOffset,
+				// A background still needs the border widths for positioning.
+				// Leave the actual stroke and effects to the outer painter.
+				...(bordered && !decoration
+					? {
+							borderWidth: style.borderWidth,
+							borderStyle: 'solid',
+							borderColor: 'transparent',
+						}
+					: {border: bordered ? style.border : undefined}),
+				outline: outlined ? style.outline : undefined,
+				outlineOffset: outlined ? style.outlineOffset : undefined,
 				imageRendering: style.imageRendering,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,
 				backgroundBlendMode: style.backgroundBlendMode,
 				backgroundOrigin: style.backgroundOrigin,
-				backgroundClip: style.backgroundClip,
+				backgroundClip: text ? 'border-box' : style.backgroundClip,
 				padding: style.padding,
 				boxSizing: 'border-box',
 			}
@@ -303,7 +323,10 @@ export const drawRoundedFill = async ({
 					const child = box.cloneNode(false) as HTMLDivElement;
 					// A spacer has no content height. Preserve the real padding and
 					// positioning area for gradients sized relative to the content box.
-					if (style.backgroundOrigin.includes('content-box')) {
+					if (
+						style.backgroundOrigin.includes('content-box') ||
+						style.backgroundClip.includes('content-box')
+					) {
 						Object.assign(child.style, {
 							position: 'static',
 							display: 'inline-block',

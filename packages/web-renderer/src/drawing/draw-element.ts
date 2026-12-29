@@ -852,12 +852,12 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			slices,
+			decoration: {slices, corners: borderRadius, filtered},
+			backgroundColor,
 			ctx: context,
 			element,
 			style: computedStyle,
 			rasterImageLoaderState: internalState.rasterImageLoaderState,
-			filtered,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
 				collapsed?.box ??
@@ -866,7 +866,6 @@ export const drawElement = async ({
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
 					: rect),
-			corners: borderRadius,
 		}));
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
@@ -884,12 +883,19 @@ export const drawElement = async ({
 				inset: false,
 			});
 		const layers = getLinearLayers(computedStyle);
+		const cssBackground = nativeGradient && !layers && !slices;
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
 			const layer = layers?.[i] ?? computedStyle;
-			const clip = layers ? layer.backgroundClip : backgroundClip;
+			// Each CSS layer has its own clip. Applying the top layer's inset
+			// to the whole stack would clip the photo underneath it too.
+			const clip = layers
+				? layer.backgroundClip
+				: cssBackground && !computedStyle.backgroundClip.includes('text')
+					? 'border-box'
+					: backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
 				ctx: context,
@@ -913,6 +919,7 @@ export const drawElement = async ({
 			}
 
 			const snappedBox = await drawBackground({
+				cssBackground,
 				maskTransform:
 					internalState.textPivotRoot === element &&
 					scale === 1 &&
