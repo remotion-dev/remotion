@@ -1,8 +1,10 @@
-import React, {useCallback, useContext, useEffect} from 'react';
+import React, {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {isSpecialTab} from '../helpers/is-special-tab';
 import {useMobileLayout} from '../helpers/mobile-layout';
+import {observeHover} from '../helpers/observe-hover';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -35,6 +37,8 @@ export const SidebarCollapserControl: React.FC<{
 }> = ({side}) => {
 	const {
 		leftSidebarOverlayOpen,
+		leftSidebarOverlayPreview,
+		onLeftSidebarHoverChange,
 		setLeftSidebarOverlayOpen,
 		setSidebarCollapsedState,
 		sidebarCollapsedStateLeft,
@@ -46,30 +50,44 @@ export const SidebarCollapserControl: React.FC<{
 	const keybindings = useKeybinding();
 	const setInspectorVisible = useSetInspectorVisible();
 	const mobileLayout = useMobileLayout();
-	const responsiveLeftSidebarStatus = useResponsiveSidebarStatus('left');
-	const leftSidebarStatus = leftSidebarOverlayOpen
-		? 'expanded'
-		: responsiveLeftSidebarStatus;
+	const dockedLeftSidebarStatus = useResponsiveSidebarStatus('left');
+	const leftSidebarStatus =
+		mobileLayout && leftSidebarOverlayOpen && !leftSidebarOverlayPreview
+			? 'expanded'
+			: dockedLeftSidebarStatus;
 	const rightSidebarStatus = useResponsiveSidebarStatus('right');
+	const toggleRef = useRef<SVGSVGElement>(null);
+	useEffect(() => {
+		const button = toggleRef.current?.closest('button');
+		if (!button || side !== 'left' || dockedLeftSidebarStatus !== 'collapsed') {
+			return;
+		}
+
+		return observeHover({
+			element: button,
+			onHoverChange: (hovered, event) => {
+				// Collapsing keeps the pointer over the icon until it leaves and re-enters.
+				if (
+					!hovered ||
+					(event?.type === 'pointerenter' && event.buttons === 0)
+				) {
+					onLeftSidebarHoverChange(hovered);
+				}
+			},
+		});
+	}, [dockedLeftSidebarStatus, mobileLayout, side, onLeftSidebarHoverChange]);
 
 	const toggleLeft = useCallback(() => {
-		if (mobileLayout || leftSidebarOverlayOpen) {
-			setLeftSidebarOverlayOpen((open) => !open);
+		if (mobileLayout) {
+			setLeftSidebarOverlayOpen(leftSidebarStatus === 'collapsed');
 			return;
 		}
 
 		setSidebarCollapsedState({
-			left: (s) => {
-				if (s === 'responsive') {
-					return leftSidebarStatus === 'collapsed' ? 'expanded' : 'collapsed';
-				}
-
-				return s === 'collapsed' ? 'expanded' : 'collapsed';
-			},
+			left: leftSidebarStatus === 'collapsed' ? 'expanded' : 'collapsed',
 			right: null,
 		});
 	}, [
-		leftSidebarOverlayOpen,
 		leftSidebarStatus,
 		mobileLayout,
 		setLeftSidebarOverlayOpen,
@@ -92,6 +110,10 @@ export const SidebarCollapserControl: React.FC<{
 	}, [leftSidebarStatus, rightSidebarStatus, toggleLeft, toggleRight]);
 
 	const getSidebarContextMenuItems = useCallback(() => {
+		if (side === 'left') {
+			setLeftSidebarOverlayOpen(false);
+		}
+
 		return getSidebarMenuItems({
 			side,
 			state:
@@ -106,6 +128,7 @@ export const SidebarCollapserControl: React.FC<{
 			},
 		});
 	}, [
+		setLeftSidebarOverlayOpen,
 		setSidebarCollapsedState,
 		side,
 		sidebarCollapsedStateLeft,
@@ -167,18 +190,25 @@ export const SidebarCollapserControl: React.FC<{
 	const shortcutsDisabled = disabled || areKeyboardShortcutsDisabled();
 	const expanded =
 		!disabled &&
-		(side === 'left' ? leftSidebarStatus : rightSidebarStatus) === 'expanded' &&
+		(side === 'left'
+			? leftSidebarOverlayOpen || dockedLeftSidebarStatus === 'expanded'
+			: rightSidebarStatus === 'expanded') &&
 		sidebarCollapsedDuringDrag !== side;
 	const label =
-		side === 'left' && (mobileLayout || leftSidebarOverlayOpen)
-			? `${expanded ? 'Close' : 'Open'} left sidebar`
-			: `${expanded ? 'Collapse' : 'Expand'} ${side} sidebar`;
+		side === 'left' && leftSidebarOverlayOpen && !mobileLayout
+			? 'Dock left sidebar'
+			: side === 'left' && leftSidebarOverlayPreview
+				? 'Keep left sidebar open'
+				: side === 'left' && mobileLayout
+					? `${expanded ? 'Close' : 'Open'} left sidebar`
+					: `${expanded ? 'Collapse' : 'Expand'} ${side} sidebar`;
 
 	const renderSidebarIcon: RenderInlineAction = useCallback(
 		(color) => {
 			const dividerX = side === 'left' ? 5.5 : 10.5;
 			return (
 				<svg
+					ref={toggleRef}
 					data-sidebar-toggle={side}
 					style={style}
 					viewBox="-1 -1 18 18"
@@ -221,9 +251,15 @@ export const SidebarCollapserControl: React.FC<{
 			label={label}
 			shortcut={shortcutsDisabled ? null : shortcut}
 			delay={800}
+			side={
+				side === 'left' && dockedLeftSidebarStatus === 'collapsed'
+					? 'right'
+					: 'top'
+			}
 			dismissOnClick
 		>
 			<InlineAction
+				className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				variant={null}
 				disabled={disabled}
 				onClick={side === 'left' ? toggleLeft : toggleRight}
@@ -244,10 +280,7 @@ export const SidebarCollapserControl: React.FC<{
 		</ActionTooltip>
 	);
 
-	if (
-		disabled ||
-		(side === 'left' && (mobileLayout || leftSidebarOverlayOpen))
-	) {
+	if (disabled || (side === 'left' && mobileLayout)) {
 		return control;
 	}
 

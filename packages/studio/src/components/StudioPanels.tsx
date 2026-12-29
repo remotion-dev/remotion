@@ -69,8 +69,11 @@ export const StudioPanels: React.FC<{
 		panels.find((panel) => panel.id === activeId)?.selected ?? null;
 	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
-	const {leftSidebarOverlayOpen, setLeftSidebarOverlayOpen} =
-		useContext(SidebarContext);
+	const {
+		leftSidebarOverlayOpen,
+		leftSidebarOverlayPreview,
+		setLeftSidebarOverlayOpen,
+	} = useContext(SidebarContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const library =
 		selectedModal?.type === 'element-library'
@@ -123,6 +126,7 @@ export const StudioPanels: React.FC<{
 							{leftSidebarOverlayOpen && selectedModal === null ? (
 								<WithActivePanel>
 									<MobilePanel
+										preview={leftSidebarOverlayPreview}
 										readOnlyStudio={readOnlyStudio}
 										onClose={closeLeftSidebarOverlay}
 									/>

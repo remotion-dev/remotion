@@ -77,7 +77,8 @@ cd obj
 	--enable-vp9-temporal-denoising --enable-runtime-cpu-detect \
 	--enable-postproc --enable-pic --enable-static \
 	--disable-examples --disable-docs --disable-install-docs \
-	--disable-install-srcs --disable-unit-tests --disable-tools --extra-cflags=-std=gnu11
+	--disable-install-srcs --disable-unit-tests --disable-tools \
+	--extra-cflags='-std=gnu11 -fno-strict-aliasing'
 make -j6 libvpx.a
 {
 	echo 'LIBRARY libvpx-1.dll'
