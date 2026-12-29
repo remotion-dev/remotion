@@ -605,7 +605,7 @@ For example, if the left panel has ID `p1` and its active tab has ID `t1`, this 
 
 Panel tools return the targeted `panelId` and `tabId` with their results. The tab ID is `null` if the panel has no active tab.
 
-Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closing and reopening a panel or tab. Read sequence IDs from the target panel. Panels showing the same composition share marker IDs.
+Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closing and reopening a panel or tab. Read sequence and marker IDs from the target panel.
 
 ### `open_tab`
 
@@ -1775,7 +1775,7 @@ Includes markers whose entire range falls outside the composition. The ruler sho
 
 ##### `markerId`
 
-The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. You can use the same ID in either panel showing the composition. A new marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. Use the ID returned by `get_markers` in the target panel. A new marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
 
 ##### `from`
 

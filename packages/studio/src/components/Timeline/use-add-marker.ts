@@ -26,7 +26,6 @@ export const useAddMarker = () => {
 		Internals.CompositionManager,
 	);
 	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
-	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const isStill = useIsStill();
 	const browserStudioOperations = getBrowserStudioOperations();
@@ -97,11 +96,6 @@ export const useAddMarker = () => {
 					name,
 					children,
 					color,
-					existingMarkerIds: new Set(
-						sequencesRef.current.flatMap((sequence) =>
-							sequence.marker ? [sequence.id] : [],
-						),
-					),
 				};
 				addPendingMarker(pending);
 
@@ -169,7 +163,6 @@ export const useAddMarker = () => {
 			compositionId,
 			isStill,
 			knownCompositionFile,
-			sequencesRef,
 			tabId,
 		],
 	);
