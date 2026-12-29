@@ -15,19 +15,14 @@ import {
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
-import {Checkmark} from '../../icons/Checkmark';
-import {EllipsisIcon} from '../../icons/ellipsis';
 import {MarkerIcon} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip, ClippedTextTooltip} from '../ActionTooltip';
 import {ContextMenu} from '../ContextMenu';
-import {InlineAction} from '../InlineAction';
-import {InlineDropdown} from '../InlineDropdown';
 import {
-	formatKeyboardShortcut,
-	formatKeyboardShortcutForAria,
-	keyboardEventMatchesShortcut,
-} from '../keyboard-shortcuts';
+	INSPECTOR_CONTROL_MARGIN,
+	INSPECTOR_CONTROL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {getCurrentFrame} from '../Timeline/imperative-state';
@@ -64,10 +59,8 @@ import {
 import {InlineMarkerEditor} from './InlineMarkerEditor';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
-const doneShortcut = {key: 'Enter', commandOrControl: true};
-
 const row: React.CSSProperties = {
-	marginInline: 4,
+	marginInline: INSPECTOR_CONTROL_MARGIN,
 	borderRadius: 4,
 	minWidth: 0,
 	...hoverableStyle({
@@ -88,7 +81,7 @@ const header: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'flex-start',
 	minHeight: COMPACT_CONTROL_ROW_HEIGHT,
-	paddingInline: 6,
+	paddingInline: INSPECTOR_CONTROL_PADDING,
 	gap: 8,
 };
 
@@ -231,33 +224,66 @@ const MarkerRow: React.FC<{
 		</span>
 	);
 
+	const timecodes = (
+		<div
+			style={{
+				display: 'flex',
+				alignItems: 'center',
+				columnGap: 3,
+				flexWrap: editing ? 'wrap' : 'nowrap',
+			}}
+		>
+			{times.map(({time: value, label, goTo}, index) => (
+				<React.Fragment key={label}>
+					{index > 0 ? (
+						<span style={{...timecode, color: LIGHT_TEXT}}>–</span>
+					) : null}
+					{goTo ? (
+						<ActionTooltip
+							label={label}
+							shortcut={null}
+							delay={500}
+							dismissOnClick
+						>
+							<button
+								type="button"
+								aria-label={label + ' at ' + value}
+								className={`${FOCUS_VISIBLE_ONLY_CLASS_NAME} ${HOVERABLE_CLASS_NAME}`}
+								style={timecode}
+								onClick={goTo}
+							>
+								{value}
+							</button>
+						</ActionTooltip>
+					) : (
+						<span style={{...timecode, color: LIGHT_TEXT}}>{value}</span>
+					)}
+				</React.Fragment>
+			))}
+		</div>
+	);
+
 	return (
 		<div
 			ref={rowRef}
 			role="group"
 			aria-label={`Marker at ${time}`}
 			{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
-			onKeyDownCapture={(event) => {
-				if (
-					event.target instanceof HTMLTextAreaElement &&
-					!event.nativeEvent.isComposing &&
-					keyboardEventMatchesShortcut({
-						event: event.nativeEvent,
-						shortcut: doneShortcut,
-					})
-				) {
-					event.preventDefault();
-					event.stopPropagation();
-					done();
-				}
-			}}
 			className={selected ? undefined : HOVERABLE_CLASS_NAME}
 			style={selected ? selectedRow : row}
 		>
-			<ContextMenu getItems={getItems} style={header}>
-				{editing ? (
-					<div style={{display: 'flex', paddingBlock: 5}}>{icon}</div>
-				) : (
+			{editing ? (
+				<InlineMarkerEditor
+					track={track}
+					selection={selection}
+					onDone={done}
+					getItems={getItems}
+				>
+					{icon}
+					{timecodes}
+				</InlineMarkerEditor>
+			) : (
+				<ContextMenu getItems={getItems} style={header}>
 					<ClippedTextTooltip
 						label={text}
 						overflowTarget={textRef}
@@ -309,76 +335,9 @@ const MarkerRow: React.FC<{
 							</span>
 						</button>
 					</ClippedTextTooltip>
-				)}
-				<div style={{display: 'flex', alignItems: 'center', gap: 3}}>
-					{times.map(({time: value, label, goTo}, index) => (
-						<React.Fragment key={label}>
-							{index > 0 ? (
-								<span style={{...timecode, color: LIGHT_TEXT}}>–</span>
-							) : null}
-							{goTo ? (
-								<ActionTooltip
-									label={label}
-									shortcut={null}
-									delay={500}
-									dismissOnClick
-								>
-									<button
-										type="button"
-										aria-label={label + ' at ' + value}
-										className={`${FOCUS_VISIBLE_ONLY_CLASS_NAME} ${HOVERABLE_CLASS_NAME}`}
-										style={timecode}
-										onClick={goTo}
-									>
-										{value}
-									</button>
-								</ActionTooltip>
-							) : (
-								<span style={{...timecode, color: LIGHT_TEXT}}>{value}</span>
-							)}
-						</React.Fragment>
-					))}
-				</div>
-				{editing ? (
-					<div
-						style={{
-							display: 'flex',
-							alignItems: 'center',
-							marginLeft: 'auto',
-							alignSelf: 'center',
-						}}
-					>
-						<InlineDropdown
-							placement="cursor"
-							renderAction={(c) => (
-								<EllipsisIcon fill={c} svgProps={{style: {height: 12}}} />
-							)}
-							getItems={getItems}
-							variant={null}
-							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-							aria-label="Marker actions"
-						/>
-						<ActionTooltip
-							label="Done"
-							shortcut={formatKeyboardShortcut(doneShortcut).join('+')}
-							delay={500}
-							dismissOnClick
-						>
-							<InlineAction
-								aria-label="Done"
-								aria-keyshortcuts={formatKeyboardShortcutForAria(doneShortcut)}
-								className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-								variant={null}
-								onClick={done}
-								renderAction={() => <Checkmark size={12} />}
-							/>
-						</ActionTooltip>
-					</div>
-				) : null}
-			</ContextMenu>
-			{editing ? (
-				<InlineMarkerEditor track={track} selection={selection} />
-			) : null}
+					{timecodes}
+				</ContextMenu>
+			)}
 		</div>
 	);
 });

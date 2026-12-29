@@ -1,7 +1,22 @@
 import type {EditorMarker} from '@remotion/sdk';
 import React, {useLayoutEffect} from 'react';
 import {Internals} from 'remotion';
-import {LIGHT_TEXT, WHITE} from '../../helpers/colors';
+import {WHITE} from '../../helpers/colors';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
+import {Checkmark} from '../../icons/Checkmark';
+import {EllipsisIcon} from '../../icons/ellipsis';
+import {ActionTooltip} from '../ActionTooltip';
+import {ContextMenu} from '../ContextMenu';
+import {InlineAction} from '../InlineAction';
+import {InlineDropdown} from '../InlineDropdown';
+import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
+import {
+	formatKeyboardShortcut,
+	formatKeyboardShortcutForAria,
+	keyboardEventMatchesShortcut,
+} from '../keyboard-shortcuts';
+import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
+import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {requestFocusInspectorField} from '../Timeline/focus-inspector-field';
 import {
 	getTimelineSelectionKey,
@@ -11,28 +26,30 @@ import {
 import {StaticSequencePropValue} from '../Timeline/TimelineSequencePropItem';
 import {useTimelineExpandedTree} from '../Timeline/use-timeline-expanded-tree';
 
-const controls: React.CSSProperties = {
-	display: 'grid',
-	alignItems: 'center',
-	gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.25fr) auto',
-	gap: 8,
-	marginTop: 4,
-};
+const doneShortcut = {key: 'Enter', commandOrControl: true};
 
-const label: React.CSSProperties = {
+const header: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
-	gap: 5,
-	minWidth: 0,
-	color: LIGHT_TEXT,
-	fontFamily: 'sans-serif',
-	fontSize: 12,
+	minHeight: COMPACT_CONTROL_ROW_HEIGHT,
+	paddingInline: INSPECTOR_CONTROL_PADDING,
+	gap: 8,
+};
+
+const actions: React.CSSProperties = {
+	display: 'flex',
+	alignItems: 'center',
+	marginLeft: 'auto',
+	flexShrink: 0,
 };
 
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'];
 	readonly selection: Extract<TimelineSelection, {type: 'marker'}>;
-}> = ({track, selection}) => {
+	readonly children: React.ReactNode;
+	readonly onDone: () => void;
+	readonly getItems: () => ComboboxValue[];
+}> = ({track, selection, children, onDone, getItems}) => {
 	const {sequence} = track;
 	const {nodePathInfo} = selection;
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -72,7 +89,7 @@ export const InlineMarkerEditor: React.FC<{
 	const {controls: markerControls} = sequence;
 	if (!markerControls) return null;
 
-	const renderField = (key: string) => {
+	const renderField = (key: 'children' | 'color') => {
 		const node = tree.find((n) => n.kind === 'field' && n.field?.key === key);
 		const status = statuses?.[key];
 		if (node?.kind !== 'field' || !node.field || status?.status !== 'static') {
@@ -94,28 +111,74 @@ export const InlineMarkerEditor: React.FC<{
 		);
 	};
 
-	const color = renderField('color');
 	return (
-		<div style={{padding: '0 6px 5px'}}>
-			{renderField('children') ?? (
-				<div
-					style={{
-						...label,
-						color: WHITE,
-						whiteSpace: 'pre-wrap',
-						overflowWrap: 'anywhere',
-					}}
-				>
-					{sequence.marker?.children ?? sequence.displayName}
+		<>
+			<ContextMenu getItems={getItems} style={header}>
+				{children}
+				<div style={actions}>
+					{renderField('color')}
+					<InlineDropdown
+						placement="cursor"
+						renderAction={(c) => (
+							<EllipsisIcon fill={c} svgProps={{style: {height: 12}}} />
+						)}
+						getItems={getItems}
+						variant={null}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						aria-label="Marker actions"
+					/>
+					<ActionTooltip
+						label="Done"
+						shortcut={formatKeyboardShortcut(doneShortcut).join('+')}
+						delay={500}
+						dismissOnClick
+					>
+						<InlineAction
+							aria-label="Done"
+							aria-keyshortcuts={formatKeyboardShortcutForAria(doneShortcut)}
+							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+							variant={null}
+							onClick={onDone}
+							renderAction={() => <Checkmark size={12} />}
+						/>
+					</ActionTooltip>
 				</div>
-			)}
-			<div style={controls}>
-				<div style={label}>From {renderField('from') ?? sequence.from}</div>
-				<div style={label}>
-					Duration {renderField('durationInFrames') ?? sequence.duration}
-				</div>
-				{color ? <div style={{marginLeft: 'auto'}}>{color}</div> : null}
+			</ContextMenu>
+			<div
+				style={{
+					display: 'flex',
+					paddingInline: INSPECTOR_CONTROL_PADDING,
+					paddingBottom: 6,
+				}}
+				onKeyDownCapture={(event) => {
+					if (
+						event.target instanceof HTMLTextAreaElement &&
+						!event.nativeEvent.isComposing &&
+						keyboardEventMatchesShortcut({
+							event: event.nativeEvent,
+							shortcut: doneShortcut,
+						})
+					) {
+						event.preventDefault();
+						event.stopPropagation();
+						onDone();
+					}
+				}}
+			>
+				{renderField('children') ?? (
+					<div
+						style={{
+							color: WHITE,
+							fontFamily: 'sans-serif',
+							fontSize: 12,
+							whiteSpace: 'pre-wrap',
+							overflowWrap: 'anywhere',
+						}}
+					>
+						{sequence.marker?.children ?? sequence.displayName}
+					</div>
+				)}
 			</div>
-		</div>
+		</>
 	);
 };
