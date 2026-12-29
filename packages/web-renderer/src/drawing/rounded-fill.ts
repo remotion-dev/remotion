@@ -1,9 +1,9 @@
 import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {isLocalLayer} from './inset-paint';
-import {parseUrlFunction} from './mask-image';
+import {parseImageSource} from './parse-image-source';
 import {
-	getEmbeddedRasterImage,
+	getEmbeddedUrlImage,
 	type RasterImageLoaderState,
 } from './raster-image-loader';
 
@@ -167,28 +167,29 @@ export const drawRoundedFill = async ({
 
 		// The SVG cannot fetch external images. Keep failed layers in place
 		// so the remaining images keep their clips and blend modes.
-		const urls: {index: number; url: string}[] = [];
+		const urls: {index: number; url: string; density: number}[] = [];
 		for (let i = 0; i < backgrounds.length; i++) {
 			if (isLocalLayer(backgrounds[i])) continue;
 			if (!cssGradient || backgrounds.length === 1) return false;
-			const url = parseUrlFunction(backgrounds[i]);
-			if (url === null) return false;
+			const source = parseImageSource(backgrounds[i], window.devicePixelRatio);
+			if (!source) return false;
 			backgrounds[i] = 'none';
-			if (!rasterImageLoaderState.timedOutBackgrounds.has(url)) {
-				urls.push({index: i, url});
+			if (!rasterImageLoaderState.timedOutBackgrounds.has(source.url)) {
+				urls.push({index: i, ...source});
 			}
 		}
 
 		if (urls.length > 0) {
 			await Promise.all(
-				urls.map(async ({index, url}) => {
+				urls.map(async ({index, url, density}) => {
 					try {
-						const {src} = await getEmbeddedRasterImage({
+						const {css} = await getEmbeddedUrlImage({
 							src: url,
+							density,
 							state: rasterImageLoaderState,
 							sourceProperty: 'background-image',
 						});
-						backgrounds[index] = src;
+						backgrounds[index] = css;
 					} catch (err) {
 						if (rasterImageLoaderState.signal?.aborted) throw err;
 					}
@@ -315,11 +316,7 @@ export const drawRoundedFill = async ({
 				width: width / zoom + 'px',
 				height: height / zoom + 'px',
 				...layers,
-				backgroundImage: backgrounds
-					.map((layer) =>
-						layer.startsWith('data:') ? `url("${layer}")` : layer,
-					)
-					.join(', '),
+				backgroundImage: backgrounds.join(', '),
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
