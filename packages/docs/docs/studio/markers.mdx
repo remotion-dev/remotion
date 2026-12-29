@@ -35,32 +35,25 @@ Press <kbd>M</kbd>, right-click the timeline ticks, or click "Add marker" at the
 
 ## Add a comment
 
-In the inspector on the right-hand side of the Studio, enter a comment explaining why you set a marker.
-
-<StudioRecording
-  src="https://remotion.media/studio-markers/docs/marker-comment-a78723e4b753.mp4"
-  label="Entering a comment in the marker inspector in Remotion Studio"
-  width={1280}
-  height={720}
-/>
+After adding a marker, type a comment in the composition inspector.
+To save, click the checkmark, press <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> or leave the text field.
+Press <kbd>Esc</kbd> while typing to discard the edit.
 
 ## Review comments<AvailableFrom v="4.0.553" />
 
-With nothing selected, expand "Markers" in the composition inspector.
-The list shows each marker's color, name, comment and time in frame order.
+Expand "Markers" in the composition inspector to see each marker's color, comment and time in frame order.
 
-Click a marker to jump to its frame and edit its comment.
-Use the up and down arrows to review adjacent markers or the back arrow to return to your place in the list.
+Click a comment to highlight the marker and edit it in place. The playhead stays where it is.
+Click another comment to continue reviewing. To move the playhead, click a timecode. For a range, click its start or end time.
 
-To move the playhead while keeping the list open, right-click a marker and choose "Go to marker".
-For a range, choose "Go to start" or "Go to end".
-The same menu lets you copy the comment, change the color or delete the marker.
+Right-click a marker in the inspector or on the timeline to edit or copy its comment, change its color or delete it.
+Open "More" to copy context for an agent or view the documentation.
 
 ## Colors
 
 You can give markers different colors.  
 To quickly change a color, right-click a marker and select one of the presets.  
-In the Inspector of a marker, you can also give it an arbitrary color.
+To choose a custom color, select the marker and click the color swatch below its comment.
 
 <StudioRecording
   src="https://remotion.media/studio-markers/docs/marker-colors-e914c6546b86.mp4"
@@ -87,7 +80,8 @@ By default, a marker is positioned at a specific time in a timeline.
 You can give a marker also a duration, so it spans a range in your timeline.
 
 To convert a marker to a range marker, right-click it and select "Convert to range".  
-You can then drag either end.
+Drag either end on the timeline or edit "From" and "Duration" below the comment.
+To keep only the first frame, right-click the range and select "Convert to point".
 
 <StudioRecording
   src="https://remotion.media/studio-markers/docs/range-markers-4f37a91eec37.mp4"

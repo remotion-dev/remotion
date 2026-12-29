@@ -11,7 +11,6 @@ type TimelineRowLayout = {
 	readonly keyframeControlsPadding: number;
 	readonly rowBorderRadius: number;
 	readonly rowHorizontalMargin: number;
-	readonly selectable: boolean;
 };
 
 export const INSPECTOR_TIMELINE_ROW_LAYOUT: TimelineRowLayout = {
@@ -21,12 +20,6 @@ export const INSPECTOR_TIMELINE_ROW_LAYOUT: TimelineRowLayout = {
 	keyframeControlsPadding: 0,
 	rowBorderRadius: 4,
 	rowHorizontalMargin: 4,
-	selectable: true,
-};
-
-export const MARKER_INSPECTOR_ROW_LAYOUT: TimelineRowLayout = {
-	...INSPECTOR_TIMELINE_ROW_LAYOUT,
-	selectable: false,
 };
 
 export const TimelineRowLayoutContext = createContext<TimelineRowLayout>({
@@ -36,5 +29,4 @@ export const TimelineRowLayoutContext = createContext<TimelineRowLayout>({
 	keyframeControlsPadding: TIMELINE_ROW_BASE_PADDING,
 	rowBorderRadius: 0,
 	rowHorizontalMargin: 0,
-	selectable: true,
 });

@@ -954,7 +954,11 @@ const TimelineInner: React.FC = () => {
 							},
 						},
 			],
-			{reveal: true, revealInInspector: effectIndex !== null},
+			{
+				reveal: true,
+				revealInInspector:
+					effectIndex !== null || Boolean(insertedTrack.sequence.marker),
+			},
 		);
 		clearInsertedElementSelection(pendingInsertedElementSelection);
 		if (pendingInsertedElementSelection.notification !== null) {

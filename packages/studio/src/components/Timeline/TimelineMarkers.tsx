@@ -498,9 +498,9 @@ const TimelineMarkerFlag = React.memo<{
 
 				if (selectable) {
 					onSelect(getTimelineSelectionInteraction(e));
+				} else {
+					seek(Math.round(frame));
 				}
-
-				seek(Math.round(frame));
 			},
 			[frame, onSelect, selectable],
 		);

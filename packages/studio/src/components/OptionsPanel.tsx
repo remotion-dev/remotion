@@ -10,7 +10,6 @@ import {useZodIfPossible, useZodTypesIfPossible} from './get-zod-if-possible';
 import {InlineAction} from './InlineAction';
 import {InspectorPanel} from './InspectorPanel';
 import {InspectorSectionHeader} from './InspectorPanel/common';
-import {MarkerNavigation} from './InspectorPanel/CompositionMarkersSection';
 import {
 	getSameSequenceInspectorSelection,
 	isSequenceSectionSelection,
@@ -94,16 +93,20 @@ export const OptionsPanel: React.FC<{
 		return null;
 	}, [canvasContent, compositions]);
 
-	const {selectedItems: timelineSelectedItems} = useTimelineSelection();
+	const {selectedItems: timelineSelectedItems, selectItems} =
+		useTimelineSelection();
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const selectedItems = useMemo(() => {
+		const items = timelineSelectedItems.filter(
+			(item) => item.type !== 'marker',
+		);
 		if (pendingDeletions.size === 0) {
-			return timelineSelectedItems;
+			return items;
 		}
 
 		// Keep the underlying selection for rollback and undo, but stop inspecting
 		// sequences as soon as their optimistic deletion removes them from the tree.
-		return timelineSelectedItems.filter(
+		return items.filter(
 			(item) =>
 				item.type === 'guide' ||
 				!Internals.OptimisticSequenceDeletion.isDeleted(
@@ -117,10 +120,18 @@ export const OptionsPanel: React.FC<{
 		selectedItems[0].type === 'sequence-all-effects'
 			? selectedItems[0]
 			: null;
-	const markerSelection =
-		selectedItems.length === 1 && selectedItems[0].type === 'marker'
-			? selectedItems[0]
-			: null;
+	const onEffectsBack = useCallback(() => {
+		if (effectsSelection === null) {
+			return;
+		}
+
+		selectItems([
+			{
+				type: 'sequence',
+				nodePathInfo: {...effectsSelection.nodePathInfo, auxiliaryKeys: []},
+			},
+		]);
+	}, [effectsSelection, selectItems]);
 	const inspectorTitle = useMemo(() => {
 		if (effectsSelection !== null) {
 			return 'Add effect';
@@ -162,8 +173,6 @@ export const OptionsPanel: React.FC<{
 				return 'Easing';
 			case 'guide':
 				return 'Guide';
-			case 'marker':
-				return 'Marker';
 			default:
 				throw new Error(
 					`Unexpected inspector selection: ${selection satisfies never}`,
@@ -334,7 +343,7 @@ export const OptionsPanel: React.FC<{
 	);
 
 	const backButton =
-		effectsSelection === null && markerSelection === null ? null : (
+		effectsSelection === null ? null : (
 			<ActionTooltip
 				label="Back to inspector"
 				shortcut={null}
@@ -344,7 +353,7 @@ export const OptionsPanel: React.FC<{
 				<InlineAction
 					aria-label="Back to inspector"
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-					onClick={() => currentSelection.current.stepBackSelection(false)}
+					onClick={onEffectsBack}
 					style={inspectorBackStyle}
 					variant="compact"
 					renderAction={(color) => (
@@ -384,9 +393,6 @@ export const OptionsPanel: React.FC<{
 						<div style={sectionHeaderRow}>
 							{backButton}
 							<h2 style={staticSectionTitle}>{inspectorTitle}</h2>
-							{markerSelection ? (
-								<MarkerNavigation selection={markerSelection} />
-							) : null}
 							{resetButton}
 						</div>
 					</InspectorSectionHeader>

@@ -60,7 +60,6 @@ import {
 import {TimelineKeyframedValue} from './TimelineKeyframedValue';
 import {TimelineLayerEyeSpacer} from './TimelineLayerEye';
 import {TimelineRowChrome} from './TimelineRowChrome';
-import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import {
 	TimelineFieldValue,
 	TimelineNonEditableStatus,
@@ -97,13 +96,13 @@ const isKeyframedStatus = (
 	return status.status === 'keyframed';
 };
 
-const Value: React.FC<{
+export const StaticSequencePropValue: React.FC<{
 	readonly field: SchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly validatedLocation: CodePosition;
+	readonly fileName: string;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusStatic;
-}> = ({field, nodePath, validatedLocation, schema, propStatus}) => {
+}> = ({field, nodePath, fileName, schema, propStatus}) => {
 	const {
 		clampTimingValue,
 		clearTimingLimits,
@@ -238,7 +237,7 @@ const Value: React.FC<{
 					movedKeyframes: null,
 					changes: [
 						{
-							fileName: validatedLocation.source,
+							fileName,
 							nodePath: currentNodePath,
 							schema,
 							...propUpdateToSaveChange(update, options?.sourceEdit ?? null),
@@ -247,7 +246,7 @@ const Value: React.FC<{
 							? []
 							: [
 									{
-										fileName: validatedLocation.source,
+										fileName,
 										nodePath: currentNodePath,
 										fieldKey: 'durationInFrames',
 										value: loopDurationChange,
@@ -296,7 +295,7 @@ const Value: React.FC<{
 			nodePath,
 			schema,
 			setPropStatuses,
-			validatedLocation,
+			fileName,
 		],
 	);
 
@@ -686,9 +685,8 @@ export const TimelineSequencePropItem: React.FC<{
 			previewServerConnected: previewServerState.type === 'connected',
 			property: field.key,
 		});
-	const {selectable: rowsSelectable} = useContext(TimelineRowLayoutContext);
 	const selection = useTimelineRowSelection(
-		rowsSelectable ? nodePathInfo : null,
+		nodePathInfo,
 		keyframeControlsMode === 'timeline' &&
 			field.typeName === 'transition-easing',
 	);
@@ -918,10 +916,10 @@ export const TimelineSequencePropItem: React.FC<{
 				keyframePlaybackRate={keyframePlaybackRate}
 			/>
 		) : propStatus.status === 'static' ? (
-			<Value
+			<StaticSequencePropValue
 				field={field}
 				nodePath={nodePath}
-				validatedLocation={validatedLocation}
+				fileName={validatedLocation.source}
 				schema={schema}
 				propStatus={propStatus}
 			/>

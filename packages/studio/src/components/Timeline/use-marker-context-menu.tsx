@@ -1,23 +1,41 @@
-import type {EditorMarker} from '@remotion/sdk';
+import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
+import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLACK} from '../../helpers/colors';
+import {
+	getDefaultOpenInTarget,
+	getGitSourceName,
+	openGitSource,
+} from '../../helpers/get-git-menu-item';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
+import {openOriginalPositionInEditor} from '../../helpers/open-in-editor';
 import {Checkmark} from '../../icons/Checkmark';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
-import type {ComboboxValue} from '../NewComposition/ComboBox';
+import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {useEditorOpening} from '../use-default-editor-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
+import {getCurrentDuration} from './imperative-state';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import type {TimelineSelection} from './TimelineSelection';
+import {
+	ensureFrameIsInViewport,
+	isCursorInViewport,
+} from './timeline-scroll-logic';
+import {
+	useCurrentTimelineSelectionStateAsRef,
+	type TimelineSelection,
+} from './TimelineSelection';
+import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
@@ -41,11 +59,69 @@ const swatch: React.CSSProperties = {
 	color: BLACK,
 };
 
+const action = (
+	id: string,
+	label: string,
+	onClick: () => void,
+): SelectionItem => ({
+	type: 'item',
+	id,
+	value: id,
+	label,
+	onClick,
+	keyHint: null,
+	leftItem: null,
+	quickSwitcherLabel: null,
+	subMenu: null,
+});
+
+export const getMarkerTimes = (
+	{
+		from,
+		endFrame,
+		durationInFrames,
+	}: Pick<EditorMarker, 'from' | 'endFrame' | 'durationInFrames'>,
+	compositionDuration: number,
+) => {
+	const canSeek = endFrame >= 0 && from < compositionDuration;
+	const times =
+		durationInFrames > 1
+			? [
+					{id: 'go-to-start', label: 'Go to start', position: from},
+					{id: 'go-to-end', label: 'Go to end', position: endFrame},
+				]
+			: [{id: 'go-to-marker', label: 'Go to marker', position: from}];
+	return times.map((time) => ({
+		...time,
+		goTo: canSeek
+			? () => {
+					const frame = Math.max(
+						0,
+						Math.min(Math.round(time.position), compositionDuration - 1),
+					);
+					seek(frame);
+					if (
+						!isCursorInViewport({frame, durationInFrames: compositionDuration})
+					) {
+						ensureFrameIsInViewport({
+							frame,
+							durationInFrames: compositionDuration,
+							direction: 'center',
+						});
+					}
+				}
+			: null,
+	}));
+};
+
 export const useMarkerContextMenu = () => {
+	const selection = useCurrentTimelineSelectionStateAsRef();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const {takePreview} = useSequencePropPreview();
 	const calculateTimeline = useTimelineCalculator();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {canOpenInEditor, defaultEditorId, defaultEditorName} =
+		useEditorOpening(previewServerState.type === 'connected');
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
@@ -86,7 +162,10 @@ export const useMarkerContextMenu = () => {
 			};
 
 			const colorTargets = getColorTargets();
-			const {controls} = track.sequence;
+			const {controls, marker, documentationLink} = track.sequence;
+			const isRange = (marker?.durationInFrames ?? 1) > 1;
+			const single = items.length === 1 ? items[0] : null;
+			const canEdit = canEditSource && items.length > 0;
 			const saveChanges = async (
 				changes: SaveSequencePropChange[],
 				actionLabel: string,
@@ -131,7 +210,7 @@ export const useMarkerContextMenu = () => {
 			};
 
 			const getRangeConversionChange = (): SaveSequencePropChange | null => {
-				if (!controls) return null;
+				if (!controls || !single) return null;
 				const nodePath =
 					overrideIdToNodePathMappingsRef.current[controls.overrideId];
 				if (!nodePath) return null;
@@ -142,43 +221,63 @@ export const useMarkerContextMenu = () => {
 				const duration = status?.canUpdate
 					? status.props.durationInFrames
 					: null;
-				if (duration?.status !== 'static' || (duration.codeValue ?? 1) !== 1)
+				if (
+					duration?.status !== 'static' ||
+					(duration.codeValue ?? 1) !== marker?.durationInFrames
+				)
 					return null;
 				return {
 					fileName: nodePath.absolutePath,
 					nodePath,
 					fieldKey: 'durationInFrames',
-					value: 2,
+					value: isRange ? 1 : 2,
 					defaultValue: '1',
 					schema: controls.schema,
 				};
 			};
 
-			return [
-				getCopyContextForAgentsMenuItem({
-					contextForAgents: () =>
-						getSequencesContextForAgents({
-							nodePathInfos: items.map((item) => item.nodePathInfo),
-							tracks: calculateTimeline({
-								sequences: sequencesRef.current,
-								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-							}).tracks,
-						}),
-				}),
-				{
-					type: 'divider',
-					id: 'copy-context-for-agents-divider',
-				},
-				{
-					type: 'item',
-					id: 'marker-colors',
-					value: 'marker-colors',
-					label: 'Color',
-					keyHint: null,
-					quickSwitcherLabel: null,
-					disabled: !canEditSource || !controls || colorTargets.length === 0,
-					leftItem: null,
-					onClick: noop,
+			const menu: ComboboxValue[] = [];
+			if (items.length <= 1) {
+				const comment = marker?.children;
+				const status =
+					single &&
+					Internals.getPropStatusesCtx(
+						propStatusesRef.current,
+						single.nodePathInfo.sequenceSubscriptionKey,
+					);
+				if (canEdit && single && status?.children?.status === 'static') {
+					menu.push(
+						action(
+							'edit-marker-comment',
+							comment ? 'Edit comment' : 'Add comment',
+							() => {
+								selection.current.selectItems([single], {
+									revealInInspector: true,
+								});
+							},
+						),
+					);
+				}
+
+				if (comment)
+					menu.push({
+						...getCopyValueMenuItem({getValue: () => comment}),
+						label: 'Copy comment',
+					});
+				const [current] = getEditorMarkers([track]);
+				for (const {id, label, goTo} of getMarkerTimes(
+					current,
+					getCurrentDuration(),
+				)) {
+					if (goTo) menu.push(action(id, label, goTo));
+				}
+			}
+
+			if (canEdit) {
+				if (menu.length) menu.push({type: 'divider', id: 'edit-marker'});
+				menu.push({
+					...action('marker-colors', 'Color', noop),
+					disabled: !controls || colorTargets.length === 0,
 					subMenu: {
 						leaveLeftSpace: true,
 						preselectIndex: 0,
@@ -218,44 +317,110 @@ export const useMarkerContextMenu = () => {
 							},
 						})),
 					},
-				},
-				...(track.sequence.marker?.durationInFrames === 1
-					? [
-							{
-								type: 'item' as const,
-								id: 'convert-marker-to-range',
-								value: 'convert-marker-to-range',
-								label: 'Convert to range',
-								keyHint: null,
-								leftItem: null,
-								quickSwitcherLabel: null,
-								subMenu: null,
-								disabled: !canEditSource || getRangeConversionChange() === null,
-								onClick: () => {
-									const change = getRangeConversionChange();
-									if (change)
-										return saveChanges([change], 'Convert marker to range');
-								},
+				});
+				if (single) {
+					menu.push({
+						...action(
+							'convert-marker',
+							isRange ? 'Convert to point' : 'Convert to range',
+							() => {
+								const change = getRangeConversionChange();
+								if (change)
+									return saveChanges(
+										[change],
+										isRange
+											? 'Convert marker to point'
+											: 'Convert marker to range',
+									);
 							},
-						]
-					: []),
-				{
-					type: 'item',
-					id: 'delete-marker',
-					value: 'delete-marker',
-					label: items.length > 1 ? `Delete ${items.length} markers` : 'Delete',
-					keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canEditSource,
-					onClick: () => deleteTimelineItems(items),
-				},
-			];
+						),
+						disabled: getRangeConversionChange() === null,
+					});
+				}
+			}
+
+			const more: ComboboxValue[] = [];
+			if (items.length)
+				more.push(
+					getCopyContextForAgentsMenuItem({
+						contextForAgents: () =>
+							getSequencesContextForAgents({
+								nodePathInfos: items.map((item) => item.nodePathInfo),
+								tracks: calculateTimeline({
+									sequences: sequencesRef.current,
+									overrideIdsToNodePaths:
+										overrideIdToNodePathMappingsRef.current,
+								}).tracks,
+							}),
+					}),
+				);
+			const openIn = getDefaultOpenInTarget({canOpenInEditor});
+			const appName =
+				openIn === 'editor'
+					? defaultEditorName
+					: window.remotion_gitSource &&
+						getGitSourceName(window.remotion_gitSource);
+			if (single && openIn && appName) {
+				more.push(
+					action('open-marker-source', 'Open in ' + appName, async () => {
+						try {
+							const stack = track.sequence.getStack();
+							const location =
+								stack && (await getOriginalLocationFromStack(stack));
+							if (!location)
+								throw new Error('Could not find the marker source.');
+							if (openIn === 'editor' && defaultEditorId) {
+								await openOriginalPositionInEditor(location, defaultEditorId);
+							} else {
+								openGitSource({folder: false, location});
+							}
+						} catch (err) {
+							showNotification((err as Error).message, 3000);
+						}
+					}),
+				);
+			}
+
+			if (documentationLink)
+				more.push(
+					action('marker-docs', 'View docs', () => {
+						window.open(documentationLink, '_blank', 'noopener,noreferrer');
+					}),
+				);
+			if (more.length) {
+				menu.push({
+					...action('marker-more', 'More', noop),
+					subMenu: {
+						items: more,
+						leaveLeftSpace: false,
+						preselectIndex: false,
+					},
+				});
+			}
+
+			if (canEdit) {
+				menu.push(
+					{type: 'divider', id: 'delete-marker-divider'},
+					{
+						...action(
+							'delete-marker',
+							items.length > 1 ? `Delete ${items.length} markers` : 'Delete',
+							() => deleteTimelineItems(items),
+						),
+						keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
+					},
+				);
+			}
+
+			return menu;
 		},
 		[
 			calculateTimeline,
 			canEditSource,
+			canOpenInEditor,
+			defaultEditorId,
+			defaultEditorName,
+			selection,
 			deleteTimelineItems,
 			overrideIdToNodePathMappingsRef,
 			previewServerState,

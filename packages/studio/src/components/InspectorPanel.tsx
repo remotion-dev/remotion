@@ -37,28 +37,13 @@ export const InspectorPanel: React.FC<{
 		[selectedItems],
 	);
 
-	if (
-		selection !== null ||
-		(composition !== null && selectedItems.length === 0)
-	) {
+	if (selection !== null) {
 		return (
 			<SelectedInspector
-				key={
-					selection && selection.type !== 'marker' ? undefined : composition?.id
-				}
 				heading={heading}
 				selection={selection}
 				readOnlyStudio={readOnlyStudio}
-			>
-				{composition ? (
-					<CompositionInspector
-						composition={composition}
-						currentDefaultProps={currentDefaultProps}
-						readOnlyStudio={readOnlyStudio}
-						setDefaultProps={setDefaultProps}
-					/>
-				) : null}
-			</SelectedInspector>
+			/>
 		);
 	}
 
@@ -88,6 +73,15 @@ export const InspectorPanel: React.FC<{
 			<RenderOutputInspector
 				canvasContent={canvasContent}
 				readOnlyStudio={readOnlyStudio}
+			/>
+		);
+	} else if (composition !== null) {
+		content = (
+			<CompositionInspector
+				composition={composition}
+				currentDefaultProps={currentDefaultProps}
+				readOnlyStudio={readOnlyStudio}
+				setDefaultProps={setDefaultProps}
 			/>
 		);
 	}

@@ -2747,11 +2747,12 @@ export const WebMcp: FC = () => {
 							name: {
 								type: ['string', 'null'],
 								description:
-									'The marker name in the inspector. null adds an unnamed marker.',
+									'The label shown in the composition inspector when there is no comment. Pass null for an unnamed marker.',
 							},
 							children: {
 								type: ['string', 'null'],
-								description: 'The note shown in the marker tooltip.',
+								description:
+									'The comment shown in the timeline tooltip and the composition inspector.',
 							},
 							color: {
 								type: ['string', 'null'],
