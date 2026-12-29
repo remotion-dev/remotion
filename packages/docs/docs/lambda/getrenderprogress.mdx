@@ -182,7 +182,7 @@ For image sequences, this is `null`; use `outputSequence`.
 
 Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
 
-`captionTrack` is `null` while rendering, for image sequences, and for renders made with earlier versions.
+`captionTrack` is `null` while rendering and for image sequences.
 
 If the track makes the response exceed 6 MiB, [`getRenderProgress()`](/docs/lambda/getrenderprogress) makes additional Lambda calls to retrieve the full track.
 With [`skipLambdaInvocation`](#skiplambdainvocation) enabled, it reads the result directly from S3.
