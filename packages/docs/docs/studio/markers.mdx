@@ -43,15 +43,17 @@ Press <kbd>Esc</kbd> while typing to discard the edit.
 
 Expand "Markers" in the composition inspector to see each marker's color, comment and time in frame order.
 
-Click a comment to jump to the marker's first frame and edit the comment in place.
-Click another comment to continue reviewing. For a range, click either timecode to jump to its start or end.
+Click anywhere on a marker's row to select it and jump to its first frame.
+You can edit the comment in place or click another marker to continue reviewing.
+To jump to the last frame of a range, right-click it and choose "Go to end".
 
 Right-click a marker in the inspector or on the timeline to edit or copy its comment, change its color or delete it.
-Open "More" to copy context for an agent or view the documentation.
+At the top of the menu, choose "Open marker docs" to view the documentation or "Copy context for agents" to copy the marker's source location.
 
 ## Colors
 
-Click the marker icon to the left of a comment to choose a color preset without moving the playhead.
+Select a marker in the composition inspector, then click its colored icon to choose a preset.
+If you select multiple markers, the preset applies to all of them.
 You can also right-click a marker on the timeline and choose "Color".
 For a custom color, set the [`color` prop](/docs/marker#color) in your code.
 

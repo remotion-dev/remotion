@@ -280,90 +280,7 @@ export const useMarkerContextMenu = () => {
 				};
 			};
 
-			const menu: ComboboxValue[] = [];
-			if (items.length <= 1) {
-				const comment = marker?.children;
-				const status =
-					single &&
-					Internals.getPropStatusesCtx(
-						propStatusesRef.current,
-						single.nodePathInfo.sequenceSubscriptionKey,
-					);
-				if (canEdit && single && status?.children?.status === 'static') {
-					menu.push(
-						action(
-							'edit-marker-comment',
-							comment ? 'Edit comment' : 'Add comment',
-							() => {
-								selection.current.selectItems([single], {
-									revealInInspector: true,
-								});
-							},
-						),
-					);
-				}
-
-				if (comment)
-					menu.push({
-						...getCopyValueMenuItem({getValue: () => comment}),
-						label: 'Copy comment',
-					});
-				const [current] = getEditorMarkers([track]);
-				for (const {id, label, goTo} of getMarkerTimes(
-					current,
-					getCurrentDuration(),
-				)) {
-					if (goTo) menu.push(action(id, label, goTo));
-				}
-			}
-
-			if (canEdit) {
-				if (menu.length) menu.push({type: 'divider', id: 'edit-marker'});
-				menu.push({
-					...action('marker-colors', 'Color', noop),
-					disabled: colorItems.length === 0,
-					subMenu: {
-						leaveLeftSpace: true,
-						preselectIndex: 0,
-						items: colorItems,
-					},
-				});
-				if (single) {
-					menu.push({
-						...action(
-							'convert-marker',
-							isRange ? 'Convert to point' : 'Convert to range',
-							() => {
-								const change = getRangeConversionChange();
-								if (change)
-									return saveChanges(
-										[change],
-										isRange
-											? 'Convert marker to point'
-											: 'Convert marker to range',
-									);
-							},
-						),
-						disabled: getRangeConversionChange() === null,
-					});
-				}
-			}
-
-			const more: ComboboxValue[] = [];
-			if (items.length)
-				more.push(
-					getCopyContextForAgentsMenuItem({
-						contextForAgents: () =>
-							getSequencesContextForAgents({
-								nodePathInfos: items.map((item) => item.nodePathInfo),
-								tracks: calculateTimeline({
-									sequences: sequencesRef.current,
-									overrideIdsToNodePaths:
-										overrideIdToNodePathMappingsRef.current,
-								}).tracks,
-							}),
-					}),
-				);
+			const sourceItems: ComboboxValue[] = [];
 			const openIn = getDefaultOpenInTarget({canOpenInEditor});
 			const appName =
 				openIn === 'editor'
@@ -371,7 +288,7 @@ export const useMarkerContextMenu = () => {
 					: window.remotion_gitSource &&
 						getGitSourceName(window.remotion_gitSource);
 			if (single && openIn && appName) {
-				more.push(
+				sourceItems.push(
 					action('open-marker-source', 'Open in ' + appName, async () => {
 						try {
 							const stack = track.sequence.getStack();
@@ -391,25 +308,104 @@ export const useMarkerContextMenu = () => {
 				);
 			}
 
-			if (documentationLink)
-				more.push(
-					action('marker-docs', 'View docs', () => {
+			if (documentationLink) {
+				sourceItems.push(
+					action('open-marker-docs', 'Open marker docs', () => {
 						window.open(documentationLink, '_blank', 'noopener,noreferrer');
 					}),
 				);
-			if (more.length) {
-				menu.push({
-					...action('marker-more', 'More', noop),
-					subMenu: {
-						items: more,
-						leaveLeftSpace: false,
-						preselectIndex: false,
-					},
-				});
+			}
+
+			if (items.length > 0) {
+				sourceItems.push(
+					getCopyContextForAgentsMenuItem({
+						contextForAgents: () =>
+							getSequencesContextForAgents({
+								nodePathInfos: items.map((item) => item.nodePathInfo),
+								tracks: calculateTimeline({
+									sequences: sequencesRef.current,
+									overrideIdsToNodePaths:
+										overrideIdToNodePathMappingsRef.current,
+								}).tracks,
+							}),
+					}),
+				);
+			}
+
+			const markerItems: ComboboxValue[] = [];
+			if (items.length <= 1) {
+				const comment = marker?.children;
+				if (comment) {
+					sourceItems.push({
+						...getCopyValueMenuItem({getValue: () => comment}),
+						label: 'Copy comment',
+					});
+				}
+
+				const status =
+					single &&
+					Internals.getPropStatusesCtx(
+						propStatusesRef.current,
+						single.nodePathInfo.sequenceSubscriptionKey,
+					);
+				if (canEdit && single && status?.children?.status === 'static') {
+					markerItems.push(
+						action(
+							'edit-marker-comment',
+							comment ? 'Edit comment' : 'Add comment',
+							() => {
+								selection.current.selectItems([single], {
+									revealInInspector: true,
+								});
+							},
+						),
+					);
+				}
+
+				const [current] = getEditorMarkers([track]);
+				for (const {id, label, goTo} of getMarkerTimes(
+					current,
+					getCurrentDuration(),
+				)) {
+					if (goTo) markerItems.push(action(id, label, goTo));
+				}
 			}
 
 			if (canEdit) {
-				menu.push(
+				if (markerItems.length > 0) {
+					markerItems.push({type: 'divider', id: 'edit-marker'});
+				}
+
+				markerItems.push({
+					...action('marker-colors', 'Color', noop),
+					disabled: colorItems.length === 0,
+					subMenu: {
+						leaveLeftSpace: true,
+						preselectIndex: 0,
+						items: colorItems,
+					},
+				});
+				if (single) {
+					markerItems.push({
+						...action(
+							'convert-marker',
+							isRange ? 'Convert to point' : 'Convert to range',
+							() => {
+								const change = getRangeConversionChange();
+								if (change)
+									return saveChanges(
+										[change],
+										isRange
+											? 'Convert marker to point'
+											: 'Convert marker to range',
+									);
+							},
+						),
+						disabled: getRangeConversionChange() === null,
+					});
+				}
+
+				markerItems.push(
 					{type: 'divider', id: 'delete-marker-divider'},
 					{
 						...action(
@@ -422,7 +418,11 @@ export const useMarkerContextMenu = () => {
 				);
 			}
 
-			return menu;
+			if (sourceItems.length > 0 && markerItems.length > 0) {
+				sourceItems.push({type: 'divider', id: 'marker-source-divider'});
+			}
+
+			return [...sourceItems, ...markerItems];
 		},
 		[
 			calculateTimeline,
