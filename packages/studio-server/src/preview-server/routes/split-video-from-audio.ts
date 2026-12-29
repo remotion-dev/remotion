@@ -70,7 +70,7 @@ export const splitVideoFromAudioHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Split audio from ${nodeLabel}`,
+				actionLabel: 'Audio Separation',
 				entryType: 'split-video-from-audio',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

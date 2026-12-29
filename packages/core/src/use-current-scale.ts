@@ -1,9 +1,7 @@
 import React, {createContext} from 'react';
-import {
-	getPortalNodeCurrentScale,
-	subscribeToPortalNodeCurrentScale,
-} from './portal-node';
+import {useCompositionPortal} from './portal-node';
 import {useRemotionEnvironment} from './use-remotion-environment';
+import {useSyncExternalStore} from './use-sync-external-store';
 import {useUnsafeVideoConfig} from './use-unsafe-video-config';
 
 type Size = {
@@ -98,16 +96,12 @@ export const useCurrentScale = (options?: Options) => {
 	const zoomContext = React.useContext(PreviewSizeContext);
 	const config = useUnsafeVideoConfig();
 	const env = useRemotionEnvironment();
-	const [portalScale, setPortalScale] = React.useState(
-		getPortalNodeCurrentScale,
+	const {scale} = useCompositionPortal();
+	const portalScale = useSyncExternalStore(
+		scale.subscribe,
+		scale.getSnapshot,
+		scale.getSnapshot,
 	);
-
-	React.useEffect(() => {
-		const update = () => setPortalScale(getPortalNodeCurrentScale());
-		update();
-
-		return subscribeToPortalNodeCurrentScale(update);
-	}, []);
 
 	if (hasContext === null || config === null || zoomContext === null) {
 		if (options?.dontThrowIfOutsideOfRemotion) {

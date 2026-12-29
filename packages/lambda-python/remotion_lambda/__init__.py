@@ -1,5 +1,9 @@
 # pylint: disable=missing-module-docstring
 from .models import (
+    Caption,
+    CaptionTrack,
+    TrackBoundaries,
+    TrackBoundary,
     GetCompositionsParams,
     VideoConfig,
     RenderFramesParams,

@@ -41,6 +41,7 @@ export const colorBackdropCases = [
 	{mode: 'crossHue', filter: 'hue-rotate(90deg)'},
 	{mode: 'crossSaturate', filter: 'saturate(2)'},
 	{mode: 'crossSepia', filter: 'sepia(0.8)'},
+	{mode: 'cardZeroBlur', filter: 'brightness(0.5) blur(0px) invert(1)'},
 	{mode: 'cardColor', filter: 'brightness(0.75) saturate(1.5)'},
 	{
 		mode: 'cardColorRounded',

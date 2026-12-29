@@ -217,6 +217,92 @@ export const getInsetBorderRadius = (
 	};
 };
 
+export function appendRoundedBox({
+	ctx,
+	rect,
+	boundingRect,
+	borderRadius,
+	edge,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	rect: DOMRect;
+	boundingRect: DOMRect;
+	borderRadius: BorderRadiusCorners;
+	edge: 'outer' | 'inner' | 'clip';
+}) {
+	const actualBorderRadius = getInsetBorderRadius(
+		rect,
+		boundingRect,
+		borderRadius,
+	);
+
+	const {topLeft, topRight, bottomRight, bottomLeft} = actualBorderRadius;
+	const corners = [topLeft, topRight, bottomRight, bottomLeft];
+	const {left, top, right, bottom, width, height} = boundingRect;
+	const reverse = edge === 'outer';
+	// CSS keeps the radius when an inset curve crosses the opposite edge.
+	// roundRect would shrink all four corners to fit the smaller box.
+	const overflow =
+		edge !== 'clip' &&
+		corners.some(
+			({horizontal, vertical}) => horizontal > width || vertical > height,
+		);
+	if (overflow && reverse && typeof ctx.roundRect === 'function') {
+		// An inset band can start partway through a curve. Intersect the
+		// corners individually, giving each enough room for its full arc.
+		for (const [i, {horizontal, vertical}] of corners.entries()) {
+			if (!horizontal || !vertical) continue;
+			const w = Math.max(width, horizontal);
+			const h = Math.max(height, vertical);
+			ctx.beginPath();
+			ctx.roundRect(
+				i === 1 || i === 2 ? right - w : left,
+				i >= 2 ? bottom - h : top,
+				w,
+				h,
+				corners.map((_, j) => (i === j ? {x: horizontal, y: vertical} : 0)),
+			);
+			ctx.clip();
+		}
+
+		ctx.beginPath();
+		ctx.rect(left, bottom, width, -height);
+		return;
+	}
+
+	if (
+		!overflow &&
+		typeof ctx.roundRect === 'function' &&
+		(reverse ||
+			corners.some(
+				(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
+			))
+	) {
+		// A negative height reverses the path and swaps the top and bottom corners.
+		if (reverse) corners.reverse();
+		ctx.roundRect(
+			left,
+			reverse ? bottom : top,
+			width,
+			reverse ? -height : height,
+			corners.map(({horizontal, vertical}) => ({x: horizontal, y: vertical})),
+		);
+	} else {
+		// Keep the extended inner arcs within the outer edge of this band.
+		if (overflow && edge === 'inner') ctx.clip();
+		drawRoundedRectPath({
+			ctx,
+			x: left,
+			y: top,
+			width,
+			height,
+			startOffset: null,
+			borderRadius: actualBorderRadius,
+			appendToPath: true,
+		});
+	}
+}
+
 export function setBorderRadius({
 	zoom,
 	ctx,
@@ -257,54 +343,8 @@ export function setBorderRadius({
 		zoom,
 	);
 
-	const actualBorderRadius = getInsetBorderRadius(
-		rect,
-		boundingRect,
-		borderRadius,
-	);
-
-	if (
-		typeof ctx.roundRect === 'function' &&
-		Object.values(actualBorderRadius).some(
-			(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
-		)
-	) {
-		ctx.beginPath();
-		ctx.roundRect(
-			boundingRect.left,
-			boundingRect.top,
-			boundingRect.width,
-			boundingRect.height,
-			[
-				{
-					x: actualBorderRadius.topLeft.horizontal,
-					y: actualBorderRadius.topLeft.vertical,
-				},
-				{
-					x: actualBorderRadius.topRight.horizontal,
-					y: actualBorderRadius.topRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomRight.horizontal,
-					y: actualBorderRadius.bottomRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomLeft.horizontal,
-					y: actualBorderRadius.bottomLeft.vertical,
-				},
-			],
-		);
-	} else {
-		drawRoundedRectPath({
-			ctx,
-			x: boundingRect.left,
-			y: boundingRect.top,
-			width: boundingRect.width,
-			height: boundingRect.height,
-			borderRadius: actualBorderRadius,
-		});
-	}
-
+	ctx.beginPath();
+	appendRoundedBox({ctx, rect, boundingRect, borderRadius, edge: 'clip'});
 	ctx.clip();
 
 	return () => {

@@ -1,0 +1,71 @@
+.recording {
+	position: relative;
+	display: block;
+	width: 100%;
+	margin: 0 0 var(--ifm-paragraph-margin-bottom);
+	padding: 0;
+	border: 0;
+	border-radius: var(--ifm-global-radius);
+	overflow: hidden;
+	background: #15181b;
+	color: white;
+	font: inherit;
+	cursor: pointer;
+}
+
+.recording:focus-visible {
+	outline: 3px solid var(--ifm-color-primary);
+	outline-offset: 3px;
+}
+
+.recording video {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	padding: 12px;
+	background: linear-gradient(transparent 66.67%, rgb(0 0 0 / 65%));
+}
+
+.play {
+	display: grid;
+	place-items: center;
+	width: clamp(44px, 8%, 64px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: white;
+	color: #15181b;
+	box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+}
+
+.play svg {
+	width: 35%;
+	margin-left: 8%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.play {
+		transition: transform 150ms ease-out;
+	}
+
+	.recording:hover .play {
+		transform: scale(1.05);
+	}
+}
+
+.duration {
+	padding: 4px 7px;
+	border-radius: 4px;
+	background: rgb(0 0 0 / 75%);
+	font-size: 14px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}

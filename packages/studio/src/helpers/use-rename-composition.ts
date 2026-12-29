@@ -1,4 +1,7 @@
-import type {SymbolicatedStackFrame} from '@remotion/studio-shared';
+import type {
+	CompositionRename,
+	SymbolicatedStackFrame,
+} from '@remotion/studio-shared';
 import {useCallback, useContext, useMemo} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
@@ -10,12 +13,12 @@ import {
 	loadGuidesList,
 	persistGuidesList,
 } from '../state/editor-guides';
+import {ActivePanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {SetTimelineInOutContext} from '../state/in-out';
 import {MovePreviewSizeContext} from '../state/preview-size';
 import {TimelineZoomImperativeContext} from '../state/timeline-zoom';
 import {moveRecordKey} from './move-record-key';
 import {slugifyName} from './slugify-name';
-import {getRoute, pushUrl} from './url-state';
 import {validateCompositionName} from './validate-new-comp-data';
 
 export const useRenameComposition = ({
@@ -48,11 +51,7 @@ export const useRenameComposition = ({
 
 	const valid = validationMessage === null && currentId !== compositionId;
 
-	const movePreviewSize = useContext(MovePreviewSizeContext);
-	const {moveZoom} = useContext(TimelineZoomImperativeContext);
-	const {setInAndOutFrames} = useContext(SetTimelineInOutContext);
-	const setFrameWithoutSeek = Internals.useTimelineSetFrameWithoutSeek();
-	const guideStateRef = useContext(EditorShowGuidesRefContext);
+	const {dispatch} = useContext(EditorPanelsContext);
 
 	const renameComposition = useCallback(
 		async ({
@@ -65,56 +64,42 @@ export const useRenameComposition = ({
 			symbolicatedStack: SymbolicatedStackFrame | null;
 		}) => {
 			const nextCompositionId = slugifyName(newCompositionId);
-			const result = await renameCompositionApi(
-				{
-					idToRename: currentId,
-					newId: nextCompositionId,
-					symbolicatedStack,
-					undoRedoNavigation: {
-						undoRoute: getRoute(),
-						redoRoute: `/${nextCompositionId}`,
-					},
-				},
-				signal,
-			);
-
-			if (result.success) {
-				// The renamed composition keeps what Studio remembers about it.
-				movePreviewSize({
-					from: {type: 'composition', compositionId: currentId},
-					to: {type: 'composition', compositionId: nextCompositionId},
-				});
-				moveZoom(currentId, nextCompositionId);
-				setInAndOutFrames((prev) =>
-					moveRecordKey(prev, currentId, nextCompositionId),
-				);
-				setFrameWithoutSeek((prev) => {
-					const next = moveRecordKey(prev, currentId, nextCompositionId);
-					Internals.persistCurrentFrame(next);
-					return next;
-				});
-				const renameInGuides = (guides: Guide[]) =>
-					guides.map((guide) =>
-						guide.compositionId === currentId
-							? {...guide, compositionId: nextCompositionId}
-							: guide,
-					);
-				guideStateRef?.current.setGuidesList(renameInGuides);
-				persistGuidesList(renameInGuides(loadGuidesList()));
-				renameCompositionInCollapsedLayerChildren(currentId, nextCompositionId);
-				pushUrl(`/${nextCompositionId}`);
+			if (nextCompositionId === currentId) {
+				return {success: true as const, nodePathMutation: null};
 			}
 
-			return result;
+			const rename: CompositionRename = {
+				type: 'rename-composition',
+				from: currentId,
+				to: nextCompositionId,
+			};
+			dispatch(rename);
+			try {
+				const result = await renameCompositionApi(
+					{
+						idToRename: currentId,
+						newId: nextCompositionId,
+						symbolicatedStack,
+						undoRedoNavigation: {
+							undoRoute: {
+								type: 'rename-composition',
+								from: nextCompositionId,
+								to: currentId,
+							},
+							redoRoute: rename,
+						},
+					},
+					signal,
+				);
+
+				if (!result.success) dispatch({type: 'cancel-rename', rename});
+				return result;
+			} catch (error) {
+				dispatch({type: 'cancel-rename', rename});
+				throw error;
+			}
 		},
-		[
-			currentId,
-			guideStateRef,
-			movePreviewSize,
-			moveZoom,
-			setFrameWithoutSeek,
-			setInAndOutFrames,
-		],
+		[currentId, dispatch],
 	);
 
 	return {
@@ -124,4 +109,45 @@ export const useRenameComposition = ({
 		valid,
 		validationMessage,
 	};
+};
+
+export const useApplyCompositionRename = () => {
+	const active = useContext(ActivePanelContext);
+	const movePreviewSize = useContext(MovePreviewSizeContext);
+	const {moveZoom} = useContext(TimelineZoomImperativeContext);
+	const {setInAndOutFrames} = useContext(SetTimelineInOutContext);
+	const setFrameWithoutSeek = Internals.useTimelineSetFrameWithoutSeek();
+	const guideStateRef = useContext(EditorShowGuidesRefContext);
+
+	return useCallback(
+		({from, to}: CompositionRename) => {
+			moveZoom(from, to);
+			setInAndOutFrames((prev) => moveRecordKey(prev, from, to));
+			setFrameWithoutSeek((prev) => {
+				const next = moveRecordKey(prev, from, to);
+				if (active) Internals.persistCurrentFrame(next);
+				return next;
+			});
+			if (!active) return;
+			movePreviewSize({
+				from: {type: 'composition', compositionId: from},
+				to: {type: 'composition', compositionId: to},
+			});
+			const renameInGuides = (guides: Guide[]) =>
+				guides.map((guide) =>
+					guide.compositionId === from ? {...guide, compositionId: to} : guide,
+				);
+			guideStateRef?.current.setGuidesList(renameInGuides);
+			persistGuidesList(renameInGuides(loadGuidesList()));
+			renameCompositionInCollapsedLayerChildren(from, to);
+		},
+		[
+			active,
+			guideStateRef,
+			movePreviewSize,
+			moveZoom,
+			setFrameWithoutSeek,
+			setInAndOutFrames,
+		],
+	);
 };

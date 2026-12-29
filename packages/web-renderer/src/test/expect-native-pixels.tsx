@@ -4,6 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	captureNativeReference,
 	compareNativePixels,
+	matchesWithRgbRounding,
 	type NativeFixture,
 } from './native-reference';
 
@@ -15,9 +16,14 @@ export type NativeGrid = {
 
 // Trim blank margins in a grid cell without moving transform origins or
 // changing the containing block used for positioning and text wrapping.
-export const cropGridCell = (
+export const cropNativeFixture = (
 	fixture: NativeFixture,
-	{left, width, height}: {left: number; width: number; height: number},
+	{
+		left,
+		top,
+		width,
+		height,
+	}: {left: number; top: number; width: number; height: number},
 ): NativeFixture => ({
 	...fixture,
 	width,
@@ -27,7 +33,7 @@ export const cropGridCell = (
 			style={{
 				position: 'absolute',
 				left: -left,
-				top: 0,
+				top: -top,
 				width: fixture.width,
 				height: fixture.height,
 			}}
@@ -36,6 +42,11 @@ export const cropGridCell = (
 		</div>
 	),
 });
+
+export const cropGridCell = (
+	fixture: NativeFixture,
+	{left, width, height}: {left: number; width: number; height: number},
+): NativeFixture => cropNativeFixture(fixture, {left, top: 0, width, height});
 
 // Viewport-dependent layout and document-wide selectors need their own capture.
 export const makeNativeGrid = (
@@ -121,8 +132,10 @@ export const expectExactPixels = async (
 	expect(mismatchedPixels, message ?? composition.id).toBe(0);
 };
 
-export const expectNativePixels = async (
-	options: NativeGrid | (NativeCase & {scale: number}),
+type NativeOptions = NativeGrid | (NativeCase & {scale: number});
+
+export const expectNativePixelsWithRounding = async (
+	options: NativeOptions & {maxRgbDelta: 0 | 1 | 2},
 ) => {
 	const {composition, frame, scale} =
 		'cases' in options
@@ -161,9 +174,16 @@ export const expectNativePixels = async (
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	await expectExactPixels(
-		composition,
-		reference,
-		await actual.blob({format: 'png'}),
-	);
+	const png = await actual.blob({format: 'png'});
+	if (
+		options.maxRgbDelta !== 0 &&
+		(await matchesWithRgbRounding(reference, png, options.maxRgbDelta))
+	) {
+		return;
+	}
+
+	await expectExactPixels(composition, reference, png);
 };
+
+export const expectNativePixels = (options: NativeOptions) =>
+	expectNativePixelsWithRounding({...options, maxRgbDelta: 0});

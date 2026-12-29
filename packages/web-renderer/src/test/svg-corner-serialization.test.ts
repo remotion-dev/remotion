@@ -4,11 +4,14 @@ import '../symbol-dispose';
 import {makeInternalState} from '../internal-state';
 
 test('repairing a corner shorthand keeps the original SVG style selector active', async () => {
+	const stylesheet = document.createElement('style');
+	stylesheet.setAttribute('data-remotion-styles', '');
 	const host = document.createElement('div');
 	host.innerHTML = `<svg width="160" height="120" xmlns="http://www.w3.org/2000/svg">
  <style></style>
- <foreignObject width="160" height="120"><div xmlns="http://www.w3.org/1999/xhtml"></div></foreignObject>
+ <foreignObject width="160" height="120"><div xmlns="http://www.w3.org/1999/xhtml" data-remotion-repaired-style="authored"></div></foreignObject>
  </svg>`;
+	document.head.appendChild(stylesheet);
 	document.body.appendChild(host);
 	try {
 		const svg = host.querySelector('svg')!;
@@ -22,7 +25,7 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 		box.style.setProperty('corner-shape', 'bevel');
 		const authored = box.getAttribute('style');
 		svg.querySelector('style')!.textContent =
-			`[style=${JSON.stringify(authored)}] {background-color: blue !important}`;
+			`[style=${JSON.stringify(authored)}][data-remotion-repaired-style="authored"] {background-color: blue !important}`;
 		expect(getComputedStyle(box).backgroundColor).toBe('rgb(0, 0, 255)');
 		const image = await turnSvgIntoDrawable(svg, null, null);
 		const canvas = document.createElement('canvas');
@@ -30,11 +33,17 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 		canvas.height = 120;
 		const ctx = canvas.getContext('2d')!;
 		ctx.drawImage(image, 0, 0);
+		expect(ctx.getImageData(2, 2, 1, 1).data[3]).toBe(0);
+		if (CSS.supports('corner-shape', 'bevel')) {
+			expect(ctx.getImageData(11, 11, 1, 1).data[3]).toBe(0);
+		}
+
 		expect(Array.from(ctx.getImageData(80, 60, 1, 1).data)).toEqual([
 			0, 0, 255, 255,
 		]);
 		expect(box.getAttribute('style')).toBe(authored);
 	} finally {
+		stylesheet.remove();
 		host.remove();
 	}
 });

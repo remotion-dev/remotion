@@ -84,9 +84,9 @@ const parseDirection = (directionStr: string): number => {
 	return 180;
 };
 
-const cssColorToRgba = (
-	color: string,
-): {r: number; g: number; b: number; a: number} | null => {
+type RgbaStop = {position: number; r: number; g: number; b: number; a: number};
+
+const getRgbaStop = (color: string, position: number): RgbaStop | null => {
 	try {
 		const packed = NoReactInternals.processColor(color);
 		// processColor returns ((normalizedColor << 24) | (normalizedColor >>> 8)) >>> 0
@@ -95,52 +95,40 @@ const cssColorToRgba = (
 		const r = (packed >>> 16) & 255;
 		const g = (packed >>> 8) & 255;
 		const b = packed & 255;
-		return {r, g, b, a};
+		return {position, r, g, b, a};
 	} catch {
 		return null;
 	}
 };
 
-const isFullyTransparent = (color: string): boolean => {
-	const rgba = cssColorToRgba(color);
-	return rgba !== null && rgba.a === 0;
-};
-
-const findNearestNonTransparent = (
+// Canvas interpolates RGB separately from alpha. For one interval the
+// largest error after compositing is |Δcolor × Δalpha| / 4, at its midpoint.
+// Split there until the error is at most half a channel level.
+const addPremultipliedStops = (
 	stops: ColorStop[],
-	fromIndex: number,
-	direction: -1 | 1,
-): string | null => {
-	let i = fromIndex + direction;
-	while (i >= 0 && i < stops.length) {
-		if (!isFullyTransparent(stops[i].color)) {
-			return stops[i].color;
-		}
-
-		i += direction;
-	}
-
-	return null;
-};
-
-const resolveTransparentStops = (stops: ColorStop[]): void => {
-	for (let i = 0; i < stops.length; i++) {
-		if (!isFullyTransparent(stops[i].color)) {
-			continue;
-		}
-
-		// Find nearest non-transparent neighbor
-		const prev = findNearestNonTransparent(stops, i, -1);
-		const next = findNearestNonTransparent(stops, i, 1);
-		const neighbor = prev ?? next;
-
-		if (neighbor) {
-			const rgba = cssColorToRgba(neighbor);
-			if (rgba) {
-				stops[i].color = `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, 0)`;
-			}
-		}
-	}
+	left: RgbaStop,
+	right: RgbaStop,
+) => {
+	const delta = Math.max(
+		Math.abs(left.r - right.r),
+		Math.abs(left.g - right.g),
+		Math.abs(left.b - right.b),
+	);
+	if ((delta * Math.abs(left.a - right.a)) / 4 <= 0.5) return;
+	const sum = left.a + right.a;
+	const mid = {
+		position: (left.position + right.position) / 2,
+		r: (left.r * left.a + right.r * right.a) / sum,
+		g: (left.g * left.a + right.g * right.a) / sum,
+		b: (left.b * left.a + right.b * right.a) / sum,
+		a: sum / 2,
+	};
+	addPremultipliedStops(stops, left, mid);
+	stops.push({
+		position: mid.position,
+		color: `rgba(${mid.r}, ${mid.g}, ${mid.b}, ${mid.a})`,
+	});
+	addPremultipliedStops(stops, mid, right);
 };
 
 const parseColorStops = (
@@ -252,15 +240,35 @@ export const resolveColorStops = (
 		}
 	}
 
-	const resolved = stops.map((stop, i) => ({
-		color: stop.color,
-		position: positions[i]!,
-	}));
+	const resolved: ColorStop[] = [];
+	let previous: RgbaStop | null = null;
+	for (let i = 0; i < stops.length; i++) {
+		const position = positions[i]!;
+		let {color} = stops[i];
+		const current = getRgbaStop(color, position);
+		if (
+			previous &&
+			current &&
+			previous.a !== current.a &&
+			position > previous.position
+		) {
+			// At zero alpha, each side of the stop takes its own neighbor's RGB.
+			if (current.a === 0) {
+				color = `rgba(${previous.r}, ${previous.g}, ${previous.b}, 0)`;
+			} else if (previous.a === 0) {
+				const start = resolved[resolved.length - 1];
+				const from = `rgba(${current.r}, ${current.g}, ${current.b}, 0)`;
+				if (i === 1) start.color = from;
+				else if (start.color !== from)
+					resolved.push({position: start.position, color: from});
+			} else {
+				addPremultipliedStops(resolved, previous, current);
+			}
+		}
 
-	// CSS Color Level 4: `transparent` should interpolate as the same hue
-	// with zero alpha, not as rgba(0,0,0,0). Replace `transparent` stops
-	// with the RGB of the nearest non-transparent neighbor at alpha 0.
-	resolveTransparentStops(resolved);
+		resolved.push({color, position});
+		previous = current;
+	}
 
 	return resolved;
 };
@@ -450,30 +458,4 @@ export const createCanvasGradient = ({
 	}
 
 	return gradient;
-};
-
-// CSS interpolates premultiplied colors. CanvasGradient blends the RGB
-// and alpha channels independently. Fully transparent endpoints are
-// already handled by resolveTransparentStops().
-export const needsPremultipliedGradient = (image: string) => {
-	if (!image.startsWith('linear-gradient(') || !image.includes('rgba('))
-		return false;
-	const stops = parseLinearGradient(image)?.colorStops;
-	if (!stops) return false;
-	let previous = cssColorToRgba(stops[0].color);
-	for (let i = 1; i < stops.length; i++) {
-		const next = cssColorToRgba(stops[i].color);
-		if (
-			previous &&
-			next &&
-			previous.a > 0 &&
-			next.a > 0 &&
-			previous.a !== next.a &&
-			(previous.r !== next.r || previous.g !== next.g || previous.b !== next.b)
-		)
-			return true;
-		previous = next;
-	}
-
-	return false;
 };

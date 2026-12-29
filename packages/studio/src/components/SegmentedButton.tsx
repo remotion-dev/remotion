@@ -15,7 +15,6 @@ import {
 } from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {noop} from '../helpers/noop';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {Checkmark} from '../icons/Checkmark';
 import {HigherZIndex, useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
@@ -58,7 +57,7 @@ export type SegmentedButtonSegment = SegmentedButtonSegmentCommon &
 		  }
 	);
 
-const SEGMENTED_BUTTON_BORDER_RADIUS = 6;
+const SEGMENTED_BUTTON_BORDER_RADIUS = 5;
 
 const containerStyle: React.CSSProperties = {
 	alignItems: 'center',
@@ -202,7 +201,6 @@ const SegmentedButtonMenu: React.FC<{
 	const ref = useRef<HTMLButtonElement>(null);
 	const {getPortal, tabIndex} = useZIndex();
 	const isMobileLayout = useMobileLayout();
-	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const size = PlayerInternals.useElementSize(ref, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
@@ -293,16 +291,9 @@ const SegmentedButtonMenu: React.FC<{
 				? {left: size.left}
 				: canOpenOnLeft
 					? {right: size.windowSize.width - size.left - size.width}
-					: {left: experimentalNewLayout ? 4 : 0}),
+					: {left: 4}),
 		};
-	}, [
-		experimentalNewLayout,
-		isMobileLayout,
-		opened,
-		size,
-		spaceToBottom,
-		spaceToTop,
-	]);
+	}, [isMobileLayout, opened, size, spaceToBottom, spaceToTop]);
 
 	const style = useMemo((): React.CSSProperties => {
 		return {
@@ -377,7 +368,6 @@ const SegmentedButtonMenu: React.FC<{
 											fixedHeight={Math.max(spaceToBottom, spaceToTop)}
 											leaveLeftSpace={segment.leaveLeftSpace}
 											onHide={onHide}
-											onNextMenu={noop}
 											onPreviousMenu={noop}
 											preselectIndex={segment.values.findIndex(
 												(value) =>

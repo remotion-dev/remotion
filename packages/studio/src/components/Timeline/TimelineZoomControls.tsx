@@ -188,11 +188,13 @@ const TimelineZoomControlsInner: React.FC<{
 				/>
 			</ActionTooltip>
 			<Spacing x={0.5} />
-			<TimelineZoomSlider
-				maxWidth={sliderMaxWidth}
-				minZoom={minZoom}
-				timelineViewportWidth={timelineViewportWidth}
-			/>
+			{sliderMaxWidth === 0 ? null : (
+				<TimelineZoomSlider
+					maxWidth={sliderMaxWidth}
+					minZoom={minZoom}
+					timelineViewportWidth={timelineViewportWidth}
+				/>
+			)}
 			<Spacing x={0.5} />
 			<ActionTooltip label="Zoom in" shortcut={null} delay={800} dismissOnClick>
 				<InlineAction

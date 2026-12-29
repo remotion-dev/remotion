@@ -11,6 +11,7 @@ import type {
 	AudioCodec,
 	BrowserLog,
 	CancelSignal,
+	CaptionTrack,
 	Codec,
 	OnArtifact,
 } from '@remotion/renderer';
@@ -48,6 +49,14 @@ export type RequestContext = {
 	requestId: string;
 };
 
+export type OnMediaFiles = (options: {
+	videoOutputLocation: string;
+	audioOutputLocation: string | null;
+	isAudioOnly: boolean;
+	completedAt: number;
+	captionTrack: CaptionTrack;
+}) => Promise<void>;
+
 const renderHandler = async ({
 	params,
 	options,
@@ -62,14 +71,7 @@ const renderHandler = async ({
 	logs: BrowserLog[];
 	onStream: OnStream;
 	onBrowserInstance: (browserInstance: LaunchedBrowser) => void;
-	onMediaFiles:
-		| ((options: {
-				videoOutputLocation: string;
-				audioOutputLocation: string | null;
-				isAudioOnly: boolean;
-				completedAt: number;
-		  }) => Promise<void>)
-		| null;
+	onMediaFiles: OnMediaFiles | null;
 	cancelSignal: CancelSignal | null;
 }): Promise<{}> => {
 	if (params.type !== ServerlessRoutines.renderer) {
@@ -270,8 +272,8 @@ const renderHandler = async ({
 			});
 	};
 
-	await new Promise<void>((resolve, reject) => {
-		RenderInternals.internalRenderMedia({
+	const {slowestFrames, captionTrack} =
+		await RenderInternals.internalRenderMedia({
 			repro: false,
 			composition: {
 				id: params.composition,
@@ -401,21 +403,17 @@ const renderHandler = async ({
 			licenseKey: null,
 			isProduction: false,
 			sampleRate: params.sampleRate,
-		})
-			.then(({slowestFrames}) => {
-				RenderInternals.Log.verbose(
-					{indent: false, logLevel: params.logLevel},
-					`Slowest frames:`,
-				);
-				slowestFrames.forEach(({frame, time}) => {
-					RenderInternals.Log.verbose(
-						{indent: false, logLevel: params.logLevel},
-						`  Frame ${frame} (${time.toFixed(3)}ms)`,
-					);
-				});
-				resolve();
-			})
-			.catch((err) => reject(err));
+		});
+
+	RenderInternals.Log.verbose(
+		{indent: false, logLevel: params.logLevel},
+		`Slowest frames:`,
+	);
+	slowestFrames.forEach(({frame, time}) => {
+		RenderInternals.Log.verbose(
+			{indent: false, logLevel: params.logLevel},
+			`  Frame ${frame} (${time.toFixed(3)}ms)`,
+		);
 	});
 
 	const streamTimer = timer(
@@ -430,6 +428,7 @@ const renderHandler = async ({
 			audioOutputLocation,
 			isAudioOnly: NoReactAPIs.isAudioCodec(params.codec),
 			completedAt: endRendered,
+			captionTrack,
 		});
 	} else {
 		if (audioOutputLocation) {
@@ -456,6 +455,7 @@ const renderHandler = async ({
 		payload: {
 			rendered: endRendered,
 			start,
+			captionTrack,
 		},
 	});
 
@@ -495,14 +495,7 @@ export const rendererHandler = async ({
 	options: Options;
 	onStream: OnStream;
 	requestContext: RequestContext;
-	onMediaFiles:
-		| ((options: {
-				videoOutputLocation: string;
-				audioOutputLocation: string | null;
-				isAudioOnly: boolean;
-				completedAt: number;
-		  }) => Promise<void>)
-		| null;
+	onMediaFiles: OnMediaFiles | null;
 	executionMode: 'invoked' | 'direct';
 }): Promise<void> => {
 	if (params.type !== ServerlessRoutines.renderer) {

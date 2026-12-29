@@ -2,9 +2,10 @@ import React, {useCallback, useMemo} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
 import {LIGHT_TEXT, WHITE_ALPHA_25} from '../../helpers/colors';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import {persistFrameForVideo} from '../../helpers/persist-frame';
 import {InlineAction} from '../InlineAction';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
-import {ensureFrameIsInViewport} from '../Timeline/timeline-scroll-logic';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {TimelineKeyframeDiamondIcon} from '../Timeline/TimelineKeyframeDiamondIcon';
 import {TimelineKeyframeEasingLineVisual} from '../Timeline/TimelineKeyframeEasingLine';
 import {
@@ -175,6 +176,8 @@ export const KeyframeEasingNavigator: React.FC<{
 	readonly keyframes: readonly NavigatorKeyframe[];
 	readonly nodePathInfo: SequenceNodePathInfo;
 }> = ({currentSelection, includeEasings, keyframes, nodePathInfo}) => {
+	const {ensureFrameIsInViewport} = useTimelineRefs();
+
 	const {isSelected, selectItems} = useTimelineSelection();
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
 	const videoConfig = useVideoConfig();
@@ -209,7 +212,7 @@ export const KeyframeEasingNavigator: React.FC<{
 			const frame = getNavigatorItemPlayheadFrame(item);
 			seekFrame((current) => {
 				const next = {...current, [videoConfig.id]: frame};
-				Internals.persistCurrentFrame(next);
+				persistFrameForVideo(videoConfig.id, frame);
 				return next;
 			});
 			ensureFrameIsInViewport({
@@ -218,7 +221,12 @@ export const KeyframeEasingNavigator: React.FC<{
 				frame,
 			});
 		},
-		[seekFrame, videoConfig.durationInFrames, videoConfig.id],
+		[
+			seekFrame,
+			videoConfig.durationInFrames,
+			videoConfig.id,
+			ensureFrameIsInViewport,
+		],
 	);
 	const selectPrevious = useCallback(() => {
 		if (previousItem === null) {

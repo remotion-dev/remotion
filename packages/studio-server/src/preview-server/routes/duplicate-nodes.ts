@@ -5,6 +5,7 @@ import type {
 	DuplicateNodesRequest,
 	DuplicateNodesResponse,
 } from '@remotion/studio-shared';
+import {getHistoryItemLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -92,11 +93,6 @@ export const duplicateNodesHandler: ApiHandler<
 				})),
 				null,
 			);
-			const duplicatedNodeDescription =
-				nodes.length === 1
-					? updates[0].nodeLabels[0]
-					: `${nodes.length} JSX nodes`;
-
 			pushTransactionToUndoStack({
 				snapshots: updates.map((update) => ({
 					filePath: update.absolutePath,
@@ -107,7 +103,7 @@ export const duplicateNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Duplicate ${duplicatedNodeDescription}`,
+				actionLabel: `${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])} Duplication`,
 				entryType: 'duplicate-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

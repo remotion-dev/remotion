@@ -1,20 +1,22 @@
 import React, {useCallback, useContext} from 'react';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
+import {WithActivePanel} from './ActivePanel';
 import {ExplorerPanel} from './ExplorerPanel';
+import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
+import {MenuToolbar} from './MenuToolbar';
 import {SplitterContainer} from './Splitter/SplitterContainer';
 import {SplitterElement} from './Splitter/SplitterElement';
 import {SplitterHandle} from './Splitter/SplitterHandle';
 
+export const MIN_SIDEBAR_WIDTH = 250;
 export const MAX_SIDEBAR_WIDTH = 350;
 
 export const ExplorerSplitter: React.FC<{
 	readonly readOnlyStudio: boolean;
 	readonly hideSidebar: boolean;
 	readonly children: React.ReactNode;
-	readonly header: React.ReactNode;
-}> = ({readOnlyStudio, hideSidebar, header, children}) => {
+}> = ({readOnlyStudio, hideSidebar, children}) => {
 	const {
 		leftSidebarOverlayOpen,
 		setSidebarCollapsedState,
@@ -29,13 +31,17 @@ export const ExplorerSplitter: React.FC<{
 
 	return (
 		<SplitterContainer
-			header={header}
+			header={
+				<WithActivePanel>
+					<MenuToolbar readOnlyStudio={readOnlyStudio} />
+				</WithActivePanel>
+			}
 			width={null}
 			minFlex={0.15}
 			maxFlex={0.4}
 			defaultFlex={0.2}
 			maxFlexerSize={MAX_SIDEBAR_WIDTH}
-			minFlexerSize={getStudioExperimentalNewLayout() ? 250 : null}
+			minFlexerSize={MIN_SIDEBAR_WIDTH}
 			maxAntiFlexerSize={null}
 			minAntiFlexerSize={null}
 			id="sidebar-to-preview"
@@ -43,10 +49,13 @@ export const ExplorerSplitter: React.FC<{
 		>
 			{showSidebar ? (
 				<SplitterElement sticky={null} type="flexer">
-					<ExplorerPanel
-						readOnlyStudio={readOnlyStudio}
-						onCompositionSelected={null}
-					/>
+					<div style={{height: MENU_TOOLBAR_HEIGHT, flexShrink: 0}} />
+					<WithActivePanel>
+						<ExplorerPanel
+							readOnlyStudio={readOnlyStudio}
+							onCompositionSelected={null}
+						/>
+					</WithActivePanel>
 				</SplitterElement>
 			) : null}
 			{showSidebar ? (

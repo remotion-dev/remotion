@@ -100,7 +100,7 @@ export const Comp = () => {
 					},
 				],
 				clientId: 'test-client',
-				actionLabel: 'Reset selected effect props',
+				actionLabel: 'Reset effect props',
 			},
 			entryPoint: '',
 			remotionRoot: dir,

@@ -49,6 +49,9 @@ export const defaultKeyboardShortcuts: Record<
 	toggleLeftSidebar: [{key: 'b', commandOrControl: true}],
 	toggleRightSidebar: [{key: 'j', commandOrControl: true}],
 	toggleBothSidebars: [{key: 'g', commandOrControl: true}],
+	splitRight: [
+		{key: 'Enter', commandOrControl: true, shift: false, alt: false},
+	],
 	enterFullscreen: [{key: 'f'}],
 	toggleSnapping: [{key: 'm', shift: true}],
 	toggleOutlines: [{key: 'o', shift: true}],
@@ -141,6 +144,7 @@ export const keyboardShortcutGroups: readonly KeyboardShortcutGroup[] = [
 	{
 		name: 'View',
 		shortcuts: [
+			shortcut('Split right', 'splitRight'),
 			shortcut('Enter fullscreen', 'enterFullscreen'),
 			fixedShortcut('Exit fullscreen', [['Esc']], 'Handled by the browser'),
 			shortcut('Enable snapping', 'toggleSnapping'),

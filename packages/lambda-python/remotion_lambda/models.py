@@ -2,7 +2,7 @@
 
 import logging
 from enum import Enum
-from typing import Optional, Dict, Any, Union, Literal, List
+from typing import Optional, Dict, Any, Union, Literal, List, TypedDict
 from dataclasses import dataclass, field
 from .version import VERSION
 
@@ -754,6 +754,48 @@ class RenderStillResponse:
     outKey: str
 
 
+class _OptionalCaptionFields(TypedDict, total=False):
+    """Fields that may be omitted from a rendered caption."""
+
+    pageBreakAfter: bool
+
+
+class Caption(_OptionalCaptionFields):
+    """A caption with times relative to the rendered output."""
+
+    text: str
+    startMs: float
+    endMs: float
+    timestampMs: Optional[float]
+    confidence: Optional[float]
+
+
+class TrackBoundary(TypedDict):
+    """A caption at the edge of the rendered range."""
+
+    captionIndex: int
+    source: str
+    compositionFrame: int
+    localFrame: float
+    timestampFrame: Optional[float]
+
+
+class TrackBoundaries(TypedDict):
+    """Boundary captions used when joining tracks."""
+
+    start: List[TrackBoundary]
+    end: List[TrackBoundary]
+
+
+class CaptionTrack(TypedDict):
+    """The caption track of a completed render."""
+
+    captions: List[Caption]
+    fps: float
+    durationInFrames: int
+    boundaries: TrackBoundaries
+
+
 @dataclass
 class RenderMediaProgress:
     """
@@ -780,3 +822,5 @@ class RenderMediaProgress:
     framesUploaded: Optional[int] = None
     outputSequence: Optional[Dict[str, Any]] = None
     separateAudio: Optional[Dict[str, Any]] = None
+    captionTrack: Optional[CaptionTrack] = None
+    captionTrackTooLarge: bool = False

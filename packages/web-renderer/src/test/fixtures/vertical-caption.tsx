@@ -609,17 +609,18 @@ export const verticalCaption = {
 	component: CaptionGrid,
 } as const;
 
-// Use eight columns for narrow captions and four for wider ones.
+// An array gives one left offset per pair of panels. Trim the blank side
+// of each pair to fit eight panels across, except for the wide frame 7.
 // Clip only the margins, retaining the panel's original containing block.
 // Keep frame 0 first. Moving it between raster tiles changes text coverage.
 const sheetWidth = 704;
 const rows = [
-	{frame: 0, left: 16, columns: 4, height: 216},
-	{frame: 11, left: 16, columns: 4, height: 216},
+	{frame: 0, left: [80, 8, 112, 48], columns: 8, height: 216},
+	{frame: 11, left: [120, 8, 120, 8], columns: 8, height: 216},
 	{frame: 14, left: 62, columns: 8, height: 216},
 	{frame: 8, left: 12, columns: 8, height: 216},
-	{frame: 2, left: 16, columns: 4, height: 176},
-	{frame: 5, left: 16, columns: 4, height: 216},
+	{frame: 2, left: [104, 8, 104, 8], columns: 8, height: 176},
+	{frame: 5, left: [80, 24, 80, 24], columns: 8, height: 216},
 	{frame: 7, left: 16, columns: 4, height: 104},
 ];
 const CompactCaptions = () => (
@@ -646,7 +647,9 @@ const CompactCaptions = () => (
 								position: 'absolute',
 								width: panelWidth,
 								height: panelHeight,
-								left: -left,
+								left: -(Array.isArray(left)
+									? left[Math.floor(index / 2)]
+									: left),
 								top: -12,
 							}}
 						>

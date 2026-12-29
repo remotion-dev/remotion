@@ -38,6 +38,7 @@ const {
 	binariesDirectoryOption,
 	forSeamlessAacConcatenationOption,
 	separateAudioOption,
+	captionsToOption,
 	audioCodecOption,
 	publicPathOption,
 	publicDirOption,
@@ -182,6 +183,7 @@ export const render = async (
 		forSeamlessAacConcatenationOption.getValue({commandLine}).value;
 
 	const separateAudioTo = separateAudioOption.getValue({commandLine}).value;
+	const captionsTo = captionsToOption.getValue({commandLine}).value;
 	const metadata = metadataOption.getValue({commandLine}).value;
 	const publicPath = publicPathOption.getValue({commandLine}).value;
 	const chromeMode = chromeModeOption.getValue({commandLine}).value;
@@ -290,6 +292,7 @@ export const render = async (
 		binariesDirectory,
 		forSeamlessAacConcatenation,
 		separateAudioTo,
+		captionsTo,
 		publicPath,
 		metadata,
 		hardwareAcceleration,

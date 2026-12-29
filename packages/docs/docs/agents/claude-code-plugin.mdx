@@ -5,15 +5,26 @@ title: Claude Code plugin
 sidebar_label: Claude Code
 ---
 
-Remotion maintains a [plugin for Claude Code](https://claude.ai/customize/plugins/id/c21dd3e3-2c37-4d53-a75a-a465de3f3f6e%40anthropic-plugin-directory).
+import {ClaudeLogo} from '@remotion/promo-pages/dist/homepage/PromptAgentLogos.js';
+import styles from '../../components/plugin-button.module.css';
+
+Remotion maintains a plugin for Claude Code.
 
 It can help you create and edit Remotion projects and includes [Remotion Agent Skills](/docs/agents/skills).
 
-## Installation
+<p id="installation">
+  <a
+    className={`${styles.button} ${styles.claude}`}
+    href="https://claude.ai/customize/plugins/id/c21dd3e3-2c37-4d53-a75a-a465de3f3f6e%40anthropic-plugin-directory"
+  >
+    <ClaudeLogo />
+    <span>Open in Claude Directory</span>
+  </a>
+</p>
 
-### In the Claude desktop app
+## In the Claude desktop app
 
-Find the Remotion listing through the plugin directory in the [Claude desktop app](https://claude.com/download).
+Alternatively, find the plugin in the [Claude desktop app](https://claude.com/download).
 
 <Step>1</Step> Select Code, open Customize in the sidebar, then select Plugins → Discover.
 
@@ -29,7 +40,7 @@ Find the Remotion listing through the plugin directory in the [Claude desktop ap
 
 <Step>4</Step> [Create your first video](#usage) with the plugin.
 
-### In the terminal
+## In the terminal
 
 To install from the terminal, add the Remotion marketplace and install the plugin:
 
@@ -44,7 +55,7 @@ Restart Claude Code after installing the plugin.
 
 Start a new Claude Code session in the folder where you want to create your video.
 
-Invoke the plugin's `remotion-create` skill and append your prompt:
+Type <Skill>{'/remotion:remotion-create'}</Skill> followed by your prompt.
 
 <SuggestedPrompt prompt="/remotion:remotion-create Make a promo video for a record store" />
 

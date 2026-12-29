@@ -18,6 +18,10 @@ const dimensions = [
 	[320, 0],
 ] as const;
 
+const columns = 7;
+const cellWidth = 196;
+const cellHeight = 212;
+
 const Component = () => (
 	<AbsoluteFill style={{background: 'white'}}>
 		<style>{'.svg-zero-dimension svg { width: 320px; height: 100px; }'}</style>
@@ -28,10 +32,10 @@ const Component = () => (
 				data-svg-length-case={index}
 				style={{
 					position: 'absolute',
-					left: (index % 5) * 196,
-					top: Math.floor(index / 5) * 216,
-					width: 196,
-					height: 216,
+					left: (index % columns) * cellWidth,
+					top: Math.floor(index / columns) * cellHeight,
+					width: cellWidth,
+					height: cellHeight,
 				}}
 			>
 				<SvgLayoutViewportCase width={width} height={height} />
@@ -43,8 +47,8 @@ const Component = () => (
 export const svgViewportLengthValues = {
 	component: Component,
 	id: 'svg-viewport-length-values',
-	width: 980,
-	height: 648,
+	width: columns * cellWidth,
+	height: Math.ceil(dimensions.length / columns) * cellHeight,
 	fps: 30,
 	durationInFrames: 1,
 } as const;

@@ -3,6 +3,46 @@ import {expect, onTestFinished} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {withResolvers} from '../with-resolvers';
+import type {NativeFixture} from './native-reference';
+
+export const renderOpaquePixels = async (
+	composition: NativeFixture,
+	frame: number,
+	maxRgbDelta: number,
+) => {
+	const still = await renderStillOnWeb({
+		composition,
+		frame,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const canvas = await still.canvas();
+	const {width, height} = canvas;
+	expect(width).toBe(composition.width);
+	expect(height).toBe(composition.height);
+	const {data} = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+	const read = (x: number, y: number) => {
+		const offset = (y * width + x) * 4;
+		expect(data[offset + 3], `${composition.id} alpha at (${x}, ${y})`).toBe(
+			255,
+		);
+		return [data[offset], data[offset + 1], data[offset + 2]];
+	};
+
+	const check = (x: number, y: number, rgb: readonly number[]) => {
+		const actual = read(x, y);
+		const label = `${composition.id} frame ${frame} at (${x}, ${y})`;
+		for (const [channel, expected] of rgb.entries()) {
+			expect(
+				Math.abs(actual[channel] - expected),
+				`${label} expected ${rgb}, got ${actual}`,
+			).toBeLessThanOrEqual(maxRgbDelta);
+		}
+	};
+
+	return {read, check};
+};
 
 export const testImage = async ({
 	blob,

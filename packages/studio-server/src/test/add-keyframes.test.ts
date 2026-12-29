@@ -17,6 +17,7 @@ import {
 } from '../preview-server/routes/add-keyframes';
 import {
 	clearUndoStackForTests,
+	getSourceHistorySnapshot,
 	getUndoStack,
 	replaySourceHistory,
 } from '../preview-server/undo-stack';
@@ -150,6 +151,9 @@ test('addKeyframes batches sequence and effect adds into one undo entry', () => 
 			'amount: interpolate(frame, [0, 10, 20], [0.2, 0.4, 0.8])',
 		);
 		expect(getUndoStack()).toHaveLength(1);
+		expect(getSourceHistorySnapshot().undoLabel).toBe(
+			'Multi-Keyframe Addition',
+		);
 
 		const entryId = getUndoStack().at(-1)!.id;
 		expect(replaySourceHistory('undo', entryId)).toEqual({
@@ -255,6 +259,7 @@ export const Target = () => (
 				],
 			},
 		});
+		expect(getSourceHistorySnapshot().undoLabel).toBe('Keyframe Addition');
 		const mutation = first.nodePathMutation;
 		if (!mutation) {
 			throw new Error('Expected a JSX node path mutation');
@@ -360,6 +365,7 @@ test('addKeyframes adds a missing effect prop before keyframing it', () => {
 
 		const output = readFileSync(filePath, 'utf-8');
 		expect(output).toContain('startBlur: interpolate(frame, [55], [12], {');
+		expect(getSourceHistorySnapshot().undoLabel).toBe('Keyframe Addition');
 		expect(output).toContain("extrapolateLeft: 'clamp'");
 		expect(output).toContain("extrapolateRight: 'clamp'");
 	} finally {

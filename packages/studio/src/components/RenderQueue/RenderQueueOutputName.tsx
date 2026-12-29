@@ -5,14 +5,12 @@ import {renderQueueItemSubtitleStyle} from './item-style';
 export const RenderQueueOutputName: React.FC<{
 	readonly job: AnyRenderJob;
 }> = ({job}) => {
-	const deletedOutputLocation =
-		'deletedOutputLocation' in job && job.deletedOutputLocation;
+	const {deletedOutputLocation} = job;
 
 	const style = useMemo((): React.CSSProperties => {
 		return {
 			...renderQueueItemSubtitleStyle,
 			textDecoration: deletedOutputLocation ? 'line-through' : 'none',
-			color: renderQueueItemSubtitleStyle.color,
 			cursor: 'inherit',
 		};
 	}, [deletedOutputLocation]);

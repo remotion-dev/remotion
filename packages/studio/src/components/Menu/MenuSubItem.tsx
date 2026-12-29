@@ -61,7 +61,6 @@ export const MenuSubItem: React.FC<{
 	readonly menuTrigger: HTMLElement | null;
 	readonly subMenu: SubMenu | null;
 	readonly onQuitMenu: () => void;
-	readonly onNextMenu: () => void;
 	readonly subMenuActivated: SubMenuActivated;
 	readonly setSubMenuActivated: React.Dispatch<
 		React.SetStateAction<SubMenuActivated>

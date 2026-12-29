@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef} from 'react';
+import {useId, useLayoutEffect, useRef} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const variants = [
@@ -17,6 +17,8 @@ const StyledSvg = ({
 	readonly index: number;
 }) => {
 	const frame = useCurrentFrame();
+	// Isolate grid cells without changing the selector when a sheet toggles.
+	const selector = `disabled-style-${useId().replaceAll(':', '')}`;
 	const first = useRef<HTMLStyleElement>(null);
 	const last = useRef<HTMLStyleElement>(null);
 	useLayoutEffect(() => {
@@ -31,16 +33,11 @@ const StyledSvg = ({
 	}, [kind, frame]);
 	const contents = (
 		<>
-			<style ref={first}>{`.disabled-style-${index} { fill: red; }`}</style>
+			<style ref={first}>{`.${selector} { fill: red; }`}</style>
 			{kind === 'disabled-first' || kind === 'disabled-last' ? (
-				<style ref={last}>{`.disabled-style-${index} { fill: lime; }`}</style>
+				<style ref={last}>{`.${selector} { fill: lime; }`}</style>
 			) : null}
-			<rect
-				className={`disabled-style-${index}`}
-				fill="blue"
-				width={24}
-				height={24}
-			/>
+			<rect className={selector} fill="blue" width={24} height={24} />
 		</>
 	);
 	return (
@@ -82,7 +79,7 @@ const StructuralSvg = ({
 		if (!style.sheet) throw new Error('Structural stylesheet is not ready');
 		style.sheet.disabled = true;
 	}, []);
-	const selector = `disabled-structural-${kind}`;
+	const selector = `disabled-structural-${kind}-${useId().replaceAll(':', '')}`;
 	const disabled = (
 		<style data-disabled="true">
 			{kind === 'empty-source'

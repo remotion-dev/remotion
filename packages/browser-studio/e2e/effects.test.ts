@@ -83,8 +83,8 @@ const clip = (studio: FrameLocator, name: string) =>
 
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
-		.locator('[draggable]:not(section[aria-label="Effects"] *)')
-		.filter({has: studio.getByRole('group', {name, exact: true})});
+		.getByRole('region', {name: 'Timeline', exact: true})
+		.getByRole('group', {name, exact: true});
 
 const inspectorEffect = (studio: FrameLocator, name: string) =>
 	studio
@@ -159,6 +159,7 @@ const layerRow = (studio: FrameLocator, name: string) =>
 const dropEffect = (
 	target: ReturnType<FrameLocator['locator']>,
 	effect: {name: string; config: Record<string, unknown>},
+	link: string | null = null,
 ) => {
 	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
 		type: 'effect',
@@ -169,24 +170,57 @@ const dropEffect = (
 		(dropTarget, data) => {
 			const dataTransfer = new DataTransfer();
 			dataTransfer.setData(data.mimeType, data.payload);
+			if (data.link !== null) {
+				dataTransfer.setData('text/uri-list', data.link);
+			}
+
+			const {left, top, width, height} = dropTarget.getBoundingClientRect();
 			for (const type of ['dragenter', 'dragover', 'drop']) {
 				dropTarget.dispatchEvent(
 					new DragEvent(type, {
 						bubbles: true,
 						cancelable: true,
+						clientX: left + width / 2,
+						clientY: top + height / 2,
 						dataTransfer,
 					}),
 				);
 			}
 		},
-		{mimeType, payload},
+		{mimeType, payload, link},
 	);
 };
+
+test('adds an effect from a link to an existing layer in a conditional composition', async ({
+	page,
+}) => {
+	const studio = await openLayers(
+		page,
+		`import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers = ({hidden = false}: {hidden?: boolean}) =>
+	hidden ? null : (
+		<AbsoluteFill>
+			<Solid name="Single" width={200} height={100} color="black" />
+		</AbsoluteFill>
+	);
+`,
+	);
+	await clip(studio, 'Single').click();
+	await dropEffect(
+		studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
+		{name: 'brightness', config: {amount: 0.5}},
+		'https://www.remotion.dev/docs/effects/brightness',
+	);
+	await expect
+		.poll(() => readSource(page))
+		.toMatch(/effects=\{\[\s*brightness\(/);
+});
 
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();
 	if (!box) throw new Error('Expected a row');
-	return {x: box.x + 40, y: box.y + box.height / 2, top: box.y};
+	return {x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y};
 };
 
 test('effects of one layer are added, reordered and deleted', async ({
@@ -589,14 +623,20 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 			const getSequences = tools.get('get_sequences');
 			const deleteEffect = tools.get('delete_effect');
 			if (!getSequences || !deleteEffect) throw new Error('Expected tools');
-			const {sequences} = (await getSequences.execute({})) as {
-				sequences: {sequenceId: string; name: string | null}[];
+			const {sequences, tabId} = (await getSequences.execute({})) as {
+				tabId: string;
+				sequences: {
+					sequenceId: string;
+					name: string | null;
+					effects: {effectId: string}[];
+				}[];
 			};
 			const single = sequences.find(({name}) => name === 'Single');
 			if (!single) throw new Error('Expected the layer Single');
 			return deleteEffect.execute({
+				tabId,
 				sequenceId: single.sequenceId,
-				effectIndex: 0,
+				effectId: single.effects[0].effectId,
 			});
 		});
 		expect(result).toMatchObject({status: 'success'});

@@ -63,6 +63,12 @@ const renderMetadata: RenderMetadata = {
 };
 
 const progress: OverallRenderProgress = {
+	captionTrack: {
+		fps: 30,
+		durationInFrames: 20,
+		captions: [],
+		boundaries: {start: [], end: []},
+	},
 	separateAudio: null,
 	cancellationEnabled: false,
 	chunks: [0, 1],
@@ -160,6 +166,8 @@ test('getRenderProgress treats an existing output file as finished if postRender
 		{bucketName: 'output-bucket', key: 'custom-output.mp4'},
 	]);
 	expect(renderProgress.done).toBe(true);
+	expect(renderProgress.captionTrackTooLarge).toBe(false);
+	expect(renderProgress.captionTrack).toEqual(progress.captionTrack);
 	expect(renderProgress.outputFile).toBe(
 		'https://s3.eu-central-1.amazonaws.com/output-bucket/custom-output.mp4',
 	);

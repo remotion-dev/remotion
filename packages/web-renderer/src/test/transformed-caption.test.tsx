@@ -1,16 +1,17 @@
 import {test} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
-import {cropGridCell, expectNativePixels} from './expect-native-pixels';
+import {cropNativeFixture, expectNativePixels} from './expect-native-pixels';
 import {transformedCaption} from './fixtures/text/transformed-caption';
 
 test.runIf(server.browser === 'chromium')(
 	'keeps glyph positions under scale, rotation, stroking and nested transforms',
 	async () => {
-		const captionCell = cropGridCell(transformedCaption, {
+		const captionCell = cropNativeFixture(transformedCaption, {
 			left: 0,
+			top: 8,
 			width: 464,
-			height: 144,
+			height: 128,
 		});
 		await expectNativePixels({
 			columns: 2,
