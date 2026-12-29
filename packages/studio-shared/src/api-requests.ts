@@ -221,6 +221,7 @@ type AddRenderRequestDynamicFields =
 	  }
 	| {
 			type: 'sequence';
+			captionsTo: string | null;
 			imageFormat: VideoImageFormat;
 			jpegQuality: number | null;
 			scale: number;
@@ -262,6 +263,7 @@ type AddRenderRequestDynamicFields =
 			repro: boolean;
 			forSeamlessAacConcatenation: boolean;
 			separateAudioTo: string | null;
+			captionsTo: string | null;
 			hardwareAcceleration: HardwareAccelerationOption;
 			chromeMode: ChromeMode;
 			sampleRate: number;
