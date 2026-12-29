@@ -160,6 +160,7 @@ test('streams changed progress and completes real renders through idle and busy 
 			const metadata = await getVideoMetadata(filename);
 			expect(metadata.durationInSeconds).toBeCloseTo(idle ? 1 / 30 : 4, 1);
 			expect(result.done).toBe(true);
+			expect(result.captionTrackTooLarge).toBe(false);
 			expect(result.framesRendered).toBe(idle ? 1 : 120);
 			// At 30 fps the first 40-frame chunk is silent and the cue spans the next two.
 			expect(result.captionTrack).toEqual({

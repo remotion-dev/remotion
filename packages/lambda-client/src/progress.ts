@@ -109,6 +109,7 @@ export const normalizeRenderProgress = ({
 			lambdasInvoked: overallProgress.renderMetadata.totalChunks,
 			outputFile: overallProgress.postRenderData.outputFile,
 			captionTrack: overallProgress.captionTrack ?? null,
+			captionTrackTooLarge: false,
 			separateAudio: overallProgress.postRenderData.separateAudio ?? null,
 			outputSequence: overallProgress.postRenderData.outputSequence,
 			framesUploaded:
@@ -198,6 +199,7 @@ export const normalizeRenderProgress = ({
 			bucket: bucketName,
 			outputFile: null,
 			captionTrack: null,
+			captionTrackTooLarge: false,
 			separateAudio: null,
 			outputSequence: null,
 			framesUploaded: null,
@@ -329,6 +331,7 @@ export const normalizeRenderProgress = ({
 				lambdasInvoked: renderMetadata.totalChunks,
 				outputFile: outputFile.url,
 				captionTrack: overallProgress.captionTrack ?? null,
+				captionTrackTooLarge: false,
 				separateAudio: overallProgress.separateAudio ?? null,
 				outputSequence: null,
 				framesUploaded: null,
@@ -393,6 +396,7 @@ export const normalizeRenderProgress = ({
 		bucket: bucketName,
 		outputFile: null,
 		captionTrack: null,
+		captionTrackTooLarge: false,
 		separateAudio: null,
 		outputSequence: null,
 		framesUploaded:

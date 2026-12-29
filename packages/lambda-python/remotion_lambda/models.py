@@ -823,3 +823,4 @@ class RenderMediaProgress:
     outputSequence: Optional[Dict[str, Any]] = None
     separateAudio: Optional[Dict[str, Any]] = None
     captionTrack: Optional[CaptionTrack] = None
+    captionTrackTooLarge: bool = False

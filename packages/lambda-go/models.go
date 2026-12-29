@@ -312,6 +312,7 @@ type RenderProgress struct {
 	RenderMetadata           *RenderMetadata      `json:"renderMetadata,omitempty"`
 	OutputFile               *string              `json:"outputFile,omitempty"`
 	CaptionTrack             *CaptionTrack        `json:"captionTrack"`
+	CaptionTrackTooLarge     bool                 `json:"captionTrackTooLarge"`
 	SeparateAudio            *SeparateAudioOutput `json:"separateAudio"`
 	OutputSequence           *ImageSequenceOutput `json:"outputSequence"`
 	FramesUploaded           *int                 `json:"framesUploaded"`

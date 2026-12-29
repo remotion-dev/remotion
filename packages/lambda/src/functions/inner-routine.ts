@@ -254,7 +254,13 @@ export const innerHandler = async ({
 				{indent: false, logLevel: params.logLevel},
 				'The render progress response exceeds the 6 MiB Lambda limit. Returning null for captionTrack. Use getRenderProgress() with skipLambdaInvocation: true to read the full track from S3.',
 			);
-			body = encoder.encode(JSON.stringify({...response, captionTrack: null}));
+			body = encoder.encode(
+				JSON.stringify({
+					...response,
+					captionTrack: null,
+					captionTrackTooLarge: true,
+				}),
+			);
 		}
 
 		await responseWriter.write(body);

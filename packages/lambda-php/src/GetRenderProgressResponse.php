@@ -10,6 +10,7 @@ class GetRenderProgressResponse
     public string $type;
     public ?string $outputFile;
     public ?array $captionTrack = null;
+    public bool $captionTrackTooLarge = false;
     public ?array $separateAudio = null;
     public ?array $outputSequence = null;
     public ?int $framesUploaded = null;

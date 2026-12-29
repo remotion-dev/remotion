@@ -28,7 +28,7 @@ const result = await renderMediaOnLambdaAndStream({
 });
 
 console.log(result.outputFile);
-console.log(result.captionTrack.captions);
+console.log(result.captionTrack?.captions);
 ```
 
 Also exported from `@remotion/lambda`.
@@ -63,7 +63,11 @@ Resolves with the final [progress object](/docs/lambda/getrenderprogress#return-
 
 ### `captionTrack`<AvailableFrom v="4.0.553" />
 
-The [`CaptionTrack`](/docs/captions/caption-track) for the entire rendered range. It matches [`getRenderProgress().captionTrack`](/docs/lambda/getrenderprogress#captiontrack) on completion.
+The [`CaptionTrack`](/docs/captions/caption-track) for the entire rendered range, or `null` if Lambda omitted it from a progress response.
+
+### `captionTrackTooLarge`<AvailableFrom v="4.0.553" />
+
+If `true`, [read the track directly from S3](/docs/lambda/getrenderprogress#captiontracktoolarge) using `getRenderProgress()`.
 
 ## Errors
 

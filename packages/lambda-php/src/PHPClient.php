@@ -528,6 +528,7 @@ class PHPClient
         $classResponse->outKey = $response['outKey'];
         $classResponse->outputFile = $response['outputFile'];
         $classResponse->captionTrack = $response['captionTrack'] ?? null;
+        $classResponse->captionTrackTooLarge = $response['captionTrackTooLarge'] ?? false;
         $classResponse->separateAudio = $response['separateAudio'] ?? null;
         $classResponse->outputSequence = $response['outputSequence'] ?? null;
         $classResponse->framesUploaded = $response['framesUploaded'] ?? null;

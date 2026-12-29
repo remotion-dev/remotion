@@ -182,26 +182,33 @@ For image sequences, this is `null`; use `outputSequence`.
 
 Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
 
-`captionTrack` is `null` while rendering and for image sequences.
+`captionTrack` is `null` while rendering, for image sequences, or when [`captionTrackTooLarge`](#captiontracktoolarge) is `true`.
+
+### `captionTrackTooLarge`<AvailableFrom v="4.0.553" />
+
+`true` if Lambda omitted the track because including it would exceed the [6 MiB response limit](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html). Otherwise, `false`.
 
 :::note
-If including the track would exceed [Lambda's 6 MiB response limit](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html), the render still completes, but `captionTrack` is `null`.
-
-Set [`skipLambdaInvocation`](#skiplambdainvocation) to `true` to read the full track directly from S3. This requires [`s3:GetObject` permission](/docs/lambda/faster-progress-polling#requirements) on the render bucket.
+If `captionTrackTooLarge` is `true`, call `getRenderProgress()` again with [`skipLambdaInvocation`](#skiplambdainvocation) set to `true` to read the track directly from S3.
+This requires [`s3:GetObject` permission](/docs/lambda/faster-progress-polling#requirements) on the render bucket.
 
 ```ts twoslash title="get-caption-track.ts"
 import {getRenderProgress} from '@remotion/lambda/client';
 
-const {captionTrack} = await getRenderProgress({
+const input = {
   renderId: 'd7nlc2y',
   bucketName: 'remotionlambda-d9mafgx',
   functionName: 'remotion-render-la8ffw',
   region: 'us-east-1',
-  skipLambdaInvocation: true,
-});
+} as const;
 
-if (captionTrack) {
-  console.log(captionTrack.captions);
+let progress = await getRenderProgress(input);
+if (progress.captionTrackTooLarge) {
+  progress = await getRenderProgress({...input, skipLambdaInvocation: true});
+}
+
+if (progress.captionTrack) {
+  console.log(progress.captionTrack.captions);
 }
 ```
 
