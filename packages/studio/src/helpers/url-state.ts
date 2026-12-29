@@ -1,7 +1,25 @@
+import type {CanvasContent} from 'remotion';
+import {getOutputRoute} from './output-path';
+
 type UrlHandling = 'query-string' | 'spa';
 
 export const closedAllCanvasTabsStorageKey = 'remotion.closedAllCanvasTabs';
 export const settingsRoute = '#settings';
+
+export const getTabRoute = (content: CanvasContent | null) => {
+	switch (content?.type) {
+		case 'settings':
+			return settingsRoute;
+		case 'composition':
+			return `/${encodeURIComponent(content.compositionId)}`;
+		case 'asset':
+			return `/assets/${content.asset.split('/').map(encodeURIComponent).join('/')}`;
+		case 'output':
+			return getOutputRoute(content.path);
+		default:
+			return '/';
+	}
+};
 
 const getUrlHandlingType = (): UrlHandling => {
 	if (window.remotion_isReadOnlyStudio || window.remotion_browserStudio) {

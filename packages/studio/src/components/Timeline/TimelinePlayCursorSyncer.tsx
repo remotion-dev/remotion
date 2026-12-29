@@ -1,23 +1,9 @@
 import type React from 'react';
-import {useContext, useEffect} from 'react';
+import {useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {getTimelineZoom} from '../../helpers/get-timeline-max-zoom';
 import {TimelineZoomCtx} from '../../state/timeline-zoom';
-import {
-	getCurrentDuration,
-	getCurrentFrame,
-	getCurrentZoom,
-	setCurrentDimensions,
-	setCurrentDuration,
-	setCurrentFps,
-	setCurrentFrame,
-	setCurrentZoom,
-} from './imperative-state';
-import {scrollableRef} from './timeline-refs';
-import {
-	ensureFrameIsInViewport,
-	isCursorInViewport,
-} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
 
 // Keep track of the state when the last play happened
 // so when "Enter" is pressed, we can restore the last timeline scroll position
@@ -28,9 +14,24 @@ type TimelinePosition = {
 	durationInFrames: number;
 };
 
-let lastTimelinePositionWhileScrolling: TimelinePosition | null = null;
-
 export const TimelinePlayCursorSyncer: React.FC = () => {
+	const {
+		scrollableRef,
+		setCurrentFrame,
+		setCurrentZoom,
+		setCurrentDuration,
+		setCurrentFps,
+		setCurrentDimensions,
+		ensureFrameIsInViewport,
+		getCurrentFrame,
+		getCurrentZoom,
+		getCurrentDuration,
+		isCursorInViewport,
+	} = useTimelineRefs();
+
+	const lastTimelinePositionWhileScrolling = useRef<TimelinePosition | null>(
+		null,
+	);
 	const video = Internals.useVideo();
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const playing = Internals.usePlaying();
@@ -68,7 +69,14 @@ export const TimelinePlayCursorSyncer: React.FC = () => {
 			durationInFrames: video.durationInFrames,
 			frame: timelinePosition,
 		});
-	}, [playbackRate, playing, timelinePosition, video]);
+	}, [
+		playbackRate,
+		playing,
+		timelinePosition,
+		video,
+		ensureFrameIsInViewport,
+		scrollableRef,
+	]);
 
 	/**
 	 * Restore state if `enter` is being pressed
@@ -82,13 +90,13 @@ export const TimelinePlayCursorSyncer: React.FC = () => {
 		}
 
 		if (playing) {
-			lastTimelinePositionWhileScrolling = {
+			lastTimelinePositionWhileScrolling.current = {
 				scrollLeft: current.scrollLeft,
 				frame: getCurrentFrame(),
 				zoomLevel: getCurrentZoom(),
 				durationInFrames: getCurrentDuration(),
 			};
-		} else if (lastTimelinePositionWhileScrolling !== null) {
+		} else if (lastTimelinePositionWhileScrolling.current !== null) {
 			if (
 				isCursorInViewport({
 					frame: getCurrentFrame(),
@@ -99,20 +107,30 @@ export const TimelinePlayCursorSyncer: React.FC = () => {
 			}
 
 			if (
-				lastTimelinePositionWhileScrolling.zoomLevel === getCurrentZoom() &&
-				lastTimelinePositionWhileScrolling.durationInFrames ===
+				lastTimelinePositionWhileScrolling.current.zoomLevel ===
+					getCurrentZoom() &&
+				lastTimelinePositionWhileScrolling.current.durationInFrames ===
 					getCurrentDuration()
 			) {
-				current.scrollLeft = lastTimelinePositionWhileScrolling.scrollLeft;
+				current.scrollLeft =
+					lastTimelinePositionWhileScrolling.current.scrollLeft;
 			} else {
 				ensureFrameIsInViewport({
 					direction: 'center',
 					durationInFrames: getCurrentDuration(),
-					frame: lastTimelinePositionWhileScrolling.frame,
+					frame: lastTimelinePositionWhileScrolling.current.frame,
 				});
 			}
 		}
-	}, [playing]);
+	}, [
+		playing,
+		ensureFrameIsInViewport,
+		getCurrentDuration,
+		getCurrentFrame,
+		getCurrentZoom,
+		isCursorInViewport,
+		scrollableRef,
+	]);
 
 	return null;
 };

@@ -30,11 +30,14 @@ import {
 } from '../import-assets';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useSettings} from '../SettingsContext';
-import {getCurrentFrame} from '../Timeline/imperative-state';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {getOriginalLocationFromStack} from '../Timeline/TimelineStack/get-stack';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 
 export const useCompositionActions = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
+	const portal = Internals.useCompositionPortal();
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
 	);
@@ -213,7 +216,7 @@ export const useCompositionActions = () => {
 				1,
 				Math.round(Math.min(videoConfig.width, videoConfig.height) * 0.075),
 			);
-			const preview = Internals.portalNode();
+			const preview = portal.getNode();
 			const previewRect = preview.getBoundingClientRect();
 			if (previewRect.width === 0 || previewRect.height === 0) {
 				throw new Error(
@@ -275,6 +278,7 @@ export const useCompositionActions = () => {
 		canInsertText,
 		currentCompositionId,
 		resolveInsertionTarget,
+		portal,
 	]);
 
 	const onFilesSelected = useCallback(
@@ -377,6 +381,7 @@ export const useCompositionActions = () => {
 		onFilesSelected,
 		setSelectedModal,
 		resolveInsertionTarget,
+		getCurrentFrame,
 	]);
 
 	const onCompositionSelected = useCallback(

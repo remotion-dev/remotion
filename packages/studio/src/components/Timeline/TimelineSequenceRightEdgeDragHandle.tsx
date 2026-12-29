@@ -55,6 +55,7 @@ import {
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
+import {useTimelineRefs} from './timeline-refs';
 import {getVisibleTimelineTrimLimitReason} from './timeline-trim-limit-reason';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
@@ -1598,6 +1599,8 @@ export const useTimelineSequenceFromDrag = ({
 	readonly timelineDurationInFrames: number;
 	readonly onDragEnd: (wasDragged: boolean) => void;
 }) => {
+	const timelineRefs = useTimelineRefs();
+
 	const {
 		setPropStatuses,
 		setPropStatusesBatch,
@@ -1851,6 +1854,7 @@ export const useTimelineSequenceFromDrag = ({
 					)
 				: [latestNodePathInfo.sequenceSubscriptionKey];
 			const trackMove = createTrackMove({
+				timelineRefs,
 				snappingEnabled: latestRef.current.editorSnapping,
 				tracks,
 				sources: move.canMove
@@ -2026,16 +2030,17 @@ export const useTimelineSequenceFromDrag = ({
 				});
 		},
 		[
+			timelineDurationInFrames,
+			windowWidth,
 			currentSelection,
 			calculateTimeline,
-			overrideIdToNodePathMappingsRef,
-			finishDrag,
-			propStatusesRef,
 			sequencesRef,
-			setDraggedKeyframes,
-			timelineDurationInFrames,
+			overrideIdToNodePathMappingsRef,
+			timelineRefs,
+			propStatusesRef,
 			updateSnapFrameRef,
-			windowWidth,
+			setDraggedKeyframes,
+			finishDrag,
 		],
 	);
 

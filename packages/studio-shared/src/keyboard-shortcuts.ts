@@ -14,6 +14,7 @@ export const studioKeyboardShortcutActions = [
 	'toggleLeftSidebar',
 	'toggleRightSidebar',
 	'toggleBothSidebars',
+	'splitRight',
 	'enterFullscreen',
 	'toggleSnapping',
 	'toggleOutlines',

@@ -18,6 +18,7 @@ import {areKeyboardShortcutsDisabled} from '../helpers/use-keybinding';
 import {useKeyboardShortcutLabel} from '../helpers/use-keyboard-shortcut-label';
 import {CaretDown} from '../icons/caret';
 import {ThinRenderIcon} from '../icons/render';
+import {ActivePanelContext} from '../state/editor-panels';
 import {useTimelineInOutFramePosition} from '../state/in-out';
 import {SetSelectedModalContext} from '../state/modals';
 import {useConfirmationDialog} from './ConfirmationDialog';
@@ -440,18 +441,19 @@ const RenderButtonInner: React.FC<{
 		readOnlyStudio,
 	]);
 
+	const activePanel = useContext(ActivePanelContext);
 	const renderLabel =
 		renderType === 'server-render'
 			? 'Render'
 			: renderType === 'render-command'
 				? 'Render via CLI'
 				: 'Render in browser';
-	const showRenderLabel = !narrow || renderType !== 'server-render';
+	const showRenderLabel = !narrow;
 	const segments = useMemo((): SegmentedButtonSegment[] => {
 		const buttonSegments: SegmentedButtonSegment[] = [
 			{
 				ariaLabel: showRenderLabel ? tooltip : renderLabel,
-				buttonId: 'render-modal-button',
+				buttonId: activePanel ? 'render-modal-button' : null,
 				disabled: false,
 				idleColor: LIGHT_TEXT,
 				onClick,
@@ -517,6 +519,7 @@ const RenderButtonInner: React.FC<{
 		renderType,
 		showRenderLabel,
 		tooltip,
+		activePanel,
 	]);
 
 	if (!video || canvasContent?.type !== 'composition') {
@@ -527,13 +530,13 @@ const RenderButtonInner: React.FC<{
 		<>
 			<button
 				style={{display: 'none'}}
-				id="render-modal-button-client"
+				id={activePanel ? 'render-modal-button-client' : undefined}
 				onClick={openClientRenderModal}
 				type="button"
 			/>
 			<button
 				style={{display: 'none'}}
-				id="render-modal-button-command"
+				id={activePanel ? 'render-modal-button-command' : undefined}
 				onClick={() => openServerRenderModal(true)}
 				type="button"
 			/>

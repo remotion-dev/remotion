@@ -22,7 +22,7 @@ import {
 	inspectorHeaderIconStyle,
 } from '../InspectorLocationCopy';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
-import {RenderQueueContext} from '../RenderQueue/context';
+import {isClientRenderJob, RenderQueueContext} from '../RenderQueue/context';
 import {getRenderJobForOutput} from '../RenderQueue/get-render-job-for-output';
 import {renderDownloadIcon} from '../RenderQueue/RenderQueueIcons';
 import {openRenderOutputInFileExplorer} from '../RenderQueue/RenderQueueOpenInFolder';
@@ -126,7 +126,7 @@ export const RenderOutputInspector: React.FC<{
 			renderDetails.push({label: 'Frame', value: frame});
 		}
 
-		if ('localOutput' in job && job.localOutput) {
+		if (isClientRenderJob(job) && job.status === 'done' && job.localOutput) {
 			action = (
 				<InspectorHeaderAction
 					label="Download"

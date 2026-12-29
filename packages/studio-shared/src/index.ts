@@ -37,6 +37,7 @@ export {
 	CompositionComponentInfoRequest,
 	CompositionComponentInfoResponse,
 	CompositionEditResponse,
+	CompositionRename,
 	ComponentProp,
 	ConvertFigmaClipboardToSvgRequest,
 	ConvertFigmaClipboardToSvgResponse,

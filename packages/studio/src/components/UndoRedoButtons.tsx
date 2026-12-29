@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect} from 'react';
+import React, {useCallback, useContext, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-session';
@@ -22,6 +22,7 @@ import {
 import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {RedoIcon} from '../icons/redo';
 import {UndoIcon} from '../icons/undo';
+import {EditorPanelsContext} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {callApi} from './call-api';
 import type {RenderInlineAction} from './InlineAction';
@@ -63,6 +64,7 @@ const HistoryButton: React.FC<HistoryButtonProps> = ({
 	sourceAvailable,
 }) => {
 	const keybindings = useKeybinding();
+	const {dispatch} = useContext(EditorPanelsContext);
 	const replay = useCallback(() => {
 		cancelActivePointerSessions();
 		replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
@@ -79,12 +81,16 @@ const HistoryButton: React.FC<HistoryButtonProps> = ({
 						response.success &&
 						response.route !== null
 					) {
-						pushUrl(response.route);
+						if (typeof response.route === 'string') {
+							pushUrl(response.route);
+						} else {
+							dispatch(response.route);
+						}
 					}
 				})
 				.catch(() => {});
 		});
-	}, [direction, sourceAvailable]);
+	}, [direction, dispatch, sourceAvailable]);
 
 	useEffect(() => {
 		// Color pickers commit edits while their popup remains open. Keep undo and redo available in that higher z-index context.

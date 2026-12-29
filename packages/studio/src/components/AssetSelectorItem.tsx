@@ -28,7 +28,7 @@ import {
 	markAssetSidebarScrollFromRowClick,
 	maybeScrollAssetSidebarRowIntoView,
 } from '../helpers/sidebar-scroll-into-view';
-import {pushUrl} from '../helpers/url-state';
+import {getTabRoute, pushUrl} from '../helpers/url-state';
 import useAssetDragEvents, {
 	isAssetUploadDragEvent,
 } from '../helpers/use-asset-drag-events';
@@ -56,6 +56,7 @@ import {InlineDropdown} from './InlineDropdown';
 import {Row, Spacing} from './layout';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import {openInFileExplorer} from './RenderQueue/actions';
 
 export {
@@ -473,11 +474,22 @@ const AssetSelectorItem: React.FC<{
 	const relativePath = useMemo(() => {
 		return parentFolder ? parentFolder + '/' + item.name : item.name;
 	}, [parentFolder, item.name]);
-	const {fileExplorerDisabled, fileManagerName, getContextMenuItems} =
-		useAssetContextMenuItems({
-			relativePath,
-			readOnlyStudio,
-		});
+	const {openBeside, openItem} = usePanelActions();
+	const {
+		fileExplorerDisabled,
+		fileManagerName,
+		getContextMenuItems: getAssetItems,
+	} = useAssetContextMenuItems({
+		relativePath,
+		readOnlyStudio,
+	});
+	const getContextMenuItems = useCallback(
+		(): ComboboxValue[] => [
+			openItem({type: 'asset', asset: relativePath}),
+			...getAssetItems(),
+		],
+		[openItem, relativePath, getAssetItems],
+	);
 	const previewFileType = useMemo(() => {
 		return getPreviewFileType(relativePath);
 	}, [relativePath]);
@@ -503,11 +515,19 @@ const AssetSelectorItem: React.FC<{
 		});
 	}, [relativePath, selected]);
 
-	const onClick = useCallback(() => {
-		markAssetSidebarScrollFromRowClick(relativePath);
-		setCanvasContent({type: 'asset', asset: relativePath});
-		pushUrl(`/assets/${relativePath}`);
-	}, [relativePath, setCanvasContent]);
+	const onClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (event.altKey) {
+				openBeside({type: 'asset', asset: relativePath});
+				return;
+			}
+
+			markAssetSidebarScrollFromRowClick(relativePath);
+			setCanvasContent({type: 'asset', asset: relativePath});
+			pushUrl(getTabRoute({type: 'asset', asset: relativePath}));
+		},
+		[openBeside, relativePath, setCanvasContent],
+	);
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(
 		(e) => {

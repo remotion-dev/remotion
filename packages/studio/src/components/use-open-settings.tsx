@@ -19,7 +19,7 @@ type OpenSettings = (
 export const SettingsSectionContext = createContext<
 	readonly [SettingsTab, (tab: SettingsTab) => void]
 >(['studio', () => undefined]);
-const OpenSettingsContext = createContext<OpenSettings>(() => undefined);
+export const OpenSettingsContext = createContext<OpenSettings>(() => undefined);
 
 export const useOpenSettings = () => useContext(OpenSettingsContext);
 
