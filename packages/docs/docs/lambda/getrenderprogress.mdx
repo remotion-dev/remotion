@@ -211,6 +211,10 @@ if (progress.captionTrack) {
 }
 ```
 
+Alternatively, read the top-level `captionTrack` field from `s3://{bucketName}/renders/{renderId}/progress.json`.
+Use the `bucketName` and `renderId` returned by [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda#return-value).
+The [`progressJsonInConsole`](/docs/lambda/rendermediaonlambda#progressjsoninconsole) link opens the same file in the AWS console.
+
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 
 Details of the audio output when [`separateAudioTo`](/docs/lambda/rendermediaonlambda#separateaudioto) was used. Returns `null` until the render completes, or when no separate audio output was requested. `done` becomes `true` after both outputs have uploaded successfully.
