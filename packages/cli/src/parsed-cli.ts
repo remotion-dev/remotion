@@ -14,6 +14,7 @@ const {
 	mediaCacheSizeInBytesOption,
 	offthreadVideoThreadsOption,
 	separateAudioOption,
+	captionsToOption,
 	metadataOption,
 	chromiumFlagsOption,
 	chromiumFeaturesOption,
@@ -157,6 +158,7 @@ export type CommandLineOptions = {
 		typeof offthreadVideoThreadsOption
 	>;
 	[separateAudioOption.cliFlag]: TypeOfOption<typeof separateAudioOption>;
+	[captionsToOption.cliFlag]: TypeOfOption<typeof captionsToOption>;
 	[metadataOption.cliFlag]: string | string[];
 	[chromiumFlagsOption.cliFlag]: string;
 	[chromiumFeaturesOption.cliFlag]: string;
@@ -339,6 +341,7 @@ export type CommandLineOptions = {
 
 export const StringFlags = [
 	audioContextModeOption.cliFlag,
+	captionsToOption.cliFlag,
 	outDirOption.cliFlag,
 ] satisfies (keyof CommandLineOptions)[];
 
