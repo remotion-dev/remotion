@@ -1,5 +1,6 @@
 import type {BorderRadiusCorners} from './border-radius';
 import {appendRoundedBox} from './border-radius';
+import {drawRoundedRectPath} from './draw-rounded';
 
 interface BorderSideProperties {
 	width: number;
@@ -54,16 +55,33 @@ const getBorderSideProperties = (
 	};
 };
 
-const getLineDashPattern = (style: string, width: number): number[] => {
-	if (style === 'dashed') {
-		return [width * 2, width];
+// Quarter of an ellipse, using Ramanujan's circumference approximation.
+const cornerLength = (a: number, b: number) =>
+	(Math.PI / 4) * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+
+const repeatCount = (length: number, width: number, dotted: boolean) =>
+	Math.max(1, Math.round(length / (width * (dotted ? 2 : 3))));
+
+const setSegmentPattern = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	style: string,
+	length: number,
+) => {
+	const dotted = style === 'dotted';
+	ctx.lineCap = dotted && length > 0 ? 'round' : 'butt';
+	if (length <= 0 || (!dotted && style !== 'dashed')) {
+		ctx.setLineDash([]);
+		return;
 	}
 
-	if (style === 'dotted') {
-		return [width, width];
-	}
+	// A single dot must also fit between the ends of a short side.
+	if (dotted) ctx.lineWidth = Math.min(ctx.lineWidth, length);
 
-	return [];
+	// A separately painted side or corner starts and ends with half a gap.
+	const step = length / repeatCount(length, ctx.lineWidth, dotted);
+	const dash = dotted ? 0 : (step * 2) / 3;
+	ctx.setLineDash([dash, step - dash]);
+	ctx.lineDashOffset = -(step - dash) / 2;
 };
 
 const drawBorderSide = ({
@@ -94,7 +112,7 @@ const drawBorderSide = ({
 	ctx.beginPath();
 	ctx.strokeStyle = color;
 	ctx.lineWidth = borderWidth;
-	ctx.setLineDash(getLineDashPattern(style, borderWidth));
+	let length: number;
 
 	const halfWidth = borderWidth / 2;
 
@@ -107,6 +125,7 @@ const drawBorderSide = ({
 		const endX = x + width - borderRadius.topRight.horizontal;
 		const endY = y + halfWidth;
 
+		length = endX - startX;
 		ctx.moveTo(startX, startY);
 		ctx.lineTo(endX, endY);
 	} else if (side === 'right') {
@@ -118,6 +137,7 @@ const drawBorderSide = ({
 		const endX = x + width - halfWidth;
 		const endY = y + height - borderRadius.bottomRight.vertical;
 
+		length = endY - startY;
 		ctx.moveTo(startX, startY);
 		ctx.lineTo(endX, endY);
 	} else if (side === 'bottom') {
@@ -129,9 +149,10 @@ const drawBorderSide = ({
 		const endX = x + width - borderRadius.bottomRight.horizontal;
 		const endY = y + height - halfWidth;
 
+		length = endX - startX;
 		ctx.moveTo(startX, startY);
 		ctx.lineTo(endX, endY);
-	} else if (side === 'left') {
+	} else {
 		// Start point (accounting for top-left radius)
 		const startX = x + halfWidth;
 		const startY = y + borderRadius.topLeft.vertical;
@@ -140,10 +161,12 @@ const drawBorderSide = ({
 		const endX = x + halfWidth;
 		const endY = y + height - borderRadius.bottomLeft.vertical;
 
+		length = endY - startY;
 		ctx.moveTo(startX, startY);
 		ctx.lineTo(endX, endY);
 	}
 
+	setSegmentPattern(ctx, style, length);
 	ctx.stroke();
 };
 
@@ -228,12 +251,16 @@ const drawCorner = ({
 		ctx.beginPath();
 		ctx.strokeStyle = useColor;
 		ctx.lineWidth = avgWidth;
-		ctx.setLineDash(getLineDashPattern(useStyle, avgWidth));
 
 		// Adjust radius for the border width
 		const adjustedRadiusH = Math.max(0, radius.horizontal - avgWidth / 2);
 		const adjustedRadiusV = Math.max(0, radius.vertical - avgWidth / 2);
 
+		setSegmentPattern(
+			ctx,
+			useStyle,
+			cornerLength(adjustedRadiusH, adjustedRadiusV),
+		);
 		ctx.ellipse(
 			centerX,
 			centerY,
@@ -248,147 +275,106 @@ const drawCorner = ({
 	}
 };
 
+// A CSS box can extend far beyond the output. Bound the number of dash pairs
+// sent to Canvas, independently of the scale or size of the backing canvas.
+const maxDashPairs = 2048;
+
 const drawUniformBorder = ({
 	ctx,
-	x,
-	y,
-	width,
-	height,
+	rect,
 	borderRadius,
-	borderWidth,
-	borderColor,
-	borderStyle,
+	border,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
+	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
-	borderWidth: number;
-	borderColor: string;
-	borderStyle: string;
+	border: BorderSideProperties;
 }) => {
-	ctx.beginPath();
-	ctx.strokeStyle = borderColor;
-	ctx.lineWidth = borderWidth;
-	ctx.setLineDash(getLineDashPattern(borderStyle, borderWidth));
+	ctx.strokeStyle = border.color;
+	ctx.lineWidth = border.width;
 
-	const halfWidth = borderWidth / 2;
-	const borderX = x + halfWidth;
-	const borderY = y + halfWidth;
-	const borderW = width - borderWidth;
-	const borderH = height - borderWidth;
+	const halfWidth = border.width / 2;
+	const width = rect.width - border.width;
+	const height = rect.height - border.width;
+	const inset = ({horizontal, vertical}: BorderRadiusCorners['topLeft']) =>
+		horizontal <= halfWidth || vertical <= halfWidth
+			? {horizontal: 0, vertical: 0}
+			: {horizontal: horizontal - halfWidth, vertical: vertical - halfWidth};
+	const topLeft = inset(borderRadius.topLeft);
+	const topRight = inset(borderRadius.topRight);
+	const bottomRight = inset(borderRadius.bottomRight);
+	const bottomLeft = inset(borderRadius.bottomLeft);
+	let startOffset = 0;
 
-	// Adjust border radius for the border width
-	const adjustedBorderRadius = {
-		topLeft: {
-			horizontal: Math.max(0, borderRadius.topLeft.horizontal - halfWidth),
-			vertical: Math.max(0, borderRadius.topLeft.vertical - halfWidth),
-		},
-		topRight: {
-			horizontal: Math.max(0, borderRadius.topRight.horizontal - halfWidth),
-			vertical: Math.max(0, borderRadius.topRight.vertical - halfWidth),
-		},
-		bottomRight: {
-			horizontal: Math.max(0, borderRadius.bottomRight.horizontal - halfWidth),
-			vertical: Math.max(0, borderRadius.bottomRight.vertical - halfWidth),
-		},
-		bottomLeft: {
-			horizontal: Math.max(0, borderRadius.bottomLeft.horizontal - halfWidth),
-			vertical: Math.max(0, borderRadius.bottomLeft.vertical - halfWidth),
-		},
-	};
+	if (border.style === 'dashed' || border.style === 'dotted') {
+		const dotted = border.style === 'dotted';
+		ctx.lineCap = dotted ? 'round' : 'butt';
+		const corners = [topLeft, topRight, bottomRight, bottomLeft];
+		const arcs = corners.map(
+			({horizontal, vertical}) => cornerLength(horizontal, vertical) / 2,
+		);
 
-	// Draw continuous path with border radius
-	ctx.moveTo(borderX + adjustedBorderRadius.topLeft.horizontal, borderY);
+		// Fit a whole number of repeats between adjacent corner midpoints.
+		const sides = corners.map((start, i) => {
+			const next = (i + 1) % 4;
+			const end = corners[next];
+			const straight =
+				i % 2 === 0
+					? width - start.horizontal - end.horizontal
+					: height - start.vertical - end.vertical;
+			const length = Math.abs(straight) + arcs[i] + arcs[next];
+			const count = repeatCount(length, border.width, dotted);
+			return {count, length, step: length / count, straight};
+		});
 
-	// Top edge
-	ctx.lineTo(
-		borderX + borderW - adjustedBorderRadius.topRight.horizontal,
-		borderY,
+		// Reuse one repeat for equal spacing. For oversized patterns, fit it
+		// around the entire perimeter instead of enumerating every dash.
+		const totalCount = sides.reduce((sum, side) => sum + side.count, 0);
+		const regular =
+			totalCount > maxDashPairs ||
+			sides.every((side) => side.step === sides[0].step);
+		const step = regular
+			? sides.reduce((sum, side) => sum + side.length, 0) / totalCount
+			: sides[0].step;
+		const fraction = dotted ? 0 : 2 / 3;
+		// Start in a gap so the closing seam cannot split a dot or a corner join.
+		if (sides[0].straight > 0) {
+			const gap = (Math.round(arcs[0] / step) + 0.5) * step;
+			startOffset = Math.min(sides[0].straight, gap - arcs[0]);
+		}
+
+		// Join the two halves of each corner dash into one stroke.
+		let previous = (regular ? step : sides[3].step) * fraction;
+		ctx.lineDashOffset = startOffset + arcs[0] + previous / 2;
+		if (regular) {
+			ctx.setLineDash([previous, step - previous]);
+		} else {
+			const pattern: number[] = [];
+			for (const side of sides) {
+				const dash = fraction * side.step;
+				const gap = side.step - dash;
+				pattern.push((previous + dash) / 2, gap);
+				for (let i = 1; i < side.count; i++) pattern.push(dash, gap);
+				previous = dash;
+			}
+
+			ctx.setLineDash(pattern);
+		}
+	} else {
+		ctx.setLineDash([]);
+	}
+
+	drawRoundedRectPath(
+		{
+			ctx,
+			x: rect.left + halfWidth,
+			y: rect.top + halfWidth,
+			width,
+			height,
+			borderRadius: {topLeft, topRight, bottomRight, bottomLeft},
+		},
+		startOffset,
 	);
-
-	// Top-right corner
-	if (
-		adjustedBorderRadius.topRight.horizontal > 0 ||
-		adjustedBorderRadius.topRight.vertical > 0
-	) {
-		ctx.ellipse(
-			borderX + borderW - adjustedBorderRadius.topRight.horizontal,
-			borderY + adjustedBorderRadius.topRight.vertical,
-			adjustedBorderRadius.topRight.horizontal,
-			adjustedBorderRadius.topRight.vertical,
-			0,
-			-Math.PI / 2,
-			0,
-		);
-	}
-
-	// Right edge
-	ctx.lineTo(
-		borderX + borderW,
-		borderY + borderH - adjustedBorderRadius.bottomRight.vertical,
-	);
-
-	// Bottom-right corner
-	if (
-		adjustedBorderRadius.bottomRight.horizontal > 0 ||
-		adjustedBorderRadius.bottomRight.vertical > 0
-	) {
-		ctx.ellipse(
-			borderX + borderW - adjustedBorderRadius.bottomRight.horizontal,
-			borderY + borderH - adjustedBorderRadius.bottomRight.vertical,
-			adjustedBorderRadius.bottomRight.horizontal,
-			adjustedBorderRadius.bottomRight.vertical,
-			0,
-			0,
-			Math.PI / 2,
-		);
-	}
-
-	// Bottom edge
-	ctx.lineTo(
-		borderX + adjustedBorderRadius.bottomLeft.horizontal,
-		borderY + borderH,
-	);
-
-	// Bottom-left corner
-	if (
-		adjustedBorderRadius.bottomLeft.horizontal > 0 ||
-		adjustedBorderRadius.bottomLeft.vertical > 0
-	) {
-		ctx.ellipse(
-			borderX + adjustedBorderRadius.bottomLeft.horizontal,
-			borderY + borderH - adjustedBorderRadius.bottomLeft.vertical,
-			adjustedBorderRadius.bottomLeft.horizontal,
-			adjustedBorderRadius.bottomLeft.vertical,
-			0,
-			Math.PI / 2,
-			Math.PI,
-		);
-	}
-
-	// Left edge
-	ctx.lineTo(borderX, borderY + adjustedBorderRadius.topLeft.vertical);
-
-	// Top-left corner
-	if (
-		adjustedBorderRadius.topLeft.horizontal > 0 ||
-		adjustedBorderRadius.topLeft.vertical > 0
-	) {
-		ctx.ellipse(
-			borderX + adjustedBorderRadius.topLeft.horizontal,
-			borderY + adjustedBorderRadius.topLeft.vertical,
-			adjustedBorderRadius.topLeft.horizontal,
-			adjustedBorderRadius.topLeft.vertical,
-			0,
-			Math.PI,
-			(Math.PI * 3) / 2,
-		);
-	}
-
-	ctx.closePath();
 	ctx.stroke();
 };
 
@@ -487,10 +473,24 @@ export const drawBorder = ({
 		}
 	}
 
-	// Save original canvas state
-	const originalStrokeStyle = ctx.strokeStyle;
-	const originalLineWidth = ctx.lineWidth;
-	const originalLineDash = ctx.getLineDash();
+	ctx.save();
+
+	// The stroke can extend past a tight or elliptical outer corner.
+	if (
+		computedStyle.borderRadius !== '0px' &&
+		(computedStyle.borderStyle.includes('dashed') ||
+			computedStyle.borderStyle.includes('dotted'))
+	) {
+		ctx.beginPath();
+		appendRoundedBox({
+			ctx,
+			rect,
+			boundingRect: rect,
+			borderRadius,
+			edge: 'clip',
+		});
+		ctx.clip();
+	}
 
 	// Check if all borders are uniform (same width, color, and style)
 	const allSidesEqual =
@@ -506,18 +506,7 @@ export const drawBorder = ({
 		borders.top.width > 0;
 
 	if (allSidesEqual) {
-		// Draw as a single continuous border for continuous dashing
-		drawUniformBorder({
-			ctx,
-			x: rect.left,
-			y: rect.top,
-			width: rect.width,
-			height: rect.height,
-			borderRadius,
-			borderWidth: borders.top.width,
-			borderColor: borders.top.color,
-			borderStyle: borders.top.style,
-		});
+		drawUniformBorder({ctx, rect, borderRadius, border: borders.top});
 	} else {
 		// Draw corners first (they go underneath the straight edges)
 		drawCorner({
@@ -622,8 +611,5 @@ export const drawBorder = ({
 		});
 	}
 
-	// Restore original canvas state
-	ctx.strokeStyle = originalStrokeStyle;
-	ctx.lineWidth = originalLineWidth;
-	ctx.setLineDash(originalLineDash);
+	ctx.restore();
 };

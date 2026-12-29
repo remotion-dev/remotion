@@ -1,28 +1,31 @@
 import type {BorderRadiusCorners} from './border-radius';
 
-export const drawRoundedRectPath = ({
-	ctx,
-	x,
-	y,
-	width,
-	height,
-	borderRadius,
-	appendToPath = false,
-}: {
-	ctx: OffscreenCanvasRenderingContext2D;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	borderRadius: BorderRadiusCorners;
-	appendToPath?: boolean;
-}) => {
+export const drawRoundedRectPath = (
+	{
+		ctx,
+		x,
+		y,
+		width,
+		height,
+		borderRadius,
+		appendToPath = false,
+	}: {
+		ctx: OffscreenCanvasRenderingContext2D;
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+		borderRadius: BorderRadiusCorners;
+		appendToPath?: boolean;
+	},
+	startOffset = 0,
+) => {
 	if (!appendToPath) {
 		ctx.beginPath();
 	}
 
-	// Start from top-left corner, after the radius
-	ctx.moveTo(x + borderRadius.topLeft.horizontal, y);
+	// A patterned stroke can start along the top edge to keep the join off the corner.
+	ctx.moveTo(x + borderRadius.topLeft.horizontal + startOffset, y);
 
 	// Top edge
 	ctx.lineTo(x + width - borderRadius.topRight.horizontal, y);
