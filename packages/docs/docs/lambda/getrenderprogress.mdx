@@ -14,7 +14,7 @@ For renders initiated via [`renderStillOnLambda()`](/docs/lambda/renderstillonla
 
 ## Example
 
-```tsx twoslash title="progress.ts"
+```tsx twoslash
 import {getRenderProgress} from '@remotion/lambda/client';
 
 const progress = await getRenderProgress({
@@ -23,10 +23,6 @@ const progress = await getRenderProgress({
   functionName: 'remotion-render-la8ffw',
   region: 'us-east-1',
 });
-
-if (progress.captionTrack) {
-  console.log(progress.captionTrack.captions);
-}
 ```
 
 :::note
