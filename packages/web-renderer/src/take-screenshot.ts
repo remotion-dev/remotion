@@ -2,7 +2,6 @@ import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {compose} from './compose';
 import {getCapturePlan} from './drawing/capture-plan';
-import {needsSolidFillSurface, solidFillSurfaces} from './drawing/opacity';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {drawWithHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
@@ -42,14 +41,11 @@ export const createLayer = async ({
 	const scaledHeight = Math.ceil(cutout.height * scale);
 	const drawDom = async (state: InternalState) => {
 		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-		const willReadFrequently =
-			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
 		const context = canvas.getContext('2d', {
 			alpha: transparent,
 			// WebKit rounds accelerated SVG filter colors differently from CSS paint.
-			willReadFrequently: willReadFrequently || cssFilterSurface,
+			willReadFrequently: cssFilterSurface,
 		});
-		if (willReadFrequently) solidFillSurfaces.add(canvas);
 
 		if (!context) {
 			throw new Error('Could not get context');

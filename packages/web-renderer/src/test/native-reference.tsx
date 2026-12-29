@@ -249,6 +249,21 @@ export const countNativePixels = async (reference: Blob, actual: Blob) => {
 	return {mismatchedPixels, maxChannelDelta};
 };
 
+// Keep alpha and the RGB of translucent pixels exact, even when an opaque
+// blend can round differently.
+export const matchesWithRgbRounding = async (
+	reference: Blob,
+	actual: Blob,
+	maxRgbDelta: 1 | 2,
+) => {
+	const {maxChannelDelta, onlyOpaqueDifferences} = await compareNativePixelData(
+		reference,
+		actual,
+		false,
+	);
+	return onlyOpaqueDifferences && maxChannelDelta <= maxRgbDelta;
+};
+
 export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 	const {
 		mismatchedPixels,
