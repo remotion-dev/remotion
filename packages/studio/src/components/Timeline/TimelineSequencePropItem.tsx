@@ -4,6 +4,7 @@ import {
 	getEditorPropReset,
 } from '@remotion/sdk';
 import {
+	getHistoryFieldLabel,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from '@remotion/studio-shared';
@@ -260,7 +261,7 @@ const Value: React.FC<{
 						? setPropStatuses
 						: preview.setPropStatuses,
 					clientId,
-					actionLabel: `Update ${fieldLabel}`,
+					actionLabel: `${getHistoryFieldLabel(fieldLabel)} Change`,
 				});
 			})
 				.then((response) => {
@@ -519,7 +520,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				movedKeyframes: null,
 				setPropStatuses: preview.setPropStatuses,
 				clientId,
-				actionLabel: `Update ${field.description ?? field.key}`,
+				actionLabel: `${getHistoryFieldLabel(field.description ?? field.key)} Change`,
 			})
 				.then((response) => {
 					if (response && !response.canUpdate)
@@ -812,7 +813,7 @@ export const TimelineSequencePropItem: React.FC<{
 				changes,
 				setPropStatuses: preview.setPropStatuses,
 				clientId: previewServerState.clientId,
-				actionLabel: `Reset ${fieldLabel}`,
+				actionLabel: `${getHistoryFieldLabel(fieldLabel)} Reset`,
 			});
 		})
 			.then((response) => {

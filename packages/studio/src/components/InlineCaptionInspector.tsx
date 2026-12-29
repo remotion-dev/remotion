@@ -234,7 +234,7 @@ export const InlineCaptionInspector: React.FC<{
 				nextCaptions,
 				setPropStatuses,
 				clientId,
-				actionLabel: 'Update captions',
+				actionLabel: 'Caption Edit',
 			});
 			clearDragOverrides(nodePath);
 		},
@@ -278,7 +278,7 @@ export const InlineCaptionInspector: React.FC<{
 				movedKeyframes: null,
 				setPropStatuses,
 				clientId,
-				actionLabel: 'Import captions',
+				actionLabel: 'Caption Import',
 			});
 			clearDragOverrides(nodePath);
 		},

@@ -108,7 +108,7 @@ export const splitSequencesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Split ${getHistoryItemLabel(sequences.length, updates[0].nodeLabels[0])}`,
+				actionLabel: `${getHistoryItemLabel(sequences.length, updates[0].nodeLabels[0])} Split`,
 				entryType: 'split-sequences',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

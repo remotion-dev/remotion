@@ -423,7 +423,7 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			const tooltip = studio.getByRole('tooltip');
 			await undo.hover();
 			await expect(
-				tooltip.getByText('Undo · Duplicate composition', {exact: true}),
+				tooltip.getByText('Undo Composition Duplication', {exact: true}),
 			).toBeVisible();
 			await undo.click();
 			await expect.poll(() => new URL(page.url()).search).toBe('?/MyComp');
@@ -442,7 +442,7 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 
 			await redo.hover();
 			await expect(
-				tooltip.getByText('Redo · Duplicate composition', {exact: true}),
+				tooltip.getByText('Redo Composition Duplication', {exact: true}),
 			).toBeVisible();
 			await redo.click();
 			await expect

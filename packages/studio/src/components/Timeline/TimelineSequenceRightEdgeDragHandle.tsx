@@ -853,12 +853,12 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 			clientId: latestServerState.clientId,
 			actionLabel:
 				dragState.mode === 'rolling'
-					? 'Roll edit'
+					? 'Roll Edit'
 					: dragState.mode === 'source-only'
-						? 'Change source start'
+						? 'Source Start Change'
 						: numberOfTargets > 1
-							? 'Resize items'
-							: 'Resize item',
+							? 'Multi-Item Resize'
+							: 'Item Resize',
 		});
 	}, []);
 
@@ -1788,7 +1788,8 @@ export const useTimelineSequenceFromDrag = ({
 					),
 				},
 				clientId: latestServerState.clientId,
-				actionLabel: move.nodePathInfos.length > 1 ? 'Move items' : 'Move item',
+				actionLabel:
+					move.nodePathInfos.length > 1 ? 'Multi-Item Move' : 'Item Move',
 			});
 		},
 		[clearDraggedKeyframes, currentSelection, updateSnapFrameRef],
@@ -2205,7 +2206,7 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 			movedKeyframes: null,
 			changes,
 			clientId: latestServerState.clientId,
-			actionLabel: changes.length > 1 ? 'Resize items' : 'Resize item',
+			actionLabel: changes.length > 1 ? 'Multi-Item Resize' : 'Item Resize',
 		});
 	}, []);
 

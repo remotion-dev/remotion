@@ -1,4 +1,5 @@
 import {getEditorPropEdit} from '@remotion/sdk';
+import {getHistoryFieldLabel} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useState} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
@@ -296,7 +297,7 @@ export const MultiSequenceField: React.FC<{
 							? setPropStatuses
 							: owner.setPropStatuses,
 						clientId: previewServerState.clientId,
-						actionLabel: `Update ${field.description ?? field.key} on items`,
+						actionLabel: `Multi-Item ${getHistoryFieldLabel(field.description ?? field.key)} Change`,
 					});
 				})
 					.then((response) => {

@@ -343,7 +343,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: transformOriginDrag.clientId,
-					actionLabel: 'Move transform origin',
+					actionLabel: 'Transform Origin Move',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {
