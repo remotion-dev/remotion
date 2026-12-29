@@ -136,7 +136,9 @@ export const useMarkerContextMenu = () => {
 		({
 			items,
 			track,
+			menuType,
 		}: {
+			readonly menuType: 'context' | 'color';
 			readonly items: readonly Extract<TimelineSelection, {type: 'marker'}>[];
 			readonly track: EditorMarker['track'];
 		}): ComboboxValue[] => {
@@ -209,6 +211,48 @@ export const useMarkerContextMenu = () => {
 				}
 			};
 
+			const colorItems: SelectionItem[] = [];
+			if (canEdit && controls && colorTargets.length > 0) {
+				for (const [label, value] of Object.entries(markerColors)) {
+					colorItems.push({
+						...action(value, label, () =>
+							saveChanges(
+								getColorTargets()
+									.filter((target) => target.color !== value)
+									.map(({nodePath}) => ({
+										fileName: nodePath.absolutePath,
+										nodePath,
+										fieldKey: 'color',
+										value,
+										defaultValue: JSON.stringify(
+											Internals.DEFAULT_MARKER_COLOR,
+										),
+										schema: controls.schema,
+									})),
+								'Change marker color',
+							),
+						),
+						leftItem: (
+							<span style={{...swatch, backgroundColor: value}}>
+								{colorTargets.every((target) => target.color === value) ? (
+									<Checkmark size={8} />
+								) : null}
+							</span>
+						),
+					});
+				}
+			}
+
+			if (menuType === 'color') {
+				if (colorItems.length > 0) return colorItems;
+				return [
+					{
+						...action('marker-color-unavailable', 'Color is set in code', noop),
+						disabled: true,
+					},
+				];
+			}
+
 			const getRangeConversionChange = (): SaveSequencePropChange | null => {
 				if (!controls || !single) return null;
 				const nodePath =
@@ -277,45 +321,11 @@ export const useMarkerContextMenu = () => {
 				if (menu.length) menu.push({type: 'divider', id: 'edit-marker'});
 				menu.push({
 					...action('marker-colors', 'Color', noop),
-					disabled: !controls || colorTargets.length === 0,
+					disabled: colorItems.length === 0,
 					subMenu: {
 						leaveLeftSpace: true,
 						preselectIndex: 0,
-						items: Object.entries(markerColors).map(([label, value]) => ({
-							type: 'item',
-							id: value,
-							value,
-							label,
-							keyHint: null,
-							quickSwitcherLabel: null,
-							subMenu: null,
-							leftItem: (
-								<span style={{...swatch, backgroundColor: value}}>
-									{colorTargets.length > 0 &&
-									colorTargets.every((target) => target.color === value) ? (
-										<Checkmark size={8} />
-									) : null}
-								</span>
-							),
-							onClick: () => {
-								if (!controls) return;
-								return saveChanges(
-									getColorTargets()
-										.filter((target) => target.color !== value)
-										.map(({nodePath}) => ({
-											fileName: nodePath.absolutePath,
-											nodePath,
-											fieldKey: 'color',
-											value,
-											defaultValue: JSON.stringify(
-												Internals.DEFAULT_MARKER_COLOR,
-											),
-											schema: controls.schema,
-										})),
-									'Change marker color',
-								);
-							},
-						})),
+						items: colorItems,
 					},
 				});
 				if (single) {

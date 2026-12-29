@@ -328,16 +328,29 @@ export const OptionsPanel: React.FC<{
 				!e.target.closest(`[${INSPECTOR_BACKGROUND_ATTRIBUTE}]`) ||
 				e.target.closest(
 					'button, input, textarea, select, a, label, [contenteditable="true"], [role="button"], [role="tab"], [role="slider"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"]',
-				) ||
-				[...e.target.childNodes].some(
-					(node) =>
-						node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
 				)
 			) {
 				return;
 			}
 
-			currentSelection.current.stepBackSelection(true);
+			const selection = currentSelection.current;
+			if (
+				selection.selectedItems.length > 0 &&
+				selection.selectedItems.every((item) => item.type === 'marker')
+			) {
+				selection.clearSelection();
+				return;
+			}
+
+			if (
+				[...e.target.childNodes].some(
+					(node) =>
+						node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+				)
+			)
+				return;
+
+			selection.stepBackSelection(true);
 		},
 		[effectsSelection, currentSelection],
 	);

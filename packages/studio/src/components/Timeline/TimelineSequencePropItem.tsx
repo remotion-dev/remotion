@@ -96,13 +96,21 @@ const isKeyframedStatus = (
 	return status.status === 'keyframed';
 };
 
-export const StaticSequencePropValue: React.FC<{
+export type StaticSequencePropValueProps = {
 	readonly field: SchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly fileName: string;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusStatic;
-}> = ({field, nodePath, fileName, schema, propStatus}) => {
+};
+
+export const useStaticSequencePropValue = ({
+	field,
+	nodePath,
+	fileName,
+	schema,
+	propStatus,
+}: StaticSequencePropValueProps) => {
 	const {
 		clampTimingValue,
 		clearTimingLimits,
@@ -339,17 +347,21 @@ export const StaticSequencePropValue: React.FC<{
 		[cancelActivePreview],
 	);
 
-	return (
-		<TimelineFieldValue
-			field={field}
-			propStatus={propStatus}
-			onSave={onSave}
-			onDragValueChange={onDragValueChange}
-			onDragEnd={onDragEnd}
-			effectiveValue={effectiveValue}
-			scaleLockNodePath={nodePath}
-		/>
-	);
+	return {
+		field,
+		propStatus,
+		onSave,
+		onDragValueChange,
+		onDragEnd,
+		effectiveValue,
+	};
+};
+
+const StaticSequencePropValue: React.FC<StaticSequencePropValueProps> = (
+	props,
+) => {
+	const value = useStaticSequencePropValue(props);
+	return <TimelineFieldValue {...value} scaleLockNodePath={props.nodePath} />;
 };
 
 type TimelineSequenceKeyframedValueBaseProps = {

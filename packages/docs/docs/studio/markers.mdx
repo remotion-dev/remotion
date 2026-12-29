@@ -36,24 +36,24 @@ Press <kbd>M</kbd>, right-click the timeline ticks, or click "Add marker" at the
 ## Add a comment
 
 After adding a marker, type a comment in the composition inspector.
-To save, click the checkmark, press <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> or leave the text field.
+Click outside the marker or press <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> to save the comment and deselect the marker.
 Press <kbd>Esc</kbd> while typing to discard the edit.
 
 ## Review comments<AvailableFrom v="4.0.553" />
 
 Expand "Markers" in the composition inspector to see each marker's color, comment and time in frame order.
 
-Click a comment to highlight the marker and edit it in place. The playhead stays where it is.
-Click another comment to continue reviewing. To move the playhead, click a timecode. For a range, click its start or end time.
+Click a comment to jump to the marker's first frame and edit the comment in place.
+Click another comment to continue reviewing. For a range, click either timecode to jump to its start or end.
 
 Right-click a marker in the inspector or on the timeline to edit or copy its comment, change its color or delete it.
 Open "More" to copy context for an agent or view the documentation.
 
 ## Colors
 
-You can give markers different colors.  
-To quickly change a color, right-click a marker and select one of the presets.  
-To choose a custom color, select the marker and click the color swatch above its comment.
+Click the marker icon to the left of a comment to choose a color preset without moving the playhead.
+You can also right-click a marker on the timeline and choose "Color".
+For a custom color, set the [`color` prop](/docs/marker#color) in your code.
 
 <StudioRecording
   src="https://remotion.media/studio-markers/docs/marker-colors-e914c6546b86.mp4"

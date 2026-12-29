@@ -19,6 +19,7 @@ import {MarkerIcon} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip, ClippedTextTooltip} from '../ActionTooltip';
 import {ContextMenu} from '../ContextMenu';
+import {InlineDropdown} from '../InlineDropdown';
 import {
 	INSPECTOR_CONTROL_MARGIN,
 	INSPECTOR_CONTROL_PADDING,
@@ -100,8 +101,6 @@ const button: React.CSSProperties = {
 const markerButton: React.CSSProperties = {
 	...button,
 	color: 'inherit',
-	alignItems: 'flex-start',
-	gap: 8,
 	width: '100%',
 	textAlign: 'left',
 	fontSize: 13,
@@ -117,6 +116,13 @@ const markerText: React.CSSProperties = {
 	overflow: 'hidden',
 	overflowWrap: 'anywhere',
 	whiteSpace: 'pre-line',
+};
+
+const iconContainer: React.CSSProperties = {
+	...inspectorActionIconContainerStyle,
+	height: COMPACT_CONTROL_ROW_HEIGHT,
+	width: 24,
+	marginInline: -3,
 };
 
 const timecode: React.CSSProperties = {
@@ -204,24 +210,48 @@ const MarkerRow: React.FC<{
 		clearSelection();
 	};
 
-	const getItems = (): ComboboxValue[] => {
+	const getMenu = (menuType: 'context' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
 		const items = selected
 			? selectedItems.filter((item) => item.type === 'marker')
 			: selection
 				? [selection]
 				: [];
-		return getMarkerMenuItems({items, track});
+		return getMarkerMenuItems({items, track, menuType});
 	};
 
+	const getItems = () => getMenu('context');
+	const glyph = (
+		<MarkerIcon
+			edge="point"
+			fill={color}
+			stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
+		/>
+	);
 	const icon = (
-		<span style={inspectorActionIconContainerStyle}>
-			<MarkerIcon
-				edge="point"
-				fill={color}
-				stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
-			/>
-		</span>
+		<div style={iconContainer}>
+			{canEdit && selection && track?.sequence.controls ? (
+				<ActionTooltip
+					label="Change marker color"
+					shortcut={null}
+					delay={500}
+					dismissOnClick
+				>
+					<InlineDropdown
+						placement="cursor"
+						renderAction={() => glyph}
+						getItems={() => getMenu('color')}
+						variant={null}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						aria-haspopup="menu"
+						aria-label="Change marker color"
+						aria-description={text + ' at ' + time}
+					/>
+				</ActionTooltip>
+			) : (
+				glyph
+			)}
+		</div>
 	);
 
 	const timecodes = (
@@ -231,6 +261,7 @@ const MarkerRow: React.FC<{
 				alignItems: 'center',
 				columnGap: 3,
 				flexWrap: editing ? 'wrap' : 'nowrap',
+				marginRight: editing ? 'auto' : 0,
 			}}
 		>
 			{times.map(({time: value, label, goTo}, index) => (
@@ -284,6 +315,7 @@ const MarkerRow: React.FC<{
 				</InlineMarkerEditor>
 			) : (
 				<ContextMenu getItems={getItems} style={header}>
+					{icon}
 					<ClippedTextTooltip
 						label={text}
 						overflowTarget={textRef}
@@ -306,23 +338,20 @@ const MarkerRow: React.FC<{
 							disabled={!selection}
 							onClick={(event) => {
 								const interaction = getTimelineSelectionInteraction(event);
-								if (
-									event.detail === 0 &&
-									selection &&
-									canEdit &&
-									interaction.mode === 'replace'
-								) {
-									selectItem(selection, interaction, [], {
-										revealInInspector: true,
-									});
-									return;
+								if (interaction.mode === 'replace') {
+									times[0].goTo?.();
+									if (event.detail === 0 && selection && canEdit) {
+										selectItem(selection, interaction, [], {
+											revealInInspector: true,
+										});
+										return;
+									}
 								}
 
 								onSelect(interaction);
 							}}
 							style={markerButton}
 						>
-							{icon}
 							<span
 								ref={textRef}
 								style={

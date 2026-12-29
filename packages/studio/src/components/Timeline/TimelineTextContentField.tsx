@@ -42,6 +42,10 @@ const isValidPathData = (value: string): boolean => {
 };
 
 export const TimelineTextContentField: React.FC<{
+	readonly appearance: {
+		readonly style: React.CSSProperties;
+		readonly placeholder: string;
+	} | null;
 	readonly field: SchemaFieldInfo;
 	readonly effectiveValue: unknown;
 	readonly propStatus: CanUpdateSequencePropStatusStatic;
@@ -50,6 +54,7 @@ export const TimelineTextContentField: React.FC<{
 	readonly onDragValueChange: TimelineFieldOnDragValueChange;
 	readonly onSave: TimelineFieldOnSave;
 }> = ({
+	appearance,
 	effectiveValue,
 	field,
 	nodePath,
@@ -193,7 +198,10 @@ export const TimelineTextContentField: React.FC<{
 			onChange={onChange}
 			onDoubleClick={(event) => event.stopPropagation()}
 			onKeyDownCapture={onKeyDownCapture}
-			style={textAreaStyle}
+			placeholder={appearance?.placeholder}
+			style={
+				appearance ? {...textAreaStyle, ...appearance.style} : textAreaStyle
+			}
 		/>
 	);
 };

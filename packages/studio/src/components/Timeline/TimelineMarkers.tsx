@@ -479,7 +479,7 @@ const TimelineMarkerFlag = React.memo<{
 				onSelect({mode: 'replace'});
 			}
 
-			return getMarkerMenuItems({track, items});
+			return getMarkerMenuItems({track, items, menuType: 'context'});
 		}, [
 			getMarkerMenuItems,
 			onSelect,
