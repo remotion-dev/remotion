@@ -21,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill} from './drawing/process-node';
+import {getProjectedFill, getTexturePlacement} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -96,6 +96,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	snapTextures,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -107,6 +108,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	snapTextures: boolean;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -539,9 +541,15 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			// A textured face is measured in layout coordinates but painted on its
+			// raster grid. Keep a preserve-3d parent on the same plane as its children.
+			const texture =
+				!fill && !preserve3d && snapTextures && !projectedOrigin
+					? getTexturePlacement(element, transforms, null)
+					: null;
 			const {left, top, right, bottom} =
 				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+			const matrix = fill?.matrix ?? texture?.measure ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [
