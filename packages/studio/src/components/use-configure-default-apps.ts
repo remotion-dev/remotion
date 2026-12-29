@@ -1,19 +1,14 @@
 import {useCallback, useContext} from 'react';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {SetSelectedModalContext} from '../state/modals';
 import {canUseEditorPicker} from './use-default-editor-info';
+import {useOpenSettings} from './use-open-settings';
 
 export const useConfigureDefaultApps = (): (() => void) | null => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const configureDefaultApps = useCallback(() => {
-		setSelectedModal({
-			type: 'settings',
-			initialTab: 'apps',
-			initialPublicLicenseKey:
-				window.remotion_renderDefaults?.publicLicenseKey ?? null,
-		});
-	}, [setSelectedModal]);
+		openSettings('apps', null);
+	}, [openSettings]);
 
 	return canUseEditorPicker(previewServerState.type === 'connected')
 		? configureDefaultApps

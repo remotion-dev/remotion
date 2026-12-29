@@ -1,0 +1,7 @@
+.plugins svg {
+	width: 18px;
+	height: 18px;
+	color: var(--text-color);
+	vertical-align: -0.2em;
+	margin-inline-end: 0.5em;
+}

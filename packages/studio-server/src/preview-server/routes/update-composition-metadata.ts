@@ -63,7 +63,7 @@ export const updateCompositionMetadataHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Update metadata for composition "${request.idToUpdate}"`,
+					actionLabel: 'Update composition metadata',
 					entryType: 'update-composition-metadata',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

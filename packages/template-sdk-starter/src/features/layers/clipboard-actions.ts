@@ -51,7 +51,10 @@ export const createClipboardActions = (core: ActionCore) => {
       durationInFrames: ref.current.compositionDurationInFrames,
     };
 
-  /** The cut that is being written to the clipboard. `null` once it failed. */
+  /**
+   * The cut from the preview that is being written to the clipboard. `null`
+   * once it failed.
+   */
   let writingCut: Promise<{
     items: readonly EditorSelectionItem[];
     clipboard: { text: string; html: string };
@@ -89,6 +92,8 @@ export const createClipboardActions = (core: ActionCore) => {
     cutItems: async (
       selectedItems: readonly EditorSelectionItem[],
       deleteItems: (items: readonly EditorSelectionItem[]) => void,
+      /** `null` if the cut happened in the preview. */
+      event: ClipboardEvent | null,
     ) => {
       // Effects are deleted by index, so a second cut would delete the next one.
       if (writingCut !== null) return;
@@ -104,6 +109,15 @@ export const createClipboardActions = (core: ActionCore) => {
       }
 
       const { text, html } = cut;
+      if (event?.clipboardData) {
+        event.preventDefault();
+        event.clipboardData.setData("text/plain", text);
+        event.clipboardData.setData("text/html", html);
+        deleteItems(cut.selectedItems);
+        return;
+      }
+
+      // The preview sends its cut event as a message, after the event ended.
       const { files } = getProject();
       const writeAndDelete = async () => {
         try {

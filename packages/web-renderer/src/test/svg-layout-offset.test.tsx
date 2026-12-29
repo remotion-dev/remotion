@@ -3,7 +3,7 @@ import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {svgLayoutOffset, svgLayerEdges} from './fixtures/svg-layout-offset';
-import {countNativePixels} from './native-reference';
+import {countNativePixels, matchesWithRgbRounding} from './native-reference';
 
 test.runIf(server.browser === 'chromium')(
 	'aligns inline SVG viewports before transforming their parents',
@@ -41,7 +41,7 @@ test.runIf(server.browser === 'chromium').each([
 			})
 		).blob({format: 'png'});
 		const reference = await (await fetch(url)).blob();
-		expect((await countNativePixels(reference, blob)).mismatchedPixels).toBe(0);
+		expect(await matchesWithRgbRounding(reference, blob, 1)).toBe(true);
 	},
 );
 

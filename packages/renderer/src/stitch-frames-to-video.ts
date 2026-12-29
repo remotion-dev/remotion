@@ -186,7 +186,6 @@ const innerStitchFramesToVideo = async (
 	validateBitrate(bufferSize, 'bufferSize');
 	validateGopSize(gopSize);
 	validateFps(fps, 'in `stitchFramesToVideo()`', false);
-	assetsInfo.downloadMap.preventCleanup();
 
 	const proResProfileName = getProResProfileName(codec, proResProfile);
 
@@ -415,7 +414,6 @@ const innerStitchFramesToVideo = async (
 			}
 		});
 		deleteDirectory(assetsInfo.downloadMap.stitchFrames);
-		assetsInfo.downloadMap.allowCleanup();
 
 		return Promise.resolve(file);
 	}
@@ -637,23 +635,29 @@ const innerStitchFramesToVideo = async (
 		});
 	}
 
-	const result = tempFile === null ? null : await promises.readFile(tempFile);
-	cleanDownloadMap(assetsInfo.downloadMap);
-	assetsInfo.downloadMap.allowCleanup();
-
-	return result;
+	return tempFile === null ? null : promises.readFile(tempFile);
 };
 
-export const internalStitchFramesToVideo = (
+export const internalStitchFramesToVideo = async (
 	options: InternalStitchFramesToVideoOptions,
 ): Promise<Buffer | null> => {
-	const remotionRoot = findRemotionRoot();
-	return innerStitchFramesToVideo(options, remotionRoot).finally(() => {
-		// Stitching prevents cleanup while it runs. Allow it again if stitching
-		// failed, so that the temporary directory still gets deleted.
-		// `assetsInfo` may be missing if the options failed validation.
-		options.assetsInfo?.downloadMap.allowCleanup();
-	});
+	const downloadMap = options.assetsInfo?.downloadMap;
+	if (downloadMap?.cleanupController.signal.aborted) {
+		throw new Error(
+			'The temporary files for these frames have already been cleaned up. Call renderFrames() again before stitching.',
+		);
+	}
+
+	if (downloadMap?.isPreventedFromCleanup()) {
+		throw new Error('These frames are already being stitched.');
+	}
+
+	downloadMap?.preventCleanup();
+	try {
+		return await innerStitchFramesToVideo(options, findRemotionRoot());
+	} finally {
+		downloadMap?.allowCleanup();
+	}
 };
 
 /*
@@ -731,6 +735,10 @@ export const stitchFramesToVideo = ({
 		hardwareAcceleration: hardwareAcceleration ?? 'disable',
 		sampleRate: sampleRate ?? 48000,
 		onLog: defaultOnLog,
+	}).finally(() => {
+		if (assetsInfo) {
+			cleanDownloadMap(assetsInfo.downloadMap);
+		}
 	});
 
 	return succeedOrCancel({

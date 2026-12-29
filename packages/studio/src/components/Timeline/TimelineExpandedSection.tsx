@@ -1,7 +1,7 @@
 import React, {useMemo} from 'react';
 import type {TSequence} from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
-import {TIMELINE_TRACK_SEPARATOR, WHITE} from '../../helpers/colors';
+import {DIVIDER_BORDER, WHITE} from '../../helpers/colors';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	flattenVisibleTreeNodes,
@@ -25,12 +25,12 @@ const expandedSectionBase: React.CSSProperties = {
 	fontSize: 12,
 	display: 'flex',
 	flexDirection: 'column',
-	borderBottom: `1px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: DIVIDER_BORDER,
 };
 
 const separator: React.CSSProperties = {
 	height: 0,
-	borderBottom: `1px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: DIVIDER_BORDER,
 };
 
 export const TimelineExpandedSection: React.FC<{

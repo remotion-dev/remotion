@@ -11,7 +11,10 @@ import {
 	NO_HOVER_BACKGROUND_STYLE,
 	hoverableStyle,
 } from '../../helpers/hoverable';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import {
+	INSPECTOR_CONTROL_MARGIN,
+	INSPECTOR_CONTROL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT, COMPACT_INLINE_ROW_HEIGHT} from '../layout';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import type {RenderModalWarning} from '../RenderModal/DataEditor';
@@ -247,8 +250,6 @@ export const InspectorDetailRow: React.FC<{
 	);
 };
 
-const INLINE_LABEL_BUTTON_MARGIN = 4;
-
 const inlineLabelButton: React.CSSProperties = {
 	alignItems: 'center',
 	appearance: 'none',
@@ -262,10 +263,10 @@ const inlineLabelButton: React.CSSProperties = {
 	gap: 8,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
 	lineHeight: '18px',
-	margin: `0 ${INLINE_LABEL_BUTTON_MARGIN}px`,
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING - INLINE_LABEL_BUTTON_MARGIN}px`,
+	margin: `0 ${INSPECTOR_CONTROL_MARGIN}px`,
+	padding: `0 ${INSPECTOR_CONTROL_PADDING}px`,
 	textAlign: 'left',
-	width: `calc(100% - ${INLINE_LABEL_BUTTON_MARGIN * 2}px)`,
+	width: `calc(100% - ${INSPECTOR_CONTROL_MARGIN * 2}px)`,
 };
 
 const inlineLabelButtonDisabled: React.CSSProperties = {

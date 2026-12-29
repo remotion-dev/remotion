@@ -16,7 +16,7 @@ import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BLACK_ALPHA_60,
-	SUBTLE_DIVIDER_BORDER,
+	DIVIDER_BORDER,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
 	TRANSPARENT,
@@ -70,7 +70,7 @@ const shortcutSectionTitle: React.CSSProperties = {
 
 const shortcutRow: React.CSSProperties = {
 	alignItems: 'center',
-	borderBottom: SUBTLE_DIVIDER_BORDER,
+	borderBottom: DIVIDER_BORDER,
 	columnGap: 4,
 	display: 'grid',
 	gridTemplateColumns: 'minmax(0, 1fr) minmax(76px, max-content) 14px',
@@ -136,7 +136,7 @@ const chordButton: React.CSSProperties = {
 	alignItems: 'center',
 	background: TRANSPARENT,
 	border: 0,
-	cursor: 'pointer',
+	cursor: 'default',
 	display: 'flex',
 	font: 'inherit',
 	margin: 0,
@@ -170,10 +170,11 @@ const ShortcutChords: React.FC<{
 		return <span style={emptyShortcut}>Unassigned</span>;
 	}
 
+	const uniqueChords = new Map(values.map((keys) => [keys.join('-'), keys]));
 	return (
 		<span style={chords}>
-			{values.map((keys, chordIndex) => (
-				<React.Fragment key={keys.join('-')}>
+			{Array.from(uniqueChords, ([id, keys], chordIndex) => (
+				<React.Fragment key={id}>
 					{chordIndex > 0 ? <span style={alternative}>or</span> : null}
 					<span style={chord}>
 						{keys.map((keyboardKey) => (
@@ -483,6 +484,7 @@ export const KeyboardShortcutsSettings: React.FC<{
 											</span>
 											<span style={actionCell}>
 												<InlineDropdown
+													placement="cursor"
 													renderAction={(color) => <CaretDown color={color} />}
 													aria-label={`Actions for ${shortcut.action}`}
 													values={shortcutMenuItems}

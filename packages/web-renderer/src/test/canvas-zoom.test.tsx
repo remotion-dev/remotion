@@ -1,7 +1,13 @@
 import {useCurrentFrame} from 'remotion';
-import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import '../symbol-dispose';
+import {calculateObjectFit} from '../drawing/calculate-object-fit';
+import {
+	drawRoundedCanvas,
+	releaseCrop,
+	type ImageCropBuffer,
+} from '../drawing/draw-cropped-image';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {rotatedBitmap} from './fixtures/rotated-bitmap';
@@ -564,5 +570,191 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		for (const frame of [2, 1, 0])
 			await expectNativePixels({composition: rotatedBitmap, frame, scale: 1});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples rotated cover and contain like the equivalent pre-cropped bitmap',
+	async () => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: rotatedBitmap,
+					frame,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		for (const [frame, control] of [
+			[3, 5],
+			[4, 6],
+			[7, 5],
+			[8, 6],
+			[9, 10],
+		]) {
+			const expected = await render(control);
+			const actual = await render(frame);
+			expect(
+				(await compareNativePixels(expected, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the last column and row of a fractional rounded viewport at 4x',
+	() => {
+		const viewport = document.createElement('div');
+		viewport.style.cssText =
+			'position:absolute;width:80.25px;height:80.25px;overflow:hidden;border-radius:8px';
+		const wrapper = document.createElement('div');
+		wrapper.style.cssText =
+			'position:absolute;left:0;top:0;width:100px;height:100px';
+		const canvas = document.createElement('canvas');
+		canvas.width = 200;
+		canvas.height = 200;
+		canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+		canvas.getContext('2d')!.fillRect(0, 0, 200, 200);
+		wrapper.append(canvas);
+		viewport.append(wrapper);
+		document.body.append(viewport);
+		const buffers: ImageCropBuffer = new Map();
+		try {
+			const ctx = new OffscreenCanvas(500, 500).getContext('2d')!;
+			ctx.scale(4, 4);
+			ctx.rotate(0.15);
+			const fit = calculateObjectFit({
+				objectFit: 'fill',
+				visibleOverflow: null,
+				quantizePosition: null,
+				objectPosition: '50% 50%',
+				snapOrigin: null,
+				contentOffset: null,
+				zoom: 1,
+				containerSize: {width: 100, height: 100, left: 0, top: 0},
+				intrinsicSize: {width: 200, height: 200},
+			});
+			const draw = () =>
+				drawRoundedCanvas({
+					ctx,
+					canvas,
+					fit,
+					style: getComputedStyle(canvas),
+					buffers,
+				});
+			expect(draw()).toBe(true);
+			const layer = buffers.get(canvas)!.current;
+			expect(layer.getImageData(320, 160, 1, 1).data[3]).toBe(255);
+			expect(layer.getImageData(160, 320, 1, 1).data[3]).toBe(255);
+			// A fractional destination must put the right and bottom edges at
+			// 80.25px. Rounding the offset instead loses the final device pixel.
+			ctx.resetTransform();
+			ctx.clearRect(0, 0, 500, 500);
+			ctx.scale(4, 4);
+			ctx.rotate(0.00001);
+			wrapper.style.left = '-10.25px';
+			wrapper.style.top = '-10.25px';
+			fit.destX = -10.25;
+			fit.bitmap.x = -10.25;
+			fit.destY = -10.25;
+			fit.bitmap.y = -10.25;
+			expect(draw()).toBe(true);
+			expect(ctx.getImageData(320, 160, 1, 1).data[3]).toBe(255);
+			expect(ctx.getImageData(160, 320, 1, 1).data[3]).toBe(255);
+			wrapper.style.left = '0px';
+			wrapper.style.top = '0px';
+			// A local half-turn preserves the bounding box but reverses the crop.
+			canvas.style.transform = 'rotate(180deg)';
+			expect(draw()).toBe(false);
+		} finally {
+			releaseCrop(buffers, canvas);
+			viewport.remove();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'fits a zoomed canvas in layout pixels before doubling the export resolution',
+	async () => {
+		const render = async (
+			fit: boolean,
+			wrapped: boolean,
+			fadeHeight: number | null,
+		) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						id: 'ZoomedCanvasFit',
+						width: 32,
+						height: 32,
+						component: () => (
+							<div
+								style={
+									wrapped
+										? {
+												position: 'absolute',
+												width: 16,
+												height: fadeHeight ?? 16,
+												overflow: 'hidden',
+												opacity: fadeHeight === null ? 1 : 0.5,
+												transform: 'scale(2)',
+												transformOrigin: '0 0',
+											}
+										: {display: 'contents'}
+								}
+							>
+								<canvas
+									ref={(node) => {
+										if (!node) return;
+										const ctx = node.getContext('2d')!;
+										ctx.fillStyle = '#369';
+										ctx.fillRect(0, 0, 48, 27);
+										ctx.fillStyle = '#fc2';
+										ctx.fillRect(0, 0, 19, 12);
+									}}
+									width={48}
+									height={27}
+									style={{
+										position: 'absolute',
+										left: 0,
+										top: fit ? 0 : wrapped ? 4 : 8,
+										width: 16,
+										height: fit ? (fadeHeight ?? 16) : 9,
+										objectFit: fit ? 'contain' : 'fill',
+										transform: wrapped ? 'none' : 'scale(2)',
+										transformOrigin: '0 0',
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					scale: 2,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// The centered 16×9 image begins at 3.5 CSS pixels. Chromium rounds
+		// that edge to 4 before the 2× transform moves it to 8.
+		const control = await render(false, false, null);
+		for (const wrapped of [false, true]) {
+			const result = await compareNativePixels(
+				control,
+				await render(true, wrapped, null),
+			);
+			expect(result.mismatchedPixels).toBe(0);
+		}
+
+		// The letterbox also rounds to 4 when the container is 16.25px tall.
+		for (const height of [16, 16.25]) {
+			const faded = await compareNativePixels(
+				await render(false, true, height),
+				await render(true, true, height),
+			);
+			expect(faded.mismatchedPixels).toBe(0);
+		}
 	},
 );

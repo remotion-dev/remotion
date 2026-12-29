@@ -16,10 +16,7 @@ import {InlineAction} from '../InlineAction';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSelectedOutlineMove} from '../selected-outline-move';
 import {translateFieldKey} from '../selected-outline-types';
-import {
-	getCurrentDimensions,
-	getCurrentFrame,
-} from '../Timeline/imperative-state';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {
 	computeAlignmentDelta,
 	type AlignmentDirection,
@@ -65,6 +62,9 @@ const AlignmentButton: React.FC<{
 const AlignmentControlsUnmemoized: React.FC<{
 	readonly track: EditorLayer;
 }> = ({track}) => {
+	const {getCurrentFrame, getCurrentDimensions} = useTimelineRefs();
+
+	const portal = Internals.useCompositionPortal();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
 	const propStatusesRef = useContext(
@@ -148,7 +148,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 				return;
 			}
 
-			const compositionRect = Internals.portalNode().getBoundingClientRect();
+			const compositionRect = portal.getNode().getBoundingClientRect();
 			if (compositionRect.width === 0 || compositionRect.height === 0) {
 				showNotification(
 					'The composition preview is not ready for alignment.',
@@ -212,6 +212,9 @@ const AlignmentControlsUnmemoized: React.FC<{
 			dragOverridesRef,
 			updateDragOverrides,
 			setPropStatuses,
+			getCurrentFrame,
+			getCurrentDimensions,
+			portal,
 		],
 	);
 

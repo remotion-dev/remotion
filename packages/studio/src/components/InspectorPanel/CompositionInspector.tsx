@@ -16,6 +16,7 @@ import {MarkerIcon} from '../../icons/marker';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {SetSelectedModalContext} from '../../state/modals';
 import {fixLinkClassName} from '../fix-link-style';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
@@ -35,7 +36,7 @@ import type {UpdaterFunction} from '../RenderModal/SchemaEditor/ZodSwitch';
 import {WarningIndicatorButton} from '../RenderModal/WarningIndicatorButton';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
-import {getCurrentFrame} from '../Timeline/imperative-state';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {getCachedResolvedStack} from '../Timeline/use-resolved-stack';
 import {useDownloadProject} from '../use-download-project';
@@ -67,6 +68,8 @@ import {useCompositionActions} from './use-composition-actions';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const CompositionActions: React.FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {
 		canInsertAsset,
 		canInsertComposition,
@@ -221,8 +224,9 @@ export const CompositionDefaultPropsSection: React.FC<{
 		'composition-default-props',
 	);
 	const pendingScroll = useRef<(() => void) | null>(null);
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		expandDefaultPropsEditorRef,
+		activePanel ? expandDefaultPropsEditorRef : null,
 		() => (onExpanded) => {
 			if (expanded) {
 				onExpanded();

@@ -56,15 +56,8 @@ test.describe('render output dragging', () => {
 			});
 			await page.goto(STUDIO_URL);
 			await expect(page.getByRole('button', {name: 'Schema'})).toBeVisible();
-			await page.evaluate(() => {
-				window.localStorage.setItem(
-					'remotion.sidebarRightCollapsing.v2',
-					'expanded',
-				);
-				window.localStorage.setItem('remotion.sidebarPanel', 'renders');
-			});
-			await page.reload();
-			await expect(page.getByText('Jobs', {exact: true})).toBeVisible();
+			const renders = page.getByRole('button', {name: 'Renders', exact: true});
+			await renders.click();
 			const result = await apiCall('/api/register-client-render', {
 				id,
 				type: 'client-video',
@@ -108,9 +101,9 @@ test.describe('render output dragging', () => {
 					};
 				}),
 			).toEqual({
-				borderRadius: '4px',
+				borderRadius: '5px',
 				marginBottom: '1px',
-				marginLeft: '4px',
+				marginLeft: '5px',
 			});
 			const actionButtonCount = await actionButtons.count();
 			expect(actionButtonCount).toBeGreaterThan(0);
@@ -157,31 +150,16 @@ test.describe('render output dragging', () => {
 			await renderItem.dispatchEvent('dragend');
 			await expect(actionButtons).toHaveCount(actionButtonCount);
 
-			await page.getByRole('button', {name: 'Assets', exact: true}).click();
+			const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+			await renderItem.dispatchEvent('dragstart', {dataTransfer});
+			await page
+				.getByRole('button', {name: 'Assets', exact: true})
+				.dispatchEvent('dragenter', {dataTransfer});
 			const assetSelector = page.locator('[data-asset-selector]');
 			await expect(assetSelector).toBeVisible();
-			await renderItem.evaluate((element) => {
-				const target = document.querySelector('[data-asset-selector]');
-				if (!target) {
-					throw new Error('Asset selector not found');
-				}
-
-				const dataTransfer = new DataTransfer();
-				element.dispatchEvent(
-					new DragEvent('dragstart', {
-						bubbles: true,
-						cancelable: true,
-						dataTransfer,
-					}),
-				);
-				target.dispatchEvent(
-					new DragEvent('drop', {
-						bubbles: true,
-						cancelable: true,
-						dataTransfer,
-					}),
-				);
-			});
+			await assetSelector.dispatchEvent('drop', {dataTransfer});
+			await renderItem.dispatchEvent('dragend', {dataTransfer});
+			await dataTransfer.dispose();
 			await expect
 				.poll(() => {
 					if (!fs.existsSync(copiedAsset)) {
@@ -195,6 +173,7 @@ test.describe('render output dragging', () => {
 				page.getByText('render-output-drag-e2e.mp4', {exact: true}),
 			).toBeVisible();
 
+			await renders.click();
 			await page.evaluate(() => {
 				Object.defineProperty(navigator, 'userAgent', {
 					configurable: true,

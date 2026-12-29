@@ -12,10 +12,9 @@ import {installPackages} from '../api/install-package';
 import {restartStudio} from '../api/restart-studio';
 import {ShortcutHint} from '../error-overlay/remotion-overlay/ShortcutHint';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {SUBTLE_DIVIDER_BORDER, LIGHT_TEXT} from '../helpers/colors';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
+import {DIVIDER_BORDER, LIGHT_TEXT} from '../helpers/colors';
 import {useKeybinding} from '../helpers/use-keybinding';
-import {SetSelectedModalContext} from '../state/modals';
+import {canvasTabsRef} from './CanvasTabsRef';
 import {Checkbox} from './Checkbox';
 import {InstallablePackageComp} from './InstallablePackage';
 import {Flex, Row} from './layout';
@@ -45,11 +44,12 @@ const text: React.CSSProperties = {
 
 const footer: React.CSSProperties = {
 	flex: 'none',
+	minWidth: 0,
 };
 
 const packageRow: React.CSSProperties = {
 	alignItems: 'center',
-	borderBottom: SUBTLE_DIVIDER_BORDER,
+	borderBottom: DIVIDER_BORDER,
 	display: 'flex',
 	gap: 10,
 	minHeight: 52,
@@ -87,7 +87,6 @@ export const InstallPackageSettings: React.FC<{
 
 	const [map, setMap] = React.useState<Record<string, boolean>>({});
 	const {previewServerState: ctx} = useContext(StudioServerConnectionCtx);
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
 
 	const selectedPackages = Object.keys(map).filter((pkg) => map[pkg]);
 	const selectedPackageSpecs = selectedPackages.map((name) => ({
@@ -98,7 +97,7 @@ export const InstallPackageSettings: React.FC<{
 	const onClick = useCallback(async () => {
 		if (state.type === 'done') {
 			if (packageManager === null) {
-				setSelectedModal(null);
+				canvasTabsRef.current?.closeTab({type: 'settings'});
 				return;
 			}
 
@@ -118,13 +117,7 @@ export const InstallPackageSettings: React.FC<{
 		} catch (err) {
 			setState({type: 'error', error: err as Error});
 		}
-	}, [
-		packageManager,
-		selectedPackageSpecs,
-		selectedPackages,
-		setSelectedModal,
-		state.type,
-	]);
+	}, [packageManager, selectedPackageSpecs, selectedPackages, state.type]);
 
 	const canSelectPackages = state.type === 'idle' && ctx.type === 'connected';
 
@@ -134,7 +127,7 @@ export const InstallPackageSettings: React.FC<{
 
 	const {registerKeybinding} = useKeybinding();
 	useEffect(() => {
-		if (disabled) {
+		if (disabled || !footerContainer) {
 			return;
 		}
 
@@ -153,7 +146,7 @@ export const InstallPackageSettings: React.FC<{
 		return () => {
 			enter.unregister();
 		};
-	}, [disabled, onClick, registerKeybinding]);
+	}, [disabled, footerContainer, onClick, registerKeybinding]);
 	const installablePackages = Object.entries(installableMap).filter(
 		([, install]) => install,
 	);
@@ -267,13 +260,7 @@ export const InstallPackageSettings: React.FC<{
 			</div>
 			{footerContainer
 				? ReactDOM.createPortal(
-						<ModalFooterContainer
-							style={
-								getStudioExperimentalNewLayout()
-									? {...footer, minWidth: 0}
-									: footer
-							}
-						>
+						<ModalFooterContainer style={footer}>
 							<Row align="center">
 								{state.type === 'idle' ? (
 									<span

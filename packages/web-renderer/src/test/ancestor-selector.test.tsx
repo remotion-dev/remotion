@@ -5,8 +5,9 @@ import {
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
 import {renderFramesOnWeb} from '../render-still-on-web';
+import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {ancestorSelector} from './fixtures/ancestor-selector';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {captureNativeReference} from './native-reference';
 
 test('measurement preserves element and ancestor attribute selectors', async () => {
 	// The last frame requires a full-precision Typed OM matrix.
@@ -21,15 +22,25 @@ test('measurement preserves element and ancestor attribute selectors', async () 
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
+	// Keep all exports in the same session to exercise changes to ancestor
+	// attributes between frames. Only the native reference is captured together.
+	const grid = makeNativeGrid(
+		{
+			columns: length,
+			cases: Array.from({length}, (_, frame) => ({
+				composition: ancestorSelector,
+				frame,
+			})),
+		},
+		'white',
+	);
+	const native = await captureNativeReference(grid, 0, {omitBackground: false});
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
 	for (const [frame, result] of frames.entries()) {
-		const native = await captureNativeReference(ancestorSelector, frame, {
-			omitBackground: false,
-		});
-		const actual = await result.blob({format: 'png'});
-		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-			0,
-		);
+		ctx.drawImage(await result.canvas(), frame * grid.cellWidth, 0);
 	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
 });
 
 for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {

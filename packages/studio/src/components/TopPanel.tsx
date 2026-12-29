@@ -1,21 +1,18 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
-import {useBreakpoint} from '../helpers/use-breakpoint';
+import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
+import {PanelWidthContext} from '../helpers/use-breakpoint';
 import {
-	SIDEBAR_RESPONSIVE_BREAKPOINTS,
+	useSetInspectorVisible,
 	useResponsiveSidebarStatus,
 } from '../helpers/use-responsive-sidebar-status';
 import {RULER_WIDTH} from '../state/editor-rulers';
-import {SelectedModalContext} from '../state/modals';
+import {RenderOutputMetadataProvider} from '../state/render-output-metadata';
 import {SidebarContext} from '../state/sidebar';
 import {CanvasIfSizeIsAvailable} from './CanvasIfSizeIsAvailable';
-import {CanvasTabs} from './CanvasTabs';
-import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {useIsRulerVisible} from './EditorRuler/use-is-ruler-visible';
-import {ExplorerSplitter, MAX_SIDEBAR_WIDTH} from './ExplorerSplitter';
+import {MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH} from './ExplorerSplitter';
 import {FullscreenControls} from './FullscreenControls';
-import MobilePanel from './MobilePanel';
 import {ObserveDefaultProps} from './ObserveDefaultPropsContext';
 import {OptionsPanel} from './OptionsPanel';
 import {PreviewToolbar} from './PreviewToolbar';
@@ -31,21 +28,25 @@ const container: React.CSSProperties = {
 	flex: 1,
 };
 
+const floatingInspector: React.CSSProperties = {
+	position: 'absolute',
+	top: 0,
+	bottom: 0,
+	right: 0,
+	width: MIN_SIDEBAR_WIDTH,
+	display: 'flex',
+	flexDirection: 'column',
+	background: BACKGROUND,
+	boxShadow: SHADOW_BLACK,
+	zIndex: 1,
+};
 const row: React.CSSProperties = {
+	position: 'relative',
 	display: 'flex',
 	flexDirection: 'row',
 	flex: 1,
 	minHeight: 0,
 };
-
-const canvasPanel: React.CSSProperties = {
-	display: 'flex',
-	flex: 1,
-	flexDirection: 'column',
-	minHeight: 0,
-};
-
-const MIN_SIDEBAR_WIDTH = 250;
 
 const TopPanelInner: React.FC<{
 	readonly readOnlyStudio: boolean;
@@ -53,19 +54,9 @@ const TopPanelInner: React.FC<{
 	readonly drawRef: React.Ref<HTMLDivElement>;
 	readonly bufferStateDelayInMilliseconds: number;
 }> = ({readOnlyStudio, onMounted, drawRef, bufferStateDelayInMilliseconds}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
-	const selectedModal = useContext(SelectedModalContext);
-	const {
-		leftSidebarOverlayOpen,
-		setLeftSidebarOverlayOpen,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		setSidebarCollapsedDuringDrag,
-		sidebarCollapsedStateRight,
-	} = useContext(SidebarContext);
+	const {setSidebarCollapsedDuringDrag} = useContext(SidebarContext);
+	const setInspectorVisible = useSetInspectorVisible();
 	const rulersAreVisible = useIsRulerVisible();
-	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
@@ -87,35 +78,13 @@ const TopPanelInner: React.FC<{
 		[rulersAreVisible],
 	);
 
-	const closeLeftSidebarOverlay = useCallback(() => {
-		setLeftSidebarOverlayOpen(false);
-	}, [setLeftSidebarOverlayOpen]);
-
-	useEffect(() => {
-		if (!experimentalLayout && selectedModal !== null) {
-			closeLeftSidebarOverlay();
-		}
-	}, [closeLeftSidebarOverlay, experimentalLayout, selectedModal]);
-
 	const onCollapseRight = useCallback(() => {
-		if (
-			isNarrowLayout &&
-			rightSidebarTemporaryExpansion &&
-			sidebarCollapsedStateRight === 'responsive'
-		) {
-			setRightSidebarTemporaryExpansion(false);
-			return;
-		}
+		setInspectorVisible(false);
+	}, [setInspectorVisible]);
 
-		setSidebarCollapsedState({left: null, right: 'collapsed'});
-	}, [
-		isNarrowLayout,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-	]);
-
+	const panelWidth = useContext(PanelWidthContext);
+	const floating = panelWidth !== null && panelWidth < MIN_SIDEBAR_WIDTH + 180;
+	const showInspector = actualStateRight === 'expanded';
 	const canvasAndInspector = (
 		<SplitterContainer
 			header={null}
@@ -131,15 +100,12 @@ const TopPanelInner: React.FC<{
 			orientation="vertical"
 		>
 			<SplitterElement sticky={null} type="flexer">
-				<div style={canvasPanel}>
-					{experimentalLayout ? null : <CanvasTabs />}
-					<div ref={drawRef} style={canvasContainerStyle}>
-						<CanvasIfSizeIsAvailable />
-						<FullscreenControls />
-					</div>
+				<div ref={drawRef} style={canvasContainerStyle}>
+					<CanvasIfSizeIsAvailable />
+					<FullscreenControls />
 				</div>
 			</SplitterElement>
-			{actualStateRight === 'expanded' ? (
+			{showInspector && !floating ? (
 				<SplitterHandle
 					label="Preview area width"
 					allowToCollapse="right"
@@ -147,7 +113,7 @@ const TopPanelInner: React.FC<{
 					onCollapseDuringDrag={setSidebarCollapsedDuringDrag}
 				/>
 			) : null}
-			{actualStateRight === 'expanded' ? (
+			{showInspector && !floating ? (
 				<SplitterElement sticky={null} type="anti-flexer">
 					<OptionsPanel readOnlyStudio={readOnlyStudio} />
 				</SplitterElement>
@@ -165,32 +131,20 @@ const TopPanelInner: React.FC<{
 			readOnlyStudio={readOnlyStudio}
 		>
 			<div style={container}>
-				{!experimentalLayout &&
-				leftSidebarOverlayOpen &&
-				selectedModal === null ? (
-					<MobilePanel
-						readOnlyStudio={readOnlyStudio}
-						onClose={closeLeftSidebarOverlay}
-					/>
-				) : null}
 				<div style={row}>
-					{experimentalLayout ? (
-						canvasAndInspector
-					) : (
-						<ExplorerSplitter
-							header={null}
-							readOnlyStudio={readOnlyStudio}
-							hideSidebar={false}
-						>
-							{canvasAndInspector}
-						</ExplorerSplitter>
-					)}
+					<RenderOutputMetadataProvider>
+						{canvasAndInspector}
+						{showInspector && floating ? (
+							<div style={floatingInspector}>
+								<OptionsPanel readOnlyStudio={readOnlyStudio} />
+							</div>
+						) : null}
+					</RenderOutputMetadataProvider>
 				</div>
 				<PreviewToolbar
 					bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}
 					readOnlyStudio={readOnlyStudio}
 				/>
-				<TitleUpdater />
 			</div>
 		</ObserveDefaultProps>
 	);

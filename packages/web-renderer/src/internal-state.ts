@@ -1,10 +1,29 @@
 import type {ProjectedOrigin} from './drawing/calculate-transforms';
+import type {BackdropFilter} from './drawing/draw-backdrop-filter';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
+
+export type BackdropLayer = {
+	// A root samples its parent for its own filter only. Otherwise descendants
+	// can read through this layer, including everything painted here so far.
+	root: {element: Element; filter: BackdropFilter} | null;
+	outer: BackdropLayer | null;
+	// A foreground filter or blend needs the sampled image separately
+	// until its own transparent group has finished painting.
+	underlay: {canvas: OffscreenCanvas | null} | null;
+	canvas: OffscreenCanvas;
+	parent: DOMRect;
+	parentScale: number;
+	rect: DOMRect;
+	scale: number;
+	matrix: DOMMatrix;
+	origin: {x: number; y: number} | null;
+	masked: boolean;
+};
 
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
@@ -80,6 +99,7 @@ export const makeInternalState = ({
 		textPivotRoot: null as Element | null,
 		textPivotY: null as number | null,
 		projectedOrigin: null as ProjectedOrigin | null,
+		willBeProjected: false,
 		flatProjection: null as {
 			root: Element;
 			solid: {rect: DOMRect; color: string} | null;
@@ -96,6 +116,7 @@ export const makeInternalState = ({
 		zoomedCanvas: null as HTMLCanvasElement | null,
 		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
+		uniformCellBorders: new WeakMap<HTMLTableElement, boolean>(),
 		fillClips: new WeakMap<Element, DOMRect>(),
 		overflowClips: new Set<
 			(
@@ -114,20 +135,7 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
-		generatedOpacity: null as {
-			host: Element;
-			value: number;
-			applied: boolean;
-		} | null,
-		projectedBackdrop: null as {
-			element: Element;
-			canvas: OffscreenCanvas;
-			parent: DOMRect;
-			origin: {x: number; y: number} | null;
-			rect: DOMRect;
-			matrix: DOMMatrix;
-		} | null,
-		generatedHostMatrix: null as DOMMatrix | null,
+		projectedBackdrop: null as BackdropLayer | null,
 		backdropRoot: null as {
 			element: Element;
 			tinted: boolean;

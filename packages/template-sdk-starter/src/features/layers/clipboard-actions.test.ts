@@ -55,6 +55,30 @@ const originalNavigator = Object.getOwnPropertyDescriptor(
 );
 const originalClipboardItem = globalThis.ClipboardItem;
 
+/** The browser writes what the listeners set, if one prevented the default. */
+const createClipboardEvent = () => {
+  const data: Record<string, string> = {};
+  let prevented = false;
+  const event = {
+    clipboardData: {
+      setData: (type: string, value: string) => {
+        data[type] = value;
+      },
+    },
+    preventDefault: () => {
+      prevented = true;
+    },
+  } as unknown as ClipboardEvent;
+  return {
+    event,
+    finish: () => {
+      if (prevented) {
+        clipboard = { text: data["text/plain"], html: data["text/html"] };
+      }
+    },
+  };
+};
+
 beforeAll(() => {
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
@@ -285,8 +309,10 @@ test("copied effects are appended to a layer in one edit", async () => {
 test("cut effects return to their place, and the selected effect stays selected", async () => {
   const project = openProject();
   const items = [project.effect("A", 0)];
-  await project.actions.cutItems(items, project.deleteItems);
+  const cut = createClipboardEvent();
+  void project.actions.cutItems(items, project.deleteItems, cut.event);
   expect(project.deleted).toEqual([items]);
+  cut.finish();
   expect(project.file()).toBe(source);
 
   await project.actions.pasteOntoItems([project.effect("A", 1)], clipboard);
@@ -299,10 +325,13 @@ test("cut effects return to their place, and the selected effect stays selected"
 
 test("a refused cut deletes nothing and leaves the clipboard alone", async () => {
   const project = openProject();
+  const cut = createClipboardEvent();
   await project.actions.cutItems(
     [project.effect("Computed", 0)],
     project.deleteItems,
+    cut.event,
   );
+  cut.finish();
   expect(project.deleted).toEqual([]);
   expect(clipboard).toEqual({ text: "", html: "" });
   expect(project.notices).toEqual([
@@ -310,15 +339,60 @@ test("a refused cut deletes nothing and leaves the clipboard alone", async () =>
   ]);
 });
 
+test("effects that are cut in the editor and pasted at once are pasted, and a second cut does not delete the next effect", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.effect("D", 0)]);
+  project.select([project.effect("A", 1)]);
+  const cut = createClipboardEvent();
+  void project.actions.cutItems(
+    project.selection(),
+    project.deleteEffects,
+    cut.event,
+  );
+  cut.finish();
+  expect(
+    await project.actions.pasteOntoItems(project.selection(), clipboard),
+  ).toBe(true);
+  expect(project.edits()).toBe(2);
+  expect(project.compactFile()).toContain(
+    "effects={[brightness({amount:0.2}),invert({}),brightness({amount:interpolate(",
+  );
+  expect(project.selection()).toEqual([project.layer("A")]);
+
+  project.select([project.effect("A", 0)]);
+  for (let i = 0; i < 2; i++) {
+    const again = createClipboardEvent();
+    void project.actions.cutItems(
+      project.selection(),
+      project.deleteEffects,
+      again.event,
+    );
+    again.finish();
+  }
+  expect(project.edits()).toBe(3);
+  expect(project.compactFile()).toContain(
+    'name="A"width={100}effects={[invert({}),brightness({amount:interpolate(',
+  );
+  expect(project.selection()).toEqual([project.layer("A")]);
+});
+
 test("nothing is deleted if the clipboard cannot be written", async () => {
   const project = openProject();
   writing = Promise.reject(new Error("Denied"));
-  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  await project.actions.cutItems(
+    [project.effect("A", 0)],
+    project.deleteItems,
+    null,
+  );
   expect(project.deleted).toEqual([]);
   expect(project.notices).toEqual(["Error: Could not cut: Denied"]);
 
   writing = Promise.resolve();
-  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  await project.actions.cutItems(
+    [project.effect("A", 0)],
+    project.deleteItems,
+    null,
+  );
   expect(project.deleted.length).toBe(1);
 });
 
@@ -330,12 +404,35 @@ test("a second cut while the clipboard is written does not delete the next effec
   });
   const items = [project.effect("A", 0)];
   const cuts = [
-    project.actions.cutItems(items, project.deleteItems),
-    project.actions.cutItems(items, project.deleteItems),
+    project.actions.cutItems(items, project.deleteItems, null),
+    project.actions.cutItems(items, project.deleteItems, null),
   ];
   expect(project.deleted).toEqual([]);
   finish();
   await Promise.all(cuts);
+  expect(project.deleted).toEqual([items]);
+});
+
+test("a cut in the editor while a cut from the preview is written does not delete the next effect", async () => {
+  const project = openProject();
+  let finish = () => {};
+  writing = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const items = [project.effect("A", 0)];
+  const previewCut = project.actions.cutItems(items, project.deleteItems, null);
+  let prevented = false;
+  const event = {
+    clipboardData: { setData: () => {} },
+    preventDefault: () => {
+      prevented = true;
+    },
+  } as unknown as ClipboardEvent;
+  await project.actions.cutItems(items, project.deleteItems, event);
+  expect(prevented).toBe(false);
+  expect(project.deleted).toEqual([]);
+  finish();
+  await previewCut;
   expect(project.deleted).toEqual([items]);
 });
 
@@ -346,7 +443,7 @@ test("an edit while the clipboard is written does not make the cut delete anothe
     finish = resolve;
   });
   const items = [project.effect("A", 0)];
-  const cut = project.actions.cutItems(items, project.deleteEffects);
+  const cut = project.actions.cutItems(items, project.deleteEffects, null);
   project.deleteEffects(items);
   const afterDelete = project.file();
   finish();
@@ -361,7 +458,11 @@ test("an edit while the clipboard is written does not make the cut delete anothe
 
 test("a paste while the clipboard is written waits for the cut and pastes it", async () => {
   const project = openProject();
-  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  await project.actions.cutItems(
+    [project.effect("A", 0)],
+    project.deleteItems,
+    null,
+  );
   const older = clipboard;
   let finish = () => {};
   writing = new Promise((resolve) => {
@@ -370,7 +471,7 @@ test("a paste while the clipboard is written waits for the cut and pastes it", a
 
   const items = [project.effect("A", 1)];
   project.select(items);
-  const cut = project.actions.cutItems(items, project.deleteEffects);
+  const cut = project.actions.cutItems(items, project.deleteEffects, null);
   const paste = project.actions.pasteOntoItems(items, older);
   expect(project.edits()).toBe(0);
   finish();
@@ -383,7 +484,7 @@ test("a paste while the clipboard is written waits for the cut and pastes it", a
   expect(project.selection()).toEqual([project.layer("A")]);
 
   // The layer that was selected after the shortcut is still the target.
-  const cutAgain = project.actions.cutItems(items, project.deleteEffects);
+  const cutAgain = project.actions.cutItems(items, project.deleteEffects, null);
   const pasteOntoB = project.actions.pasteOntoItems(
     [project.layer("B")],
     older,
@@ -402,7 +503,7 @@ test("a paste while a cut fails uses the clipboard that is still there", async (
   const older = clipboard;
   const items = [project.effect("A", 1)];
   writing = Promise.reject(new Error("Denied"));
-  const cut = project.actions.cutItems(items, project.deleteEffects);
+  const cut = project.actions.cutItems(items, project.deleteEffects, null);
   const paste = project.actions.pasteOntoItems([project.layer("B")], older);
   await cut;
   expect(await paste).toBe(true);
@@ -555,6 +656,7 @@ test("keyframes that are pasted during a cut go to where the playhead was", asyn
   const cut = project.actions.cutItems(
     [project.effect("Effect", 0)],
     project.deleteEffects,
+    null,
   );
   project.seek(30);
   const paste = project.actions.pasteOntoItems(
@@ -581,6 +683,7 @@ test("keyframes and easings that cannot be copied or pasted change nothing", asy
   await project.actions.cutItems(
     [project.keyframe("Source", null, 10)],
     project.deleteItems,
+    null,
   );
   expect(clipboard.text).toBe("");
   expect(project.deleted).toEqual([]);

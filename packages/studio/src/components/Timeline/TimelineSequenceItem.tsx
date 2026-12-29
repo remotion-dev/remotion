@@ -71,6 +71,7 @@ import {
 import {useSelectComposition} from '../InitialCompositionLoader';
 import {Spacing} from '../layout';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {usePanelActions} from '../panel-menu-items';
 import {reorderSequence} from '../reorder-sequence-api';
 import {
 	canEditSelectedOutlineCrop,
@@ -79,6 +80,7 @@ import {
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useAddEffect} from '../use-add-effect';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
@@ -90,7 +92,6 @@ import {
 import {getSequenceSplitMenuItem} from './get-sequence-split-menu-item';
 import {getSequenceUnwrapMenuItem} from './get-sequence-unwrap-menu-item';
 import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
-import {getCurrentFrame} from './imperative-state';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {saveSequenceProps} from './save-sequence-prop';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
@@ -99,11 +100,8 @@ import {
 	splitSelectedTimelineItems,
 } from './split-selected-timeline-item';
 import {getTimelineAssetLinkInfo} from './timeline-asset-link';
-import {timelineVerticalScroll} from './timeline-refs';
-import {
-	EDGE_SCROLL_VERTICAL_INCREMENT,
-	startTimelineEdgeAutoScroll,
-} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
+import {EDGE_SCROLL_VERTICAL_INCREMENT} from './timeline-scroll-logic';
 import {getTimelineSequenceHeight} from './timeline-track-groups';
 import {TimelineDuplicateCount} from './TimelineDuplicateCount';
 import {
@@ -372,6 +370,9 @@ const TimelineSequenceItemInner: React.FC<{
 	numberOfHiddenDuplicates,
 	showProvisionalVisibilityToggle,
 }) => {
+	const {getCurrentFrame, timelineVerticalScroll, startTimelineEdgeAutoScroll} =
+		useTimelineRefs();
+
 	const isPackedTrack = sequence.timelineTrack?.role === 'track';
 	const nodePath = nodePathInfo?.sequenceSubscriptionKey ?? null;
 	const calculateTimeline = useTimelineCalculator();
@@ -403,6 +404,7 @@ const TimelineSequenceItemInner: React.FC<{
 	const effectsShortcut = useKeyboardShortcutLabel('selectEffects');
 	const {isHighestContext} = useKeybinding();
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const getAssetContextMenu = useAssetTimelineContextMenu();
 	const selectComposition = useSelectComposition();
 	const deleteTimelineItems = useDeleteTimelineItems();
@@ -437,8 +439,8 @@ const TimelineSequenceItemInner: React.FC<{
 	const sequenceReorderWrapperRef = useRef<HTMLDivElement>(null);
 	const stopPointerSession = useRef<(() => void) | null>(null);
 	const suppressNextClick = useRef(false);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
 		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
@@ -559,6 +561,7 @@ const TimelineSequenceItemInner: React.FC<{
 		selectedItems,
 		selectedSequenceNodePathInfos,
 		sequencesRef,
+		getCurrentFrame,
 	]);
 
 	const onDeleteSequenceFromSource = useCallback(() => {
@@ -937,6 +940,8 @@ const TimelineSequenceItemInner: React.FC<{
 			sequence.id,
 			timelineRowsRef,
 			validatedLocation?.source,
+			timelineVerticalScroll,
+			startTimelineEdgeAutoScroll,
 		],
 	);
 
@@ -1016,7 +1021,7 @@ const TimelineSequenceItemInner: React.FC<{
 				],
 				setPropStatuses,
 				clientId: previewServerState.clientId,
-				actionLabel: newValue ? 'Hide sequence' : 'Show sequence',
+				actionLabel: newValue ? 'Hide item' : 'Show item',
 			});
 		},
 		[
@@ -1152,6 +1157,7 @@ const TimelineSequenceItemInner: React.FC<{
 			selectComposition,
 			sequence,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 
@@ -1399,22 +1405,14 @@ const TimelineSequenceItemInner: React.FC<{
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
 					openInCodingAgent,
 					openInEditor,
 					originalLocation,
+					getOpenInPanelItem: openItem,
 					selectAsset,
 					sequence,
 					sourceActions: isStudioInteractivityEnabled()
@@ -1510,7 +1508,7 @@ const TimelineSequenceItemInner: React.FC<{
 			canAddEffect,
 			canCrop,
 			canRotate,
-			canConfigureApps,
+			onConfigureApps,
 			canOpenInEditor,
 			canRenameThisSequence,
 			codingAgentInfo,
@@ -1546,6 +1544,7 @@ const TimelineSequenceItemInner: React.FC<{
 			previewServerState,
 			propStatusesForOverride,
 			rotateShortcut,
+			openItem,
 			selectAsset,
 			selectable,
 			selected,
@@ -1557,6 +1556,7 @@ const TimelineSequenceItemInner: React.FC<{
 			setSelectedModal,
 			setPropStatuses,
 			validatedLocation,
+			getCurrentFrame,
 		],
 	);
 	const canDropEffect =

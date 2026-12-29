@@ -79,7 +79,6 @@ const initialSettings: ConfigFileStudioSettings = {
 	audioLatencyHint: null,
 	beepOnFinish: null,
 	enableCrossSiteIsolation: null,
-	experimentalNewLayout: null,
 	sequenceActivityLimit: null,
 	interactivityEnabled: null,
 	keyboardShortcutsEnabled: null,
@@ -87,7 +86,6 @@ const initialSettings: ConfigFileStudioSettings = {
 	maxTimelineTracks: null,
 	numberOfSharedAudioTags: null,
 	rspack: null,
-	canvasTabsEnabled: null,
 	showDiagnostics: null,
 };
 
@@ -272,8 +270,6 @@ export const StudioSettings: React.FC = () => {
 				'setSequenceActivityLimit',
 				committedNumberSettings.sequenceActivityLimit,
 			),
-			update('setCanvasTabsEnabled', settings.canvasTabsEnabled),
-			update('setExperimentalNewLayout', settings.experimentalNewLayout),
 			update('setLogLevel', settings.logLevel),
 		].filter((item) => editedSetters.has(item.setter));
 
@@ -338,22 +334,6 @@ export const StudioSettings: React.FC = () => {
 							changeSetting(
 								'interactivityEnabled',
 								'setInteractivityEnabled',
-								event.target.checked ? null : false,
-							)
-						}
-					/>
-				</div>
-			</SettingsRow>
-			<SettingsRow settingId="canvasTabsEnabled">
-				<div style={rightRow}>
-					<Checkbox
-						inputId="remotion-setting-canvasTabsEnabled-control"
-						checked={settings.canvasTabsEnabled !== false}
-						name="Composition Tabs"
-						onChange={(event) =>
-							changeSetting(
-								'canvasTabsEnabled',
-								'setCanvasTabsEnabled',
 								event.target.checked ? null : false,
 							)
 						}
@@ -601,22 +581,6 @@ export const StudioSettings: React.FC = () => {
 				}))}
 				value={settings.logLevel}
 			/>
-			<SettingsRow settingId="experimentalNewLayout">
-				<div style={rightRow}>
-					<Checkbox
-						inputId="remotion-setting-experimentalNewLayout-control"
-						checked={settings.experimentalNewLayout === true}
-						name={settingsCatalog.experimentalNewLayout.name}
-						onChange={(event) =>
-							changeSetting(
-								'experimentalNewLayout',
-								'setExperimentalNewLayout',
-								event.target.checked ? true : null,
-							)
-						}
-					/>
-				</div>
-			</SettingsRow>
 			<p style={sectionTitle}>Debug</p>
 			<SettingsRow settingId="showDiagnostics">
 				<div style={{...rightRow, gap: 8}}>

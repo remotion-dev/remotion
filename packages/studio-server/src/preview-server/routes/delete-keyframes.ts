@@ -254,12 +254,6 @@ export const deleteKeyframes = ({
 		});
 	}
 
-	const [firstKeyframe] =
-		sequenceKeyframes.length > 0 ? sequenceKeyframes : effectKeyframes;
-	if (!firstKeyframe) {
-		throw new Error('No keyframes were specified for deletion');
-	}
-
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -269,7 +263,7 @@ export const deleteKeyframes = ({
 		remotionRoot,
 		actionLabel:
 			totalKeyframes === 1
-				? `Delete ${firstKeyframe.key} keyframe at frame ${firstKeyframe.frame}`
+				? 'Delete keyframe'
 				: `Delete ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0

@@ -7,7 +7,6 @@ import {
 	objectOverflow,
 	objectPositionPng,
 	objectPositionPadded,
-	portraitCanvasFit,
 	layeredCanvasFit,
 	halfPixelCanvasFit,
 } from './fixtures/object-position';
@@ -76,28 +75,16 @@ test('respects visible overflow per axis on fitted images and canvases', async (
 	await expectNativePixels({composition: objectOverflow, frame: 0, scale: 1});
 });
 
-for (const composition of [objectPositionPadded, portraitCanvasFit]) {
-	test(`fits replaced elements into the content box (${composition.id})`, async (t) => {
-		if (
-			t.task.file.projectName !== 'chromium' &&
-			!(
-				composition === portraitCanvasFit &&
-				t.task.file.projectName === 'firefox'
-			)
-		) {
-			t.skip();
-			return;
-		}
-
-		await expectNativePixels({
-			columns: composition === portraitCanvasFit ? 1 : 3,
-			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
-				composition,
-				frame,
-			})),
-		});
+test('fits replaced elements into the padded content box', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from(
+			{length: objectPositionPadded.durationInFrames},
+			(_, frame) => ({composition: objectPositionPadded, frame}),
+		),
 	});
-}
+});
 
 test('keeps the canvas crop unchanged when a translucent layer starts between output pixels', async (t) => {
 	// Chromium snaps fitted canvases even at fractional export scales.

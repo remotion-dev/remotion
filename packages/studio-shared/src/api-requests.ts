@@ -324,9 +324,15 @@ export type UpdateDefaultPropsRequest = {
 
 export type UpdateDefaultPropsResponse = CompositionEditResponse;
 
+export type CompositionRename = {
+	readonly type: 'rename-composition';
+	readonly from: string;
+	readonly to: string;
+};
+
 export type UndoRedoNavigation = {
-	undoRoute: string;
-	redoRoute: string;
+	undoRoute: string | CompositionRename;
+	redoRoute: string | CompositionRename;
 };
 
 type CompositionEditRequest = {
@@ -1706,7 +1712,7 @@ export type UndoResponse =
 			sequenceProps?: SequencePropsSubscriptionUpdate[];
 			success: true;
 			nodePathMutation: SequenceNodePathMutation | null;
-			route: string | null;
+			route: UndoRedoNavigation['undoRoute'] | null;
 	  }
 	| {
 			success: false;
@@ -1722,7 +1728,7 @@ export type RedoResponse =
 			sequenceProps?: SequencePropsSubscriptionUpdate[];
 			success: true;
 			nodePathMutation: SequenceNodePathMutation | null;
-			route: string | null;
+			route: UndoRedoNavigation['redoRoute'] | null;
 	  }
 	| {
 			success: false;

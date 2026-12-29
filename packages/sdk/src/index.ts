@@ -76,6 +76,27 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
+export {
+	getCanvasLayerScale,
+	getCanvasLayerScaleEdge,
+	startCanvasLayerScaleDrag,
+} from './canvas-layer-scale';
+export type {
+	CanvasLayerScale,
+	CanvasLayerScaleEdge,
+	CanvasLayerScaleReason,
+	CanvasLayerScaledLayers,
+	CanvasOutlineEdge,
+} from './canvas-layer-scale';
+export {
+	getCanvasLayerRotation,
+	getCanvasLayerRotationPivot,
+	startCanvasLayerRotationDrag,
+} from './canvas-layer-rotation';
+export type {
+	CanvasLayerRotation,
+	CanvasLayerRotationReason,
+} from './canvas-layer-rotation';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {
 	CanvasOutlines,
@@ -162,6 +183,11 @@ export type {
 	TimelineEffectDuplicationOptions,
 	TimelineEffectDuplicationReason,
 } from './effects';
+export {getAssetType} from './asset-type';
+export type {AssetType} from './asset-type';
+export {getDroppedMediaUrl} from './dropped-media-url';
+export {getLayerAddition} from './layer-addition';
+export type {LayerAddition} from './layer-addition';
 export {
 	getTimelineDuplicatedSelection,
 	getTimelineLayerDuplication,
@@ -258,4 +284,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SelectedOutlineScaleDragState,
+	SelectedOutlineRotationDragState,
 } from './editor-internals';

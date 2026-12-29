@@ -163,7 +163,6 @@ export const getConfig = ({
 };
 
 type NewBundleOptions = {
-	experimentalNewLayout: boolean;
 	onProgress: (progress: number) => void;
 	ignoreRegisterRootWarning: boolean;
 	onDirectoryCreated: (dir: string) => void;
@@ -455,7 +454,6 @@ export const internalBundle = async (
 		audioContextMode: 'suspend-when-idle',
 		sampleRate: actualArgs.renderDefaults?.sampleRate ?? 48000,
 		studioRuntimeConfig: {
-			experimentalNewLayout: actualArgs.experimentalNewLayout,
 			doubleClickAction: null,
 			highContrast: null,
 			preferredEffectBackend: null,
@@ -468,7 +466,6 @@ export const internalBundle = async (
 			askAIEnabled: actualArgs.askAIEnabled,
 			elementLibraries: [],
 			bufferStateDelayInMilliseconds: actualArgs.bufferStateDelayInMilliseconds,
-			canvasTabsEnabled: true,
 			defaultCodingAgent: null,
 			defaultEditor: null,
 			interactivityEnabled: actualArgs.interactivityEnabled,
@@ -498,7 +495,6 @@ export async function bundle(...args: BundleArguments): Promise<string> {
 		NoReactInternals.ENABLE_V5_BREAKING_CHANGES,
 	);
 	const result = await internalBundle({
-		experimentalNewLayout: actualArgs.experimentalNewLayout ?? false,
 		bufferStateDelayInMilliseconds:
 			actualArgs.bufferStateDelayInMilliseconds ?? null,
 		enableCaching: actualArgs.enableCaching ?? true,

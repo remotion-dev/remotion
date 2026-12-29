@@ -3,7 +3,7 @@ import {Internals} from 'remotion';
 import {SELECTED_OUTLINE_SNAP_COLOR} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {EditorSnappingContext} from '../../state/editor-snapping';
-import {scrollableRef, sliderAreaRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
 type UpdateTimelineSnapFrame = (frame: number | null) => void;
@@ -34,6 +34,8 @@ const indicator: React.CSSProperties = {
 };
 
 export const TimelineSnapIndicator: React.FC = () => {
+	const {sliderAreaRef, scrollableRef} = useTimelineRefs();
+
 	const updateSnapFrameRef = useContext(TimelineSnapIndicatorContext);
 	const [frame, setFrame] = useState<number | null>(null);
 	const {editorSnapping} = useContext(EditorSnappingContext);

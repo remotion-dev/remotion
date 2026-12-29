@@ -294,12 +294,6 @@ export const moveKeyframes = ({
 		});
 	}
 
-	const [firstKeyframe] =
-		sequenceKeyframes.length > 0 ? sequenceKeyframes : effectKeyframes;
-	if (!firstKeyframe) {
-		throw new Error('No keyframes were specified for moving');
-	}
-
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -309,7 +303,7 @@ export const moveKeyframes = ({
 		remotionRoot,
 		actionLabel:
 			totalKeyframes === 1
-				? `Move ${firstKeyframe.key} keyframe from frame ${firstKeyframe.fromFrame} to frame ${firstKeyframe.toFrame}`
+				? 'Move keyframe'
 				: `Move ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0

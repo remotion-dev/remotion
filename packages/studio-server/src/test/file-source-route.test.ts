@@ -97,7 +97,6 @@ test('serves file source from an origin-less GET request', async () => {
 				askAIEnabled: false,
 				elementLibraries: [],
 				bufferStateDelayInMilliseconds: null,
-				canvasTabsEnabled: true,
 				defaultCodingAgent: null,
 				defaultEditor: null,
 				interactivityEnabled: true,

@@ -178,6 +178,43 @@ For image sequences, this is `null`; use `outputSequence`.
 
 `null` if the video is not yet rendered, a `string` containing a URL pointing to the final artifact if the video finished rendering.
 
+### `captionTrack`<AvailableFrom v="4.0.553" />
+
+Once a [render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
+
+`captionTrack` is `null` while rendering, for image sequences, or when [`captionTrackTooLarge`](#captiontracktoolarge) is `true`.
+
+### `captionTrackTooLarge`<AvailableFrom v="4.0.553" />
+
+`true` if Lambda omitted the track because including it would exceed the [6 MiB response limit](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html). Otherwise, `false`.
+
+If `captionTrackTooLarge` is `true`, call `getRenderProgress()` again with [`skipLambdaInvocation`](#skiplambdainvocation) set to `true` to read the track directly from S3.
+This requires [`s3:GetObject` permission](/docs/lambda/faster-progress-polling#requirements) on the render bucket.
+
+```ts twoslash title="get-caption-track.ts"
+import {getRenderProgress} from '@remotion/lambda/client';
+
+const input = {
+  renderId: 'd7nlc2y',
+  bucketName: 'remotionlambda-d9mafgx',
+  functionName: 'remotion-render-la8ffw',
+  region: 'us-east-1',
+} as const;
+
+let progress = await getRenderProgress(input);
+if (progress.captionTrackTooLarge) {
+  progress = await getRenderProgress({...input, skipLambdaInvocation: true});
+}
+
+if (progress.captionTrack) {
+  console.log(progress.captionTrack.captions);
+}
+```
+
+Alternatively, read the top-level `captionTrack` field from `s3://{bucketName}/renders/{renderId}/progress.json`.
+Use the `bucketName` and `renderId` returned by [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda#return-value).
+The [`progressJsonInConsole`](/docs/lambda/rendermediaonlambda#progressjsoninconsole) link opens the same file in the AWS console.
+
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 
 Details of the audio output when [`separateAudioTo`](/docs/lambda/rendermediaonlambda#separateaudioto) was used. Returns `null` until the render completes, or when no separate audio output was requested. `done` becomes `true` after both outputs have uploaded successfully.

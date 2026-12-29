@@ -19,7 +19,6 @@ const QuickSwitcher: React.FC<{
 		readonly fileTypes: {
 			readonly extensions: string[];
 			readonly description: string;
-			readonly importLabel: string;
 		} | null;
 		readonly onSelectFile: () => void;
 		readonly onSelected: (asset: StaticFile) => void;

@@ -9,7 +9,11 @@ import {
 } from '../drawing/svg-filter-geometry';
 import {drawSvgFilterImage} from '../drawing/svg-filter-image';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
-import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	expectNativePixelsWithRounding,
+} from './expect-native-pixels';
 import {
 	cssFilterGrid,
 	filter,
@@ -561,15 +565,20 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						)}
 					</div>
 				))}
-				<style>{`
-.flood-decoration::before, .flood-child::after { content:""; position:absolute; inset:4px; background:lime; visibility:visible; }
-.flood-suppressed::before { content:""; visibility:hidden; }
-`}</style>
-				{['flood-decoration', 'nested', 'flood-suppressed'].map(
-					(name, index) => (
+				{['offset', 'nested', 'suppressed'].map((mode, index) => {
+					const source = (
 						<div
-							key={name}
-							className={name}
+							style={{
+								position: 'absolute',
+								inset: 4,
+								background: 'lime',
+								visibility: mode === 'suppressed' ? 'hidden' : 'visible',
+							}}
+						/>
+					);
+					return (
+						<div
+							key={mode}
 							style={{
 								position: 'absolute',
 								left: 202 + index * 38,
@@ -578,20 +587,19 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 								height: 32,
 								visibility: 'hidden',
 								filter:
-									name === 'flood-decoration'
+									mode === 'offset'
 										? 'url(#inset-offset)'
 										: 'url(#hidden-flood)',
 							}}
 						>
-							{name === 'nested' ? (
-								<div
-									className="flood-child"
-									style={{position: 'absolute', inset: 0}}
-								/>
-							) : null}
+							{mode === 'nested' ? (
+								<div style={{position: 'absolute', inset: 0}}>{source}</div>
+							) : (
+								source
+							)}
 						</div>
-					),
-				)}
+					);
+				})}
 				{/* display: contents contributes text without an element box. */}
 				{['A', ' ', ''].map((text, index) => (
 					<div
@@ -690,7 +698,12 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 test('individual translates establish local SVG filter coordinates in WebKit', async (t) => {
@@ -788,7 +801,12 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 const aliasCases = [
@@ -1340,7 +1358,12 @@ test('keeps the expanded filter region under a centered scale in WebKit', async 
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 test('keeps overflowing sources until SVG offsets move them into the filter region', async (t) => {

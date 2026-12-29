@@ -14,11 +14,11 @@ import {createFolderTree} from '../../helpers/create-folder-tree';
 import {getPreviewFileType} from '../../helpers/get-preview-file-type';
 import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useCompositionsWithoutPendingDeletions} from '../../helpers/optimistic-composition-operations';
-import {pushUrl} from '../../helpers/url-state';
+import {getTabRoute, pushUrl} from '../../helpers/url-state';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {
 	makeSearchResults,
-	useMenuStructure,
+	useQuickSwitcherMenuStructure,
 } from '../../helpers/use-menu-structure';
 import {SetSelectedModalContext} from '../../state/modals';
 import {useSelectComposition} from '../InitialCompositionLoader';
@@ -80,9 +80,10 @@ const modeActive: React.CSSProperties = {
 	color: WHITE,
 };
 
+const searchHorizontalPadding = 16;
+
 const content: React.CSSProperties = {
-	paddingLeft: 16,
-	paddingRight: 16,
+	paddingInline: searchHorizontalPadding,
 	paddingTop: 4,
 	paddingBottom: 10,
 	display: 'flex',
@@ -109,7 +110,10 @@ const fileTypeDescription: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	fontSize: 12,
 	lineHeight: '16px',
-	padding: '0 16px 12px',
+	paddingLeft: searchHorizontalPadding + 2,
+	paddingRight: searchHorizontalPadding,
+	paddingBottom: 12,
+	textAlign: 'left',
 };
 
 const stripQuery = (query: string) => {
@@ -175,7 +179,6 @@ export const QuickSwitcherContent: React.FC<{
 		readonly fileTypes: {
 			readonly extensions: string[];
 			readonly description: string;
-			readonly importLabel: string;
 		} | null;
 		readonly onSelectFile: () => void;
 		readonly onSelected: (asset: StaticFile) => void;
@@ -231,7 +234,7 @@ export const QuickSwitcherContent: React.FC<{
 	const selectAsset = useSelectAsset();
 
 	const closeMenu = useCallback(() => undefined, []);
-	const actions = useMenuStructure(closeMenu, readOnlyStudio, 'quick-switcher');
+	const actions = useQuickSwitcherMenuStructure(closeMenu, readOnlyStudio);
 	const [docResults, setDocResults] = useState<AlgoliaState>({type: 'initial'});
 
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
@@ -297,7 +300,7 @@ export const QuickSwitcherContent: React.FC<{
 									assetSelection.onSelected(asset);
 								} else {
 									selectAsset(asset.name);
-									pushUrl(`/assets/${asset.name}`);
+									pushUrl(getTabRoute({type: 'asset', asset: asset.name}));
 								}
 
 								setSelectedModal(null);
@@ -325,7 +328,7 @@ export const QuickSwitcherContent: React.FC<{
 
 			const importFile: TQuickSwitcherResult = {
 				id: 'select-file',
-				title: assetSelection.fileTypes?.importLabel ?? 'Import file...',
+				title: 'Import file...',
 				type: 'select-file',
 				onSelected: () => {
 					assetSelection.onSelectFile();

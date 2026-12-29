@@ -57,6 +57,12 @@ test('S3 launcher invokes, polls, downloads, and normalizes a renderer result', 
 			completedAt: 200,
 			videoKey,
 			audioKey: null,
+			captionTrack: {
+				fps: 30,
+				durationInFrames: 12,
+				captions: [],
+				boundaries: {start: [], end: []},
+			},
 			artifacts: [
 				{
 					key: artifactKey,
@@ -132,7 +138,7 @@ test('S3 launcher invokes, polls, downloads, and normalizes a renderer result', 
 		const artifacts: EmittedArtifact[] = [];
 		const artifactSources: Array<{chunk: number; attempt: number}> = [];
 
-		await renderRendererFunctionWithRetry({
+		const track = await renderRendererFunctionWithRetry({
 			payload: {
 				type: 'renderer',
 				output: {type: 'media'},
@@ -157,6 +163,7 @@ test('S3 launcher invokes, polls, downloads, and normalizes a renderer result', 
 			expectedBucketOwner: 'owner',
 		});
 
+		expect(track).toEqual(status.captionTrack);
 		expect(asyncInvocations).toBe(1);
 		expect(lambdasInvoked).toBe(1);
 		expect(rendererMemorySizes).toEqual([4096]);

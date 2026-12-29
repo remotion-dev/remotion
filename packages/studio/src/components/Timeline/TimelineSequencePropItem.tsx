@@ -40,7 +40,6 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
-import {getCurrentFrame} from './imperative-state';
 import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {
@@ -49,6 +48,7 @@ import {
 } from './sequence-keyframe-timing';
 import {getTimelineFieldDisplayValue} from './timeline-field-display-utils';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldLabel} from './TimelineFieldLabel';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -669,6 +669,8 @@ export const TimelineSequencePropItem: React.FC<{
 	keyframeControlsMode,
 	runtimeValueStore,
 }) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {propStatuses: visualModePropStatuses} = useContext(
 		Internals.VisualModePropStatusesContext,
 	);
@@ -894,6 +896,7 @@ export const TimelineSequencePropItem: React.FC<{
 		propStatus,
 		runtimeValueStore,
 		selection,
+		getCurrentFrame,
 	]);
 
 	if (propStatus === null && !window.remotion_isReadOnlyStudio) {

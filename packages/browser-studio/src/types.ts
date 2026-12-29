@@ -70,7 +70,6 @@ export type BrowserStudioProps = {
 	} | null;
 	iframeSrc?: string;
 	showExperimentalNotice?: boolean;
-	experimentalNewLayout?: boolean;
 	remotionPackageSource?: BrowserStudioRemotionPackageSource;
 	dependencyResolver?: BrowserStudioDependencyResolver;
 	onCompileStateChange?: (state: CompileState) => void;

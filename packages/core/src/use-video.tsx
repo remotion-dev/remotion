@@ -1,9 +1,6 @@
 import type {ComponentType, LazyExoticComponent} from 'react';
 import React, {createContext, useContext, useMemo} from 'react';
-import {
-	CompositionManager,
-	getAssetPreviewCompositionId,
-} from './CompositionManagerContext.js';
+import {CompositionManager} from './CompositionManagerContext.js';
 import {useResolvedVideoConfig} from './ResolveCompositionConfig.js';
 import type {VideoConfig} from './video-config.js';
 
@@ -23,48 +20,22 @@ export const VideoContext = createContext<VideoContextValue>(null);
 export const VideoProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
-	const {
-		canvasContent,
-		compositions,
-		currentCompositionMetadata,
-		currentAssetMetadata,
-	} = useContext(CompositionManager);
+	const {canvasContent, compositions, currentCompositionMetadata} =
+		useContext(CompositionManager);
 
-	const selected = compositions.find((c) => {
-		return (
-			canvasContent?.type === 'composition' &&
-			c.id === canvasContent.compositionId
-		);
-	});
+	const selected =
+		canvasContent?.type === 'composition'
+			? compositions.find((c) => c.id === canvasContent.compositionId)
+			: null;
 	const resolved = useResolvedVideoConfig(selected?.id ?? null);
 
 	const video = useMemo((): VideoContextValue => {
-		if (
-			canvasContent?.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset
-		) {
-			return {
-				...currentAssetMetadata,
-				id: getAssetPreviewCompositionId(canvasContent.asset),
-				defaultProps: {},
-				component: AssetPreviewComposition,
-			};
-		}
-
-		if (!resolved) {
-			return null;
-		}
-
-		if (resolved.type === 'error') {
-			return null;
-		}
-
-		if (resolved.type === 'loading') {
+		if (!resolved || resolved.type === 'error' || resolved.type === 'loading') {
 			return null;
 		}
 
 		if (!selected) {
-			return null;
+			return {...resolved.result, component: AssetPreviewComposition};
 		}
 
 		return {
@@ -76,13 +47,7 @@ export const VideoProvider: React.FC<{
 			...(currentCompositionMetadata ?? {}),
 			component: selected.component,
 		};
-	}, [
-		canvasContent,
-		currentAssetMetadata,
-		currentCompositionMetadata,
-		resolved,
-		selected,
-	]);
+	}, [currentCompositionMetadata, resolved, selected]);
 
 	return (
 		<VideoContext.Provider value={video}>{children}</VideoContext.Provider>
