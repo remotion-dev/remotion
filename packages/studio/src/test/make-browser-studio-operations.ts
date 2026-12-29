@@ -38,6 +38,8 @@ export const makeBrowserStudioOperations = (
 		getFileSource: () => unusedOperation('getFileSource'),
 		insertElement: () => unusedOperation('insertElement'),
 		insertCompositionElement: () => unusedOperation('insertCompositionElement'),
+		insertCompositionElements: () =>
+			unusedOperation('insertCompositionElements'),
 		moveComposition: () => unusedOperation('moveComposition'),
 		moveFolder: () => unusedOperation('moveFolder'),
 		keyframes: {

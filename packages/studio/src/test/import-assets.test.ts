@@ -1,9 +1,109 @@
-import {expect, test} from 'bun:test';
+import {afterEach, beforeEach, expect, test} from 'bun:test';
+import type {
+	BrowserStudioInsertCompositionElementsRequest,
+	InsertCompositionElementsRequest,
+	SequenceNodePathMutation,
+} from '@remotion/studio-shared';
+import {act, cleanup, render} from '@testing-library/react';
+import {createElement} from 'react';
 import {
 	getComponentDimensions,
 	getElementPositionForDrop,
 	hasSvgFile,
+	importAssets,
+	insertExistingAssets,
 } from '../components/import-assets';
+import {portals} from '../components/Menu/portals';
+import {NotificationCenter} from '../components/Notifications/NotificationCenter';
+import {
+	captureSourceRequest,
+	rebaseSourceRequest,
+} from '../helpers/rebase-source-request';
+import {makeBrowserStudioOperations} from './make-browser-studio-operations';
+
+// Minimal valid 1x1 PNG with IHDR dimensions (1x1)
+const pngBytes = new Uint8Array([
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49,
+	0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02,
+	0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44,
+	0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01,
+	0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+	0xae, 0x42, 0x60, 0x82,
+]);
+
+const originalFetch = globalThis.fetch;
+const originalImage = globalThis.Image;
+const createdPortals: HTMLElement[] = [];
+
+type HappyDomWindow = Window & {
+	happyDOM?: {
+		setURL: (url: string) => void;
+	};
+};
+
+const savedWindowKeys = [
+	'remotion_browserStudio',
+	'remotion_cwd',
+	'remotion_isPlayer',
+	'remotion_isReadOnlyStudio',
+	'remotion_isStudio',
+	'remotion_staticBase',
+	'remotion_staticFiles',
+] as const;
+
+let savedWindowDescriptors: Map<string, PropertyDescriptor | undefined> =
+	new Map();
+let savedHref: string | null = null;
+
+beforeEach(() => {
+	savedWindowDescriptors = new Map(
+		savedWindowKeys.map((key) => [
+			key,
+			Object.getOwnPropertyDescriptor(window, key),
+		]),
+	);
+	savedHref = window.location.href;
+});
+
+const mountNotificationCenter = () => {
+	const testPortals = Array.from({length: 6}, (_, index) => {
+		const id = `menuportal-${index}`;
+		const existing = document.getElementById(id);
+		if (existing) {
+			return existing;
+		}
+
+		const element = document.createElement('div');
+		element.id = id;
+		document.body.appendChild(element);
+		createdPortals.push(element);
+		return element;
+	});
+	portals.splice(0, portals.length, ...testPortals);
+	render(createElement(NotificationCenter));
+};
+
+afterEach(() => {
+	cleanup();
+	for (const portal of createdPortals.splice(0)) {
+		portal.remove();
+	}
+
+	for (const [key, descriptor] of savedWindowDescriptors) {
+		if (descriptor) {
+			Object.defineProperty(window, key, descriptor);
+		} else {
+			Reflect.deleteProperty(window, key);
+		}
+	}
+
+	if (savedHref !== null) {
+		(window as HappyDomWindow).happyDOM?.setURL(savedHref);
+	}
+
+	globalThis.fetch = originalFetch;
+	globalThis.Image = originalImage;
+});
 
 test('detects whether dropped files include an SVG', () => {
 	expect(
@@ -69,4 +169,314 @@ test('does not position Elements without a drop position', () => {
 			dropPosition: null,
 		}),
 	).toBe(null);
+});
+
+test('importAssets batches multiple dropped files and new static files into one Browser Studio request', async () => {
+	const batchRequests: BrowserStudioInsertCompositionElementsRequest[] = [];
+	const standaloneStaticWrites: string[] = [];
+	const operations = makeBrowserStudioOperations({
+		insertCompositionElements: (request) => {
+			batchRequests.push(request);
+			return Promise.resolve({
+				success: true,
+				insertedNodePaths: request.items.map((_, index) => ({
+					absolutePath: '/project/src/Comp.tsx',
+					nodePath: [0, index],
+				})),
+				nodePathMutation: {
+					mutationId: 'm1',
+					files: [],
+					timelineSelection: null,
+				},
+			});
+		},
+		writeStaticFile: ({filePath}) => {
+			standaloneStaticWrites.push(filePath);
+			return Promise.resolve();
+		},
+	});
+
+	mountNotificationCenter();
+	window.remotion_browserStudio = operations;
+	window.remotion_isPlayer = false;
+	window.remotion_isReadOnlyStudio = false;
+	window.remotion_isStudio = true;
+	window.remotion_staticBase = '/public';
+	window.remotion_staticFiles = [
+		{
+			name: 'existing.png',
+			src: '/public/existing.png',
+			sizeInBytes: pngBytes.byteLength,
+			lastModified: 0,
+		},
+	];
+
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: '/project/src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [
+				new File([pngBytes], 'a.png', {type: 'image/png'}),
+				new File([pngBytes], 'existing.png', {type: 'image/png'}),
+				new File([pngBytes], 'c.png', {type: 'image/png'}),
+			],
+			fps: 30,
+			from: 15,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+
+	expect(standaloneStaticWrites).toEqual([]);
+	expect(batchRequests).toHaveLength(1);
+	expect(batchRequests[0].items).toHaveLength(3);
+	expect(
+		batchRequests[0].items.map((item) =>
+			item.element.type === 'asset' ? item.element.src : null,
+		),
+	).toEqual(['a.png', 'existing.png', 'c.png']);
+	expect(batchRequests[0].staticFiles?.map((file) => file.filePath)).toEqual([
+		'a.png',
+		'c.png',
+	]);
+});
+
+test('importAssets and insertExistingAssets send one batch request on Server Studio', async () => {
+	const uploadedFiles: string[] = [];
+	const batchRequests: InsertCompositionElementsRequest[] = [];
+
+	mountNotificationCenter();
+	(window as HappyDomWindow).happyDOM?.setURL('http://localhost:3000/');
+	globalThis.Image = class MockImage {
+		private currentSrc = '';
+		naturalWidth = 1;
+		naturalHeight = 1;
+		onload: (() => void) | null = null;
+		onerror: (() => void) | null = null;
+		get src() {
+			return this.currentSrc;
+		}
+
+		set src(value: string) {
+			this.currentSrc = value;
+			queueMicrotask(() => this.onload?.());
+		}
+	} as unknown as typeof Image;
+	delete window.remotion_browserStudio;
+	window.remotion_cwd = '/project';
+	window.remotion_isPlayer = false;
+	window.remotion_isReadOnlyStudio = false;
+	window.remotion_isStudio = true;
+	window.remotion_staticBase = '/public';
+	window.remotion_staticFiles = [];
+
+	globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+		const url =
+			typeof input === 'string'
+				? input
+				: input instanceof URL
+					? input.toString()
+					: input.url;
+		if (url.includes('/api/add-asset')) {
+			const parsed = new URL(url);
+			uploadedFiles.push(parsed.searchParams.get('filePath') ?? '');
+			return Promise.resolve(
+				new Response(JSON.stringify({success: true}), {status: 200}),
+			);
+		}
+
+		if (url.startsWith('/public/')) {
+			return Promise.resolve(new Response(pngBytes, {status: 200}));
+		}
+
+		if (url === '/api/insert-composition-elements') {
+			const body = JSON.parse(
+				String(init?.body),
+			) as InsertCompositionElementsRequest;
+			batchRequests.push(body);
+			return Promise.resolve(
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							success: true,
+							insertedNodePaths: body.items.map((_, index) => ({
+								absolutePath: '/project/src/Comp.tsx',
+								nodePath: [0, index],
+							})),
+							nodePathMutation: {
+								mutationId: `m-${batchRequests.length}`,
+								files: [],
+								timelineSelection: null,
+							},
+						},
+					}),
+					{status: 200},
+				),
+			);
+		}
+
+		return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+	}) as unknown as typeof fetch;
+
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: 'src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [
+				new File([pngBytes], 'one.png', {type: 'image/png'}),
+				new File([pngBytes], 'two.png', {type: 'image/png'}),
+				new File([pngBytes], 'three.png', {type: 'image/png'}),
+			],
+			fps: 30,
+			from: 20,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+
+	expect(uploadedFiles).toEqual(['one.png', 'two.png', 'three.png']);
+	expect(batchRequests).toHaveLength(1);
+	expect(batchRequests[0].items).toHaveLength(3);
+
+	await act(async () => {
+		await insertExistingAssets({
+			insert: null,
+			assetPaths: ['one.png', 'two.png', 'three.png'],
+			compositionFile: 'src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			fps: 30,
+			from: 20,
+			preferCompositionStart: false,
+		});
+	});
+
+	expect(batchRequests).toHaveLength(2);
+	expect(batchRequests[1].items).toHaveLength(3);
+});
+
+test('rebaseSourceRequest rebases track targetNodePath inside batch items', () => {
+	const request: InsertCompositionElementsRequest = {
+		compositionFile: 'src/Root.tsx',
+		compositionId: 'Comp',
+		items: [
+			{
+				element: {
+					type: 'solid',
+					width: 100,
+					height: 100,
+					position: null,
+				},
+				from: 0,
+				track: {
+					durationInFrames: 30,
+					targetNodePath: {
+						absolutePath: '/project/src/Comp.tsx',
+						effectKeys: [],
+						nodePath: [0, 1],
+						sequenceKeys: [],
+						videoConfigValues: null,
+					},
+				},
+			},
+		],
+	};
+	const captured = captureSourceRequest(request, []);
+	const mutation: SequenceNodePathMutation = {
+		mutationId: 'm1',
+		files: [
+			{
+				absolutePath: '/project/src/Comp.tsx',
+				remappings: [{oldNodePath: [0, 1], newNodePath: [0, 2]}],
+			},
+		],
+		timelineSelection: null,
+	};
+	const rebased = rebaseSourceRequest(captured, [mutation], false, '/project');
+	expect(rebased.items[0].track?.targetNodePath.nodePath).toEqual([0, 2]);
+});
+
+test('importAssets skips unsupported files while batching valid files and rejects conflicting duplicates', async () => {
+	const batchRequests: BrowserStudioInsertCompositionElementsRequest[] = [];
+	const operations = makeBrowserStudioOperations({
+		insertCompositionElements: (request) => {
+			batchRequests.push(request);
+			return Promise.resolve({
+				success: true,
+				insertedNodePaths: request.items.map((_, index) => ({
+					absolutePath: '/project/src/Comp.tsx',
+					nodePath: [0, index],
+				})),
+				nodePathMutation: {
+					mutationId: 'm-mixed',
+					files: [],
+					timelineSelection: null,
+				},
+			});
+		},
+	});
+
+	mountNotificationCenter();
+	window.remotion_browserStudio = operations;
+	window.remotion_isPlayer = false;
+	window.remotion_isReadOnlyStudio = false;
+	window.remotion_isStudio = true;
+	window.remotion_staticBase = '/public';
+	window.remotion_staticFiles = [];
+
+	// Conflicting duplicate filenames in the same drop are rejected before any mutation
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: '/project/src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [
+				new File([pngBytes], 'dup.png', {type: 'image/png'}),
+				new File([new Uint8Array([...pngBytes, 0])], 'dup.png', {
+					type: 'image/png',
+				}),
+			],
+			fps: 30,
+			from: 0,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+	expect(batchRequests).toHaveLength(0);
+
+	// Unsupported files are skipped while supported files are still batched into one request
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: '/project/src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [
+				new File([pngBytes], 'valid-1.png', {type: 'image/png'}),
+				new File(['plain text'], 'notes.txt', {type: 'text/plain'}),
+				new File([pngBytes], 'valid-2.png', {type: 'image/png'}),
+			],
+			fps: 30,
+			from: 0,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+	expect(batchRequests).toHaveLength(1);
+	expect(batchRequests[0].items).toHaveLength(2);
+	expect(batchRequests[0].staticFiles?.map((file) => file.filePath)).toEqual([
+		'valid-1.png',
+		'valid-2.png',
+	]);
 });

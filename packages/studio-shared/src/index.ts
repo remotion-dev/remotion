@@ -108,8 +108,12 @@ export {
 	RestorePrerenderedSceneResponse,
 	InsertElementRequest,
 	InsertElementResponse,
+	InsertCompositionElementItem,
 	InsertCompositionElementRequest,
 	InsertCompositionElementResponse,
+	InsertCompositionElementTrackTarget,
+	InsertCompositionElementsRequest,
+	InsertCompositionElementsResponse,
 	InsertableCompositionElement,
 	InsertableCompositionElementPosition,
 	InstallableElement,
@@ -212,11 +216,13 @@ export {
 	type KeyframeSettings,
 } from './api-requests';
 export type {
+	BrowserStudioInsertCompositionElementsRequest,
 	BrowserStudioKeyframeOperations,
 	BrowserStudioEffectOperations,
 	BrowserStudioInstallPackagesResponse,
 	BrowserStudioOperations,
 	BrowserStudioPackageInstallationOperations,
+	WriteStaticFileRequest,
 } from './browser-studio-operations';
 export type {
 	CanvasCaptureData,

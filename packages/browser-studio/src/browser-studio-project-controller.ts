@@ -7,6 +7,7 @@ import type {
 	SourceHistoryEntry,
 	SourceHistorySnapshot,
 	UndoRedoNavigation,
+	WriteStaticFileRequest,
 } from '@remotion/studio-shared';
 import {
 	collectBrowserStudioProjectStorageGarbage,
@@ -398,6 +399,12 @@ type HistoryMutation<
 	historyId: string | null,
 ) => ReturnType<BrowserStudioOperations[Operation]>;
 
+export type StagedBrowserStudioStaticFiles = {
+	publicFiles: Record<string, VirtualProjectPublicFile>;
+	publicFileStorage: BrowserStudioProjectStorage | undefined;
+	cleanupUnusedStorage: () => void;
+};
+
 export type BrowserStudioProjectController = {
 	applyMutation: (
 		mutation: ProjectMutation,
@@ -414,6 +421,9 @@ export type BrowserStudioProjectController = {
 	discardRedoHistory: BrowserStudioOperations['discardRedoHistory'];
 	resetHistory: () => void;
 	renameStaticFile: HistoryMutation<'renameStaticFile'>;
+	stageStaticFiles: (
+		files: readonly WriteStaticFileRequest[],
+	) => Promise<StagedBrowserStudioStaticFiles>;
 	subscribeToEvent: BrowserStudioOperations['subscribeToEvent'];
 	undo: HistoryMutation<'undo'>;
 	writeStaticFile: HistoryMutation<'writeStaticFile'>;
@@ -785,6 +795,46 @@ export const createBrowserStudioProjectController = ({
 		});
 	};
 
+	const stageStaticFiles = async (
+		files: readonly WriteStaticFileRequest[],
+	): Promise<StagedBrowserStudioStaticFiles> => {
+		const publicFiles: Record<string, VirtualProjectPublicFile> =
+			Object.create(null);
+		if (files.length === 0) {
+			return {
+				publicFiles,
+				publicFileStorage: undefined,
+				cleanupUnusedStorage: () => undefined,
+			};
+		}
+
+		const normalized = files.map((file) => ({
+			canonicalPath: normalizePublicFilePath(file.filePath),
+			contents: file.contents,
+		}));
+		const currentProject = getProject();
+		const storage =
+			currentProject.publicFileStorage ??
+			(await createBrowserStudioProjectStorage());
+		for (const {canonicalPath, contents} of normalized) {
+			publicFiles[canonicalPath] = storage
+				? await writeBrowserStudioStoredPublicFile({contents, storage})
+				: typeof contents === 'string'
+					? contents
+					: new Uint8Array(contents.slice(0));
+		}
+
+		return {
+			publicFiles,
+			publicFileStorage: storage ?? undefined,
+			cleanupUnusedStorage: () => {
+				if (storage) {
+					queueGarbageCollection(storage);
+				}
+			},
+		};
+	};
+
 	return {
 		// Source mutations retain assets, just like source-file undo in desktop Studio.
 		applyMutation: (mutation, historyId) =>
@@ -932,38 +982,32 @@ export const createBrowserStudioProjectController = ({
 				listeners.delete(listener);
 			};
 		},
+		stageStaticFiles,
 		undo,
 		writeStaticFile: ({contents, filePath}, historyId) => {
 			return (async () => {
-				const canonicalPath = normalizePublicFilePath(filePath);
-				const currentProject = getProject();
-				const storage =
-					currentProject.publicFileStorage ??
-					(await createBrowserStudioProjectStorage());
-				const nextContents = storage
-					? await writeBrowserStudioStoredPublicFile({contents, storage})
-					: typeof contents === 'string'
-						? contents
-						: new Uint8Array(contents.slice(0));
-				applyProjectMutation(
-					{
-						nodePathMutationFiles: null,
-						timelineSelection: null,
-						undoRedoNavigation: null,
-						mutate: (project) => ({
-							...project,
-							publicFileStorage: storage ?? project.publicFileStorage,
-							publicFiles: {
-								...getCanonicalPublicFiles(project),
-								[canonicalPath]: nextContents,
-							},
-						}),
-					},
-					true,
-					historyId,
-				);
-				if (storage) {
-					queueGarbageCollection(storage);
+				const staged = await stageStaticFiles([{contents, filePath}]);
+				try {
+					applyProjectMutation(
+						{
+							nodePathMutationFiles: null,
+							timelineSelection: null,
+							undoRedoNavigation: null,
+							mutate: (project) => ({
+								...project,
+								publicFileStorage:
+									staged.publicFileStorage ?? project.publicFileStorage,
+								publicFiles: {
+									...getCanonicalPublicFiles(project),
+									...staged.publicFiles,
+								},
+							}),
+						},
+						true,
+						historyId,
+					);
+				} finally {
+					staged.cleanupUnusedStorage();
 				}
 			})();
 		},

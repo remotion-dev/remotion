@@ -38,7 +38,7 @@ import {
 import {
 	createTrackDropPreview,
 	getTrackDropTarget,
-	insertElementIntoTimelineTrack,
+	insertElementsIntoTimelineTrack,
 	isTrackDropValid,
 } from './track-drop';
 import {useResolvedStack} from './use-resolved-stack';
@@ -296,11 +296,12 @@ export const useTimelineAssetDrop = () => {
 			try {
 				await handleDrop({
 					insert: target
-						? ({element}) =>
-								insertElementIntoTimelineTrack({
+						? ({items, staticFiles}) =>
+								insertElementsIntoTimelineTrack({
 									target,
 									tracks: getTracks(),
-									element,
+									elements: items.map((item) => item.element),
+									staticFiles,
 									from: frame,
 									fps: videoConfig.fps,
 									compositionFile,

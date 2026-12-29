@@ -1,7 +1,9 @@
 import {
 	REACT_REFRESH_FINISHED_EVENT,
+	type InsertCompositionElementItem,
 	type InsertableCompositionElement,
 	type ReorderSequenceRequest,
+	type WriteStaticFileRequest,
 } from '@remotion/studio-shared';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 import {
@@ -16,7 +18,7 @@ import {isVideoWithLastFrameHold} from '../../helpers/is-video-with-last-frame-h
 import {getPendingSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
-import {insertCompositionElement} from '../import-assets';
+import {insertCompositionElements} from '../import-assets';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
 import {
@@ -311,14 +313,95 @@ export const createTrackDropPreview = (durationInFrames: number) => {
 	};
 };
 
-export const insertElementIntoTimelineTrack = async ({
+export const insertElementsIntoTimelineTrack = async ({
 	target,
 	tracks,
-	element,
+	elements,
+	staticFiles = [],
 	from,
 	fps,
 	compositionFile,
 	compositionId,
+}: {
+	target: TrackDropTarget;
+	tracks: readonly EditorLayer[];
+	elements: readonly InsertableCompositionElement[];
+	staticFiles?: readonly WriteStaticFileRequest[];
+	from: number;
+	fps: number;
+	compositionFile: string;
+	compositionId: string;
+}) => {
+	if (elements.length === 0) {
+		return true;
+	}
+
+	if (
+		!target.track.nodePathInfo ||
+		elements.some(
+			(element) => element.type !== 'asset' && element.type !== 'solid',
+		)
+	)
+		throw new Error('Unsupported element for a Track');
+	const rate = target.track.sequence.sequencePlaybackRate;
+	const trackEnd = target.track.sequence.from + target.track.sequence.duration;
+	const spans: {from: number; duration: number}[] = [];
+	const items: InsertCompositionElementItem[] = [];
+	let cursor = from;
+
+	for (const element of elements) {
+		const remaining = (trackEnd - cursor) * rate;
+		const duration =
+			element.type === 'solid' ||
+			(element.type === 'asset' && element.durationInFrames === null)
+				? Math.min(fps * 5, remaining)
+				: Math.min(
+						element.type === 'asset' ? element.durationInFrames! : fps * 5,
+						remaining,
+					);
+		spans.push({from: cursor, duration: duration / rate});
+		items.push({
+			element,
+			from:
+				(cursor - target.track.cascadedStart) * rate +
+				(target.track.sequence.trimBefore ?? 0),
+			track: {
+				targetNodePath: target.track.nodePathInfo.sequenceSubscriptionKey,
+				durationInFrames: duration,
+			},
+		});
+		cursor += duration / rate;
+	}
+
+	if (
+		!isTrackDropValid({
+			target,
+			tracks,
+			spans,
+			excludedIds: new Set(),
+			fps,
+		})
+	)
+		throw new Error(
+			'This item would overlap another clip or extend outside the Track',
+		);
+
+	const success = await insertCompositionElements({
+		compositionFile,
+		compositionId,
+		items,
+		staticFiles,
+	});
+	if (!success) return false;
+	await waitForTrackSourceRefresh(
+		target.track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+	);
+	return true;
+};
+
+export const insertElementIntoTimelineTrack = ({
+	element,
+	...rest
 }: {
 	target: TrackDropTarget;
 	tracks: readonly EditorLayer[];
@@ -328,54 +411,11 @@ export const insertElementIntoTimelineTrack = async ({
 	compositionFile: string;
 	compositionId: string;
 }) => {
-	if (
-		(element.type !== 'asset' && element.type !== 'solid') ||
-		!target.track.nodePathInfo
-	)
-		throw new Error('Unsupported element for a Track');
-	const rate = target.track.sequence.sequencePlaybackRate;
-	const duration =
-		element.type === 'solid' || element.durationInFrames === null
-			? Math.min(
-					fps * 5,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				)
-			: Math.min(
-					element.durationInFrames,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				);
-	if (
-		!isTrackDropValid({
-			target,
-			tracks,
-			spans: [{from, duration: duration / rate}],
-			excludedIds: new Set(),
-			fps,
-		})
-	)
-		throw new Error(
-			'This item would overlap another clip or extend outside the Track',
-		);
-	const request = {
-		compositionFile,
-		compositionId,
-		element,
-		from:
-			(from - target.track.cascadedStart) * rate +
-			(target.track.sequence.trimBefore ?? 0),
-		track: {
-			targetNodePath: target.track.nodePathInfo.sequenceSubscriptionKey,
-			durationInFrames: duration,
-		},
-	};
-	const success = await insertCompositionElement(request);
-	if (!success) return false;
-	await waitForTrackSourceRefresh(
-		target.track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
-	);
-	return true;
+	return insertElementsIntoTimelineTrack({
+		...rest,
+		elements: [element],
+		staticFiles: [],
+	});
 };
 
 export const createTrackMove = ({

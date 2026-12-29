@@ -18,6 +18,7 @@ const locationFields = new Set([
 	'targetNodePath',
 	'sourceNodePaths',
 	'insertedNodePath',
+	'insertedNodePaths',
 ]);
 const envelopes = new Set([
 	'edits',
@@ -38,6 +39,7 @@ const envelopes = new Set([
 	'paste',
 	'timingGuards',
 	'track',
+	'items',
 ]);
 
 // Only visit transport locations. Props, schemas, captions and effect configs

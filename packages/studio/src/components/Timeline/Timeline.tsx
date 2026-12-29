@@ -106,6 +106,7 @@ import {TimelineWidthProvider} from './TimelineWidthProvider';
 import {
 	getTrackDropTarget,
 	insertElementIntoTimelineTrack,
+	insertElementsIntoTimelineTrack,
 	type TrackDropTarget,
 } from './track-drop';
 import {useAddMarker} from './use-add-marker';
@@ -317,11 +318,12 @@ const TimelineContextMenuArea: React.FC<{
 			try {
 				await importAssets({
 					insert: target
-						? ({element}) =>
-								insertElementIntoTimelineTrack({
+						? ({items, staticFiles}) =>
+								insertElementsIntoTimelineTrack({
 									target,
 									tracks: getDropTracks(),
-									element,
+									elements: items.map((item) => item.element),
+									staticFiles,
 									from: Math.max(getCurrentFrame(), target.track.sequence.from),
 									fps: videoConfig.fps,
 									compositionFile,

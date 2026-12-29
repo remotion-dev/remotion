@@ -12,7 +12,10 @@ import {
 } from '../file-watcher';
 import {setLiveEventsListener} from '../preview-server/live-events';
 import {duplicateNodesHandler} from '../preview-server/routes/duplicate-nodes';
-import {insertCompositionElementHandler} from '../preview-server/routes/insert-composition-element';
+import {
+	insertCompositionElementHandler,
+	insertCompositionElementsHandler,
+} from '../preview-server/routes/insert-composition-element';
 import {reorderSequenceHandler} from '../preview-server/routes/reorder-sequence';
 import {splitSequencesHandler} from '../preview-server/routes/split-sequences';
 import {
@@ -308,6 +311,281 @@ test('JSX structure routes broadcast node paths before edits and after committed
 	} finally {
 		unwatch();
 		cleanupLiveEvents();
+		cleanupFileWatcher();
+		clearUndoStackForTests();
+		rmSync(remotionRoot, {recursive: true, force: true});
+	}
+});
+
+test('insertCompositionElementsHandler inserts multiple assets as one atomic undo/redo transaction', async () => {
+	clearUndoStackForTests();
+	const fileWatcherRegistry = createFileWatcherRegistry();
+	const cleanupFileWatcher = setFileWatcherRegistry(fileWatcherRegistry);
+	const remotionRoot = mkdtempSync(join(tmpdir(), 'remotion-batch-insert-'));
+	const fileName = 'Comp.tsx';
+	const filePath = join(remotionRoot, fileName);
+	const compSource = `import {AbsoluteFill, Composition} from 'remotion';
+
+export const InsertComp = () => <AbsoluteFill />;
+
+export const Root = () => (
+	<Composition id="insert" component={InsertComp} durationInFrames={120} fps={30} width={1920} height={1080} />
+);
+`;
+	writeFileSync(filePath, compSource);
+	const events: EventSourceEvent[] = [];
+	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
+		addNewClientListener: () => () => undefined,
+		closeConnections: () => Promise.resolve(),
+		router: () => Promise.resolve(),
+		sendEventToClient: (event) => {
+			events.push(event);
+		},
+		sendEventToClientId: () => true,
+	});
+	const handlerContext = {
+		binariesDirectory: null,
+		configFile: null,
+		entryPoint: filePath,
+		getDefaultCodingAgent: () => null,
+		getDefaultEditor: () => null,
+		logLevel: 'error' as const,
+		methods: {
+			addJob: () => undefined,
+			cancelJob: () => undefined,
+			removeJob: () => undefined,
+		},
+		publicDir: remotionRoot,
+		remotionRoot,
+		request: {} as never,
+		response: {} as never,
+	};
+
+	try {
+		const response = await insertCompositionElementsHandler({
+			...handlerContext,
+			input: {
+				compositionFile: fileName,
+				compositionId: 'insert',
+				items: [
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'a.png',
+							srcType: 'static',
+							dimensions: {width: 100, height: 100},
+							durationInFrames: null,
+							position: {x: 10, y: 20},
+						},
+						from: 10,
+						track: null,
+					},
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'b.png',
+							srcType: 'static',
+							dimensions: {width: 200, height: 200},
+							durationInFrames: null,
+							position: {x: 30, y: 40},
+						},
+						from: 10,
+						track: null,
+					},
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'c.png',
+							srcType: 'static',
+							dimensions: {width: 300, height: 300},
+							durationInFrames: null,
+							position: {x: 50, y: 60},
+						},
+						from: 10,
+						track: null,
+					},
+				],
+			},
+		});
+		if (!response.success) {
+			throw new Error(response.reason);
+		}
+
+		const afterBatch = readFileSync(filePath, 'utf-8');
+		expect(afterBatch).toContain("staticFile('a.png')");
+		expect(afterBatch).toContain("staticFile('b.png')");
+		expect(afterBatch).toContain("staticFile('c.png')");
+		expect(response.insertedNodePaths).toHaveLength(3);
+		expect(response.insertedNodePaths.every((item) => item !== null)).toBe(
+			true,
+		);
+		expect(response.nodePathMutation.timelineSelection).toEqual({
+			absolutePath: filePath,
+			compositionId: 'insert',
+			nodePath: response.insertedNodePaths[2]!.nodePath,
+		});
+		expect(getUndoStack()).toHaveLength(1);
+		expect(
+			response.nodePathMutation.files[0].remappings.filter(
+				(remapping) => remapping.oldNodePath === null,
+			),
+		).toHaveLength(3);
+
+		const undoResponse = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
+		expect(undoResponse.success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(compSource);
+		expect(getUndoStack()).toHaveLength(0);
+		expect(getRedoStack()).toHaveLength(1);
+
+		const redoResponse = replaySourceHistory('redo', getRedoStack().at(-1)!.id);
+		expect(redoResponse.success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(afterBatch);
+		expect(getUndoStack()).toHaveLength(1);
+
+		// Invalid batch fails atomically without mutating disk or undo history
+		const invalidResponse = await insertCompositionElementsHandler({
+			...handlerContext,
+			input: {
+				compositionFile: fileName,
+				compositionId: 'insert',
+				items: [
+					{
+						element: {
+							type: 'solid',
+							width: 100,
+							height: 100,
+							position: null,
+						},
+						from: null,
+						track: null,
+					},
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'not-a-url',
+							srcType: 'remote',
+							dimensions: null,
+							durationInFrames: null,
+							position: null,
+						},
+						from: null,
+						track: null,
+					},
+				],
+			},
+		});
+		expect(invalidResponse.success).toBe(false);
+		expect(readFileSync(filePath, 'utf-8')).toBe(afterBatch);
+		expect(getUndoStack()).toHaveLength(1);
+	} finally {
+		cleanupLiveEvents();
+		cleanupFileWatcher();
+		clearUndoStackForTests();
+		rmSync(remotionRoot, {recursive: true, force: true});
+	}
+});
+
+test('insertCompositionElementsHandler inserts multiple clips into a Track as one undo step', async () => {
+	clearUndoStackForTests();
+	const fileWatcherRegistry = createFileWatcherRegistry();
+	const cleanupFileWatcher = setFileWatcherRegistry(fileWatcherRegistry);
+	const remotionRoot = mkdtempSync(join(tmpdir(), 'remotion-batch-track-'));
+	const fileName = 'TrackComp.tsx';
+	const filePath = join(remotionRoot, fileName);
+	const trackSource = `import {Composition, Track} from 'remotion';
+
+export const TrackComp = () => (
+	<Track name="Main" />
+);
+
+export const Root = () => (
+	<Composition id="track" component={TrackComp} durationInFrames={300} fps={30} width={1920} height={1080} />
+);
+`;
+	writeFileSync(filePath, trackSource);
+	const handlerContext = {
+		binariesDirectory: null,
+		configFile: null,
+		entryPoint: filePath,
+		getDefaultCodingAgent: () => null,
+		getDefaultEditor: () => null,
+		logLevel: 'error' as const,
+		methods: {
+			addJob: () => undefined,
+			cancelJob: () => undefined,
+			removeJob: () => undefined,
+		},
+		publicDir: remotionRoot,
+		remotionRoot,
+		request: {} as never,
+		response: {} as never,
+	};
+
+	try {
+		const trackNodePath = {
+			absolutePath: filePath,
+			effectKeys: [],
+			nodePath: lineContainingToNodePath(trackSource, '<Track name="Main"'),
+			sequenceKeys: [],
+			videoConfigValues: null,
+		};
+		const response = await insertCompositionElementsHandler({
+			...handlerContext,
+			input: {
+				compositionFile: fileName,
+				compositionId: 'track',
+				items: [
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'clip-1.png',
+							srcType: 'static',
+							dimensions: {width: 100, height: 100},
+							durationInFrames: 30,
+							position: null,
+						},
+						from: 0,
+						track: {targetNodePath: trackNodePath, durationInFrames: 30},
+					},
+					{
+						element: {
+							type: 'asset',
+							assetType: 'image',
+							src: 'clip-2.png',
+							srcType: 'static',
+							dimensions: {width: 100, height: 100},
+							durationInFrames: 30,
+							position: null,
+						},
+						from: 30,
+						track: {targetNodePath: trackNodePath, durationInFrames: 30},
+					},
+				],
+			},
+		});
+		if (!response.success) {
+			throw new Error(response.reason);
+		}
+
+		const afterBatch = readFileSync(filePath, 'utf-8');
+		expect(afterBatch).toContain("staticFile('clip-1.png')");
+		expect(afterBatch).toContain("staticFile('clip-2.png')");
+		expect(getUndoStack()).toHaveLength(1);
+
+		const undoResponse = replaySourceHistory('undo', getUndoStack().at(-1)!.id);
+		expect(undoResponse.success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(trackSource);
+
+		const redoResponse = replaySourceHistory('redo', getRedoStack().at(-1)!.id);
+		expect(redoResponse.success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(afterBatch);
+	} finally {
 		cleanupFileWatcher();
 		clearUndoStackForTests();
 		rmSync(remotionRoot, {recursive: true, force: true});

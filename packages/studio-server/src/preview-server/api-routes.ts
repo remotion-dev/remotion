@@ -24,7 +24,10 @@ import {duplicateNodesHandler} from './routes/duplicate-nodes';
 import {elementLibraryFaviconHandler} from './routes/element-library-favicon';
 import {findInFileHandler} from './routes/find-in-file';
 import {insertBasicCaptionsHandler} from './routes/insert-basic-captions';
-import {insertCompositionElementHandler} from './routes/insert-composition-element';
+import {
+	insertCompositionElementHandler,
+	insertCompositionElementsHandler,
+} from './routes/insert-composition-element';
 import {insertElementHandler} from './routes/insert-element';
 import {
 	installRemotionSkillHandler,
@@ -178,6 +181,7 @@ export const allApiRoutes: {
 	'/api/restart-studio': handleRestartStudio,
 	'/api/app-info': appInfoHandler,
 	'/api/insert-composition-element': insertCompositionElementHandler,
+	'/api/insert-composition-elements': insertCompositionElementsHandler,
 	'/api/insert-element': insertElementHandler,
 	'/api/prepare-element-install': prepareElementInstallHandler,
 	'/api/update-element-install-target': updateElementInstallTargetHandler,

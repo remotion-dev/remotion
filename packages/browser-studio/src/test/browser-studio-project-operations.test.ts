@@ -1390,3 +1390,260 @@ test('compares deep-cloned virtual projects without serializing binary assets', 
 	expect(areBrowserStudioProjectsEqual(left, equalClone)).toBe(true);
 	expect(areBrowserStudioProjectsEqual(left, changedClone)).toBe(false);
 });
+
+test('inserts multiple composition elements and new static files as one atomic undo/redo step', async () => {
+	let project: VirtualProject = createBlankTemplateProject();
+	const originalSource = project.files['/project/src/Composition.tsx'];
+	const operations = createBrowserStudioOperations({
+		dependencyVersions: {},
+		getStaticFiles: null,
+		getProject: () => project,
+		initialElement: null,
+		onProjectChange: (nextProject) => {
+			project = nextProject;
+		},
+		resolveDependencies: null,
+	});
+
+	const aBytes = new Uint8Array([1, 2, 3]);
+	const bBytes = new Uint8Array([4, 5, 6]);
+	const cBytes = new Uint8Array([7, 8, 9]);
+	const result = await operations.insertCompositionElements({
+		compositionFile: '/project/src/Composition.tsx',
+		compositionId: 'MyComp',
+		items: [
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'a.png',
+					srcType: 'static',
+					dimensions: {width: 100, height: 100},
+					durationInFrames: null,
+					position: {x: 10, y: 20},
+				},
+				from: 10,
+				track: null,
+			},
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'b.png',
+					srcType: 'static',
+					dimensions: {width: 200, height: 200},
+					durationInFrames: null,
+					position: {x: 30, y: 40},
+				},
+				from: 10,
+				track: null,
+			},
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'c.png',
+					srcType: 'static',
+					dimensions: {width: 300, height: 300},
+					durationInFrames: null,
+					position: {x: 50, y: 60},
+				},
+				from: 10,
+				track: null,
+			},
+		],
+		staticFiles: [
+			{filePath: 'a.png', contents: aBytes.buffer},
+			{filePath: 'b.png', contents: bBytes.buffer},
+			{filePath: 'c.png', contents: cBytes.buffer},
+		],
+	});
+
+	if (!result.success) {
+		throw new Error(result.reason);
+	}
+
+	const afterBatch = project.files['/project/src/Composition.tsx'];
+	expect(afterBatch).toContain('staticFile("a.png")');
+	expect(afterBatch).toContain('staticFile("b.png")');
+	expect(afterBatch).toContain('staticFile("c.png")');
+	expect(project.publicFiles?.['a.png']).toEqual(aBytes);
+	expect(project.publicFiles?.['b.png']).toEqual(bBytes);
+	expect(project.publicFiles?.['c.png']).toEqual(cBytes);
+	expect(result.insertedNodePaths).toHaveLength(3);
+	expect(result.nodePathMutation.timelineSelection).toEqual({
+		absolutePath: '/project/src/Composition.tsx',
+		compositionId: 'MyComp',
+		nodePath: result.insertedNodePaths[2]!.nodePath,
+	});
+	expect(operations.getSourceHistory().undo).toHaveLength(1);
+
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
+	expect(undoResult.success).toBe(true);
+	expect(project.files['/project/src/Composition.tsx']).toBe(originalSource);
+	expect(operations.getSourceHistory().undo).toHaveLength(0);
+	expect(operations.getSourceHistory().redo).toHaveLength(1);
+	// Assets are retained across source undo, matching desktop Studio and insertElement.
+	expect(project.publicFiles?.['a.png']).toEqual(aBytes);
+	expect(project.publicFiles?.['b.png']).toEqual(bBytes);
+	expect(project.publicFiles?.['c.png']).toEqual(cBytes);
+
+	const redoResult = await replayLastHistoryEntry(operations, 'redo');
+	expect(redoResult.success).toBe(true);
+	expect(project.files['/project/src/Composition.tsx']).toBe(afterBatch);
+	expect(operations.getSourceHistory().undo).toHaveLength(1);
+});
+
+test('does not mutate files, publicFiles, or undo history when a batch insertion fails', async () => {
+	let project: VirtualProject = createBlankTemplateProject();
+	const beforeProject = project;
+	const operations = createBrowserStudioOperations({
+		dependencyVersions: {},
+		getStaticFiles: null,
+		getProject: () => project,
+		initialElement: null,
+		onProjectChange: (nextProject) => {
+			project = nextProject;
+		},
+		resolveDependencies: null,
+	});
+
+	const result = await operations.insertCompositionElements({
+		compositionFile: '/project/src/Composition.tsx',
+		compositionId: 'MyComp',
+		items: [
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'ok.png',
+					srcType: 'static',
+					dimensions: {width: 100, height: 100},
+					durationInFrames: null,
+					position: null,
+				},
+				from: null,
+				track: null,
+			},
+			{
+				element: {
+					type: 'svg',
+					markup: '<svg />',
+					position: null,
+				},
+				from: null,
+				track: null,
+			},
+		],
+		staticFiles: [
+			{filePath: 'ok.png', contents: new Uint8Array([1, 2, 3]).buffer},
+		],
+	});
+
+	expect(result.success).toBe(false);
+	expect(project).toBe(beforeProject);
+	expect(project.publicFiles?.['ok.png']).toBeUndefined();
+	expect(operations.getSourceHistory().undo).toHaveLength(0);
+});
+
+test('inserts multiple clips into a Track as one undo/redo step in Browser Studio', async () => {
+	const filePath = '/project/src/TrackComp.tsx';
+	const trackSource = `import {Composition, Track} from 'remotion';
+
+export const TrackComp = () => (
+	<Track name="Main" />
+);
+
+export const Root = () => (
+	<Composition id="track" component={TrackComp} durationInFrames={300} fps={30} width={1920} height={1080} />
+);
+`;
+	let project: VirtualProject = {
+		rootDir: '/project',
+		entryPoint: '/project/src/index.tsx',
+		files: {
+			'/project/src/index.tsx': `import {registerRoot} from 'remotion';
+import {Root} from './TrackComp';
+registerRoot(Root);`,
+			[filePath]: trackSource,
+		},
+	};
+	const operations = createBrowserStudioOperations({
+		dependencyVersions: {},
+		getStaticFiles: null,
+		getProject: () => project,
+		initialElement: null,
+		onProjectChange: (nextProject) => {
+			project = nextProject;
+		},
+		resolveDependencies: null,
+	});
+	const subscription = await operations.subscribeToSequenceProps({
+		fileName: 'src/TrackComp.tsx',
+		line: 4,
+		column: 2,
+		nodePath: null,
+		componentIdentity: 'dev.remotion.remotion.Track',
+		keys: ['name'],
+		assetKeys: [],
+		effects: [],
+		clientId: 'browser-studio',
+	});
+	if (!subscription.success) {
+		throw new Error('Expected Track subscription to succeed');
+	}
+
+	const result = await operations.insertCompositionElements({
+		compositionFile: filePath,
+		compositionId: 'track',
+		items: [
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'clip-1.png',
+					srcType: 'static',
+					dimensions: {width: 100, height: 100},
+					durationInFrames: 30,
+					position: null,
+				},
+				from: 0,
+				track: {targetNodePath: subscription.nodePath, durationInFrames: 30},
+			},
+			{
+				element: {
+					type: 'asset',
+					assetType: 'image',
+					src: 'clip-2.png',
+					srcType: 'static',
+					dimensions: {width: 100, height: 100},
+					durationInFrames: 30,
+					position: null,
+				},
+				from: 30,
+				track: {targetNodePath: subscription.nodePath, durationInFrames: 30},
+			},
+		],
+		staticFiles: [
+			{filePath: 'clip-1.png', contents: new Uint8Array([1, 2]).buffer},
+			{filePath: 'clip-2.png', contents: new Uint8Array([3, 4]).buffer},
+		],
+	});
+	if (!result.success) {
+		throw new Error(result.reason);
+	}
+
+	const afterBatch = project.files[filePath];
+	expect(afterBatch).toContain("staticFile('clip-1.png')");
+	expect(afterBatch).toContain("staticFile('clip-2.png')");
+	expect(operations.getSourceHistory().undo).toHaveLength(1);
+
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
+	expect(undoResult.success).toBe(true);
+	expect(project.files[filePath]).toBe(trackSource);
+	expect(operations.getSourceHistory().undo).toHaveLength(0);
+
+	const redoResult = await replayLastHistoryEntry(operations, 'redo');
+	expect(redoResult.success).toBe(true);
+	expect(project.files[filePath]).toBe(afterBatch);
+});

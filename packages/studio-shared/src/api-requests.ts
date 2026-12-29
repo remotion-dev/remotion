@@ -1349,15 +1349,29 @@ export type InsertableCompositionElementPosition = {
 	y: number;
 };
 
+export type InsertCompositionElementTrackTarget = {
+	targetNodePath: SequencePropsSubscriptionKey;
+	durationInFrames: number;
+};
+
+export type InsertCompositionElementItem = {
+	element: InsertableCompositionElement;
+	from: number | null;
+	track: InsertCompositionElementTrackTarget | null;
+};
+
 export type InsertCompositionElementRequest = {
 	compositionFile: string;
 	compositionId: string;
 	element: InsertableCompositionElement;
 	from: number | null;
-	track: {
-		targetNodePath: SequencePropsSubscriptionKey;
-		durationInFrames: number;
-	} | null;
+	track: InsertCompositionElementTrackTarget | null;
+};
+
+export type InsertCompositionElementsRequest = {
+	compositionFile: string;
+	compositionId: string;
+	items: InsertCompositionElementItem[];
 };
 
 export type InsertCompositionElementResponse =
@@ -1367,6 +1381,21 @@ export type InsertCompositionElementResponse =
 				SequencePropsSubscriptionKey,
 				'absolutePath' | 'nodePath'
 			> | null;
+			nodePathMutation: SequenceNodePathMutation;
+	  }
+	| {
+			success: false;
+			reason: string;
+			stack: string;
+	  };
+
+export type InsertCompositionElementsResponse =
+	| {
+			success: true;
+			insertedNodePaths: (Pick<
+				SequencePropsSubscriptionKey,
+				'absolutePath' | 'nodePath'
+			> | null)[];
 			nodePathMutation: SequenceNodePathMutation;
 	  }
 	| {
@@ -1930,6 +1959,10 @@ export const studioOperations = {
 	'/api/insert-composition-element': new StudioOperation<
 		InsertCompositionElementRequest,
 		InsertCompositionElementResponse
+	>('edit'),
+	'/api/insert-composition-elements': new StudioOperation<
+		InsertCompositionElementsRequest,
+		InsertCompositionElementsResponse
 	>('edit'),
 	'/api/convert-figma-clipboard-to-svg': new StudioOperation<
 		ConvertFigmaClipboardToSvgRequest,

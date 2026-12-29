@@ -38,6 +38,8 @@ import type {
 	WrapNodeResponse,
 	InsertCompositionElementRequest,
 	InsertCompositionElementResponse,
+	InsertCompositionElementsRequest,
+	InsertCompositionElementsResponse,
 	InsertElementRequest,
 	InsertElementResponse,
 	InstallPackageRequest,
@@ -98,6 +100,11 @@ export type WriteStaticFileRequest = {
 	contents: string | ArrayBuffer;
 	filePath: string;
 };
+
+export type BrowserStudioInsertCompositionElementsRequest =
+	InsertCompositionElementsRequest & {
+		staticFiles?: readonly WriteStaticFileRequest[];
+	};
 
 export type BrowserStudioKeyframeOperations = {
 	addEffectKeyframe: (
@@ -199,6 +206,9 @@ export type BrowserStudioOperations = {
 	insertCompositionElement: (
 		request: InsertCompositionElementRequest,
 	) => Promise<InsertCompositionElementResponse>;
+	insertCompositionElements: (
+		request: BrowserStudioInsertCompositionElementsRequest,
+	) => Promise<InsertCompositionElementsResponse>;
 	moveComposition: (
 		request: MoveCompositionRequest,
 	) => Promise<CompositionMoveResponse>;

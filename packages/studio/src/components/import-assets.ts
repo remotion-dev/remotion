@@ -12,8 +12,10 @@ import {
 	type InsertableCompositionElement,
 	type InsertableCompositionElementPosition,
 	type InsertElementRequest,
+	type InsertCompositionElementItem,
 	type InsertCompositionElementRequest,
 	type InstallableElement,
+	type WriteStaticFileRequest,
 } from '@remotion/studio-shared';
 import {Internals, staticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
@@ -389,7 +391,15 @@ const notifyUnsupportedFiles = (unsupportedFiles: string[]) => {
 	}
 };
 
-export type AssetInsertion = typeof insertCompositionElement;
+export type AssetInsertion = (input: {
+	compositionFile: string;
+	compositionId: string;
+	items: readonly {
+		element: InsertableCompositionElement;
+		from: number | null;
+	}[];
+	staticFiles: readonly WriteStaticFileRequest[];
+}) => Promise<boolean>;
 
 export const insertCompositionElement = async ({
 	track,
@@ -422,6 +432,58 @@ export const insertCompositionElement = async ({
 	const result = browserStudioOperations
 		? await browserStudioOperations.insertCompositionElement(request)
 		: await callApi('/api/insert-composition-element', request);
+
+	if (!result.success) {
+		showNotification(result.reason, 4000);
+		return false;
+	}
+
+	return true;
+};
+
+export const insertCompositionElements = async ({
+	compositionFile,
+	compositionId,
+	items,
+	staticFiles = [],
+}: {
+	compositionFile: string;
+	compositionId: string;
+	items: InsertCompositionElementItem[];
+	staticFiles?: readonly WriteStaticFileRequest[];
+}) => {
+	if (items.length === 0) {
+		return true;
+	}
+
+	const requiredPackages = [
+		...new Set(
+			items
+				.map((item) => getRequiredPackageForInsertableElement(item.element))
+				.filter((pkg): pkg is string => pkg !== null),
+		),
+	];
+	const browserStudioOperations = getBrowserStudioOperations();
+	if (browserStudioOperations === null) {
+		await installRequiredPackages(
+			requiredPackages.map((name) => ({name, version: null})),
+		);
+		for (const file of staticFiles) {
+			await writeStaticFile(file);
+		}
+	}
+
+	const request = {
+		compositionFile,
+		compositionId,
+		items,
+	};
+	const result = browserStudioOperations
+		? await browserStudioOperations.insertCompositionElements({
+				...request,
+				...(staticFiles.length > 0 ? {staticFiles} : {}),
+			})
+		: await callApi('/api/insert-composition-elements', request);
 
 	if (!result.success) {
 		showNotification(result.reason, 4000);
@@ -470,15 +532,27 @@ export const importAssets = async ({
 	}
 
 	const staticFiles = getStaticFiles();
-	const differentExistingFile = files.find((file) => {
+	const differentExistingFile = files.find((file, index) => {
 		if (isSvgFile(file) && svgImportMode === 'inline') {
 			return false;
 		}
 
-		return staticFiles.some(
-			(existingStaticFile) =>
-				existingStaticFile.name === file.name &&
-				existingStaticFile.sizeInBytes !== file.size,
+		if (
+			staticFiles.some(
+				(existingStaticFile) =>
+					existingStaticFile.name === file.name &&
+					existingStaticFile.sizeInBytes !== file.size,
+			)
+		) {
+			return true;
+		}
+
+		return files.some(
+			(otherFile, otherIndex) =>
+				otherIndex < index &&
+				!(isSvgFile(otherFile) && svgImportMode === 'inline') &&
+				otherFile.name === file.name &&
+				otherFile.size !== file.size,
 		);
 	});
 	if (differentExistingFile) {
@@ -489,19 +563,22 @@ export const importAssets = async ({
 		return;
 	}
 
-	const addedStaticFiles: string[] = [];
+	const existingFileNames = new Set(staticFiles.map((file) => file.name));
+	const pendingItems: {
+		element: InsertableCompositionElement;
+		from: number | null;
+	}[] = [];
+	const pendingStaticFiles: WriteStaticFileRequest[] = [];
 	const unsupportedFiles: string[] = [];
-	const notifyAddedStaticFiles = () => {
-		if (addedStaticFiles.length === 1) {
-			showNotification(`Created ${addedStaticFiles[0]} in public folder`, 3000);
-		} else if (addedStaticFiles.length > 1) {
+	const notifyAddedStaticFiles = (fileNames: readonly string[]) => {
+		if (fileNames.length === 1) {
+			showNotification(`Created ${fileNames[0]} in public folder`, 3000);
+		} else if (fileNames.length > 1) {
 			showNotification(
-				`Added ${addedStaticFiles.length} files to public folder`,
+				`Added ${fileNames.length} files to public folder`,
 				3000,
 			);
 		}
-
-		addedStaticFiles.length = 0;
 	};
 
 	try {
@@ -512,11 +589,8 @@ export const importAssets = async ({
 			const metadata = await getFileMetadataOrNull({file, fileType});
 
 			if (isSvgFile(file) && svgImportMode === 'inline') {
-				const svgInserted = await (insert ?? insertCompositionElement)({
-					track: null,
-					compositionFile,
-					compositionId,
-					...getLayerAddition({
+				pendingItems.push(
+					getLayerAddition({
 						element: {
 							type: 'svg',
 							markup: new TextDecoder().decode(contents),
@@ -528,13 +602,7 @@ export const importAssets = async ({
 						frame: from,
 						preferCompositionStart: preferCompositionStart === true,
 					}),
-				});
-
-				if (!svgInserted) {
-					notifyAddedStaticFiles();
-					return;
-				}
-
+				);
 				continue;
 			}
 
@@ -545,25 +613,16 @@ export const importAssets = async ({
 				continue;
 			}
 
-			const alreadyExists = staticFiles.some(
-				(existingStaticFile) =>
-					existingStaticFile.name === file.name &&
-					existingStaticFile.sizeInBytes === file.size,
-			);
-
-			if (!alreadyExists) {
-				await writeStaticFile({
+			if (!existingFileNames.has(file.name)) {
+				existingFileNames.add(file.name);
+				pendingStaticFiles.push({
 					contents,
 					filePath: file.name,
 				});
-				addedStaticFiles.push(file.name);
 			}
 
-			const inserted = await (insert ?? insertCompositionElement)({
-				track: null,
-				compositionFile,
-				compositionId,
-				...getLayerAddition({
+			pendingItems.push(
+				getLayerAddition({
 					element: {
 						type: 'asset',
 						assetType,
@@ -578,15 +637,37 @@ export const importAssets = async ({
 					frame: from,
 					preferCompositionStart: preferCompositionStart === true,
 				}),
-			});
-
-			if (!inserted) {
-				notifyAddedStaticFiles();
-				return;
-			}
+			);
 		}
 
-		notifyAddedStaticFiles();
+		if (pendingItems.length > 0) {
+			const inserted = insert
+				? await insert({
+						compositionFile,
+						compositionId,
+						items: pendingItems,
+						staticFiles: pendingStaticFiles,
+					})
+				: await insertCompositionElements({
+						compositionFile,
+						compositionId,
+						items: pendingItems.map((item) => ({...item, track: null})),
+						staticFiles: pendingStaticFiles,
+					});
+
+			if (!inserted) {
+				if (getBrowserStudioOperations() === null) {
+					notifyAddedStaticFiles(
+						pendingStaticFiles.map((file) => file.filePath),
+					);
+				}
+
+				return;
+			}
+
+			notifyAddedStaticFiles(pendingStaticFiles.map((file) => file.filePath));
+		}
+
 		notifyUnsupportedFiles(unsupportedFiles);
 	} catch (error) {
 		showNotification(
@@ -742,26 +823,36 @@ export const importRemoteAsset = async ({
 			assetPath,
 			element.assetType,
 		);
-		await (insert ?? insertCompositionElement)({
-			track: null,
-			compositionFile,
-			compositionId,
-			...getLayerAddition({
-				element: {
-					type: 'asset',
-					assetType: element.assetType,
-					src: element.src,
-					srcType: element.srcType,
-					dimensions: element.dimensions ?? metadata.dimensions,
-					durationInSeconds: metadata.durationInSeconds,
-				},
-				compositionDimensions: destinationDimensions,
-				fps,
-				dropPosition,
-				frame: from,
-				preferCompositionStart: preferCompositionStart === true,
-			}),
+		const addition = getLayerAddition({
+			element: {
+				type: 'asset',
+				assetType: element.assetType,
+				src: element.src,
+				srcType: element.srcType,
+				dimensions: element.dimensions ?? metadata.dimensions,
+				durationInSeconds: metadata.durationInSeconds,
+			},
+			compositionDimensions: destinationDimensions,
+			fps,
+			dropPosition,
+			frame: from,
+			preferCompositionStart: preferCompositionStart === true,
 		});
+		if (insert) {
+			await insert({
+				compositionFile,
+				compositionId,
+				items: [addition],
+				staticFiles: [],
+			});
+		} else {
+			await insertCompositionElement({
+				track: null,
+				compositionFile,
+				compositionId,
+				...addition,
+			});
+		}
 	} catch (error) {
 		showNotification(
 			`Could not add remote asset: ${
@@ -796,26 +887,36 @@ export const insertRemoteAudio = async ({
 
 	try {
 		const metadata = await getMediaAssetMetadata(url);
-		await (insert ?? insertCompositionElement)({
-			track: null,
-			compositionFile,
-			compositionId,
-			...getLayerAddition({
-				element: {
-					type: 'asset',
-					assetType: 'audio',
-					src: url,
-					srcType: 'remote',
-					dimensions: null,
-					durationInSeconds: metadata.durationInSeconds,
-				},
-				compositionDimensions: null,
-				fps,
-				dropPosition: null,
-				frame: from,
-				preferCompositionStart: preferCompositionStart === true,
-			}),
+		const addition = getLayerAddition({
+			element: {
+				type: 'asset',
+				assetType: 'audio',
+				src: url,
+				srcType: 'remote',
+				dimensions: null,
+				durationInSeconds: metadata.durationInSeconds,
+			},
+			compositionDimensions: null,
+			fps,
+			dropPosition: null,
+			frame: from,
+			preferCompositionStart: preferCompositionStart === true,
 		});
+		if (insert) {
+			await insert({
+				compositionFile,
+				compositionId,
+				items: [addition],
+				staticFiles: [],
+			});
+		} else {
+			await insertCompositionElement({
+				track: null,
+				compositionFile,
+				compositionId,
+				...addition,
+			});
+		}
 	} catch (error) {
 		showNotification(
 			`Could not add sound effect: ${
@@ -851,6 +952,10 @@ export const insertExistingAssets = async ({
 		return;
 	}
 
+	const pendingItems: {
+		element: InsertableCompositionElement;
+		from: number | null;
+	}[] = [];
 	const unsupportedFiles: string[] = [];
 
 	try {
@@ -865,11 +970,8 @@ export const insertExistingAssets = async ({
 				assetPath,
 				asset.assetType,
 			);
-			const inserted = await (insert ?? insertCompositionElement)({
-				track: null,
-				compositionFile,
-				compositionId,
-				...getLayerAddition({
+			pendingItems.push(
+				getLayerAddition({
 					element: {
 						type: 'asset',
 						assetType: asset.assetType,
@@ -884,7 +986,22 @@ export const insertExistingAssets = async ({
 					frame: from,
 					preferCompositionStart: preferCompositionStart === true,
 				}),
-			});
+			);
+		}
+
+		if (pendingItems.length > 0) {
+			const inserted = insert
+				? await insert({
+						compositionFile,
+						compositionId,
+						items: pendingItems,
+						staticFiles: [],
+					})
+				: await insertCompositionElements({
+						compositionFile,
+						compositionId,
+						items: pendingItems.map((item) => ({...item, track: null})),
+					});
 
 			if (!inserted) {
 				return;

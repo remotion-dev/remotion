@@ -1,15 +1,20 @@
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import {addElement} from '@remotion/codemods';
+import {addElement, CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {
 	isUrl,
+	type InsertCompositionElementItem,
 	type InsertCompositionElementRequest,
 	type InsertCompositionElementResponse,
+	type InsertCompositionElementsRequest,
+	type InsertCompositionElementsResponse,
 	type InsertableCompositionElementPosition,
 	type InsertableCompositionElement,
+	type SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
+import type {SequenceNodePath} from 'remotion';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {insertJsxElementIntoComposition} from '../../helpers/resolve-composition-component';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
@@ -18,13 +23,17 @@ import {formatLogFileLocation} from '../format-log-file-location';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
-	pushToUndoStack,
+	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
+	type UndoEntrySnapshot,
 } from '../undo-stack';
 import {
 	getCodemodTimingPrefix,
 	withSourceFileWriteQueue,
 } from './source-file-write-queue';
+
+const {composeSequenceNodePathRemappings, getRemappedNodePath} =
+	CodemodsInternals;
 
 const validateDimension = (name: string, value: number) => {
 	if (!Number.isFinite(value) || value < 1) {
@@ -264,148 +273,241 @@ const getElementLabel = (element: InsertableCompositionElement) => {
 	throw new Error('Unsupported element type');
 };
 
-export const insertCompositionElementHandler: ApiHandler<
-	InsertCompositionElementRequest,
-	InsertCompositionElementResponse
+const validateItem = (
+	item: InsertCompositionElementItem,
+	remotionRoot: string,
+) => {
+	validateElement(item.element, remotionRoot);
+	if (
+		item.from !== null &&
+		((!item.track && !Number.isInteger(item.from)) ||
+			!Number.isFinite(item.from) ||
+			item.from < 0)
+	) {
+		throw new Error('from must be a non-negative integer');
+	}
+
+	if (item.track !== null && item.from === null) {
+		throw new Error('Track insertion requires a start frame');
+	}
+};
+
+export const insertCompositionElementsHandler: ApiHandler<
+	InsertCompositionElementsRequest,
+	InsertCompositionElementsResponse
 > = ({input, remotionRoot, logLevel}) => {
-	const {compositionFile, compositionId, element, from} = input;
+	const {compositionFile, compositionId, items} = input;
 	return withSourceFileWriteQueue(() => {
 		try {
-			validateElement(element, remotionRoot);
-			if (
-				from !== null &&
-				((!input.track && !Number.isInteger(from)) ||
-					!Number.isFinite(from) ||
-					from < 0)
-			) {
-				throw new Error('from must be a non-negative integer');
+			if (!Array.isArray(items) || items.length === 0) {
+				throw new Error('At least one element is required');
 			}
 
-			const elementLabel = getElementLabel(element);
+			for (const item of items) {
+				validateItem(item, remotionRoot);
+			}
 
 			RenderInternals.Log.trace(
 				{indent: false, logLevel},
-				`[insert-composition-element] Received request for compositionFile="${compositionFile}" compositionId="${compositionId}" element="${element.type}"`,
+				`[insert-composition-elements] Received request for compositionFile="${compositionFile}" compositionId="${compositionId}" elements=${items.length}`,
 			);
 
-			const {
-				fileName,
-				source,
-				oldContents,
-				output,
-				insertedNodePath,
-				logLine,
-				nodePathRemappings,
-			} = input.track
-				? (() => {
-						const track = input.track!;
-						if (from === null)
-							throw new Error('Track insertion requires a start frame');
-						const {absolutePath} = resolveFileInsideProject({
-							remotionRoot,
-							fileName: track.targetNodePath.absolutePath,
-							action: 'modify',
-						});
-						const previousContents = readFileSync(absolutePath, 'utf-8');
-						const result = addElement({
-							project: {
-								rootDir: remotionRoot,
-								files: {[absolutePath]: previousContents},
+			const originalContentsByFile = new Map<string, string>();
+			const currentContentsByFile = new Map<string, string>();
+			const remappingsByFile = new Map<string, SequenceNodePathRemapping[]>();
+			const logLineByFile = new Map<string, number>();
+			const sourceByFile = new Map<string, string>();
+			const insertedNodePaths: ({
+				absolutePath: string;
+				nodePath: SequenceNodePath;
+			} | null)[] = [];
+
+			for (const item of items) {
+				let fileName: string;
+				let source: string;
+				let oldContents: string;
+				let output: string;
+				let insertedNodePath: SequenceNodePath | null;
+				let logLine: number;
+				let nodePathRemappings: SequenceNodePathRemapping[];
+
+				if (item.track !== null) {
+					const {absolutePath} = resolveFileInsideProject({
+						remotionRoot,
+						fileName: item.track.targetNodePath.absolutePath,
+						action: 'modify',
+					});
+					const previousContents =
+						currentContentsByFile.get(absolutePath) ??
+						readFileSync(absolutePath, 'utf-8');
+					const accumulatedRemappings = remappingsByFile.get(absolutePath);
+					const targetNodePath = accumulatedRemappings
+						? getRemappedNodePath(
+								item.track.targetNodePath.nodePath,
+								accumulatedRemappings,
+							)
+						: item.track.targetNodePath.nodePath;
+					const result = addElement({
+						project: {
+							rootDir: remotionRoot,
+							files: {[absolutePath]: previousContents},
+						},
+						element: item.element,
+						target: {
+							type: 'track',
+							node: {
+								filePath: absolutePath,
+								nodePath: targetNodePath,
 							},
-							element: input.element,
-							target: {
-								type: 'track',
-								node: {
-									filePath: absolutePath,
-									nodePath: track.targetNodePath.nodePath,
-								},
-								from,
-								durationInFrames: track.durationInFrames,
-							},
-						});
-						return {
-							fileName: absolutePath,
-							source: absolutePath,
-							oldContents: previousContents,
-							output: result.changes[0].nextContents!,
-							insertedNodePath: result.insertedNode.nodePath,
-							logLine: 1,
-							nodePathRemappings: result.nodePathRemappings,
-						};
-					})()
-				: insertJsxElementIntoComposition({
+							from: item.from!,
+							durationInFrames: item.track.durationInFrames,
+						},
+					});
+					fileName = absolutePath;
+					source = absolutePath;
+					oldContents = previousContents;
+					output = result.changes[0].nextContents!;
+					insertedNodePath = result.insertedNode.nodePath;
+					logLine = 1;
+					nodePathRemappings = result.nodePathRemappings.map(
+						({oldNodePath, newNodePath, oldJsxName, newJsxName}) => ({
+							oldNodePath,
+							newNodePath,
+							oldJsxName,
+							newJsxName,
+						}),
+					);
+				} else {
+					const inserted = insertJsxElementIntoComposition({
 						remotionRoot,
 						compositionFile,
 						compositionId,
-						element,
-						from,
+						element: item.element,
+						from: item.from,
 						prettierConfigOverride: null,
-						sourceFileOverrides: null,
+						sourceFileOverrides: currentContentsByFile,
 					});
+					fileName = path.resolve(inserted.fileName);
+					source = inserted.source;
+					oldContents = inserted.oldContents;
+					output = inserted.output;
+					insertedNodePath = inserted.insertedNodePath;
+					logLine = inserted.logLine;
+					nodePathRemappings = inserted.nodePathRemappings;
+				}
+
+				if (!originalContentsByFile.has(fileName)) {
+					originalContentsByFile.set(fileName, oldContents);
+					logLineByFile.set(fileName, logLine);
+					sourceByFile.set(fileName, source);
+				}
+
+				currentContentsByFile.set(fileName, output);
+				const previousRemappings = remappingsByFile.get(fileName);
+				remappingsByFile.set(
+					fileName,
+					previousRemappings
+						? composeSequenceNodePathRemappings(
+								previousRemappings,
+								nodePathRemappings,
+							)
+						: nodePathRemappings,
+				);
+
+				for (let index = 0; index < insertedNodePaths.length; index++) {
+					const previous = insertedNodePaths[index];
+					if (previous !== null && previous.absolutePath === fileName) {
+						insertedNodePaths[index] = {
+							absolutePath: previous.absolutePath,
+							nodePath: getRemappedNodePath(
+								previous.nodePath,
+								nodePathRemappings,
+							),
+						};
+					}
+				}
+
+				insertedNodePaths.push(
+					insertedNodePath === null
+						? null
+						: {absolutePath: fileName, nodePath: insertedNodePath},
+				);
+			}
+
+			const lastInserted =
+				insertedNodePaths.findLast((item) => item !== null) ?? null;
 			const nodePathMutation = broadcastSequenceNodePathMutation(
-				[
-					{
-						absolutePath: fileName,
-						remappings: nodePathRemappings,
-					},
-				],
-				insertedNodePath === null
+				[...remappingsByFile.entries()].map(([absolutePath, remappings]) => ({
+					absolutePath,
+					remappings,
+				})),
+				lastInserted === null
 					? null
 					: {
-							absolutePath: fileName,
+							absolutePath: lastInserted.absolutePath,
 							compositionId,
-							nodePath: insertedNodePath,
+							nodePath: lastInserted.nodePath,
 						},
 			);
-			if (insertedNodePath === null) {
+			if (lastInserted === null) {
 				RenderInternals.Log.warn(
 					{indent: false, logLevel},
 					'Could not determine the inserted JSX element node path. Skipping automatic selection.',
 				);
 			}
 
-			pushToUndoStack({
-				filePath: fileName,
+			const snapshots: UndoEntrySnapshot[] = [
+				...originalContentsByFile.entries(),
+			].map(([filePath, oldContents]) => ({
+				filePath,
 				oldContents,
-				newContents: output,
+				newContents: currentContentsByFile.get(filePath)!,
+				logLine: logLineByFile.get(filePath) ?? 1,
+				nodePathRemappings: remappingsByFile.get(filePath) ?? null,
+			}));
+			const actionDescription =
+				items.length === 1
+					? getElementLabel(items[0].element)
+					: `${items.length} elements`;
+
+			pushTransactionToUndoStack({
+				snapshots,
 				logLevel,
 				remotionRoot,
-				logLine,
-				actionLabel: `Add ${elementLabel}`,
+				actionLabel: `Add ${actionDescription}`,
 				entryType: 'insert-composition-element',
 				suppressHmrOnFileRestore: false,
-				nodePathRemappings,
+				undoRedoNavigation: null,
 			});
-			suppressUndoStackInvalidation(fileName);
-			writeFileAndNotifyFileWatchers({
-				file: fileName,
-				content: output,
-				originatorClientId: undefined,
-				metadata: {skipSequencePropsUpdate: true},
-			});
+			for (const snapshot of snapshots) {
+				suppressUndoStackInvalidation(snapshot.filePath);
+				writeFileAndNotifyFileWatchers({
+					file: snapshot.filePath,
+					content: snapshot.newContents!,
+					originatorClientId: undefined,
+					metadata: {skipSequencePropsUpdate: true},
+				});
 
-			const locationLabel = formatLogFileLocation({
-				remotionRoot,
-				absolutePath: fileName,
-				line: logLine,
-			});
-			RenderInternals.Log.info(
-				{indent: false, logLevel},
-				`${getCodemodTimingPrefix(logLevel)}${RenderInternals.chalk.blueBright(`${locationLabel}`)} Added ${elementLabel}`,
-			);
-			RenderInternals.Log.verbose(
-				{indent: false, logLevel},
-				`[insert-composition-element] Wrote ${source}`,
-			);
+				const locationLabel = formatLogFileLocation({
+					remotionRoot,
+					absolutePath: snapshot.filePath,
+					line: snapshot.logLine,
+				});
+				RenderInternals.Log.info(
+					{indent: false, logLevel},
+					`${getCodemodTimingPrefix(logLevel)}${RenderInternals.chalk.blueBright(`${locationLabel}`)} Added ${actionDescription}`,
+				);
+				RenderInternals.Log.verbose(
+					{indent: false, logLevel},
+					`[insert-composition-elements] Wrote ${sourceByFile.get(snapshot.filePath) ?? snapshot.filePath}`,
+				);
+			}
 
 			printUndoHint(logLevel);
 
 			return {
 				success: true,
-				insertedNodePath:
-					insertedNodePath === null
-						? null
-						: {absolutePath: fileName, nodePath: insertedNodePath},
+				insertedNodePaths,
 				nodePathMutation,
 			};
 		} catch (err) {
@@ -416,4 +518,28 @@ export const insertCompositionElementHandler: ApiHandler<
 			};
 		}
 	});
+};
+
+export const insertCompositionElementHandler: ApiHandler<
+	InsertCompositionElementRequest,
+	InsertCompositionElementResponse
+> = async (context) => {
+	const {compositionFile, compositionId, element, from, track} = context.input;
+	const result = await insertCompositionElementsHandler({
+		...context,
+		input: {
+			compositionFile,
+			compositionId,
+			items: [{element, from, track}],
+		},
+	});
+	if (!result.success) {
+		return result;
+	}
+
+	return {
+		success: true,
+		insertedNodePath: result.insertedNodePaths[0] ?? null,
+		nodePathMutation: result.nodePathMutation,
+	};
 };

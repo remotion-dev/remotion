@@ -99,6 +99,7 @@ import {saveSequencePropsInProject} from './save-sequence-props';
 import type {VirtualProject, VirtualProjectPublicFile} from './types';
 
 const {
+	composeSequenceNodePathRemappings,
 	computeSequencePropsStatusFromContent,
 	computeSequencePropsSubscriptionFromContent,
 	findProjectFile,
@@ -107,6 +108,7 @@ const {
 	getCompositionFile,
 	getFolderFile,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
 	getRootFileForProject,
 	JsxElementIdentityMismatchError,
 	JsxElementNotFoundAtLocationError,
@@ -2712,68 +2714,165 @@ const createBoundBrowserStudioOperations = (
 		}
 	};
 
-	const insertCompositionElement: BrowserStudioOperations['insertCompositionElement'] =
+	const insertCompositionElements: BrowserStudioOperations['insertCompositionElements'] =
 		async (request) => {
 			try {
-				const requiredPackage = getRequiredPackageForInsertableElement(
-					request.element,
-				);
-				const installedDependencies =
-					requiredPackage === null
-						? {}
-						: await resolveElementDependencies([
-								{name: requiredPackage, version: null},
-							]);
-				const project = addDependenciesToProject({
-					dependencies: installedDependencies,
-					project: getProject(),
-				});
-				const result = insertIntoProject({
-					project,
-					request,
-					wrapInSequence: null,
-				});
-				const {changes} = result;
-				const nodePathMutation = applyMutation({
-					undoRedoNavigation: null,
-					timelineSelection:
-						result.insertedNodePath === null
-							? null
-							: {
-									absolutePath: result.filePath,
-									compositionId: request.compositionId,
-									nodePath: result.insertedNodePath,
-								},
-					mutate: (current) =>
-						applyCodemodChanges(
-							addDependenciesToProject({
-								dependencies: installedDependencies,
-								project: current,
-							}),
-							changes,
-						),
-					nodePathMutationFiles: [
-						{
-							absolutePath: result.filePath,
-							remappings: result.nodePathRemappings,
-						},
-					],
-				});
-				if (nodePathMutation === null) {
-					throw new Error('Could not insert JSX element');
+				if (request.items.length === 0) {
+					throw new Error('At least one element is required');
 				}
 
-				return {
-					success: true,
-					insertedNodePath:
-						result.insertedNodePath === null
-							? null
-							: {
-									absolutePath: result.filePath,
-									nodePath: result.insertedNodePath,
-								},
-					nodePathMutation,
-				};
+				const requiredPackages = [
+					...new Set(
+						request.items
+							.map((item) =>
+								getRequiredPackageForInsertableElement(item.element),
+							)
+							.filter((pkg): pkg is string => pkg !== null),
+					),
+				];
+				const installedDependencies =
+					requiredPackages.length === 0
+						? {}
+						: await resolveElementDependencies(
+								requiredPackages.map((name) => ({name, version: null})),
+							);
+				const stagedStaticFiles = await controller.stageStaticFiles(
+					request.staticFiles ?? [],
+				);
+				try {
+					let workingProject = addDependenciesToProject({
+						dependencies: installedDependencies,
+						project: getProject(),
+					});
+					const remappingsByFile = new Map<
+						string,
+						SequenceNodePathRemapping[]
+					>();
+					const insertedNodePaths: (Pick<
+						SequencePropsSubscriptionKey,
+						'absolutePath' | 'nodePath'
+					> | null)[] = [];
+
+					for (const item of request.items) {
+						let remappedTrack = item.track;
+						if (remappedTrack !== null) {
+							const trackFilePath = findProjectFile({
+								filePath: remappedTrack.targetNodePath.absolutePath,
+								project: workingProject,
+							});
+							const accumulatedRemappings = remappingsByFile.get(trackFilePath);
+							if (accumulatedRemappings) {
+								remappedTrack = {
+									...remappedTrack,
+									targetNodePath: {
+										...remappedTrack.targetNodePath,
+										nodePath: getRemappedNodePath(
+											remappedTrack.targetNodePath.nodePath,
+											accumulatedRemappings,
+										),
+									},
+								};
+							}
+						}
+
+						const result = insertIntoProject({
+							project: workingProject,
+							request: {
+								compositionFile: request.compositionFile,
+								compositionId: request.compositionId,
+								element: item.element,
+								from: item.from,
+								track: remappedTrack,
+							},
+							wrapInSequence: null,
+						});
+						workingProject = applyCodemodChanges(
+							workingProject,
+							result.changes,
+						);
+
+						const previousRemappings = remappingsByFile.get(result.filePath);
+						remappingsByFile.set(
+							result.filePath,
+							previousRemappings
+								? composeSequenceNodePathRemappings(
+										previousRemappings,
+										result.nodePathRemappings,
+									)
+								: result.nodePathRemappings,
+						);
+
+						for (let index = 0; index < insertedNodePaths.length; index++) {
+							const previous = insertedNodePaths[index];
+							if (
+								previous !== null &&
+								previous.absolutePath === result.filePath
+							) {
+								insertedNodePaths[index] = {
+									absolutePath: previous.absolutePath,
+									nodePath: getRemappedNodePath(
+										previous.nodePath,
+										result.nodePathRemappings,
+									),
+								};
+							}
+						}
+
+						insertedNodePaths.push(
+							result.insertedNodePath === null
+								? null
+								: {
+										absolutePath: result.filePath,
+										nodePath: result.insertedNodePath,
+									},
+						);
+					}
+
+					const nextProject: VirtualProject =
+						Object.keys(stagedStaticFiles.publicFiles).length > 0
+							? {
+									...workingProject,
+									publicFileStorage:
+										stagedStaticFiles.publicFileStorage ??
+										workingProject.publicFileStorage,
+									publicFiles: {
+										...getCanonicalPublicFiles(workingProject),
+										...stagedStaticFiles.publicFiles,
+									},
+								}
+							: workingProject;
+					const lastInserted =
+						insertedNodePaths.findLast((item) => item !== null) ?? null;
+					const nodePathMutation = applyMutation({
+						undoRedoNavigation: null,
+						timelineSelection:
+							lastInserted === null
+								? null
+								: {
+										absolutePath: lastInserted.absolutePath,
+										compositionId: request.compositionId,
+										nodePath: lastInserted.nodePath,
+									},
+						mutate: () => nextProject,
+						nodePathMutationFiles: [...remappingsByFile.entries()].map(
+							([absolutePath, remappings]) => ({
+								absolutePath,
+								remappings,
+							}),
+						),
+					});
+					if (nodePathMutation === null) {
+						throw new Error('Could not insert JSX element');
+					}
+
+					return {
+						success: true,
+						insertedNodePaths,
+						nodePathMutation,
+					};
+				} finally {
+					stagedStaticFiles.cleanupUnusedStorage();
+				}
 			} catch (error) {
 				return {
 					success: false,
@@ -2781,6 +2880,30 @@ const createBoundBrowserStudioOperations = (
 					stack: error instanceof Error && error.stack ? error.stack : '',
 				};
 			}
+		};
+
+	const insertCompositionElement: BrowserStudioOperations['insertCompositionElement'] =
+		async (request) => {
+			const result = await insertCompositionElements({
+				compositionFile: request.compositionFile,
+				compositionId: request.compositionId,
+				items: [
+					{
+						element: request.element,
+						from: request.from,
+						track: request.track,
+					},
+				],
+			});
+			if (!result.success) {
+				return result;
+			}
+
+			return {
+				success: true,
+				insertedNodePath: result.insertedNodePaths[0] ?? null,
+				nodePathMutation: result.nodePathMutation,
+			};
 		};
 
 	return {
@@ -3130,6 +3253,7 @@ const createBoundBrowserStudioOperations = (
 			}
 		},
 		insertCompositionElement,
+		insertCompositionElements,
 		moveComposition: moveCompositionOperation,
 		moveFolder: moveFolderOperation,
 		keyframes,
