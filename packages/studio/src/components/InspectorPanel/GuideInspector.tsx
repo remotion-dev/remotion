@@ -7,10 +7,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	NO_HOVER_BACKGROUND_STYLE,
-} from '../../helpers/hoverable';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {noop} from '../../helpers/noop';
 import {observeHover} from '../../helpers/observe-hover';
 import {SCHEMA_FIELD_ROW_HEIGHT} from '../../helpers/timeline-layout';
@@ -49,6 +46,7 @@ import {
 	InspectorSectionBody,
 	InspectorSectionHeader,
 } from './common';
+import {sectionHeaderActionIcon, sectionHeaderActionStyle} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const {rowBorderRadius, rowHorizontalMargin} = INSPECTOR_TIMELINE_ROW_LAYOUT;
@@ -252,16 +250,9 @@ const GuideInspectorSection: React.FC<{
 								aria-label={`Add ${orientation} guide`}
 								className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 								{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
-								style={{
-									...NO_HOVER_BACKGROUND_STYLE,
-									marginRight: -6,
-									cursor: 'default',
-								}}
+								style={sectionHeaderActionStyle}
 								renderAction={(color) => (
-									<svg
-										viewBox="0 0 12 12"
-										style={{flexShrink: 0, height: 12, width: 12}}
-									>
+									<svg viewBox="0 0 12 12" style={sectionHeaderActionIcon}>
 										<path
 											d="M6 1.25v9.5M1.25 6h9.5"
 											fill="none"

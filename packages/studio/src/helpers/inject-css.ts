@@ -1,4 +1,5 @@
 import {Internals} from 'remotion';
+import {INSPECTOR_CONTROL_PADDING} from '../components/InspectorPanelLayout';
 import {DEFAULT_PROPS_PATH_ACTIVE_CLASSNAME} from '../components/RenderModal/SchemaEditor/scroll-to-default-props-path';
 import {
 	BLUE,
@@ -73,6 +74,10 @@ const makeDefaultGlobalCSS = () => {
   @keyframes remotion-slide-in {
     from { opacity: 0; transform: translateX(var(--remotion-slide-distance)); }
     to { opacity: 1; transform: translateX(0); }
+  }
+
+  .__remotion-inspector-viewport {
+    --remotion-expanded-section-padding-right: ${INSPECTOR_CONTROL_PADDING}px;
   }
 
   .__remotion-inspector-section-title {

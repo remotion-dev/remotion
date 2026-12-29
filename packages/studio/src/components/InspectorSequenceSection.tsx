@@ -16,7 +16,6 @@ import {BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {getEffectsSource} from '../helpers/get-effects-source';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
-import {NO_HOVER_BACKGROUND_STYLE} from '../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {projectEffectSequence} from '../helpers/optimistic-effect-projection';
 import {
@@ -47,7 +46,10 @@ import {
 	isSmartCollapsibleInspectorGroup,
 } from './InspectorPanel/inspector-section-collapse';
 import {LevelsEditor} from './InspectorPanel/LevelsEditor';
-import {sectionHeaderActionIcon} from './InspectorPanel/styles';
+import {
+	sectionHeaderActionIcon,
+	sectionHeaderActionStyle,
+} from './InspectorPanel/styles';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {
@@ -94,11 +96,6 @@ const container: React.CSSProperties = {
 	flexDirection: 'column',
 	fontFamily: 'Arial, Helvetica, sans-serif',
 	fontSize: 12,
-};
-
-const sectionHeaderActionStyle: React.CSSProperties = {
-	...NO_HOVER_BACKGROUND_STYLE,
-	marginRight: -6,
 };
 
 const transform3DToggleIcon: React.CSSProperties = {
