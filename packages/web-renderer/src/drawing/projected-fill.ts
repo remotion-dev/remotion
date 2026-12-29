@@ -1,3 +1,4 @@
+import {fitsImageCache} from './draw-cropped-image';
 import {makeProjectedGl} from './projected-gl';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -326,6 +327,99 @@ const openWebGpu = async (signal: AbortSignal) => {
 	return null;
 };
 
+// The crop and transform live on the panel. A whole photo can stay on the
+// device while either changes. Canvas pixels, including video, are live.
+const makeProjectedTextures = (device: GPUDevice) => {
+	const images = new Map<
+		HTMLImageElement,
+		{src: string; texture: GPUTexture; clear: () => void}
+	>();
+	let pixels = 0;
+	const acquire = ({
+		source,
+		x,
+		y,
+		width,
+		height,
+	}: NonNullable<ProjectedPanel['texture']>) => {
+		const area = width * height;
+		const image =
+			source instanceof HTMLImageElement &&
+			source.complete &&
+			source.currentSrc &&
+			x === 0 &&
+			y === 0 &&
+			width === source.naturalWidth &&
+			height === source.naturalHeight &&
+			fitsImageCache(area, 1)
+				? source
+				: null;
+		if (image) {
+			const cached = images.get(image);
+			if (
+				cached &&
+				cached.src === image.currentSrc &&
+				cached.texture.width === width &&
+				cached.texture.height === height
+			) {
+				images.delete(image);
+				images.set(image, cached);
+				return {texture: cached.texture, cached: true};
+			}
+
+			cached?.clear();
+			for (const entry of images.values()) {
+				if (fitsImageCache(pixels + area, images.size + 1)) break;
+				entry.clear();
+			}
+		}
+
+		const size: GPUExtent3D = [width, height];
+		const texture = device.createTexture({
+			size,
+			format: 'rgba8unorm',
+			usage:
+				GPUTextureUsage.COPY_DST |
+				GPUTextureUsage.TEXTURE_BINDING |
+				GPUTextureUsage.RENDER_ATTACHMENT,
+		});
+		try {
+			device.queue.copyExternalImageToTexture(
+				{source, origin: [x, y]},
+				{texture, premultipliedAlpha: true},
+				size,
+			);
+		} catch (err) {
+			texture.destroy();
+			throw err;
+		}
+
+		if (!image) return {texture, cached: false};
+
+		// Reloading the same URL can replace the pixels.
+		const clear = () => {
+			image.removeEventListener('load', clear);
+			image.removeEventListener('error', clear);
+			images.delete(image);
+			pixels -= area;
+			texture.destroy();
+		};
+
+		image.addEventListener('load', clear);
+		image.addEventListener('error', clear);
+		images.set(image, {src: image.currentSrc, texture, clear});
+		pixels += area;
+		return {texture, cached: true};
+	};
+
+	return {
+		acquire,
+		clear: () => {
+			for (const entry of images.values()) entry.clear();
+		},
+	};
+};
+
 const createRenderer = async (signal: AbortSignal) => {
 	const webGpu = await openWebGpu(signal);
 	if (signal.aborted) {
@@ -354,7 +448,9 @@ const createRenderer = async (signal: AbortSignal) => {
 	if (!webGpu) return fallback;
 
 	const {device, canvas, gpu} = webGpu;
+	const textures = makeProjectedTextures(device);
 	const cleanup = () => {
+		textures.clear();
 		gpu.unconfigure();
 		canvas.width = 0;
 		canvas.height = 0;
@@ -365,6 +461,7 @@ const createRenderer = async (signal: AbortSignal) => {
 	let lost = false;
 	device.lost.then(() => {
 		lost = true;
+		textures.clear();
 	});
 	// Compile just the pipelines used by this export, including when
 	// the first projected layer is a texture.
@@ -410,7 +507,7 @@ const createRenderer = async (signal: AbortSignal) => {
 		const bufferSize = panels.length * panelBytes;
 		if (bufferSize > device.limits.maxStorageBufferBindingSize) return false;
 		let failed = false;
-		let pixels: GPUTexture | undefined;
+		let temporary: GPUTexture | undefined;
 		let surface: GPUTexture | undefined;
 		let backdrop: GPUTexture | undefined;
 		let buffer: GPUBuffer | undefined;
@@ -481,20 +578,8 @@ const createRenderer = async (signal: AbortSignal) => {
 
 			pass.setPipeline(pipeline);
 			if (input && prepared.sampler) {
-				const size: GPUExtent3D = [input.width, input.height];
-				pixels = device.createTexture({
-					size,
-					format: 'rgba8unorm',
-					usage:
-						GPUTextureUsage.COPY_DST |
-						GPUTextureUsage.TEXTURE_BINDING |
-						GPUTextureUsage.RENDER_ATTACHMENT,
-				});
-				device.queue.copyExternalImageToTexture(
-					{source: input.source, origin: [input.x, input.y]},
-					{texture: pixels, premultipliedAlpha: true},
-					size,
-				);
+				const {texture: pixels, cached} = textures.acquire(input);
+				if (!cached) temporary = pixels;
 				pass.setBindGroup(
 					1,
 					device.createBindGroup({
@@ -574,7 +659,7 @@ const createRenderer = async (signal: AbortSignal) => {
 			pass.end();
 			device.queue.submit([encoder.finish()]);
 		} finally {
-			pixels?.destroy();
+			temporary?.destroy();
 			surface?.destroy();
 			backdrop?.destroy();
 			buffer?.destroy();
@@ -583,6 +668,7 @@ const createRenderer = async (signal: AbortSignal) => {
 				device.popErrorScope(),
 			]);
 			failed = errors.some(Boolean);
+			if (failed) textures.clear();
 		}
 
 		if (failed || lost || signal.aborted) return fallback(ctx, panels);

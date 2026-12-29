@@ -17,6 +17,9 @@ type Crop = {
 };
 
 const maxPixels = 8 * 1024 * 1024;
+export const fitsImageCache = (pixels: number, count: number) =>
+	pixels <= maxPixels && count <= 8;
+
 export const fitsCropBudget = (width: number, height: number) =>
 	width >= 1 &&
 	height >= 1 &&
@@ -63,7 +66,7 @@ const acquireCrop = (
 	for (const {current} of buffers.values())
 		pixels += current.canvas.width * current.canvas.height;
 	for (const [key, {current}] of buffers) {
-		if (pixels <= maxPixels && buffers.size < 8) break;
+		if (fitsImageCache(pixels, buffers.size + 1)) break;
 		pixels -= current.canvas.width * current.canvas.height;
 		releaseCrop(buffers, key);
 	}
