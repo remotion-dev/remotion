@@ -14,7 +14,7 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {drawCollapsedBorder} from './draw-collapsed-border';
+import {drawCollapsedBorder, getCollapsedBorder} from './draw-collapsed-border';
 import {drawInlineOutline, drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
@@ -825,7 +825,23 @@ export const drawElement = async ({
 			: null;
 	const outlineLines = outlined ? lines : null;
 	const slices = outlined ? null : lines;
+	// A collapsed cell's measured box ends halfway through each shared border.
+	const collapsedCell =
+		element instanceof HTMLTableCellElement &&
+		computedStyle.borderCollapse === 'collapse' &&
+		computedStyle.borderWidth !== '0px';
+	const collapsed =
+		collapsedCell && !hidden && !shadowBox
+			? getCollapsedBorder({
+					cell: element,
+					style: computedStyle,
+					rect: borderBox,
+					cache: internalState.uniformCellBorders,
+					snap: snapGradientBox,
+				})
+			: null;
 	const paintedRoundedFill =
+		(!collapsedCell || collapsed !== null) &&
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
@@ -843,11 +859,12 @@ export const drawElement = async ({
 			filtered,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
-				(!hasCssTransform || totalMatrix.isIdentity) &&
+				collapsed?.box ??
+				((!hasCssTransform || totalMatrix.isIdentity) &&
 				scale === 1 &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
-					: rect,
+					: rect),
 			corners: borderRadius,
 		}));
 	let overflowRect = rect;
@@ -994,18 +1011,8 @@ export const drawElement = async ({
 		finishBorderRadius();
 
 		if (!blurred || radius === 0) {
-			const collapsed =
-				element instanceof HTMLTableCellElement &&
-				computedStyle.borderCollapse === 'collapse' &&
-				drawCollapsedBorder({
-					cell: element,
-					ctx: context,
-					style: computedStyle,
-					rect: borderBox,
-					cache: internalState.uniformCellBorders,
-					snap: snapGradientBox,
-				});
-			if (!collapsed)
+			if (collapsed) drawCollapsedBorder({ctx: context, ...collapsed});
+			else
 				drawBorder({
 					element,
 					ctx: context,

@@ -153,7 +153,7 @@ export const drawRoundedFill = async ({
 			)
 		: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
-	if (!Number.isInteger(outset * matrix.a)) return false;
+	if (!cssGradient && !Number.isInteger(outset * matrix.a)) return false;
 	const clone =
 		slices && style.getPropertyValue('box-decoration-break') === 'clone'
 			? slices
@@ -171,15 +171,21 @@ export const drawRoundedFill = async ({
 		h = Math.max(1, Math.round(paintHeight * Math.hypot(matrix.c, matrix.d)));
 	}
 
-	if (
-		cssBox &&
-		(!Number.isInteger(w) ||
-			!Number.isInteger(h) ||
-			w > 8192 ||
-			h > 8192 ||
-			w * h > 16777216)
-	)
-		return false;
+	if (cssBox && (!Number.isInteger(w) || !Number.isInteger(h))) return false;
+	const maxSide = 8192;
+	const maxPixels = 16 * 1024 ** 2;
+	if (cssBox && (w > maxSide || h > maxSide || w * h > maxPixels)) {
+		if (!cssGradient || slices) return false;
+		// The viewBox preserves CSS lengths when zoom exceeds the raster budget.
+		w = Math.min(w, maxSide);
+		h = Math.min(h, maxSide);
+		if (w * h > maxPixels) {
+			const factor = Math.sqrt(maxPixels / (w * h));
+			w = Math.floor(w * factor);
+			h = Math.floor(h * factor);
+		}
+	}
+
 	const shape = style.getPropertyValue('corner-shape');
 	const round = ['', 'round', 'superellipse(1)'].includes(shape);
 	const uniform =
