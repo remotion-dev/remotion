@@ -66,6 +66,7 @@ test('Lambda context is normalized while preserving storage ownership', async ()
 			routine(
 				{
 					type: ServerlessRoutines.status,
+					captionTrackOffset: null,
 					version: VERSION,
 					logLevel: 'error',
 					bucketName: 'render-storage',

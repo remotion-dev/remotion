@@ -14,7 +14,7 @@ For renders initiated via [`renderStillOnLambda()`](/docs/lambda/renderstillonla
 
 ## Example
 
-```tsx twoslash
+```tsx twoslash title="progress.ts"
 import {getRenderProgress} from '@remotion/lambda/client';
 
 const progress = await getRenderProgress({
@@ -23,6 +23,10 @@ const progress = await getRenderProgress({
   functionName: 'remotion-render-la8ffw',
   region: 'us-east-1',
 });
+
+if (progress.captionTrack) {
+  console.log(progress.captionTrack.captions);
+}
 ```
 
 :::note
@@ -177,6 +181,17 @@ The number of uploaded frames for an image sequence. Retries do not double-count
 For image sequences, this is `null`; use `outputSequence`.
 
 `null` if the video is not yet rendered, a `string` containing a URL pointing to the final artifact if the video finished rendering.
+
+### `captionTrack`<AvailableFrom v="4.0.553" />
+
+Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
+Timestamps start at the first rendered frame. A caption spanning multiple chunks appears once.
+
+The track has an empty `captions` array if the composition displayed no captions in the rendered range.
+`captionTrack` is `null` while rendering, for image sequences, and for renders made with earlier versions.
+
+If the track makes the response exceed 6 MiB, [`getRenderProgress()`](/docs/lambda/getrenderprogress) makes additional Lambda calls to retrieve the full track.
+With [`skipLambdaInvocation`](#skiplambdainvocation) enabled, it reads the result directly from S3.
 
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 

@@ -1,3 +1,4 @@
+import type {CaptionTrack} from 'remotion/no-react';
 import type {ImageSequenceOutput} from './image-sequence';
 import type {ExpensiveChunk} from './most-expensive-chunks';
 import type {RenderMetadata} from './render-metadata';
@@ -26,6 +27,8 @@ export type GenericRenderProgress = {
 	renderMetadata: RenderMetadata | null;
 	bucket: string;
 	outputFile: string | null;
+	/** Captions in output time, available once a media render is complete. */
+	captionTrack: CaptionTrack | null;
 	separateAudio: SeparateAudioOutput | null;
 	outputSequence: ImageSequenceOutput | null;
 	framesUploaded: number | null;

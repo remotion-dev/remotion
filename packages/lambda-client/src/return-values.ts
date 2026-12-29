@@ -22,7 +22,13 @@ export interface ServerlessReturnValues {
 	[ServerlessRoutines.renderer]: Promise<{
 		type: 'success';
 	}>;
-	[ServerlessRoutines.status]: Promise<GenericRenderProgress>;
+	[ServerlessRoutines.status]: Promise<
+		Omit<GenericRenderProgress, 'captionTrack'> & {
+			captionTrack:
+				| GenericRenderProgress['captionTrack']
+				| {base64: string; nextOffset: number | null};
+		}
+	>;
 	[ServerlessRoutines.info]: {
 		version: string;
 		type: 'success';

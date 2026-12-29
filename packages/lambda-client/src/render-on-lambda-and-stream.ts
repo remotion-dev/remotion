@@ -1,5 +1,6 @@
 import type {InvokeWithResponseStreamResponseEvent} from '@aws-sdk/client-lambda';
 import {makeStreamer} from '@remotion/streaming';
+import type {CaptionTrack} from 'remotion/no-react';
 import {invokeWithResponseStreamImplementation} from './call-lambda-streaming';
 import type {RenderProgress} from './constants';
 import {getRenderProgress} from './get-render-progress';
@@ -22,6 +23,7 @@ import {
 
 export type RenderMediaOnLambdaAndStreamOutput = RenderProgress & {
 	done: true;
+	captionTrack: CaptionTrack;
 	outputFile: string;
 	outKey: string;
 	outBucket: string;
@@ -29,6 +31,7 @@ export type RenderMediaOnLambdaAndStreamOutput = RenderProgress & {
 
 export type RenderFramesOnLambdaAndStreamOutput = RenderProgress & {
 	done: true;
+	captionTrack: null;
 	outputSequence: ImageSequenceOutput;
 	outBucket: string;
 };
@@ -147,7 +150,7 @@ export const internalRenderOnLambdaAndStream = async <
 				!value.outBucket ||
 				(input.output.type === 'sequence'
 					? !value.outputSequence
-					: !value.outputFile || !value.outKey)
+					: !value.outputFile || !value.outKey || !value.captionTrack)
 			) {
 				throw failure('Render finished without output metadata', null);
 			}

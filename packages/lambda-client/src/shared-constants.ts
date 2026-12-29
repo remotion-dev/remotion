@@ -120,6 +120,7 @@ export type WebhookOption = Prettify<
 
 export type ServerlessStatusPayload = {
 	type: ServerlessRoutines.status;
+	captionTrackOffset: number | null;
 	bucketName: string;
 	renderId: string;
 	version: string;

@@ -40,6 +40,12 @@ const region = 'us-east-1';
 const renderId = 'output-access-test';
 const bucketName = 'render-bucket';
 const destination = 'output-bucket';
+const captionTrack = {
+	fps: 30,
+	durationInFrames: 20,
+	captions: [],
+	boundaries: {start: [], end: []},
+};
 const params: ServerlessPayloads['launch'] = {
 	type: ServerlessRoutines.launch,
 	output: {type: 'media'},
@@ -310,6 +316,7 @@ const completedProgress = (): OverallRenderProgress => {
 		rendererMemorySizeInMb: 2048,
 		retries: [],
 		postRenderData: null,
+		captionTrack,
 		separateAudio: null,
 		timings: [{chunk: 0, start: startedDate, rendered: startedDate + 100}],
 		renderMetadata,
@@ -328,6 +335,7 @@ const invokeProgress = (_fixture: ReturnType<typeof makeFixture>) =>
 	progressHandler({
 		params: {
 			type: ServerlessRoutines.status,
+			captionTrackOffset: null,
 			bucketName,
 			renderId,
 			version: VERSION,
@@ -411,6 +419,7 @@ test.each([
 				overallProgress.setCombinedFrames(20);
 				return Promise.resolve({
 					outputFile: file,
+					captionTrack,
 					separateAudioFile: null,
 					cleanup: () => Promise.resolve(),
 				});

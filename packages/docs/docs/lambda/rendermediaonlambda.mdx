@@ -494,7 +494,8 @@ Use [`logLevel`](#loglevel) instead.
 
 ## Return value
 
-Returns a promise resolving to an object. `renderId` and `bucketName` are useful for passing to [`getRenderProgress()`](/docs/lambda/getrenderprogress).
+The promise resolves when the render starts. Pass `renderId` and `bucketName` to [`getRenderProgress()`](/docs/lambda/getrenderprogress) to retrieve the [`captionTrack`](/docs/lambda/getrenderprogress#captiontrack) and output file once the render finishes.
+To wait for the result in one call, use [`renderMediaOnLambdaAndStream()`](/docs/lambda/rendermediaonlambdaandstream).
 
 ### `renderId`
 

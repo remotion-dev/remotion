@@ -108,6 +108,7 @@ export const normalizeRenderProgress = ({
 			fatalErrorEncountered: false,
 			lambdasInvoked: overallProgress.renderMetadata.totalChunks,
 			outputFile: overallProgress.postRenderData.outputFile,
+			captionTrack: overallProgress.captionTrack ?? null,
 			separateAudio: overallProgress.postRenderData.separateAudio ?? null,
 			outputSequence: overallProgress.postRenderData.outputSequence,
 			framesUploaded:
@@ -196,6 +197,7 @@ export const normalizeRenderProgress = ({
 			renderMetadata,
 			bucket: bucketName,
 			outputFile: null,
+			captionTrack: null,
 			separateAudio: null,
 			outputSequence: null,
 			framesUploaded: null,
@@ -326,6 +328,7 @@ export const normalizeRenderProgress = ({
 				fatalErrorEncountered: false,
 				lambdasInvoked: renderMetadata.totalChunks,
 				outputFile: outputFile.url,
+				captionTrack: overallProgress.captionTrack ?? null,
 				separateAudio: overallProgress.separateAudio ?? null,
 				outputSequence: null,
 				framesUploaded: null,
@@ -389,6 +392,7 @@ export const normalizeRenderProgress = ({
 		renderMetadata,
 		bucket: bucketName,
 		outputFile: null,
+		captionTrack: null,
 		separateAudio: null,
 		outputSequence: null,
 		framesUploaded:
@@ -467,6 +471,8 @@ export const getProgress = async (
 		!renderMetadata ||
 		renderMetadata.type === 'still' ||
 		renderMetadata.type === 'sequence' ||
+		// Older renders omitted this field. New media renders set it before upload.
+		overallProgress.captionTrack === null ||
 		Array.from({length: renderMetadata.totalChunks}, (_, index) => index).some(
 			(index) => !overallProgress.chunks.includes(index),
 		) ||

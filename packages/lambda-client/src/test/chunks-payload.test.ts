@@ -65,6 +65,15 @@ test('Lambda media, image sequence, and streaming APIs send explicit chunks', as
 				timeoutTimestamp: Date.now() + 120000,
 				outBucket: render.bucketName,
 				outKey: payload.output.type === 'media' ? 'out.mp4' : null,
+				captionTrack:
+					payload.output.type === 'media'
+						? {
+								fps: 30,
+								durationInFrames: 375,
+								captions: [],
+								boundaries: {start: [], end: []},
+							}
+						: null,
 				outputFile:
 					payload.output.type === 'media'
 						? 'https://example.com/out.mp4'

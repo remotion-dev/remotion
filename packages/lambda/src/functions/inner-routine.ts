@@ -247,9 +247,34 @@ export const innerHandler = async ({
 			},
 		});
 
-		await responseWriter.write(
-			new TextEncoder().encode(JSON.stringify(response)),
-		);
+		// Synchronous invocations have a 6 MiB limit. Page large tracks through
+		// the same function so polling never requires direct S3 access.
+		const limit = 6 * 1024 * 1024;
+		const encoder = new TextEncoder();
+		let body = encoder.encode(JSON.stringify(response));
+		if (response.captionTrack && body.length > limit) {
+			const track = Buffer.from(JSON.stringify(response.captionTrack));
+			const offset = params.captionTrackOffset ?? 0;
+			// Reserve room for the page fields, then account for Base64 expansion.
+			const available = limit - (body.length - track.length) - 100;
+			const size = Math.floor(available / 4) * 3;
+			if (size <= 0) {
+				throw new Error('Render progress exceeds the Lambda response limit.');
+			}
+
+			const end = Math.min(offset + size, track.length);
+			body = encoder.encode(
+				JSON.stringify({
+					...response,
+					captionTrack: {
+						base64: track.subarray(offset, end).toString('base64'),
+						nextOffset: end < track.length ? end : null,
+					},
+				}),
+			);
+		}
+
+		await responseWriter.write(body);
 		await responseWriter.end();
 		return;
 	}

@@ -1,5 +1,6 @@
 import type {GetPayloadSink, PayloadSink} from '@remotion/streaming';
 import {makeStreamPayloadMessage} from '@remotion/streaming';
+import type {CaptionTrack} from 'remotion/no-react';
 import type {RenderMediaOnLambdaOutput} from '../render-media-on-lambda';
 import type {GenericRenderProgress} from '../render-progress';
 import type {SerializedArtifact} from '../serialize-artifact';
@@ -110,6 +111,7 @@ export type StreamingPayload =
 			payload: {
 				start: number;
 				rendered: number;
+				captionTrack: CaptionTrack | null;
 			};
 	  }
 	| {

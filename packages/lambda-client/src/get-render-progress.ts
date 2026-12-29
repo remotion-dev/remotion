@@ -39,14 +39,34 @@ export const getRenderProgress = async (
 		});
 	}
 
-	const result =
-		await callFunctionSyncImplementation<ServerlessRoutines.status>({
-			functionName: input.functionName,
-			type: ServerlessRoutines.status,
-			payload: getRenderProgressPayload(input),
-			region: input.region,
-			timeoutInTest: 120000,
-			requestHandler: input.requestHandler,
-		});
-	return {...result, separateAudio: result.separateAudio ?? null};
+	const payload = getRenderProgressPayload(input);
+	const parts: Uint8Array[] = [];
+	while (true) {
+		const {captionTrack, ...result} =
+			await callFunctionSyncImplementation<ServerlessRoutines.status>({
+				functionName: input.functionName,
+				type: ServerlessRoutines.status,
+				payload,
+				region: input.region,
+				timeoutInTest: 120000,
+				requestHandler: input.requestHandler,
+			});
+		if (!captionTrack || !('base64' in captionTrack)) {
+			return {
+				...result,
+				captionTrack: captionTrack ?? null,
+				separateAudio: result.separateAudio ?? null,
+			};
+		}
+
+		parts.push(new Uint8Array(Buffer.from(captionTrack.base64, 'base64')));
+		if (captionTrack.nextOffset === null) {
+			return {
+				...result,
+				captionTrack: JSON.parse(Buffer.concat(parts).toString('utf8')),
+			};
+		}
+
+		payload.captionTrackOffset = captionTrack.nextOffset;
+	}
 };
