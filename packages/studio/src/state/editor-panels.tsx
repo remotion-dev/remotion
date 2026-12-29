@@ -42,7 +42,7 @@ type Workspace = {
 };
 
 type Action = {panelId: number} & (
-	| {type: 'focus' | 'close-panel' | 'merge' | 'swap'}
+	| {type: 'focus' | 'close-panel'}
 	| {type: 'select'; content: React.SetStateAction<CanvasContent | null>}
 	| {type: 'inspector'; state: React.SetStateAction<SidebarCollapsedState>}
 	| {type: 'add-tabs'; tabs: CanvasContent[]}
@@ -381,31 +381,6 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 
 		case 'close-panel':
 			return other ? {panels: [other], activeId: other.id} : state;
-		case 'swap':
-			return other ? {panels: [...panels].reverse(), activeId} : state;
-		case 'merge': {
-			const tabs = new Map(
-				panels.flatMap((p) =>
-					p.tabs.map((tab) => [getTabKey(tab), tab] as const),
-				),
-			);
-			return {
-				panels: [
-					{
-						...panel,
-						tabs: [...tabs.values()],
-						views: {
-							current: {
-								...(other ? getTabViews(other, other.tabs) : {}),
-								...getTabViews(panel, panel.tabs),
-							},
-						},
-						selected: panel.selected ?? other?.selected ?? null,
-					},
-				],
-				activeId: panel.id,
-			};
-		}
 
 		case 'beside': {
 			let newId = 0;

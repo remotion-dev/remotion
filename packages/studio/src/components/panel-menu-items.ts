@@ -1,19 +1,11 @@
 import {useCallback, useContext} from 'react';
 import type {CanvasContent} from 'remotion';
-import {isMac} from '../helpers/is-mac';
 import {areKeyboardShortcutsDisabled} from '../helpers/use-keybinding';
 import {EditorPanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
+import {getPrimaryKeyboardShortcutLabel} from './keyboard-shortcuts';
 import type {ComboboxValue, SelectionItem} from './NewComposition/ComboBox';
-
-export const getPanelShortcut = () => {
-	if (areKeyboardShortcutsDisabled()) {
-		return null;
-	}
-
-	return isMac ? '⌘\\' : 'Ctrl+\\';
-};
 
 const panelItem = (
 	id: string,
@@ -94,32 +86,22 @@ export const usePanelActions = () => {
 					...panelItem('split-right', 'Split right', () =>
 						openBeside(selected),
 					),
-					keyHint: getPanelShortcut(),
+					keyHint:
+						areKeyboardShortcutsDisabled() || selected.type === 'settings'
+							? null
+							: getPrimaryKeyboardShortcutLabel('splitRight'),
 				},
 			];
 		}
 
 		const other = panels.find((p) => p.id !== panelId)!;
 		return [
-			{
-				...panelItem('focus-panel', `Focus ${destination} panel`, () =>
-					dispatch({type: 'focus', panelId: other.id}),
-				),
-				keyHint: getPanelShortcut(),
-			},
 			...(selected
 				? [
 						{...moveItem(selected), label: `Move tab to ${destination} panel`},
 						{type: 'divider' as const, id: 'panel-divider'},
 					]
 				: []),
-			panelItem('swap-panels', 'Swap panels', () =>
-				dispatch({type: 'swap', panelId}),
-			),
-			panelItem('merge-panels', 'Merge all tabs', () =>
-				dispatch({type: 'merge', panelId}),
-			),
-			{type: 'divider', id: 'close-panel-divider'},
 			panelItem('close-other-panel', 'Close other panel', () =>
 				dispatch({type: 'close-panel', panelId: other.id}),
 			),
@@ -144,6 +126,5 @@ export const usePanelActions = () => {
 		closePanelItem,
 		getPanelItems,
 		split,
-		destination,
 	};
 };

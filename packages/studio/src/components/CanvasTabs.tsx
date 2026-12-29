@@ -129,7 +129,6 @@ const tabStyle: React.CSSProperties = {
 	width: '100%',
 	boxSizing: 'border-box',
 	border: 'none',
-	borderRadius: WORKSPACE_CORNER_RADIUS,
 	display: 'flex',
 	alignItems: 'center',
 	padding: `0 ${tabCloseSize + tabCloseInset}px 0 8px`,
@@ -215,8 +214,7 @@ const CanvasTab: React.FC<{
 }) => {
 	const {tabIndex} = useZIndex();
 	const active = useContext(ActivePanelContext);
-	const {openItem, openBeside, moveItem, closePanelItem, split} =
-		usePanelActions();
+	const {openBeside, moveItem, closePanelItem, split} = usePanelActions();
 	const {canvasContent, compositions, currentCompositionMetadata} = useContext(
 		Internals.CompositionManager,
 	);
@@ -366,9 +364,12 @@ const CanvasTab: React.FC<{
 				subMenu: null,
 				disabled: !canCloseOthers,
 			},
-			{type: 'divider', id: 'canvas-tab-actions-divider'},
-			openItem(tab),
-			...(canCloseOthers || split ? [moveItem(tab)] : []),
+			...(canCloseOthers || split
+				? [
+						{type: 'divider' as const, id: 'canvas-tab-actions-divider'},
+						moveItem(tab),
+					]
+				: []),
 			...(split ? [closePanelItem()] : []),
 			...(items.length > 0
 				? [
@@ -388,7 +389,6 @@ const CanvasTab: React.FC<{
 		resolvedLocation,
 		setSelectedModal,
 		tab,
-		openItem,
 		moveItem,
 		split,
 		closePanelItem,
@@ -514,6 +514,7 @@ const CanvasTab: React.FC<{
 		</ActionTooltip>
 	);
 
+	const showActivePanelIndicator = split && active && selected;
 	const tabElement = (
 		<>
 			<button
@@ -531,8 +532,12 @@ const CanvasTab: React.FC<{
 				style={{
 					...tabStyle,
 					backgroundColor: selected ? SELECTED_BACKGROUND : TRANSPARENT,
-					boxShadow:
-						split && selected && active ? `inset 0 -2px ${BLUE}` : undefined,
+					borderRadius: showActivePanelIndicator
+						? `0 0 ${WORKSPACE_CORNER_RADIUS}px ${WORKSPACE_CORNER_RADIUS}px`
+						: WORKSPACE_CORNER_RADIUS,
+					boxShadow: showActivePanelIndicator
+						? `inset 0 2px ${BLUE}`
+						: undefined,
 				}}
 			>
 				{tabLabel}

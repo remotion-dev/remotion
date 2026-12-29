@@ -627,9 +627,6 @@ export const QuickSwitcherContent: React.FC<{
 							<QuickSwitcherResult
 								key={result.id}
 								selected={selectedResultId === result.id}
-								allowOpenBeside={
-									assetSelection === null && compositionSelection === null
-								}
 								result={result}
 							/>
 						);

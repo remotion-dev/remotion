@@ -5,7 +5,7 @@ import React, {
 	useMemo,
 	useRef,
 } from 'react';
-import type {_InternalTypes, CanvasContent} from 'remotion';
+import type {_InternalTypes} from 'remotion';
 import {
 	CURRENT_COLOR,
 	LIGHT_TEXT,
@@ -14,31 +14,19 @@ import {
 	WHITE_ALPHA_06,
 } from '../../helpers/colors';
 import type {AssetFileType} from '../../helpers/get-preview-file-type';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
-} from '../../helpers/hoverable';
-import {isMac} from '../../helpers/is-mac';
+import {HOVERABLE_CLASS_NAME, hoverableStyle} from '../../helpers/hoverable';
 import {noop} from '../../helpers/noop';
-import {
-	areKeyboardShortcutsDisabled,
-	useKeybinding,
-} from '../../helpers/use-keybinding';
+import {useKeybinding} from '../../helpers/use-keybinding';
 import {ExpandedFolderIcon} from '../../icons/folder';
-import {SplitPanelIcon} from '../../icons/split-panel';
 import {StillIcon} from '../../icons/still';
 import {UploadIcon} from '../../icons/upload';
 import {FilmIcon} from '../../icons/video';
 import {SetSelectedModalContext} from '../../state/modals';
-import {ActionTooltip} from '../ActionTooltip';
 import {AssetFileIcon} from '../AssetFileIcon';
 import {getCompositionContextMenuItems} from '../composition-menu-items';
 import {ContextMenu} from '../ContextMenu';
-import {InlineAction} from '../InlineAction';
 import {Spacing} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {usePanelActions} from '../panel-menu-items';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from '../use-open-in-menu-apps';
 import {
@@ -134,8 +122,7 @@ const labelContainer: React.CSSProperties = {
 export const QuickSwitcherResult: React.FC<{
 	readonly result: TQuickSwitcherResult;
 	readonly selected: boolean;
-	readonly allowOpenBeside: boolean;
-}> = ({result, selected, allowOpenBeside}) => {
+}> = ({result, selected}) => {
 	const ref = useRef<HTMLDivElement>(null);
 	const keybindings = useKeybinding();
 	const onSelected = result.type === 'folder' ? null : result.onSelected;
@@ -143,58 +130,27 @@ export const QuickSwitcherResult: React.FC<{
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {connectionStatus, openInApps} = useOpenInMenuApps();
 	const resolvedLocation = useResolvedStack(composition?.stack ?? null);
-	const {openItem, openBeside, destination} = usePanelActions();
-	const content = useMemo((): CanvasContent | null => {
-		if (!allowOpenBeside) {
-			return null;
-		}
-
-		if (result.type === 'composition') {
-			return {type: 'composition', compositionId: result.composition.id};
-		}
-
-		if (result.type === 'asset') {
-			return {type: 'asset', asset: result.title};
-		}
-
-		return null;
-	}, [allowOpenBeside, result]);
-	const onActivate = useCallback(
-		(event: React.MouseEvent | KeyboardEvent) => {
-			if (event.altKey && content) {
-				openBeside(content);
-			} else {
-				onSelected?.();
-			}
-		},
-		[content, openBeside, onSelected],
-	);
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (composition === null) {
-			return content ? [openItem(content)] : [];
+			return [];
 		}
 
-		return [
-			...(content ? [openItem(content)] : []),
-			...getCompositionContextMenuItems({
-				closeMenu: noop,
-				composition,
-				connectionStatus,
-				includeCompositionManagementItems: true,
-				openInApps,
-				resolvedLocation,
-				setSelectedModal,
-				readOnlyStudio: window.remotion_isReadOnlyStudio,
-			}),
-		];
+		return getCompositionContextMenuItems({
+			closeMenu: noop,
+			composition,
+			connectionStatus,
+			includeCompositionManagementItems: true,
+			openInApps,
+			resolvedLocation,
+			setSelectedModal,
+			readOnlyStudio: window.remotion_isReadOnlyStudio,
+		});
 	}, [
 		composition,
 		connectionStatus,
 		openInApps,
 		resolvedLocation,
 		setSelectedModal,
-		content,
-		openItem,
 	]);
 
 	useEffect(() => {
@@ -204,7 +160,7 @@ export const QuickSwitcherResult: React.FC<{
 
 		const binding = keybindings.registerKeybinding({
 			key: 'Enter',
-			callback: onActivate,
+			callback: onSelected,
 			commandCtrlKey: false,
 			event: 'keydown',
 			preventDefault: true,
@@ -216,7 +172,7 @@ export const QuickSwitcherResult: React.FC<{
 		return () => {
 			binding.unregister();
 		};
-	}, [keybindings, onSelected, selected, onActivate]);
+	}, [keybindings, onSelected, selected]);
 
 	useScrollIntoViewOnSelected(ref, selected);
 
@@ -253,7 +209,6 @@ export const QuickSwitcherResult: React.FC<{
 		};
 	}, [result.type]);
 
-	const shortcutsDisabled = areKeyboardShortcutsDisabled();
 	const row = (
 		<div
 			key={result.id}
@@ -261,7 +216,7 @@ export const QuickSwitcherResult: React.FC<{
 			data-annotation-composition-id={composition?.id}
 			style={style}
 			className={HOVERABLE_CLASS_NAME}
-			onClick={onSelected ? onActivate : undefined}
+			onClick={onSelected ?? undefined}
 		>
 			{result.type === 'composition' ? (
 				result.compositionType === 'still' ? (
@@ -303,35 +258,10 @@ export const QuickSwitcherResult: React.FC<{
 					<div style={labelStyle}>{result.title}</div>
 				)}
 			</div>
-			{content && selected ? (
-				<ActionTooltip
-					label={`Open in ${destination} panel`}
-					shortcut={shortcutsDisabled ? null : isMac ? '⌥Enter' : 'Alt+Enter'}
-					delay={500}
-					dismissOnClick
-				>
-					<InlineAction
-						variant={null}
-						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-						aria-label={`Open in ${destination} panel`}
-						aria-keyshortcuts={shortcutsDisabled ? undefined : 'Alt+Enter'}
-						onClick={(event) => {
-							event.stopPropagation();
-							openBeside(content);
-						}}
-						renderAction={(color) => (
-							<SplitPanelIcon
-								color={color}
-								side={destination === 'left' ? 'left' : 'right'}
-							/>
-						)}
-					/>
-				</ActionTooltip>
-			) : null}
 		</div>
 	);
 
-	if (composition === null && !content) {
+	if (composition === null) {
 		return row;
 	}
 

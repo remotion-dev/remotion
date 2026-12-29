@@ -12,10 +12,7 @@ import {Internals} from 'remotion';
 import {
 	BORDER_TIMELINE_DROP_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
-	TIMELINE_BACKGROUND_COLOR,
-	WHITE,
 } from '../helpers/colors';
-import {isMac} from '../helpers/is-mac';
 import {ResolveCompositionConfigInStudio} from '../ResolveCompositionConfigInStudio';
 import {CanvasRefsContext, createCanvasRefs} from '../state/canvas-ref';
 import {CompositionListProvider} from '../state/composition-list';
@@ -256,38 +253,8 @@ export const EditorPanel: React.FC<{
 						zIndex: 5,
 						border: BORDER_TIMELINE_DROP_BLUE,
 						backgroundColor: TIMELINE_DROP_BLUE_ALPHA_12,
-						display: 'flex',
-						justifyContent: 'center',
-						alignItems: 'flex-start',
 					}}
-				>
-					<div
-						className="css-reset"
-						style={{
-							marginTop: 12,
-							backgroundColor: TIMELINE_BACKGROUND_COLOR,
-							color: WHITE,
-							borderRadius: 6,
-							fontSize: 12,
-							padding: '6px 10px',
-						}}
-					>
-						{dropOperation === 'copy' ? 'Open in ' : 'Move to '}
-						{!split ? 'new panel' : firstPanel ? 'left panel' : 'right panel'}
-						{dropOperation === 'move' ? (
-							<span
-								style={{
-									font: 'inherit',
-									color: 'inherit',
-									opacity: 0.65,
-									marginLeft: 8,
-								}}
-							>
-								{isMac ? '⌥' : 'Alt'} to copy
-							</span>
-						) : null}
-					</div>
-				</div>
+				/>
 			) : null}
 		</div>
 	);
