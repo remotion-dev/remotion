@@ -17,11 +17,18 @@ If you want the subtitles to be part of the video itself (burned in), [render th
 npx remotion render
 ```
 
-## Exporting all captions as `.srt`
+## Exporting captions as JSON<AvailableFrom v="4.0.553" /> {#exporting-captions-as-json}
 
-To automatically merge all subtitles from from components [which implement `captionsSchema`](/docs/captions/displaying#make-captions-editable-in-studio) and export them as a single `.srt` file is not yet possible.
+Pass [`--captions-to`](/docs/cli/render#--captions-to) to save captions from all components that use [`Interactive.captionsSchema`](/docs/captions/displaying#make-captions-editable-in-studio).
+This leaves the video unchanged.
 
-[Follow this issue](https://github.com/remotion-dev/remotion/issues/13597) to get notified when we implement this.
+```bash title="Render a video and export its captions"
+bunx remotion render MyComp out/video.mp4 --captions-to=out/captions.json
+```
+
+The JSON file contains an array of [`Caption`](/docs/captions/caption) objects.
+When rendering a [frame range](/docs/cli/render#--frames), timestamps start at the beginning of the rendered range.
+If there are no captions, the file contains `[]`.
 
 ## Emitting a .srt file alongside the render
 
