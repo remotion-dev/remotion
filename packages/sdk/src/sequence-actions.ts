@@ -119,6 +119,7 @@ export const getEditorSequenceSplitEligibility = ({
 	readonly track: {
 		readonly sequence: TSequence;
 		readonly nodePathInfo: SequenceNodePathInfo | null;
+		readonly keyframeDisplayOffset?: number;
 	};
 	readonly propStatuses: Readonly<
 		Record<string, CanUpdateSequencePropSource>
@@ -208,19 +209,30 @@ export const getEditorSequenceSplitEligibility = ({
 			sequence.duration === Infinity
 				? Infinity
 				: sequence.from + sequence.duration;
+		const offsetMagnitude = Math.abs(track.keyframeDisplayOffset ?? 0);
+		const startTolerance =
+			Number.EPSILON *
+			Math.max(1, Math.abs(splitFrame), Math.abs(start), offsetMagnitude) *
+			64;
 
-		if (splitFrame <= start) {
+		if (splitFrame <= start + startTolerance) {
 			return {
 				canSplit: false,
 				reason: 'at-or-before-start',
 			};
 		}
 
-		if (splitFrame >= end) {
-			return {
-				canSplit: false,
-				reason: 'at-or-after-end',
-			};
+		if (end !== Infinity) {
+			const endTolerance =
+				Number.EPSILON *
+				Math.max(1, Math.abs(splitFrame), Math.abs(end), offsetMagnitude) *
+				64;
+			if (splitFrame >= end - endTolerance) {
+				return {
+					canSplit: false,
+					reason: 'at-or-after-end',
+				};
+			}
 		}
 	}
 

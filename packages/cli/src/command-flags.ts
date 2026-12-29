@@ -223,7 +223,6 @@ export const commandFlags = {
 		'chromium-features',
 		'chromium-blink-features',
 		'enable-multiprocess-on-linux',
-		'timeout',
 		'disable-headless',
 		'dark-mode',
 		'quiet',
@@ -312,6 +311,7 @@ export const commandFlags = {
 		'public-license-key',
 		'is-production',
 		'separate-audio-to',
+		'captions-to',
 	],
 	still: ['frame', 'output', ...sharedFlags, 'license-key', 'is-production'],
 	benchmark: [

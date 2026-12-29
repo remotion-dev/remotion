@@ -1,118 +1,138 @@
 import {parseBorderRadius} from './border-radius';
 import {
 	calculateObjectFit,
+	getIntrinsicSize,
+	isSvgImage,
 	getVisibleOverflow,
 	parseObjectFit,
 } from './calculate-object-fit';
-import {fitsCropBudget} from './draw-cropped-image';
+import {
+	fitsCropBudget,
+	getImageReduction,
+	getImageSurface,
+	type ImageCropBuffer,
+} from './draw-cropped-image';
 import {isColorTransparent} from './get-background-fill';
+import {isHiddenInComposition} from './is-hidden-in-composition';
 
-// Upload the backing bitmap only when it accounts for the entire plane.
-// Otherwise the composed layer owns the clipping, surrounding paint and effects.
-export const getProjectedCanvas = (
-	host: Element,
-	parent: CSSStyleDeclaration,
-	{width, height}: DOMRect,
-	visibility: WeakMap<Element, string>,
-) => {
-	// Match the composition walk. Comments and display:none subtrees
-	// contribute no paint, even when they precede the canvas. Keep text
-	// and visibility:hidden siblings on the normal compositing path.
-	const direct = host instanceof HTMLCanvasElement;
-	let canvas: HTMLCanvasElement | null = direct ? host : null;
-	for (const node of host.childNodes) {
-		if (node.nodeType === Node.COMMENT_NODE) continue;
-		if (!(node instanceof Element)) return null;
-		if (getComputedStyle(node).display === 'none') continue;
-		if (canvas || !(node instanceof HTMLCanvasElement)) return null;
-		canvas = node;
-	}
-
-	if (
-		!canvas ||
-		width <= 0 ||
-		height <= 0 ||
-		canvas.width === 0 ||
-		canvas.height === 0 ||
-		(direct
-			? canvas.width === width && canvas.height === height
-			: canvas.width <= width ||
-				canvas.height <= height ||
-				canvas.width / width !== canvas.height / height) ||
-		!fitsCropBudget(canvas.width, canvas.height) ||
-		(!isColorTransparent(parent.backgroundColor) &&
-			!parent.backgroundColor.startsWith('rgb(')) ||
-		parent.padding !== '0px' ||
-		parent.contentVisibility === 'hidden' ||
-		host.shadowRoot ||
-		(visibility.has(canvas) && visibility.get(canvas) !== 'visible')
-	)
-		return null;
-	const style = direct ? parent : getComputedStyle(canvas);
-	if (
-		style.contentVisibility === 'hidden' ||
-		canvas.style.visibility === 'hidden' ||
-		canvas.style.visibility === 'collapse' ||
-		style.opacity !== '1' ||
-		(!direct &&
-			(style.transform !== 'none' ||
-				style.translate !== 'none' ||
-				style.rotate !== 'none' ||
-				style.scale !== 'none' ||
-				style.offsetPath !== 'none')) ||
-		(!direct &&
-			(style.objectFit !== 'fill' || style.objectPosition !== '50% 50%')) ||
-		style.imageRendering !== 'auto' ||
-		style.mixBlendMode !== 'normal' ||
-		style.filter !== 'none' ||
-		style.backdropFilter !== 'none' ||
-		style.borderWidth !== '0px' ||
-		style.borderRadius !== '0px' ||
-		style.boxShadow !== 'none' ||
-		style.outlineStyle !== 'none' ||
-		style.padding !== '0px' ||
-		style.backgroundImage !== 'none' ||
-		!isColorTransparent(style.backgroundColor) ||
-		style.maskImage !== 'none' ||
-		style.clipPath !== 'none' ||
-		style.clip !== 'auto' ||
-		style.width !== width + 'px' ||
-		style.height !== height + 'px'
-	)
-		return null;
-	if (
-		getComputedStyle(host, '::before').content !== 'none' ||
-		getComputedStyle(host, '::after').content !== 'none'
-	)
-		return null;
-	if (!direct) {
-		const box = host.getBoundingClientRect();
-		const child = canvas.getBoundingClientRect();
+// A plane can sample a bitmap directly if that is its only paint. Walk
+// through layout-only containers, regardless of their tag or nesting depth.
+// Any other paint, effect or smaller clip needs the composed layer.
+export const getProjectedBitmap = async ({
+	buffers,
+	host,
+	parent,
+	dimensions: {width, height},
+	visibility,
+	projectedScale,
+}: {
+	buffers: ImageCropBuffer;
+	host: Element;
+	parent: CSSStyleDeclaration;
+	dimensions: DOMRect;
+	visibility: WeakMap<Element, string>;
+	projectedScale: number;
+}) => {
+	if (!(host instanceof HTMLElement) || width <= 0 || height <= 0) return null;
+	const box = host.getBoundingClientRect();
+	const pending = [host];
+	let drawable: HTMLImageElement | HTMLCanvasElement | null = null;
+	while (pending.length) {
+		const node = pending.pop()!;
+		const style = node === host ? parent : getComputedStyle(node);
+		if (style.display === 'none' || style.opacity === '0') continue;
 		if (
-			child.width !== box.width ||
-			child.height !== box.height ||
-			child.x !== box.x ||
-			child.y !== box.y
+			node.shadowRoot ||
+			style.contentVisibility === 'hidden' ||
+			style.opacity !== '1' ||
+			(node !== host &&
+				(style.transform !== 'none' ||
+					style.translate !== 'none' ||
+					style.rotate !== 'none' ||
+					style.scale !== 'none' ||
+					style.offsetPath !== 'none')) ||
+			style.mixBlendMode !== 'normal' ||
+			style.filter !== 'none' ||
+			style.backdropFilter !== 'none' ||
+			style.borderWidth !== '0px' ||
+			style.borderRadius !== '0px' ||
+			style.boxShadow !== 'none' ||
+			style.outlineStyle !== 'none' ||
+			style.backgroundImage !== 'none' ||
+			(!isColorTransparent(style.backgroundColor) &&
+				(node !== host || !style.backgroundColor.startsWith('rgb('))) ||
+			style.maskImage !== 'none' ||
+			style.clipPath !== 'none' ||
+			style.clip !== 'auto' ||
+			(node.currentCSSZoom ?? 1) !== 1
 		)
 			return null;
+		const bitmap =
+			node instanceof HTMLImageElement || node instanceof HTMLCanvasElement;
+		if (
+			bitmap ||
+			style.overflowX !== 'visible' ||
+			style.overflowY !== 'visible'
+		) {
+			const child = node === host ? box : node.getBoundingClientRect();
+			if (
+				style.padding !== '0px' ||
+				child.width !== box.width ||
+				child.height !== box.height ||
+				child.x !== box.x ||
+				child.y !== box.y
+			)
+				return null;
+		}
+
+		if (bitmap) {
+			if (
+				drawable ||
+				style.imageRendering !== 'auto' ||
+				(visibility.has(node)
+					? visibility.get(node) !== 'visible'
+					: isHiddenInComposition(node, host, style))
+			)
+				return null;
+			drawable = node;
+			continue;
+		}
+
+		for (const child of node.childNodes) {
+			if (child.nodeType === Node.COMMENT_NODE) continue;
+			if (!(child instanceof HTMLElement)) return null;
+			pending.push(child);
+		}
 	}
+
+	if (
+		!drawable ||
+		(drawable instanceof HTMLImageElement &&
+			(!drawable.complete ||
+				drawable.srcset ||
+				drawable.currentSrc !== drawable.src ||
+				isSvgImage(drawable)))
+	)
+		return null;
+	const intrinsicSize = getIntrinsicSize(drawable);
+	if (!fitsCropBudget(intrinsicSize.width, intrinsicSize.height)) return null;
+	const bitmapStyle = drawable === host ? parent : getComputedStyle(drawable);
 
 	// Keep the fitted bitmap's origin and scale. The visible rectangle can
 	// start between source texels, even with integer CSS dimensions.
 	const fit = calculateObjectFit({
 		containerSize: new DOMRect(0, 0, width, height),
-		intrinsicSize: canvas,
-		zoom: canvas.currentCSSZoom ?? 1,
-		objectFit: parseObjectFit(style.objectFit),
-		objectPosition: style.objectPosition,
+		intrinsicSize,
+		zoom: 1,
+		objectFit: parseObjectFit(bitmapStyle.objectFit),
+		objectPosition: bitmapStyle.objectPosition,
 		snapOrigin: {left: 0, top: 0},
-		quantizePosition: false,
+		quantizePosition: drawable instanceof HTMLImageElement,
 		contentOffset: null,
-		visibleOverflow: getVisibleOverflow(style, navigator.userAgent),
+		visibleOverflow: getVisibleOverflow(bitmapStyle, navigator.userAgent),
 	});
-	// The regular layer already snaps fitted crops with no resize.
-	// With object-fit:none, a fractional position can still resample
-	// the bitmap before projection. Keep overflow on the layer path.
+	// Use the regular layer for overflow or a background visible in
+	// letterboxing. A 1:1 canvas is already on the layout grid.
 	if (
 		fit.destWidth <= 0 ||
 		fit.destHeight <= 0 ||
@@ -120,21 +140,59 @@ export const getProjectedCanvas = (
 		fit.destY < 0 ||
 		fit.destX + fit.destWidth > width ||
 		fit.destY + fit.destHeight > height ||
-		((style.objectFit !== 'none' || fit.pixelAligned) &&
-			fit.bitmap.width === canvas.width &&
-			fit.bitmap.height === canvas.height)
+		(drawable instanceof HTMLCanvasElement &&
+			(bitmapStyle.objectFit !== 'none' || fit.pixelAligned) &&
+			fit.bitmap.width === intrinsicSize.width &&
+			fit.bitmap.height === intrinsicSize.height) ||
+		(!isColorTransparent(parent.backgroundColor) &&
+			(fit.destWidth !== width || fit.destHeight !== height))
 	)
 		return null;
-	return {
-		canvas,
-		bitmap: fit.bitmap,
-		source: new DOMRect(
-			fit.sourceX,
-			fit.sourceY,
-			fit.sourceWidth,
-			fit.sourceHeight,
-		),
-	};
+	const source = new DOMRect(
+		fit.sourceX,
+		fit.sourceY,
+		fit.sourceWidth,
+		fit.sourceHeight,
+	);
+	// Keep a heavily minified photo on its own sampling grid. Reduce
+	// the source once and map the same crop onto that texture.
+	if (drawable instanceof HTMLImageElement) {
+		const {width: w, height: h} = intrinsicSize;
+		const reduction = getImageReduction(
+			w,
+			h,
+			fit.bitmap.width * projectedScale,
+			fit.bitmap.height * projectedScale,
+		);
+		if (reduction > 1) {
+			const reduced = await getImageSurface({
+				image: drawable,
+				buffers,
+				left: 0,
+				top: 0,
+				width: w,
+				height: h,
+				full: true,
+				reduction,
+			});
+			if (!reduced) return null;
+			const ratioX = reduced.width / w;
+			const ratioY = reduced.height / h;
+			return {
+				drawable: reduced,
+				intrinsicSize: {width: reduced.width, height: reduced.height},
+				bitmap: fit.bitmap,
+				source: new DOMRect(
+					source.x * ratioX,
+					source.y * ratioY,
+					source.width * ratioX,
+					source.height * ratioY,
+				),
+			};
+		}
+	}
+
+	return {drawable, intrinsicSize, bitmap: fit.bitmap, source};
 };
 
 // Chromium flattens a clipped canvas with its rounded mask or a painted

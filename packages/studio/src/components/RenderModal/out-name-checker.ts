@@ -137,37 +137,28 @@ const isValidOutName = ({
 	}
 };
 
-export const isValidSeparateAudioName = ({
-	audioCodec,
-	separateAudioTo,
+export const getSeparateOutputValidationMessage = ({
+	outName,
+	expectedExtension,
 }: {
-	separateAudioTo: string;
-	audioCodec: AudioCodec;
-}): void => {
-	const prefix = separateAudioTo.substring(0, separateAudioTo.lastIndexOf('.'));
-
-	const expectedExtension =
-		BrowserSafeApis.getExtensionFromAudioCodec(audioCodec);
-	const actualExtension = separateAudioTo.split('.').pop();
-	if (actualExtension !== expectedExtension) {
-		throw new Error(`Expected extension: .${expectedExtension}`);
+	outName: string;
+	expectedExtension: string;
+}): string | null => {
+	if (!outName.endsWith(`.${expectedExtension}`)) {
+		return `Expected extension: .${expectedExtension}`;
 	}
 
-	const hasInvalidChar = () => {
-		return prefix.split('').some((char) => invalidCharacters.includes(char));
-	};
-
-	if (prefix.length < 1) {
-		throw new Error('The prefix must be at least 1 character long');
+	if (outName.length === expectedExtension.length + 1) {
+		return 'The prefix must be at least 1 character long';
 	}
 
-	if (hasInvalidOutputDotSegment(separateAudioTo)) {
-		throw new Error('The output name must not start with a dot');
+	if (hasInvalidOutputDotSegment(outName)) {
+		return 'The output name must not start with a dot';
 	}
 
-	if (hasInvalidChar()) {
-		throw new Error(
-			"Filename can't contain the following characters:  ?, *, +, %, :",
-		);
+	if (invalidCharacters.some((char) => outName.includes(char))) {
+		return "Filename can't contain the following characters:  ?, *, +, %, :";
 	}
+
+	return null;
 };

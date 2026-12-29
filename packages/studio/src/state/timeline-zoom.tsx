@@ -1,5 +1,6 @@
 import React, {
 	createContext,
+	useContext,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -8,19 +9,14 @@ import React, {
 	useState,
 } from 'react';
 import {flushSync} from 'react-dom';
-import {
-	getCurrentDuration,
-	getCurrentFrame,
-} from '../components/Timeline/imperative-state';
-import {scrollableRef} from '../components/Timeline/timeline-refs';
-import {prepareToPreserveTimelineCursor} from '../components/Timeline/timeline-scroll-logic';
-import {syncTimelineViewport} from '../components/Timeline/TimelineViewport';
+import {useTimelineRefs} from '../components/Timeline/timeline-refs';
 import {getZoomFromLocalStorage} from '../components/ZoomPersistor';
 import {
 	clampTimelineZoom,
 	getTimelineZoom,
 } from '../helpers/get-timeline-max-zoom';
 import {moveRecordKey} from '../helpers/move-record-key';
+import {EditorPanelContext} from './editor-panels';
 
 export type TimelineSetZoomOptions = {
 	anchorFrame: number | null;
@@ -67,6 +63,14 @@ export const TimelineZoomImperativeContext = createContext<
 export const TimelineZoomContext: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const {
+		prepareToPreserveTimelineCursor,
+		getCurrentDuration,
+		getCurrentFrame,
+		scrollableRef,
+		syncTimelineViewport,
+	} = useTimelineRefs();
+
 	const [isZooming, setIsZooming] = useState(false);
 	const zoomHeld = useRef(false);
 	const zoomIdleTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,6 +104,30 @@ export const TimelineZoomContext: React.FC<{
 	const [zoom, setZoomState] = useState<Record<string, number>>(() =>
 		getZoomFromLocalStorage(),
 	);
+	const views = useContext(EditorPanelContext)?.views;
+	useLayoutEffect(() => {
+		if (!views) {
+			return;
+		}
+
+		const saved = Object.values(views.current);
+		if (!saved.length) {
+			return;
+		}
+
+		setZoomState((current) => {
+			const next = {...current};
+			for (const view of saved) {
+				if (view.zoom === null) {
+					delete next[view.videoId];
+				} else {
+					next[view.videoId] = view.zoom;
+				}
+			}
+
+			return next;
+		});
+	}, [views]);
 	const zoomRef = useRef(zoom);
 	useLayoutEffect(() => {
 		zoomRef.current = zoom;
@@ -156,7 +184,14 @@ export const TimelineZoomContext: React.FC<{
 				zoomIdleTimeout.current = setTimeout(endZoom, 150);
 			}
 		},
-		[endZoom],
+		[
+			endZoom,
+			getCurrentDuration,
+			getCurrentFrame,
+			prepareToPreserveTimelineCursor,
+			scrollableRef,
+			syncTimelineViewport,
+		],
 	);
 
 	const value = useMemo(() => {

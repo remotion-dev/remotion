@@ -36,7 +36,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 	// The inverse scale guard limits texture allocation. A solid face needs
 	// no texture, so intersect its finite source with the viewport directly
 	// if the inverse would discard a highly compressed plane. A singular
-	// 3D matrix suppresses generated faces even when their 2D area survives.
+	// 3D matrix suppresses faces even when their 2D area survives.
 	const crop = (clipRect: DOMRect, rect: DOMRect) =>
 		getPreTransformRect(clipRect, matrix, rect) ??
 		(matrix.m14 === 0 &&

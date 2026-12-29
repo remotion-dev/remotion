@@ -5,6 +5,7 @@ import type {
 	DeleteEffectRequest,
 	DeleteEffectResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -105,9 +106,7 @@ export const deleteEffectHandler: ApiHandler<
 				null,
 			);
 
-			const effectDescription = getDeletedEffectDescription(
-				updates.flatMap((update) => update.effectLabels),
-			);
+			const allEffectLabels = updates.flatMap((update) => update.effectLabels);
 			pushTransactionToUndoStack({
 				snapshots: updates.map((update) => ({
 					filePath: update.absolutePath,
@@ -118,7 +117,7 @@ export const deleteEffectHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Delete ${effectDescription}`,
+				actionLabel: `${getHistoryEffectLabel(allEffectLabels.length, allEffectLabels[0])} Deletion`,
 				entryType: 'delete-effect',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

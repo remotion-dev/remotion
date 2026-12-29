@@ -660,17 +660,17 @@ export const detectFileType = (data: Uint8Array): FileType => {
 		return {type: 'iso-base-media'};
 	}
 
+	const gif = isGif(data);
+	if (gif) {
+		return gif;
+	}
+
 	if (isTransportStream(data)) {
 		return {type: 'transport-stream'};
 	}
 
 	if (isMp3(data)) {
 		return {type: 'mp3'};
-	}
-
-	const gif = isGif(data);
-	if (gif) {
-		return gif;
 	}
 
 	const png = isPng(data);

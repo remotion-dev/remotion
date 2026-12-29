@@ -1,10 +1,9 @@
 import type {Codec, LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactAPIs} from '@remotion/renderer/pure';
-import React, {useCallback, useMemo} from 'react';
+import React, {useMemo} from 'react';
 import type {_InternalTypes, VideoConfig} from 'remotion';
 import {labelProResProfile} from '../../helpers/prores-labels';
-import {useFileExistence} from '../../helpers/use-file-existence';
 import {Checkmark} from '../../icons/Checkmark';
 import {Spacing} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
@@ -16,10 +15,10 @@ import {SegmentedControl} from '../SegmentedControl';
 import {FrameRangeSetting} from './FrameRangeSetting';
 import {humanReadableCodec} from './human-readable-codec';
 import {humanReadableLogLevel} from './human-readable-loglevel';
-import {input, label, optionRow, rightRow} from './layout';
+import {label, optionRow, rightRow} from './layout';
 import {OptionExplainerBubble} from './OptionExplainerBubble';
 import type {RenderType} from './RenderModalAdvanced';
-import {RenderModalOutputName} from './RenderModalOutputName';
+import {ServerRenderModalOutputName} from './RenderModalOutputName';
 import type {RenderFrameInput} from './use-render-frame-input';
 
 const container: React.CSSProperties = {
@@ -63,11 +62,6 @@ export const RenderModalBasic: React.FC<{
 	logLevel,
 	showOutputName,
 }) => {
-	const {
-		exists: existence,
-		checkFailed: existenceCheckFailed,
-		canOpenInFileExplorer,
-	} = useFileExistence(outName);
 	const videoCodecOptions = useMemo((): ComboboxValue[] => {
 		return BrowserSafeApis.validCodecs
 			.filter((c) => {
@@ -106,13 +100,6 @@ export const RenderModalBasic: React.FC<{
 			};
 		});
 	}, [proResProfile, setProResProfile]);
-
-	const onValueChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
-		(e) => {
-			setOutName(e.target.value);
-		},
-		[setOutName],
-	);
 
 	const logLevelOptions = useMemo((): ComboboxValue[] => {
 		return (['trace', 'verbose', 'info', 'warn', 'error'] as const).map(
@@ -196,14 +183,9 @@ export const RenderModalBasic: React.FC<{
 				/>
 			)}
 			{showOutputName ? (
-				<RenderModalOutputName
-					ariaLabel={null}
-					existingOutputPath={canOpenInFileExplorer ? outName : null}
-					existence={existence}
-					existenceCheckFailed={existenceCheckFailed}
-					inputStyle={input}
+				<ServerRenderModalOutputName
 					outName={outName}
-					onValueChange={onValueChange}
+					setOutName={setOutName}
 					validationMessage={validationMessage}
 					label={renderMode === 'sequence' ? 'Folder name' : 'Output name'}
 				/>

@@ -5,7 +5,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
-import {hasGeneratedBoxes} from './generated-boxes';
+import {isPointwiseFilter} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -13,7 +13,7 @@ import {
 	hasAnyTransformCssValue,
 	hasTransformCssValue,
 } from './has-transform';
-import {preserves3d} from './isolation';
+import {createsBackdropRoot, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
@@ -21,7 +21,6 @@ import {
 	type MaskImageInfo,
 	parseMaskImage,
 } from './mask-image';
-import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgInheritedEffects} from './svg-inherited-effects';
@@ -197,6 +196,7 @@ type TransformStyle = Pick<
 	| 'display'
 	| 'filter'
 	| 'offsetPath'
+	| 'overflow'
 	| 'rotate'
 	| 'scale'
 	| 'transform'
@@ -373,6 +373,7 @@ const snapshotTransformStyle = (
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
+		overflow: computedStyle.overflow,
 		insets: contentInsets(computedStyle, element),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
@@ -723,6 +724,7 @@ const composeTransforms = ({
 }) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
+	let localLayout: DOMRect | null = null;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -817,6 +819,22 @@ const composeTransforms = ({
 				precise || pendingY || !Number.isInteger(parentY * 64)
 					? snapTextOffset
 					: Math.round;
+			// Preserve both edges inside the snapped parent. Rounding just the
+			// start of a fractional box can open a gap to its next sibling.
+			if (
+				i === 0 &&
+				!text &&
+				transform.element instanceof HTMLElement &&
+				operations.every((m) => m.isIdentity)
+			) {
+				localLayout = new DOMRect(
+					left + bounds.left - parentX,
+					top + bounds.top - parentY,
+					bounds.width,
+					bounds.height,
+				);
+			}
+
 			left += snapX(bounds.left - parentX - pendingX) + pendingX;
 			top += snapY(bounds.top - parentY - pendingY) + pendingY;
 			pendingX = 0;
@@ -864,6 +882,7 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
+			localLayout,
 			layerOffset: textParent
 				? {x: textParent.left - left, y: textParent.top - top}
 				: null,
@@ -878,24 +897,8 @@ const composeTransforms = ({
 				Math.round(sourceRect.height),
 			)
 		: sourceRect;
-	return {matrix, dimensions};
+	return {matrix, dimensions, localLayout};
 };
-
-// A generated child may be the only source of depth. WebKit's native
-// capture flattens this case, so retain its existing host projection.
-const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
-	preserves3d(element, style) &&
-	hasGeneratedBoxes(element) &&
-	!isWebKit(navigator.userAgent) &&
-	['::before', '::after'].some((selector) => {
-		const pseudo = getComputedStyle(element, selector);
-		return (
-			pseudo.content === '""' &&
-			pseudo.display !== 'none' &&
-			(getIndividualTranslateZ(pseudo.translate) !== 0 ||
-				(pseudo.transform !== 'none' && !makeDOMMatrix(pseudo.transform).is2D))
-		);
-	});
 
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
@@ -1105,6 +1108,7 @@ export const calculateTransforms = ({
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
+	let backdropRoot = false;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
 	let filterForPrecompositing: string | null = null;
@@ -1181,6 +1185,11 @@ export const calculateTransforms = ({
 			elementComputedStyle = computedStyle;
 			opacity = parseFloat(computedStyle.opacity);
 			const maskImageValue = getMaskImageValue(computedStyle);
+			// Read the authored effects before the layer temporarily removes them.
+			backdropRoot = createsBackdropRoot(
+				computedStyle,
+				maskImageValue !== null,
+			);
 			maskImageInfo = maskImageValue
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
@@ -1201,6 +1210,10 @@ export const calculateTransforms = ({
 						: null) ?? needsSubtreeFilter(element, computedStyle);
 			}
 
+			const hasBackdrop =
+				!filterHandled &&
+				computedStyle.backdropFilter &&
+				computedStyle.backdropFilter !== 'none';
 			// In CSS, an element blends together with its descendants as one group,
 			// and its filter and opacity apply to that group as a whole.
 			const needsGroup =
@@ -1208,14 +1221,14 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				(hasBackdrop && isPointwiseFilter(computedStyle.filter)) ||
 				// Filter the flattened subtree once. Applying opacity to each
 				// paint exposes covered pixels, and a child filter can replace
 				// its parent's canvas filter entirely.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
 					(transformStyle.subtreeFilter ||
-						getLinearLayers(computedStyle) !== null ||
-						hasGeneratedBoxes(element))) ||
+						getLinearLayers(computedStyle) !== null)) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
@@ -1247,7 +1260,7 @@ export const calculateTransforms = ({
 			// CSS clips the filtered result. Leave the source uncut so pixels
 			// outside the shape can still contribute to the blur.
 			if (
-				filterForPrecompositing &&
+				(filterForPrecompositing || hasBackdrop) &&
 				!svgClip &&
 				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
 				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
@@ -1265,7 +1278,7 @@ export const calculateTransforms = ({
 			// on a leaf and the value inherited by its children.
 			const deferHtmlClip =
 				filterHandled !== null &&
-				filterForPrecompositing &&
+				(filterForPrecompositing || hasBackdrop) &&
 				typeof svgClip === 'string' &&
 				element instanceof HTMLElement;
 			if (svgClip && !deferHtmlClip) {
@@ -1401,9 +1414,7 @@ export const calculateTransforms = ({
 					element: parent,
 				}) &&
 				transformStyle.perspective !== 'none' &&
-				(transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D)) ||
-					(elementComputedStyle &&
-						hasGeneratedDepth(element, elementComputedStyle)))
+				transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D))
 			) {
 				transforms.push({
 					element: parent,
@@ -1940,9 +1951,10 @@ export const calculateTransforms = ({
 			elementComputedStyle.display === 'inline' &&
 			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
 				elementComputedStyle.outlineStyle === 'solid') &&
-				elementComputedStyle.backgroundImage === 'none') ||
-				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
-			elementComputedStyle.backgroundClip === 'border-box' &&
+				elementComputedStyle.backgroundImage === 'none' &&
+				elementComputedStyle.backgroundClip === 'border-box') ||
+				(elementComputedStyle.backgroundImage.includes('gradient(') &&
+					!elementComputedStyle.backgroundClip.includes('text'))) &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,
@@ -2014,25 +2026,39 @@ export const calculateTransforms = ({
 		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
 			getSnappedLayer(origin)?.matrix ?? null,
 		getSnappedLayer,
-		// The canvas itself may contribute an identity matrix during measurement.
-		hasCanvasParentZoom: () =>
-			!hasMotionPath &&
-			transforms.some((layer) => layer.element === element.parentElement) &&
-			transforms.every(
-				(layer) =>
-					!layer.translate &&
-					!layer.perspective &&
-					!layer.unresolved &&
-					(layer.element === element.parentElement ||
-						layer.matrices.every((m) => m.isIdentity)),
-			),
+		// The layer supplying the zoom may sit above layout-only wrappers.
+		// Its background and clip determine edge coverage for the bitmap.
+		getCanvasZoomHost: () => {
+			if (hasMotionPath) return null;
+			let host: Element | null = null;
+			for (const layer of transforms) {
+				if (layer.translate || layer.perspective || layer.unresolved)
+					return null;
+				if (layer.matrices.every((m) => m.isIdentity)) continue;
+				if (host || layer.element === element) return null;
+				host = layer.element;
+			}
+
+			return host;
+		},
+		hasTransformedClip: ({includeSelf}: {includeSelf: boolean}) =>
+			transforms.some((layer) => {
+				if (!includeSelf && layer.element === element) return false;
+				const overflow = transformStyleCache.get(layer.element)?.overflow;
+				return (
+					(overflow === 'hidden' || overflow === 'clip') &&
+					layer.matrices.some((m) => !m.isIdentity)
+				);
+			}),
 		hasMatrixTranslation: () =>
 			transforms.some(({matrices}) =>
 				matrices.some(({e, f}) => e !== 0 || f !== 0),
 			),
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
-		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
+		getProjectedFillGeometry: (
+			origin: ProjectedOrigin | {x: number; y: number} | null,
+		) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||
@@ -2056,7 +2082,7 @@ export const calculateTransforms = ({
 						scrollBetween: null,
 						inherited: origin,
 					})
-				: {matrix: totalMatrix, dimensions},
+				: {matrix: totalMatrix, dimensions, localLayout: null},
 		totalMatrix,
 		hasCssTransform,
 		// Even translate: 0 establishes a local SVG filter region in WebKit.
@@ -2142,6 +2168,7 @@ export const calculateTransforms = ({
 		opacity,
 		maskImageInfo,
 		precompositing: {
+			backdropRoot,
 			needs3DTransformViaWebGL,
 			needsMaskImage: maskImageInfo,
 			needsSvgClip: svgClip,

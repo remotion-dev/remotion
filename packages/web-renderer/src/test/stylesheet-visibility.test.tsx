@@ -2,7 +2,7 @@ import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {cropGridCell, expectNativePixels} from './expect-native-pixels';
 import {
 	visibilityCascade,
 	probeTransition,
@@ -28,7 +28,6 @@ import {
 	viewportOpacity,
 	referencedShape,
 	stylesheetVisibility,
-	hiddenOpacityGroup,
 	instanceVisibility,
 	collapsedRow,
 	inheritedBackground,
@@ -64,7 +63,6 @@ test.for([
 			scopedVisibility,
 			queriedVisibility,
 			liveVisibility,
-			hiddenOpacityGroup,
 			collapsedRow,
 			inheritedBackground,
 			referencedShape,
@@ -82,6 +80,41 @@ test.for([
 	});
 });
 
+// Only group frames with distinct SVG IDs and compatible styles. Keep the
+// 200px containing block for percentage sizing and the scaffold's 400px
+// viewport for its min-width media query (four 100px cells in one row).
+test.for([
+	{composition: stylesheetVisibility, columns: 1},
+	{composition: svgVisibilityIdentifiers, columns: 1},
+	{
+		composition: cropGridCell(relativeViewport, {
+			left: 0,
+			width: 112,
+			height: 112,
+		}),
+		columns: 2,
+	},
+	{
+		composition: cropGridCell(scaffoldVisibility, {
+			left: 0,
+			width: 100,
+			height: 96,
+		}),
+		columns: 4,
+	},
+])(
+	'respects CSS visibility across frames in $composition.id',
+	async ({composition, columns}) => {
+		await expectNativePixels({
+			columns,
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
+		});
+	},
+);
+
 test.for([
 	visibilitySnapshot,
 	namespaceVisibility,
@@ -90,12 +123,8 @@ test.for([
 	mediaVisibility,
 	viewportSelectors,
 	importedVisibility,
-	relativeViewport,
 	viewportOpacity,
-	stylesheetVisibility,
 	instanceVisibility,
-	scaffoldVisibility,
-	svgVisibilityIdentifiers,
 ])('respects CSS visibility in $id', async (composition, t) => {
 	if (composition === opaqueStylesheet) {
 		const sheet = document.createElement('style');

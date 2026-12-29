@@ -9,6 +9,7 @@ import {getCompositionContextMenuItems} from '../composition-menu-items';
 import {CompositionOrStillIcon} from '../CompositionOrStillIcon';
 import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
+import {usePanelActions} from '../panel-menu-items';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from '../use-open-in-menu-apps';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
@@ -74,9 +75,11 @@ const ConnectedCompositionRow: React.FC<{
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {connectionStatus, openInApps} = useOpenInMenuApps();
 	const resolvedLocation = useResolvedStack(composition.stack);
+	const {openItem, openBeside} = usePanelActions();
 	const getContextMenuItems = useCallback(
-		() =>
-			getCompositionContextMenuItems({
+		() => [
+			openItem({type: 'composition', compositionId: composition.id}),
+			...getCompositionContextMenuItems({
 				closeMenu: noop,
 				composition,
 				connectionStatus,
@@ -86,12 +89,14 @@ const ConnectedCompositionRow: React.FC<{
 				resolvedLocation,
 				setSelectedModal,
 			}),
+		],
 		[
 			composition,
 			connectionStatus,
 			openInApps,
 			resolvedLocation,
 			setSelectedModal,
+			openItem,
 		],
 	);
 
@@ -102,7 +107,14 @@ const ConnectedCompositionRow: React.FC<{
 		>
 			<InspectorQuickAction
 				disabled={false}
-				onClick={() => selectComposition(composition, true)}
+				onClick={(event) => {
+					if (event.altKey) {
+						openBeside({type: 'composition', compositionId: composition.id});
+						return;
+					}
+
+					selectComposition(composition, true);
+				}}
 				renderIcon={(color) => (
 					<CompositionOrStillIcon
 						color={color}

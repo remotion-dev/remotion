@@ -14,66 +14,94 @@ import {PNG} from 'pngjs';
 
 const exampleBuild = path.join(__dirname, '..', '..', '..', 'example', 'build');
 
-test('Legacy SSR way of rendering videos should still work', async () => {
-	const puppeteerInstance = await openBrowser('chrome');
-	let framesDir: string | null = null;
-	try {
-		const reactSvg = await selectComposition({
-			id: '22khz',
-			serveUrl: exampleBuild,
-			puppeteerInstance,
-			inputProps: {},
-		});
-
-		const tmpDir = os.tmpdir();
-
-		// We create a temporary directory for storing the frames
-		const createdFramesDir = await fs.promises.mkdtemp(
+test.each([
+	{id: 'audio-testing-base64', mode: 'immediate stitch'},
+	{id: 'audio-testing-base64', mode: 'delayed stitch'},
+	{id: 'audio-testing-base64', mode: 'delayed muted stitch'},
+	{id: '22khz', mode: 'delayed stitch'},
+	{id: 'audio-testing-base64', mode: 'frames only'},
+])(
+	'renderFrames() should keep assets until cleanup for $id with $mode (#14837)',
+	async ({id, mode}) => {
+		const puppeteerInstance = await openBrowser('chrome');
+		const framesDir = await fs.promises.mkdtemp(
 			path.join(os.tmpdir(), 'remotion-'),
 		);
-		framesDir = createdFramesDir;
+		try {
+			const composition = await selectComposition({
+				id,
+				serveUrl: exampleBuild,
+				puppeteerInstance,
+				inputProps: {},
+			});
 
-		const outPath = path.join(tmpDir, 'out.mp4');
+			const outPath = path.join(framesDir, 'out.mp4');
+			const muted = mode === 'delayed muted stitch';
 
-		const {assetsInfo} = await renderFrames({
-			composition: reactSvg,
-			imageFormat: 'jpeg',
-			inputProps: {},
-			onFrameUpdate: () => undefined,
-			serveUrl: exampleBuild,
-			concurrency: null,
-			frameRange: [0, 10],
-			outputDir: createdFramesDir,
-			onStart: () => undefined,
-		});
-		await stitchFramesToVideo({
-			assetsInfo,
-			force: true,
-			fps: reactSvg.fps,
-			height: reactSvg.height,
-			outputLocation: outPath,
-			width: reactSvg.width,
-			codec: 'h264',
-			metadata: {Author: 'Lunar'},
-		});
-		expect(fs.existsSync(outPath)).toBe(true);
-		const probe = await RenderInternals.callFf({
-			bin: 'ffprobe',
-			args: [outPath],
-			indent: false,
-			logLevel: 'info',
-			binariesDirectory: null,
-			cancelSignal: undefined,
-		});
-		expect(probe.stderr).toMatch(/Video: h264/);
-	} finally {
-		if (framesDir !== null) {
+			const {assetsInfo, frameCount, cleanup} = await renderFrames({
+				composition,
+				imageFormat: 'jpeg',
+				muted,
+				inputProps: {},
+				onFrameUpdate: () => undefined,
+				serveUrl: exampleBuild,
+				puppeteerInstance,
+				// The local staticFile() audio in 22khz starts at frame 31.
+				frameRange: id === '22khz' ? [31, 35] : [0, 4],
+				outputDir: framesDir,
+				onStart: () => undefined,
+			});
+
+			const {assetDir} = assetsInfo.downloadMap;
+			try {
+				if (mode !== 'immediate stitch') {
+					expect(await fs.promises.readdir(framesDir)).toHaveLength(frameCount);
+				}
+
+				if (mode === 'frames only') {
+					expect(fs.existsSync(assetDir)).toBe(true);
+					cleanup();
+					expect(fs.existsSync(assetDir)).toBe(false);
+					expect(await fs.promises.readdir(framesDir)).toHaveLength(frameCount);
+					return;
+				}
+
+				await stitchFramesToVideo({
+					assetsInfo,
+					muted,
+					force: true,
+					fps: composition.fps,
+					height: composition.height,
+					outputLocation: outPath,
+					width: composition.width,
+					codec: 'h264',
+					metadata: {Author: 'Lunar'},
+				});
+				expect(fs.existsSync(assetDir)).toBe(false);
+			} finally {
+				cleanup();
+			}
+
+			const probe = await RenderInternals.callFf({
+				bin: 'ffprobe',
+				args: [outPath],
+				indent: false,
+				logLevel: 'info',
+				binariesDirectory: null,
+				cancelSignal: undefined,
+			});
+			expect(probe.stderr).toMatch(/Video: h264/);
+			if (muted) {
+				expect(probe.stderr).not.toMatch(/Audio:/);
+			} else {
+				expect(probe.stderr).toMatch(/Audio: aac/);
+			}
+		} finally {
 			RenderInternals.deleteDirectory(framesDir);
+			await puppeteerInstance.close({silent: false});
 		}
-
-		await puppeteerInstance.close({silent: false});
-	}
-});
+	},
+);
 
 test('renderFrames() should render selected frames with HTML-in-canvas motion blur (#12656)', async () => {
 	const puppeteerInstance = await openBrowser('chrome');
@@ -251,7 +279,7 @@ test.skipIf(process.platform !== 'linux')(
 		expect(getChildChromeProcesses()).toEqual([]);
 
 		let crashedPid: number | null = null;
-		const {frameCount} = await renderFrames({
+		const {frameCount, cleanup} = await renderFrames({
 			composition: tenFrameTester,
 			imageFormat: 'jpeg',
 			inputProps: {},
@@ -271,6 +299,7 @@ test.skipIf(process.platform !== 'linux')(
 			},
 		});
 
+		cleanup();
 		expect(crashedPid).not.toBe(null);
 		expect(frameCount).toBe(10);
 

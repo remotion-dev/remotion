@@ -114,6 +114,7 @@ const startPausedAtZero = (
 	nonceManager: NonceManager,
 ) =>
 	manager.startVideoIterator({
+		localFrame: 0,
 		time: 0,
 		nonce: nonceManager.createAsyncOperation(),
 		seekRevision: 0,
@@ -130,6 +131,7 @@ test('plays at a high playback rate without restarting the iterator', async () =
 
 		for (let frame = 1; frame <= 25; frame++) {
 			await manager.seek({
+				localFrame: frame,
 				newTime: (frame * 3.75) / 30,
 				nonce: nonceManager.createAsyncOperation(),
 				fps: 30,
@@ -165,6 +167,7 @@ test('preview crosses keyframes on the same decoder during playback and restarts
 			[140, false, 2],
 		] as const) {
 			await manager.seek({
+				localFrame: targetFrame,
 				continuousPlayback,
 				newTime: (targetFrame * 1001) / 30000,
 				nonce: nonceManager.createAsyncOperation(),
@@ -220,6 +223,7 @@ test('a fractional loop wrap advances the warm decoder and paints only the reque
 		// crossing the loop boundary seven frames into the next pass.
 		for (const frame of [7, 29, 7]) {
 			await manager.seek({
+				localFrame: frame,
 				newTime: frame / 30,
 				continuousPlayback: true,
 				nonce: nonceManager.createAsyncOperation(),
@@ -291,6 +295,7 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 	// Perform seeks that will trigger 'not-satisfied' (jumping around)
 	// These should NOT cause overlapping blocks
 	await manager.seek({
+		localFrame: 150,
 		continuousPlayback: false,
 		newTime: 5,
 		nonce: nonceManager.createAsyncOperation(),
@@ -299,6 +304,7 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 0,
 		continuousPlayback: false,
 		newTime: 0,
 		nonce: nonceManager.createAsyncOperation(),
@@ -307,6 +313,7 @@ test('seek should not cause overlapping block/unblock cycles', async () => {
 		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 240,
 		continuousPlayback: false,
 		newTime: 8,
 		nonce: nonceManager.createAsyncOperation(),
@@ -372,6 +379,7 @@ test('rapid sequential seeks should not cause overlapping blocks', async () => {
 		// Alternate between distant positions to force iterator recreation
 		const time = i % 2 === 0 ? i * 0.5 : 9 - i * 0.5;
 		await manager.seek({
+			localFrame: time * 30,
 			continuousPlayback: false,
 			newTime: time,
 			nonce: nonceManager.createAsyncOperation(),
@@ -421,8 +429,8 @@ test('redrawCurrentFrame should not create a new video iterator', async () => {
 	await startPausedAtZero(manager, nonceManager);
 	expect(manager.getVideoIteratorsCreated()).toBe(1);
 
-	await manager.redrawCurrentFrame();
-	await manager.redrawCurrentFrame();
+	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0});
+	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0});
 
 	expect(manager.getVideoIteratorsCreated()).toBe(1);
 });
@@ -434,6 +442,7 @@ test('same-time seeks without changed effects do not emit another frame', async 
 	const nonceManager = makeNonceManager();
 	const seek = () =>
 		manager.seek({
+			localFrame: 0,
 			newTime: 0,
 			nonce: nonceManager.createAsyncOperation(),
 			fps: 30,
@@ -469,6 +478,7 @@ test('recreates the iterator once when the decoder was reclaimed', async () => {
 		iterator.tryToSatisfySeek = () => Promise.reject(makeReclaimedError());
 
 		await manager.seek({
+			localFrame: 30,
 			continuousPlayback: false,
 			newTime: 1,
 			nonce: nonceManager.createAsyncOperation(),
@@ -506,6 +516,7 @@ test('does not recreate the iterator for quota errors that are not reclaims', as
 
 		await expect(
 			manager.seek({
+				localFrame: 30,
 				continuousPlayback: false,
 				newTime: 1,
 				nonce: nonceManager.createAsyncOperation(),
@@ -540,6 +551,7 @@ test('a superseded seek leaves recreating a reclaimed decoder to the next seek',
 		};
 
 		await manager.seek({
+			localFrame: 30,
 			continuousPlayback: false,
 			newTime: 1,
 			nonce: nonceManager.createAsyncOperation(),
@@ -552,6 +564,7 @@ test('a superseded seek leaves recreating a reclaimed decoder to the next seek',
 		expect(manager.getVideoIteratorsCreated()).toBe(1);
 
 		await manager.seek({
+			localFrame: 60,
 			continuousPlayback: false,
 			newTime: 2,
 			nonce: nonceManager.createAsyncOperation(),
@@ -578,6 +591,7 @@ const seekCatchingUp = (
 	},
 ) =>
 	manager.seek({
+		localFrame: newTime * 30,
 		newTime,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
@@ -670,6 +684,7 @@ test('starts catching up again when a loop wraps back to where it started', asyn
 
 	try {
 		await manager.startVideoIterator({
+			localFrame: 60,
 			time: 2,
 			nonce: nonceManager.createAsyncOperation(),
 			seekRevision: 1,
@@ -730,6 +745,7 @@ test('finishes catching up when every tick waits briefly for its frame', async (
 
 	try {
 		await manager.startVideoIterator({
+			localFrame: 60,
 			time: 2,
 			nonce: nonceManager.createAsyncOperation(),
 			seekRevision: 1,
@@ -781,6 +797,7 @@ test('catches up when playback starts while a paused start decodes', async () =>
 
 	try {
 		const start = manager.startVideoIterator({
+			localFrame: 60,
 			time: 2,
 			nonce: nonceManager.createAsyncOperation(),
 			seekRevision: 0,

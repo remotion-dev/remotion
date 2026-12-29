@@ -33,8 +33,6 @@ const isChrome = () => {
 };
 
 export const useRenderOutputFileDrag = (job: AnyRenderJob) => {
-	const deletedOutputLocation =
-		'deletedOutputLocation' in job && job.deletedOutputLocation;
 	const [isDragging, setIsDragging] = useState(false);
 	const [clientFile, setClientFile] = useState<{
 		file: File;
@@ -108,7 +106,7 @@ export const useRenderOutputFileDrag = (job: AnyRenderJob) => {
 		canUseFileDrag &&
 		job.status === 'done' &&
 		job.type !== 'sequence' &&
-		!deletedOutputLocation &&
+		!job.deletedOutputLocation &&
 		(clientJobWithBlob ? clientFile !== null : true);
 
 	const onDragStart: DragEventHandler<HTMLDivElement> = useCallback(

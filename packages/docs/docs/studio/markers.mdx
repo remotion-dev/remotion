@@ -4,6 +4,8 @@ title: Markers
 crumb: 'Remotion Studio'
 ---
 
+import {StudioRecording} from './StudioRecording';
+
 # Markers<AvailableFrom v="4.0.550" />
 
 <img
@@ -24,32 +26,22 @@ Markers are also saved to your codebase as [`<Marker>`](/docs/marker) elements.
 Move the playhead to the frame that you want to mark.  
 Then press <kbd>M</kbd>, or right-click on the timeline ticks to add a marker.
 
-<video
-  src="https://remotion.media/studio-markers/docs/add-marker-3d886ee33ec4.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Right-clicking the timeline ruler and choosing Add marker in Remotion Studio"
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/add-marker-d5254bd45fab.mp4"
+  label="Right-clicking the timeline ruler and choosing Add marker in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Add a comment
 
 In the inspector on the right-hand side of the Studio, enter a comment explaining why you set a marker.
 
-<video
+<StudioRecording
   src="https://remotion.media/studio-markers/docs/marker-comment-a78723e4b753.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Entering a comment in the marker inspector in Remotion Studio"
+  label="Entering a comment in the marker inspector in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Colors
@@ -58,16 +50,11 @@ You can give markers different colors.
 To quickly change a color, right-click a marker and select one of the presets.  
 In the Inspector of a marker, you can also give it an arbitrary color.
 
-<video
+<StudioRecording
   src="https://remotion.media/studio-markers/docs/marker-colors-e914c6546b86.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Changing a timeline marker from blue to yellow using a color preset in Remotion Studio"
+  label="Changing a timeline marker from blue to yellow using a color preset in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Multi-selection
@@ -75,16 +62,11 @@ In the Inspector of a marker, you can also give it an arbitrary color.
 In the [Studio](/docs/studio), hold <kbd>Shift</kbd> or <kbd>Cmd/Ctrl</kbd> while clicking to select multiple markers.  
 You can move and delete multiple markers at once.
 
-<video
+<StudioRecording
   src="https://remotion.media/studio-markers/docs/select-markers-64058a883429.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Adding a second marker to the selection and dragging both markers together in Remotion Studio"
+  label="Adding a second marker to the selection and dragging both markers together in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Range markers
@@ -95,16 +77,11 @@ You can give a marker also a duration, so it spans a range in your timeline.
 To convert a marker to a range marker, right-click it and select "Convert to range".  
 You can then drag either end.
 
-<video
+<StudioRecording
   src="https://remotion.media/studio-markers/docs/range-markers-4f37a91eec37.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Converting a point marker to a range and dragging its right edge in Remotion Studio"
+  label="Converting a point marker to a range and dragging its right edge in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Drawing a range marker
@@ -113,16 +90,11 @@ Right-click the timeline ticks and drag to set a range marker.
 If the start point is close to the playhead, it is magnetic to it, so place the playhead first for precision.  
 As you drag, you also seek, so you can also precisely find the end point. Release the mouse at your desired end point.
 
-<video
+<StudioRecording
   src="https://remotion.media/studio-markers/docs/draw-range-marker-42ba67d21433.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  aria-label="Drawing a range marker by right-clicking and dragging along the timeline ruler in Remotion Studio"
+  label="Drawing a range marker by right-clicking and dragging along the timeline ruler in Remotion Studio"
   width={1280}
   height={720}
-  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)', marginBottom: 'var(--ifm-paragraph-margin-bottom)'}}
 />
 
 ## Undo

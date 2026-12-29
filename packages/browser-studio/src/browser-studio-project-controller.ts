@@ -26,6 +26,7 @@ const {findSearchPosition} = CodemodsInternals;
 type ProjectNodePathMutationFiles = SequenceNodePathMutation['files'];
 
 type HistoryEntry = SourceHistoryEntry & {
+	actionLabel: string;
 	before: VirtualProject;
 	after: VirtualProject;
 	publicFilePaths: string[];
@@ -34,6 +35,7 @@ type HistoryEntry = SourceHistoryEntry & {
 };
 
 type ProjectMutation = {
+	actionLabel: string;
 	mutate: (project: VirtualProject) => VirtualProject;
 	nodePathMutationFiles: ProjectNodePathMutationFiles | null;
 	timelineSelection: SequenceNodePathMutation['timelineSelection'];
@@ -41,6 +43,15 @@ type ProjectMutation = {
 };
 
 const MAX_HISTORY_ENTRIES = 100;
+
+const imageMimeTypes = new Map([
+	['.apng', 'image/png'],
+	['.avif', 'image/avif'],
+	['.gif', 'image/gif'],
+	['.png', 'image/png'],
+	['.svg', 'image/svg+xml'],
+	['.webp', 'image/webp'],
+]);
 
 const onlySourceLocationsChanged = (files: ProjectNodePathMutationFiles) => {
 	return (
@@ -290,11 +301,10 @@ export const createBrowserStudioPublicFileManager = ({
 			: new Blob([
 					typeof contents === 'string' ? contents : contents.slice().buffer,
 				]);
-		// Unlike raster images, SVGs need a MIME type to render from a Blob URL.
+		const extension = name.slice(name.lastIndexOf('.')).toLowerCase();
+		const mimeType = imageMimeTypes.get(extension);
 		const url = resolvedCreateObjectUrl(
-			name.toLowerCase().endsWith('.svg')
-				? blob.slice(0, blob.size, 'image/svg+xml')
-				: blob,
+			mimeType ? blob.slice(0, blob.size, mimeType) : blob,
 		);
 		objectUrls.set(name, {
 			contents:
@@ -512,6 +522,8 @@ export const createBrowserStudioProjectController = ({
 		revision: historyRevision,
 		lastEditRevision,
 		lastEditId,
+		undoLabel: undoStack.at(-1)?.actionLabel ?? null,
+		redoLabel: redoStack.at(-1)?.actionLabel ?? null,
 		undo: undoStack.map(({id, order, operationId}) => ({
 			id,
 			order,
@@ -606,6 +618,7 @@ export const createBrowserStudioProjectController = ({
 
 	const applyProjectMutation = (
 		{
+			actionLabel,
 			mutate,
 			nodePathMutationFiles,
 			timelineSelection,
@@ -629,6 +642,7 @@ export const createBrowserStudioProjectController = ({
 			id,
 			operationId: id,
 			order: historyRevision,
+			actionLabel,
 			before,
 			after,
 			publicFilePaths: trackPublicFiles
@@ -800,6 +814,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
+						actionLabel: 'Asset Deletion',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -883,6 +898,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
+						actionLabel: 'Asset Rename',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -939,6 +955,7 @@ export const createBrowserStudioProjectController = ({
 						: new Uint8Array(contents.slice(0));
 				applyProjectMutation(
 					{
+						actionLabel: 'Asset Save',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,

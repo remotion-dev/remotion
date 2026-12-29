@@ -137,7 +137,7 @@ export const moveFolderHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					actionLabel: `Move folder "${folderPath}"`,
+					actionLabel: 'Folder Move',
 					entryType: 'move-composition-or-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

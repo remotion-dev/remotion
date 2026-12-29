@@ -1,7 +1,6 @@
 import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
-import {hasGeneratedBoxes} from './generated-boxes';
 import {getPaddingBox} from './get-padding-box';
 import {isSingleBackgroundFill} from './opacity';
 import {
@@ -104,11 +103,13 @@ const applyOverflow = ({
 };
 
 export const setOverflow = ({
+	canvasClip,
 	fillClips,
 	overflowClips,
 	element,
 	...options
 }: Parameters<typeof applyOverflow>[0] & {
+	canvasClip: {elements: Set<HTMLCanvasElement>; rect: DOMRect} | null;
 	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
 	fillClips: InternalState['fillClips'];
@@ -122,15 +123,15 @@ export const setOverflow = ({
 		computedStyle.borderWidth === '0px' &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.overflowClipMargin === '0px' &&
-		element instanceof HTMLDivElement &&
+		element instanceof HTMLElement &&
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	if (hidden && !mayClipFills) return applyOverflow(options);
+	if (hidden && !mayClipFills && !canvasClip) return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
 	const whole = hidden || clipsSubtree(element, computedStyle, branches);
-	if (whole && !mayClipFills) return applyOverflow(options);
+	if (whole && !mayClipFills && !canvasClip) return applyOverflow(options);
 	if (!whole && !branches.size) return () => {};
 
 	const transform = ctx.getTransform();
@@ -148,11 +149,21 @@ export const setOverflow = ({
 				options.rect.top * transform.d + transform.f,
 				options.rect.bottom * transform.d + transform.f,
 			].every(Number.isInteger) ||
-			!element.querySelector(':scope > div:empty') ||
-			hasGeneratedBoxes(element)
+			(!canvasClip && !element.querySelector(':scope > div:empty'))
 		)
 			return applyOverflow(options);
 		branches.set(element, 'mixed');
+		// Keep the per-canvas clip deferred across layout-only ancestors.
+		if (canvasClip) {
+			for (const child of canvasClip.elements) {
+				for (
+					let wrapper = child.parentElement;
+					wrapper && wrapper !== element;
+					wrapper = wrapper.parentElement
+				)
+					branches.set(wrapper, 'mixed');
+			}
+		}
 	}
 
 	let active = false;
@@ -174,6 +185,7 @@ export const setOverflow = ({
 		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
 		if (
 			whole &&
+			mayClipFills &&
 			scope === 'subtree' &&
 			node.parentNode === element &&
 			node instanceof HTMLDivElement &&
@@ -202,7 +214,13 @@ export const setOverflow = ({
 
 		const previous = ctx.getTransform();
 		ctx.setTransform(transform);
-		const restore = applyOverflow(options);
+		const restore = applyOverflow(
+			canvasClip &&
+				node instanceof HTMLCanvasElement &&
+				canvasClip.elements.has(node)
+				? {...options, rect: canvasClip.rect}
+				: options,
+		);
 		active = true;
 		ctx.setTransform(previous);
 		return () => {

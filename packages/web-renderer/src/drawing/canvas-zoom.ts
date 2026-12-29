@@ -20,39 +20,34 @@ const canZoomCanvas = (
 	style.padding === '0px' &&
 	style.borderWidth === '0px';
 
-// A zoomed opacity group rasterizes its children in a separate canvas.
-// Keep the layout origin of a lone bitmap even through plain wrappers.
-const findCanvas = (
-	root: Element,
-	transforms: Transforms | null,
-): HTMLCanvasElement | null => {
+const sharesTransform = (child: Element, style: CSSStyleDeclaration) =>
+	style.opacity === '1' &&
+	style.transform === 'none' &&
+	style.scale === 'none' &&
+	style.translate === 'none' &&
+	style.rotate === 'none' &&
+	style.offsetPath === 'none' &&
+	style.filter === 'none' &&
+	style.backdropFilter === 'none' &&
+	style.maskImage === 'none' &&
+	style.mixBlendMode === 'normal' &&
+	style.clipPath === 'none' &&
+	style.isolation === 'auto' &&
+	(child.currentCSSZoom ?? 1) === 1;
+
+// An isolated group can inherit a single bitmap's transform through plain wrappers.
+const findOpacityCanvas = (root: Element): HTMLCanvasElement | null => {
 	let node = root;
 	while (node.childNodes.length === 1) {
 		const child = node.firstElementChild;
 		if (!child) return null;
-		if (transforms !== null && !(child instanceof HTMLCanvasElement))
-			return null;
 		const style = getComputedStyle(child);
-		if (
-			style.opacity !== '1' ||
-			style.transform !== 'none' ||
-			style.scale !== 'none' ||
-			style.translate !== 'none' ||
-			style.rotate !== 'none' ||
-			style.filter !== 'none' ||
-			style.maskImage !== 'none' ||
-			style.mixBlendMode !== 'normal' ||
-			style.clipPath !== 'none' ||
-			style.isolation !== 'auto' ||
-			(child.currentCSSZoom ?? 1) !== 1
-		)
-			return null;
-
+		if (!sharesTransform(child, style)) return null;
 		if (child instanceof HTMLCanvasElement) {
-			return canZoomCanvas(style, transforms) &&
+			return canZoomCanvas(style, null) &&
+				child.getClientRects().length > 0 &&
 				parseFloat(style.width) >= 1 &&
-				parseFloat(style.height) >= 1 &&
-				child.getClientRects().length > 0
+				parseFloat(style.height) >= 1
 				? child
 				: null;
 		}
@@ -107,6 +102,8 @@ export const getCanvasZoom = (
 		return null;
 
 	let opacityCanvas: HTMLCanvasElement | null = null;
+	let coversClip = false;
+	let encloseCanvas: Set<HTMLCanvasElement> | null = null;
 	if (precompositing.needsPrecompositing) {
 		if (
 			(precompositing.needsMaskImage
@@ -121,7 +118,7 @@ export const getCanvasZoom = (
 		)
 			return null;
 		// Isolation restarts the transform walk. Only fill can inherit that projection.
-		opacityCanvas = findCanvas(element, null);
+		opacityCanvas = findOpacityCanvas(element);
 		if (
 			!opacityCanvas ||
 			style.backdropFilter !== 'none' ||
@@ -136,19 +133,73 @@ export const getCanvasZoom = (
 	} else if (inherited && style.borderRadius === '0px') {
 		// Align the opacity host background even without an overflow clip.
 		if (!element.getClientRects().length) return null;
-	} else if (
-		(style.overflow !== 'hidden' &&
-			style.overflowX !== 'clip' &&
-			style.overflowY !== 'clip') ||
-		!(
-			canApplyOverflowClip(
+	} else {
+		if (
+			(style.overflow !== 'hidden' &&
+				style.overflowX !== 'clip' &&
+				style.overflowY !== 'clip') ||
+			!canApplyOverflowClip(
 				element,
 				style,
 				style.overflowX === 'visible' ? style.overflowY : style.overflowX,
-			) && findCanvas(element, transforms)
+			)
 		)
-	)
-		return null;
+			return null;
+		let hasCanvas = false;
+		for (const child of element.querySelectorAll('canvas')) {
+			let wrapper = child.parentElement;
+			while (wrapper && wrapper !== element) {
+				const outer = getComputedStyle(wrapper);
+				if (
+					!sharesTransform(wrapper, outer) ||
+					outer.overflow !== 'visible' ||
+					outer.backgroundImage !== 'none' ||
+					!isColorTransparent(outer.backgroundColor)
+				)
+					break;
+				wrapper = wrapper.parentElement;
+			}
+
+			if (wrapper !== element) continue;
+			const paint = getComputedStyle(child);
+			if (!sharesTransform(child, paint) || !canZoomCanvas(paint, transforms))
+				continue;
+			const bitmap = child.getBoundingClientRect();
+			if (bitmap.width < 1 || bitmap.height < 1) continue;
+			hasCanvas = true;
+			if (
+				bitmap.left !== box.left ||
+				bitmap.top !== box.top ||
+				bitmap.width !== box.width ||
+				bitmap.height !== box.height
+			)
+				continue;
+			coversClip = true;
+			// Only this canvas supplies its own edge coverage. Other children
+			// still clip to the original overflow rectangle.
+			if (
+				zoom &&
+				totalMatrix.a > 1 &&
+				totalMatrix.a < 2 &&
+				(style.overflow === 'hidden' || style.overflow === 'clip') &&
+				style.borderRadius === '0px' &&
+				style.padding === '0px' &&
+				style.borderWidth === '0px' &&
+				style.opacity === '1' &&
+				(paint.objectFit === 'cover' ||
+					(paint.objectFit === 'contain' &&
+						!isColorTransparent(style.backgroundColor))) &&
+				paint.boxShadow === 'none' &&
+				paint.outlineStyle === 'none' &&
+				paint.imageRendering === 'auto'
+			) {
+				(encloseCanvas ??= new Set()).add(child);
+			}
+		}
+
+		if (!hasCanvas) return null;
+	}
+
 	if (
 		hasTranslatedBounds(element, {
 			allowIdentityTransform: true,
@@ -160,33 +211,14 @@ export const getCanvasZoom = (
 	// Snap a gradient mask with its bitmap before scaling. Opacity alone
 	// preserves the host bounds because it has no mask to align.
 	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
+	const geometry = {matrix, dimensions, encloseCanvas, opacityCanvas};
 	if (opacityCanvas)
 		return {
-			matrix,
+			...geometry,
 			dimensions: precompositing.needsMaskImage ? dimensions : box,
-			opacityCanvas,
 		};
-
-	// Chromium rounds the bitmap size independently of its layout origin.
-	// Use that same size for a matching clip to avoid losing a row or column.
-	if (dimensions === box || element instanceof HTMLCanvasElement) {
-		return {matrix, dimensions, opacityCanvas: null};
-	}
-
-	if (!Number.isInteger(box.width) || !Number.isInteger(box.height)) {
-		const child = element.firstElementChild;
-		if (child instanceof HTMLCanvasElement) {
-			const bitmap = child.getBoundingClientRect();
-			if (
-				bitmap.left === box.left &&
-				bitmap.top === box.top &&
-				bitmap.width === box.width &&
-				bitmap.height === box.height
-			) {
-				return {matrix, dimensions, opacityCanvas: null};
-			}
-		}
-	}
+	if (dimensions === box || element instanceof HTMLCanvasElement || coversClip)
+		return geometry;
 
 	// Snap both clip edges independently. Rounding a fractional width
 	// alone can expose the last column of an overflowing canvas.
@@ -200,7 +232,7 @@ export const getCanvasZoom = (
 		Math.round(box.bottom) - Math.round(box.top),
 	);
 
-	return {matrix, dimensions, opacityCanvas: null};
+	return geometry;
 };
 
 export const drawZoomedOpacityGroup = (
@@ -223,8 +255,6 @@ export const drawZoomedOpacityGroup = (
 		return drawOpacityGroup(context, drawable, {
 			left: Math.round(matrix.a * left + matrix.e),
 			top: Math.round(matrix.d * top + matrix.f),
-			scale: 1,
-			generated: false,
 			projection,
 		});
 	} finally {
@@ -232,49 +262,9 @@ export const drawZoomedOpacityGroup = (
 	}
 };
 
-// The bitmap already supplies fractional edge coverage. A second clip
-// through its pixel centers can discard a partially painted row or column.
-export const hasMatchingCanvasClip = (
-	element: Element,
-	transforms: Transforms,
-) => {
-	const {computedStyle: style, totalMatrix, dimensions: box} = transforms;
-	if (
-		totalMatrix.a <= 1 ||
-		totalMatrix.a >= 2 ||
-		(style.overflow !== 'hidden' && style.overflow !== 'clip') ||
-		style.borderRadius !== '0px' ||
-		style.padding !== '0px' ||
-		style.borderWidth !== '0px' ||
-		style.opacity !== '1' ||
-		element.childNodes.length !== 1
-	)
-		return false;
-	const canvas = element.firstElementChild;
-	if (!(canvas instanceof HTMLCanvasElement)) return false;
-	const child = getComputedStyle(canvas);
-	if (
-		// A cover crop can extend past the clip even without a painted backing.
-		(child.objectFit !== 'cover' &&
-			(child.objectFit !== 'contain' ||
-				isColorTransparent(style.backgroundColor))) ||
-		child.boxShadow !== 'none' ||
-		child.outlineStyle !== 'none' ||
-		child.imageRendering !== 'auto'
-	)
-		return false;
-	const bitmap = canvas.getBoundingClientRect();
-	return (
-		bitmap.left === box.left &&
-		bitmap.top === box.top &&
-		bitmap.width === box.width &&
-		bitmap.height === box.height
-	);
-};
-
 // A rotated overflow clip groups the bitmap with rounded corners or a
 // painted overlay. Accelerated Chromium samples lone rectangular canvases directly.
-export const groupsRotatedCanvas = (
+export const getRotatedCanvas = (
 	element: Element,
 	transforms: Transforms,
 	scale: number,
@@ -300,10 +290,14 @@ export const groupsRotatedCanvas = (
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		)
 	)
-		return false;
-	const canvas = element.firstElementChild;
-	if (!(canvas instanceof HTMLCanvasElement) || element.childElementCount > 2)
-		return false;
+		return null;
+	// A display:none child has no paint, even when it precedes the bitmap.
+	const children = Array.from(element.children).filter(
+		(child) => getComputedStyle(child).display !== 'none',
+	);
+	const [canvas, overlay] = children;
+	if (!(canvas instanceof HTMLCanvasElement) || children.length > 2)
+		return null;
 	const bitmap = getComputedStyle(canvas);
 	if (
 		!canZoomCanvas(bitmap, transforms) ||
@@ -313,22 +307,21 @@ export const groupsRotatedCanvas = (
 		bitmap.backdropFilter !== 'none' ||
 		bitmap.mixBlendMode !== 'normal'
 	)
-		return false;
-	const overlay = canvas.nextElementSibling;
+		return null;
 	if (!overlay) {
-		if (style.borderRadius === '0px') return hasHardImageEdges();
+		if (style.borderRadius === '0px')
+			return hasHardImageEdges() ? canvas : null;
 		// drawRoundedCanvas already handles a downsampled bitmap on this grid.
 		const box = transforms.dimensions;
-		return !(
-			canvas.width > box.width &&
+		return canvas.width > box.width &&
 			canvas.height > box.height &&
 			[box.x, box.y, box.width, box.height].every(Number.isInteger)
-		);
+			? null
+			: canvas;
 	}
 
 	const paint = getComputedStyle(overlay);
-	return (
-		paint.position === 'absolute' &&
+	return paint.position === 'absolute' &&
 		paint.visibility === style.visibility &&
 		paint.opacity === '1' &&
 		paint.transform === 'none' &&
@@ -341,5 +334,6 @@ export const groupsRotatedCanvas = (
 		paint.mixBlendMode === 'normal' &&
 		!isColorTransparent(paint.backgroundColor) &&
 		overlay.getClientRects().length > 0
-	);
+		? canvas
+		: null;
 };

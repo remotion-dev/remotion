@@ -96,6 +96,21 @@ export {
 } from './canvas-layer-scale';
 export type {SelectedOutlineScaleDragState} from './canvas-layer-scale';
 export {
+	getAngleDegrees,
+	getOutlineCenter,
+	getSelectedOutline3DRotationDragValues,
+	getSelectedOutlineRotationDeltaDegrees,
+	getSelectedOutlineRotationDragChanges,
+	getSelectedOutlineRotationDragStates,
+	getSelectedOutlineRotationDragValues,
+	getTransformOriginValueForRotation,
+	selectedOutlineRotationSnapStepDegrees,
+	snapSelectedOutlineRotationDeltaDegrees,
+	startCanvasLayerRotationSurfaceDrag,
+} from './canvas-layer-rotation';
+export type {SelectedOutlineRotationDragState} from './canvas-layer-rotation';
+export {propStatusHas3DTransformValue} from './transform-3d-mode';
+export {
 	axisValueToUv,
 	parsedTransformOriginToPercent,
 	parsedTransformOriginToUv,

@@ -54,6 +54,7 @@ export const CompositionContextButton: React.FC<{
 				dismissOnClick
 			>
 				<InlineDropdown
+					placement="cursor"
 					renderAction={renderAction}
 					getItems={getItems}
 					variant={null}

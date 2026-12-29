@@ -2,6 +2,7 @@ import React, {useCallback} from 'react';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {WHITE} from '../../helpers/colors';
 import {getFileManagerName} from '../../helpers/get-file-manager-name';
+import {useFileExistence} from '../../helpers/use-file-existence';
 import {ExpandedFolderIconSolid} from '../../icons/folder';
 import type {RenderInlineAction} from '../InlineAction';
 import {InlineAction} from '../InlineAction';
@@ -10,7 +11,7 @@ import {RemotionInput} from '../NewComposition/RemInput';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {openInFileExplorer} from '../RenderQueue/actions';
-import {label, optionRow, rightRow} from './layout';
+import {input, label, optionRow, rightRow} from './layout';
 
 const existsMessageStyle: React.CSSProperties = {
 	display: 'inline-flex',
@@ -147,5 +148,39 @@ export const RenderModalOutputName = ({
 				</div>
 			</div>
 		</div>
+	);
+};
+
+export const ServerRenderModalOutputName: React.FC<{
+	readonly label: string;
+	readonly outName: string;
+	readonly setOutName: (value: string) => void;
+	readonly validationMessage: string | null;
+}> = ({label: labelText, outName, setOutName, validationMessage}) => {
+	const {
+		exists: existence,
+		checkFailed: existenceCheckFailed,
+		canOpenInFileExplorer,
+	} = useFileExistence(outName);
+
+	const onValueChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
+		(e) => {
+			setOutName(e.target.value);
+		},
+		[setOutName],
+	);
+
+	return (
+		<RenderModalOutputName
+			ariaLabel={null}
+			existingOutputPath={canOpenInFileExplorer ? outName : null}
+			existence={existence}
+			existenceCheckFailed={existenceCheckFailed}
+			inputStyle={input}
+			onValueChange={onValueChange}
+			outName={outName}
+			label={labelText}
+			validationMessage={validationMessage}
+		/>
 	);
 };
