@@ -4,7 +4,7 @@ import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {CaretDown} from '../icons/caret';
 import type {CompositionSortOrder} from '../state/folders';
 import {ActionTooltip} from './ActionTooltip';
-import {EXPLORER_ROW_MARGIN_LEFT} from './explorer-row-style';
+import {EXPLORER_ROW_HORIZONTAL_MARGIN} from './explorer-row-style';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
 import type {getRootCompositionMenuItems} from './root-composition-menu-items';
@@ -15,7 +15,7 @@ const footer: React.CSSProperties = {
 	alignItems: 'center',
 	flexShrink: 0,
 	height: 36,
-	padding: `0 ${EXPLORER_ROW_MARGIN_LEFT}px`,
+	padding: `0 ${EXPLORER_ROW_HORIZONTAL_MARGIN}px`,
 	borderTop: `1px solid ${WHITE_ALPHA_08}`,
 };
 

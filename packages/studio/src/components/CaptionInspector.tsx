@@ -13,14 +13,13 @@ import {
 	InspectorSectionHeader,
 } from './InspectorPanel/common';
 import {sectionHeaderEnd} from './InspectorPanel/styles';
+import {INSPECTOR_CONTROL_PADDING} from './InspectorPanelLayout';
 import {showNotification} from './Notifications/NotificationCenter';
 import {parseCaptionFile} from './parse-caption-file';
 
 const transcriptFileTypes = {
 	extensions: ['.json', '.srt'],
-	description:
-		'Supports SRT, Remotion Caption[] JSON, ElevenLabs Speech-to-Text and segmented JSON, and OpenAI Whisper verbose JSON. Files are processed locally.',
-	importLabel: 'Import transcript file...',
+	description: 'Supported formats: .srt, Caption[], ElevenLabs, OpenAI Whisper',
 };
 
 const readOnlyStatus: React.CSSProperties = {
@@ -154,6 +153,7 @@ export const CaptionInspector: React.FC<{
 									/>
 									<ActionTooltip
 										label="Import transcript"
+										triggerStyle={{marginRight: -INSPECTOR_CONTROL_PADDING}}
 										shortcut={null}
 										delay={800}
 										dismissOnClick

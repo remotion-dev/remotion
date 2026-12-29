@@ -16,7 +16,7 @@ import type {TimelineSelection} from './Timeline/TimelineSelection';
 export const InspectorPanel: React.FC<{
 	readonly composition: _InternalTypes['AnyComposition'] | null;
 	readonly currentDefaultProps: Record<string, unknown>;
-	readonly heading: React.ReactElement;
+	readonly heading: React.ReactElement | null;
 	readonly readOnlyStudio: boolean;
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>>;

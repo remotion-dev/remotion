@@ -6,6 +6,10 @@ export type ParsedCubeLut = {
 };
 
 const stripComment = (line: string): string => {
+	if (!line.includes('#')) {
+		return line;
+	}
+
 	let insideQuotes = false;
 
 	for (let i = 0; i < line.length; i++) {
@@ -61,7 +65,7 @@ export const parseCubeLut = (content: string): ParsedCubeLut => {
 	let hasDomainMax = false;
 	let hasTitle = false;
 	let dataRows = 0;
-	let dataStarted = false;
+	let data: Float32Array | null = null;
 
 	for (let index = 0; index < lines.length; index++) {
 		const lineNumber = index + 1;
@@ -79,7 +83,7 @@ export const parseCubeLut = (content: string): ParsedCubeLut => {
 		}
 
 		if (HEADER_DIRECTIVES.has(keyword)) {
-			if (dataStarted) {
+			if (data !== null) {
 				throw new TypeError(
 					`Invalid LUT content on line ${lineNumber}: ${keyword} must appear before the color data`,
 				);
@@ -167,20 +171,27 @@ export const parseCubeLut = (content: string): ParsedCubeLut => {
 			);
 		}
 
-		parseTriplet({
+		const [red, green, blue] = parseTriplet({
 			values: [keyword, ...values],
 			lineNumber,
 			label: 'color row',
 		});
-		dataStarted = true;
-		dataRows++;
 
 		const maxDataRows = size ** 3;
-		if (dataRows > maxDataRows) {
+		if (dataRows >= maxDataRows) {
 			throw new TypeError(
 				`Invalid LUT content: expected ${maxDataRows} color rows for LUT_3D_SIZE ${size}, but got more`,
 			);
 		}
+
+		// A truncated file can declare a much larger cube than it contains.
+		data ??= new Float32Array(Math.min(maxDataRows, lines.length - index) * 4);
+		const offset = dataRows * 4;
+		data[offset] = red;
+		data[offset + 1] = green;
+		data[offset + 2] = blue;
+		data[offset + 3] = 1;
+		dataRows++;
 	}
 
 	if (size === null) {
@@ -196,37 +207,10 @@ export const parseCubeLut = (content: string): ParsedCubeLut => {
 	}
 
 	const expectedRows = size ** 3;
-	if (dataRows !== expectedRows) {
+	if (data === null || dataRows !== expectedRows) {
 		throw new TypeError(
 			`Invalid LUT content: expected ${expectedRows} color rows for LUT_3D_SIZE ${size}, but got ${dataRows}`,
 		);
-	}
-
-	const data = new Float32Array(expectedRows * 4);
-	let dataIndex = 0;
-
-	for (let index = 0; index < lines.length; index++) {
-		const line = stripComment(lines[index]).trim();
-		if (line.length === 0) {
-			continue;
-		}
-
-		const [keyword, ...values] = line.split(/\s+/);
-		if (HEADER_DIRECTIVES.has(keyword)) {
-			continue;
-		}
-
-		const [red, green, blue] = parseTriplet({
-			values: [keyword, ...values],
-			lineNumber: index + 1,
-			label: 'color row',
-		});
-		const offset = dataIndex * 4;
-		data[offset] = red;
-		data[offset + 1] = green;
-		data[offset + 2] = blue;
-		data[offset + 3] = 1;
-		dataIndex++;
 	}
 
 	return {

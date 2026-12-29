@@ -22,7 +22,6 @@ import {
 	TimelineSelectionProvider,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
-import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
 import {WebMcp} from './WebMcp';
 import {WorkspaceCorners} from './WorkspaceCorners';
 
@@ -121,33 +120,31 @@ export const EditorContent: React.FC<{
 	);
 
 	return (
-		<TimelineTickFormatProvider>
-			<TimelineSelectionProvider>
-				{panels.length === 1 ? <WebMcp /> : null}
-				{active ? <Diagnostics /> : null}
-				<Transform3DModeStateProvider>
-					<StudioClearSelectionArea>
-						<InitialCompositionLoader />
-						{active ? (
-							<>
-								<TitleUpdater />
-								<GlobalKeybindings />
-							</>
-						) : null}
-						<PanelToolbar />
-						<div style={{...container, position: 'relative'}}>
-							{canvasContent?.type === 'settings' ? (
-								<SettingsCanvas />
-							) : (
-								<TimelineKeyframeDragStateProvider>
-									{content}
-								</TimelineKeyframeDragStateProvider>
-							)}
-							<WorkspaceCorners />
-						</div>
-					</StudioClearSelectionArea>
-				</Transform3DModeStateProvider>
-			</TimelineSelectionProvider>
-		</TimelineTickFormatProvider>
+		<TimelineSelectionProvider>
+			{panels.length === 1 ? <WebMcp /> : null}
+			{active ? <Diagnostics /> : null}
+			<Transform3DModeStateProvider>
+				<StudioClearSelectionArea>
+					<InitialCompositionLoader />
+					{active ? (
+						<>
+							<TitleUpdater />
+							<GlobalKeybindings />
+						</>
+					) : null}
+					<PanelToolbar />
+					<div style={{...container, position: 'relative'}}>
+						{canvasContent?.type === 'settings' ? (
+							<SettingsCanvas />
+						) : (
+							<TimelineKeyframeDragStateProvider>
+								{content}
+							</TimelineKeyframeDragStateProvider>
+						)}
+						<WorkspaceCorners />
+					</div>
+				</StudioClearSelectionArea>
+			</Transform3DModeStateProvider>
+		</TimelineSelectionProvider>
 	);
 };

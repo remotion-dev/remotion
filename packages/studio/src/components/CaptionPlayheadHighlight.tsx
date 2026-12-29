@@ -2,7 +2,6 @@ import type {Caption} from '@remotion/captions';
 import type React from 'react';
 import {useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
-import {WHITE_ALPHA_06} from '../helpers/colors';
 import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
@@ -121,13 +120,8 @@ export const CaptionPlayheadHighlight: React.FC<{
 						`[data-caption-row-index="${index}"]`,
 					) ?? null);
 		if (highlighted.current?.row !== row) {
-			highlighted.current?.row?.style.removeProperty(
-				'--remotion-active-caption-background',
-			);
-			row?.style.setProperty(
-				'--remotion-active-caption-background',
-				WHITE_ALPHA_06,
-			);
+			highlighted.current?.row?.classList.remove('__remotion-active-caption');
+			row?.classList.add('__remotion-active-caption');
 		}
 
 		highlighted.current = {captions, index, row};
@@ -161,9 +155,7 @@ export const CaptionPlayheadHighlight: React.FC<{
 
 	useEffect(() => {
 		return () => {
-			highlighted.current?.row?.style.removeProperty(
-				'--remotion-active-caption-background',
-			);
+			highlighted.current?.row?.classList.remove('__remotion-active-caption');
 			highlighted.current = null;
 		};
 	}, []);

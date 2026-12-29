@@ -26,6 +26,7 @@ import {
 import {ShowPixelGridProvider} from './ShowPixelGridProvider';
 import {ShowRulersProvider} from './ShowRulersProvider';
 import {SnappingProvider} from './SnappingProvider';
+import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
 import {SettingsNavigationProvider} from './use-open-settings';
 import {ZoomGesturesProvider} from './ZoomGesturesProvider';
 
@@ -52,7 +53,9 @@ export const EditorContexts: React.FC<{
 															<SidebarContextProvider>
 																<FolderContextProvider>
 																	<HighestZIndexProvider>
-																		{children}
+																		<TimelineTickFormatProvider>
+																			{children}
+																		</TimelineTickFormatProvider>
 																	</HighestZIndexProvider>
 																</FolderContextProvider>
 															</SidebarContextProvider>

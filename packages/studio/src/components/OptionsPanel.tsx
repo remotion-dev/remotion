@@ -169,7 +169,7 @@ export const OptionsPanel: React.FC<{
 			case 'easing':
 				return 'Easing';
 			case 'guide':
-				return 'Guide';
+				return null;
 			case 'marker':
 				return 'Marker';
 			default:
@@ -374,9 +374,20 @@ export const OptionsPanel: React.FC<{
 				/>
 			</ActionTooltip>
 		);
-	const resetButton = hasLocalModifications ? (
-		<SchemaResetButton onClick={resetToOriginal} />
-	) : null;
+	const heading =
+		inspectorTitle === null && !hasLocalModifications ? null : (
+			<InspectorSectionHeader>
+				<div style={{...sectionHeaderRow, justifyContent: 'flex-end'}}>
+					{backButton}
+					{inspectorTitle === null ? null : (
+						<h2 style={staticSectionTitle}>{inspectorTitle}</h2>
+					)}
+					{hasLocalModifications ? (
+						<SchemaResetButton onClick={resetToOriginal} />
+					) : null}
+				</div>
+			</InspectorSectionHeader>
+		);
 	return (
 		<div
 			style={container}
@@ -387,15 +398,7 @@ export const OptionsPanel: React.FC<{
 			<InspectorPanel
 				composition={composition}
 				currentDefaultProps={currentDefaultProps}
-				heading={
-					<InspectorSectionHeader>
-						<div style={sectionHeaderRow}>
-							{backButton}
-							<h2 style={staticSectionTitle}>{inspectorTitle}</h2>
-							{resetButton}
-						</div>
-					</InspectorSectionHeader>
-				}
+				heading={heading}
 				readOnlyStudio={readOnlyStudio}
 				selectedItems={selectedItems}
 				setDefaultProps={setDefaultProps}

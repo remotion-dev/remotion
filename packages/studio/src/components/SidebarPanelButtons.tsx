@@ -2,12 +2,12 @@ import React, {useCallback, useContext, useEffect, useRef} from 'react';
 import {DIVIDER_BORDER} from '../helpers/colors';
 import {isAssetUploadDragEvent} from '../helpers/use-asset-drag-events';
 import {SidebarContext} from '../state/sidebar';
-import {EXPLORER_ROW_MARGIN_LEFT} from './explorer-row-style';
+import {EXPLORER_ROW_HORIZONTAL_MARGIN} from './explorer-row-style';
 import {RenderQueueContext} from './RenderQueue/context';
 import {SidebarSegmentedControl} from './SegmentedControl';
 
 const header: React.CSSProperties = {
-	padding: `5px ${EXPLORER_ROW_MARGIN_LEFT}px`,
+	padding: `5px ${EXPLORER_ROW_HORIZONTAL_MARGIN}px`,
 	borderBottom: DIVIDER_BORDER,
 };
 
