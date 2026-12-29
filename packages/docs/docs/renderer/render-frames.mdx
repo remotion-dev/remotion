@@ -427,6 +427,10 @@ A promise resolving to an object containing the following properties:
 
 `RenderAssetInfo` - pass this object unchanged to [`stitchFramesToVideo()`](/docs/renderer/stitch-frames-to-video) to encode the frames and mix audio.
 
+### `captionTrack`<AvailableFrom v="4.0.553" />
+
+The captions [displayed](/docs/captions/displaying) in your video as [CaptionTrack](/docs/captions/caption-track).
+
 ### `cleanup()`
 
 Call `cleanup()` if you skip stitching. It synchronously removes the temporary files Remotion created for encoding and preserves the frames in [`outputDir`](#outputdir).

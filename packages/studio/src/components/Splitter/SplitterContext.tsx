@@ -10,6 +10,14 @@ export type SplitterPosition = {
 	maxPositionInPixels: number;
 };
 
+export const splitterKinds = {
+	'sidebar-to-preview': 'sidebar-width',
+	'editor-panels': 'panel-boundary',
+	'canvas-to-right-sidebar': 'preview-width',
+	'top-to-bottom': 'preview-height',
+	'names-to-timeline': 'timeline-labels-width',
+} as const;
+
 export type TSplitterContext = {
 	flexValue: number;
 	position: SplitterPosition | null;
@@ -25,7 +33,7 @@ export type TSplitterContext = {
 	maxAntiFlexerSize: number | null;
 	minAntiFlexerSize: number | null;
 	defaultFlex: number;
-	id: string;
+	kind: (typeof splitterKinds)[keyof typeof splitterKinds];
 	firstPaneId: string;
 	getPosition: () => SplitterPosition | null;
 	setPosition: (positionInPixels: number) => SplitterPosition;
@@ -149,7 +157,7 @@ export const SplitterContext = React.createContext<TSplitterContext>({
 	maxAntiFlexerSize: null,
 	minAntiFlexerSize: null,
 	defaultFlex: 1,
-	id: '--',
+	kind: 'sidebar-width',
 	firstPaneId: '',
 	getPosition: () => null,
 	setPosition: () => {

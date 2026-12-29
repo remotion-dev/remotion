@@ -5,6 +5,7 @@ import type {
 	PasteEffectsRequest,
 	PasteEffectsResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -92,7 +93,7 @@ export const pasteEffectsHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Paste ${effectDescription}`,
+				actionLabel: `${getHistoryEffectLabel(effectLabels.length, effectLabels[0] ?? null)} Paste`,
 				entryType: 'paste-effects',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

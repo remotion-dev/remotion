@@ -58,6 +58,7 @@ test('creates a Canvas Capture with both files in undo history', async () => {
 		throw new Error(result.reason);
 	}
 
+	expect(operations.getSourceHistory().undoLabel).toBe('Composition Creation');
 	expect(project.files['/project/src/Root.tsx']).toContain('id="Capture"');
 	expect(project.files['/project/src/Root.tsx']).toContain(
 		'component={Capture}',
@@ -230,6 +231,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 		contents: new Uint8Array([0, 127, 128, 255]).buffer,
 		filePath: '/nested/upload.bin',
 	});
+	expect(operations.getSourceHistory().undoLabel).toBe('Asset Save');
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(project.publicFiles?.['nested/upload.bin']).toEqual(
 		new Uint8Array([0, 127, 128, 255]),
@@ -254,6 +256,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 		oldRelativePath: 'nested/upload.bin',
 		newRelativePath: 'renamed.bin',
 	});
+	expect(operations.getSourceHistory().undoLabel).toBe('Asset Rename');
 	expect(project.publicFiles?.['nested/upload.bin']).toBeUndefined();
 	expect(project.publicFiles?.['renamed.bin']).toEqual(
 		new Uint8Array([0, 127, 128, 255]),
@@ -264,6 +267,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 		success: true,
 		existed: true,
 	});
+	expect(operations.getSourceHistory().undoLabel).toBe('Asset Deletion');
 	expect(project.publicFiles?.['renamed.bin']).toBeUndefined();
 
 	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
@@ -283,6 +287,7 @@ test('mutates virtual files, emits events, and preserves undo and redo history',
 		new Uint8Array([0, 127, 128, 255]),
 	);
 
+	expect(operations.getSourceHistory().redoLabel).toBe('Asset Rename');
 	expect(
 		await operations.getFileSource(
 			'webpack://remotion/./src/Composition.tsx?source',
@@ -594,6 +599,7 @@ export const LowerThird = ({logoSrc}: {logoSrc: string}) => <>
 		);
 	}
 
+	expect(operations.getSourceHistory().undoLabel).toBe('Lower Third Insertion');
 	expect(resolvedDependencyNames).toEqual([['@remotion/shapes', 'zod']]);
 	const installedElementSource =
 		project.files['/project/src/lower-third.element.tsx'];
@@ -919,6 +925,9 @@ test('installs an Element into a new composition as one undoable mutation', asyn
 		);
 	}
 
+	expect(operations.getSourceHistory().undoLabel).toBe(
+		'Browser Element Installation',
+	);
 	expect(project.files['/project/src/Root.tsx']).toContain('id="ElementScene"');
 	expect(project.files['/project/src/ElementScene.tsx']).toContain(
 		'<BrowserElement',

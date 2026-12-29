@@ -1,7 +1,8 @@
-import React, {createRef, useContext, useMemo} from 'react';
+import React, {useContext, useMemo} from 'react';
 import {useVideoConfig} from 'remotion';
 import {WHITE_ALPHA_70, WHITE_ALPHA_10} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
+import {useTimelineRefs} from './timeline-refs';
 import {TIMELINE_SCRUBBER_ATTR} from './TimelineSelection';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
@@ -15,9 +16,6 @@ const line: React.CSSProperties = {
 	paddingRight: 1,
 };
 
-export const inPointerHandle = createRef<HTMLDivElement>();
-export const outPointerHandle = createRef<HTMLDivElement>();
-
 type Props = {
 	readonly dragging: boolean;
 	readonly type: 'in' | 'out';
@@ -30,6 +28,8 @@ const InnerTimelineInOutPointerHandle: React.FC<
 		readonly timelineWidth: number;
 	}
 > = ({atFrame, dragging, onPointerDown, timelineWidth, type}) => {
+	const {inPointerHandle, outPointerHandle} = useTimelineRefs();
+
 	const videoConfig = useVideoConfig();
 
 	const style: React.CSSProperties = useMemo(() => {

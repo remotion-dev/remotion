@@ -5,7 +5,7 @@ import type {
 	SaveEffectPropsRequest,
 	SaveEffectPropsResponse,
 } from '@remotion/studio-shared';
-import {getAllSchemaKeys} from '@remotion/studio-shared';
+import {getAllSchemaKeys, getHistoryFieldLabel} from '@remotion/studio-shared';
 import {parseAst} from '../../codemods/parse-ast';
 import {updateEffectProps} from '../../codemods/update-effect-props/update-effect-props';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
@@ -97,6 +97,8 @@ export const saveEffectPropsHandler: ApiHandler<
 		const defaultValueString =
 			parsedDefault !== null ? JSON.stringify(parsedDefault) : null;
 
+		const reset =
+			input.type === 'value' && newValueString === defaultValueString;
 		const nodePathRemappings =
 			CodemodsInternals.getStructuralSourceLocationRemappings({
 				input: fileContents,
@@ -110,10 +112,7 @@ export const saveEffectPropsHandler: ApiHandler<
 			logLevel,
 			remotionRoot,
 			logLine,
-			actionLabel:
-				input.type === 'value' && newValueString === defaultValueString
-					? `Reset ${effectCallee}.${key}`
-					: `Update ${effectCallee}.${key}`,
+			actionLabel: `${getHistoryFieldLabel(effectCallee)} ${getHistoryFieldLabel(key)} ${reset ? 'Reset' : 'Change'}`,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
 			nodePathRemappings,

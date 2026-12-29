@@ -19,17 +19,17 @@ import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
 import {insertCompositionElement} from '../import-assets';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
-import {
-	scrollableRef,
-	timelineRulerRef,
-	timelineVerticalScroll,
-	timelineViewportRef,
-} from './timeline-refs';
-import {getTimelineContentWidth} from './timeline-scroll-logic';
+import type {TimelineRefs} from './timeline-refs';
 
 export type TrackDropTarget = {element: HTMLElement; track: EditorLayer};
 
 export const getTrackDropTarget = (
+	{
+		scrollableRef,
+		timelineRulerRef,
+		timelineViewportRef,
+		timelineVerticalScroll,
+	}: TimelineRefs,
 	clientX: number,
 	clientY: number,
 	tracks: readonly EditorLayer[],
@@ -66,7 +66,7 @@ export const getTrackDropTarget = (
 	if (clientX < left || clientX >= right || clientY < top || clientY >= bottom)
 		return null;
 	const element = Array.from(
-		document.querySelectorAll<HTMLElement>('[data-track-drop-target]'),
+		timelineViewport.querySelectorAll<HTMLElement>('[data-track-drop-target]'),
 	).find((candidate) => {
 		const rect = candidate.getBoundingClientRect();
 		return clientY >= rect.top && clientY < rect.bottom;
@@ -189,7 +189,10 @@ const trackPreviewOwners = new WeakMap<
 	{owner: object; originalDisplay: string; originalColor: string}
 >();
 
-export const createTrackDropPreview = (durationInFrames: number) => {
+export const createTrackDropPreview = (
+	{scrollableRef, getTimelineContentWidth}: TimelineRefs,
+	durationInFrames: number,
+) => {
 	const owner = {};
 	let targetOutline: HTMLElement | null = null;
 	const ghost = document.createElement('div');
@@ -379,6 +382,7 @@ export const insertElementIntoTimelineTrack = async ({
 };
 
 export const createTrackMove = ({
+	timelineRefs,
 	tracks,
 	sources,
 	fps,
@@ -392,6 +396,7 @@ export const createTrackMove = ({
 	durationInFrames: number;
 	clientId: string;
 	snappingEnabled: boolean;
+	timelineRefs: TimelineRefs;
 }) => {
 	const items = sources.map((source) =>
 		tracks.find(
@@ -434,7 +439,7 @@ export const createTrackMove = ({
 			})
 			.map(({sequence}) => sequence.id),
 	);
-	const preview = createTrackDropPreview(durationInFrames);
+	const preview = createTrackDropPreview(timelineRefs, durationInFrames);
 	let active = false;
 	let request: ReorderSequenceRequest | null = null;
 	return {
@@ -443,7 +448,7 @@ export const createTrackMove = ({
 		},
 		cancel: preview.clear,
 		update: (clientX: number, clientY: number, delta: number) => {
-			const target = getTrackDropTarget(clientX, clientY, tracks);
+			const target = getTrackDropTarget(timelineRefs, clientX, clientY, tracks);
 			if (
 				!active &&
 				(!target ||
@@ -463,7 +468,8 @@ export const createTrackMove = ({
 
 			if (snappingEnabled && delta !== 0) {
 				const pxPerFrame =
-					(getTimelineContentWidth() - TIMELINE_PADDING * 2) / durationInFrames;
+					(timelineRefs.getTimelineContentWidth() - TIMELINE_PADDING * 2) /
+					durationInFrames;
 				const boundaries = [
 					target.track.sequence.from,
 					...tracks

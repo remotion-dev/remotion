@@ -16,14 +16,16 @@ export const getMissedFramesForCodecs = async () => {
 		'video-testing-frame-accuracy',
 	);
 	const cases = [
-		{codec: 'webm', type: 'normal', left: 0, top: 0},
-		{codec: 'webm', type: 'offthread', left: 540, top: 0},
-		{codec: 'mp4', type: 'normal', left: 0, top: 540},
-		{codec: 'mp4', type: 'offthread', left: 540, top: 540},
+		{codec: 'webm', type: 'normal'},
+		{codec: 'webm', type: 'offthread'},
+		{codec: 'webm', type: 'codec'},
+		{codec: 'mp4', type: 'normal'},
+		{codec: 'mp4', type: 'offthread'},
+		{codec: 'mp4', type: 'codec'},
 	] as const;
 	const missedFrames = {
-		webm: {normal: 0, offthread: 0},
-		mp4: {normal: 0, offthread: 0},
+		webm: {normal: 0, offthread: 0, codec: 0},
+		mp4: {normal: 0, offthread: 0, codec: 0},
 		fractionalTrim: 0,
 	};
 
@@ -43,7 +45,9 @@ export const getMissedFramesForCodecs = async () => {
 			.raw()
 			.toBuffer({resolveWithObject: true});
 
-		for (const {codec, type, left, top} of cases) {
+		for (const [index, {codec, type}] of cases.entries()) {
+			const left = (index % 3) * (info.width / 3);
+			const top = Math.floor(index / 3) * (info.height / 2);
 			const offset = (top * info.width + left) * info.channels;
 			const actualColor = {
 				red: data.readUInt8(offset),
@@ -61,7 +65,7 @@ export const getMissedFramesForCodecs = async () => {
 		}
 
 		if (frame === 0) {
-			const offset = 1079 * info.channels;
+			const offset = (info.width - 1) * info.channels;
 			missedFrames.fractionalTrim = missedFrameChecker(
 				{
 					red: selectColor('red', 20),
@@ -76,50 +80,6 @@ export const getMissedFramesForCodecs = async () => {
 				missedFrames.fractionalTrim,
 				20,
 				`${filename} (mp4 offthread fractional trim)`,
-			);
-		}
-	}
-	RenderInternals.deleteDirectory(outputPath);
-
-	return missedFrames;
-};
-
-export const getMissedFramesForMediaCodecs = async () => {
-	const outputPath = await saveSequenceInTempDir(
-		'video-testing-media-frame-accuracy',
-	);
-	const cases = [
-		{codec: 'webm', left: 0},
-		{codec: 'mp4', left: 540},
-	] as const;
-	const missedFrames = {webm: 0, mp4: 0};
-
-	for (let frame = 0; frame < 100; frame++) {
-		const expectedColor = {
-			red: selectColor('red', frame),
-			green: selectColor('green', frame),
-			blue: selectColor('blue', frame),
-		};
-		const paddedIndex = String(frame).padStart(2, '0');
-		const filename = path.join(outputPath, `element-${paddedIndex}.png`);
-		const {data, info} = await sharp(filename)
-			.raw()
-			.toBuffer({resolveWithObject: true});
-
-		for (const {codec, left} of cases) {
-			const offset = left * info.channels;
-			const actualColor = {
-				red: data.readUInt8(offset),
-				green: data.readUInt8(offset + 1),
-				blue: data.readUInt8(offset + 2),
-			};
-
-			missedFrames[codec] = missedFrameChecker(
-				expectedColor,
-				actualColor,
-				missedFrames[codec],
-				frame,
-				`${filename} (${codec})`,
 			);
 		}
 	}

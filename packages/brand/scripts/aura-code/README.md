@@ -46,8 +46,7 @@ chapter duplication.
 
 - `chapters` shows a close view of the homepage's `WhatsNew.tsx` example. `sample.ts`
   imports its actual code from `packages/promo-pages/src/components/homepage/studio-handoff/editor-code.ts`,
-  then adapts durations to inline expressions using `useVideoConfig().fps` and
-  the audio path to `staticFile('score.wav')`.
+  then adapts durations to inline expressions using `useVideoConfig().fps`.
 - `duplicate` starts with that same source, scrolled to the chapter block.
   Monaco's native `expandLineSelection` action runs at source frames 0, 8, 16,
   24, 32, and 40, selecting the six-line Intro block immediately from the start.

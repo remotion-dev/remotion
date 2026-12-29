@@ -5,6 +5,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {FAIL_COLOR} from '../../helpers/colors';
 import {Button} from '../Button';
+import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {Flex, Row, Spacing} from '../layout';
 import {RemTextarea} from '../NewComposition/RemTextarea';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
@@ -33,7 +34,8 @@ const inspectorStyle: React.CSSProperties = {
 };
 
 const scrollable: React.CSSProperties = {
-	padding: '8px 12px',
+	paddingBlock: 8,
+	paddingInline: 12,
 	display: 'flex',
 	flexDirection: 'column',
 	flex: 1,
@@ -41,6 +43,7 @@ const scrollable: React.CSSProperties = {
 
 const inspectorScrollable: React.CSSProperties = {
 	...scrollable,
+	paddingInline: INSPECTOR_PANEL_HORIZONTAL_PADDING,
 	flex: 'none',
 };
 

@@ -178,6 +178,7 @@ export type AssetIndex = {
 	firstAssetBySrc: Map<string, AudioOrVideoAsset>;
 	firstArtifactFrameByFilename: Map<string, number>;
 	pendingDownloads: Set<Promise<unknown>>;
+	captions: ReturnType<typeof NoReactInternals.createCaptionCollector>;
 };
 
 type InternalRenderFramesOutput = Omit<RenderFramesOutput, 'cleanup'>;
@@ -431,6 +432,10 @@ const innerRenderFrames = async ({
 		firstAssetBySrc: new Map(),
 		firstArtifactFrameByFilename: new Map(),
 		pendingDownloads: new Set(),
+		captions: NoReactInternals.createCaptionCollector(
+			composition,
+			everyNthFrame,
+		),
 	};
 	const stoppedSignal = {stopped: false};
 	cancelSignal?.(() => {
@@ -512,6 +517,7 @@ const innerRenderFrames = async ({
 			forSeamlessAacConcatenation,
 		},
 		frameCount: framesToRender.length,
+		captionTrack: assetIndex.captions.getTrack(),
 	};
 };
 

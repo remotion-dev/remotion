@@ -83,40 +83,37 @@ test('upgrade progress survives closing settings and offers a restart', async ({
 			await route.fulfill({json: {success: true, data: {}}});
 		});
 		await page.goto(studioUrl);
+		const settings = page.getByRole('region', {name: 'Settings'});
 		const openSettings = async () => {
 			await page.keyboard.press('ControlOrMeta+k');
 			const switcher = page.getByRole('dialog');
 			await switcher.getByRole('textbox').fill('> Settings');
 			await switcher.getByText('Settings...', {exact: true}).click();
-			await page
-				.getByRole('dialog')
-				.getByText('Updates', {exact: true})
-				.click();
+			await settings.getByText('Updates', {exact: true}).click();
 		};
 		await openSettings();
-		const dialog = page.getByRole('dialog');
-		await dialog.getByRole('button', {name: 'Upgrade to v4.0.521'}).click();
+		await settings.getByRole('button', {name: 'Upgrade to v4.0.521'}).click();
 		await expect(
-			dialog.getByText('Installation failed. Try again.', {exact: true}),
+			settings.getByText('Installation failed. Try again.', {exact: true}),
 		).toBeVisible();
-		await dialog.getByRole('button', {name: 'Upgrade to v4.0.521'}).click();
+		await settings.getByRole('button', {name: 'Upgrade to v4.0.521'}).click();
 		await expect(
-			dialog.getByText('Upgrading Remotion...', {exact: true}),
+			settings.getByText('Upgrading Remotion...', {exact: true}),
 		).toBeVisible();
-		await page.keyboard.press('Escape');
+		await page.getByRole('button', {name: 'Close Settings tab'}).click();
 		await openSettings();
 		await expect(
-			dialog.getByText('Upgrading Remotion...', {exact: true}),
+			settings.getByText('Upgrading Remotion...', {exact: true}),
 		).toBeVisible();
 		finishUpgrade();
 		await expect(
-			dialog.getByText('Remotion has been upgraded.', {exact: true}),
+			settings.getByText('Remotion has been upgraded.', {exact: true}),
 		).toBeVisible();
-		await dialog
+		await settings
 			.getByRole('button', {name: 'Restart Studio', exact: true})
 			.click();
 		await expect(
-			dialog.getByText('Studio is restarting with the new version.', {
+			settings.getByText('Studio is restarting with the new version.', {
 				exact: true,
 			}),
 		).toBeVisible();

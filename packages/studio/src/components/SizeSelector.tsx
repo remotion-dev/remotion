@@ -2,8 +2,7 @@ import React, {useContext, useMemo} from 'react';
 import type {PreviewSize} from 'remotion';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
-import type {AssetFileType} from '../helpers/get-preview-file-type';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getCanvasFileType} from '../helpers/get-preview-file-type';
 import {areKeyboardShortcutsDisabled} from '../helpers/use-keybinding';
 import {useKeyboardShortcutLabel} from '../helpers/use-keyboard-shortcut-label';
 import {
@@ -79,36 +78,17 @@ export const getUniqueSizes = (size: PreviewSize) => {
 	});
 };
 
-const zoomableFileTypes: AssetFileType[] = ['video', 'image'];
-
 export const usePreviewSizeMenuItems = () => {
 	const {size, setSize} = useContext(Internals.PreviewSizeContext);
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
 	const zoomable = useMemo(() => {
-		if (!canvasContent) {
-			return null;
-		}
-
-		if (canvasContent.type === 'composition') {
-			return true;
-		}
-
-		if (
-			canvasContent.type === 'asset' &&
-			zoomableFileTypes.includes(getPreviewFileType(canvasContent.asset))
-		) {
-			return true;
-		}
-
-		if (
-			canvasContent.type === 'output' &&
-			zoomableFileTypes.includes(getPreviewFileType(canvasContent.path))
-		) {
-			return true;
-		}
-
-		return false;
+		const type = getCanvasFileType(canvasContent);
+		return (
+			canvasContent?.type === 'composition' ||
+			type === 'video' ||
+			type === 'image'
+		);
 	}, [canvasContent]);
 
 	const configuredResetZoomShortcut = useKeyboardShortcutLabel('resetZoom');

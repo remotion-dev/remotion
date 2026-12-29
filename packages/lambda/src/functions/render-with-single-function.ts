@@ -11,6 +11,7 @@ import {
 } from '@remotion/renderer';
 import type {
 	Bitrate,
+	CaptionTrack,
 	ChromiumOptions,
 	ResolvedFrameRange,
 } from '@remotion/renderer';
@@ -43,6 +44,7 @@ export const renderWithSingleFunction = async ({
 	onArtifact: OnArtifactFromRenderer;
 }): Promise<{
 	outputFile: string;
+	captionTrack: CaptionTrack;
 	separateAudioFile: string | null;
 	cleanup: () => Promise<void>;
 }> => {
@@ -90,7 +92,7 @@ export const renderWithSingleFunction = async ({
 		: () => undefined;
 
 	try {
-		await renderMedia({
+		const {captionTrack} = await renderMedia({
 			composition,
 			serveUrl: params.serveUrl,
 			codec: params.codec,
@@ -177,7 +179,7 @@ export const renderWithSingleFunction = async ({
 		overallProgress.addChunkCompleted(0, startedAt, Date.now());
 		overallProgress.setCombinedFrames(frameCount);
 
-		return {outputFile, separateAudioFile, cleanup};
+		return {outputFile, separateAudioFile, captionTrack, cleanup};
 	} catch (err) {
 		await cleanup();
 		throw err;

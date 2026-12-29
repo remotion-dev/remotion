@@ -7,6 +7,13 @@ import * as writeFileModule from '../../../../lambda-client/src/write-file';
 import * as currentMemorySize from '../../functions/helpers/get-current-memory-size';
 import {makeS3RendererOutput} from '../../functions/s3-renderer-output';
 
+const captionTrack = {
+	fps: 30,
+	durationInFrames: 10,
+	captions: [],
+	boundaries: {start: [], end: []},
+};
+
 const bodyToBytes = async (
 	body: string | Uint8Array | NodeJS.ReadableStream,
 ) => {
@@ -104,6 +111,7 @@ test('S3 renderer output publishes media and artifacts before completion', async
 			audioOutputLocation: audio,
 			isAudioOnly: false,
 			completedAt: 200,
+			captionTrack,
 		});
 
 		expect(statusWrites.map((status) => status.state)).toEqual([
@@ -125,6 +133,7 @@ test('S3 renderer output publishes media and artifacts before completion', async
 			uploadedSizeInBytes: 0,
 			videoKey: 'renders/render-id/transport/chunks/1/attempt-2/video',
 			audioKey: 'renders/render-id/transport/chunks/1/attempt-2/audio',
+			captionTrack,
 		});
 		expect(
 			new TextDecoder().decode(
@@ -204,6 +213,7 @@ test('S3 renderer output still publishes completion after a progress write fails
 			audioOutputLocation: null,
 			isAudioOnly: false,
 			completedAt: 200,
+			captionTrack: {...captionTrack, durationInFrames: 20},
 		});
 
 		expect(
