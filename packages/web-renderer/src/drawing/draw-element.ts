@@ -794,15 +794,10 @@ export const drawElement = async ({
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
 	// Keep the CSS gradient stack together in the box's own coordinates.
-	const nativeGradient =
+	const cssGradient =
 		backgroundImage !== 'none' &&
 		(needsCssGradient(computedStyle) ||
-			(!hasCssTransform &&
-				!outlined &&
-				computedStyle.borderRadius === '0px' &&
-				computedStyle.borderWidth === '0px' &&
-				computedStyle.backgroundClip === 'border-box' &&
-				needsPremultipliedGradient(backgroundImage)));
+			needsPremultipliedGradient(backgroundImage));
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&
@@ -845,13 +840,14 @@ export const drawElement = async ({
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
-		(nativeGradient ||
+		(cssGradient ||
 			slices ||
 			outlined ||
 			computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			cssGradient,
 			slices,
 			ctx: context,
 			element,

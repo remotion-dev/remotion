@@ -22,6 +22,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
+	cssGradient,
 	slices,
 	ctx,
 	element,
@@ -30,6 +31,7 @@ export const drawRoundedFill = async ({
 	corners,
 	filtered,
 }: {
+	cssGradient: boolean;
 	slices: readonly DOMRect[] | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -62,7 +64,6 @@ export const drawRoundedFill = async ({
 	}
 
 	const {width, height, left, top} = rect;
-	const cssGradient = needsCssGradient(style);
 	const bordered = style.borderWidth !== '0px';
 	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
