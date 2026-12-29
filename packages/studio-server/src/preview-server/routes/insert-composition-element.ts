@@ -434,8 +434,18 @@ export const insertCompositionElementsHandler: ApiHandler<
 				);
 			}
 
-			const lastInserted =
-				insertedNodePaths.findLast((item) => item !== null) ?? null;
+			let lastInserted: {
+				absolutePath: string;
+				nodePath: SequenceNodePath;
+			} | null = null;
+			for (let index = insertedNodePaths.length - 1; index >= 0; index--) {
+				const candidate = insertedNodePaths[index];
+				if (candidate !== null) {
+					lastInserted = candidate;
+					break;
+				}
+			}
+
 			const nodePathMutation = broadcastSequenceNodePathMutation(
 				[...remappingsByFile.entries()].map(([absolutePath, remappings]) => ({
 					absolutePath,

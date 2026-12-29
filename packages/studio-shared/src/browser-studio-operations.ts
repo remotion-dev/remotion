@@ -103,7 +103,7 @@ export type WriteStaticFileRequest = {
 
 export type BrowserStudioInsertCompositionElementsRequest =
 	InsertCompositionElementsRequest & {
-		staticFiles?: readonly WriteStaticFileRequest[];
+		staticFiles: readonly WriteStaticFileRequest[] | null;
 	};
 
 export type BrowserStudioKeyframeOperations = {

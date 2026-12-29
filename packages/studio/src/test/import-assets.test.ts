@@ -479,4 +479,120 @@ test('importAssets skips unsupported files while batching valid files and reject
 		'valid-1.png',
 		'valid-2.png',
 	]);
+
+	// Dropping only already-existing files passes staticFiles: null
+	window.remotion_staticFiles = [
+		{
+			name: 'valid-1.png',
+			src: '/public/valid-1.png',
+			sizeInBytes: pngBytes.byteLength,
+			lastModified: 0,
+		},
+	];
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: '/project/src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [new File([pngBytes], 'valid-1.png', {type: 'image/png'})],
+			fps: 30,
+			from: 0,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+	expect(batchRequests).toHaveLength(2);
+	expect(batchRequests[1].staticFiles).toBeNull();
+});
+
+test('importAssets reads and uploads Server Studio files sequentially without buffering all ArrayBuffers upfront', async () => {
+	const timeline: string[] = [];
+
+	mountNotificationCenter();
+	(window as HappyDomWindow).happyDOM?.setURL('http://localhost:3000/');
+	delete window.remotion_browserStudio;
+	window.remotion_cwd = '/project';
+	window.remotion_isPlayer = false;
+	window.remotion_isReadOnlyStudio = false;
+	window.remotion_isStudio = true;
+	window.remotion_staticBase = '/public';
+	window.remotion_staticFiles = [];
+
+	const makeTrackedFile = (name: string) => {
+		const file = new File([pngBytes], name, {type: 'image/png'});
+		const originalArrayBuffer = file.arrayBuffer.bind(file);
+		file.arrayBuffer = () => {
+			timeline.push(`read:${name}`);
+			return originalArrayBuffer();
+		};
+
+		return file;
+	};
+
+	globalThis.fetch = ((input: string | URL | Request) => {
+		const url =
+			typeof input === 'string'
+				? input
+				: input instanceof URL
+					? input.toString()
+					: input.url;
+		if (url.includes('/api/add-asset')) {
+			const parsed = new URL(url);
+			timeline.push(`upload:${parsed.searchParams.get('filePath') ?? ''}`);
+			return Promise.resolve(
+				new Response(JSON.stringify({success: true}), {status: 200}),
+			);
+		}
+
+		if (url === '/api/insert-composition-elements') {
+			timeline.push('insert');
+			return Promise.resolve(
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							success: true,
+							insertedNodePaths: [
+								{absolutePath: '/project/src/Comp.tsx', nodePath: [0, 0]},
+								{absolutePath: '/project/src/Comp.tsx', nodePath: [0, 1]},
+							],
+							nodePathMutation: {
+								mutationId: 'm-seq',
+								files: [],
+								timelineSelection: null,
+							},
+						},
+					}),
+					{status: 200},
+				),
+			);
+		}
+
+		return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+	}) as unknown as typeof fetch;
+
+	await act(async () => {
+		await importAssets({
+			insert: null,
+			compositionFile: 'src/Root.tsx',
+			compositionId: 'Comp',
+			destinationDimensions: {width: 1280, height: 720},
+			dropPosition: {centerX: 640, centerY: 360},
+			files: [makeTrackedFile('first.png'), makeTrackedFile('second.png')],
+			fps: 30,
+			from: 0,
+			preferCompositionStart: false,
+			svgImportMode: 'image',
+		});
+	});
+
+	expect(timeline).toEqual([
+		'read:first.png',
+		'upload:first.png',
+		'read:second.png',
+		'upload:second.png',
+		'insert',
+	]);
 });

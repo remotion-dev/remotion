@@ -3,7 +3,6 @@ import {
 	type InsertCompositionElementItem,
 	type InsertableCompositionElement,
 	type ReorderSequenceRequest,
-	type WriteStaticFileRequest,
 } from '@remotion/studio-shared';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 import {
@@ -18,7 +17,10 @@ import {isVideoWithLastFrameHold} from '../../helpers/is-video-with-last-frame-h
 import {getPendingSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
-import {insertCompositionElements} from '../import-assets';
+import {
+	insertCompositionElements,
+	type PendingStaticFile,
+} from '../import-assets';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
 import {
@@ -317,7 +319,7 @@ export const insertElementsIntoTimelineTrack = async ({
 	target,
 	tracks,
 	elements,
-	staticFiles = [],
+	staticFiles,
 	from,
 	fps,
 	compositionFile,
@@ -326,7 +328,7 @@ export const insertElementsIntoTimelineTrack = async ({
 	target: TrackDropTarget;
 	tracks: readonly EditorLayer[];
 	elements: readonly InsertableCompositionElement[];
-	staticFiles?: readonly WriteStaticFileRequest[];
+	staticFiles: readonly PendingStaticFile[] | null;
 	from: number;
 	fps: number;
 	compositionFile: string;
@@ -414,7 +416,7 @@ export const insertElementIntoTimelineTrack = ({
 	return insertElementsIntoTimelineTrack({
 		...rest,
 		elements: [element],
-		staticFiles: [],
+		staticFiles: null,
 	});
 };
 

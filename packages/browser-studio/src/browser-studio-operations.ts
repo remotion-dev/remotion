@@ -2841,8 +2841,18 @@ const createBoundBrowserStudioOperations = (
 									},
 								}
 							: workingProject;
-					const lastInserted =
-						insertedNodePaths.findLast((item) => item !== null) ?? null;
+					let lastInserted: Pick<
+						SequencePropsSubscriptionKey,
+						'absolutePath' | 'nodePath'
+					> | null = null;
+					for (let index = insertedNodePaths.length - 1; index >= 0; index--) {
+						const candidate = insertedNodePaths[index];
+						if (candidate !== null) {
+							lastInserted = candidate;
+							break;
+						}
+					}
+
 					const nodePathMutation = applyMutation({
 						undoRedoNavigation: null,
 						timelineSelection:
@@ -2894,6 +2904,7 @@ const createBoundBrowserStudioOperations = (
 						track: request.track,
 					},
 				],
+				staticFiles: null,
 			});
 			if (!result.success) {
 				return result;
