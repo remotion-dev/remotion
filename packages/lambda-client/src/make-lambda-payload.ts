@@ -274,7 +274,6 @@ export const getRenderProgressPayload = ({
 }: GetRenderProgressInput): ServerlessStatusPayload => {
 	return {
 		type: ServerlessRoutines.status,
-		captionTrackOffset: undefined,
 		bucketName,
 		renderId,
 		version: VERSION,

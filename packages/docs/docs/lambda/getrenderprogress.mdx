@@ -184,6 +184,29 @@ Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`Ca
 
 `captionTrack` is `null` while rendering and for image sequences.
 
+:::note
+If including the track would exceed [Lambda's 6 MiB response limit](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html), the render still completes, but `captionTrack` is `null`.
+
+Set [`skipLambdaInvocation`](#skiplambdainvocation) to `true` to read the full track directly from S3. This requires [`s3:GetObject` permission](/docs/lambda/faster-progress-polling#requirements) on the render bucket.
+
+```ts twoslash title="get-caption-track.ts"
+import {getRenderProgress} from '@remotion/lambda/client';
+
+const {captionTrack} = await getRenderProgress({
+  renderId: 'd7nlc2y',
+  bucketName: 'remotionlambda-d9mafgx',
+  functionName: 'remotion-render-la8ffw',
+  region: 'us-east-1',
+  skipLambdaInvocation: true,
+});
+
+if (captionTrack) {
+  console.log(captionTrack.captions);
+}
+```
+
+:::
+
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 
 Details of the audio output when [`separateAudioTo`](/docs/lambda/rendermediaonlambda#separateaudioto) was used. Returns `null` until the render completes, or when no separate audio output was requested. `done` becomes `true` after both outputs have uploaded successfully.

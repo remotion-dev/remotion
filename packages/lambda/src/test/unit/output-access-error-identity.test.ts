@@ -335,7 +335,6 @@ const invokeProgress = (_fixture: ReturnType<typeof makeFixture>) =>
 	progressHandler({
 		params: {
 			type: ServerlessRoutines.status,
-			captionTrackOffset: undefined,
 			bucketName,
 			renderId,
 			version: VERSION,

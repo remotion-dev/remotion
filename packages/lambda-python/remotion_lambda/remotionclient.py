@@ -1,5 +1,4 @@
 # pylint: disable=too-few-public-methods, missing-module-docstring, broad-exception-caught
-import base64
 import logging
 from dataclasses import asdict
 import random
@@ -761,35 +760,16 @@ class RemotionClient:
             log_level=log_level,
             s3_output_provider=s3_output_provider,
         )
-        track_bytes = bytearray()
-        while True:
-            progress = self._invoke_lambda(
-                function_name=self.function_name, payload=params_json_str
-            )
-            if not progress:
-                return None
-
-            track = progress.get('captionTrack')
-            if not track or 'base64' not in track:
-                break
-
-            try:
-                track_bytes.extend(base64.b64decode(track['base64'], validate=True))
-                if track['nextOffset'] is None:
-                    progress['captionTrack'] = json.loads(track_bytes)
-                    break
-            except ValueError as error:
-                raise RemotionRenderingOutputError(
-                    f"Failed to decode caption track: {error}"
-                ) from error
-
-            payload = json.loads(params_json_str)
-            payload['captionTrackOffset'] = track['nextOffset']
-            params_json_str = json.dumps(payload)
-
-        render_progress = RenderMediaProgress()
-        render_progress.__dict__.update(progress)
-        return render_progress
+        progress_response_data = self._invoke_lambda(
+            function_name=self.function_name, payload=params_json_str
+        )
+        if progress_response_data:
+            render_progress = RenderMediaProgress()
+            # Ensure RenderMediaProgress expects a dictionary for __dict__.update()
+            # and that all keys match its fields, or handle gracefully.
+            render_progress.__dict__.update(progress_response_data)
+            return render_progress
+        return None
 
     def construct_get_compositions_request(
         self,

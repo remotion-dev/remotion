@@ -215,12 +215,11 @@ type CancelRenderOnLambdaInput struct {
 }
 
 type renderProgressInternalConfig struct {
-	RenderId           string `json:"renderId" validate:"required"`
-	BucketName         string `json:"bucketName" validate:"required"`
-	Type               string `json:"type" validate:"required"`
-	Version            string `json:"version" validate:"required"`
-	LogLevel           string `json:"logLevel" validate:"required"`
-	CaptionTrackOffset *int   `json:"captionTrackOffset,omitempty"`
+	RenderId   string `json:"renderId" validate:"required"`
+	BucketName string `json:"bucketName" validate:"required"`
+	Type       string `json:"type" validate:"required"`
+	Version    string `json:"version" validate:"required"`
+	LogLevel   string `json:"logLevel" validate:"required"`
 }
 
 // GetCompositionsOptions mirrors GetCompositionsOnLambdaInput in @remotion/lambda-client.

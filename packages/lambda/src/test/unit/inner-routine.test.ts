@@ -50,7 +50,6 @@ test('progress works without AWS context or a bucket owner', async () => {
 		await innerHandler({
 			params: {
 				type: ServerlessRoutines.status,
-				captionTrackOffset: undefined,
 				version: VERSION,
 				logLevel: 'error',
 				bucketName: 'render-storage',
