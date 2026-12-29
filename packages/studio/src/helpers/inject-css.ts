@@ -76,6 +76,14 @@ const makeDefaultGlobalCSS = () => {
     to { opacity: 1; transform: translateX(0); }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .__remotion-sidebar-overlay {
+      --remotion-slide-distance: -10%;
+      animation: remotion-slide-in 160ms cubic-bezier(0.2, 0, 0, 1);
+      transition: opacity 120ms ease-out;
+    }
+  }
+
   .__remotion-inspector-viewport {
     --remotion-expanded-section-padding-right: ${INSPECTOR_CONTROL_PADDING}px;
   }

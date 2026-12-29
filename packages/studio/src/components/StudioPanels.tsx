@@ -68,8 +68,11 @@ export const StudioPanels: React.FC<{
 	const settingsActive = canvasContent?.type === 'settings';
 	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
-	const {leftSidebarOverlayOpen, setLeftSidebarOverlayOpen} =
-		useContext(SidebarContext);
+	const {
+		leftSidebarOverlayOpen,
+		leftSidebarOverlayPreview,
+		setLeftSidebarOverlayOpen,
+	} = useContext(SidebarContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const library =
 		selectedModal?.type === 'element-library'
@@ -122,6 +125,7 @@ export const StudioPanels: React.FC<{
 							{leftSidebarOverlayOpen && selectedModal === null ? (
 								<WithActivePanel>
 									<MobilePanel
+										preview={leftSidebarOverlayPreview}
 										readOnlyStudio={readOnlyStudio}
 										onClose={closeLeftSidebarOverlay}
 									/>

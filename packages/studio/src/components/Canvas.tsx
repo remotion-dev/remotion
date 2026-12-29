@@ -32,7 +32,10 @@ import {
 	getUnboundedCenterPointWhileScrolling,
 } from '../helpers/get-effective-translation';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
-import {useCachedCompositionComponentInfo} from '../helpers/open-in-editor';
+import {
+	preloadCompositionComponentInfo,
+	useCachedCompositionComponentInfo,
+} from '../helpers/open-in-editor';
 import {
 	MAX_ZOOM,
 	MIN_ZOOM,
@@ -327,6 +330,23 @@ export const Canvas: React.FC<{
 		isStudioInteractivityEnabled() &&
 		currentCompositionId !== null &&
 		compositionFile !== null;
+	useEffect(() => {
+		// The composition inspector may never mount in a narrow window.
+		if (!canReceiveElementInstallRequest || compositionComponentInfo !== null) {
+			return;
+		}
+
+		preloadCompositionComponentInfo({
+			compositionFile,
+			compositionId: currentCompositionId,
+		});
+	}, [
+		canReceiveElementInstallRequest,
+		compositionComponentInfo,
+		compositionFile,
+		currentCompositionId,
+	]);
+
 	const canInsertIntoCurrentComposition =
 		canReceiveElementInstallRequest &&
 		compositionComponentInfo?.canAddSequence === true;
@@ -1286,12 +1306,15 @@ export const Canvas: React.FC<{
 	);
 
 	useEffect(() => {
+		// A quick release just past the sidebar can precede the first dragover.
+		document.addEventListener('dragenter', onDragOver, {capture: true});
 		document.addEventListener('dragover', onDragOver, {capture: true});
 		document.addEventListener('dragleave', onDragLeave, {capture: true});
 		document.addEventListener('dragend', onDragEnd, {capture: true});
 		document.addEventListener('drop', onDrop, {capture: true});
 
 		return () => {
+			document.removeEventListener('dragenter', onDragOver, {capture: true});
 			document.removeEventListener('dragover', onDragOver, {capture: true});
 			document.removeEventListener('dragleave', onDragLeave, {capture: true});
 			document.removeEventListener('dragend', onDragEnd, {capture: true});
