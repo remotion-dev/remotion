@@ -1,18 +1,18 @@
 import {useCallback, useContext} from 'react';
-import {Internals} from 'remotion';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
+import {useSelectTab} from '../state/editor-panels';
 import {FolderContext} from '../state/folders';
 import {SidebarContext} from '../state/sidebar';
 
 export const useSelectAsset = () => {
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	const {selectedSidebarPanel, setSelectedSidebarPanel} =
 		useContext(SidebarContext);
 	const {setAssetFoldersExpanded} = useContext(FolderContext);
 
 	return useCallback(
-		(asset: string) => {
-			setCanvasContent({type: 'asset', asset});
+		(asset: string, push = false) => {
+			selectTab({type: 'asset', asset}, push);
 			if (selectedSidebarPanel === 'compositions') {
 				setSelectedSidebarPanel('assets');
 			}
@@ -37,7 +37,7 @@ export const useSelectAsset = () => {
 			selectedSidebarPanel,
 			setSelectedSidebarPanel,
 			setAssetFoldersExpanded,
-			setCanvasContent,
+			selectTab,
 		],
 	);
 };

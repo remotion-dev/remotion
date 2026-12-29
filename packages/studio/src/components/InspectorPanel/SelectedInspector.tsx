@@ -47,7 +47,7 @@ const SelectedInspectorContent: React.FC<{
 });
 
 export const SelectedInspector: React.FC<{
-	readonly heading: React.ReactElement;
+	readonly heading: React.ReactElement | null;
 	readonly selection: TimelineSelection;
 	readonly readOnlyStudio: boolean;
 }> = ({heading, selection, readOnlyStudio}) => {

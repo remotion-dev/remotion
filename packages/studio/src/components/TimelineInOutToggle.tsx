@@ -4,6 +4,7 @@ import React, {
 	useCallback,
 	useEffect,
 	useImperativeHandle,
+	useContext,
 } from 'react';
 import {Internals} from 'remotion';
 import {BLUE} from '../helpers/colors';
@@ -19,6 +20,7 @@ import {
 	TimelineInPointer,
 	TimelineOutPointer,
 } from '../icons/timelineInOutPointer';
+import {ActivePanelContext} from '../state/editor-panels';
 import {
 	useTimelineInOutFramePosition,
 	useTimelineSetInOutFramePosition,
@@ -124,19 +126,24 @@ export const TimelineInOutPointToggle: React.FC<{
 		};
 	}, [confId, keybindings, onInMark, onInOutClear, onOutMark]);
 
-	useImperativeHandle(inOutHandles, () => {
-		return {
-			clearMarks: () => {
-				if (!confId) {
-					return;
-				}
+	const activePanel = useContext(ActivePanelContext);
+	useImperativeHandle(
+		activePanel ? inOutHandles : null,
+		() => {
+			return {
+				clearMarks: () => {
+					if (!confId) {
+						return;
+					}
 
-				onInOutClear(confId);
-			},
-			inMarkClick: onInMark,
-			outMarkClick: onOutMark,
-		};
-	}, [confId, onInMark, onInOutClear, onOutMark]);
+					onInOutClear(confId);
+				},
+				inMarkClick: onInMark,
+				outMarkClick: onOutMark,
+			};
+		},
+		[confId, onInMark, onInOutClear, onOutMark],
+	);
 
 	return hidden ? null : (
 		<TimelineInOutButtons onInMark={onInMark} onOutMark={onOutMark} />

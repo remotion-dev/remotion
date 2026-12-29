@@ -34,13 +34,13 @@ import {
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
-import {getCurrentFrame} from './imperative-state';
 import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
 import {
 	withKeyframeTiming,
 	type LayerKeyframeTiming,
 } from './sequence-keyframe-timing';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
 import {
@@ -475,6 +475,8 @@ export const TimelineEffectPropItem: React.FC<{
 	revealInInspector,
 	runtimeValueStore,
 }) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	Internals.useOptimisticEffects(nodePath);
 	const annotationTarget = useRef<HTMLDivElement>(null);
@@ -684,6 +686,7 @@ export const TimelineEffectPropItem: React.FC<{
 		runtimeValueStore,
 		selection,
 		validatedLocation,
+		getCurrentFrame,
 	]);
 
 	const row = (

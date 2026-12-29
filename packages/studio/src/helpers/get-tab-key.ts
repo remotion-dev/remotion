@@ -6,7 +6,8 @@ let nextBlobTabId = 0;
 export const getTabKey = (content: CanvasContent): string => {
 	switch (content.type) {
 		case 'settings':
-			return 'settings';
+		case 'new':
+			return content.type;
 		case 'composition':
 			return `composition:${content.compositionId}`;
 		case 'asset':

@@ -28,6 +28,7 @@ import {
 	getCanvasFileType,
 } from '../helpers/get-preview-file-type';
 import type {Dimensions} from '../helpers/is-current-selected-still';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {calculateStudioCanvasTransformation} from '../helpers/studio-fit-padding';
 import {AudioFileIcon} from '../icons/audio';
 import {CheckerboardContext} from '../state/checkerboard';
@@ -373,7 +374,7 @@ const CompWhenItHasDimensions: React.FC<{
 
 	if (
 		canvasContent.type !== 'composition' &&
-		canvasContent.type !== 'settings' &&
+		!isSpecialTab(canvasContent) &&
 		assetMetadata?.type === 'found'
 	) {
 		return (
@@ -411,6 +412,7 @@ const MediaPreviewComposition: React.FC<{
 	readonly src: string;
 	readonly fileType: 'audio' | 'video';
 }> = ({name, src, fileType}) => {
+	const portal = Internals.useCompositionPortal();
 	const style: React.CSSProperties = {
 		width: '100%',
 		height: '100%',
@@ -428,7 +430,7 @@ const MediaPreviewComposition: React.FC<{
 				</div>
 			</Internals.DisableInteractivityProvider>
 		</Internals.CanUseRemotionHooksProvider>,
-		Internals.portalNode(),
+		portal.getNode(),
 	);
 };
 
@@ -440,6 +442,7 @@ const PortalContainer: React.FC<{
 }> = ({offscreen, scale, scaleX, contentDimensions}) => {
 	const {checkerboard} = useContext(CheckerboardContext);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
+	const portal = Internals.useCompositionPortal();
 	const portalContainer = useRef<HTMLDivElement>(null);
 
 	const style = useMemo((): React.CSSProperties => {
@@ -472,20 +475,20 @@ const PortalContainer: React.FC<{
 
 	useLayoutEffect(() => {
 		const {current} = portalContainer;
-		current?.appendChild(Internals.portalNode());
+		const portalNode = portal.getNode();
+		current?.appendChild(portalNode);
 
 		return () => {
-			const portalNode = Internals.portalNode();
 			if (current && portalNode.parentNode === current) {
 				current.removeChild(portalNode);
-				Internals.setPortalNodeCurrentScale(1);
+				portal.scale.setSnapshot(() => 1);
 			}
 		};
-	}, []);
+	}, [portal]);
 
 	useLayoutEffect(() => {
-		Internals.setPortalNodeCurrentScale(scale);
-	}, [scale]);
+		portal.scale.setSnapshot(() => scale);
+	}, [portal, scale]);
 
 	const onPointerDown = useCallback(
 		(event: PointerEvent) => {

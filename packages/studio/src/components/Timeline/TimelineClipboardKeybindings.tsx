@@ -31,13 +31,13 @@ import {
 	getPasteReasonText,
 } from './clipboard-texts';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
-import {getCurrentFrame} from './imperative-state';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import {
 	saveSequenceProps,
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
@@ -53,6 +53,8 @@ const copiedTexts = {
 };
 
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
 	const copyShortcut = getStudioKeyboardShortcuts()?.copyEffectsAndValues;
@@ -458,8 +460,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							clientId,
 							actionLabel:
 								paste.changes.length > 1
-									? 'Paste property onto selected sequences'
-									: 'Paste property',
+									? 'Multi-Item Property Paste'
+									: 'Property Paste',
 						};
 						if (!isRetiming) {
 							return saveSequenceProps({...saveOptions, setPropStatuses});
@@ -534,8 +536,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							clientId,
 							actionLabel:
 								paste.changes.length > 1
-									? 'Paste effect prop onto selected effects'
-									: 'Paste effect prop',
+									? 'Multi-Effect Property Paste'
+									: 'Effect Property Paste',
 						}).then(() => {
 							if (paste.changes.length > 1) {
 								showNotification(
@@ -617,6 +619,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		getLoopToggleError,
 		takePreview,
 		takePlaybackRatePreview,
+		getCurrentFrame,
 	]);
 
 	return null;

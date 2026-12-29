@@ -62,6 +62,7 @@ const sidebarContainer: React.CSSProperties = {
 
 const sidebarItem: React.CSSProperties = {
 	...mediumItem,
+	containerType: 'inline-size',
 	minWidth: 0,
 	padding: '2px 0',
 	borderRadius: WORKSPACE_CORNER_RADIUS,
@@ -69,7 +70,7 @@ const sidebarItem: React.CSSProperties = {
 
 export type SegmentedControlItem = Pick<
 	React.ButtonHTMLAttributes<HTMLButtonElement>,
-	'onDragEnter' | 'onDragLeave' | 'onDrop' | 'aria-description'
+	'onDragEnter' | 'onDragLeave' | 'onDrop' | 'aria-description' | 'aria-label'
 > & {
 	label: React.ReactNode;
 	onClick: (() => void) | null;
@@ -198,6 +199,7 @@ const Item: React.FC<{
 		<button
 			type="button"
 			aria-pressed={selected}
+			aria-label={segment['aria-label']}
 			aria-description={segment['aria-description']}
 			disabled={onClick === null}
 			className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}

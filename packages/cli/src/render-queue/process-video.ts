@@ -131,6 +131,7 @@ export const processVideoJob = async ({
 		forSeamlessAacConcatenation:
 			job.type === 'video' ? job.forSeamlessAacConcatenation : false,
 		separateAudioTo: job.type === 'video' ? job.separateAudioTo : null,
+		captionsTo: job.captionsTo,
 		publicPath: null,
 		metadata: job.metadata,
 		hardwareAcceleration:

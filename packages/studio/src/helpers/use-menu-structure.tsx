@@ -16,6 +16,7 @@ import type {
 	SelectionItem,
 } from '../components/NewComposition/ComboBox';
 import {showNotification} from '../components/Notifications/NotificationCenter';
+import {usePanelActions} from '../components/panel-menu-items';
 import type {TQuickSwitcherResult} from '../components/QuickSwitcher/QuickSwitcherResult';
 import {openInFileExplorer} from '../components/RenderQueue/actions';
 import {getSidebarMenuItems} from '../components/sidebar-menu-items';
@@ -425,6 +426,7 @@ const useMenuStructureBase = ({
 }) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const openSettings = useOpenSettings();
+	const {getPanelItems, newTabItem} = usePanelActions();
 	const {checkerboard, setCheckerboard} = useContext(CheckerboardContext);
 	const audioLevelsMenuItem = useAudioLevelsMenuItem(closeMenu);
 	const {editorZoomGestures, setEditorZoomGestures} = useContext(
@@ -484,6 +486,17 @@ const useMenuStructureBase = ({
 	);
 
 	const structure = useMemo((): Structure => {
+		const panelItems = getPanelItems(placement).map((item) =>
+			item.type !== 'item'
+				? item
+				: {
+						...item,
+						onClick: () => {
+							closeMenu();
+							item.onClick(item.id, null);
+						},
+					},
+		);
 		const struct: Structure = [
 			{
 				id: 'remotion' as const,
@@ -536,6 +549,7 @@ const useMenuStructureBase = ({
 						subMenu: null,
 						quickSwitcherLabel: 'Help: Changelog',
 					},
+					placement === 'quick-switcher' ? newTabItem() : null,
 					placement === 'quick-switcher'
 						? {
 								id: 'settings',
@@ -731,6 +745,23 @@ const useMenuStructureBase = ({
 						id: 'timeline-divider-1',
 						type: 'divider' as const,
 					},
+					panelItems.length > 0
+						? {
+								type: 'item' as const,
+								id: 'panels',
+								value: 'panels',
+								label: 'Panels',
+								keyHint: null,
+								leftItem: null,
+								quickSwitcherLabel: null,
+								subMenu: {
+									items: panelItems,
+									leaveLeftSpace: true,
+									preselectIndex: 0,
+								},
+								onClick: () => undefined,
+							}
+						: null,
 					{
 						id: 'left-sidebar',
 						label: 'Left Sidebar',
@@ -1248,6 +1279,8 @@ const useMenuStructureBase = ({
 		setEditorShowGuides,
 		setEditorSnapping,
 		setSidebarCollapsedState,
+		getPanelItems,
+		newTabItem,
 		setCheckerboard,
 		openSettings,
 		setSelectedModal,

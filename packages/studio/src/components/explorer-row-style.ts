@@ -6,7 +6,7 @@ import {
 	WORKSPACE_CORNER_RADIUS,
 } from './layout';
 
-export const EXPLORER_ROW_MARGIN_LEFT = 5;
+export const EXPLORER_ROW_HORIZONTAL_MARGIN = 5;
 
 export const getExplorerRowStyle = (selected: boolean): React.CSSProperties => {
 	return {
@@ -16,11 +16,11 @@ export const getExplorerRowStyle = (selected: boolean): React.CSSProperties => {
 		cursor: 'default',
 		alignItems: 'center',
 		marginBottom: 1,
-		marginLeft: EXPLORER_ROW_MARGIN_LEFT,
+		marginInline: EXPLORER_ROW_HORIZONTAL_MARGIN,
 		appearance: 'none',
 		border: 'none',
 		borderRadius: WORKSPACE_CORNER_RADIUS,
-		width: `calc(100% - ${EXPLORER_ROW_MARGIN_LEFT}px)`,
+		width: `calc(100% - ${2 * EXPLORER_ROW_HORIZONTAL_MARGIN}px)`,
 		textAlign: 'left',
 		height: COMPACT_CONTROL_ROW_HEIGHT,
 		userSelect: 'none',

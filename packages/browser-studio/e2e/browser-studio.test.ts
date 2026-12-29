@@ -418,7 +418,14 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				)
 				.toContain('id="测试"');
 
-			await studio.getByRole('button', {name: /^Undo/}).click();
+			const undo = studio.getByRole('button', {name: 'Undo', exact: true});
+			const redo = studio.getByRole('button', {name: 'Redo', exact: true});
+			const tooltip = studio.getByRole('tooltip');
+			await undo.hover();
+			await expect(
+				tooltip.getByText('Undo Composition Duplication', {exact: true}),
+			).toBeVisible();
+			await undo.click();
 			await expect.poll(() => new URL(page.url()).search).toBe('?/MyComp');
 			await expect
 				.poll(() =>
@@ -433,7 +440,11 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				)
 				.not.toContain('id="测试"');
 
-			await studio.getByRole('button', {name: /^Redo/}).click();
+			await redo.hover();
+			await expect(
+				tooltip.getByText('Redo Composition Duplication', {exact: true}),
+			).toBeVisible();
+			await redo.click();
 			await expect
 				.poll(() => new URL(page.url()).search)
 				.toBe('?/%E6%B5%8B%E8%AF%95');

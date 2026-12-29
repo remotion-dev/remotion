@@ -10,7 +10,9 @@ import React, {
 import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
 import {getTabKey} from '../helpers/get-tab-key';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {moveRecordKey} from '../helpers/move-record-key';
+import {EditorPanelContext} from './editor-panels';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
 const key = 'remotion.previewSizeMap';
@@ -34,7 +36,7 @@ const loadPreviewSizes = (): Record<string, PreviewSize> => {
 // Each composition and asset remembers its own zoom and pan.
 // Anything that was not visited yet opens in "Fit".
 const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
-	return canvasContent && canvasContent.type !== 'settings'
+	return canvasContent && !isSpecialTab(canvasContent)
 		? getTabKey(canvasContent)
 		: fallbackKey;
 };
@@ -48,6 +50,22 @@ export const PreviewSizeProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const [sizes, setSizes] = useState(() => loadPreviewSizes());
+	const views = useContext(EditorPanelContext)?.views;
+	useLayoutEffect(() => {
+		if (!views) {
+			return;
+		}
+
+		const saved = Object.entries(views.current);
+		if (!saved.length) {
+			return;
+		}
+
+		setSizes((current) => ({
+			...current,
+			...Object.fromEntries(saved.map(([name, view]) => [name, view.preview])),
+		}));
+	}, [views]);
 	const [translation, setTranslation] = useState(() => {
 		return {
 			x: 0,
@@ -76,7 +94,10 @@ export const PreviewSizeProvider: React.FC<{
 				};
 				localStorage.setItem(
 					key,
-					Internals.Timeline.serializeTimelineState(newSizes),
+					Internals.Timeline.serializeTimelineState({
+						...loadPreviewSizes(),
+						[sizeKeyRef.current]: newSizes[sizeKeyRef.current],
+					}),
 				);
 				return newSizes;
 			});

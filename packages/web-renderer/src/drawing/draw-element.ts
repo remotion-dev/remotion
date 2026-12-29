@@ -14,7 +14,7 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {drawCollapsedBorder} from './draw-collapsed-border';
+import {drawCollapsedBorder, getCollapsedBorder} from './draw-collapsed-border';
 import {drawInlineOutline, drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
@@ -24,9 +24,8 @@ import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
-import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
+import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -198,7 +197,7 @@ export const drawElement = async ({
 }: {
 	backdropFilter: BackdropFilter | null;
 	chromiumBackdrop: boolean;
-	encloseCanvas: boolean;
+	encloseCanvas: Set<HTMLCanvasElement> | null;
 	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
@@ -793,20 +792,8 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
-	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
-	// paints only its own background, so children can still paint separately.
-	const nativeGradient =
-		backgroundImage !== 'none' &&
-		!hasCssTransform &&
-		!outlined &&
-		computedStyle.borderRadius === '0px' &&
-		computedStyle.borderWidth === '0px' &&
-		(hasRepeatingGradient(backgroundImage)
-			? computedStyle.backgroundClip
-					.split(',')
-					.every((clip) => clip.trim() === 'border-box')
-			: computedStyle.backgroundClip === 'border-box' &&
-				needsPremultipliedGradient(backgroundImage));
+	// Keep the CSS gradient stack together in the box's own coordinates.
+	const nativeGradient = needsCssGradient(computedStyle);
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&
@@ -829,7 +816,23 @@ export const drawElement = async ({
 			: null;
 	const outlineLines = outlined ? lines : null;
 	const slices = outlined ? null : lines;
+	// A collapsed cell's measured box ends halfway through each shared border.
+	const collapsedCell =
+		element instanceof HTMLTableCellElement &&
+		computedStyle.borderCollapse === 'collapse' &&
+		computedStyle.borderWidth !== '0px';
+	const collapsed =
+		collapsedCell && !hidden && !shadowBox
+			? getCollapsedBorder({
+					cell: element,
+					style: computedStyle,
+					rect: borderBox,
+					cache: internalState.uniformCellBorders,
+					snap: snapGradientBox,
+				})
+			: null;
 	const paintedRoundedFill =
+		(!collapsedCell || collapsed !== null) &&
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
@@ -840,24 +843,25 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			slices,
+			decoration: {slices, corners: borderRadius, filtered},
+			backgroundColor,
 			ctx: context,
 			element,
 			style: computedStyle,
-			filtered,
+			rasterImageLoaderState: internalState.rasterImageLoaderState,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
-				!hasCssTransform &&
+				collapsed?.box ??
+				((!hasCssTransform || totalMatrix.isIdentity) &&
 				scale === 1 &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
-					: rect,
-			corners: borderRadius,
+					: rect),
 		}));
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const hardCanvas = encloseCanvas && hasHardImageEdges();
+	const hardCanvas = encloseCanvas !== null && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -870,12 +874,19 @@ export const drawElement = async ({
 				inset: false,
 			});
 		const layers = getLinearLayers(computedStyle);
+		const cssBackground = nativeGradient && !layers && !slices;
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
 			const layer = layers?.[i] ?? computedStyle;
-			const clip = layers ? layer.backgroundClip : backgroundClip;
+			// Each CSS layer has its own clip. Applying the top layer's inset
+			// to the whole stack would clip the photo underneath it too.
+			const clip = layers
+				? layer.backgroundClip
+				: cssBackground && !computedStyle.backgroundClip.includes('text')
+					? 'border-box'
+					: backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
 				ctx: context,
@@ -899,6 +910,7 @@ export const drawElement = async ({
 			}
 
 			const snappedBox = await drawBackground({
+				cssBackground,
 				maskTransform:
 					internalState.textPivotRoot === element &&
 					scale === 1 &&
@@ -998,18 +1010,8 @@ export const drawElement = async ({
 		finishBorderRadius();
 
 		if (!blurred || radius === 0) {
-			const collapsed =
-				element instanceof HTMLTableCellElement &&
-				computedStyle.borderCollapse === 'collapse' &&
-				drawCollapsedBorder({
-					cell: element,
-					ctx: context,
-					style: computedStyle,
-					rect: borderBox,
-					cache: internalState.uniformCellBorders,
-					snap: snapGradientBox,
-				});
-			if (!collapsed)
+			if (collapsed) drawCollapsedBorder({ctx: context, ...collapsed});
+			else
 				drawBorder({
 					element,
 					ctx: context,
@@ -1050,16 +1052,18 @@ export const drawElement = async ({
 
 	restoreBoxClip?.();
 
-	if (encloseCanvas) {
-		overflowRect = snapCanvasBox(
-			overflowRect,
-			context.getTransform(),
-			hardCanvas,
-		);
-	}
-
 	const applyOverflow = () =>
 		setOverflow({
+			canvasClip: encloseCanvas
+				? {
+						elements: encloseCanvas,
+						rect: snapCanvasBox(
+							overflowRect,
+							context.getTransform(),
+							hardCanvas,
+						),
+					}
+				: null,
 			fillClips: internalState.fillClips,
 			overflowClips: internalState.overflowClips,
 			ctx: context,

@@ -1,13 +1,16 @@
 import {Internals} from 'remotion';
+import {INSPECTOR_CONTROL_PADDING} from '../components/InspectorPanelLayout';
 import {DEFAULT_PROPS_PATH_ACTIVE_CLASSNAME} from '../components/RenderModal/SchemaEditor/scroll-to-default-props-path';
 import {
 	BLUE,
 	BLUE_HOVERED,
 	FOCUS_BOX_SHADOW,
+	DIVIDER_BORDER,
 	DIVIDER_COLOR,
 	TEXT_SELECTION_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
+	WHITE_ALPHA_06,
 	WHITE_ALPHA_15,
 	WHITE_ALPHA_25,
 	WHITE_ALPHA_50,
@@ -73,6 +76,10 @@ const makeDefaultGlobalCSS = () => {
     to { opacity: 1; transform: translateX(0); }
   }
 
+  .__remotion-inspector-viewport {
+    --remotion-expanded-section-padding-right: ${INSPECTOR_CONTROL_PADDING}px;
+  }
+
   .__remotion-inspector-section-title {
     --remotion-disclosure-transition: transform ${inspectorSectionTransition};
   }
@@ -82,8 +89,13 @@ const makeDefaultGlobalCSS = () => {
     background-color: ${easingGraphBackground};
   }
 
+  .__remotion-inspector-viewport .__remotion-active-caption {
+    anchor-name: --remotion-active-caption;
+    background-color: ${WHITE_ALPHA_06};
+  }
+
   @supports (height: anchor-size(height)) {
-    .__remotion-inspector-viewport:has(.__remotion-easing-graph) {
+    .__remotion-inspector-viewport:has(.__remotion-easing-graph, .__remotion-active-caption) {
       position: relative;
       isolation: isolate;
       overflow: clip;
@@ -96,15 +108,25 @@ const makeDefaultGlobalCSS = () => {
       &::after {
         content: '';
         position: absolute;
-        position-anchor: --remotion-easing-graph;
         position-visibility: anchors-visible;
         top: anchor(top);
         left: anchor(right);
         right: 0;
         height: anchor-size(height);
-        background-color: ${easingGraphBackground};
         pointer-events: none;
         z-index: -1;
+      }
+
+      &:has(.__remotion-easing-graph)::after {
+        position-anchor: --remotion-easing-graph;
+        background-color: ${easingGraphBackground};
+      }
+
+      &:has(.__remotion-active-caption)::after {
+        position-anchor: --remotion-active-caption;
+        background-color: ${WHITE_ALPHA_06};
+        box-sizing: border-box;
+        border-bottom: ${DIVIDER_BORDER};
       }
     }
   }

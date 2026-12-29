@@ -1,8 +1,8 @@
 import React, {useCallback, useContext, useEffect} from 'react';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {useBreakpoint} from '../helpers/use-breakpoint';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -12,8 +12,8 @@ import {
 	useKeyboardShortcutLabel,
 } from '../helpers/use-keyboard-shortcut-label';
 import {
-	SIDEBAR_RESPONSIVE_BREAKPOINTS,
 	useResponsiveSidebarStatus,
+	useSetInspectorVisible,
 } from '../helpers/use-responsive-sidebar-status';
 import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
@@ -36,17 +36,15 @@ export const SidebarCollapserControl: React.FC<{
 	const {
 		leftSidebarOverlayOpen,
 		setLeftSidebarOverlayOpen,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
 		setSidebarCollapsedState,
 		sidebarCollapsedStateLeft,
 		sidebarCollapsedStateRight,
 		sidebarCollapsedDuringDrag,
 	} = useContext(SidebarContext);
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	const settingsActive = canvasContent?.type === 'settings';
+	const specialTabActive = isSpecialTab(canvasContent);
 	const keybindings = useKeybinding();
-	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	const setInspectorVisible = useSetInspectorVisible();
 	const mobileLayout = useMobileLayout();
 	const responsiveLeftSidebarStatus = useResponsiveSidebarStatus('left');
 	const leftSidebarStatus = leftSidebarOverlayOpen
@@ -79,33 +77,8 @@ export const SidebarCollapserControl: React.FC<{
 	]);
 
 	const toggleRight = useCallback(() => {
-		if (
-			isNarrowLayout &&
-			rightSidebarTemporaryExpansion &&
-			sidebarCollapsedStateRight === 'responsive'
-		) {
-			setRightSidebarTemporaryExpansion(false);
-			return;
-		}
-
-		setSidebarCollapsedState({
-			right: (s) => {
-				if (s === 'responsive') {
-					return rightSidebarStatus === 'collapsed' ? 'expanded' : 'collapsed';
-				}
-
-				return s === 'collapsed' ? 'expanded' : 'collapsed';
-			},
-			left: null,
-		});
-	}, [
-		isNarrowLayout,
-		rightSidebarStatus,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-	]);
+		setInspectorVisible(rightSidebarStatus === 'collapsed');
+	}, [rightSidebarStatus, setInspectorVisible]);
 
 	const toggleBoth = useCallback(() => {
 		if (leftSidebarStatus === rightSidebarStatus) {
@@ -156,7 +129,7 @@ export const SidebarCollapserControl: React.FC<{
 		const zen = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'toggleBothSidebars',
-			callback: settingsActive ? toggleLeft : toggleBoth,
+			callback: specialTabActive ? toggleLeft : toggleBoth,
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -166,10 +139,10 @@ export const SidebarCollapserControl: React.FC<{
 			left.unregister();
 			zen.unregister();
 		};
-	}, [keybindings, side, toggleBoth, toggleLeft, settingsActive]);
+	}, [keybindings, side, toggleBoth, toggleLeft, specialTabActive]);
 
 	useEffect(() => {
-		if (side !== 'right' || settingsActive) {
+		if (side !== 'right' || specialTabActive) {
 			return;
 		}
 
@@ -185,12 +158,12 @@ export const SidebarCollapserControl: React.FC<{
 		return () => {
 			right.unregister();
 		};
-	}, [keybindings, side, toggleRight, settingsActive]);
+	}, [keybindings, side, toggleRight, specialTabActive]);
 
 	const action = side === 'left' ? 'toggleLeftSidebar' : 'toggleRightSidebar';
 	const shortcut = useKeyboardShortcutLabel(action);
 	const ariaShortcut = useKeyboardShortcutAriaKeyShortcuts(action);
-	const disabled = side === 'right' && settingsActive;
+	const disabled = side === 'right' && specialTabActive;
 	const shortcutsDisabled = disabled || areKeyboardShortcutsDisabled();
 	const expanded =
 		!disabled &&

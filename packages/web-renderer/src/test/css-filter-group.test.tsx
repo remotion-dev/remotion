@@ -3,7 +3,7 @@ import {test, expect, vi} from 'vitest';
 import {getFilterRects} from '../drawing/handle-filter';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixelsWithRounding} from './expect-native-pixels';
 import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import '../symbol-dispose';
 import {countNativePixels, compareNativePixels} from './native-reference';
@@ -1193,7 +1193,9 @@ test('filters overlapping colors, leaf paints, shadows and rounded cards togethe
 				)
 			: [];
 
-	await expectNativePixels({
+	await expectNativePixelsWithRounding({
+		// brightness(2) can double a one-step difference in the faded fill.
+		maxRgbDelta: 2,
 		columns: 5,
 		cases: [
 			...colors,

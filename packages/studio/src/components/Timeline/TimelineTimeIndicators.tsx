@@ -14,7 +14,7 @@ import {
 } from '../../helpers/timeline-layout';
 import {renderFrame} from '../../state/render-frame';
 import {TimeValue} from '../TimeValue';
-import {scrollableRef, timelineRulerRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {getFrameIncrementFromWidth} from './timeline-scroll-logic';
 import {TIMELINE_TICKS_BACKGROUND} from './TimelineSelection';
 import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
@@ -240,6 +240,8 @@ const TimelineTimeIndicatorsInner = React.memo<{
 	readonly fps: number;
 	readonly durationInFrames: number;
 }>(({windowWidth, viewportWidth, durationInFrames, fps}) => {
+	const {scrollableRef, timelineRulerRef} = useTimelineRefs();
+
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const {showFrames} = useContext(TimelineTickFormatContext);
 
@@ -401,7 +403,14 @@ const TimelineTimeIndicatorsInner = React.memo<{
 		return () => {
 			scrollable.removeEventListener('scroll', onScroll);
 		};
-	}, [durationInFrames, fps, showFrames, viewportWidth, windowWidth]);
+	}, [
+		durationInFrames,
+		fps,
+		showFrames,
+		viewportWidth,
+		windowWidth,
+		scrollableRef,
+	]);
 
 	const style: React.CSSProperties = useMemo(() => {
 		return {

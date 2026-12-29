@@ -3,7 +3,7 @@ import type {SequenceNodePath} from 'remotion';
 
 type CopiedNode = {absolutePath: string; nodePath: SequenceNodePath};
 type DuplicationSelectionRequest = {
-	compositionId: string;
+	tabId: string;
 	result: {
 		mutationId: string;
 		nodes: readonly CopiedNode[];
@@ -16,11 +16,11 @@ type DuplicationSelectionRequest = {
 	}[];
 };
 
-let compositionId: string | null = null;
+let activeTabId: string | null = null;
 let pending: DuplicationSelectionRequest | null = null;
 let snapshot: {
 	request: DuplicationSelectionRequest;
-	compositionId: string;
+	tabId: string;
 	nodes: readonly CopiedNode[];
 	effectIndices: readonly number[] | null;
 	refreshAfter: number;
@@ -41,23 +41,26 @@ export const cancelDuplicatedElementSelection = (
 	}
 };
 
-export const invalidateDuplicatedElementSelection = () =>
-	cancelDuplicatedElementSelection(pending);
-
-export const setDuplicationSelectionComposition = (id: string | null) => {
-	if (compositionId !== id) {
-		invalidateDuplicatedElementSelection();
-		compositionId = id;
+export const invalidateDuplicatedElementSelection = (
+	tabId: string | null = null,
+) => {
+	if (tabId === null || pending?.tabId === tabId) {
+		cancelDuplicatedElementSelection(pending);
 	}
 };
 
-export const beginDuplicatedElementSelection = () => {
+export const setActiveDuplicationTab = (id: string | null) => {
+	activeTabId = id;
+};
+
+export const beginDuplicatedElementSelection = (targetTabId: string | null) => {
 	invalidateDuplicatedElementSelection();
-	if (compositionId === null) {
+	const tabId = targetTabId ?? activeTabId;
+	if (tabId === null) {
 		return null;
 	}
 
-	pending = {compositionId, result: null, mutations: []};
+	pending = {tabId, result: null, mutations: []};
 	return pending;
 };
 
@@ -165,7 +168,7 @@ const publishSelection = () => {
 			? null
 			: {
 					request: pending,
-					compositionId: pending.compositionId,
+					tabId: pending.tabId,
 					nodes,
 					effectIndices: pending.result.effectIndices,
 					refreshAfter,

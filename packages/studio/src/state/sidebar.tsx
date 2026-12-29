@@ -1,12 +1,16 @@
 import React, {
 	createContext,
+	useContext,
 	useCallback,
 	useEffect,
 	useMemo,
 	useState,
 } from 'react';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {useBreakpoint} from '../helpers/use-breakpoint';
+import {
+	PanelWidthContext,
+	useWindowBreakpoint,
+} from '../helpers/use-breakpoint';
 
 export const SIDEBAR_RESPONSIVE_BREAKPOINTS = {
 	left: 1000,
@@ -50,7 +54,9 @@ const storageKey = (sidebar: Sidebars) => {
 	return 'remotion.sidebarCollapsing.v2';
 };
 
-const getSavedCollapsedState = (side: Sidebars): SidebarCollapsedState => {
+export const getSavedCollapsedState = (
+	side: Sidebars,
+): SidebarCollapsedState => {
 	const state = window.localStorage.getItem(storageKey(side));
 	return state === 'expanded' || state === 'collapsed' ? state : 'responsive';
 };
@@ -59,7 +65,7 @@ const saveCollapsedState = (type: SidebarCollapsedState, sidebar: Sidebars) => {
 	window.localStorage.setItem(storageKey(sidebar), type);
 };
 
-export const SidebarContext = createContext<Context>({
+const defaults: Context = {
 	selectedSidebarPanel: 'compositions',
 	setSelectedSidebarPanel: () => undefined,
 	openSidebarPanel: () => undefined,
@@ -74,29 +80,21 @@ export const SidebarContext = createContext<Context>({
 		throw new Error('sidebar collapsed state');
 	},
 	sidebarCollapsedStateRight: 'responsive',
-});
-
-type SidebarState = {
-	left: SidebarCollapsedState;
-	right: SidebarCollapsedState;
 };
+
+export const SidebarContext = createContext<Context>(defaults);
 
 export const SidebarContextProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
-	const [sidebarCollapsedState, setCollapsedState] = useState<SidebarState>(
-		() => ({
-			left: getSavedCollapsedState('left'),
-			right: getSavedCollapsedState('right'),
-		}),
+	const [leftState, setLeftState] = useState(() =>
+		getSavedCollapsedState('left'),
 	);
 
 	const [leftSidebarOverlayOpen, setLeftSidebarOverlayOpen] = useState(false);
 
 	const [sidebarCollapsedDuringDrag, setSidebarCollapsedDuringDrag] =
 		useState<Sidebars | null>(null);
-	const [rightSidebarTemporaryExpansion, setRightSidebarTemporaryExpansion] =
-		useState(false);
 
 	const [selectedSidebarPanel, setPanel] = useState<SidebarPanel>(() => {
 		const saved = window.localStorage.getItem(activityPanelStorageKey);
@@ -109,35 +107,23 @@ export const SidebarContextProvider: React.FC<{
 	const setSidebarCollapsedState = useCallback<
 		Context['setSidebarCollapsedState']
 	>((options) => {
-		const {left, right} = options;
-		if (right !== null) {
-			setRightSidebarTemporaryExpansion(false);
+		const {left} = options;
+		if (left !== null) {
+			setLeftState((prev) => {
+				const next = typeof left === 'function' ? left(prev) : left;
+				saveCollapsedState(next, 'left');
+				return next;
+			});
 		}
-
-		setCollapsedState((f) => {
-			const copied = {...f};
-			if (left) {
-				const updatedLeft = typeof left === 'function' ? left(f.left) : left;
-				saveCollapsedState(updatedLeft, 'left');
-				copied.left = updatedLeft;
-			}
-
-			if (right) {
-				const updatedRight =
-					typeof right === 'function' ? right(f.right) : right;
-				saveCollapsedState(updatedRight, 'right');
-				copied.right = updatedRight;
-			}
-
-			return copied;
-		});
 	}, []);
 
 	const mobileLayout = useMobileLayout();
-	const narrowLeftSidebar = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.left);
+	const narrowLeftSidebar = useWindowBreakpoint(
+		SIDEBAR_RESPONSIVE_BREAKPOINTS.left,
+	);
 	const expanded =
-		sidebarCollapsedState.left === 'expanded' ||
-		(sidebarCollapsedState.left === 'responsive' && !narrowLeftSidebar);
+		leftState === 'expanded' ||
+		(leftState === 'responsive' && !narrowLeftSidebar);
 	useEffect(() => {
 		if (!mobileLayout) {
 			setLeftSidebarOverlayOpen(false);
@@ -158,17 +144,15 @@ export const SidebarContextProvider: React.FC<{
 
 	const value: Context = useMemo(() => {
 		return {
+			...defaults,
 			selectedSidebarPanel,
 			setSelectedSidebarPanel,
 			openSidebarPanel,
 			leftSidebarOverlayOpen,
 			setLeftSidebarOverlayOpen,
-			rightSidebarTemporaryExpansion,
-			setRightSidebarTemporaryExpansion,
 			sidebarCollapsedDuringDrag,
 			setSidebarCollapsedDuringDrag,
-			sidebarCollapsedStateLeft: sidebarCollapsedState.left,
-			sidebarCollapsedStateRight: sidebarCollapsedState.right,
+			sidebarCollapsedStateLeft: leftState,
 			setSidebarCollapsedState,
 		};
 	}, [
@@ -177,12 +161,67 @@ export const SidebarContextProvider: React.FC<{
 		openSidebarPanel,
 		setSidebarCollapsedState,
 		leftSidebarOverlayOpen,
-		rightSidebarTemporaryExpansion,
-		sidebarCollapsedState,
+		leftState,
 		sidebarCollapsedDuringDrag,
 	]);
 
 	return (
 		<SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>
+	);
+};
+
+export const PanelSidebarProvider: React.FC<{
+	readonly children: React.ReactNode;
+	readonly width: number | null;
+	readonly inspector: SidebarCollapsedState;
+	readonly setInspector: React.Dispatch<
+		React.SetStateAction<SidebarCollapsedState>
+	>;
+}> = ({children, width, inspector, setInspector}) => {
+	const shared = useContext(SidebarContext);
+	const [temporary, setTemporary] = useState(false);
+	const [dragging, setDragging] = useState<Sidebars | null>(null);
+	const setShared = shared.setSidebarCollapsedState;
+	const split = width !== null;
+	useEffect(() => {
+		if (!split) {
+			saveCollapsedState(inspector, 'right');
+		}
+	}, [inspector, split]);
+
+	const setSidebarCollapsedState = useCallback<
+		Context['setSidebarCollapsedState']
+	>(
+		({left, right}) => {
+			if (left !== null) {
+				setShared({left, right: null});
+			}
+
+			if (right !== null) {
+				setTemporary(false);
+				setInspector(right);
+			}
+		},
+		[setShared, setInspector],
+	);
+	const value = useMemo(
+		(): Context => ({
+			...shared,
+			rightSidebarTemporaryExpansion: temporary,
+			setRightSidebarTemporaryExpansion: setTemporary,
+			sidebarCollapsedStateRight: inspector,
+			sidebarCollapsedDuringDrag: dragging ?? shared.sidebarCollapsedDuringDrag,
+			setSidebarCollapsedDuringDrag: setDragging,
+			setSidebarCollapsedState,
+		}),
+		[shared, temporary, inspector, dragging, setSidebarCollapsedState],
+	);
+
+	return (
+		<PanelWidthContext.Provider value={width}>
+			<SidebarContext.Provider value={value}>
+				{children}
+			</SidebarContext.Provider>
+		</PanelWidthContext.Provider>
 	);
 };

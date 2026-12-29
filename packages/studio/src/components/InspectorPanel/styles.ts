@@ -7,8 +7,12 @@ import {
 	WHITE,
 	WHITE_ALPHA_40,
 } from '../../helpers/colors';
+import {NO_HOVER_BACKGROUND_STYLE} from '../../helpers/hoverable';
 import {fixLinkStyle} from '../fix-link-style';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import {
+	INSPECTOR_CONTROL_PADDING,
+	INSPECTOR_PANEL_HORIZONTAL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 
 export const container: React.CSSProperties = {
@@ -91,6 +95,12 @@ export const sectionHeaderRow: React.CSSProperties = {
 	gap: 8,
 	justifyContent: 'space-between',
 	minWidth: 0,
+};
+
+export const sectionHeaderActionStyle: React.CSSProperties = {
+	...NO_HOVER_BACKGROUND_STYLE,
+	cursor: 'default',
+	marginRight: -INSPECTOR_CONTROL_PADDING,
 };
 
 export const sectionHeaderActionIcon: React.CSSProperties = {

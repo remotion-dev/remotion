@@ -77,6 +77,7 @@ export type ServerRenderRetrySettings = {
 	outName: string;
 	crf: number | null;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	disallowParallelEncoding: boolean;
 	sequenceImageFormat: VideoImageFormat | null;
 };
@@ -380,7 +381,6 @@ export type ModalState =
 				fileTypes: {
 					extensions: string[];
 					description: string;
-					importLabel: string;
 				} | null;
 				onSelectFile: () => void;
 				onSelected: (asset: StaticFile) => void;

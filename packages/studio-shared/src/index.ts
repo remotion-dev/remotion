@@ -4,6 +4,13 @@ export type {
 } from './source-file-version';
 export {getConflictingOutputPaths} from './get-conflicting-output-paths';
 export {getConvertOutputPath} from './get-convert-output-path';
+export {
+	getHistoryEffectLabel,
+	getHistoryFieldLabel,
+	getHistoryInsertionLabel,
+	getHistoryItemLabel,
+	getHistoryKeyframeLabel,
+} from './history-labels';
 export {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
 export {
 	getPortableDownloadFilename,
@@ -36,6 +43,7 @@ export {
 	CompositionComponentInfoRequest,
 	CompositionComponentInfoResponse,
 	CompositionEditResponse,
+	CompositionRename,
 	ComponentProp,
 	ConvertFigmaClipboardToSvgRequest,
 	ConvertFigmaClipboardToSvgResponse,

@@ -207,7 +207,13 @@ export const drawStudio = (
 	}
 
 	drawStudioIcon(ctx, 'RemotionGlyph', 42, 8, 14, LIGHT_TEXT);
-	const tabX = Math.max(65, workspaceX);
+	const tabX = Math.max(121, workspaceX);
+	ctx.save();
+	ctx.globalAlpha *= 0.5;
+	drawStudioIcon(ctx, 'UndoIcon', tabX - 50, 8, 14, LIGHT_TEXT);
+	drawStudioIcon(ctx, 'RedoIcon', tabX - 26, 8, 14, LIGHT_TEXT);
+	ctx.restore();
+
 	roundedRect(ctx, tabX, 3, 123, 24, 5, SELECTED_BACKGROUND);
 	drawStudioIcon(ctx, 'VideoIcon', tabX + 8, 8, 14, '#fff');
 	textInRow(ctx, 'WhatsNew', {
@@ -217,12 +223,6 @@ export const drawStudio = (
 		color: '#fff',
 	});
 	drawStudioIcon(ctx, 'CloseIcon', tabX + 105, 10, 10, LIGHT_TEXT);
-
-	ctx.save();
-	ctx.globalAlpha *= 0.5;
-	drawStudioIcon(ctx, 'UndoIcon', width - 73, 8, 14, LIGHT_TEXT);
-	drawStudioIcon(ctx, 'RedoIcon', width - 49, 8, 14, LIGHT_TEXT);
-	ctx.restore();
 
 	ctx.save();
 	clip(ctx, 0, headerHeight, leftOccupied, height - headerHeight);

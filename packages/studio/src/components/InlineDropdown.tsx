@@ -15,6 +15,7 @@ import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
 	fullScreenOverlay,
+	menuContainerTowardsBottom,
 	menuContainerTowardsTop,
 	outerPortal,
 } from './Menu/styles';
@@ -23,7 +24,7 @@ import {MenuContent} from './NewComposition/MenuContent';
 
 // Some duplicate state with ContextMenu.tsx
 
-type DropdownPlacement = 'cursor' | 'top-left' | 'top-right';
+type DropdownPlacement = 'cursor' | 'top-left' | 'top-right' | 'bottom-right';
 
 type OpenState =
 	| {
@@ -83,6 +84,15 @@ const InlineDropdownMenu = ({
 	const portalStyle = useMemo(() => {
 		if (!size) {
 			return;
+		}
+
+		if (placement === 'bottom-right') {
+			const rightEdge = Math.max(MAX_MOBILE_MENU_WIDTH, size.left + size.width);
+			return {
+				...menuContainerTowardsBottom,
+				top: size.top + size.height + 4,
+				right: Math.max(0, size.windowSize.width - rightEdge),
+			};
 		}
 
 		if (placement !== 'cursor') {

@@ -1,8 +1,9 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
-import {useBreakpoint} from '../helpers/use-breakpoint';
+import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
+import {PanelWidthContext} from '../helpers/use-breakpoint';
 import {
-	SIDEBAR_RESPONSIVE_BREAKPOINTS,
+	useSetInspectorVisible,
 	useResponsiveSidebarStatus,
 } from '../helpers/use-responsive-sidebar-status';
 import {RULER_WIDTH} from '../state/editor-rulers';
@@ -27,7 +28,20 @@ const container: React.CSSProperties = {
 	flex: 1,
 };
 
+const floatingInspector: React.CSSProperties = {
+	position: 'absolute',
+	top: 0,
+	bottom: 0,
+	right: 0,
+	width: MIN_SIDEBAR_WIDTH,
+	display: 'flex',
+	flexDirection: 'column',
+	background: BACKGROUND,
+	boxShadow: SHADOW_BLACK,
+	zIndex: 1,
+};
 const row: React.CSSProperties = {
+	position: 'relative',
 	display: 'flex',
 	flexDirection: 'row',
 	flex: 1,
@@ -40,15 +54,9 @@ const TopPanelInner: React.FC<{
 	readonly drawRef: React.Ref<HTMLDivElement>;
 	readonly bufferStateDelayInMilliseconds: number;
 }> = ({readOnlyStudio, onMounted, drawRef, bufferStateDelayInMilliseconds}) => {
-	const {
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		setSidebarCollapsedDuringDrag,
-		sidebarCollapsedStateRight,
-	} = useContext(SidebarContext);
+	const {setSidebarCollapsedDuringDrag} = useContext(SidebarContext);
+	const setInspectorVisible = useSetInspectorVisible();
 	const rulersAreVisible = useIsRulerVisible();
-	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
 
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
@@ -71,24 +79,12 @@ const TopPanelInner: React.FC<{
 	);
 
 	const onCollapseRight = useCallback(() => {
-		if (
-			isNarrowLayout &&
-			rightSidebarTemporaryExpansion &&
-			sidebarCollapsedStateRight === 'responsive'
-		) {
-			setRightSidebarTemporaryExpansion(false);
-			return;
-		}
+		setInspectorVisible(false);
+	}, [setInspectorVisible]);
 
-		setSidebarCollapsedState({left: null, right: 'collapsed'});
-	}, [
-		isNarrowLayout,
-		rightSidebarTemporaryExpansion,
-		setRightSidebarTemporaryExpansion,
-		setSidebarCollapsedState,
-		sidebarCollapsedStateRight,
-	]);
-
+	const panelWidth = useContext(PanelWidthContext);
+	const floating = panelWidth !== null && panelWidth < MIN_SIDEBAR_WIDTH + 180;
+	const showInspector = actualStateRight === 'expanded';
 	const canvasAndInspector = (
 		<SplitterContainer
 			header={null}
@@ -109,7 +105,7 @@ const TopPanelInner: React.FC<{
 					<FullscreenControls />
 				</div>
 			</SplitterElement>
-			{actualStateRight === 'expanded' ? (
+			{showInspector && !floating ? (
 				<SplitterHandle
 					label="Preview area width"
 					allowToCollapse="right"
@@ -117,7 +113,7 @@ const TopPanelInner: React.FC<{
 					onCollapseDuringDrag={setSidebarCollapsedDuringDrag}
 				/>
 			) : null}
-			{actualStateRight === 'expanded' ? (
+			{showInspector && !floating ? (
 				<SplitterElement sticky={null} type="anti-flexer">
 					<OptionsPanel readOnlyStudio={readOnlyStudio} />
 				</SplitterElement>
@@ -138,6 +134,11 @@ const TopPanelInner: React.FC<{
 				<div style={row}>
 					<RenderOutputMetadataProvider>
 						{canvasAndInspector}
+						{showInspector && floating ? (
+							<div style={floatingInspector}>
+								<OptionsPanel readOnlyStudio={readOnlyStudio} />
+							</div>
+						) : null}
 					</RenderOutputMetadataProvider>
 				</div>
 				<PreviewToolbar

@@ -26,6 +26,7 @@ import type {
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {isMac} from '../../helpers/is-mac';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import {persistFrameForVideo} from '../../helpers/persist-frame';
 import {
 	buildTimelineTree,
 	type TimelineTreeNode,
@@ -41,14 +42,13 @@ import {useDeleteKeyframes} from './call-delete-keyframe';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getKeyframeContextName} from './get-keyframe-context-name';
 import {getKeyframeRequests} from './get-keyframe-requests';
-import {getCurrentFrame} from './imperative-state';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {
 	getStudioSequencePropStatus,
 	type LayerKeyframeTiming,
 	withKeyframeTiming,
 } from './sequence-keyframe-timing';
-import {ensureFrameIsInViewport} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
@@ -372,6 +372,8 @@ export const TimelineKeyframeControls: React.FC<{
 	nodePathInfo,
 	mode = 'timeline',
 }) => {
+	const {ensureFrameIsInViewport, getCurrentFrame} = useTimelineRefs();
+
 	const videoConfig = useVideoConfig();
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
@@ -473,7 +475,7 @@ export const TimelineKeyframeControls: React.FC<{
 		(frame: number, direction: 'fit-left' | 'fit-right') => {
 			seekFrame((current) => {
 				const next = {...current, [videoConfig.id]: frame};
-				Internals.persistCurrentFrame(next);
+				persistFrameForVideo(videoConfig.id, frame);
 				return next;
 			});
 			ensureFrameIsInViewport({
@@ -482,7 +484,7 @@ export const TimelineKeyframeControls: React.FC<{
 				frame,
 			});
 		},
-		[seekFrame, durationInFrames, videoConfig.id],
+		[seekFrame, durationInFrames, videoConfig.id, ensureFrameIsInViewport],
 	);
 
 	const onPrevious = useCallback(
@@ -638,6 +640,7 @@ export const TimelineKeyframeControls: React.FC<{
 			setters,
 			target,
 			tracksRef,
+			getCurrentFrame,
 		],
 	);
 

@@ -8,22 +8,21 @@ import {
 	WHITE,
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
+import {useMobileLayout} from '../helpers/mobile-layout';
 import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
+import {EditorPanelsContext} from '../state/editor-panels';
 import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
-import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
-import {Row, SIDEBAR_OVERLAY_WIDTH} from './layout';
+import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import {MenuItem} from './Menu/MenuItem';
-import {MenuBuildIndicator} from './MenuBuildIndicator';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
 import {SplitterContext} from './Splitter/SplitterContext';
-import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
 import {UndoRedoButtons} from './UndoRedoButtons';
 import {useOpenSettings} from './use-open-settings';
 
@@ -37,8 +36,9 @@ const row: React.CSSProperties = {
 	boxSizing: 'border-box',
 	fontSize: 13,
 	height: MENU_TOOLBAR_HEIGHT,
-	paddingRight: 6,
-	position: 'relative',
+	top: 0,
+	left: 0,
+	zIndex: 1,
 	paddingLeft: 0,
 	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
@@ -76,12 +76,11 @@ const DeclareLicenseButton: React.FC = () => {
 	);
 };
 
+export const COLLAPSED_MENU_WIDTH = 120;
+
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({readOnlyStudio}) => {
-	const {position, collapsedDuringDrag} = useContext(SplitterContext);
-	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
-	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const [selected, setSelected] = useState(false);
 	const closeMenu = useCallback(() => setSelected(false), []);
 	const [menu] = useToolbarMenuStructure(closeMenu, readOnlyStudio);
@@ -96,23 +95,7 @@ const StudioNavigation: React.FC<{
 				minWidth: 0,
 			}}
 		>
-			<div
-				style={{
-					display: 'flex',
-					boxSizing: 'border-box',
-					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
-					paddingLeft: 8,
-					paddingRight: 3,
-					gap: 4,
-					width: leftSidebarOverlayOpen
-						? SIDEBAR_OVERLAY_WIDTH
-						: leftSidebarStatus === 'expanded' &&
-							  collapsedDuringDrag !== 'left' &&
-							  position
-							? position.positionInPixels + SPLITTER_HANDLE_SIZE
-							: undefined,
-				}}
-			>
+			<div style={{display: 'flex', paddingLeft: 8, gap: 4}}>
 				<SidebarCollapserControl side="left" />
 				<MenuItem
 					menu={menu}
@@ -120,9 +103,6 @@ const StudioNavigation: React.FC<{
 					setSelected={setSelected}
 					onItemQuit={closeMenu}
 				/>
-			</div>
-			<div style={{flex: 1, minWidth: 0, marginRight: 3}}>
-				<CanvasTabs />
 			</div>
 		</nav>
 	);
@@ -140,6 +120,15 @@ const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
 export const MenuToolbar: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = React.memo(({readOnlyStudio}) => {
+	const {panels} = useContext(EditorPanelsContext);
+	const separateRow = useMobileLayout() && panels.length > 1;
+	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
+	const leftSidebarStatus = useResponsiveSidebarStatus('left');
+	const expanded =
+		leftSidebarStatus === 'expanded' &&
+		!leftSidebarOverlayOpen &&
+		collapsedDuringDrag !== 'left';
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const browserStudioOperations = getBrowserStudioOperations();
 	const sourceAvailable =
@@ -154,19 +143,25 @@ export const MenuToolbar: React.FC<{
 		});
 
 	return (
-		<Row
-			align="center"
+		<div
 			className="css-reset"
-			style={row}
+			style={{...row, position: separateRow ? 'relative' : 'absolute'}}
 			onPointerDown={onPointerDown}
 		>
-			<StudioNavigation readOnlyStudio={readOnlyStudio} />
-			<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
-				<UndoRedoButtons sourceAvailable={sourceAvailable} />
-				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-				<SidebarCollapserControl side="right" />
-			</div>
-			<MenuBuildIndicator />
-		</Row>
+			<Row
+				align="center"
+				style={{
+					width: expanded ? position?.positionInPixels : COLLAPSED_MENU_WIDTH,
+					paddingRight: 6,
+					boxSizing: 'border-box',
+				}}
+			>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
+				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
+					<UndoRedoButtons sourceAvailable={sourceAvailable} />
+					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
+				</div>
+			</Row>
+		</div>
 	);
 });
