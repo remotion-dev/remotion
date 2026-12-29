@@ -15,6 +15,7 @@ import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isSingleBackgroundFill, isWebKit} from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {drawRoundedFill} from './rounded-fill';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -118,6 +119,7 @@ const getClippedFill = async ({
 };
 
 export const drawBackground = async ({
+	cssBackground,
 	maskTransform,
 	inlineFragments,
 	layer,
@@ -137,6 +139,7 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale: exportScale,
 }: {
+	cssBackground: boolean;
 	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
 	inlineFragments: DOMRectList | null;
@@ -320,6 +323,7 @@ export const drawBackground = async ({
 	// shared mask for the entire element.
 	if (
 		clipText &&
+		!cssBackground &&
 		computedStyle.backgroundOrigin !== 'content-box' &&
 		computedStyle.backgroundAttachment === 'scroll' &&
 		computedStyle.boxShadow === 'none' &&
@@ -423,6 +427,29 @@ export const drawBackground = async ({
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
 	}
+
+	// If the whole box could not be painted together, keep the background
+	// stack intact. A text mask takes the complete stack as its source.
+	if (
+		cssBackground &&
+		(await drawRoundedFill({
+			decoration: null,
+			backgroundColor,
+			ctx: contextToDraw,
+			element,
+			style: computedStyle,
+			rasterImageLoaderState: internalState.rasterImageLoaderState,
+			rect: clipText
+				? new DOMRect(
+						paintBox.x - offsetLeft,
+						paintBox.y - offsetTop,
+						paintBox.width,
+						paintBox.height,
+					)
+				: paintBox,
+		}))
+	)
+		return;
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
 		paintBox,
