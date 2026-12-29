@@ -120,39 +120,56 @@ func invokeRenderProgressLambda(config RenderConfig) (*RenderProgress, error) {
 		return nil, validateError
 	}
 
-	internalParamsJSON, marshallingError := json.Marshal(internalParams)
-	if marshallingError != nil {
-		return nil, fmt.Errorf("could not serialize progress parameters: %w", marshallingError)
+	var trackJSON []byte
+	for {
+		payload, err := json.Marshal(internalParams)
+		if err != nil {
+			return nil, fmt.Errorf("could not serialize progress parameters: %w", err)
+		}
+
+		result, err := svc.Invoke(context.Background(), &lambda.InvokeInput{
+			FunctionName: new(config.FunctionName),
+			Payload:      payload,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("could not invoke Lambda function %q: %w", config.FunctionName, err)
+		}
+
+		var response struct {
+			RenderProgress
+			Track struct {
+				*CaptionTrack
+				Base64     []byte `json:"base64"`
+				NextOffset *int   `json:"nextOffset"`
+			} `json:"captionTrack"`
+		}
+		if err := json.Unmarshal(result.Payload, &response); err != nil {
+			return nil, fmt.Errorf("could not parse Lambda progress response: %w", err)
+		}
+
+		progress := response.RenderProgress
+		if progress.Type == "error" {
+			return nil, fmt.Errorf("could not get render progress: %s\n%s", progress.Message, progress.Stack)
+		}
+		if result.FunctionError != nil {
+			return nil, fmt.Errorf("Lambda progress function failed: %s: %s", *result.FunctionError, progress.ErrorMessage)
+		}
+
+		if response.Track.Base64 == nil {
+			progress.CaptionTrack = response.Track.CaptionTrack
+			return &progress, nil
+		}
+
+		trackJSON = append(trackJSON, response.Track.Base64...)
+		if response.Track.NextOffset == nil {
+			if err := json.Unmarshal(trackJSON, &progress.CaptionTrack); err != nil {
+				return nil, fmt.Errorf("could not parse caption track: %w", err)
+			}
+			return &progress, nil
+		}
+
+		internalParams.CaptionTrackOffset = response.Track.NextOffset
 	}
-
-	invocationParams := &lambda.InvokeInput{
-		FunctionName: new(config.FunctionName),
-		Payload:      internalParamsJSON,
-	}
-
-	// Invoke Lambda function
-	invokeResult, invokeError := svc.Invoke(context.Background(), invocationParams)
-
-	if invokeError != nil {
-		return nil, fmt.Errorf("could not invoke Lambda function %q: %w", config.FunctionName, invokeError)
-	}
-
-	// Unmarshal response from Lambda function
-	var renderProgressOutput RenderProgress
-
-	resultUnmarshallError := json.Unmarshal(invokeResult.Payload, &renderProgressOutput)
-	if resultUnmarshallError != nil {
-		return nil, fmt.Errorf("could not parse Lambda progress response: %w", resultUnmarshallError)
-	}
-
-	if renderProgressOutput.Type == "error" {
-		return nil, fmt.Errorf("could not get render progress: %s\n%s", renderProgressOutput.Message, renderProgressOutput.Stack)
-	}
-	if invokeResult.FunctionError != nil {
-		return nil, fmt.Errorf("Lambda progress function failed: %s: %s", *invokeResult.FunctionError, renderProgressOutput.ErrorMessage)
-	}
-
-	return &renderProgressOutput, nil
 }
 
 func invokeGetCompositionsLambda(options *GetCompositionsOptions) (*GetCompositionsResponse, error) {

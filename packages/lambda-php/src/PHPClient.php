@@ -326,8 +326,29 @@ class PHPClient
     public function getRenderProgress(string $renderId, string $bucketName, string $logLevel = "info", $forcePathStyle = false): GetRenderProgressResponse
     {
         $payload = $this->makeRenderProgressPayload($renderId, $bucketName, $logLevel, $forcePathStyle);
-        $result = $this->invokeLambdaFunction($payload);
-        return $this->handleLambdaResponseProgress($result);
+        $captionTrack = '';
+        while (true) {
+            $progress = $this->handleLambdaResponseProgress($this->invokeLambdaFunction($payload));
+            $page = $progress->captionTrack;
+            if (!isset($page['base64'])) {
+                return $progress;
+            }
+
+            $bytes = base64_decode($page['base64'], true);
+            if ($bytes === false) {
+                throw new Exception("Invalid base64 in caption track.");
+            }
+
+            $captionTrack .= $bytes;
+            if ($page['nextOffset'] === null) {
+                $progress->captionTrack = json_decode($captionTrack, true, 512, JSON_THROW_ON_ERROR);
+                return $progress;
+            }
+
+            $params = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
+            $params['captionTrackOffset'] = $page['nextOffset'];
+            $payload = json_encode($params, JSON_THROW_ON_ERROR);
+        }
     }
 
     public function makeGetCompositionsPayload(
@@ -517,6 +538,10 @@ class PHPClient
             throw new Exception($response['errorMessage']);
         }
 
+        if (($response['type'] ?? null) === 'error') {
+            throw new Exception($response['message']);
+        }
+
         $classResponse = new GetRenderProgressResponse();
         $classResponse->bucket = $response['bucket'];
         $classResponse->chunks = $response['chunks'];
@@ -527,6 +552,7 @@ class PHPClient
         $classResponse->outBucket = $response['outBucket'];
         $classResponse->outKey = $response['outKey'];
         $classResponse->outputFile = $response['outputFile'];
+        $classResponse->captionTrack = $response['captionTrack'] ?? null;
         $classResponse->separateAudio = $response['separateAudio'] ?? null;
         $classResponse->outputSequence = $response['outputSequence'] ?? null;
         $classResponse->framesUploaded = $response['framesUploaded'] ?? null;

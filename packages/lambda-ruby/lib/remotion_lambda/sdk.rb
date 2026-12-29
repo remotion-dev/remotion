@@ -1,5 +1,6 @@
 require 'aws-sdk-lambda'
 require 'aws-sdk-s3'
+require 'base64'
 require 'json'
 require 'logger'
 require_relative 'input_props_serializer'
@@ -22,9 +23,23 @@ module RemotionLambda
     end
 
     def get_render_progress(function_name, payload)
-      body = invoke(function_name, payload)      
-      raise "Failed to fetch progress: #{body['message']}" if body["type"] == "error"
-      body
+      track_json = ''.b
+      loop do
+        body = invoke(function_name, payload)
+        raise "Failed to fetch progress: #{body['errorMessage']}" if body['errorMessage']
+        raise "Failed to fetch progress: #{body['message']}" if body['type'] == 'error'
+
+        page = body['captionTrack']
+        return body unless page&.key?('base64')
+
+        track_json << Base64.strict_decode64(page['base64'])
+        if page['nextOffset'].nil?
+          body['captionTrack'] = JSON.parse(track_json)
+          return body
+        end
+
+        payload = payload.merge('captionTrackOffset' => page['nextOffset'])
+      end
     end
 
     def get_compositions_on_lambda(function_name, payload)
