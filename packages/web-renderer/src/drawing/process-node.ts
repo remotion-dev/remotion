@@ -61,7 +61,6 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
-import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint, hasLocalLayers} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
 import {hasPreserve3dParent, preserves3d} from './isolation';
@@ -818,8 +817,6 @@ export const processNode = async ({
 		totalMatrix.c === 0 &&
 		totalMatrix.is2D;
 	const plainOpacity = unfilteredOpacity && unitTransform;
-	const singleFill =
-		plainOpacity && isSingleBackgroundFill(element, computedStyle);
 	const userAgent =
 		hasBackdrop ||
 		unfilteredOpacity ||
@@ -829,7 +826,8 @@ export const processNode = async ({
 			: '';
 	// Only the outer group owns opacity. A single paint can apply it directly.
 	const canDistributeOpacity = plainOpacity && precompositing.needsIsolation;
-	const applyOpacityToFill = canDistributeOpacity && singleFill;
+	const applyOpacityToFill =
+		canDistributeOpacity && isSingleBackgroundFill(element, computedStyle);
 	const applyOpacityToChild =
 		canDistributeOpacity &&
 		wrapsSingleFill(element, computedStyle, internalState.visibility);
@@ -2625,28 +2623,6 @@ export const processNode = async ({
 		return preserve3d
 			? {type: 'continue', cleanupAfterChildren: null}
 			: {type: 'skip-children'};
-	}
-
-	// Snap both edges independently, just as for layout boxes. Transformed
-	// fills and scaled exports can have fractional device-pixel coverage.
-	if (
-		(singleFill ||
-			(context.globalAlpha < 1 &&
-				isSingleBackgroundFill(element, computedStyle))) &&
-		!transforms.hasCssTransform &&
-		scale === 1 &&
-		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
-		// Chromium snaps the solid once in drawBackground, after restoring
-		// scroll offsets. Keep its original measured edges until then.
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
-		!hasTranslatedBounds(element, null)
-	) {
-		rect.width = Math.round(rect.right) - Math.round(rect.left);
-		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
-		rect.x = Math.round(rect.x);
-		rect.y = Math.round(rect.y);
 	}
 
 	// A flat solid in an accelerated preserve-3d group is still a compositor

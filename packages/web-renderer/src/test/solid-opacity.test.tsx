@@ -5,6 +5,7 @@ import '../symbol-dispose';
 import {
 	canvasTint,
 	clippedFill,
+	fillOpacities,
 	groupedOpacity,
 	mixedOpacity,
 	nestedFillOpacity,
@@ -40,7 +41,6 @@ test('composites solid, wrapped and overlapping fills over different backdrops',
 		[254, 254, 254],
 		[221, 221, 221],
 	];
-	const opacities = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9];
 	for (const [composition, frame] of [
 		[solidOpacity, 0],
 		[solidOpacity, 1],
@@ -48,12 +48,13 @@ test('composites solid, wrapped and overlapping fills over different backdrops',
 		[wrappedOpacity, 0],
 		[wrappedOpacity, 7],
 		[groupedOpacity, 1],
+		[groupedOpacity, 7],
 	] as const) {
 		const {check} = await renderOpaquePixels(composition, frame, 2);
 		const background = frame === 1 ? backdrop : white;
-		// Frame 7 offsets each box by 0.6px. A wrapper must not move its edge.
+		// Frame 7 offsets each box by 0.6px. Its edge must stay fixed through the end of the fade.
 		const left = frame === 7 ? 1 : 0;
-		for (const [row, opacity] of opacities.entries()) {
+		for (const [row, opacity] of fillOpacities.entries()) {
 			const y = row * 16 + 8;
 			if (left) check(0, y, white);
 			for (const [column, color] of colors.entries()) {
