@@ -2,6 +2,7 @@ import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
 import {hasStackingHintOrAnimation} from '../isolation';
+import {getBoxContainment} from '../overflow-clip';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
 import {hasClampedLines} from './has-clamped-lines';
@@ -534,6 +535,9 @@ export const drawTextWithSvg = async ({
 		'column-rule',
 	])
 		textBlock.style.setProperty(property, style.getPropertyValue(property));
+	if (getBoxContainment(block, style) === 'paint')
+		textBlock.style.contain = 'paint';
+
 	// Overflow clips at the padding edge. Preserve padding inside the
 	// measured box so wrapping and ellipsis still use the content width.
 	textBlock.style.boxSizing = 'border-box';

@@ -32,6 +32,10 @@ test('paint containment clips descendants while layout containment allows overfl
 		// The projected child in the last frame is flattened at the same edge.
 		expect(pixel(33)).toEqual(tab);
 		expect(pixel(40)).toEqual(panel);
+		// The second line can spill into the pink gutter with layout containment alone.
+		const gutter = ctx.getImageData(left + 48, 74, 64, 12);
+		const hasText = gutter.data.some((v, j) => j % 4 === 1 && v > 160);
+		expect(hasText, 'frame ' + i).toBe(i === 0);
 	}
 });
 

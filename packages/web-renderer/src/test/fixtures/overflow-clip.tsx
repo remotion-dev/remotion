@@ -362,8 +362,19 @@ const PaintContainment = () => {
 				}}
 			>
 				<div
-					style={{position: 'absolute', inset: 12, backgroundColor: '#162040'}}
-				/>
+					style={{
+						position: 'absolute',
+						inset: 12,
+						backgroundColor: '#162040',
+						color: 'white',
+						font: 'bold 24px/28px Arial',
+						textAlign: 'right',
+						contain,
+						contentVisibility: frame === 6 ? 'auto' : undefined,
+					}}
+				>
+					Hello world
+				</div>
 				<div
 					style={{
 						position: frame === 4 || frame === 6 ? 'fixed' : 'absolute',
