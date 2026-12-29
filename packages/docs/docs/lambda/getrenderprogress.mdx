@@ -188,7 +188,6 @@ Once a [render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionT
 
 `true` if Lambda omitted the track because including it would exceed the [6 MiB response limit](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html). Otherwise, `false`.
 
-:::note
 If `captionTrackTooLarge` is `true`, call `getRenderProgress()` again with [`skipLambdaInvocation`](#skiplambdainvocation) set to `true` to read the track directly from S3.
 This requires [`s3:GetObject` permission](/docs/lambda/faster-progress-polling#requirements) on the render bucket.
 
@@ -211,8 +210,6 @@ if (progress.captionTrack) {
   console.log(progress.captionTrack.captions);
 }
 ```
-
-:::
 
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 
