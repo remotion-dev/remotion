@@ -97,8 +97,6 @@ test('a position that is not in pixels still starts a move', () => {
 });
 
 test('a rotation of several layers has its own undo label', () => {
-	expect(getSelectedOutlineRotationActionLabel(1)).toBe('Rotate sequence');
-	expect(getSelectedOutlineRotationActionLabel(2)).toBe(
-		'Rotate selected sequences',
-	);
+	expect(getSelectedOutlineRotationActionLabel(1)).toBe('Rotate item');
+	expect(getSelectedOutlineRotationActionLabel(2)).toBe('Rotate items');
 });

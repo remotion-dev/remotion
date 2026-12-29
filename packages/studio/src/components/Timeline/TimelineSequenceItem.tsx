@@ -1021,7 +1021,7 @@ const TimelineSequenceItemInner: React.FC<{
 				],
 				setPropStatuses,
 				clientId: previewServerState.clientId,
-				actionLabel: newValue ? 'Hide sequence' : 'Show sequence',
+				actionLabel: newValue ? 'Hide item' : 'Show item',
 			});
 		},
 		[

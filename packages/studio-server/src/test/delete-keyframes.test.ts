@@ -11,6 +11,7 @@ import {setLiveEventsListener} from '../preview-server/live-events';
 import {deleteKeyframes} from '../preview-server/routes/delete-keyframes';
 import {
 	clearUndoStackForTests,
+	getSourceHistorySnapshot,
 	getUndoStack,
 	replaySourceHistory,
 } from '../preview-server/undo-stack';
@@ -134,6 +135,7 @@ test('deleteKeyframes batches sequence and effect deletes into one undo entry', 
 		expect(output).not.toContain('scale: 1');
 		expect(output).toContain('amount: 0.6');
 		expect(getUndoStack()).toHaveLength(1);
+		expect(getSourceHistorySnapshot().undoLabel).toBe('Delete 5 keyframes');
 
 		const entryId = getUndoStack().at(-1)!.id;
 		expect(replaySourceHistory('undo', entryId)).toEqual({

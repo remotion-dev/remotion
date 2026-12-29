@@ -310,10 +310,10 @@ export const resetSelectedTimelineProps = ({
 			clientId,
 			actionLabel:
 				effectChanges.length > 0
-					? 'Reset selected props'
+					? 'Reset props'
 					: sequencePropTargets.length > 1
-						? 'Reset selected sequence props'
-						: 'Reset sequence prop',
+						? 'Reset item props'
+						: 'Reset item prop',
 		};
 		if (changes.some((change) => change.sourceEdit?.type === 'playback-rate')) {
 			const preview = takePreview();
@@ -384,7 +384,7 @@ export const resetSelectedTimelineProps = ({
 				clientId,
 				actionLabel:
 					effectPropTargets.length > 1
-						? 'Reset selected effect props'
+						? 'Reset effect props'
 						: 'Reset effect prop',
 			}),
 		);

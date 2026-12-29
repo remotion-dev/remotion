@@ -23,7 +23,8 @@ Remotion Studio exposes WebMCP tools that allow an AI agent to inspect and steer
 - Get your current playhead position and playback state
 - Play, pause and seek
 - Set timeline zoom, playback rate, looping, volume and mute state
-- Resize Studio panels and show or hide each panel's inspector
+- Inspect and resize Studio panels and show or hide each panel's inspector
+- Check the update notification and hide it until tomorrow
 - See, select, add, move and remove guides
 - See, select, add and remove timeline markers
 - Install packages into the current project
@@ -706,6 +707,49 @@ Closes the specified panel and all its tabs. Requires two open panels.
   panelId: string;
 }
 ```
+
+### `get_update_notification`
+
+Reads the update indicator on the Settings button. Both panels share the same notification.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  type: 'update' | 'bugfixes' | null;
+}
+```
+
+#### `type`
+
+Studio returns `'update'` for a Remotion or Agent Skills update and `'bugfixes'` when Studio highlights known bug fixes.
+It returns `null` while the check is pending, when the indicator is hidden or when there is no update.
+Detached Studio, read-only Studio and remotion.new always return `null` for `type`.
+
+### `hide_update_until_tomorrow`
+
+Hides the indicator immediately, just like right-clicking the update icon and choosing "Hide until tomorrow".
+The update remains available under Settings → Updates.
+The call fails unless a connected interactive Studio shows a notification.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  hiddenUntil: number;
+}
+```
+
+#### `hiddenUntil`
+
+The next local midnight in milliseconds since the Unix epoch.
+Studio checks the saved time when it opens. If Studio stays open past midnight, the indicator stays hidden until the page reloads or Studio remounts.
 
 ### `get_sequences`
 

@@ -118,6 +118,7 @@ import {
 	validateCaptionOutputName,
 } from './Transcription/caption-output-name';
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
+import {useUpdateStatus} from './UpdateStatusContext';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
 import {
@@ -299,6 +300,7 @@ const useWebMcpPanelState = () => {
 	const renderQueueActions = useContext(RenderQueueActionsContext);
 	const renderJobRetry = useRenderJobRetry();
 	const staticFiles = useStaticFiles();
+	const {updateNotification} = useUpdateStatus();
 	const timelineSelectionRef = useCurrentTimelineSelectionStateAsRef();
 	const commitGuide = useCommitGuide();
 	const removeGuide = useRemoveGuide();
@@ -503,6 +505,7 @@ const useWebMcpPanelState = () => {
 		renderQueueActions,
 		renderJobRetry,
 		staticFiles,
+		updateNotification,
 		timelineSelectionRef,
 		commitGuide,
 		removeGuide,
@@ -1241,6 +1244,42 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 			return Promise.resolve({
 				compositions: serializeCompositionTree(tree),
 			});
+		},
+	},
+	{
+		scope: 'studio',
+		name: 'get_update_notification',
+		title: 'Get Studio update notification',
+		description:
+			'Read the update indicator on the Settings button. Returns null for the type when no notification is visible.',
+		inputSchema: {
+			type: 'object',
+			properties: {},
+			additionalProperties: false,
+		},
+		annotations: {readOnlyHint: true},
+		execute: (_, {updateNotification}) =>
+			Promise.resolve({type: updateNotification?.type ?? null}),
+	},
+	{
+		scope: 'studio',
+		name: 'hide_update_until_tomorrow',
+		title: 'Hide Studio update until tomorrow',
+		description:
+			'Hide the update indicator until Studio next loads after local midnight. Requires a connected interactive Studio. Updates remain available in Settings.',
+		inputSchema: {
+			type: 'object',
+			properties: {},
+			additionalProperties: false,
+		},
+		annotations: {readOnlyHint: false},
+		execute: (_, {updateNotification}) => {
+			if (!updateNotification) {
+				throw new Error('No update notification is visible.');
+			}
+
+			const hiddenUntil = flushSync(updateNotification.hideUntilTomorrow);
+			return Promise.resolve({hiddenUntil});
 		},
 	},
 	{

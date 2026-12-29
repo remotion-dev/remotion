@@ -52,6 +52,7 @@ import {
 	assetCompositionComponent,
 	emptyCompositionComponent,
 	getAllSchemaKeys,
+	getHistoryItemLabel,
 	getRequiredPackageForEffectImportPath,
 	getRequiredPackageForInsertableElement,
 	type BrowserStudioEffectOperations,
@@ -870,13 +871,16 @@ const createBoundBrowserStudioOperations = (
 		request,
 	) => controller.writeStaticFile(request, historyId);
 	const commitCodemodEdit = ({
+		actionLabel,
 		result,
 		undoRedoNavigation,
 	}: {
+		actionLabel: string;
 		result: CodemodNodeResult;
 		undoRedoNavigation: UndoRedoNavigation | null;
 	}) => {
 		return applyMutation({
+			actionLabel,
 			undoRedoNavigation,
 			timelineSelection: null,
 			nodePathMutationFiles: getNodePathMutationFiles(result),
@@ -1142,10 +1146,12 @@ const createBoundBrowserStudioOperations = (
 	};
 
 	const commitKeyframeMutations = ({
+		actionLabel,
 		includeChangedProps,
 		sequenceMutations,
 		effectMutations,
 	}: {
+		actionLabel: string;
 		includeChangedProps: boolean;
 		sequenceMutations: SequenceKeyframeMutation[];
 		effectMutations: EffectKeyframeMutation[];
@@ -1161,6 +1167,7 @@ const createBoundBrowserStudioOperations = (
 			: [];
 		let keyframeResults: KeyframeMutationResult[] = [];
 		const nodePathMutation = applyMutation({
+			actionLabel,
 			undoRedoNavigation: null,
 			timelineSelection: null,
 			mutate: (current) => {
@@ -1387,7 +1394,10 @@ const createBoundBrowserStudioOperations = (
 					})),
 				};
 
-	const saveEffectPropEdits = (edits: SaveMultipleEffectPropsEdit[]) => {
+	const saveEffectPropEdits = (
+		edits: SaveMultipleEffectPropsEdit[],
+		actionLabel: string,
+	) => {
 		if (edits.length === 0) {
 			throw new Error('No effect prop edits to save');
 		}
@@ -1458,6 +1468,7 @@ const createBoundBrowserStudioOperations = (
 			};
 		});
 		const nodePathMutation = applyMutation({
+			actionLabel,
 			undoRedoNavigation: null,
 			timelineSelection: null,
 			nodePathMutationFiles: finished.nodePathMutationFiles,
@@ -1498,6 +1509,7 @@ const createBoundBrowserStudioOperations = (
 					},
 				});
 				const nodePathMutation = applyMutation({
+					actionLabel: `Add ${result.editDetails[0].effectLabel}`,
 					undoRedoNavigation: null,
 					timelineSelection: null,
 					nodePathMutationFiles: getNodePathMutationFiles(result),
@@ -1541,6 +1553,10 @@ const createBoundBrowserStudioOperations = (
 					})),
 				});
 				const nodePathMutation = commitCodemodEdit({
+					actionLabel:
+						request.length === 1 && request[0].type === 'single-effect'
+							? `Delete ${result.editDetails[0].effectLabels[0]}`
+							: 'Delete effects',
 					result,
 					undoRedoNavigation: null,
 				});
@@ -1571,6 +1587,10 @@ const createBoundBrowserStudioOperations = (
 					})),
 				});
 				const nodePathMutation = commitCodemodEdit({
+					actionLabel:
+						request.length === 1
+							? `Duplicate ${result.editDetails[0].effectLabels[0]}`
+							: `Duplicate ${request.length} effects`,
 					result,
 					undoRedoNavigation: null,
 				});
@@ -1633,6 +1653,10 @@ const createBoundBrowserStudioOperations = (
 				}
 
 				const nodePathMutation = applyMutation({
+					actionLabel:
+						request.effects.length === 1
+							? `Paste ${result.editDetails[0].effectLabels[0]}`
+							: `Paste ${request.effects.length} effects`,
 					undoRedoNavigation: null,
 					timelineSelection: null,
 					nodePathMutationFiles: getNodePathMutationFiles(result),
@@ -1664,6 +1688,7 @@ const createBoundBrowserStudioOperations = (
 					toIndex: request.toIndex,
 				});
 				const nodePathMutation = commitCodemodEdit({
+					actionLabel: `Reorder ${result.editDetails[0].effectLabel}`,
 					result,
 					undoRedoNavigation: null,
 				});
@@ -1677,7 +1702,12 @@ const createBoundBrowserStudioOperations = (
 			}
 		},
 		saveEffectProps: async (request) => {
-			const {results, nodePathMutation} = saveEffectPropEdits([request]);
+			const {results, nodePathMutation} = saveEffectPropEdits(
+				[request],
+				request.type === 'value' && request.value === request.defaultValue
+					? `Reset effect ${request.key}`
+					: `Update effect ${request.key}`,
+			);
 			const {status, sequenceNodePath} = results[0];
 			return {
 				...status,
@@ -1686,7 +1716,7 @@ const createBoundBrowserStudioOperations = (
 			};
 		},
 		saveMultipleEffectProps: async (request) =>
-			saveEffectPropEdits(request.edits),
+			saveEffectPropEdits(request.edits, request.actionLabel),
 	};
 
 	const packageInstallation: BrowserStudioPackageInstallationOperations = {
@@ -1729,6 +1759,7 @@ const createBoundBrowserStudioOperations = (
 				})),
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `Delete ${getHistoryItemLabel(nodes.length, result.editDetails[0].nodeLabels[0])}`,
 				result,
 				undoRedoNavigation: null,
 			});
@@ -1763,6 +1794,7 @@ const createBoundBrowserStudioOperations = (
 				})),
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `Duplicate ${getHistoryItemLabel(nodes.length, result.editDetails[0].nodeLabels[0])}`,
 				result,
 				undoRedoNavigation: null,
 			});
@@ -1803,6 +1835,7 @@ const createBoundBrowserStudioOperations = (
 			const result = unwrapNodeCodemod({project, node: {filePath, nodePath}});
 			const {childNodePath} = result;
 			const nodePathMutation = applyMutation({
+				actionLabel: 'Unwrap',
 				undoRedoNavigation: null,
 				timelineSelection:
 					childNodePath === null
@@ -1864,6 +1897,7 @@ const createBoundBrowserStudioOperations = (
 					(remapping) => remapping.oldNodePath === null,
 				)?.newNodePath ?? null;
 			const nodePathMutation = applyMutation({
+				actionLabel: `Wrap in ${wrapper}`,
 				undoRedoNavigation: null,
 				timelineSelection:
 					insertedNodePath !== null
@@ -1951,6 +1985,8 @@ const createBoundBrowserStudioOperations = (
 			}
 
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel:
+					nodes.length === 1 ? 'Pre-compose item' : 'Pre-compose items',
 				result,
 				undoRedoNavigation: {
 					undoRoute: `/${compositionId}`,
@@ -1997,6 +2033,7 @@ const createBoundBrowserStudioOperations = (
 				sourceVersion: SourceFileVersion | null;
 			}[] = [];
 			const nodePathMutation = applyMutation({
+				actionLabel: `Split ${getHistoryItemLabel(sequences.length, result.editDetails[0].nodeLabels[0])}`,
 				undoRedoNavigation: null,
 				timelineSelection: null,
 				mutate: (current) => {
@@ -2049,6 +2086,7 @@ const createBoundBrowserStudioOperations = (
 				options: request.options,
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Create composition',
 				result,
 				undoRedoNavigation: request.undoRedoNavigation,
 			});
@@ -2075,6 +2113,7 @@ const createBoundBrowserStudioOperations = (
 				return {
 					success: true as const,
 					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Rename composition',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2100,6 +2139,7 @@ const createBoundBrowserStudioOperations = (
 				return {
 					success: true as const,
 					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Delete composition',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2131,6 +2171,7 @@ const createBoundBrowserStudioOperations = (
 				return {
 					success: true as const,
 					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Update composition metadata',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2159,6 +2200,7 @@ const createBoundBrowserStudioOperations = (
 			return {
 				success: true as const,
 				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Move composition',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2185,6 +2227,7 @@ const createBoundBrowserStudioOperations = (
 			return {
 				success: true as const,
 				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Create folder',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2212,6 +2255,7 @@ const createBoundBrowserStudioOperations = (
 			return {
 				success: true as const,
 				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Rename folder',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2238,6 +2282,7 @@ const createBoundBrowserStudioOperations = (
 			return {
 				success: true as const,
 				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Delete folder',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2266,6 +2311,7 @@ const createBoundBrowserStudioOperations = (
 			return {
 				success: true as const,
 				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Move folder',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2295,6 +2341,7 @@ const createBoundBrowserStudioOperations = (
 					: {position: request.position}),
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `Reorder ${getHistoryItemLabel(sourceNodePaths.length, result.editDetails[0].sequenceLabel)}`,
 				result,
 				undoRedoNavigation: null,
 			});
@@ -2315,6 +2362,7 @@ const createBoundBrowserStudioOperations = (
 	const keyframes: BrowserStudioKeyframeOperations = {
 		addEffectKeyframe: async (request) => {
 			const result = commitKeyframeMutations({
+				actionLabel: 'Add keyframe',
 				includeChangedProps: false,
 				sequenceMutations: [],
 				effectMutations: [
@@ -2387,7 +2435,9 @@ const createBoundBrowserStudioOperations = (
 					: effectKeyframes.length > 0
 						? [effectKeyframes]
 						: [];
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel: `${paste === null ? 'Add' : 'Paste'} ${count === 1 ? 'keyframe' : `${count} keyframes`}`,
 				includeChangedProps: true,
 				sequenceMutations: sequences.map((points) => ({
 					fileName: points[0].fileName,
@@ -2416,7 +2466,10 @@ const createBoundBrowserStudioOperations = (
 			};
 		},
 		deleteKeyframes: async ({sequenceKeyframes, effectKeyframes}) => {
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel:
+					count === 1 ? 'Delete keyframe' : `Delete ${count} keyframes`,
 				includeChangedProps: true,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
@@ -2455,7 +2508,9 @@ const createBoundBrowserStudioOperations = (
 			return {success: true, results: result.keyframeResults};
 		},
 		moveKeyframes: async ({sequenceKeyframes, effectKeyframes}) => {
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel: count === 1 ? 'Move keyframe' : `Move ${count} keyframes`,
 				includeChangedProps: true,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
@@ -2504,6 +2559,7 @@ const createBoundBrowserStudioOperations = (
 			effectKeyframes,
 		}) => {
 			const result = commitKeyframeMutations({
+				actionLabel: 'Update keyframe settings',
 				includeChangedProps: true,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
@@ -2555,6 +2611,7 @@ const createBoundBrowserStudioOperations = (
 				return {
 					success: true,
 					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Duplicate composition',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2594,6 +2651,7 @@ const createBoundBrowserStudioOperations = (
 						),
 					});
 				const nodePathMutation = applyMutation({
+					actionLabel: 'Update default props',
 					undoRedoNavigation: null,
 					timelineSelection: null,
 					nodePathMutationFiles: remappings
@@ -2622,6 +2680,7 @@ const createBoundBrowserStudioOperations = (
 					node: {filePath: absolutePath, nodePath},
 				});
 				const nodePathMutation = commitCodemodEdit({
+					actionLabel: 'Split audio from video',
 					result,
 					undoRedoNavigation: null,
 				});
@@ -2658,6 +2717,7 @@ const createBoundBrowserStudioOperations = (
 				importPath: null,
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Insert Basic captions',
 				result,
 				undoRedoNavigation: null,
 			});
@@ -2695,6 +2755,7 @@ const createBoundBrowserStudioOperations = (
 				],
 			});
 			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Remove video background',
 				result,
 				undoRedoNavigation: null,
 			});
@@ -2735,6 +2796,10 @@ const createBoundBrowserStudioOperations = (
 				});
 				const {changes} = result;
 				const nodePathMutation = applyMutation({
+					actionLabel:
+						request.element.type === 'component'
+							? `Add <${request.element.componentName}>`
+							: `Add ${request.element.type}`,
 					undoRedoNavigation: null,
 					timelineSelection:
 						result.insertedNodePath === null
@@ -3105,6 +3170,10 @@ const createBoundBrowserStudioOperations = (
 				}
 
 				const nodePathMutation = applyMutation({
+					actionLabel:
+						request.newComposition === null
+							? `Add ${element.displayName}`
+							: `Install ${element.displayName}`,
 					undoRedoNavigation: request.undoRedoNavigation,
 					timelineSelection: null,
 					mutate: () => nextProject,
@@ -3289,6 +3358,7 @@ const createBoundBrowserStudioOperations = (
 				: {...source.finish(false), appliedSequenceMutations: []};
 
 			const nodePathMutation = applyMutation({
+				actionLabel: request.actionLabel,
 				undoRedoNavigation: null,
 				timelineSelection: null,
 				nodePathMutationFiles: result.nodePathMutationFiles,

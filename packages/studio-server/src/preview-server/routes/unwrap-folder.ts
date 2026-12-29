@@ -60,7 +60,7 @@ export const unwrapFolderHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Delete folder "${folderPath}"`,
+					actionLabel: 'Delete folder',
 					entryType: 'delete-folder',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});
