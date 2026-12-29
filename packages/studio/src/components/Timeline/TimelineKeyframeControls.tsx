@@ -658,7 +658,13 @@ export const TimelineKeyframeControls: React.FC<{
 				}),
 			}),
 		],
-		[keyframeTiming, nodePathInfo, propStatusesRef, validatedLocation],
+		[
+			getCurrentFrame,
+			keyframeTiming,
+			nodePathInfo,
+			propStatusesRef,
+			validatedLocation,
+		],
 	);
 
 	return (
