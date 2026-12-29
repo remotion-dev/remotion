@@ -10,15 +10,13 @@ import {
 import type React from 'react';
 import {startEscapeCancelableCapturedPointerSession} from '../../helpers/escape-cancelable-pointer-session';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
-import {getCurrentFrame} from './imperative-state';
-import {scrollableRef, timelineRulerRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
+import type {TimelineRefs} from './timeline-refs';
 import {
 	getFrameFromX,
 	getFrameIncrementFromWidth,
 	getPlayheadSnapOffset,
-	getTimelineContentWidth,
 	SCROLL_INCREMENT,
-	startTimelineEdgeAutoScroll,
 } from './timeline-scroll-logic';
 import type {useAddMarker} from './use-add-marker';
 
@@ -36,11 +34,16 @@ export const TimelineRulerGestureContext = createContext<{
 }>({preview: null, shouldOpenMenu: () => true});
 
 const frameAtClientX = (
+	{getTimelineContentWidth, scrollableRef}: TimelineRefs,
 	clientX: number,
 	durationInFrames: number,
-	scrollable: HTMLDivElement,
 	playheadFrame: number,
 ) => {
+	const scrollable = scrollableRef.current;
+	if (!scrollable) {
+		return playheadFrame;
+	}
+
 	const width = getTimelineContentWidth();
 	const contentX =
 		clientX - scrollable.getBoundingClientRect().left + scrollable.scrollLeft;
@@ -59,12 +62,13 @@ const frameAtClientX = (
 };
 
 export const getTimelineRulerFrame = (
+	timelineRefs: TimelineRefs,
 	event: MouseEvent,
 	durationInFrames: number | null,
 	playheadFrame: number,
 ) => {
-	const ruler = timelineRulerRef.current?.getBoundingClientRect();
-	const scrollable = scrollableRef.current;
+	const ruler = timelineRefs.timelineRulerRef.current?.getBoundingClientRect();
+	const scrollable = timelineRefs.scrollableRef.current;
 	if (
 		!ruler ||
 		!scrollable ||
@@ -78,9 +82,9 @@ export const getTimelineRulerFrame = (
 	}
 
 	return frameAtClientX(
+		timelineRefs,
 		event.clientX,
 		durationInFrames,
-		scrollable,
 		playheadFrame,
 	);
 };
@@ -96,6 +100,9 @@ export const useTimelineRulerGesture = ({
 	readonly canAddMarker: boolean;
 	readonly addMarker: ReturnType<typeof useAddMarker>['addMarker'];
 }) => {
+	const timelineRefs = useTimelineRefs();
+	const {getCurrentFrame, startTimelineEdgeAutoScroll} = timelineRefs;
+
 	const {isPlaying, pause, play, seek} = PlayerInternals.usePlayerMethods();
 	const [preview, setPreview] = useState<MarkerRange | null>(null);
 	const cancelSession = useRef<(() => void) | null>(null);
@@ -120,11 +127,12 @@ export const useTimelineRulerGesture = ({
 		// Scrubbing moves the playhead, so snap both ends to its frame at pointer-down.
 		const initialPlayheadFrame = getCurrentFrame();
 		const start = getTimelineRulerFrame(
+			timelineRefs,
 			event.nativeEvent,
 			durationInFrames,
 			initialPlayheadFrame,
 		);
-		const scrollable = scrollableRef.current;
+		const scrollable = timelineRefs.scrollableRef.current;
 		if (
 			start === null ||
 			!scrollable ||
@@ -151,9 +159,9 @@ export const useTimelineRulerGesture = ({
 		});
 		const scrub = () => {
 			const end = frameAtClientX(
+				timelineRefs,
 				clientX,
 				durationInFrames,
-				scrollable,
 				initialPlayheadFrame,
 			);
 			if (end === previewFrame) return;
@@ -203,9 +211,9 @@ export const useTimelineRulerGesture = ({
 					);
 					if (didDrag && canDraw && released) {
 						const end = frameAtClientX(
+							timelineRefs,
 							up.clientX,
 							durationInFrames,
-							scrollable,
 							initialPlayheadFrame,
 						);
 						seek(end);

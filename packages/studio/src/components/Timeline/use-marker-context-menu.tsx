@@ -22,15 +22,11 @@ import {useEditorOpening} from '../use-default-editor-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
-import {getCurrentDuration} from './imperative-state';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import {
-	ensureFrameIsInViewport,
-	isCursorInViewport,
-} from './timeline-scroll-logic';
+import {useTimelineRefs, type TimelineRefs} from './timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
@@ -82,6 +78,7 @@ export const getMarkerTimes = (
 		durationInFrames,
 	}: Pick<EditorMarker, 'from' | 'endFrame' | 'durationInFrames'>,
 	compositionDuration: number,
+	{isCursorInViewport, ensureFrameIsInViewport}: TimelineRefs,
 ) => {
 	const canSeek = endFrame >= 0 && from < compositionDuration;
 	const times =
@@ -115,6 +112,7 @@ export const getMarkerTimes = (
 };
 
 export const useMarkerContextMenu = () => {
+	const timelineRefs = useTimelineRefs();
 	const selection = useCurrentTimelineSelectionStateAsRef();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const {takePreview} = useSequencePropPreview();
@@ -367,7 +365,8 @@ export const useMarkerContextMenu = () => {
 				const [current] = getEditorMarkers([track]);
 				for (const {id, label, goTo} of getMarkerTimes(
 					current,
-					getCurrentDuration(),
+					timelineRefs.getCurrentDuration(),
+					timelineRefs,
 				)) {
 					if (goTo) markerItems.push(action(id, label, goTo));
 				}
@@ -443,6 +442,7 @@ export const useMarkerContextMenu = () => {
 			propStatusesRef,
 			sequencesRef,
 			takePreview,
+			timelineRefs,
 		],
 	);
 };

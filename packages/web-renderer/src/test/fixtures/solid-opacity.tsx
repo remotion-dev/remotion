@@ -13,7 +13,9 @@ const colors = [
 	'#fefefe',
 	'#ddd',
 ];
-const opacities = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9];
+export const fillOpacities = [
+	0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.9, 0.99, 1,
+];
 
 const backdrops = [
 	'white',
@@ -30,7 +32,7 @@ const SolidOpacity = ({grouped}: {readonly grouped: boolean | null}) => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
-			{opacities.map((opacity, row) =>
+			{fillOpacities.map((opacity, row) =>
 				colors.map((backgroundColor, column) => (
 					<div
 						key={backgroundColor + opacity}
@@ -66,7 +68,7 @@ const SolidOpacity = ({grouped}: {readonly grouped: boolean | null}) => {
 export const solidOpacity = {
 	id: 'solid-opacity',
 	width: 160,
-	height: 160,
+	height: fillOpacities.length * 16,
 	fps: 30,
 	durationInFrames: backdrops.length,
 	component: () => <SolidOpacity grouped={false} />,
@@ -75,7 +77,6 @@ export const solidOpacity = {
 export const groupedOpacity = {
 	...solidOpacity,
 	id: 'grouped-solid-opacity',
-	durationInFrames: backdrops.length - 1,
 	component: () => <SolidOpacity grouped />,
 } as const;
 
@@ -83,7 +84,7 @@ const WrappedOpacity = () => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: backdrops[frame]}}>
-			{opacities.map((opacity, row) =>
+			{fillOpacities.map((opacity, row) =>
 				colors.map((color, column) => (
 					<div
 						key={color + opacity}
@@ -448,6 +449,7 @@ const CanvasTint = () => {
 export const canvasTint = {
 	...solidOpacity,
 	id: 'canvas-tint',
+	height: 160,
 	durationInFrames: 5,
 	component: CanvasTint,
 } as const;

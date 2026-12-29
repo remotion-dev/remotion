@@ -255,7 +255,6 @@ export const drawZoomedOpacityGroup = (
 		return drawOpacityGroup(context, drawable, {
 			left: Math.round(matrix.a * left + matrix.e),
 			top: Math.round(matrix.d * top + matrix.f),
-			scale: 1,
 			projection,
 		});
 	} finally {

@@ -1,9 +1,10 @@
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
 import {CURRENT_COLOR, FAIL_COLOR} from '../../helpers/colors';
-import {pushUrl} from '../../helpers/url-state';
+import {getTabRoute, pushUrl} from '../../helpers/url-state';
 import {ActionTooltip} from '../ActionTooltip';
 import {InlineAction} from '../InlineAction';
 import {Row, Spacing} from '../layout';
+import {usePanelActions} from '../panel-menu-items';
 import {useSelectAsset} from '../use-select-asset';
 import type {CaptionJob} from './caption-job-types';
 import {RenderQueueContext} from './context';
@@ -76,6 +77,7 @@ export const CaptionQueueItem: React.FC<{
 }> = ({job, selected}) => {
 	const {removeCaptionJob} = useContext(RenderQueueContext);
 	const selectAsset = useSelectAsset();
+	const {openBeside} = usePanelActions();
 
 	const scrollCurrentIntoView = useCallback(() => {
 		document
@@ -83,18 +85,26 @@ export const CaptionQueueItem: React.FC<{
 			?.scrollIntoView({behavior: 'smooth'});
 	}, []);
 
-	const onClick = useCallback(() => {
-		if (job.status !== 'done') {
-			return;
-		}
+	const onClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (job.status !== 'done') {
+				return;
+			}
 
-		if (job.target !== null) {
-			return;
-		}
+			if (job.target !== null) {
+				return;
+			}
 
-		selectAsset(job.outName);
-		pushUrl(`/assets/${job.outName}`);
-	}, [job, selectAsset]);
+			if (event.altKey) {
+				openBeside({type: 'asset', asset: job.outName});
+				return;
+			}
+
+			selectAsset(job.outName);
+			pushUrl(getTabRoute({type: 'asset', asset: job.outName}));
+		},
+		[job, openBeside, selectAsset],
+	);
 
 	useEffect(() => {
 		if (selected) {

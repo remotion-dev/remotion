@@ -1,5 +1,6 @@
 import {
 	useCallback,
+	useContext,
 	useImperativeHandle,
 	useMemo,
 	useRef,
@@ -20,6 +21,7 @@ import {
 	CompositionManager,
 	CompositionManagerRefContext,
 	CompositionSetters,
+	StudioCanvasContext,
 } from './CompositionManagerContext';
 import type {BaseMetadata} from './CompositionManagerContext.js';
 import {CompositionRegistryProvider} from './CompositionRegistryProvider.js';
@@ -68,9 +70,12 @@ export const CompositionManagerProvider = ({
 		registry.getSnapshot,
 		registry.getSnapshot,
 	);
-	const [canvasContent, setCanvasContent] = useState<CanvasContent | null>(
+	const studioCanvas = useContext(StudioCanvasContext);
+	const [content, setContent] = useState<CanvasContent | null>(
 		initialCanvasContent,
 	);
+	const canvasContent = studioCanvas ? studioCanvas.canvasContent : content;
+	const setCanvasContent = studioCanvas?.setCanvasContent ?? setContent;
 	const [loadedAssetMetadata, setCurrentAssetMetadata] =
 		useState<AssetPreviewMetadata | null>(null);
 	const currentAssetMetadata =
@@ -140,14 +145,18 @@ export const CompositionManagerProvider = ({
 		[registry],
 	);
 
-	useImperativeHandle(compositionsRef, () => {
-		return {
-			getCompositions: () => {
-				flushSnapshotRef.current?.();
-				return registry.getSnapshot().compositions;
-			},
-		};
-	}, [registry]);
+	useImperativeHandle(
+		studioCanvas?.active === false ? null : compositionsRef,
+		() => {
+			return {
+				getCompositions: () => {
+					flushSnapshotRef.current?.();
+					return registry.getSnapshot().compositions;
+				},
+			};
+		},
+		[registry],
+	);
 
 	const compositionManagerSetters = useMemo(
 		(): CompositionManagerSetters => ({
@@ -155,7 +164,7 @@ export const CompositionManagerProvider = ({
 			setCurrentAssetMetadata,
 			onlyRenderComposition,
 		}),
-		[onlyRenderComposition],
+		[onlyRenderComposition, setCanvasContent],
 	);
 
 	const compositionManagerContextValue =

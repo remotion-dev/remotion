@@ -11,7 +11,7 @@ import {
 	TIMELINE_CHILD_TRANSITION_SEAM_Y,
 } from './get-timeline-scene-clip-path';
 import {MaxTimelineTracksReached} from './MaxTimelineTracks';
-import {timelineDurationRef, timelineLayerLayoutsRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import type {TimelineSceneRange} from './timeline-series-layout';
 import {getTimelineSequenceHeight} from './timeline-track-groups';
 import {TimelineExpandedTrackKeyframes} from './TimelineExpandedTrackKeyframes';
@@ -198,6 +198,8 @@ const TimelineTrackRowLayout: React.FC<{
 const TimelineTracksInner: React.FC<{
 	readonly hasBeenCut: boolean;
 }> = ({hasBeenCut}) => {
+	const {timelineDurationRef, timelineLayerLayoutsRef} = useTimelineRefs();
+
 	const {rows, tracksEnd, virtualItems} = useTimelineVirtualization();
 	const windowWidth = useContext(TimelineWidthContext);
 	const renderWindow = useContext(TimelineViewportContext);

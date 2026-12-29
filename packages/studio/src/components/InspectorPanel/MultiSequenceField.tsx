@@ -296,7 +296,7 @@ export const MultiSequenceField: React.FC<{
 							? setPropStatuses
 							: owner.setPropStatuses,
 						clientId: previewServerState.clientId,
-						actionLabel: `Update ${field.description ?? field.key} on selected sequences`,
+						actionLabel: `Update ${field.description ?? field.key} on items`,
 					});
 				})
 					.then((response) => {

@@ -2,7 +2,11 @@ import {test, expect} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {cropGridCell, expectNativePixels} from './expect-native-pixels';
+import {
+	cropGridCell,
+	expectNativePixels,
+	expectNativePixelsWithRounding,
+} from './expect-native-pixels';
 import {borderedShadow} from './fixtures/bordered-shadow';
 import {compareNativePixels} from './native-reference';
 
@@ -29,7 +33,8 @@ test.runIf(server.browser === 'chromium')(
 			width: 208,
 			height: 172,
 		});
-		await expectNativePixels({
+		await expectNativePixelsWithRounding({
+			maxRgbDelta: 1,
 			columns: 2,
 			cases: [36, 37, 38, 39, 40, 41].map((frame) => ({
 				composition,

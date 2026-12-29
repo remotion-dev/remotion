@@ -1,6 +1,7 @@
 import type {StudioKeyboardShortcutAction} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {keyboardEventMatchesAction} from '../components/keyboard-shortcuts';
+import {ActivePanelContext} from '../state/editor-panels';
 import type {KeyEventType, RegisteredKeybinding} from '../state/keybindings';
 import {KeybindingContext} from '../state/keybindings';
 import {
@@ -26,7 +27,8 @@ export const useKeybinding = () => {
 	const [paneId] = useState(() => String(Math.random()));
 	const context = useContext(KeybindingContext);
 	const dialog = useContext(StudioDialogContext);
-	const {isHighestContext} = useZIndex();
+	const active = useContext(ActivePanelContext);
+	const isHighestContext = useZIndex().isHighestContext && active;
 
 	const registerKeybinding = useCallback(
 		(
@@ -49,7 +51,10 @@ export const useKeybinding = () => {
 				  }
 			),
 		) => {
-			if (!isHighestContext && !options.keepRegisteredWhenNotHighestContext) {
+			if (
+				!active ||
+				(!isHighestContext && !options.keepRegisteredWhenNotHighestContext)
+			) {
 				return {
 					unregister: () => undefined,
 				};
@@ -103,7 +108,7 @@ export const useKeybinding = () => {
 				unregister: () => context.unregisterKeybinding(toRegister),
 			};
 		},
-		[context, dialog, isHighestContext, paneId],
+		[context, dialog, isHighestContext, paneId, active],
 	);
 
 	useEffect(() => {

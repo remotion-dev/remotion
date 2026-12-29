@@ -15,6 +15,7 @@ import {PicIcon} from '../../icons/frame';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {SetSelectedModalContext} from '../../state/modals';
 import {fixLinkClassName} from '../fix-link-style';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
@@ -197,8 +198,9 @@ export const CompositionDefaultPropsSection: React.FC<{
 		'composition-default-props',
 	);
 	const pendingScroll = useRef<(() => void) | null>(null);
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		expandDefaultPropsEditorRef,
+		activePanel ? expandDefaultPropsEditorRef : null,
 		() => (onExpanded) => {
 			if (expanded) {
 				onExpanded();

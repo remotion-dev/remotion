@@ -6,6 +6,7 @@ import {renderFramesOnWeb} from '../render-still-on-web';
 import {
 	cropGridCell,
 	expectNativePixels,
+	expectNativePixelsWithRounding,
 	makeNativeGrid,
 	expectExactPixels,
 } from './expect-native-pixels';
@@ -22,7 +23,13 @@ test.for([0, 2, 3, 4, 8])(
 			return;
 		}
 
-		await expectNativePixels({composition: roundedFills, frame, scale: 1});
+		await expectNativePixelsWithRounding({
+			composition: roundedFills,
+			frame,
+			scale: 1,
+			// Only frame 8 fades the rounded box.
+			maxRgbDelta: frame === 8 ? 1 : 0,
+		});
 	},
 );
 

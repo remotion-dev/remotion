@@ -64,7 +64,7 @@ export const addCompositionHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Create composition "${request.options.newId}"`,
+					actionLabel: 'Create composition',
 					entryType: 'new-composition',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

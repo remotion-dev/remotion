@@ -362,12 +362,6 @@ export const addKeyframes = ({
 		});
 	}
 
-	const [firstKeyframe] =
-		sequenceKeyframes.length > 0 ? sequenceKeyframes : effectKeyframes;
-	if (!firstKeyframe) {
-		throw new Error('No keyframes were specified for adding');
-	}
-
 	const filesWithRemappings = snapshots
 		.filter((snapshot) => snapshot.nodePathRemappings.length > 0)
 		.map((snapshot) => ({
@@ -386,7 +380,7 @@ export const addKeyframes = ({
 		remotionRoot,
 		actionLabel:
 			totalKeyframes === 1
-				? `${action} ${firstKeyframe.key} keyframe at frame ${firstKeyframe.frame}`
+				? `${action} keyframe`
 				: `${action} ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0

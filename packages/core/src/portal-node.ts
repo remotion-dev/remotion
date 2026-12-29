@@ -1,56 +1,50 @@
-let _portalNode: null | HTMLElement = null;
-let portalNodeCurrentScale = 1;
-let portalNodeCurrentScaleListeners: (() => void)[] = [];
+import {createContext, useContext} from 'react';
+import {createRegistryStore} from './registry-store.js';
 
-export const getPortalNodeCurrentScale = () => portalNodeCurrentScale;
+export const createCompositionPortal = () => {
+	let node: HTMLElement | null = null;
+	const scale = createRegistryStore(1);
 
-export const subscribeToPortalNodeCurrentScale = (listener: () => void) => {
-	portalNodeCurrentScaleListeners.push(listener);
+	return {
+		scale,
+		getNode: () => {
+			if (!node) {
+				if (typeof document === 'undefined') {
+					throw new Error(
+						'Tried to call an API that only works in the browser from outside the browser',
+					);
+				}
 
-	return () => {
-		portalNodeCurrentScaleListeners = portalNodeCurrentScaleListeners.filter(
-			(currentListener) => currentListener !== listener,
-		);
+				node = document.createElement('div');
+				Object.assign(node.style, {
+					position: 'absolute',
+					inset: '0px',
+					width: '100%',
+					height: '100%',
+					display: 'flex',
+					flexDirection: 'column',
+				});
+			}
+
+			return node;
+		},
 	};
 };
 
-export const setPortalNodeCurrentScale = (scale: number) => {
-	if (portalNodeCurrentScale === scale) {
-		return;
-	}
+const defaultPortal = createCompositionPortal();
 
-	portalNodeCurrentScale = scale;
-	for (const listener of portalNodeCurrentScaleListeners) {
-		listener();
-	}
-};
+export const CompositionPortalContext = createContext(defaultPortal);
+export const useCompositionPortal = () => useContext(CompositionPortalContext);
 
 export const portalNode = () => {
-	if (!_portalNode) {
-		if (typeof document === 'undefined') {
-			throw new Error(
-				'Tried to call an API that only works in the browser from outside the browser',
-			);
-		}
-
-		_portalNode = document.createElement('div');
-		_portalNode.style.position = 'absolute';
-		_portalNode.style.top = '0px';
-		_portalNode.style.left = '0px';
-		_portalNode.style.right = '0px';
-		_portalNode.style.bottom = '0px';
-		_portalNode.style.width = '100%';
-		_portalNode.style.height = '100%';
-		_portalNode.style.display = 'flex';
-		_portalNode.style.flexDirection = 'column';
-
+	const node = defaultPortal.getNode();
+	if (!node.parentNode) {
 		const containerNode = document.createElement('div');
 		containerNode.style.position = 'fixed';
-		containerNode.style.top = -999999 + 'px';
-		containerNode.appendChild(_portalNode);
-
+		containerNode.style.top = '-999999px';
+		containerNode.appendChild(node);
 		document.body.appendChild(containerNode);
 	}
 
-	return _portalNode;
+	return node;
 };

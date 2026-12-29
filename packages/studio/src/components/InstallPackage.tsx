@@ -127,7 +127,7 @@ export const InstallPackageSettings: React.FC<{
 
 	const {registerKeybinding} = useKeybinding();
 	useEffect(() => {
-		if (disabled) {
+		if (disabled || !footerContainer) {
 			return;
 		}
 
@@ -146,7 +146,7 @@ export const InstallPackageSettings: React.FC<{
 		return () => {
 			enter.unregister();
 		};
-	}, [disabled, onClick, registerKeybinding]);
+	}, [disabled, footerContainer, onClick, registerKeybinding]);
 	const installablePackages = Object.entries(installableMap).filter(
 		([, install]) => install,
 	);

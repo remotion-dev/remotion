@@ -1,7 +1,8 @@
 import type {EditorMarker} from '@remotion/sdk';
-import React, {useLayoutEffect} from 'react';
+import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT, WHITE} from '../../helpers/colors';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
 import {requestFocusInspectorField} from '../Timeline/focus-inspector-field';
 import {
@@ -64,20 +65,24 @@ export const InlineMarkerEditor: React.FC<{
 	)?.children;
 	const {stepBackSelection, clearSelection} = useTimelineSelection();
 	const status = commentStatus?.status;
+	const active = useContext(ActivePanelContext);
+	const wasActive = useRef(active);
 
 	useLayoutEffect(() => {
-		if (!status) return;
-		if (status !== 'static') {
+		const lostFocus = wasActive.current && !active;
+		wasActive.current = active;
+		if (lostFocus || (status && status !== 'static')) {
 			stepBackSelection(false);
 			return;
 		}
 
+		if (!active || !status) return;
 		requestFocusInspectorField({
 			fieldKey: selection.key,
 			nodePath,
 			block: 'nearest',
 		});
-	}, [nodePath, selection, status, stepBackSelection]);
+	}, [active, nodePath, selection, status, stepBackSelection]);
 
 	const {controls: markerControls} = sequence;
 	if (!markerControls) return null;

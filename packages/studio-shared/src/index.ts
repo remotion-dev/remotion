@@ -4,6 +4,7 @@ export type {
 } from './source-file-version';
 export {getConflictingOutputPaths} from './get-conflicting-output-paths';
 export {getConvertOutputPath} from './get-convert-output-path';
+export {getHistoryItemLabel} from './get-history-item-label';
 export {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
 export {
 	getPortableDownloadFilename,
@@ -36,6 +37,7 @@ export {
 	CompositionComponentInfoRequest,
 	CompositionComponentInfoResponse,
 	CompositionEditResponse,
+	CompositionRename,
 	ComponentProp,
 	ConvertFigmaClipboardToSvgRequest,
 	ConvertFigmaClipboardToSvgResponse,

@@ -8,6 +8,7 @@ type PositionedEntry = {id: string; operationId: string; position: number};
 type PendingOperation = {
 	kind: 'edit' | HistoryDirection;
 	target: string | null;
+	actionLabel: string | null;
 	position: number;
 	confirmed: boolean;
 };
@@ -21,6 +22,8 @@ let backend: SourceHistorySnapshot = {
 	lastEditId: null,
 	undo: [],
 	redo: [],
+	undoLabel: null,
+	redoLabel: null,
 };
 let positions = new Map<string, number>();
 let lastCommittedEdit = 0;
@@ -35,6 +38,14 @@ let view = {
 
 export const getSourceHistoryView = () => view;
 export const getConfirmedSourceHistory = () => backend;
+
+export const getSourceHistoryLabel = (id: string) => {
+	// An optimistic undo or redo can already have moved the entry to the other stack.
+	if (backend.undo.at(-1)?.id === id) return backend.undoLabel;
+	if (backend.redo.at(-1)?.id === id) return backend.redoLabel;
+	return pending.get(id)?.actionLabel ?? null;
+};
+
 const getObservedSourceRedoMoves = () => {
 	const moves = new Set(backend.redo.map((entry) => entry.operationId));
 	for (const [id, operation] of pending) {
@@ -182,10 +193,12 @@ export const reserveSourceHistory = (
 	id: string,
 	kind: PendingOperation['kind'],
 	target: string | null,
+	actionLabel: string | null,
 ) => {
 	pending.set(id, {
 		kind,
 		target,
+		actionLabel,
 		position: reserveHistoryPosition(),
 		confirmed: false,
 	});

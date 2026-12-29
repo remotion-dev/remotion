@@ -5,6 +5,7 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {getFileManagerName} from '../../helpers/get-file-manager-name';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {usePanelActions} from '../panel-menu-items';
 import {openInFileExplorer} from '../RenderQueue/actions';
 import {RenderQueueActionsContext} from '../RenderQueue/context';
 import {getRenderJobForOutput} from '../RenderQueue/get-render-job-for-output';
@@ -19,6 +20,7 @@ export const useAssetTimelineContextMenu = (): (() =>
 	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {getJobs} = useContext(RenderQueueActionsContext);
+	const {openItem} = usePanelActions();
 
 	return useCallback(() => {
 		const {canvasContent} = compositionManagerRef.current;
@@ -43,14 +45,14 @@ export const useAssetTimelineContextMenu = (): (() =>
 			canvasContent.type === 'output-blob' ||
 			getBrowserStudioOperations() !== null
 		) {
-			return [copyContextItem];
+			return [openItem(canvasContent), copyContextItem];
 		}
 
 		let onClick: () => void;
 		if (canvasContent.type === 'output') {
 			const job = getRenderJobForOutput({jobs: getJobs(), canvasContent});
 			if (!job) {
-				return [copyContextItem];
+				return [openItem(canvasContent), copyContextItem];
 			}
 
 			onClick = () => openRenderOutputInFileExplorer(job);
@@ -86,7 +88,8 @@ export const useAssetTimelineContextMenu = (): (() =>
 					previewServerState.type !== 'connected',
 				onClick,
 			},
+			openItem(canvasContent),
 			copyContextItem,
 		];
-	}, [compositionManagerRef, getJobs, previewServerState.type]);
+	}, [compositionManagerRef, getJobs, openItem, previewServerState.type]);
 };

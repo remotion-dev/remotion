@@ -61,14 +61,12 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
-import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint, hasLocalLayers} from './inset-paint';
 import {isHiddenInComposition} from './is-hidden-in-composition';
 import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {isGradientMask} from './mask-image';
 import {
-	drawWebKitOpacityFill,
 	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
@@ -86,10 +84,6 @@ import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
-
-// Only opacity groups containing a WebKit SVG fallback need the extra
-// readback for the final blend. Each layer owns a fresh canvas.
-const svgFilterSurfaces = new WeakSet<OffscreenCanvas>();
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
@@ -823,11 +817,6 @@ export const processNode = async ({
 		totalMatrix.c === 0 &&
 		totalMatrix.is2D;
 	const plainOpacity = unfilteredOpacity && unitTransform;
-	const singleFill =
-		plainOpacity && isSingleBackgroundFill(element, computedStyle);
-	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
-	// instead matches the image composite. The inner layer must not apply
-	// opacity a second time.
 	const userAgent =
 		hasBackdrop ||
 		unfilteredOpacity ||
@@ -835,11 +824,10 @@ export const processNode = async ({
 		precompositing.needsFilterPrecompositing
 			? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 			: '';
-	const canDistributeOpacity =
-		plainOpacity &&
-		precompositing.needsIsolation &&
-		/Chrome\/|Chromium\//.test(userAgent);
-	const applyOpacityToFill = canDistributeOpacity && singleFill;
+	// Only the outer group owns opacity. A single paint can apply it directly.
+	const canDistributeOpacity = plainOpacity && precompositing.needsIsolation;
+	const applyOpacityToFill =
+		canDistributeOpacity && isSingleBackgroundFill(element, computedStyle);
 	const applyOpacityToChild =
 		canDistributeOpacity &&
 		wrapsSingleFill(element, computedStyle, internalState.visibility);
@@ -1883,8 +1871,6 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const fadingBackdrop =
-			fadingPanel && layerScale === scale && !fullLayer.projectedRect;
 		const blendBackdrop =
 			precompositing.needsBlendMode !== null &&
 			!precompositing.needsMaskImage &&
@@ -2187,8 +2173,6 @@ export const processNode = async ({
 				signal: internalState.rasterImageLoaderState.signal,
 			}));
 		const svgFilteredLayer = Boolean(canvasLayer || paintedFilter);
-		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))
-			svgFilterSurfaces.add(context.canvas);
 		if (canvasLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
@@ -2477,65 +2461,11 @@ export const processNode = async ({
 				drawOpacityGroup(context, drawable, {
 					left,
 					top,
-					scale: 1,
 					projection: totalMatrix,
 				})
 			)
 				return;
 
-			if (
-				(finalOpacity ||
-					rasterizeInDeviceSpace ||
-					// A rectangular backdrop fills the group, even without children.
-					// Rounded panels already have partially covered edge pixels.
-					(projectedBackdrop &&
-						opacity < 1 &&
-						unitTransform &&
-						computedStyle.borderRadius === '0px') ||
-					(plainOpacity &&
-						!fadingBackdrop &&
-						needsGroup &&
-						// Direct text needs the same group rounding as text inside a span.
-						(element.childElementCount > 0 || element.textContent?.trim()))) &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
-				(scale === 1 ||
-					(scale > 1 &&
-						(computedStyle.backgroundClip.includes('text') ||
-							textAncestorY !== internalState.textAncestorY ||
-							element.childElementCount === 0) &&
-						totalMatrix.isIdentity)) &&
-				destinationRect.width * scale === drawable.width &&
-				destinationRect.height * scale === drawable.height &&
-				layerPixelWidth === drawable.width &&
-				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, {
-					left,
-					top,
-					scale,
-					projection: null,
-				})
-			)
-				return;
-			if (
-				(singleFill ||
-					(plainOpacity &&
-						needsGroup &&
-						svgFilterSurfaces.has(tempContext.canvas))) &&
-				layerPixelWidth === drawable.width &&
-				layerPixelHeight === drawable.height &&
-				drawWebKitOpacityFill(userAgent, {
-					preserveOrigin: null,
-					drawable,
-					context,
-					fitted: {
-						left,
-						top,
-						width: destinationRect.width,
-						height: destinationRect.height,
-					},
-				})
-			)
-				return;
 			// A projected bitmap has already been resampled to the destination grid.
 			context.drawImage(
 				drawable,
@@ -2693,28 +2623,6 @@ export const processNode = async ({
 		return preserve3d
 			? {type: 'continue', cleanupAfterChildren: null}
 			: {type: 'skip-children'};
-	}
-
-	// Snap both edges independently, just as for layout boxes. Transformed
-	// fills and scaled exports can have fractional device-pixel coverage.
-	if (
-		(singleFill ||
-			(context.globalAlpha < 1 &&
-				isSingleBackgroundFill(element, computedStyle))) &&
-		!transforms.hasCssTransform &&
-		scale === 1 &&
-		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
-		// Chromium snaps the solid once in drawBackground, after restoring
-		// scroll offsets. Keep its original measured edges until then.
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
-		!hasTranslatedBounds(element, null)
-	) {
-		rect.width = Math.round(rect.right) - Math.round(rect.left);
-		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
-		rect.x = Math.round(rect.x);
-		rect.y = Math.round(rect.y);
 	}
 
 	// A flat solid in an accelerated preserve-3d group is still a compositor

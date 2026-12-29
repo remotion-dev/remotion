@@ -371,7 +371,10 @@ export const insertCompositionElementHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Add ${elementLabel}`,
+				actionLabel:
+					element.type === 'marker' || element.type === 'composition'
+						? `Add ${element.type}`
+						: `Add ${elementLabel}`,
 				entryType: 'insert-composition-element',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

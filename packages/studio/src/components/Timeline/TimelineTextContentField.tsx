@@ -1,5 +1,11 @@
 import {parsePath} from '@remotion/paths';
-import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import React, {
+	useContext,
+	useCallback,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
@@ -10,6 +16,7 @@ import type {
 	TimelineFieldOnDragValueChange,
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {RemTextarea} from '../NewComposition/RemTextarea';
 import {
 	registerCommitPendingInspectorField,
@@ -63,6 +70,7 @@ export const TimelineTextContentField: React.FC<{
 	onSave,
 	propStatus,
 }) => {
+	const active = useContext(ActivePanelContext);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const [valid, setValid] = useState(true);
 	const currentValue = String(effectiveValue ?? '');
@@ -138,6 +146,10 @@ export const TimelineTextContentField: React.FC<{
 	const setInputRef = useCallback(
 		(element: HTMLTextAreaElement | null) => {
 			inputRef.current = element;
+			if (!active) {
+				return;
+			}
+
 			registerFocusInspectorFieldElement({
 				element,
 				fieldKey: field.key,
@@ -149,7 +161,7 @@ export const TimelineTextContentField: React.FC<{
 				nodePath,
 			});
 		},
-		[commitPending, field.key, nodePath],
+		[active, commitPending, field.key, nodePath],
 	);
 
 	const onChange = useCallback(

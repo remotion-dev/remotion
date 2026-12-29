@@ -55,6 +55,7 @@ import {
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
+import {useTimelineRefs} from './timeline-refs';
 import {getVisibleTimelineTrimLimitReason} from './timeline-trim-limit-reason';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
@@ -855,12 +856,10 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 				dragState.mode === 'rolling'
 					? 'Roll edit'
 					: dragState.mode === 'source-only'
-						? numberOfTargets > 1
-							? 'Adjust source start of selected sequences'
-							: 'Adjust source start'
+						? 'Change source start'
 						: numberOfTargets > 1
-							? 'Resize selected sequences'
-							: 'Resize sequence',
+							? 'Resize items'
+							: 'Resize item',
 		});
 	}, []);
 
@@ -1600,6 +1599,8 @@ export const useTimelineSequenceFromDrag = ({
 	readonly timelineDurationInFrames: number;
 	readonly onDragEnd: (wasDragged: boolean) => void;
 }) => {
+	const timelineRefs = useTimelineRefs();
+
 	const {
 		setPropStatuses,
 		setPropStatusesBatch,
@@ -1790,10 +1791,7 @@ export const useTimelineSequenceFromDrag = ({
 					),
 				},
 				clientId: latestServerState.clientId,
-				actionLabel:
-					move.nodePathInfos.length > 1
-						? 'Move selected sequences'
-						: 'Move sequence',
+				actionLabel: move.nodePathInfos.length > 1 ? 'Move items' : 'Move item',
 			});
 		},
 		[clearDraggedKeyframes, currentSelection, updateSnapFrameRef],
@@ -1856,6 +1854,7 @@ export const useTimelineSequenceFromDrag = ({
 					)
 				: [latestNodePathInfo.sequenceSubscriptionKey];
 			const trackMove = createTrackMove({
+				timelineRefs,
 				snappingEnabled: latestRef.current.editorSnapping,
 				tracks,
 				sources: move.canMove
@@ -2031,16 +2030,17 @@ export const useTimelineSequenceFromDrag = ({
 				});
 		},
 		[
+			timelineDurationInFrames,
+			windowWidth,
 			currentSelection,
 			calculateTimeline,
-			overrideIdToNodePathMappingsRef,
-			finishDrag,
-			propStatusesRef,
 			sequencesRef,
-			setDraggedKeyframes,
-			timelineDurationInFrames,
+			overrideIdToNodePathMappingsRef,
+			timelineRefs,
+			propStatusesRef,
 			updateSnapFrameRef,
-			windowWidth,
+			setDraggedKeyframes,
+			finishDrag,
 		],
 	);
 
@@ -2210,8 +2210,7 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 			movedKeyframes: null,
 			changes,
 			clientId: latestServerState.clientId,
-			actionLabel:
-				changes.length > 1 ? 'Resize selected sequences' : 'Resize sequence',
+			actionLabel: changes.length > 1 ? 'Resize items' : 'Resize item',
 		});
 	}, []);
 

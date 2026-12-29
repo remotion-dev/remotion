@@ -7,11 +7,7 @@ import {FilmIcon} from '../../icons/video';
 import {SetSelectedModalContext} from '../../state/modals';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {precomposeJsxNodes} from '../precompose-jsx-nodes-api';
-import {
-	getCurrentDimensions,
-	getCurrentDuration,
-	getCurrentFps,
-} from '../Timeline/imperative-state';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {InspectorQuickAction} from './common';
 
@@ -31,6 +27,9 @@ export const SequencePrecomposeAction: React.FC<{
 	}[];
 	readonly sourceActionsDisabled: boolean;
 }> = ({targets, sourceActionsDisabled}) => {
+	const {getCurrentDimensions, getCurrentFps, getCurrentDuration} =
+		useTimelineRefs();
+
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
@@ -155,6 +154,9 @@ export const SequencePrecomposeAction: React.FC<{
 		hasTransition,
 		setSelectedModal,
 		targets,
+		getCurrentDimensions,
+		getCurrentDuration,
+		getCurrentFps,
 	]);
 
 	if (!canChangeSource || hasConnectedComposition || targets.length === 0) {

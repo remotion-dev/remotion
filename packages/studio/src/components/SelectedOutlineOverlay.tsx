@@ -75,12 +75,12 @@ import {
 	getKeyframeLocalFrame,
 	getKeyframeSourceFrame,
 } from './Timeline/get-timeline-keyframes';
-import {getCurrentFrame as getTimelineFrame} from './Timeline/imperative-state';
 import {
 	getKeyframeRanges,
 	getLayerKeyframeTiming,
 	withKeyframeTiming,
 } from './Timeline/sequence-keyframe-timing';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
@@ -684,7 +684,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 		targetsByKey,
 		hoveredNodePathKey,
 	} = useCanvasOutlines({
-		contentRoot: Internals.portalNode(),
+		contentRoot: Internals.useCompositionPortal().getNode(),
 		selectableOutlines,
 		sequences,
 		frame,
@@ -749,6 +749,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 	const hoveredSequence = useTimelineSequenceHoverState();
 	const isFullscreen = useIsFullscreen();
 	const {getCurrentFrame} = PlayerInternals.usePlayerMethods();
+	const {getCurrentFrame: getTimelineFrame} = useTimelineRefs();
 	const [draggingOutline, setDraggingOutline] = useState(false);
 	const [canvasContextMenuOpen, setCanvasContextMenuOpen] = useState(false);
 	const previewSelectionAvailable =
@@ -1058,6 +1059,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			getMoveOfOutlines,
 			getOutlineSelection,
 			getSelectableOutlinesAtFrame,
+			getTimelineFrame,
 		],
 	);
 	const getOutlineScale = useCallback<GetSelectedOutlineScale>(
@@ -1102,6 +1104,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			getSelectableOutlinesAtFrame,
 			previewServerState,
 			propStatuses,
+			getTimelineFrame,
 		],
 	);
 	const getOutlineRotation = useCallback<GetSelectedOutlineRotation>(
@@ -1144,6 +1147,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			manuallyEnabledSequenceKeys,
 			previewServerState,
 			propStatuses,
+			getTimelineFrame,
 		],
 	);
 	const onDraggingChange = useCallback(

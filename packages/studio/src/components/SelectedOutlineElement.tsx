@@ -25,6 +25,7 @@ import {useConfirmationDialog} from './ConfirmationDialog';
 import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import type {SelectedOutline} from './selected-outline-geometry';
 import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
@@ -140,6 +141,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	const confirm = useConfirmationDialog();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const selectComposition = useSelectComposition();
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
@@ -438,6 +440,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				);
 			},
 			originalLocation,
+			getOpenInPanelItem: openItem,
 			selectAsset,
 			sequence: contextMenuTarget.sequence,
 			sourceActions: sourceEditingEnabled
@@ -556,6 +559,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		resolveOriginalLocation,
 		rotateShortcut,
 		setManuallyEnabled,
+		openItem,
 		selectAsset,
 		setSelectedModal,
 		setPropStatuses,

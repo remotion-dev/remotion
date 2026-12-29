@@ -17,8 +17,7 @@ import {useTimelineInOutFramePosition} from '../state/in-out';
 import {ActionTooltip} from './ActionTooltip';
 import {ControlButton} from './ControlButton';
 import {keyboardEventMatchesAction} from './keyboard-shortcuts';
-import {getCurrentDuration, getCurrentFps} from './Timeline/imperative-state';
-import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
 import {useSelectEffects} from './use-select-effects';
 
@@ -74,6 +73,9 @@ const PlayPauseInner: React.FC<{
 	muted,
 	hideNavigationControls,
 }) => {
+	const {ensureFrameIsInViewport, getCurrentDuration, getCurrentFps} =
+		useTimelineRefs();
+
 	const {inFrame, outFrame} = useTimelineInOutFramePosition();
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
@@ -153,7 +155,7 @@ const PlayPauseInner: React.FC<{
 			durationInFrames: getCurrentDuration(),
 			frame: Math.max(0, getCurrentFrame() - 1),
 		});
-	}, [frameBack, getCurrentFrame]);
+	}, [frameBack, getCurrentFrame, ensureFrameIsInViewport, getCurrentDuration]);
 
 	const oneFrameForward = useCallback(() => {
 		frameForward(1);
@@ -162,7 +164,12 @@ const PlayPauseInner: React.FC<{
 			durationInFrames: getCurrentDuration(),
 			frame: Math.min(getCurrentDuration() - 1, getCurrentFrame() + 1),
 		});
-	}, [frameForward, getCurrentFrame]);
+	}, [
+		frameForward,
+		getCurrentFrame,
+		ensureFrameIsInViewport,
+		getCurrentDuration,
+	]);
 
 	const jumpToStart = useCallback(() => {
 		seek(inFrame ?? 0);
@@ -170,7 +177,7 @@ const PlayPauseInner: React.FC<{
 
 	const jumpToEnd = useCallback(() => {
 		seek(outFrame ?? getCurrentDuration() - 1);
-	}, [seek, outFrame]);
+	}, [seek, outFrame, getCurrentDuration]);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const selectEffects = useSelectEffects();
 	const onEffectsOrJumpToEnd = useCallback(
@@ -234,7 +241,16 @@ const PlayPauseInner: React.FC<{
 				frame: getCurrentFrame(),
 			});
 		},
-		[compositionManagerRef, frameBack, frameForward, getCurrentFrame, seek],
+		[
+			compositionManagerRef,
+			frameBack,
+			frameForward,
+			getCurrentFrame,
+			seek,
+			ensureFrameIsInViewport,
+			getCurrentDuration,
+			getCurrentFps,
+		],
 	);
 
 	useEffect(() => {

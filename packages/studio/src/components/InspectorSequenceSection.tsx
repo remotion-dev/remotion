@@ -58,7 +58,6 @@ import {
 	getBorderRadiusConversionChanges,
 } from './Timeline/border-radius-representation';
 import {requestFocusInspectorField} from './Timeline/focus-inspector-field';
-import {getCurrentFps, getCurrentFrame} from './Timeline/imperative-state';
 import {saveSequenceProps} from './Timeline/save-sequence-prop';
 import {
 	getTimelineAssetLinkInfo,
@@ -66,6 +65,7 @@ import {
 	openTimelineAssetLink,
 	splitRemoteSourceForMiddleEllipsis,
 } from './Timeline/timeline-asset-link';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	AssetSelectionContext,
 	type InspectorSourceAction,
@@ -335,6 +335,8 @@ export const InspectorSequenceSection: React.FC<{
 	sequenceFrameOffset,
 	renderTransformControls,
 }) => {
+	const {getCurrentFrame, getCurrentFps} = useTimelineRefs();
+
 	const projectedSequence = projectEffectSequence(
 		sequence,
 		nodePathInfo.sequenceSubscriptionKey,
@@ -940,6 +942,7 @@ export const InspectorSequenceSection: React.FC<{
 			sequenceFrom,
 			sequencePlaybackRate,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 	useEffect(() => {
@@ -980,6 +983,7 @@ export const InspectorSequenceSection: React.FC<{
 		selectedItems,
 		sequenceKey,
 		setAdditionalSectionExpanded,
+		getCurrentFps,
 	]);
 
 	const revealPendingCaption = useCallback(() => {

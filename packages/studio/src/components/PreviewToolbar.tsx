@@ -17,7 +17,7 @@ import {
 } from '../helpers/is-current-selected-still';
 import {MOBILE_LAYOUT_BREAKPOINT} from '../helpers/mobile-layout';
 import {TIMELINE_PADDING} from '../helpers/timeline-layout';
-import {loadLoopOption, loopSetterRef} from '../state/loop';
+import {loadLoopOption} from '../state/loop';
 import {AddMarkerShortcut} from './AddMarkerShortcut';
 import {CheckboardToggle} from './CheckboardToggle';
 import {FpsCounter} from './FpsCounter';
@@ -36,6 +36,7 @@ import {RenderButton} from './RenderButton';
 import {SizeSelector} from './SizeSelector';
 import {SnappingToggle} from './SnappingToggle';
 import {SplitterHandle, SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {TimelineInOutPointToggle} from './TimelineInOutToggle';
 
 const TOOLBAR_HEIGHT = 40;
@@ -144,8 +145,9 @@ export const PreviewToolbar: React.FC<{
 
 	const isStill = useIsStill();
 
-	const [loop, setLoop] = useState(loadLoopOption());
-	useImperativeHandle(loopSetterRef, () => setLoop, [setLoop]);
+	const [loop, setLoop] = useState(loadLoopOption);
+	const {loopRef} = useTimelineRefs();
+	useImperativeHandle(loopRef, () => ({loop, setLoop}), [loop]);
 
 	const isFullscreenSupported = checkFullscreenSupport();
 

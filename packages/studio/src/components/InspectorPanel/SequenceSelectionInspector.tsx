@@ -30,16 +30,13 @@ import {
 	duplicateSequencesFromSource,
 	useIsDuplicatingSequence,
 } from '../Timeline/duplicate-selected-timeline-item';
-import {
-	getCurrentDimensions,
-	getCurrentFps,
-} from '../Timeline/imperative-state';
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
 	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
 import {useDeleteTimelineItems} from '../Timeline/use-delete-timeline-items';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
@@ -139,6 +136,8 @@ const SequenceSourceQuickActions: React.FC<{
 		readonly line: number;
 	};
 }> = ({selection, track, validatedLocation}) => {
+	const {getCurrentFps, getCurrentDimensions} = useTimelineRefs();
+
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
@@ -253,6 +252,8 @@ const SequenceSourceQuickActions: React.FC<{
 		compositionId,
 		compositions,
 		transcriptionDisabledReason,
+		getCurrentFps,
+		getCurrentDimensions,
 	]);
 	const onRemoveBackground = useCallback(() => {
 		if (

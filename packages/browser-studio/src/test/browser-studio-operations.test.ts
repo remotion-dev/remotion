@@ -400,6 +400,9 @@ export const Punch = Interactive.create({Component: PunchInner, layout: 'none'})
 		throw new Error(result.reason);
 	}
 
+	expect(operations.getSourceHistory().undoLabel).toBe(
+		'Split audio from video',
+	);
 	const output = currentProject.files[fileName];
 	const singleLine = output.replace(/\s+/g, ' ');
 	expect(output).toContain(`import {Video, Audio} from '@remotion/media';`);
@@ -1391,6 +1394,7 @@ export const Comp = () => {
 		clientId: 'browser-studio',
 	});
 	expect(effectResult).toMatchObject({canUpdate: true, effectIndex: 0});
+	expect(operations.getSourceHistory().undoLabel).toBe('Add keyframe');
 	expect(getProject().files[fileName]).toContain(
 		'amount: interpolate(frame, [0, 10, 20], [0.2, 0.5, 0.8])',
 	);
@@ -2277,6 +2281,7 @@ export const Comp = () => (
 	}
 
 	acceptReceipt(addResult.nodePathMutation);
+	expect(operations.getSourceHistory().undoLabel).toBe('Add tint()');
 	expect(addResult).toMatchObject({
 		success: true,
 		nodePathMutation: {mutationId: expect.any(String)},

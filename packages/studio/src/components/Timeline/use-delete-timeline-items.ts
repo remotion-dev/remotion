@@ -10,8 +10,8 @@ import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
-import {getCurrentFrame} from './imperative-state';
 import {resetSelectedTimelineProps} from './reset-selected-timeline-props';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	type TimelineSelection,
 	useCurrentTimelineSelectionStateAsRef,
@@ -25,6 +25,8 @@ import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 export const useDeleteTimelineItems = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const calculateTimeline = useTimelineCalculator();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
@@ -179,6 +181,7 @@ export const useDeleteTimelineItems = () => {
 			getSnapshot,
 			takePreview,
 			takePlaybackRatePreview,
+			getCurrentFrame,
 		],
 	);
 };

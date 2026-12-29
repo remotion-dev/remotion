@@ -15,7 +15,6 @@ import {
 } from '../../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {isCompositionStill} from '../../helpers/is-composition-still';
-import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {MarkerIcon} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
@@ -28,13 +27,12 @@ import {
 } from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {getCurrentFrame} from '../Timeline/imperative-state';
 import {
-	getMarkerInsertions,
 	getMarkersWithPending,
-	subscribeToPendingMarkers,
+	usePendingMarkerInsertions,
 } from '../Timeline/pending-markers';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from '../Timeline/should-clear-selection-on-pointer-down';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {
 	getTimelineSelectionInteraction,
 	getTimelineSelectionKey,
@@ -136,11 +134,8 @@ const timecode: React.CSSProperties = {
 
 const useInspectorMarkers = () => {
 	const {calculation, videoConfig} = useTimelineModel();
-	const insertions = useSyncExternalStore(
-		subscribeToPendingMarkers,
-		getMarkerInsertions,
-		getMarkerInsertions,
-	);
+	const insertions = usePendingMarkerInsertions();
+	const timelineRefs = useTimelineRefs();
 	const canSelect = useTimelineSelectionCanSelect();
 	const {showFrames} = useContext(TimelineTickFormatContext);
 
@@ -165,6 +160,7 @@ const useInspectorMarkers = () => {
 					? {...marker, endFrame: from + marker.durationInFrames - 1}
 					: marker,
 				durationInFrames,
+				timelineRefs,
 			);
 			return {
 				...marker,
@@ -174,7 +170,14 @@ const useInspectorMarkers = () => {
 				goToStart: times[0].goTo,
 			};
 		});
-	}, [calculation.tracks, canSelect, insertions, showFrames, videoConfig]);
+	}, [
+		calculation.tracks,
+		canSelect,
+		insertions,
+		showFrames,
+		timelineRefs,
+		videoConfig,
+	]);
 };
 
 const MarkerRow: React.FC<{
@@ -355,6 +358,7 @@ const MarkerRow: React.FC<{
 });
 
 export const CompositionMarkersSection: React.FC = React.memo(() => {
+	const {getCurrentFrame} = useTimelineRefs();
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
 	const markers = useInspectorMarkers();
 	const getMarkerMenuItems = useMarkerContextMenu();

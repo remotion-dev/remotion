@@ -2,7 +2,7 @@ import type {Caption} from '@remotion/captions';
 import type React from 'react';
 import {useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
-import {getCurrentFps} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
@@ -20,6 +20,8 @@ export const CaptionPlayheadHighlight: React.FC<{
 	containerRef,
 	onInitialCaptionScrollRef,
 }) => {
+	const {getCurrentFps} = useTimelineRefs();
+
 	const frame = Internals.Timeline.useTimelinePosition();
 	const {seek} = useContext(Internals.SetTimelineContext);
 	const selection = useCurrentTimelineSelectionStateAsRef();
@@ -148,6 +150,7 @@ export const CaptionPlayheadHighlight: React.FC<{
 		getSequenceFrame,
 		seekRevision,
 		selectedItems,
+		getCurrentFps,
 	]);
 
 	useEffect(() => {

@@ -623,14 +623,20 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 			const getSequences = tools.get('get_sequences');
 			const deleteEffect = tools.get('delete_effect');
 			if (!getSequences || !deleteEffect) throw new Error('Expected tools');
-			const {sequences} = (await getSequences.execute({})) as {
-				sequences: {sequenceId: string; name: string | null}[];
+			const {sequences, tabId} = (await getSequences.execute({})) as {
+				tabId: string;
+				sequences: {
+					sequenceId: string;
+					name: string | null;
+					effects: {effectId: string}[];
+				}[];
 			};
 			const single = sequences.find(({name}) => name === 'Single');
 			if (!single) throw new Error('Expected the layer Single');
 			return deleteEffect.execute({
+				tabId,
 				sequenceId: single.sequenceId,
-				effectIndex: 0,
+				effectId: single.effects[0].effectId,
 			});
 		});
 		expect(result).toMatchObject({status: 'success'});

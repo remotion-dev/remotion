@@ -86,6 +86,8 @@ bun publish.ts --pack-to="$packDir"
   - Run `git log v<previous_version>..v<new_version> --oneline` to get all commits
   - Extract PR numbers from merge commits
   - For each PR, run `gh pr view <number> --json title,author,number,url --jq '"* \(.title) by @\(.author.login) in \(.url)"'`
+  - Start the release notes with a short paragraph summarizing the most important changes for users. In a couple of sentences, explain what users can now do or which problems are fixed. Link relevant phrases to the docs or PRs, as in [v4.0.552](https://github.com/remotion-dev/remotion/releases/tag/v4.0.552).
+  - Give the summary no heading of its own. Leave a blank line, then write the exact heading `## What's Changed`. Studio shows the introduction by default and puts everything from this heading onward behind the **Full changelog** toggle.
   - Categorize PRs into sections: "What's Changed", "Templates", "Docs", "Internal"
   - Also use the "Elements" and "Internal and Experimental" sections when previous releases do
   - In "What's Changed", put headline features (especially ones with new docs pages) first, then sort items so that entries for the same package are adjacent (no subheadings, just sorted order). Changes to the `remotion` core package should appear first
@@ -94,7 +96,7 @@ bun publish.ts --pack-to="$packDir"
   - "Templates" is a separate section for any template-\* changes
   - Check for genuinely new contributors by running `gh api repos/remotion-dev/remotion/contributors --paginate --jq '.[].login'` and comparing against PR authors. Only add a "New Contributors" section for authors not in that list
   - Add `**Full Changelog**: https://github.com/remotion-dev/remotion/compare/v<previous_version>...v<new_version>` at the bottom
-  - Use the same format as previous GitHub releases (check with `gh release view v<previous_version>`)
+  - Match the rest of the changelog to the previous GitHub release (check with `gh release view v<previous_version>`).
   - Don't release until you get approval. Allow me to edit it before. This does not block the npm steps: draft the changelog while npm scans packages, and continue with promotion, private publishing, pushes and templates without waiting.
   - After approval, re-read `/tmp/release-<version>.md` (I may have edited it) and run `gh release create v<version> --title v<version> --notes-file /tmp/release-<version>.md --verify-tag`.
   - Verify the GitHub release body matches the approved file. Check the `Publish latest release` workflow for the release tag. It posts the changelog to Discord in multiple messages. If it fails, check which messages arrived before retrying. Rerunning the workflow duplicates earlier messages. Report any missing messages and obtain permission before sending them manually.

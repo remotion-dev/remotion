@@ -45,7 +45,7 @@ import {
 	useKeybinding,
 } from '../helpers/use-keybinding';
 import {watchRenderOutput} from '../helpers/watch-render-output';
-import {canvasRef} from '../state/canvas-ref';
+import {CanvasRefsContext} from '../state/canvas-ref';
 import {EditorShowGuidesRefContext} from '../state/editor-guides';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {EditorZoomGesturesContext} from '../state/editor-zoom-gestures';
@@ -86,7 +86,7 @@ import {VideoPreview} from './Preview';
 import {ResetZoomButton} from './ResetZoomButton';
 import {SelectedOutlineSnapLines} from './SelectedOutlineSnapIndicators';
 import {useSvgImportDialog} from './SvgImportDialog';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 
 const getCanvasDragPreviewMetadata = (mimeTypes: ArrayLike<string>) => {
@@ -200,8 +200,10 @@ const getDropPosition = ({
 	return {centerX, centerY};
 };
 
-const isDragEventInsideCanvas = (event: DragEvent): boolean => {
-	const {current} = canvasRef;
+const isDragEventInsideCanvas = (
+	event: DragEvent,
+	current: HTMLDivElement | null,
+): boolean => {
 	if (!current) {
 		return false;
 	}
@@ -232,8 +234,11 @@ const isDragEventInsideCanvas = (event: DragEvent): boolean => {
 	);
 };
 
-const shouldHandleCanvasDrop = (event: DragEvent): boolean => {
-	if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+const shouldHandleCanvasDrop = (
+	event: DragEvent,
+	canvas: HTMLDivElement | null,
+): boolean => {
+	if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event, canvas)) {
 		return false;
 	}
 
@@ -254,6 +259,9 @@ export const Canvas: React.FC<{
 	readonly canvasContent: CanvasContent;
 	readonly size: Size;
 }> = ({canvasContent, size}) => {
+	const {canvasRef} = useContext(CanvasRefsContext);
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {setSize, size: previewSize} = useContext(Internals.PreviewSizeContext);
 	const {editorZoomGestures} = useContext(EditorZoomGesturesContext);
 	const previewSnapshotRef = useRef({
@@ -450,7 +458,7 @@ export const Canvas: React.FC<{
 		return () => {
 			current.removeEventListener('wheel', onWheel);
 		};
-	}, [onWheel]);
+	}, [onWheel, canvasRef]);
 
 	const supportsWebKitPinch =
 		typeof window !== 'undefined' && 'GestureEvent' in window;
@@ -545,7 +553,13 @@ export const Canvas: React.FC<{
 			current.removeEventListener('gestureend', onGestureEnd);
 			current.removeEventListener('gesturecancel', onGestureEnd);
 		};
-	}, [addFitPadding, editorZoomGestures, setSize, supportsWebKitPinch]);
+	}, [
+		addFitPadding,
+		canvasRef,
+		editorZoomGestures,
+		setSize,
+		supportsWebKitPinch,
+	]);
 
 	useEffect(() => {
 		const {current} = canvasRef;
@@ -656,7 +670,7 @@ export const Canvas: React.FC<{
 			current.removeEventListener('touchend', onTouchEnd);
 			current.removeEventListener('touchcancel', onTouchEnd);
 		};
-	}, [addFitPadding, editorZoomGestures, setSize]);
+	}, [addFitPadding, canvasRef, editorZoomGestures, setSize]);
 
 	const onReset = useCallback(() => {
 		setSize(() => {
@@ -819,7 +833,7 @@ export const Canvas: React.FC<{
 
 	const onDragOver = useCallback(
 		(event: DragEvent) => {
-			if (!shouldHandleCanvasDrop(event)) {
+			if (!shouldHandleCanvasDrop(event, canvasRef.current)) {
 				setCompositionDropPreview(null);
 				return;
 			}
@@ -968,27 +982,31 @@ export const Canvas: React.FC<{
 			isAddingAsset,
 			previewSize,
 			size,
+			canvasRef,
 		],
 	);
 
-	const onDragLeave = useCallback((event: DragEvent) => {
-		const canvas = canvasRef.current;
-		if (canvas !== null) {
-			const rect = canvas.getBoundingClientRect();
-			if (
-				(event.clientX >= rect.left &&
-					event.clientX <= rect.right &&
-					event.clientY >= rect.top &&
-					event.clientY <= rect.bottom) ||
-				(event.relatedTarget instanceof Node &&
-					canvas.contains(event.relatedTarget))
-			) {
-				return;
+	const onDragLeave = useCallback(
+		(event: DragEvent) => {
+			const canvas = canvasRef.current;
+			if (canvas !== null) {
+				const rect = canvas.getBoundingClientRect();
+				if (
+					(event.clientX >= rect.left &&
+						event.clientX <= rect.right &&
+						event.clientY >= rect.top &&
+						event.clientY <= rect.bottom) ||
+					(event.relatedTarget instanceof Node &&
+						canvas.contains(event.relatedTarget))
+				) {
+					return;
+				}
 			}
-		}
 
-		setCompositionDropPreview(null);
-	}, []);
+			setCompositionDropPreview(null);
+		},
+		[canvasRef],
+	);
 
 	const onDragEnd = useCallback(() => {
 		setCompositionDropPreview(null);
@@ -998,7 +1016,7 @@ export const Canvas: React.FC<{
 		async (event: DragEvent) => {
 			setCompositionDropPreview(null);
 
-			if (!shouldHandleCanvasDrop(event)) {
+			if (!shouldHandleCanvasDrop(event, canvasRef.current)) {
 				return;
 			}
 
@@ -1150,6 +1168,8 @@ export const Canvas: React.FC<{
 			previewSize,
 			size,
 			setSelectedModal,
+			canvasRef,
+			getCurrentFrame,
 		],
 	);
 
