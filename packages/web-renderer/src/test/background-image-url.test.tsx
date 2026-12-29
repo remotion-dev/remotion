@@ -238,7 +238,7 @@ test('renders the same SVG in light and dark color schemes in one frame', async 
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><style>rect{fill:black}@media(prefers-color-scheme:dark){rect{fill:white}}</style><rect width="16" height="16"/></svg>';
 	const backgroundImage =
 		'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-	const render = (schemes: string[]) =>
+	const render = (schemes: string[], image: string) =>
 		renderOpaquePixels(
 			{
 				...backgroundImageSvg,
@@ -249,7 +249,12 @@ test('renders the same SVG in light and dark color schemes in one frame', async 
 						{schemes.map((colorScheme) => (
 							<div
 								key={colorScheme}
-								style={{width: 16, height: 16, colorScheme, backgroundImage}}
+								style={{
+									width: 16,
+									height: 16,
+									colorScheme,
+									backgroundImage: image,
+								}}
 							/>
 						))}
 					</AbsoluteFill>
@@ -260,7 +265,14 @@ test('renders the same SVG in light and dark color schemes in one frame', async 
 		);
 	// A shared source must produce the same result as independent loads,
 	// including on engines that use the system scheme for embedded images.
-	const {check} = await render(['light', 'dark']);
-	check(8, 8, (await render(['light'])).read(8, 8));
-	check(24, 8, (await render(['dark'])).read(8, 8));
+	const light = (await render(['light'], backgroundImage)).read(8, 8);
+	const dark = (await render(['dark'], backgroundImage)).read(8, 8);
+	for (const image of [
+		backgroundImage,
+		'radial-gradient(transparent, transparent), ' + backgroundImage,
+	]) {
+		const {check} = await render(['light', 'dark'], image);
+		check(8, 8, light);
+		check(24, 8, dark);
+	}
 });

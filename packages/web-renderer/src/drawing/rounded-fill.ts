@@ -270,6 +270,7 @@ export const drawRoundedFill = async ({
 							top: top / zoom + 'px',
 						}),
 				color: style.color,
+				colorScheme: style.colorScheme,
 				// A background still needs the border widths for positioning.
 				// Leave the actual stroke and effects to the outer painter.
 				...(bordered && !decoration
