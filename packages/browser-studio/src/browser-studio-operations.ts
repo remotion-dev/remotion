@@ -3007,6 +3007,16 @@ const createBoundBrowserStudioOperations = (
 					withRequiredAuxiliaryPackages(request.element.dependencies),
 				);
 				const durationInFrames = request.element.durationInFrames ?? null;
+				const initialProps = {...element.initialProps};
+				if (componentOwnsSequence && element.dimensions !== null) {
+					initialProps.style = {
+						...element.dimensions,
+						...(typeof initialProps.style === 'object'
+							? initialProps.style
+							: {}),
+					};
+				}
+
 				let insertion: {
 					changes: CodemodFileChange[];
 					filePath: string;
@@ -3025,9 +3035,10 @@ const createBoundBrowserStudioOperations = (
 								importPath: plan.importPath,
 								position: componentOwnsSequence ? request.position : null,
 								props: [
-									...Object.entries(request.element.initialProps ?? {}).map(
-										([name, value]) => ({name, value}),
-									),
+									...Object.entries(initialProps).map(([name, value]) => ({
+										name,
+										value,
+									})),
 									...(componentOwnsSequence && durationInFrames !== null
 										? [
 												{
@@ -3056,16 +3067,6 @@ const createBoundBrowserStudioOperations = (
 					});
 				} else {
 					const filePath = plan.destinationCompositionFilePath;
-					const initialProps = {...element.initialProps};
-					if (element.dimensions !== null) {
-						initialProps.style = {
-							...element.dimensions,
-							...(typeof initialProps.style === 'object'
-								? initialProps.style
-								: {}),
-						};
-					}
-
 					const result = insertBasicCaptionsCodemod({
 						...request.captionTarget,
 						project,
