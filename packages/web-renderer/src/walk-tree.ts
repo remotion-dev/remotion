@@ -541,9 +541,11 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
-			// Partition rounded faces on the same plane that paints the texture.
+			// Partition rounded faces on their painted plane. A preserve-3d
+			// parent must stay coplanar with children that use layout coordinates.
 			const texture =
 				!fill &&
+				!preserve3d &&
 				snapTextures &&
 				!projectedOrigin &&
 				style.borderRadius !== '0px'
