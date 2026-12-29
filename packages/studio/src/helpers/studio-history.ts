@@ -3,6 +3,7 @@ import {getBrowserStudioOperations} from './browser-studio-operations';
 import {getPreviewServerConnectionState} from './preview-server-events';
 import {
 	getConfirmedSourceHistory,
+	getSourceHistoryLabel,
 	invalidateObservedSourceRedoMoves,
 	getSourceHistoryView,
 	receiveSourceHistory,
@@ -12,9 +13,12 @@ import {
 } from './source-history';
 import {runAfterSourceMutations} from './source-mutation-queue';
 
-type GuideEdit = {undo: () => void; redo: () => void};
-type GuideEntry = {type: 'guide'; edit: GuideEdit; position: number};
-type ReplayTarget = GuideEntry | {type: 'source'; id: string; position: number};
+type GuideEdit = {
+	getActionLabel: () => string;
+	undo: () => void;
+	redo: () => void;
+};
+type GuideEntry = {edit: GuideEdit; position: number};
 type RedoBranch = {
 	sessionId: string;
 	revision: number;
@@ -24,18 +28,8 @@ type RedoBranch = {
 const guides: Record<HistoryDirection, GuideEntry[]> = {undo: [], redo: []};
 const listeners = new Set<() => void>();
 let pendingDiscard: RedoBranch | null = null;
-let guideRevision = 0;
-let cached: {
-	source: ReturnType<typeof getSourceHistoryView>;
-	guideRevision: number;
-	undo: ReplayTarget | null;
-	redo: ReplayTarget | null;
-	guideUndo: GuideEntry | null;
-	guideRedo: GuideEntry | null;
-} | null = null;
 
 const notify = () => {
-	guideRevision++;
 	for (const listener of listeners) listener();
 };
 
@@ -46,39 +40,6 @@ export const subscribeToStudioHistory = (listener: () => void) => {
 		listeners.delete(listener);
 		unsubscribe();
 	};
-};
-
-export const getStudioHistorySnapshot = () => {
-	const source = getSourceHistoryView();
-	if (cached?.source === source && cached.guideRevision === guideRevision)
-		return cached;
-	const guideUndo = guides.undo.at(-1) ?? null;
-	const undoneGuide = guides.redo.at(-1);
-	const guideRedo =
-		undoneGuide && undoneGuide.position > source.lastEditPosition
-			? undoneGuide
-			: null;
-	const next = (
-		direction: HistoryDirection,
-		guide: GuideEntry | null,
-	): ReplayTarget | null => {
-		const entry = source[direction].at(-1);
-		if (!entry || (guide !== null && guide.position > entry.position)) {
-			return guide;
-		}
-
-		return {type: 'source', ...entry};
-	};
-
-	cached = {
-		source,
-		guideRevision,
-		undo: next('undo', guideUndo),
-		redo: next('redo', guideRedo),
-		guideUndo,
-		guideRedo,
-	};
-	return cached;
 };
 
 const discardObservedRedo = (branch: RedoBranch) => {
@@ -128,7 +89,7 @@ export const retryGuideRedoDiscard = () => {
 
 export const recordGuideEdit = (edit: GuideEdit) => {
 	guides.redo.length = 0;
-	guides.undo.push({type: 'guide', edit, position: reserveHistoryPosition()});
+	guides.undo.push({edit, position: reserveHistoryPosition()});
 	if (guides.undo.length > 100) guides.undo.shift();
 
 	const source = getConfirmedSourceHistory();
@@ -146,29 +107,48 @@ export const recordGuideEdit = (edit: GuideEdit) => {
 	notify();
 };
 
-export const getReplayTarget = (
-	state: ReturnType<typeof getStudioHistorySnapshot>,
+const getReplayTarget = (
 	direction: HistoryDirection,
 	sourceAvailable: boolean,
-) =>
-	sourceAvailable
-		? state[direction]
-		: direction === 'undo'
-			? state.guideUndo
-			: state.guideRedo;
+) => {
+	const source = getSourceHistoryView();
+	const guide = guides[direction].at(-1);
+	const currentGuide =
+		guide && (direction === 'undo' || guide.position > source.lastEditPosition)
+			? guide
+			: null;
+	const entry = sourceAvailable ? source[direction].at(-1) : null;
+	if (entry && (!currentGuide || entry.position >= currentGuide.position)) {
+		return entry;
+	}
+
+	return currentGuide;
+};
+
+export const canReplayStudioHistory = (
+	direction: HistoryDirection,
+	sourceAvailable: boolean,
+) => getReplayTarget(direction, sourceAvailable) !== null;
+
+export const getStudioHistoryLabel = (
+	direction: HistoryDirection,
+	sourceAvailable: boolean,
+) => {
+	const target = getReplayTarget(direction, sourceAvailable);
+	if (!target) return null;
+	return 'edit' in target
+		? target.edit.getActionLabel()
+		: getSourceHistoryLabel(target.id);
+};
 
 export const replayStudioHistory = (
 	direction: HistoryDirection,
 	sourceAvailable: boolean,
 	replaySource: (id: string) => void,
 ) => {
-	const target = getReplayTarget(
-		getStudioHistorySnapshot(),
-		direction,
-		sourceAvailable,
-	);
+	const target = getReplayTarget(direction, sourceAvailable);
 	if (!target) return;
-	if (target.type === 'source') {
+	if ('id' in target) {
 		replaySource(target.id);
 		return;
 	}

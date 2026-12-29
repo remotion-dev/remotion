@@ -26,6 +26,7 @@ const {findSearchPosition} = CodemodsInternals;
 type ProjectNodePathMutationFiles = SequenceNodePathMutation['files'];
 
 type HistoryEntry = SourceHistoryEntry & {
+	actionLabel: string;
 	before: VirtualProject;
 	after: VirtualProject;
 	publicFilePaths: string[];
@@ -34,6 +35,7 @@ type HistoryEntry = SourceHistoryEntry & {
 };
 
 type ProjectMutation = {
+	actionLabel: string;
 	mutate: (project: VirtualProject) => VirtualProject;
 	nodePathMutationFiles: ProjectNodePathMutationFiles | null;
 	timelineSelection: SequenceNodePathMutation['timelineSelection'];
@@ -520,6 +522,8 @@ export const createBrowserStudioProjectController = ({
 		revision: historyRevision,
 		lastEditRevision,
 		lastEditId,
+		undoLabel: undoStack.at(-1)?.actionLabel ?? null,
+		redoLabel: redoStack.at(-1)?.actionLabel ?? null,
 		undo: undoStack.map(({id, order, operationId}) => ({
 			id,
 			order,
@@ -614,6 +618,7 @@ export const createBrowserStudioProjectController = ({
 
 	const applyProjectMutation = (
 		{
+			actionLabel,
 			mutate,
 			nodePathMutationFiles,
 			timelineSelection,
@@ -637,6 +642,7 @@ export const createBrowserStudioProjectController = ({
 			id,
 			operationId: id,
 			order: historyRevision,
+			actionLabel,
 			before,
 			after,
 			publicFilePaths: trackPublicFiles
@@ -808,6 +814,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
+						actionLabel: 'Delete asset',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -891,6 +898,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
+						actionLabel: 'Rename asset',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -947,6 +955,7 @@ export const createBrowserStudioProjectController = ({
 						: new Uint8Array(contents.slice(0));
 				applyProjectMutation(
 					{
+						actionLabel: 'Write asset',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,

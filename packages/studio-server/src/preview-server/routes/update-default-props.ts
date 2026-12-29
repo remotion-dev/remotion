@@ -79,7 +79,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Update default props for "${compositionId}"`,
+				actionLabel: 'Update default props',
 				entryType: 'default-props',
 				suppressHmrOnFileRestore: true,
 				nodePathRemappings: remappings,

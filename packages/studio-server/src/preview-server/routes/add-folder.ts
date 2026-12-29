@@ -60,7 +60,7 @@ export const addFolderHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Create folder "${folderPath}"`,
+					actionLabel: 'Create folder',
 					entryType: 'new-folder',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

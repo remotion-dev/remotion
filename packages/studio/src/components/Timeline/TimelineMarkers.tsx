@@ -482,9 +482,7 @@ const TimelineMarkerFlag = React.memo<{
 
 								const action = mode === 'move' ? 'Move' : 'Resize';
 								const actionLabel =
-									targets.length > 1
-										? action + ' selected markers'
-										: action + ' marker';
+									targets.length > 1 ? action + ' markers' : action + ' marker';
 								commitTimelineTimingEdit({
 									preview,
 									operation: mode === 'move' ? 'move-marker' : 'resize-marker',

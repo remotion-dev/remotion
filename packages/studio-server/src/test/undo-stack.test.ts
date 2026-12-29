@@ -79,6 +79,8 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 		const history = getSourceHistorySnapshot();
 		const {id} = history.undo[0];
 		expect(history.undo).toEqual([{id, operationId: id, order: 1}]);
+		expect(history.undoLabel).toBe('Test transaction');
+		expect(history.redoLabel).toBeNull();
 		expect(history.lastEditRevision).toBe(1);
 		expect(replaySourceHistory('undo', 'different edit').success).toBe(false);
 		expect(getSourceHistorySnapshot()).toEqual(history);
@@ -98,6 +100,8 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 
 		const undone = getSourceHistorySnapshot();
 		expect(undone.redo).toEqual([{id, operationId: 'undo', order: 2}]);
+		expect(undone.undoLabel).toBeNull();
+		expect(undone.redoLabel).toBe('Test transaction');
 		expect(undone.lastEditRevision).toBe(1);
 		discardRedoHistory('other session', undone.revision);
 		discardRedoHistory(undone.sessionId!, history.revision);
@@ -119,6 +123,7 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 		expect(getSourceHistorySnapshot().undo).toEqual([
 			{id, operationId: 'redo', order: 3},
 		]);
+		expect(getSourceHistorySnapshot().undoLabel).toBe('Test transaction');
 		expect(replaySourceHistory('undo', id).success).toBe(true);
 		expect(publishedMutations).toHaveLength(3);
 		publishedMutations.length = 0;
@@ -147,6 +152,8 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 			revision: 5,
 			undo: [],
 			redo: [],
+			undoLabel: null,
+			redoLabel: null,
 		});
 	} finally {
 		clearUndoStackForTests();

@@ -663,7 +663,7 @@ export const Layers: React.FC = () => {
 					writtenVideo('Clip', 20, 20),
 				),
 			);
-		expect(labels).toEqual(['Adjust source start']);
+		expect(labels).toEqual(['Change source start']);
 	});
 
 	await test.step('the sources of two selected videos move together', async () => {
@@ -686,7 +686,7 @@ export const Layers: React.FC = () => {
 						writtenVideo('Other', 100, 25),
 					),
 			);
-		expect(labels.at(-1)).toBe('Adjust source start of selected sequences');
+		expect(labels.at(-1)).toBe('Change source start');
 	});
 
 	await test.step('a trim of the start is undone as one or several layers', async () => {
@@ -696,7 +696,7 @@ export const Layers: React.FC = () => {
 		await dragBy(5);
 		await page.mouse.up();
 		await expect.poll(() => labels.length).toBe(3);
-		expect(labels.at(-1)).toBe('Resize selected sequences');
+		expect(labels.at(-1)).toBe('Resize items');
 		await expect
 			.poll(() => readSource(page))
 			.toContain(writtenLevel('First', 25, 35, 5));
@@ -705,7 +705,7 @@ export const Layers: React.FC = () => {
 		await dragSecondBy(5);
 		await page.mouse.up();
 		await expect.poll(() => labels.length).toBe(4);
-		expect(labels.at(-1)).toBe('Resize sequence');
+		expect(labels.at(-1)).toBe('Resize item');
 		await expect
 			.poll(() => readSource(page))
 			.toContain(writtenLevel('Second', 110, 30, 10));

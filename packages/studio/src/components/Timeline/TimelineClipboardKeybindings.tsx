@@ -458,7 +458,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							clientId,
 							actionLabel:
 								paste.changes.length > 1
-									? 'Paste property onto selected sequences'
+									? 'Paste property onto items'
 									: 'Paste property',
 						};
 						if (!isRetiming) {
@@ -534,7 +534,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							clientId,
 							actionLabel:
 								paste.changes.length > 1
-									? 'Paste effect prop onto selected effects'
+									? 'Paste effect prop onto effects'
 									: 'Paste effect prop',
 						}).then(() => {
 							if (paste.changes.length > 1) {

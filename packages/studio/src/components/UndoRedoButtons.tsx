@@ -5,8 +5,8 @@ import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-
 import type {HistoryDirection} from '../helpers/source-history';
 import {getSourceMutationRevision} from '../helpers/source-mutation-queue';
 import {
-	getReplayTarget,
-	getStudioHistorySnapshot,
+	canReplayStudioHistory,
+	getStudioHistoryLabel,
 	replayStudioHistory,
 	subscribeToStudioHistory,
 } from '../helpers/studio-history';
@@ -32,128 +32,120 @@ const iconStyle: React.CSSProperties = {
 	height: 14,
 };
 
-export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
+type HistoryButtonProps = {
+	readonly direction: HistoryDirection;
+	readonly sourceAvailable: boolean;
+};
+
+const labels = {undo: 'Undo', redo: 'Redo'};
+const renderUndo: RenderInlineAction = (color) => (
+	<UndoIcon style={iconStyle} color={color} />
+);
+const renderRedo: RenderInlineAction = (color) => (
+	<RedoIcon style={iconStyle} color={color} />
+);
+
+const HistoryTooltipLabel: React.FC<HistoryButtonProps> = ({
+	direction,
+	sourceAvailable,
+}) => {
+	const getLabel = () => getStudioHistoryLabel(direction, sourceAvailable);
+	const action = useSyncExternalStore(
+		subscribeToStudioHistory,
+		getLabel,
+		getLabel,
+	);
+	return action ? `${labels[direction]} · ${action}` : labels[direction];
+};
+
+const HistoryButton: React.FC<HistoryButtonProps> = ({
+	direction,
 	sourceAvailable,
 }) => {
 	const keybindings = useKeybinding();
-	const replay = useCallback(
-		(direction: HistoryDirection) => {
-			cancelActivePointerSessions();
-			replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
-				const browser = getBrowserStudioOperations();
-				const request = {expectedEntryId};
-				const promise = browser
-					? browser[direction](request)
-					: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
-				const revision = getSourceMutationRevision();
-				promise
-					.then((response) => {
-						if (
-							revision === getSourceMutationRevision() &&
-							response.success &&
-							response.route !== null
-						) {
-							pushUrl(response.route);
-						}
-					})
-					.catch(() => {});
-			});
-		},
-		[sourceAvailable],
-	);
-	const onUndo = useCallback(() => replay('undo'), [replay]);
-	const onRedo = useCallback(() => replay('redo'), [replay]);
+	const replay = useCallback(() => {
+		cancelActivePointerSessions();
+		replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
+			const browser = getBrowserStudioOperations();
+			const request = {expectedEntryId};
+			const promise = browser
+				? browser[direction](request)
+				: callApi(direction === 'undo' ? '/api/undo' : '/api/redo', request);
+			const revision = getSourceMutationRevision();
+			promise
+				.then((response) => {
+					if (
+						revision === getSourceMutationRevision() &&
+						response.success &&
+						response.route !== null
+					) {
+						pushUrl(response.route);
+					}
+				})
+				.catch(() => {});
+		});
+	}, [direction, sourceAvailable]);
 
 	useEffect(() => {
 		// Color pickers commit edits while their popup remains open. Keep undo and redo available in that higher z-index context.
-		const undo = keybindings.registerKeybinding({
+		const binding = keybindings.registerKeybinding({
 			event: 'keydown',
-			action: 'undo',
-			callback: () => {
-				onUndo();
-			},
+			action: direction,
+			callback: replay,
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: true,
 		});
 
-		const redo = keybindings.registerKeybinding({
-			event: 'keydown',
-			action: 'redo',
-			callback: () => {
-				onRedo();
-			},
-			preventDefault: true,
-			triggerIfInputFieldFocused: false,
-			keepRegisteredWhenNotHighestContext: true,
-		});
+		return binding.unregister;
+	}, [direction, keybindings, replay]);
 
-		return () => {
-			undo.unregister();
-			redo.unregister();
-		};
-	}, [keybindings, onRedo, onUndo]);
-
-	const undoShortcut = useKeyboardShortcutLabel('undo');
-	const redoShortcut = useKeyboardShortcutLabel('redo');
-	const undoAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('undo');
-	const redoAriaShortcut = useKeyboardShortcutAriaKeyShortcuts('redo');
+	const shortcut = useKeyboardShortcutLabel(direction);
+	const ariaShortcut = useKeyboardShortcutAriaKeyShortcuts(direction);
 	const shortcutsDisabled = areKeyboardShortcutsDisabled();
-
-	const renderUndo: RenderInlineAction = useCallback((color) => {
-		return <UndoIcon style={iconStyle} color={color} />;
-	}, []);
-
-	const renderRedo: RenderInlineAction = useCallback((color) => {
-		return <RedoIcon style={iconStyle} color={color} />;
-	}, []);
-
-	const history = useSyncExternalStore(
+	const canReplay = () => canReplayStudioHistory(direction, sourceAvailable);
+	const enabled = useSyncExternalStore(
 		subscribeToStudioHistory,
-		getStudioHistorySnapshot,
-		getStudioHistorySnapshot,
+		canReplay,
+		canReplay,
 	);
-	const canUndo = getReplayTarget(history, 'undo', sourceAvailable) !== null;
-	const canRedo = getReplayTarget(history, 'redo', sourceAvailable) !== null;
 
 	return (
+		<ActionTooltip
+			label={
+				<HistoryTooltipLabel
+					direction={direction}
+					sourceAvailable={sourceAvailable}
+				/>
+			}
+			shortcut={shortcutsDisabled ? null : shortcut}
+			delay={800}
+			dismissOnClick
+		>
+			<InlineAction
+				variant={null}
+				onClick={replay}
+				renderAction={direction === 'undo' ? renderUndo : renderRedo}
+				aria-label={labels[direction]}
+				aria-keyshortcuts={
+					shortcutsDisabled ? undefined : ariaShortcut || undefined
+				}
+				disabled={!enabled}
+				unhoveredColor={LIGHT_TEXT}
+			/>
+		</ActionTooltip>
+	);
+};
+
+const UndoRedoButtonsInner: React.FC<{
+	readonly sourceAvailable: boolean;
+}> = ({sourceAvailable}) => {
+	return (
 		<>
-			<ActionTooltip
-				label="Undo"
-				shortcut={shortcutsDisabled ? null : undoShortcut}
-				delay={800}
-				dismissOnClick
-			>
-				<InlineAction
-					variant={null}
-					onClick={onUndo}
-					renderAction={renderUndo}
-					aria-label="Undo"
-					aria-keyshortcuts={
-						shortcutsDisabled ? undefined : undoAriaShortcut || undefined
-					}
-					disabled={!canUndo}
-					unhoveredColor={LIGHT_TEXT}
-				/>
-			</ActionTooltip>
-			<ActionTooltip
-				label="Redo"
-				shortcut={shortcutsDisabled ? null : redoShortcut}
-				delay={800}
-				dismissOnClick
-			>
-				<InlineAction
-					variant={null}
-					onClick={onRedo}
-					renderAction={renderRedo}
-					aria-label="Redo"
-					aria-keyshortcuts={
-						shortcutsDisabled ? undefined : redoAriaShortcut || undefined
-					}
-					disabled={!canRedo}
-					unhoveredColor={LIGHT_TEXT}
-				/>
-			</ActionTooltip>
+			<HistoryButton direction="undo" sourceAvailable={sourceAvailable} />
+			<HistoryButton direction="redo" sourceAvailable={sourceAvailable} />
 		</>
 	);
 };
+
+export const UndoRedoButtons = React.memo(UndoRedoButtonsInner);
