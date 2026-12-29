@@ -14,12 +14,8 @@ import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
 import type {TimelineTrackWithDisplayGroup} from './timeline-display-groups';
-import {scrollableRef} from './timeline-refs';
-import {
-	getTimelineContentWidth,
-	SCROLL_INCREMENT,
-	startTimelineEdgeAutoScroll,
-} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
+import {SCROLL_INCREMENT} from './timeline-scroll-logic';
 import {
 	isTimelineSelectionModifierEvent,
 	useCurrentTimelineSelectionStateAsRef,
@@ -30,6 +26,9 @@ const SERIES_REORDER_SEAM_SNAP_DISTANCE = 12;
 export const useSeriesReorder = (
 	items: readonly TimelineTrackWithDisplayGroup[],
 ) => {
+	const {getTimelineContentWidth, startTimelineEdgeAutoScroll, scrollableRef} =
+		useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const video = Internals.useVideo();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -259,7 +258,15 @@ export const useSeriesReorder = (
 				},
 			});
 		},
-		[currentSelection, items, previewServerState, video],
+		[
+			currentSelection,
+			items,
+			previewServerState,
+			video,
+			getTimelineContentWidth,
+			scrollableRef,
+			startTimelineEdgeAutoScroll,
+		],
 	);
 	const onClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
 		if (suppressNextClick.current) {

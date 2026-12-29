@@ -31,6 +31,7 @@ export const getMaxModalHeight = (height: number) => {
 const backgroundOverlay: React.CSSProperties = {
 	backgroundColor: BLACK_ALPHA_30,
 	position: 'fixed',
+	inset: 0,
 	height: '100%',
 	width: '100%',
 	display: 'flex',

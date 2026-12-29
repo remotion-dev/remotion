@@ -1,15 +1,12 @@
-import type {
-	GetReleaseNotesResponse,
-	UpdateAvailableResponse,
-} from '@remotion/studio-shared';
+import type {GetReleaseNotesResponse} from '@remotion/studio-shared';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
 	BACKGROUND,
 	BLUE,
-	SUBTLE_DIVIDER_BORDER,
+	BORDER_WHITE_ALPHA_20,
 	LIGHT_TEXT,
-	SELECTED_BACKGROUND,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import {studioCssVariables} from '../helpers/studio-css-variables';
@@ -46,6 +43,14 @@ const title: React.CSSProperties = {
 	...text,
 };
 
+const upgradeRow: React.CSSProperties = {
+	...title,
+	display: 'flex',
+	alignItems: 'center',
+	flexWrap: 'wrap',
+	gap: '8px 16px',
+};
+
 const titleBeforeCommand: React.CSSProperties = {
 	...title,
 	paddingBottom: 0,
@@ -53,7 +58,7 @@ const titleBeforeCommand: React.CSSProperties = {
 
 const commandField: React.CSSProperties = {
 	alignItems: 'center',
-	background: SELECTED_BACKGROUND,
+	background: WHITE_ALPHA_15,
 	borderRadius: 6,
 	boxSizing: 'border-box',
 	display: 'flex',
@@ -94,12 +99,13 @@ const releaseNotesFrame: React.CSSProperties = {
 	display: 'block',
 	marginTop: 8,
 	overflow: 'hidden',
+	userSelect: 'none',
 	width: '100%',
 };
 
 const releaseNotesTitle: React.CSSProperties = {
 	...title,
-	borderBottom: SUBTLE_DIVIDER_BORDER,
+	borderBottom: BORDER_WHITE_ALPHA_20,
 	width: '100%',
 };
 
@@ -109,18 +115,7 @@ const releaseNotesTitleLink: React.CSSProperties = {
 	textDecoration: 'none',
 };
 
-const commands: {
-	[key in UpdateAvailableResponse['packageManager']]: string;
-} = {
-	npm: 'npx remotion upgrade',
-	yarn: 'yarn remotion upgrade',
-	pnpm: 'pnpm exec remotion upgrade',
-	bun: 'bun remotion upgrade',
-	nub: 'nubx remotion upgrade',
-	vlt: 'vlx remotion upgrade',
-	unknown: 'npx remotion upgrade',
-};
-
+const remotionUpgradeCommand = 'npx remotion upgrade';
 const skillsUpdateCommand = 'npx remotion skills update';
 const remotionUpgradeSkill = '/remotion-upgrade';
 
@@ -174,14 +169,17 @@ const RenderedReleaseNotes: React.FC<{
 			h1:first-child, h2:first-child, h3:first-child { margin-top: 0; }
 			h1 { font-size: 18px; } h2 { font-size: 16px; } h3, h4, h5, h6 { font-size: 14px; }
 			p, ul, ol, pre, blockquote { margin: 8px 0; }
+			body > p:first-child { margin-top: 0; }
+			.changelog-toggle { cursor: default; width: fit-content; margin-top: 8px; }
+			.changelog-toggle:hover, .changelog-toggle:focus-visible { color: ${WHITE}; }
 			ul, ol { padding-left: 22px; }
 			a { color: ${BLUE}; text-decoration: none; }
 			code { background: transparent; color: ${LIGHT_TEXT}; font-family: monospace; padding: 0; }
-			pre { background: ${SELECTED_BACKGROUND}; border-radius: 6px; overflow-x: auto; padding: 10px; }
+			pre { background: ${WHITE_ALPHA_15}; border-radius: 6px; overflow-x: auto; padding: 10px; }
 			pre code { background: transparent; padding: 0; }
 			img { max-width: 100%; }
-			blockquote { border-left: 3px solid ${SELECTED_BACKGROUND}; margin-left: 0; padding-left: 10px; }
-			hr { border: 0; border-top: 1px solid ${SELECTED_BACKGROUND}; }
+			blockquote { border-left: 3px solid ${WHITE_ALPHA_15}; margin-left: 0; padding-left: 10px; }
+			hr { border: 0; border-top: 1px solid ${WHITE_ALPHA_15}; }
 		</style></head><body>${release.releaseNotesHtml}</body></html>`;
 	}, [release.releaseNotesHtml]);
 
@@ -196,13 +194,39 @@ const RenderedReleaseNotes: React.FC<{
 			return;
 		}
 
+		const {body} = iframeDocument;
+		const heading = Array.from(
+			body.querySelectorAll(
+				':scope > :is(h1, h2, h3, h4, h5, h6, .markdown-heading)',
+			),
+		).find((element) =>
+			/^what['’]s changed$/i.test(element.textContent.trim()),
+		);
+
+		if (heading) {
+			const intro = iframeDocument.createRange();
+			intro.selectNodeContents(body);
+			intro.setEndBefore(heading);
+			if (intro.toString().trim()) {
+				const details = iframeDocument.createElement('details');
+				const summary = iframeDocument.createElement('summary');
+				summary.className = 'changelog-toggle';
+				summary.textContent = 'Full changelog';
+				details.append(summary);
+				heading.before(details);
+				while (details.nextSibling) {
+					details.append(details.nextSibling);
+				}
+			}
+		}
+
 		const updateHeight = () => {
-			setHeight(iframeDocument.documentElement.scrollHeight + 2);
+			setHeight(body.scrollHeight + 2);
 		};
 
 		updateHeight();
 		const observer = new ResizeObserver(updateHeight);
-		observer.observe(iframeDocument.body);
+		observer.observe(body);
 		resizeObserver.current = observer;
 	}, []);
 
@@ -292,13 +316,16 @@ export const UpdatesSettings: React.FC = () => {
 		return (knownBugs?.length ?? 0) > 0;
 	}, [knownBugs]);
 
-	const updateAction = info
-		? remotionSkillsInfo?.remotionUpgradeSkillAvailable
-			? remotionUpgradeSkill
-			: info.updateAvailable
-				? commands[info.packageManager]
-				: skillsUpdateCommand
-		: null;
+	const showUpgradeButton =
+		info?.updateAvailable && info.packageManager !== 'unknown';
+	const updateAction =
+		info && !showUpgradeButton
+			? remotionSkillsInfo?.remotionUpgradeSkillAvailable
+				? remotionUpgradeSkill
+				: info.updateAvailable
+					? remotionUpgradeCommand
+					: skillsUpdateCommand
+			: null;
 	const updateActionType = remotionSkillsInfo?.remotionUpgradeSkillAvailable
 		? 'skill'
 		: 'command';
@@ -409,13 +436,18 @@ export const UpdatesSettings: React.FC = () => {
 	return (
 		<div style={container}>
 			{info.updateAvailable ? (
-				<div style={title}>A new Remotion update is available.</div>
-			) : null}
-			{info.updateAvailable && info.packageManager !== 'unknown' ? (
-				<div>
-					<ModalButton onClick={onUpgrade}>
-						Upgrade to v{info.latestVersion}
-					</ModalButton>
+				<div style={upgradeRow}>
+					<span style={text}>
+						You can upgrade Remotion from v{info.currentVersion} → v
+						{info.latestVersion}.
+					</span>
+					{showUpgradeButton ? (
+						<div style={{marginLeft: 'auto'}}>
+							<ModalButton size="compact" onClick={onUpgrade}>
+								Upgrade to v{info.latestVersion}
+							</ModalButton>
+						</div>
+					) : null}
 				</div>
 			) : null}
 			{upgradeError ? (
@@ -462,32 +494,25 @@ export const UpdatesSettings: React.FC = () => {
 					</div>
 					<KnownBugs bugs={knownBugs ?? []} />
 					<div style={{height: '20px'}} />
-					<div style={text}>Or run the following {updateActionType}:</div>
 				</>
-			) : info.updateAvailable ? (
-				<div style={titleBeforeCommand}>
-					You can also run the following {updateActionType}:
-				</div>
-			) : (
-				<div style={titleBeforeCommand}>
-					Run the following {updateActionType} in this project to update your
-					skills:
-				</div>
-			)}
-			<div style={commandField}>
-				<pre style={code}>{updateAction}</pre>
-				<InlineAction
-					variant={null}
-					onClick={onClick}
-					renderAction={renderCopyAction}
-					aria-label="Copy command"
-				/>
-			</div>
-			{info.updateAvailable ? (
-				<div style={text}>
-					You{"'re"} currently running Remotion v{info.currentVersion}.
-				</div>
 			) : null}
+			{updateAction === null ? null : (
+				<>
+					<div style={titleBeforeCommand}>
+						Run the following {updateActionType} in this project to{' '}
+						{info.updateAvailable ? 'upgrade Remotion' : 'update your skills'}:
+					</div>
+					<div style={commandField}>
+						<pre style={code}>{updateAction}</pre>
+						<InlineAction
+							variant={null}
+							onClick={onClick}
+							renderAction={renderCopyAction}
+							aria-label="Copy command"
+						/>
+					</div>
+				</>
+			)}
 			{info.updateAvailable ? (
 				releaseNotes?.currentVersion === info.currentVersion &&
 				releaseNotes.latestVersion === info.latestVersion ? (

@@ -1,17 +1,17 @@
 import type {Caption} from '@remotion/captions';
 import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {
-	getDividerColor,
+	DIVIDER_BORDER,
 	BACKGROUND,
 	BLUE,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WHITE,
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {EnterIcon} from '../icons/enter';
 import {ActionTooltip} from './ActionTooltip';
 import {InlineAction} from './InlineAction';
+import {INSPECTOR_CONTROL_MARGIN} from './InspectorPanelLayout';
 import {RemotionInput} from './NewComposition/RemInput';
 
 const container: React.CSSProperties = {
@@ -30,12 +30,13 @@ const list: React.CSSProperties = {
 
 const row: React.CSSProperties = {
 	alignItems: 'center',
-	backgroundColor: 'var(--remotion-active-caption-background, transparent)',
-	borderBottom: `1px solid ${getDividerColor(LINE_COLOR)}`,
+	borderBottom: DIVIDER_BORDER,
 	display: 'grid',
 	gap: 8,
 	gridTemplateColumns: '100px minmax(0, 1fr) 24px',
-	padding: '5px 12px',
+	paddingBlock: 5,
+	paddingLeft: 12,
+	paddingRight: INSPECTOR_CONTROL_MARGIN,
 };
 
 const timing: React.CSSProperties = {

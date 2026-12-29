@@ -1,26 +1,20 @@
 import {staticFile} from 'remotion';
 
-export const getRemotionConvertUrl = ({
-	relativePath,
-	studioOrigin,
-}: {
-	relativePath: string;
-	studioOrigin: string;
-}) => {
+type ConvertSource = {relativePath: string} | {src: string};
+
+export const getRemotionConvertUrl = (
+	source: ConvertSource & {studioOrigin: string},
+) => {
 	const convertUrl = new URL('https://www.remotion.dev/convert');
-	const assetUrl = new URL(staticFile(relativePath), studioOrigin);
-	convertUrl.searchParams.set('url', assetUrl.toString());
+	const src = 'src' in source ? source.src : staticFile(source.relativePath);
+	convertUrl.searchParams.set('url', new URL(src, source.studioOrigin).href);
 	return convertUrl.toString();
 };
 
-export const openInRemotionConvert = ({
-	relativePath,
-}: {
-	relativePath: string;
-}) => {
+export const openInRemotionConvert = (source: ConvertSource) => {
 	window.open(
 		getRemotionConvertUrl({
-			relativePath,
+			...source,
 			studioOrigin: window.location.origin,
 		}),
 		'_blank',

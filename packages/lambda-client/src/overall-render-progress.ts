@@ -1,3 +1,4 @@
+import type {CaptionTrack} from 'remotion/no-react';
 import type {RenderMetadata} from './render-metadata';
 import type {PostRenderData, SeparateAudioOutput} from './shared-constants';
 import type {ChunkRetry, ParsedTiming, ReceivedArtifact} from './types';
@@ -21,6 +22,7 @@ export type OverallRenderProgress = {
 	rendererMemorySizeInMb: number | null;
 	retries: ChunkRetry[];
 	postRenderData: PostRenderData | null;
+	captionTrack: CaptionTrack | null;
 	separateAudio: SeparateAudioOutput | null;
 	timings: ParsedTiming[];
 	renderMetadata: RenderMetadata | null;

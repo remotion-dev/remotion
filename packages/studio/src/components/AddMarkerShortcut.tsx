@@ -1,7 +1,14 @@
 import type React from 'react';
-import {createRef, useCallback, useEffect, useImperativeHandle} from 'react';
+import {
+	createRef,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useContext,
+} from 'react';
 import {useKeybinding} from '../helpers/use-keybinding';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {ActivePanelContext} from '../state/editor-panels';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useAddMarker} from './Timeline/use-add-marker';
 
 export const addMarkerHandle = createRef<{
@@ -9,6 +16,8 @@ export const addMarkerHandle = createRef<{
 }>();
 
 export const AddMarkerShortcut: React.FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const keybindings = useKeybinding();
 	const {canAddMarker, addMarker} = useAddMarker();
 
@@ -21,7 +30,7 @@ export const AddMarkerShortcut: React.FC = () => {
 			children: null,
 			color: null,
 		});
-	}, [addMarker]);
+	}, [addMarker, getCurrentFrame]);
 
 	useEffect(() => {
 		if (!canAddMarker) {
@@ -41,8 +50,9 @@ export const AddMarkerShortcut: React.FC = () => {
 		};
 	}, [canAddMarker, keybindings, onAddMarker]);
 
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		addMarkerHandle,
+		activePanel ? addMarkerHandle : null,
 		() => ({addMarkerAtPlayhead: onAddMarker}),
 		[onAddMarker],
 	);

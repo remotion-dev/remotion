@@ -38,7 +38,6 @@ import {
 import {copyText} from '../../helpers/copy-text';
 import {makeReadOnlyStudioRenderCommand} from '../../helpers/make-render-command';
 import {useRenderModalSections} from '../../helpers/render-modal-sections';
-import {getStudioExperimentalNewLayout} from '../../helpers/studio-runtime-config';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {AudioIcon} from '../../icons/audio';
 import {Checkmark} from '../../icons/Checkmark';
@@ -48,6 +47,7 @@ import {PicIcon} from '../../icons/frame';
 import {GearIcon} from '../../icons/gear';
 import {GifIcon} from '../../icons/gif';
 import {InputPropsIcon} from '../../icons/input-props';
+import {TranscriptionIcon} from '../../icons/transcription';
 import {FilmIcon} from '../../icons/video';
 import type {ServerRenderRetrySettings} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
@@ -72,7 +72,10 @@ import {useCrfState} from './CrfSetting';
 import {DataEditor} from './DataEditor';
 import {getDefaultCodecs} from './get-default-codecs';
 import {getStringBeforeSuffix} from './get-string-before-suffix';
-import {isValidSeparateAudioName, validateOutnameGui} from './out-name-checker';
+import {
+	getSeparateOutputValidationMessage,
+	validateOutnameGui,
+} from './out-name-checker';
 import {
 	buttonStyle,
 	container,
@@ -89,6 +92,7 @@ import type {RenderType} from './RenderModalAdvanced';
 import {RenderModalAdvanced} from './RenderModalAdvanced';
 import {RenderModalAudio} from './RenderModalAudio';
 import {RenderModalBasic} from './RenderModalBasic';
+import {RenderModalCaptions} from './RenderModalCaptions';
 import {RenderModalEncoding, type QualityControl} from './RenderModalEncoding';
 import {RenderModalEnvironmentVariables} from './RenderModalEnvironmentVariables';
 import {RenderModalGif} from './RenderModalGif';
@@ -296,6 +300,9 @@ const RenderModal: React.FC<
 		useState<AudioCodec | null>(() => initialAudioCodec);
 	const [separateAudioTo, setSeparateAudioTo] = useState<string | null>(
 		retrySettings?.separateAudioTo ?? null,
+	);
+	const [captionsTo, setCaptionsTo] = useState<string | null>(
+		retrySettings?.captionsTo ?? null,
 	);
 
 	const [envVariables, setEnvVariables] = useState<[string, string][]>(() =>
@@ -788,18 +795,11 @@ const RenderModal: React.FC<
 
 	const openRenderQueue = useOpenRenderQueue();
 	const onSubmit = useCallback(() => {
-		if (!getStudioExperimentalNewLayout()) {
-			openRenderQueue();
-		}
-
 		dispatchIfMounted({type: 'submit'});
-	}, [dispatchIfMounted, openRenderQueue]);
+	}, [dispatchIfMounted]);
 
 	const onJobAdded = useCallback(() => {
-		if (getStudioExperimentalNewLayout()) {
-			openRenderQueue();
-		}
-
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [openRenderQueue, setSelectedModal]);
 
@@ -879,21 +879,21 @@ const RenderModal: React.FC<
 		BrowserSafeApis.supportedAudioCodecs[codec].length > 0
 			? separateAudioTo
 			: null;
-	const separateAudioValidationMessage = useMemo(() => {
-		if (effectiveSeparateAudioTo === null) {
-			return null;
-		}
-
-		try {
-			isValidSeparateAudioName({
-				audioCodec,
-				separateAudioTo: effectiveSeparateAudioTo,
-			});
-			return null;
-		} catch (error) {
-			return (error as Error).message;
-		}
-	}, [audioCodec, effectiveSeparateAudioTo]);
+	const separateAudioValidationMessage =
+		effectiveSeparateAudioTo === null
+			? null
+			: getSeparateOutputValidationMessage({
+					outName: effectiveSeparateAudioTo,
+					expectedExtension:
+						BrowserSafeApis.getExtensionFromAudioCodec(audioCodec),
+				});
+	const captionsValidationMessage =
+		renderMode === 'still' || captionsTo === null
+			? null
+			: getSeparateOutputValidationMessage({
+					outName: captionsTo.toLowerCase(),
+					expectedExtension: 'json',
+				});
 
 	const availablePixelFormats = useMemo(() => {
 		return BrowserSafeApis.validPixelFormatsForCodec(codec);
@@ -953,6 +953,7 @@ const RenderModal: React.FC<
 			repro,
 			forSeamlessAacConcatenation,
 			separateAudioTo: effectiveSeparateAudioTo,
+			captionsTo,
 			metadata,
 			hardwareAcceleration,
 			chromeMode,
@@ -1006,6 +1007,7 @@ const RenderModal: React.FC<
 		forSeamlessAacConcatenation,
 		gopSize,
 		effectiveSeparateAudioTo,
+		captionsTo,
 		metadata,
 		hardwareAcceleration,
 		chromeMode,
@@ -1021,6 +1023,7 @@ const RenderModal: React.FC<
 		addSequenceRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
+			captionsTo,
 			imageFormat: sequenceImageFormat,
 			scale,
 			logLevel,
@@ -1052,6 +1055,7 @@ const RenderModal: React.FC<
 		onJobRejected,
 		resolvedComposition.id,
 		outName,
+		captionsTo,
 		sequenceImageFormat,
 		scale,
 		logLevel,
@@ -1308,6 +1312,7 @@ const RenderModal: React.FC<
 			encodingMaxRate,
 			forSeamlessAacConcatenation,
 			separateAudioTo: effectiveSeparateAudioTo,
+			captionsTo,
 			colorSpace,
 			scale,
 			logLevel,
@@ -1384,6 +1389,7 @@ const RenderModal: React.FC<
 		scale,
 		sampleRate,
 		effectiveSeparateAudioTo,
+		captionsTo,
 		sequenceImageFormat,
 		startFrame,
 		stillImageFormat,
@@ -1395,6 +1401,7 @@ const RenderModal: React.FC<
 	const [commandCopiedAt, setCommandCopiedAt] = useState<number | null>(null);
 	const renderDisabled =
 		separateAudioValidationMessage !== null ||
+		captionsValidationMessage !== null ||
 		(!readOnlyStudio &&
 			(!outnameValidation.valid || state.type === 'submitting'));
 
@@ -1497,10 +1504,9 @@ const RenderModal: React.FC<
 					disabled={renderDisabled}
 					style={{
 						...buttonStyle,
-						backgroundColor:
-							outnameValidation.valid && separateAudioValidationMessage === null
-								? PRIMARY_BUTTON_BACKGROUND
-								: BLUE_DISABLED,
+						backgroundColor: renderDisabled
+							? BLUE_DISABLED
+							: PRIMARY_BUTTON_BACKGROUND,
 					}}
 				>
 					{readOnlyStudio
@@ -1523,7 +1529,7 @@ const RenderModal: React.FC<
 				</div>
 			) : null}
 			<div style={horizontalLayout}>
-				<div style={leftSidebar}>
+				<div style={leftSidebar} className={VERTICAL_SCROLLBAR_CLASSNAME}>
 					{shownTabs.includes('general') ? (
 						<VerticalTab
 							draggable={false}
@@ -1597,6 +1603,21 @@ const RenderModal: React.FC<
 							)}
 						>
 							GIF
+						</VerticalTab>
+					) : null}
+					{shownTabs.includes('captions') ? (
+						<VerticalTab
+							draggable={false}
+							style={horizontalTab}
+							selected={tab === 'captions'}
+							onClick={() => setTab('captions')}
+							renderIcon={(color) => (
+								<div style={iconContainer}>
+									<TranscriptionIcon color={color} style={icon} />
+								</div>
+							)}
+						>
+							Captions
 						</VerticalTab>
 					) : null}
 					{shownTabs.includes('encoding') ? (
@@ -1704,6 +1725,7 @@ const RenderModal: React.FC<
 							forSeamlessAacConcatenation={forSeamlessAacConcatenation}
 							setForSeamlessAacConcatenation={setForSeamlessAacConcatenation}
 							separateAudioTo={separateAudioTo}
+							separateAudioValidationMessage={separateAudioValidationMessage}
 							setSeparateAudioTo={setSeparateAudioTo}
 							outName={outName}
 							sampleRate={sampleRate}
@@ -1717,6 +1739,14 @@ const RenderModal: React.FC<
 							setEveryNthFrameSetting={setEveryNthFrameSetting}
 							setLimitNumberOfGifLoops={setLimitNumberOfGifLoops}
 							setNumberOfGifLoopsSetting={setNumberOfGifLoopsSetting}
+						/>
+					) : tab === 'captions' ? (
+						<RenderModalCaptions
+							renderMode={renderMode}
+							outName={outName}
+							captionsTo={captionsTo}
+							setCaptionsTo={setCaptionsTo}
+							validationMessage={captionsValidationMessage}
 						/>
 					) : tab === 'encoding' ? (
 						<RenderModalEncoding

@@ -247,9 +247,23 @@ export const innerHandler = async ({
 			},
 		});
 
-		await responseWriter.write(
-			new TextEncoder().encode(JSON.stringify(response)),
-		);
+		const encoder = new TextEncoder();
+		let body = encoder.encode(JSON.stringify(response));
+		if (response.captionTrack && body.byteLength > 6 * 1024 * 1024) {
+			RenderInternals.Log.warn(
+				{indent: false, logLevel: params.logLevel},
+				'The render progress response exceeds the 6 MiB Lambda limit. Returning null for captionTrack. Use getRenderProgress() with skipLambdaInvocation: true to read the full track from S3.',
+			);
+			body = encoder.encode(
+				JSON.stringify({
+					...response,
+					captionTrack: null,
+					captionTrackTooLarge: true,
+				}),
+			);
+		}
+
+		await responseWriter.write(body);
 		await responseWriter.end();
 		return;
 	}

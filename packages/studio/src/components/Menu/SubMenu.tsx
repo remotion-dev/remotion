@@ -1,7 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {useMobileLayout} from '../../helpers/mobile-layout';
-import {noop} from '../../helpers/noop';
 import {HigherZIndex} from '../../state/z-index';
 import type {SubMenu} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
@@ -92,7 +91,6 @@ export const SubMenuComponent: React.FC<{
 			>
 				<MenuContent
 					menuTrigger={menuTrigger}
-					onNextMenu={noop}
 					onPreviousMenu={onQuitSubMenu}
 					values={subMenu.items}
 					onHide={onQuitFullMenu}

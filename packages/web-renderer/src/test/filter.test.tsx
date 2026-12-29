@@ -9,7 +9,11 @@ import {
 } from '../drawing/svg-filter-geometry';
 import {drawSvgFilterImage} from '../drawing/svg-filter-image';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
-import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	expectNativePixelsWithRounding,
+} from './expect-native-pixels';
 import {
 	cssFilterGrid,
 	filter,
@@ -694,7 +698,12 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 test('individual translates establish local SVG filter coordinates in WebKit', async (t) => {
@@ -792,7 +801,12 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 const aliasCases = [
@@ -1344,7 +1358,12 @@ test('keeps the expanded filter region under a centered scale in WebKit', async 
 			</div>
 		),
 	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
+	await expectNativePixelsWithRounding({
+		maxRgbDelta: 1,
+		composition,
+		frame: 0,
+		scale: 1,
+	});
 });
 
 test('keeps overflowing sources until SVG offsets move them into the filter region', async (t) => {

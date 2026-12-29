@@ -2,7 +2,11 @@ import {MacOSCursor} from '@remotion/mac-cursors';
 import {Video} from '@remotion/media';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';
 
-export const CopyContextCaptureComposition = () => {
+export const CopyContextCapture = ({
+	useDefaultCursor,
+}: {
+	readonly useDefaultCursor: boolean;
+}) => {
 	const frame = useCurrentFrame();
 
 	return (
@@ -23,28 +27,32 @@ export const CopyContextCaptureComposition = () => {
 				}}
 			/>
 			<MacOSCursor
-				cursor={interpolate(
-					frame,
-					[6, 31, 33, 74, 78, 82, 86, 88, 149, 156, 158],
-					[
-						'auto',
-						'custom',
-						'auto',
-						'default',
-						'default',
-						'default',
-						'auto',
-						'default',
-						'auto',
-						'custom',
-						'auto',
-					],
-					{
-						easing: Easing.step1,
-						extrapolateLeft: 'clamp',
-						extrapolateRight: 'clamp',
-					},
-				)}
+				cursor={
+					useDefaultCursor
+						? 'default'
+						: interpolate(
+								frame,
+								[6, 31, 33, 74, 78, 82, 86, 88, 149, 156, 158],
+								[
+									'auto',
+									'custom',
+									'auto',
+									'default',
+									'default',
+									'default',
+									'auto',
+									'default',
+									'auto',
+									'custom',
+									'auto',
+								],
+								{
+									easing: Easing.step1,
+									extrapolateLeft: 'clamp',
+									extrapolateRight: 'clamp',
+								},
+							)
+				}
 				customCursor={interpolate(
 					frame,
 					[31, 32, 156, 157],
@@ -181,4 +189,8 @@ export const CopyContextCaptureComposition = () => {
 			/>
 		</AbsoluteFill>
 	);
+};
+
+export const CopyContextCaptureComposition = () => {
+	return <CopyContextCapture useDefaultCursor={false} />;
 };

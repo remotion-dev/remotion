@@ -17,11 +17,13 @@ import {
 import {useIsStill} from '../helpers/is-current-selected-still';
 import {noop} from '../helpers/noop';
 import {useKeybinding} from '../helpers/use-keybinding';
+import {ActivePanelContext} from '../state/editor-panels';
 import {renderFrame} from '../state/render-frame';
 import {ActionTooltip} from './ActionTooltip';
 import {parseCompositionDuration} from './InspectorPanel/parse-composition-duration';
 import {Flex, Spacing} from './layout';
 import {InputDraggerWithTextEditing} from './NewComposition/InputDragger';
+import {SplitterContext} from './Splitter/SplitterContext';
 import {TimelineTickFormatContext} from './Timeline/TimelineTickFormatProvider';
 import {TimelineZoomControls} from './Timeline/TimelineZoomControls';
 
@@ -131,6 +133,10 @@ const CurrentFrame: React.FC = () => {
 };
 
 export const TimeValue = React.memo(() => {
+	const {position} = useContext(SplitterContext);
+	const sliderWidth = position
+		? Math.min(80, position.positionInPixels - 160)
+		: 80;
 	const {showFrames, setShowFrames} = useContext(TimelineTickFormatContext);
 	const toggleTickFormat = useCallback(() => {
 		setShowFrames((previous) => !previous);
@@ -141,8 +147,9 @@ export const TimeValue = React.memo(() => {
 	const keybindings = useKeybinding();
 	const ref = useRef<HTMLButtonElement>(null);
 
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		Internals.timeValueRef,
+		activePanel ? Internals.timeValueRef : null,
 		() => ({
 			goToFrame: () => {
 				ref.current?.click();
@@ -208,7 +215,9 @@ export const TimeValue = React.memo(() => {
 			</div>
 			<Spacing x={2} />
 			<Flex />
-			<TimelineZoomControls sliderMaxWidth={80} />
+			<TimelineZoomControls
+				sliderMaxWidth={sliderWidth < 36 ? 0 : sliderWidth}
+			/>
 			<Spacing x={0.5} />
 		</div>
 	);

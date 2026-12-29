@@ -68,14 +68,24 @@ type ActiveFromDragOverrideKeys = {
 const ActiveFromDragOverrideKeysContext =
 	React.createContext<ActiveFromDragOverrideKeys | null>(null);
 
-const SequenceManagerScopeProviders: React.FC<{
-	readonly children: React.ReactNode;
+type VisualModeScope = {
 	readonly dragOverridesSubscription: Omit<
 		DragOverridesSubscription,
 		'manager'
 	>;
 	readonly fromKeys: ReadonlySet<string>;
-}> = ({children, dragOverridesSubscription, fromKeys}) => {
+};
+
+const VisualModeScopeContext = React.createContext<VisualModeScope | null>(
+	null,
+);
+
+const SequenceManagerScopeProviders: React.FC<{
+	readonly children: React.ReactNode;
+}> = ({children}) => {
+	const {dragOverridesSubscription, fromKeys} = useContext(
+		VisualModeScopeContext,
+	)!;
 	const {isStudio} = useRemotionEnvironment();
 	const activitySettings = useContext(SequenceActivitySettingsContext);
 	const commitRegistrationEnabled = useContext(
@@ -91,28 +101,31 @@ const SequenceManagerScopeProviders: React.FC<{
 		[fromKeys, manager],
 	);
 	return (
-		<ActiveFromDragOverrideKeysContext.Provider
-			value={activeFromDragOverrideKeys}
-		>
-			<VisualModeDragOverridesSubscriptionContext.Provider
-				value={scopedDragOverridesSubscription}
+		<VisualModeScopeContext.Provider value={null}>
+			<ActiveFromDragOverrideKeysContext.Provider
+				value={activeFromDragOverrideKeys}
 			>
-				<SequenceActivityContext.Provider
-					value={
-						(activitySettings?.limit ?? DEFAULT_SEQUENCE_ACTIVITY_LIMIT) > 0 &&
-						isStudio &&
-						commitRegistrationEnabled &&
-						typeof React.Activity !== 'undefined'
-					}
+				<VisualModeDragOverridesSubscriptionContext.Provider
+					value={scopedDragOverridesSubscription}
 				>
-					<SequenceActivitySuspensionProvider>
-						<SequenceActivityBudgetProvider>
-							{children}
-						</SequenceActivityBudgetProvider>
-					</SequenceActivitySuspensionProvider>
-				</SequenceActivityContext.Provider>
-			</VisualModeDragOverridesSubscriptionContext.Provider>
-		</ActiveFromDragOverrideKeysContext.Provider>
+					<SequenceActivityContext.Provider
+						value={
+							(activitySettings?.limit ?? DEFAULT_SEQUENCE_ACTIVITY_LIMIT) >
+								0 &&
+							isStudio &&
+							commitRegistrationEnabled &&
+							typeof React.Activity !== 'undefined'
+						}
+					>
+						<SequenceActivitySuspensionProvider>
+							<SequenceActivityBudgetProvider>
+								{children}
+							</SequenceActivityBudgetProvider>
+						</SequenceActivitySuspensionProvider>
+					</SequenceActivityContext.Provider>
+				</VisualModeDragOverridesSubscriptionContext.Provider>
+			</ActiveFromDragOverrideKeysContext.Provider>
+		</VisualModeScopeContext.Provider>
 	);
 };
 
@@ -471,7 +484,7 @@ const effectDragOverridesKey = (
 ): string =>
 	`${makeSequencePropsSubscriptionKey(nodePath)}.effects.${effectIndex}`;
 
-export const SequenceManagerProvider: React.FC<{
+export const VisualModeProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const [dragOverrideState, setDragOverrideState] = useState(() => ({
@@ -1161,38 +1174,57 @@ export const SequenceManagerProvider: React.FC<{
 		[setDragOverridesBatch, setEffectDragOverridesBatch],
 	);
 
+	const scope = useMemo<VisualModeScope>(
+		() => ({dragOverridesSubscription, fromKeys: dragOverrideState.fromKeys}),
+		[dragOverridesSubscription, dragOverrideState.fromKeys],
+	);
+
 	return (
+		<VisualModeScopeContext.Provider value={scope}>
+			<VisualModePropStatusesRefContext.Provider value={propStatusesRef}>
+				<VisualModePropStatusesSubscriptionContext.Provider
+					value={propStatusesSubscription}
+				>
+					<VisualModePropStatusesContext.Provider value={propStatusesContext}>
+						<VisualModeDragOverridesContext.Provider
+							value={dragOverridesContext}
+						>
+							<VisualModeDragOverridesRefContext.Provider
+								value={dragOverridesRef}
+							>
+								<VisualModeSettersContext.Provider value={settersContext}>
+									<VisualModeBatchSettersContext.Provider
+										value={batchSettersContext}
+									>
+										{children}
+									</VisualModeBatchSettersContext.Provider>
+								</VisualModeSettersContext.Provider>
+							</VisualModeDragOverridesRefContext.Provider>
+						</VisualModeDragOverridesContext.Provider>
+					</VisualModePropStatusesContext.Provider>
+				</VisualModePropStatusesSubscriptionContext.Provider>
+			</VisualModePropStatusesRefContext.Provider>
+		</VisualModeScopeContext.Provider>
+	);
+};
+
+export const SequenceManagerProvider: React.FC<{
+	readonly children: React.ReactNode;
+}> = ({children}) => {
+	const shared = useContext(VisualModeScopeContext);
+	const manager = (
 		<SequenceRegistryProvider>
 			<EffectPreviewProvider>
-				<VisualModePropStatusesRefContext.Provider value={propStatusesRef}>
-					<VisualModePropStatusesSubscriptionContext.Provider
-						value={propStatusesSubscription}
-					>
-						<VisualModePropStatusesContext.Provider value={propStatusesContext}>
-							<SequenceManagerScopeProviders
-								dragOverridesSubscription={dragOverridesSubscription}
-								fromKeys={dragOverrideState.fromKeys}
-							>
-								<VisualModeDragOverridesContext.Provider
-									value={dragOverridesContext}
-								>
-									<VisualModeDragOverridesRefContext.Provider
-										value={dragOverridesRef}
-									>
-										<VisualModeSettersContext.Provider value={settersContext}>
-											<VisualModeBatchSettersContext.Provider
-												value={batchSettersContext}
-											>
-												{children}
-											</VisualModeBatchSettersContext.Provider>
-										</VisualModeSettersContext.Provider>
-									</VisualModeDragOverridesRefContext.Provider>
-								</VisualModeDragOverridesContext.Provider>
-							</SequenceManagerScopeProviders>
-						</VisualModePropStatusesContext.Provider>
-					</VisualModePropStatusesSubscriptionContext.Provider>
-				</VisualModePropStatusesRefContext.Provider>
+				<SequenceManagerScopeProviders>
+					{children}
+				</SequenceManagerScopeProviders>
 			</EffectPreviewProvider>
 		</SequenceRegistryProvider>
 	);
+
+	if (shared) {
+		return manager;
+	}
+
+	return <VisualModeProvider>{manager}</VisualModeProvider>;
 };

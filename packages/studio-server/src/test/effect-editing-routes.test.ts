@@ -143,6 +143,11 @@ export const Comp = () => <>
 			if (!result.success) throw new Error(result.reason);
 			acceptMutation(result.nodePathMutation);
 			expect(result.insertedEffect.nodePath).toEqual(sequenceNodePath.nodePath);
+			expect(getUndoStack().at(-1)?.actionLabel).toBe(
+				effectName === 'brightness'
+					? 'Brightness Effect Addition'
+					: 'Contrast Effect Addition',
+			);
 		}
 
 		const duplicate = await duplicateEffectHandler({
