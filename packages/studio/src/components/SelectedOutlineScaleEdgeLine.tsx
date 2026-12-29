@@ -134,10 +134,7 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 							changes,
 							clientId,
 							preview,
-							actionLabel:
-								changes.length > 1
-									? 'Scale selected sequences'
-									: 'Scale sequence',
+							actionLabel: changes.length > 1 ? 'Scale items' : 'Scale item',
 						});
 					}
 				},

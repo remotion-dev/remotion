@@ -724,7 +724,7 @@ export const installElement = async ({
 					actionLabel:
 						newComposition === null
 							? `Add ${element.displayName}`
-							: `Install ${element.displayName} into composition "${compositionId}"`,
+							: `Install ${element.displayName}`,
 					entryType: 'insert-composition-element',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation,

@@ -5,6 +5,7 @@ import type {
 	DeleteNodesRequest,
 	DeleteNodesResponse,
 } from '@remotion/studio-shared';
+import {getHistoryItemLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -112,9 +113,6 @@ export const deleteNodesHandler: ApiHandler<
 				null,
 			);
 
-			const description = getDeletedNodeDescription(
-				updates.flatMap((update) => update.nodeLabels),
-			);
 			pushTransactionToUndoStack({
 				snapshots: updates.map((update) => ({
 					filePath: update.absolutePath,
@@ -125,7 +123,7 @@ export const deleteNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Delete ${description}`,
+				actionLabel: `Delete ${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])}`,
 				entryType: 'delete-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

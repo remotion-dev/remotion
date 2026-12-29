@@ -55,16 +55,13 @@ export const renameFolderHandler: ApiHandler<
 				const oldPath = request.parentName
 					? `${request.parentName}/${request.folderName}`
 					: request.folderName;
-				const newPath = request.parentName
-					? `${request.parentName}/${request.newName}`
-					: request.newName;
 				const nodePathMutation = commitRegistrationEdit({
 					result,
 					filePath,
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: `Rename folder "${oldPath}" to "${newPath}"`,
+					actionLabel: 'Rename folder',
 					entryType: 'rename-folder',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

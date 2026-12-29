@@ -20,8 +20,7 @@ export type GetSelectedOutlineMove = (
 
 export const getSelectedOutlineRotationActionLabel = (
 	changeCount: number,
-): string =>
-	changeCount > 1 ? 'Rotate selected sequences' : 'Rotate sequence';
+): string => (changeCount > 1 ? 'Rotate items' : 'Rotate item');
 
 export const canStartSelectedOutlineMove = ({
 	reasons,
@@ -104,8 +103,7 @@ export const saveSelectedOutlineMove = ({
 		setPropStatuses: preview.setPropStatuses,
 		clientId,
 		actionLabel:
-			actionLabel ??
-			(changes.length > 1 ? 'Move selected sequences' : 'Move sequence'),
+			actionLabel ?? (changes.length > 1 ? 'Move items' : 'Move item'),
 	})
 		.then((response) => {
 			if (response && !response.canUpdate)
