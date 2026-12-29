@@ -374,7 +374,7 @@ export const createPaintOrderTraversal = ({
 				const only = node.firstChild;
 				if (
 					!flow &&
-					(layout.overflow === 'hidden' || needsOverflowClip(layout)) &&
+					(layout.overflow === 'hidden' || needsOverflowClip(node, layout)) &&
 					only instanceof HTMLElement &&
 					!only.nextSibling &&
 					hasPlainBoxPaint(node, layout) &&

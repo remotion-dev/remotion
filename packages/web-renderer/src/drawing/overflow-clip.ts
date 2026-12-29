@@ -1,4 +1,4 @@
-import {canApplyCssTransforms} from './has-transform';
+import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 
 const nonOverflowClippingDisplays = new Set([
 	'inline',
@@ -58,6 +58,31 @@ export const canApplyOverflowClip = (
 	return true;
 };
 
+// Layout and paint containment require a principal box and do not
+// apply to non-atomic inlines or internal table boxes other than cells.
+const canContainPaint = (element: Element, display: string) => {
+	if (display === 'inline')
+		return element instanceof SVGSVGElement || isReplacedElement(element);
+	if (display.startsWith('table-'))
+		return display === 'table-cell' || display === 'table-caption';
+	return display !== 'none' && display !== 'contents';
+};
+
+// Both forms establish a containing block. Only paint containment clips
+// descendants and flattens the 3D context, even when overflow is visible.
+export const getBoxContainment = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	const paint =
+		style.contentVisibility === 'auto' ||
+		style.contentVisibility === 'hidden' ||
+		/\b(?:paint|strict|content)\b/.test(style.contain);
+	if (!paint && !/\blayout\b/.test(style.contain)) return null;
+	if (!canContainPaint(element, style.display)) return null;
+	return paint ? 'paint' : 'layout';
+};
+
 export const establishesFixedContainingBlock = (
 	node: Element,
 	style: CSSStyleDeclaration,
@@ -77,7 +102,7 @@ export const establishesFixedContainingBlock = (
 	if (
 		(style.filter && style.filter !== 'none') ||
 		(style.backdropFilter && style.backdropFilter !== 'none') ||
-		/\b(?:paint|layout|strict|content)\b/.test(style.contain)
+		getBoxContainment(node, style) !== null
 	) {
 		return true;
 	}
@@ -181,18 +206,22 @@ export const clipsSubtree = (
 	(establishesFixedContainingBlock(element, style) ||
 		!hasEscapingChild(element, style.position !== 'static', branches));
 
-export const needsOverflowClip = (style: CSSStyleDeclaration) =>
+export const needsOverflowClip = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
 	style.overflowX === 'clip' ||
 	style.overflowY === 'clip' ||
-	hasScrollableOverflow(style);
+	hasScrollableOverflow(style) ||
+	getBoxContainment(element, style) === 'paint';
 
 export const hasClippedOverflow = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) => {
-	if (needsOverflowClip(style)) return true;
+	if (needsOverflowClip(element, style)) return true;
 	for (const child of element.querySelectorAll('*')) {
-		if (needsOverflowClip(getComputedStyle(child))) return true;
+		if (needsOverflowClip(child, getComputedStyle(child))) return true;
 	}
 
 	return false;
