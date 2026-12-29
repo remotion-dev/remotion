@@ -383,6 +383,12 @@ export const hasTextAnnotations = (
 	return false;
 };
 
+// A rule can have a computed width even when the style suppresses it.
+export const hasVisibleColumnRule = (style: CSSStyleDeclaration) =>
+	style.columnRuleStyle !== 'none' &&
+	style.columnRuleStyle !== 'hidden' &&
+	parseFloat(style.columnRuleWidth) > 0;
+
 export const hasUnderlineGaps = (
 	block: HTMLElement,
 	style: CSSStyleDeclaration,
@@ -444,7 +450,7 @@ export const drawTextWithSvg = async ({
 	// occupy a narrow strip around the center of a tall line.
 	if (
 		(style.columnCount !== 'auto' || style.columnWidth !== 'auto') &&
-		parseFloat(style.columnRuleWidth) > 0
+		hasVisibleColumnRule(style)
 	) {
 		bounds = getWiderRectAndExpand({firstRect: bounds, secondRect: rect});
 		pad = Math.max(pad, Math.ceil(parseFloat(style.columnRuleWidth) / 2));

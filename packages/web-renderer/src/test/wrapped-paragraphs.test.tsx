@@ -1,5 +1,6 @@
 import {test, expect} from 'vitest';
 import {page} from 'vitest/browser';
+import {hasVisibleColumnRule} from '../drawing/text/draw-text-with-svg';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -328,4 +329,47 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		frame: 0,
 		scale: 1,
 	});
+});
+
+test('a column rule spans the full height of a horizontal paragraph', async () => {
+	await expectNativePixels({
+		composition: {
+			id: 'ColumnRule',
+			width: 120,
+			height: 80,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						width: 120,
+						height: 80,
+						columnCount: 2,
+						columnGap: 16,
+						columnRule: '4px solid blue',
+						font: '16px/40px Arial',
+						color: 'transparent',
+						background: 'white',
+					}}
+				>
+					North East South West
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
+
+test('column rule width alone does not require a paragraph image', () => {
+	const {style} = document.createElement('div');
+	style.columnCount = '2';
+	style.columnRuleWidth = '3px';
+	for (const rule of ['none', 'hidden', 'solid']) {
+		style.columnRuleStyle = rule;
+		expect(hasVisibleColumnRule(style)).toBe(rule === 'solid');
+	}
+
+	style.columnRuleWidth = '0px';
+	expect(hasVisibleColumnRule(style)).toBe(false);
 });
