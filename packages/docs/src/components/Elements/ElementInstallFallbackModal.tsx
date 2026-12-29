@@ -61,7 +61,7 @@ export const ElementInstallFallbackModal: React.FC<{
 				cliCommand={`npx remotion elements use ${elementUrl}`}
 			>
 				<p className={styles.description}>
-					<Link to="/docs/studio/" target="_blank" rel="noreferrer">
+					<Link to="/docs/studio/start" target="_blank" rel="noreferrer">
 						Open a Remotion Studio
 					</Link>
 					, then click below.

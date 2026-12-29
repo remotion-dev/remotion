@@ -1,7 +1,7 @@
 import {getAssetSchemaKeys} from '@remotion/studio-shared';
 import type {SequenceRegistrationControls, StaticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {pushUrl} from '../../helpers/url-state';
+import {getTabRoute, pushUrl} from '../../helpers/url-state';
 
 type LinkInfo =
 	| {
@@ -130,7 +130,7 @@ export const openTimelineAssetLink = (
 ) => {
 	if (linkInfo.kind === 'local') {
 		selectAsset(linkInfo.assetPath);
-		pushUrl(`/assets/${linkInfo.assetPath}`);
+		pushUrl(getTabRoute({type: 'asset', asset: linkInfo.assetPath}));
 		return;
 	}
 

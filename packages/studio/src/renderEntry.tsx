@@ -31,7 +31,7 @@ import {
 	useDelayRender,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {BACKGROUND_HEX, TRANSPARENT, WHITE} from './helpers/colors';
+import {BACKGROUND, TRANSPARENT, WHITE} from './helpers/colors';
 import {studioCssVariables} from './helpers/studio-css-variables';
 
 let currentBundleMode: BundleState = {
@@ -48,7 +48,7 @@ const getBundleMode = () => {
 
 Internals.CSSUtils.injectCSS(studioCssVariables);
 Internals.CSSUtils.injectCSS(
-	Internals.CSSUtils.makeDefaultPreviewCSS(null, BACKGROUND_HEX),
+	Internals.CSSUtils.makeDefaultPreviewCSS(null, BACKGROUND),
 );
 
 const getCanSerializeDefaultProps = (object: unknown) => {

@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {BLACK_HEX, WHITE} from '../../helpers/colors';
+import {BLACK, WHITE} from '../../helpers/colors';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {SHADOW_TOWARDS_BOTTOM, SHADOW_TOWARDS_TOP} from '../Menu/styles';
 
@@ -24,7 +24,7 @@ export const InfoTooltip: React.FC<{
 			background: backgroundColor,
 			color: WHITE,
 			fontSize: INFO_TOOLTIP_FONT_SIZE,
-			border: '0.5px solid ' + BLACK_HEX,
+			border: '0.5px solid ' + BLACK,
 			maxHeight: 200,
 			overflow: 'auto',
 			borderRadius: '4px',
@@ -66,7 +66,7 @@ export const InfoTooltip: React.FC<{
 						d={`M 14 0 L 7 7 L 0 0`}
 						fill={backgroundColor}
 						strokeLinecap="butt"
-						stroke={BLACK_HEX}
+						stroke={BLACK}
 						strokeWidth={0.5}
 					/>
 				</svg>
@@ -77,7 +77,7 @@ export const InfoTooltip: React.FC<{
 						d={`M 0 7 L 7 0 L 14 7`}
 						fill={backgroundColor}
 						strokeLinecap="butt"
-						stroke={BLACK_HEX}
+						stroke={BLACK}
 						strokeWidth={0.5}
 					/>
 				</svg>

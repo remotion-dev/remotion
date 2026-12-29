@@ -263,9 +263,44 @@ export const handleMask = async ({
 		}[maskRepeat] ?? maskRepeat;
 	const imageWidth = width * scale;
 	const imageHeight = height * scale;
-	if (repetition === 'no-repeat') {
-		// Preserve drawImage's filtering for a single tile, including the
-		// previously supported full-size mask case.
+	// A scaled repeating pattern blends opposite edges even if only one
+	// tile paints the mask. Keep the pattern for interior samples.
+	const coversBox =
+		tile.left <= maskRect.left &&
+		tile.top <= maskRect.top &&
+		tile.right >= maskRect.right &&
+		tile.bottom >= maskRect.bottom;
+	const sx = ((maskRect.left - tile.left) * image.width) / width;
+	const sy = ((maskRect.top - tile.top) * image.height) / height;
+	const sw = (maskRect.width * image.width) / width;
+	const sh = (maskRect.height * image.height) / height;
+	const touchesEdge =
+		coversBox &&
+		((imageWidth > image.width && (sx < 0.5 || sx + sw > image.width - 0.5)) ||
+			(imageHeight > image.height &&
+				(sy < 0.5 || sy + sh > image.height - 0.5)));
+	if (
+		touchesEdge &&
+		(sw < image.width || sh < image.height) &&
+		sw > 0 &&
+		sh > 0 &&
+		[sx, sy, sw, sh].every(Number.isInteger)
+	) {
+		// drawImage's source rectangle still samples outside the crop.
+		// Clamp to whole source pixels without rounding fractional positions.
+		const cropped = await createImageBitmap(image, sx, sy, sw, sh);
+		try {
+			tempContext.drawImage(
+				cropped,
+				rectToFill.left,
+				rectToFill.top,
+				rectToFill.width,
+				rectToFill.height,
+			);
+		} finally {
+			cropped.close();
+		}
+	} else if (repetition === 'no-repeat' || touchesEdge) {
 		tempContext.drawImage(image, imageLeft, imageTop, imageWidth, imageHeight);
 	} else {
 		const pattern = tempContext.createPattern(image, repetition);

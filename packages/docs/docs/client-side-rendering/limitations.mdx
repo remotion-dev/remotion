@@ -38,8 +38,11 @@ See [Z-indexing](#z-indexing) for stacking order.
 
 `background-color`, `background-size`, `background-position` and `background-clip` are <a style={{color: 'green'}}>supported</a>.
 
-`background-image` supports linear and radial gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
-With normal blending, you can stack linear gradients, raster images and `none`.
+`background-image` supports linear, radial and conic gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
+You can stack gradients, raster images and `none`.
+
+If an image fails to load, blended stacks and stacks with radial, conic or repeating gradients treat that layer as `none`.
+For a standalone image or a stack of images and linear gradients with normal blending, a failed load can stop the render.
 
 `background-repeat` and `background-origin` are <a style={{color: 'green'}}>supported</a> for raster images and linear gradients.
 
@@ -108,6 +111,9 @@ Rounded corners can show a one-pixel seam, and blurred edges may differ from the
 `mask-image` supports gradients, SVG masks in the same document and raster images from same-origin, `data:` or `blob:` URLs.
 Unsupported functions such as `image-set()` cause an export error.
 
+With [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas), a frame may render before an image referenced by `mask-image` or `background-image` has loaded.
+To prevent flickering, [render an offscreen `<Img>` with the same URL](/docs/troubleshooting/background-image#workaround).
+
 Raster masks support both `alpha` and `luminance` for `mask-mode`.
 
 `mask-size`, `mask-position` and `mask-repeat` are <a style={{color: 'orange'}}>partially supported</a>.
@@ -129,7 +135,7 @@ Browsers that accept `-webkit-mask-composite` can also use its legacy operators.
 All values of `mix-blend-mode` are <a style={{color: 'green'}}>supported</a>.
 Stacking contexts created by properties such as `opacity`, `transform` or `isolation: isolate` limit what an element blends with, as in the browser.
 
-The `background-blend-mode` property is <a style={{color: 'green'}}>supported</a> for a single linear gradient blended with the element's background color.
+`background-blend-mode` is <a style={{color: 'green'}}>supported</a> for blending a linear gradient with the element's background color or a gradient with a raster image.
 
 ## Supported elements
 
@@ -162,8 +168,8 @@ HTML elements also support `content-box`, `padding-box` and `border-box` clips.
 
 ## Backdrop filters
 
-In Chromium, `backdrop-filter` is <a style={{color: 'orange'}}>partially supported</a> for color adjustments and a single `blur()` of up to 64 output pixels.
-Blurred edges may look different with transforms, masks, rounded corners or [HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas).
+In Chromium, the DOM renderer supports color adjustments and at most one `blur()` per `backdrop-filter`, for example `blur(12px) saturate(150%)`.
+The renderer skips the entire filter if the image needed for the blur is too large.
 
 ## Unsupported styles
 
@@ -177,7 +183,7 @@ See how you can [contribute](/docs/contributing/web-renderer) to add more suppor
 
 ## Z-indexing
 
-`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context.
+`z-index` and flex/grid `order` are <a style={{color: 'orange'}}>partially supported</a> for siblings in a 2D stacking context, including positioned children of static wrappers.
 If nested elements overlap incorrectly, [order your elements from back to front](/docs/layers).
 
 ```tsx twoslash title="The label is drawn on top of the image"

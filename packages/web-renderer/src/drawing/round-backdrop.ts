@@ -14,7 +14,6 @@ export const canRoundBackdrop = (
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
-	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&

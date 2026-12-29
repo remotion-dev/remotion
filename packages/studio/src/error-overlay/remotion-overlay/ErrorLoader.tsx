@@ -1,6 +1,7 @@
 import {getLocationFromBuildError} from '@remotion/studio-shared';
-import React, {useEffect, useState} from 'react';
+import React, {useContext, useEffect, useState} from 'react';
 import {loadSyntaxHighlightedSource} from '../../components/LazySyntaxHighlightedSource';
+import {EditorPanelContext} from '../../state/editor-panels';
 import {registerCurrentError} from '../current-error';
 import {wasErrorLoggedByServer} from '../error-origin';
 import type {ErrorRecord} from '../react-overlay/listen-to-runtime-errors';
@@ -90,6 +91,9 @@ export const ErrorLoader: React.FC<{
 	canHaveDismissButton,
 	calculateMetadata,
 }) => {
+	const panel = useContext(EditorPanelContext);
+	const panelId = panel?.instanceId ?? null;
+	const tabId = panel?.selected?.tabId ?? null;
 	const [state, setState] = useState<State>({
 		type: 'loading',
 	});
@@ -99,7 +103,12 @@ export const ErrorLoader: React.FC<{
 		setState({type: 'loading'});
 		const highlighting = loadSyntaxHighlightedSource();
 		const symbolication = getErrorRecord(error);
-		const unregister = registerCurrentError({error, symbolication});
+		const unregister = registerCurrentError({
+			error,
+			symbolication,
+			panelId,
+			tabId,
+		});
 		symbolication
 			.then(async (record) => {
 				if (cancelled) {
@@ -149,7 +158,7 @@ export const ErrorLoader: React.FC<{
 			cancelled = true;
 			unregister();
 		};
-	}, [error]);
+	}, [error, panelId, tabId]);
 
 	if (state.type === 'loading') {
 		return (

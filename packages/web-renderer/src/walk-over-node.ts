@@ -152,7 +152,11 @@ export const walkOverNode = async ({
 							Array.from(node.children).every(
 								(child) => getComputedStyle(child).display === 'none',
 							))) &&
-					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+					(((node instanceof HTMLUListElement ||
+						node instanceof HTMLOListElement) &&
+						args.computedStyle.display === 'block' &&
+						args.computedStyle.listStyleType !== 'none') ||
+						args.computedStyle.writingMode !== 'horizontal-tb' ||
 						hasTruncatedLine(node, args.computedStyle) ||
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle) ||

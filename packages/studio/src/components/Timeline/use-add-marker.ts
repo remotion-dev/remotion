@@ -3,16 +3,17 @@ import {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {targetInsertedElement} from '../../helpers/inserted-element-selection';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {useIsStill} from '../../helpers/is-current-selected-still';
 import {
 	loadCompositionComponentInfo,
 	useCachedCompositionComponentInfo,
 } from '../../helpers/open-in-editor';
+import {EditorPanelContext} from '../../state/editor-panels';
 import {callApi} from '../call-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {
-	acknowledgeDrawnMarker,
 	addPendingMarker,
 	removePendingMarker,
 	type PendingMarker,
@@ -24,7 +25,7 @@ export const useAddMarker = () => {
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
 	);
-	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
+	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const isStill = useIsStill();
 	const browserStudioOperations = getBrowserStudioOperations();
@@ -95,11 +96,6 @@ export const useAddMarker = () => {
 					name,
 					children,
 					color,
-					existingMarkerIds: new Set(
-						sequencesRef.current.flatMap((sequence) =>
-							sequence.marker ? [sequence.id] : [],
-						),
-					),
 				};
 				addPendingMarker(pending);
 
@@ -138,15 +134,14 @@ export const useAddMarker = () => {
 						position: null,
 					},
 				};
-				const result = browserStudioOperations
-					? await browserStudioOperations.insertCompositionElement(request)
-					: await callApi('/api/insert-composition-element', request);
+				const result = await targetInsertedElement(
+					browserStudioOperations
+						? browserStudioOperations.insertCompositionElement(request)
+						: callApi('/api/insert-composition-element', request),
+					tabId,
+				);
 				if (!result.success) {
 					throw new Error(result.reason);
-				}
-
-				if (rulerPreviewId !== null) {
-					acknowledgeDrawnMarker(pending, result.insertedNodePath);
 				}
 
 				return {success: true};
@@ -168,7 +163,7 @@ export const useAddMarker = () => {
 			compositionId,
 			isStill,
 			knownCompositionFile,
-			sequencesRef,
+			tabId,
 		],
 	);
 

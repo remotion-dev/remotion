@@ -4,7 +4,7 @@ import {
 	TIMELINE_MARQUEE_BLUE_ALPHA_16,
 } from '../../helpers/colors';
 import {HORIZONTAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
-import {scrollableRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineAssetDropIndicator} from './TimelineAssetDropIndicator';
 import {
 	TIMELINE_BACKGROUND,
@@ -35,6 +35,8 @@ const marqueeStyle: React.CSSProperties = {
 export const TimelineScrollable: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const {scrollableRef} = useTimelineRefs();
+
 	const {marqueeRect, onPointerDownCapture} = useTimelineMarqueeSelection();
 	const containerStyle: React.CSSProperties = useMemo(() => {
 		return {

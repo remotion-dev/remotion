@@ -126,7 +126,7 @@ export const insertBasicCaptionsHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: 'Insert Basic captions',
+				actionLabel: 'Basic Captions Insertion',
 				entryType: 'insert-basic-captions',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

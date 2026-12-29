@@ -1,18 +1,12 @@
 import type {RenderJob} from '@remotion/studio-shared';
 import {useCallback} from 'react';
-import {CURRENT_COLOR} from '../../helpers/colors';
 import {getRenderOutputSrc} from '../../helpers/get-asset-metadata';
 import {useCopyFeedback} from '../../helpers/use-copy-feedback';
-import {CopyIcon} from '../../icons/copy';
 import {ActionTooltip} from '../ActionTooltip';
-import type {RenderInlineAction} from '../InlineAction';
 import {InlineAction} from '../InlineAction';
 import {showNotification} from '../Notifications/NotificationCenter';
-
-const revealIconStyle: React.CSSProperties = {
-	height: 12,
-	color: CURRENT_COLOR,
-};
+import {renderQueueActionProps} from './item-style';
+import {renderCopiedIcon, renderCopyIcon} from './RenderQueueIcons';
 
 export const supportsCopyingToClipboard = (job: RenderJob) => {
 	if (job.status !== 'done') {
@@ -38,13 +32,6 @@ export const RenderQueueCopyToClipboard: React.FC<{
 	job: RenderJob;
 }> = ({job}) => {
 	const {copied, markCopied} = useCopyFeedback();
-	const renderCopyAction: RenderInlineAction = useCallback(
-		(color) => {
-			return <CopyIcon copied={copied} style={revealIconStyle} color={color} />;
-		},
-		[copied],
-	);
-
 	const onClick: React.MouseEventHandler = useCallback(
 		async (e) => {
 			e.stopPropagation();
@@ -79,9 +66,10 @@ export const RenderQueueCopyToClipboard: React.FC<{
 	return (
 		<ActionTooltip label="Copy" shortcut={null} delay={800} dismissOnClick>
 			<InlineAction
+				{...renderQueueActionProps}
 				aria-label="Copy to clipboard"
 				variant={null}
-				renderAction={renderCopyAction}
+				renderAction={copied ? renderCopiedIcon : renderCopyIcon}
 				onClick={onClick}
 			/>
 		</ActionTooltip>

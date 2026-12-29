@@ -188,7 +188,6 @@ const ContextMenuPortal: React.FC<{
 						<MenuTreeContext.Provider value={menuTreeId}>
 							<MenuContent
 								menuTrigger={anchorRef?.current ?? null}
-								onNextMenu={noop}
 								onPreviousMenu={noop}
 								values={opened.values}
 								onHide={onHide}

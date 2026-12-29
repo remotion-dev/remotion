@@ -247,7 +247,7 @@ test('timeline local asset links select the asset and push the asset route', () 
 	});
 
 	expect(selectedAssets).toEqual(['folder name/image.png']);
-	expect(pushedUrls).toEqual(['/assets/folder name/image.png']);
+	expect(pushedUrls).toEqual(['/assets/folder%20name/image.png']);
 });
 
 test('timeline remote asset links still open in a new tab', () => {

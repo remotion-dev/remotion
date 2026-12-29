@@ -90,7 +90,7 @@ function copyRawDocs() {
 			}
 		}
 
-		// Docusaurus serves studio/studio.mdx at /docs/studio unless the folder has an index page or the doc sets a slug
+		// Docusaurus serves cli/cli.mdx at /docs/cli unless the folder has an index page or the doc sets a slug
 		const parsedPath = path.parse(relativePathWithoutDocs);
 		if (
 			parsedPath.dir &&

@@ -17,25 +17,6 @@ export const ShowOutlinesProvider: React.FC<{
 	const [editorShowOutlines, setEditorShowOutlinesState] = useState(() =>
 		loadEditorShowOutlinesOption(),
 	);
-	const timelineSequenceHoverStore = useMemo(
-		() => createTimelineSequenceHoverStore(),
-		[],
-	);
-	useEffect(() => {
-		const onPointerLeave = () => {
-			timelineSequenceHoverStore.clear('timeline');
-		};
-
-		window.addEventListener('pointerleave', onPointerLeave);
-		window.addEventListener(browserStudioPointerLeaveEvent, onPointerLeave);
-		return () => {
-			window.removeEventListener('pointerleave', onPointerLeave);
-			window.removeEventListener(
-				browserStudioPointerLeaveEvent,
-				onPointerLeave,
-			);
-		};
-	}, [timelineSequenceHoverStore]);
 	const setEditorShowOutlines = useCallback(
 		(newValue: (prevState: boolean) => boolean) => {
 			setEditorShowOutlinesState((prevState) => {
@@ -55,9 +36,37 @@ export const ShowOutlinesProvider: React.FC<{
 	}, [editorShowOutlines, setEditorShowOutlines]);
 	return (
 		<EditorShowOutlinesContext.Provider value={editorShowOutlinesCtx}>
-			<TimelineSequenceHoverContext.Provider value={timelineSequenceHoverStore}>
-				{children}
-			</TimelineSequenceHoverContext.Provider>
+			{children}
 		</EditorShowOutlinesContext.Provider>
+	);
+};
+
+export const TimelineSequenceHoverProvider: React.FC<{
+	readonly children: React.ReactNode;
+}> = ({children}) => {
+	const timelineSequenceHoverStore = useMemo(
+		() => createTimelineSequenceHoverStore(),
+		[],
+	);
+	useEffect(() => {
+		const onPointerLeave = () => {
+			timelineSequenceHoverStore.clear('timeline');
+		};
+
+		window.addEventListener('pointerleave', onPointerLeave);
+		window.addEventListener(browserStudioPointerLeaveEvent, onPointerLeave);
+		return () => {
+			window.removeEventListener('pointerleave', onPointerLeave);
+			window.removeEventListener(
+				browserStudioPointerLeaveEvent,
+				onPointerLeave,
+			);
+		};
+	}, [timelineSequenceHoverStore]);
+
+	return (
+		<TimelineSequenceHoverContext.Provider value={timelineSequenceHoverStore}>
+			{children}
+		</TimelineSequenceHoverContext.Provider>
 	);
 };

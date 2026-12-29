@@ -1,5 +1,6 @@
 import React from 'react';
 import {ICON_SIZE} from './icons.js';
+import {PlayerStyle} from './PlayerStyle.js';
 
 const className = '__remotion_buffering_indicator';
 const remotionBufferingAnimation = '__remotion_buffering_animation';
@@ -29,7 +30,7 @@ export const BufferingIndicator: React.FC<{
 		type === 'player' ? playerStyle : studioStyle;
 	return (
 		<>
-			<style type="text/css">{`
+			<PlayerStyle>{`
 				@keyframes ${remotionBufferingAnimation} {
           0% {
             rotate: 0deg;
@@ -42,7 +43,7 @@ export const BufferingIndicator: React.FC<{
         .${className} {
             animation: ${remotionBufferingAnimation} 1s linear infinite;
         }        
-			`}</style>
+			`}</PlayerStyle>
 			<div style={style}>
 				<svg
 					viewBox={type === 'player' ? '0 0 22 22' : '0 0 18 18'}

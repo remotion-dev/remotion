@@ -1,10 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import {BACKGROUND, SHADOW_BLACK} from '../helpers/colors';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SidebarContext} from '../state/sidebar';
-import {HigherZIndex, useZIndex} from '../state/z-index';
+import {useZIndex} from '../state/z-index';
 import {ExplorerPanel} from './ExplorerPanel';
+import {SIDEBAR_OVERLAY_WIDTH} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 
 const overlay: React.CSSProperties = {
@@ -19,7 +19,7 @@ const panel: React.CSSProperties = {
 	position: 'fixed',
 	top: MENU_TOOLBAR_HEIGHT,
 	left: 0,
-	width: 'min(290px, calc(100% - 50px))',
+	width: SIDEBAR_OVERLAY_WIDTH,
 	height: `calc(100% - ${MENU_TOOLBAR_HEIGHT}px)`,
 	overflow: 'hidden',
 	outline: 'none',
@@ -35,7 +35,6 @@ export default function MobilePanel({
 	onClose: () => void;
 }) {
 	const {getPortal} = useZIndex();
-	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {selectedSidebarPanel} = React.useContext(SidebarContext);
 	const panelRef = React.useRef<HTMLDivElement>(null);
 
@@ -63,55 +62,30 @@ export default function MobilePanel({
 		[],
 	);
 
-	const onOutsideClick = React.useCallback(
-		(target: Node) => {
-			if (!experimentalLayout && target instanceof Element) {
-				const toggleSelector = '[data-sidebar-toggle="left"]';
-				if (
-					target.closest(toggleSelector) ||
-					target.closest('button')?.querySelector(toggleSelector)
-				) {
-					return;
-				}
-			}
-
-			onClose();
-		},
-		[experimentalLayout, onClose],
-	);
-
 	return ReactDOM.createPortal(
 		<div
 			style={overlay}
 			className="css-reset"
 			onPointerDown={onPointerDown}
 			onClick={(event) => {
-				if (experimentalLayout && event.target === event.currentTarget)
+				if (event.target === event.currentTarget) {
 					onClose();
+				}
 			}}
 		>
-			<HigherZIndex
-				disabled={experimentalLayout}
-				onEscape={onClose}
-				onOutsideClick={onOutsideClick}
+			<div
+				ref={panelRef}
+				role="dialog"
+				aria-label={selectedSidebarPanel}
+				tabIndex={-1}
+				data-canvas-drop-occluder
+				style={panel}
 			>
-				<div
-					ref={panelRef}
-					role="dialog"
-					aria-label={
-						experimentalLayout ? selectedSidebarPanel : 'Composition browser'
-					}
-					aria-modal={experimentalLayout ? undefined : true}
-					tabIndex={-1}
-					data-canvas-drop-occluder
-					style={panel}
-				>
-					<ExplorerPanel
-						readOnlyStudio={readOnlyStudio}
-						onCompositionSelected={onClose}
-					/>
-				</div>
-			</HigherZIndex>
+				<ExplorerPanel
+					readOnlyStudio={readOnlyStudio}
+					onCompositionSelected={onClose}
+				/>
+			</div>
 		</div>,
 		getPortal(),
 	);

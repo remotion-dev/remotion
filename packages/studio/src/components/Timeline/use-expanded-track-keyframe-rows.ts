@@ -18,12 +18,12 @@ import {
 	getNodeHasKeyframes,
 	getNodeKeyframes,
 } from './get-node-keyframes';
-import {getCurrentFrame} from './imperative-state';
 import {
 	filterTimelineExpandedTree,
 	getSelectedTimelineExpandedRowKeys,
 	isTimelineExpandedNodeSelected,
 } from './timeline-expanded-filter';
+import {useTimelineRefs} from './timeline-refs';
 import {useTimelineSelection} from './TimelineSelection';
 import {useTimelineStructureSelector} from './use-timeline-structure-selector';
 
@@ -95,6 +95,8 @@ export const useExpandedTrackKeyframeRows = ({
 	readonly rows: ExpandedTrackKeyframeRow[];
 	readonly expandedHeight: number;
 } => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const optimisticEffects = Internals.useOptimisticEffects(
 		nodePathInfo.sequenceSubscriptionKey,
 	);
@@ -204,6 +206,7 @@ export const useExpandedTrackKeyframeRows = ({
 			keyframePlaybackRate,
 			nodePathInfo.sequenceSubscriptionKey,
 			propStatuses,
+			getCurrentFrame,
 		],
 	);
 
