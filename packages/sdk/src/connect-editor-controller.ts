@@ -187,6 +187,8 @@ const isSelectionItem = (value: unknown): value is EditorSelectionItem => {
 		case 'marker':
 		case 'sequence-all-effects':
 			return true;
+		case 'marker-prop':
+			return value.key === 'children';
 		case 'sequence-prop':
 			return typeof value.key === 'string';
 		case 'sequence-effect':

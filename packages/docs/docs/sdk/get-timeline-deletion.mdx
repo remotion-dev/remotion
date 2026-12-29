@@ -50,7 +50,8 @@ export const deleteSelectedLayers = ({
 
 Delete the layers with [`deleteNodes()`](/docs/codemods/delete-nodes), keyframes with [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) and effects with [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion). To set the selection afterwards, use [`getTimelineSelectionAfterDeletion()`](/docs/sdk/get-timeline-selection-after-deletion).
 
-A selected marker deletes the layer that it belongs to.
+A selected [marker](/docs/sdk/markers) targets the marker's own layer for deletion.
+Selecting [the marker's comment](/docs/sdk/markers#selecting-the-comment) returns `canDelete: false` with the reason `'not-deletable'`.
 
 `getTimelineDeletion()` does not change the source code.
 

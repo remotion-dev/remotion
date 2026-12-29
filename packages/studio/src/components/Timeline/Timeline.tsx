@@ -940,25 +940,24 @@ const TimelineInner: React.FC = () => {
 
 		currentSelection.current.selectItems(
 			[
-				effectIndex === null
+				insertedTrack.sequence.marker
 					? {
-							type: insertedTrack.sequence.marker ? 'marker' : 'sequence',
+							type: 'marker-prop',
+							key: 'children',
 							nodePathInfo: insertedTrack.nodePathInfo,
 						}
-					: {
-							type: 'sequence-effect',
-							i: effectIndex,
-							nodePathInfo: {
-								...insertedTrack.nodePathInfo,
-								auxiliaryKeys: ['effects', String(effectIndex)],
+					: effectIndex === null
+						? {type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}
+						: {
+								type: 'sequence-effect',
+								i: effectIndex,
+								nodePathInfo: {
+									...insertedTrack.nodePathInfo,
+									auxiliaryKeys: ['effects', String(effectIndex)],
+								},
 							},
-						},
 			],
-			{
-				reveal: true,
-				revealInInspector:
-					effectIndex !== null || Boolean(insertedTrack.sequence.marker),
-			},
+			{reveal: true, revealInInspector: effectIndex !== null},
 		);
 		clearInsertedElementSelection(pendingInsertedElementSelection);
 		if (pendingInsertedElementSelection.notification !== null) {

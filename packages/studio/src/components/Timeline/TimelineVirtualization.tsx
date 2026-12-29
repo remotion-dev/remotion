@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	defaultRangeExtractor,
 	type Range,
@@ -62,7 +63,10 @@ const TimelineRowsRefContext = createContext<React.RefObject<
 > | null>(null);
 
 const getSelectionTrackKey = (selection: TimelineSelection): string | null => {
-	if (selection.type === 'guide' || selection.type === 'marker') {
+	if (
+		selection.type === 'guide' ||
+		EditorInternals.isMarkerSelection(selection)
+	) {
 		return null;
 	}
 

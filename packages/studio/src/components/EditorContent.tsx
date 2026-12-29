@@ -18,6 +18,7 @@ import {timelineViewportRef} from './Timeline/timeline-refs';
 import {TimelineEmptyState} from './Timeline/TimelineEmptyState';
 import {TimelineKeyframeDragStateProvider} from './Timeline/TimelineKeyframeDragState';
 import {
+	deselectOnBackgroundClick,
 	TimelineSelectionProvider,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
@@ -44,7 +45,7 @@ const StudioClearSelectionArea: React.FC<{
 				return;
 			}
 
-			currentSelection.current.clearSelection();
+			deselectOnBackgroundClick(currentSelection.current);
 		},
 		[currentSelection],
 	);

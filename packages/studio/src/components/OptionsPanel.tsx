@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
@@ -98,7 +99,7 @@ export const OptionsPanel: React.FC<{
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const selectedItems = useMemo(() => {
 		const items = timelineSelectedItems.filter(
-			(item) => item.type !== 'marker',
+			(item) => !EditorInternals.isMarkerSelection(item),
 		);
 		if (pendingDeletions.size === 0) {
 			return items;
@@ -321,6 +322,16 @@ export const OptionsPanel: React.FC<{
 	const onPointerDown = useCallback(
 		(e: React.PointerEvent<HTMLDivElement>) => {
 			e.stopPropagation();
+			const selection = currentSelection.current;
+			if (
+				e.button === 0 &&
+				selection.selectedItems[0]?.type === 'marker-prop' &&
+				!(e.target instanceof HTMLTextAreaElement)
+			) {
+				selection.stepBackSelection(true);
+				return;
+			}
+
 			if (
 				effectsSelection !== null ||
 				!shouldClearSelectionOnPointerDown(e) ||
@@ -333,7 +344,6 @@ export const OptionsPanel: React.FC<{
 				return;
 			}
 
-			const selection = currentSelection.current;
 			if (
 				selection.selectedItems.length > 0 &&
 				selection.selectedItems.every((item) => item.type === 'marker')

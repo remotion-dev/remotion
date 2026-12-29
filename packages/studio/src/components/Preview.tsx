@@ -37,7 +37,10 @@ import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {SelectedOutlineOverlay} from './SelectedOutlineOverlay';
 import {Spinner} from './Spinner';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
-import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
+import {
+	deselectOnBackgroundClick,
+	useCurrentTimelineSelectionStateAsRef,
+} from './Timeline/TimelineSelection';
 
 const centeredContainer: React.CSSProperties = {
 	display: 'flex',
@@ -493,7 +496,7 @@ const PortalContainer: React.FC<{
 				return;
 			}
 
-			currentSelection.current.clearSelection();
+			deselectOnBackgroundClick(currentSelection.current);
 		},
 		[currentSelection],
 	);

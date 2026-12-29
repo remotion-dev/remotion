@@ -40,6 +40,7 @@ import {
 import {
 	getEditorSequenceSelectionKey,
 	useEditorSelection,
+	isMarkerSelection,
 	type EditorSelectionItem,
 } from './selection';
 import type {EditorSequenceNodePathResolver} from './sequence-node-path';
@@ -697,7 +698,7 @@ export const CanvasOutlineOverlay = React.memo(
 			dragging,
 			contextMenuOpen: false,
 			hasSelection: selection.selectedItems.some(
-				(item) => item.type !== 'guide' && item.type !== 'marker',
+				(item) => item.type !== 'guide' && !isMarkerSelection(item),
 			),
 			hoveredSequence: hover,
 		});

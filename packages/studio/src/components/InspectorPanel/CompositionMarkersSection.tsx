@@ -1,4 +1,4 @@
-import {getEditorMarkers} from '@remotion/sdk';
+import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useMemo, useRef} from 'react';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {
@@ -118,24 +118,6 @@ const markerText: React.CSSProperties = {
 	whiteSpace: 'pre-wrap',
 };
 
-const getCommentCaret = (
-	event: React.MouseEvent<HTMLButtonElement>,
-	text: HTMLSpanElement | null,
-	comment: string | null,
-) => {
-	if (!comment) return 0;
-	if (!text || event.target !== text) return comment.length;
-
-	const {clientX, clientY} = event;
-	const position = document.caretPositionFromPoint?.(clientX, clientY);
-	if (position?.offsetNode === text.firstChild) return position.offset;
-
-	const range = document.caretRangeFromPoint?.(clientX, clientY);
-	return range?.startContainer === text.firstChild
-		? range.startOffset
-		: comment.length;
-};
-
 const iconContainer: React.CSSProperties = {
 	...inspectorActionIconContainerStyle,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
@@ -209,50 +191,37 @@ const MarkerRow: React.FC<{
 		time,
 		goToStart,
 	} = marker;
-	const {selected, selectedItems, onSelect, selectItem, clearSelection} =
+	const {selected, selectedMarkers, commentSelection, onSelect, selectItem} =
 		useTimelineMarkerSelection(selection?.nodePathInfo ?? null);
 	const rowRef = useRef<HTMLDivElement>(null);
 	const markerButtonRef = useRef<HTMLButtonElement>(null);
 	const focusAfterDone = useRef(false);
-	const pendingCaret = useRef<number | null>(null);
 	const textRef = useRef<HTMLSpanElement>(null);
-	const single = selected && selectedItems.length === 1;
-	const showControls =
-		selected && canEdit && track?.sequence.controls && selection;
-	const editing = single && showControls;
+	const single = selected && selectedMarkers.length === 1;
+	const showControls = selected && canEdit && Boolean(track?.sequence.controls);
+	const editing = showControls && commentSelection !== null;
 	const content = comment ?? name ?? (track === null ? 'Adding marker…' : null);
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 
 	useLayoutEffect(() => {
 		if (single) {
 			rowRef.current?.scrollIntoView({block: 'nearest'});
-			return;
 		}
 
-		pendingCaret.current = null;
-		if (focusAfterDone.current) {
+		if (!editing && focusAfterDone.current) {
 			focusAfterDone.current = false;
 			markerButtonRef.current?.focus({preventScroll: true});
 		}
-	}, [single, marker.index]);
-
-	const done = () => {
-		focusAfterDone.current = true;
-		clearSelection();
-	};
+	}, [single, editing, marker.index]);
 
 	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
-		const items = selected
-			? selectedItems.filter((item) => item.type === 'marker')
-			: selection
-				? [selection]
-				: [];
+		const items = selected ? selectedMarkers : selection ? [selection] : [];
 		return getMarkerMenuItems({items, track, menuType});
 	};
 
 	const getItems = () => {
-		if (!selected && selection) {
+		if ((!selected || commentSelection) && selection) {
 			onSelect({mode: 'replace'});
 		}
 
@@ -292,7 +261,7 @@ const MarkerRow: React.FC<{
 				)}
 			</span>
 			<span style={timecode}>{time}</span>
-			{editing ? (
+			{single && showControls ? (
 				<InlineDropdown
 					placement="cursor"
 					style={sectionHeaderActionStyle}
@@ -318,7 +287,7 @@ const MarkerRow: React.FC<{
 			role="group"
 			aria-label={`Marker at ${time}`}
 			{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
-			className={selected ? undefined : HOVERABLE_CLASS_NAME}
+			className={selected ? '__remotion-selected-marker' : HOVERABLE_CLASS_NAME}
 			style={selected ? selectedRow : row}
 		>
 			<ContextMenu getItems={getItems} style={{color: 'inherit'}}>
@@ -343,19 +312,13 @@ const MarkerRow: React.FC<{
 								const interaction = getTimelineSelectionInteraction(event);
 								if (interaction.mode === 'replace') {
 									goToStart?.();
-									if (event.detail === 0 && selection && canEdit) {
-										selectItem(selection, interaction, [], {
-											revealInInspector: true,
+									if (selection && canEdit && track?.sequence.controls) {
+										selectItem({
+											type: 'marker-prop',
+											key: 'children',
+											nodePathInfo: selection.nodePathInfo,
 										});
 										return;
-									}
-
-									if (selection && canEdit) {
-										pendingCaret.current = getCommentCaret(
-											event,
-											textRef.current,
-											comment,
-										);
 									}
 								}
 
@@ -378,12 +341,13 @@ const MarkerRow: React.FC<{
 					</ClippedTextTooltip>
 				)}
 			</ContextMenu>
-			{editing ? (
+			{editing && track ? (
 				<InlineMarkerEditor
 					track={track}
-					selection={selection}
-					pendingCaret={pendingCaret}
-					onDone={done}
+					selection={commentSelection}
+					onKeyboardDismiss={() => {
+						focusAfterDone.current = true;
+					}}
 				/>
 			) : null}
 		</div>
@@ -397,23 +361,20 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canEdit =
 		previewServerState.type === 'connected' && isStudioInteractivityEnabled();
-	const {selectedItems, inspectorRevealRequest} = useTimelineSelection();
+	const {selectedItems} = useTimelineSelection();
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
 		'composition-markers',
 	);
-	const selection = selectedItems.find((item) => item.type === 'marker');
+	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const lastSelection = useRef<string | null>(null);
 	useLayoutEffect(() => {
-		if (
-			selectedKey &&
-			!expanded &&
-			(lastSelection.current !== selectedKey ||
-				inspectorRevealRequest?.item.type === 'marker')
-		)
+		if (selectedKey && !expanded && lastSelection.current !== selectedKey) {
 			setExpanded(true);
+		}
+
 		lastSelection.current = selectedKey;
-	}, [selectedKey, expanded, setExpanded, inspectorRevealRequest]);
+	}, [selectedKey, expanded, setExpanded]);
 
 	if (!canShowAddMarker && markers.length === 0) return null;
 

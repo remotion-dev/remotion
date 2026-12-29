@@ -39,11 +39,11 @@ export const registerFocusInspectorFieldElement = ({
 export const requestFocusInspectorField = ({
 	fieldKey,
 	nodePath,
-	caretPosition,
+	block,
 }: {
 	readonly fieldKey: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly caretPosition: number | null;
+	readonly block: ScrollLogicalPosition;
 }) => {
 	const element = registeredFields.get(
 		serializeRegistryKey({fieldKey, nodePath}),
@@ -53,14 +53,8 @@ export const requestFocusInspectorField = ({
 		return false;
 	}
 
-	if (caretPosition !== null) {
-		element.focus({preventScroll: true});
-		element.setSelectionRange(caretPosition, caretPosition);
-		return true;
-	}
-
 	// Called after the Inspector has mounted the requested field.
-	element.scrollIntoView({block: 'center'});
+	element.scrollIntoView({block});
 	element.focus();
 	element.select();
 	return true;

@@ -5,7 +5,6 @@ import {TRANSPARENT, WHITE} from '../../helpers/colors';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
 import {requestFocusInspectorField} from '../Timeline/focus-inspector-field';
 import {
-	getTimelineSelectionKey,
 	useTimelineSelection,
 	type TimelineSelection,
 } from '../Timeline/TimelineSelection';
@@ -46,10 +45,9 @@ const MarkerComment: React.FC<StaticSequencePropValueProps> = (props) => {
 
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'];
-	readonly selection: Extract<TimelineSelection, {type: 'marker'}>;
-	readonly pendingCaret: React.RefObject<number | null>;
-	readonly onDone: () => void;
-}> = ({track, selection, pendingCaret, onDone}) => {
+	readonly selection: Extract<TimelineSelection, {type: 'marker-prop'}>;
+	readonly onKeyboardDismiss: () => void;
+}> = ({track, selection, onKeyboardDismiss}) => {
 	const {sequence} = track;
 	const {nodePathInfo} = selection;
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -64,34 +62,22 @@ export const InlineMarkerEditor: React.FC<{
 		propStatuses,
 		nodePath,
 	)?.children;
-	const {inspectorRevealRequest, consumeInspectorRevealRequest} =
-		useTimelineSelection();
+	const {stepBackSelection, clearSelection} = useTimelineSelection();
+	const status = commentStatus?.status;
 
 	useLayoutEffect(() => {
-		const reveal =
-			inspectorRevealRequest &&
-			getTimelineSelectionKey(inspectorRevealRequest.item) ===
-				getTimelineSelectionKey(selection);
-		if (!commentStatus || (!reveal && pendingCaret.current === null)) return;
-		if (
-			commentStatus.status !== 'static' ||
-			requestFocusInspectorField({
-				fieldKey: 'children',
-				nodePath,
-				caretPosition: pendingCaret.current,
-			})
-		) {
-			pendingCaret.current = null;
-			if (reveal) consumeInspectorRevealRequest(inspectorRevealRequest.token);
+		if (!status) return;
+		if (status !== 'static') {
+			stepBackSelection(false);
+			return;
 		}
-	}, [
-		consumeInspectorRevealRequest,
-		inspectorRevealRequest,
-		nodePath,
-		pendingCaret,
-		selection,
-		commentStatus,
-	]);
+
+		requestFocusInspectorField({
+			fieldKey: selection.key,
+			nodePath,
+			block: 'nearest',
+		});
+	}, [nodePath, selection, status, stepBackSelection]);
 
 	const {controls: markerControls} = sequence;
 	if (!markerControls) return null;
@@ -123,7 +109,8 @@ export const InlineMarkerEditor: React.FC<{
 				if (event.shiftKey || event.altKey) return;
 
 				event.preventDefault();
-				onDone();
+				onKeyboardDismiss();
+				clearSelection();
 			}}
 			onKeyDown={(event) => {
 				if (
@@ -132,7 +119,8 @@ export const InlineMarkerEditor: React.FC<{
 				) {
 					event.preventDefault();
 					event.stopPropagation();
-					onDone();
+					onKeyboardDismiss();
+					stepBackSelection(false);
 				}
 			}}
 		>

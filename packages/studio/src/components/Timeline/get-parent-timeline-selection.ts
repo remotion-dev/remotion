@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {TimelineSelection} from './TimelineSelection';
 
@@ -10,6 +11,10 @@ export const getParentTimelineSelection = (
 		item.type === 'marker'
 	) {
 		return null;
+	}
+
+	if (item.type === 'marker-prop') {
+		return EditorInternals.getOwningMarker(item);
 	}
 
 	const nodePathInfo = {...item.nodePathInfo, auxiliaryKeys: []};

@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
@@ -61,7 +62,7 @@ export const getSelectedTimelineExpandedKeys = (
 	const rowKeys = new Set<string>();
 	const sourceKeys = new Set<string>();
 	selectedItems.forEach((item) => {
-		if (item.type === 'guide' || item.type === 'marker') {
+		if (item.type === 'guide' || EditorInternals.isMarkerSelection(item)) {
 			return;
 		}
 

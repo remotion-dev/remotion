@@ -1232,7 +1232,7 @@ Server outputs report their path. Local browser outputs report their display nam
 
 `currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame. A still image or a preview that is still loading returns `0`.
 
-Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker.
+Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker or marker comment.
 
 ```ts title="Input"
 {
@@ -1247,6 +1247,7 @@ Returns source-code context when exactly one supported timeline item is selected
   selectionType:
     | 'guide'
     | 'marker'
+    | 'marker-prop'
     | 'sequence'
     | 'sequence-prop'
     | 'sequence-all-effects'
@@ -1279,6 +1280,7 @@ Lists every selected timeline item, including multi-selections. The field is ava
 type SelectedTimelineItem =
   | {type: 'guide'; guideId: string}
   | {type: 'marker'; markerId: string | null}
+  | {type: 'marker-prop'; markerId: string | null; fieldKey: 'children'}
   | {type: 'sequence' | 'sequence-all-effects'; sequenceId: string | null}
   | {type: 'sequence-prop'; sequenceId: string | null; fieldKey: string}
   | {type: 'sequence-effect'; sequenceId: string | null; effectIndex: number}
@@ -1509,15 +1511,23 @@ Whether the source of the marker is known. Only selectable markers can be select
 
 ##### `selected`
 
-Whether the marker is part of the current selection.
+Whether the marker or its comment is selected. Use [`get_selection`](#get_selection) to distinguish `marker` from `marker-prop`.
 
 ### `select_marker`
 
-Selects one marker from the current composition and shows it in the inspector. Replaces the current selection; `null` clears it. The playhead does not move. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_markers`](#get_markers) to inspect the result.
+Selects a marker or its comment in the composition inspector without moving the playhead.
+Pass a `markerId` from [`get_markers`](#get_markers) to replace the current selection. Pass `null` to clear it.
+An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes.
+Marker selection is available in regular Studio, read-only deployed Studio and remotion.new when selection is enabled. A detached regular Studio cannot change selection.
+
+From v4.0.553, pass `fieldKey: 'children'` with a marker ID to select all the text in an editable comment.
+This requires a connected interactive Studio or remotion.new and a comment that Studio can edit.
+Omit `fieldKey` or pass `null` to select the whole marker.
 
 ```ts title="Input"
 {
   markerId: string | null;
+  fieldKey?: 'children' | null;
 }
 ```
 

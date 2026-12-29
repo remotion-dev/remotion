@@ -41,6 +41,15 @@ After [linking the marker to its source code](/docs/sdk/source-mapping), its `tr
 
 A marker with a `null` `nodePathInfo` can still be displayed on the ruler. Wait for the source mapping before offering edits to that marker.
 
+### Selecting the comment<AvailableFrom v="4.0.553" />
+
+Use `{type: 'marker-prop', key: 'children', nodePathInfo}` when editing a marker's comment.
+Use the same `nodePathInfo` as the marker. The two selections have distinct [selection keys](/docs/sdk/get-editor-selection-item-key).
+
+While the comment is selected, [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion) returns `canDelete: false`.
+To let the user delete the whole marker after pressing <kbd>Esc</kbd>, select `{type: 'marker', nodePathInfo}` when they leave the comment.
+When extending the selection with <kbd>Shift</kbd> or <kbd>Cmd/Ctrl</kbd>, [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select) uses the marker as the anchor.
+
 ## Saving marker edits
 
 - Use [`addMarker()`](/docs/codemods/add-marker) to insert a marker. A marker added at the top level of the composition can use the playhead frame as its `from` value.

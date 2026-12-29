@@ -48,7 +48,6 @@ import {scrollableRef} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
 	getTimelineSelectionInteraction,
-	TIMELINE_MARKER_FOCUS_ATTR,
 	TimelineSelectionOrderProvider,
 	useTimelineMarkerSelection,
 	type TimelineSelection,
@@ -177,8 +176,14 @@ const TimelineMarkerFlag = React.memo<{
 		awaitingSelection,
 	}) => {
 		const ref = useRef<HTMLButtonElement>(null);
-		const {onSelect, selectable, selected, selectedItems, selectionItem} =
-			useTimelineMarkerSelection(track.nodePathInfo);
+		const {
+			onSelect,
+			selectable,
+			selected,
+			selectedMarkers,
+			selectionItem,
+			commentSelection,
+		} = useTimelineMarkerSelection(track.nodePathInfo);
 		useLayoutEffect(() => {
 			if (awaitingSelection && selected)
 				finishDrawnMarkerSelection(track.sequence.id);
@@ -209,12 +214,9 @@ const TimelineMarkerFlag = React.memo<{
 
 				e.stopPropagation();
 				e.preventDefault();
-				if (selectable) {
-					layerRef.current?.focus({preventScroll: true});
-				}
 
 				const hasModifier = e.shiftKey || e.metaKey || e.ctrlKey;
-				if (selectable && (hasModifier || !selected)) {
+				if (selectable && (hasModifier || !selected || commentSelection)) {
 					onSelect(getTimelineSelectionInteraction(e));
 				}
 
@@ -231,7 +233,7 @@ const TimelineMarkerFlag = React.memo<{
 					(timelineWidth - TIMELINE_PADDING * 2) / durationInFrames;
 				const draggedKeys = new Set(
 					(mode === 'move' && selected
-						? selectedItems
+						? selectedMarkers
 						: selectionItem
 							? [selectionItem]
 							: []
@@ -411,7 +413,7 @@ const TimelineMarkerFlag = React.memo<{
 
 								onMove(endEvent);
 								if (!didMove) {
-									if (selectable && selected && selectedItems.length > 1) {
+									if (selectable && selected && selectedMarkers.length > 1) {
 										onSelect({mode: 'replace'});
 									}
 
@@ -452,6 +454,7 @@ const TimelineMarkerFlag = React.memo<{
 			[
 				calculateTimeline,
 				canEditSource,
+				commentSelection,
 				durationInFrames,
 				edge,
 				layerRef,
@@ -461,7 +464,7 @@ const TimelineMarkerFlag = React.memo<{
 				propStatusesRef,
 				selectable,
 				selected,
-				selectedItems,
+				selectedMarkers,
 				selectionItem,
 				sequencesRef,
 				setPropStatuses,
@@ -473,24 +476,23 @@ const TimelineMarkerFlag = React.memo<{
 		);
 
 		const getContextMenuItems = useCallback((): ComboboxValue[] | false => {
-			if (selectionItem?.type !== 'marker' || !selectable) {
+			if (!selectionItem || !selectable) {
 				return false;
 			}
 
-			const items = selected
-				? selectedItems.filter((item) => item.type === 'marker')
-				: [selectionItem];
-			if (!selected) {
+			const items = selected ? selectedMarkers : [selectionItem];
+			if (!selected || commentSelection) {
 				onSelect({mode: 'replace'});
 			}
 
 			return getMarkerMenuItems({track, items, menuType: 'timeline'});
 		}, [
+			commentSelection,
 			getMarkerMenuItems,
 			onSelect,
 			selectable,
 			selected,
-			selectedItems,
+			selectedMarkers,
 			selectionItem,
 			track,
 		]);
@@ -536,7 +538,6 @@ const TimelineMarkerFlag = React.memo<{
 					<button
 						ref={ref}
 						type="button"
-						{...{[TIMELINE_MARKER_FOCUS_ATTR]: selected || undefined}}
 						aria-pressed={selectable ? selected : undefined}
 						aria-label={`${selectable ? 'Select' : 'Go to'} marker${
 							note ? ` ${note}` : ''
@@ -671,8 +672,6 @@ export const TimelineMarkers: React.FC<{
 				ref={layerRef}
 				role="group"
 				aria-label="Timeline markers"
-				tabIndex={-1}
-				{...{[TIMELINE_MARKER_FOCUS_ATTR]: true}}
 				style={layer}
 			>
 				<TimelineSelectionOrderProvider items={selectableItems}>

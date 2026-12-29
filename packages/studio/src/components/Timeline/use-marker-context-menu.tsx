@@ -354,8 +354,10 @@ export const useMarkerContextMenu = () => {
 							'edit-marker-comment',
 							comment ? 'Edit comment' : 'Add comment',
 							() => {
-								selection.current.selectItems([single], {
-									revealInInspector: true,
+								selection.current.selectItem({
+									type: 'marker-prop',
+									key: 'children',
+									nodePathInfo: single.nodePathInfo,
 								});
 							},
 						),
@@ -417,10 +419,7 @@ export const useMarkerContextMenu = () => {
 									: 'Delete',
 							() => deleteTimelineItems(items),
 						),
-						keyHint:
-							menuType === 'timeline'
-								? getPrimaryKeyboardShortcutLabel('deleteSelection')
-								: null,
+						keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 					},
 				);
 			}

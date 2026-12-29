@@ -39,17 +39,20 @@ After adding a marker, type a comment in the composition inspector.
 
 - Press <kbd>Enter</kbd> to save the comment and deselect the marker.
 - Press <kbd>Shift</kbd>+<kbd>Enter</kbd> to insert a new line.
-- Press <kbd>Esc</kbd> to restore the previous comment and deselect the marker.
+- Press <kbd>Esc</kbd> to discard your edits and select the whole marker. Press <kbd>Esc</kbd> again to deselect it.
 
-You can also save and deselect the marker by clicking outside it or pressing <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd>.
+Clicking outside the comment saves your edits and leaves the marker selected.
+You can also press <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> to save and deselect the marker.
 
 ## Review comments<AvailableFrom v="4.0.553" />
 
 Expand "Markers" in the composition inspector to see each marker's color, comment and time in frame order.
 
-Click a comment to jump to the marker's first frame and start typing where you clicked.
-Click the icon or time on an unselected row to place the cursor at the end of the comment.
-Click another marker to save your changes and continue reviewing.
+Click a marker in the inspector to jump to its first frame and select all the comment text.
+Type to replace it, or click again to place the cursor inside the comment.
+Click another marker to save your changes and select the next comment.
+
+Click a marker on the timeline to select the whole marker.
 To jump to the last frame of a range, right-click it and choose "Go to end".
 
 Right-click a marker in the inspector or on the timeline to edit or copy its comment or change its color.
@@ -57,9 +60,9 @@ At the top of the menu, choose "Open marker docs" to view the documentation or "
 
 ### Delete a marker
 
-In the inspector, open the marker's menu and choose "Delete marker".
-Clearing the comment leaves the marker in place.
-On the timeline, click a marker and press <kbd>Backspace</kbd> or <kbd>Delete</kbd> to remove it.
+While editing a comment, <kbd>Backspace</kbd> and <kbd>Delete</kbd> only affect the text, even when the comment is empty.
+Press <kbd>Esc</kbd> once to select the whole marker, then press <kbd>Backspace</kbd> or <kbd>Delete</kbd> to remove it.
+You can also choose "Delete marker" from the marker's menu in the inspector.
 
 ## Colors
 
