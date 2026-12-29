@@ -16,7 +16,7 @@ import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
-import {Row, SIDEBAR_OVERLAY_WIDTH} from './layout';
+import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
@@ -78,7 +78,8 @@ const DeclareLicenseButton: React.FC = () => {
 
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
+	readonly sourceAvailable: boolean;
+}> = ({readOnlyStudio, sourceAvailable}) => {
 	const {position, collapsedDuringDrag} = useContext(SplitterContext);
 	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
@@ -100,15 +101,15 @@ const StudioNavigation: React.FC<{
 				style={{
 					display: 'flex',
 					boxSizing: 'border-box',
-					flexShrink: leftSidebarOverlayOpen ? 1 : 0,
+					flexShrink: 0,
 					paddingLeft: 8,
-					paddingRight: 3,
+					paddingRight: 6 + SPLITTER_HANDLE_SIZE,
 					gap: 4,
-					width: leftSidebarOverlayOpen
-						? SIDEBAR_OVERLAY_WIDTH
-						: leftSidebarStatus === 'expanded' &&
-							  collapsedDuringDrag !== 'left' &&
-							  position
+					width:
+						leftSidebarStatus === 'expanded' &&
+						!leftSidebarOverlayOpen &&
+						collapsedDuringDrag !== 'left' &&
+						position
 							? position.positionInPixels + SPLITTER_HANDLE_SIZE
 							: undefined,
 				}}
@@ -120,6 +121,11 @@ const StudioNavigation: React.FC<{
 					setSelected={setSelected}
 					onItemQuit={closeMenu}
 				/>
+				<div
+					style={{display: 'flex', alignItems: 'center', marginLeft: 'auto'}}
+				>
+					<UndoRedoButtons sourceAvailable={sourceAvailable} />
+				</div>
 			</div>
 			<div style={{flex: 1, minWidth: 0, marginRight: 3}}>
 				<CanvasTabs />
@@ -160,9 +166,11 @@ export const MenuToolbar: React.FC<{
 			style={row}
 			onPointerDown={onPointerDown}
 		>
-			<StudioNavigation readOnlyStudio={readOnlyStudio} />
+			<StudioNavigation
+				readOnlyStudio={readOnlyStudio}
+				sourceAvailable={sourceAvailable}
+			/>
 			<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
-				<UndoRedoButtons sourceAvailable={sourceAvailable} />
 				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
 				<SidebarCollapserControl side="right" />
 			</div>
