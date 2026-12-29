@@ -11,6 +11,19 @@ const header: React.CSSProperties = {
 	borderBottom: DIVIDER_BORDER,
 };
 
+const labelStyle: React.CSSProperties = {font: 'inherit', color: 'inherit'};
+
+const compositionsLabel = (
+	<>
+		<span className="__remotion-compositions-full" style={labelStyle}>
+			Compositions
+		</span>
+		<span className="__remotion-compositions-short" style={labelStyle}>
+			Comps
+		</span>
+	</>
+);
+
 export const SidebarPanelButtons: React.FC = () => {
 	const {selectedSidebarPanel, setSelectedSidebarPanel} =
 		useContext(SidebarContext);
@@ -47,7 +60,8 @@ export const SidebarPanelButtons: React.FC = () => {
 				items={[
 					{
 						key: 'compositions',
-						label: 'Compositions',
+						'aria-label': 'Compositions',
+						label: compositionsLabel,
 						selected: selectedSidebarPanel === 'compositions',
 						onClick: () => setSelectedSidebarPanel('compositions'),
 					},
@@ -72,6 +86,19 @@ export const SidebarPanelButtons: React.FC = () => {
 					},
 				]}
 			/>
+			<style>{`
+				.__remotion-compositions-short {
+					display: none;
+				}
+				@container (width < 7em) {
+					.__remotion-compositions-full {
+						display: none;
+					}
+					.__remotion-compositions-short {
+						display: inline;
+					}
+				}
+			`}</style>
 		</div>
 	);
 };
