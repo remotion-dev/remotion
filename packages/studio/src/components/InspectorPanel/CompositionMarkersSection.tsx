@@ -291,7 +291,7 @@ const MarkerRow: React.FC<{
 			aria-label={`Marker at ${time}`}
 			{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
 			className={selected ? '__remotion-selected-marker' : HOVERABLE_CLASS_NAME}
-			style={selected ? selectedRow : row}
+			style={selected && !commentSelection ? selectedRow : row}
 		>
 			<ContextMenu getItems={getItems} style={{color: 'inherit'}}>
 				{showControls ? markerHeader : null}

@@ -37,12 +37,12 @@ Press <kbd>M</kbd>, right-click the timeline ticks, or click "Add marker" at the
 
 After adding a marker, type a comment in the composition inspector.
 
-- Press <kbd>Enter</kbd> to save the comment and deselect the marker.
+- Press <kbd>Enter</kbd> or <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> to save the comment and select the whole marker.
 - Press <kbd>Shift</kbd>+<kbd>Enter</kbd> to insert a new line.
 - Press <kbd>Esc</kbd> to discard your edits and select the whole marker. Press <kbd>Esc</kbd> again to deselect it.
 
-Clicking outside the comment saves your edits and leaves the marker selected.
-You can also press <kbd>Cmd/Ctrl</kbd>+<kbd>Enter</kbd> to save and deselect the marker.
+Clicking outside the comment also saves your edits and selects the whole marker.
+The inspector highlights the row only when the whole marker is selected.
 
 ## Review comments<AvailableFrom v="4.0.553" />
 
@@ -61,7 +61,8 @@ At the top of the menu, choose "Open marker docs" to view the documentation or "
 ### Delete a marker
 
 While editing a comment, <kbd>Backspace</kbd> and <kbd>Delete</kbd> only affect the text, even when the comment is empty.
-Press <kbd>Esc</kbd> once to select the whole marker, then press <kbd>Backspace</kbd> or <kbd>Delete</kbd> to remove it.
+Press <kbd>Enter</kbd> to save your edits or <kbd>Esc</kbd> to discard them.
+Once the whole marker is selected, press <kbd>Backspace</kbd> or <kbd>Delete</kbd> to remove it.
 You can also choose "Delete marker" from the marker's menu in the inspector.
 
 ## Colors

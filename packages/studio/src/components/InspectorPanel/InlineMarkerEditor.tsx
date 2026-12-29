@@ -63,7 +63,7 @@ export const InlineMarkerEditor: React.FC<{
 		propStatuses,
 		nodePath,
 	)?.children;
-	const {stepBackSelection, clearSelection} = useTimelineSelection();
+	const {stepBackSelection} = useTimelineSelection();
 	const status = commentStatus?.status;
 	const active = useContext(ActivePanelContext);
 	const wasActive = useRef(active);
@@ -91,6 +91,11 @@ export const InlineMarkerEditor: React.FC<{
 		(node) => node.kind === 'field' && node.field?.key === 'children',
 	);
 
+	const returnToMarker = () => {
+		onKeyboardDismiss();
+		stepBackSelection(false);
+	};
+
 	return (
 		<div
 			className="__remotion-marker-comment"
@@ -114,8 +119,7 @@ export const InlineMarkerEditor: React.FC<{
 				if (event.shiftKey || event.altKey) return;
 
 				event.preventDefault();
-				onKeyboardDismiss();
-				clearSelection();
+				returnToMarker();
 			}}
 			onKeyDown={(event) => {
 				if (
@@ -124,8 +128,7 @@ export const InlineMarkerEditor: React.FC<{
 				) {
 					event.preventDefault();
 					event.stopPropagation();
-					onKeyboardDismiss();
-					stepBackSelection(false);
+					returnToMarker();
 				}
 			}}
 		>
