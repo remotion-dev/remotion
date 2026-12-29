@@ -20,8 +20,7 @@ export const needsCssGradient = (style: CSSStyleDeclaration) => {
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
-// Chromium rasterizes a clipped canvas fill differently from a rounded
-// CSS box. An SVG image paints the curve and the color in a single pass.
+// An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	slices,
 	ctx,
@@ -81,6 +80,10 @@ export const drawRoundedFill = async ({
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
+		(!cssGradient &&
+			!/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)) ||
 		// The compositor applies group opacity after painting the fill and text.
 		// Only reject opacity that is already on this canvas.
 		ctx.globalAlpha !== 1
@@ -110,9 +113,6 @@ export const drawRoundedFill = async ({
 				style.backgroundImage.startsWith('linear-gradient(')
 			)) ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		matrix.a <= 0 ||
 		matrix.d !== matrix.a ||
