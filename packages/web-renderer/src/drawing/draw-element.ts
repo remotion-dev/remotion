@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import {compose} from '../compose';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
-import {scalePixelLengths} from './background-image-rect';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
@@ -794,10 +794,10 @@ export const drawElement = async ({
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
 	// Keep the CSS gradient stack together in the box's own coordinates.
-	const cssGradient =
-		backgroundImage !== 'none' &&
-		(needsCssGradient(computedStyle) ||
-			needsPremultipliedGradient(backgroundImage));
+	const premultipliedGradient =
+		backgroundImage.includes('rgba(') &&
+		splitAtTopLevel(backgroundImage, ',').some(needsPremultipliedGradient);
+	const cssGradient = premultipliedGradient || needsCssGradient(computedStyle);
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&
@@ -853,11 +853,13 @@ export const drawElement = async ({
 			element,
 			style: computedStyle,
 			filtered,
-			// Snap the outline and fill together without shifting the glyphs.
+			// Changing a stop's alpha can switch between Canvas and CSS.
+			// Keep the same layout edges as drawBackground() at every scale.
 			rect:
 				collapsed?.box ??
 				((!hasCssTransform || totalMatrix.isIdentity) &&
-				scale === 1 &&
+				(scale === 1 ||
+					(premultipliedGradient && computedStyle.borderRadius === '0px')) &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
 					: rect),
