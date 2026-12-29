@@ -846,6 +846,7 @@ export const InspectorSequenceSection: React.FC<{
 			requestFocusInspectorField({
 				fieldKey: 'children',
 				nodePath: nodePathInfo.sequenceSubscriptionKey,
+				caretPosition: null,
 			})
 		) {
 			consumeInspectorRevealRequest(inspectorRevealRequest.token);

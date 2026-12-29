@@ -39,9 +39,11 @@ export const registerFocusInspectorFieldElement = ({
 export const requestFocusInspectorField = ({
 	fieldKey,
 	nodePath,
+	caretPosition,
 }: {
 	readonly fieldKey: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly caretPosition: number | null;
 }) => {
 	const element = registeredFields.get(
 		serializeRegistryKey({fieldKey, nodePath}),
@@ -49,6 +51,12 @@ export const requestFocusInspectorField = ({
 
 	if (!element || !element.isConnected) {
 		return false;
+	}
+
+	if (caretPosition !== null) {
+		element.focus({preventScroll: true});
+		element.setSelectionRange(caretPosition, caretPosition);
+		return true;
 	}
 
 	// Called after the Inspector has mounted the requested field.

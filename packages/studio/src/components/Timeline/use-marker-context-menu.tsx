@@ -138,7 +138,7 @@ export const useMarkerContextMenu = () => {
 			track,
 			menuType,
 		}: {
-			readonly menuType: 'context' | 'color';
+			readonly menuType: 'inspector' | 'timeline' | 'color';
 			readonly items: readonly Extract<TimelineSelection, {type: 'marker'}>[];
 			readonly track: EditorMarker['track'];
 		}): ComboboxValue[] => {
@@ -410,10 +410,17 @@ export const useMarkerContextMenu = () => {
 					{
 						...action(
 							'delete-marker',
-							items.length > 1 ? `Delete ${items.length} markers` : 'Delete',
+							items.length > 1
+								? `Delete ${items.length} markers`
+								: menuType === 'inspector'
+									? 'Delete marker'
+									: 'Delete',
 							() => deleteTimelineItems(items),
 						),
-						keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
+						keyHint:
+							menuType === 'timeline'
+								? getPrimaryKeyboardShortcutLabel('deleteSelection')
+								: null,
 					},
 				);
 			}

@@ -10,6 +10,7 @@ import {duplicateSelectedTimelineItems} from './duplicate-selected-timeline-item
 import {getCurrentFrame} from './imperative-state';
 import {splitSelectedTimelineItems} from './split-selected-timeline-item';
 import {
+	TIMELINE_MARKER_FOCUS_ATTR,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
 } from './TimelineSelection';
@@ -38,7 +39,18 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 		const deleteKey = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'deleteSelection',
-			callback: () => deleteTimelineItems(null),
+			callback: () => {
+				if (
+					currentSelection.current.selectedItems.some(
+						(item) => item.type === 'marker',
+					) &&
+					!document.activeElement?.hasAttribute(TIMELINE_MARKER_FOCUS_ATTR)
+				) {
+					return;
+				}
+
+				deleteTimelineItems(null);
+			},
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,

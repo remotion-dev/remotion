@@ -48,6 +48,7 @@ import {scrollableRef} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
 	getTimelineSelectionInteraction,
+	TIMELINE_MARKER_FOCUS_ATTR,
 	TimelineSelectionOrderProvider,
 	useTimelineMarkerSelection,
 	type TimelineSelection,
@@ -208,6 +209,10 @@ const TimelineMarkerFlag = React.memo<{
 
 				e.stopPropagation();
 				e.preventDefault();
+				if (selectable) {
+					layerRef.current?.focus({preventScroll: true});
+				}
+
 				const hasModifier = e.shiftKey || e.metaKey || e.ctrlKey;
 				if (selectable && (hasModifier || !selected)) {
 					onSelect(getTimelineSelectionInteraction(e));
@@ -479,7 +484,7 @@ const TimelineMarkerFlag = React.memo<{
 				onSelect({mode: 'replace'});
 			}
 
-			return getMarkerMenuItems({track, items, menuType: 'context'});
+			return getMarkerMenuItems({track, items, menuType: 'timeline'});
 		}, [
 			getMarkerMenuItems,
 			onSelect,
@@ -531,6 +536,8 @@ const TimelineMarkerFlag = React.memo<{
 					<button
 						ref={ref}
 						type="button"
+						{...{[TIMELINE_MARKER_FOCUS_ATTR]: selected || undefined}}
+						aria-pressed={selectable ? selected : undefined}
 						aria-label={`${selectable ? 'Select' : 'Go to'} marker${
 							note ? ` ${note}` : ''
 						}${edge === 'point' ? '' : ' ' + edge} at ${time}`}
@@ -660,7 +667,14 @@ export const TimelineMarkers: React.FC<{
 
 	return (
 		<div style={container}>
-			<div ref={layerRef} style={layer}>
+			<div
+				ref={layerRef}
+				role="group"
+				aria-label="Timeline markers"
+				tabIndex={-1}
+				{...{[TIMELINE_MARKER_FOCUS_ATTR]: true}}
+				style={layer}
+			>
 				<TimelineSelectionOrderProvider items={selectableItems}>
 					{visibleMarkers.flatMap(({marker, flags}) =>
 						flags.map((markerFlag) => (

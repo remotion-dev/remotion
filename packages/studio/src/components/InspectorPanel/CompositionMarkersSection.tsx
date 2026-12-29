@@ -118,6 +118,24 @@ const markerText: React.CSSProperties = {
 	whiteSpace: 'pre-wrap',
 };
 
+const getCommentCaret = (
+	event: React.MouseEvent<HTMLButtonElement>,
+	text: HTMLSpanElement | null,
+	comment: string | null,
+) => {
+	if (!comment) return 0;
+	if (!text || event.target !== text) return comment.length;
+
+	const {clientX, clientY} = event;
+	const position = document.caretPositionFromPoint?.(clientX, clientY);
+	if (position?.offsetNode === text.firstChild) return position.offset;
+
+	const range = document.caretRangeFromPoint?.(clientX, clientY);
+	return range?.startContainer === text.firstChild
+		? range.startOffset
+		: comment.length;
+};
+
 const iconContainer: React.CSSProperties = {
 	...inspectorActionIconContainerStyle,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
@@ -196,6 +214,7 @@ const MarkerRow: React.FC<{
 	const rowRef = useRef<HTMLDivElement>(null);
 	const markerButtonRef = useRef<HTMLButtonElement>(null);
 	const focusAfterDone = useRef(false);
+	const pendingCaret = useRef<number | null>(null);
 	const textRef = useRef<HTMLSpanElement>(null);
 	const single = selected && selectedItems.length === 1;
 	const showControls =
@@ -207,7 +226,11 @@ const MarkerRow: React.FC<{
 	useLayoutEffect(() => {
 		if (single) {
 			rowRef.current?.scrollIntoView({block: 'nearest'});
-		} else if (focusAfterDone.current) {
+			return;
+		}
+
+		pendingCaret.current = null;
+		if (focusAfterDone.current) {
 			focusAfterDone.current = false;
 			markerButtonRef.current?.focus({preventScroll: true});
 		}
@@ -218,7 +241,7 @@ const MarkerRow: React.FC<{
 		clearSelection();
 	};
 
-	const getMenu = (menuType: 'context' | 'color'): ComboboxValue[] => {
+	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
 		const items = selected
 			? selectedItems.filter((item) => item.type === 'marker')
@@ -233,7 +256,7 @@ const MarkerRow: React.FC<{
 			onSelect({mode: 'replace'});
 		}
 
-		return getMenu('context');
+		return getMenu('inspector');
 	};
 
 	const glyph = (
@@ -326,6 +349,14 @@ const MarkerRow: React.FC<{
 										});
 										return;
 									}
+
+									if (selection && canEdit) {
+										pendingCaret.current = getCommentCaret(
+											event,
+											textRef.current,
+											comment,
+										);
+									}
 								}
 
 								onSelect(interaction);
@@ -348,7 +379,12 @@ const MarkerRow: React.FC<{
 				)}
 			</ContextMenu>
 			{editing ? (
-				<InlineMarkerEditor track={track} selection={selection} onDone={done} />
+				<InlineMarkerEditor
+					track={track}
+					selection={selection}
+					pendingCaret={pendingCaret}
+					onDone={done}
+				/>
 			) : null}
 		</div>
 	);

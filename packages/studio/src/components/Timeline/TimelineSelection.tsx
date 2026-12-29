@@ -1839,6 +1839,7 @@ export const useTimelineSelection = () => {
 
 export const TIMELINE_MARQUEE_ITEM_ATTR = 'data-timeline-marquee-item';
 export const TIMELINE_SCRUBBER_ATTR = 'data-timeline-scrubber';
+export const TIMELINE_MARKER_FOCUS_ATTR = 'data-timeline-marker-focus';
 
 export const useCurrentTimelineSelectionStateAsRef = () => {
 	const currentSelection = useContext(CurrentTimelineSelectionContext);

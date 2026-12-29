@@ -47,8 +47,9 @@ const MarkerComment: React.FC<StaticSequencePropValueProps> = (props) => {
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'];
 	readonly selection: Extract<TimelineSelection, {type: 'marker'}>;
+	readonly pendingCaret: React.RefObject<number | null>;
 	readonly onDone: () => void;
-}> = ({track, selection, onDone}) => {
+}> = ({track, selection, pendingCaret, onDone}) => {
 	const {sequence} = track;
 	const {nodePathInfo} = selection;
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -67,23 +68,27 @@ export const InlineMarkerEditor: React.FC<{
 		useTimelineSelection();
 
 	useLayoutEffect(() => {
-		if (
-			!inspectorRevealRequest ||
-			getTimelineSelectionKey(inspectorRevealRequest.item) !==
-				getTimelineSelectionKey(selection) ||
-			!commentStatus
-		)
-			return;
+		const reveal =
+			inspectorRevealRequest &&
+			getTimelineSelectionKey(inspectorRevealRequest.item) ===
+				getTimelineSelectionKey(selection);
+		if (!commentStatus || (!reveal && pendingCaret.current === null)) return;
 		if (
 			commentStatus.status !== 'static' ||
-			requestFocusInspectorField({fieldKey: 'children', nodePath})
+			requestFocusInspectorField({
+				fieldKey: 'children',
+				nodePath,
+				caretPosition: pendingCaret.current,
+			})
 		) {
-			consumeInspectorRevealRequest(inspectorRevealRequest.token);
+			pendingCaret.current = null;
+			if (reveal) consumeInspectorRevealRequest(inspectorRevealRequest.token);
 		}
 	}, [
 		consumeInspectorRevealRequest,
 		inspectorRevealRequest,
 		nodePath,
+		pendingCaret,
 		selection,
 		commentStatus,
 	]);
