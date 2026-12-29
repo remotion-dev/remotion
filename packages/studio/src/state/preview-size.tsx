@@ -10,6 +10,7 @@ import React, {
 import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
 import {getTabKey} from '../helpers/get-tab-key';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {moveRecordKey} from '../helpers/move-record-key';
 import {EditorPanelContext} from './editor-panels';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
@@ -35,7 +36,7 @@ const loadPreviewSizes = (): Record<string, PreviewSize> => {
 // Each composition and asset remembers its own zoom and pan.
 // Anything that was not visited yet opens in "Fit".
 const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
-	return canvasContent && canvasContent.type !== 'settings'
+	return canvasContent && !isSpecialTab(canvasContent)
 		? getTabKey(canvasContent)
 		: fallbackKey;
 };

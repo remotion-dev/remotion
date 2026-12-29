@@ -31,6 +31,7 @@ import {getRoute, getTabRoute, pushUrl, replaceUrl} from '../helpers/url-state';
 import {useApplyCompositionRename} from '../helpers/use-rename-composition';
 import {watchRenderOutput} from '../helpers/watch-render-output';
 import {GearIcon} from '../icons/gear';
+import {Plus} from '../icons/plus';
 import {ThinRenderIcon} from '../icons/render';
 import {CompositionListContext} from '../state/composition-list';
 import {
@@ -71,6 +72,8 @@ import {useSelectAsset} from './use-select-asset';
 
 const getTabLabel = (content: CanvasContent): string => {
 	switch (content.type) {
+		case 'new':
+			return 'New';
 		case 'settings':
 			return 'Settings';
 		case 'composition':
@@ -507,6 +510,9 @@ const CanvasTab: React.FC<{
 					{tab.type === 'settings' ? (
 						<GearIcon color={color} style={tabIconStyle} />
 					) : null}
+					{tab.type === 'new' ? (
+						<Plus color={color} style={tabIconStyle} />
+					) : null}
 				</span>
 				{label}
 			</span>
@@ -612,9 +618,10 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	const applyRename = useApplyCompositionRename();
 	const {dispatch, draggedTab} = useContext(EditorPanelsContext);
 	const active = useContext(ActivePanelContext);
-	const {getPanelItems} = usePanelActions();
+	const {getPanelItems, openNewTab, newTabItem} = usePanelActions();
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const scrollableRef = useRef<HTMLDivElement>(null);
+	const firstClickOnEmptySpace = useRef(false);
 	const previousTabKeys = useRef(tabs.map(getTabKey));
 	const activeTabKey = canvasContent === null ? null : getTabKey(canvasContent);
 	const previousActiveTabKey = useRef<string | null>(null);
@@ -763,15 +770,9 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[dispatch, panelId],
 	);
 
-	useImperativeHandle(
-		active ? canvasTabsRef : null,
-		() => ({
-			closeTab,
-			openTabs: (contents) =>
-				dispatch({type: 'add-tabs', panelId, tabs: contents}),
-		}),
-		[closeTab, dispatch, panelId],
-	);
+	useImperativeHandle(active ? canvasTabsRef : null, () => ({closeTab}), [
+		closeTab,
+	]);
 
 	const closeOtherTabs = useCallback(
 		(content: CanvasContent) => {
@@ -791,6 +792,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 
 		const panelItems = getPanelItems('tab-bar');
 		return [
+			newTabItem(),
 			{
 				type: 'item',
 				id: 'reopen-closed-canvas-tab',
@@ -821,7 +823,14 @@ export const CanvasTabs: React.FC = React.memo(() => {
 					]
 				: []),
 		];
-	}, [compositions, dispatch, panelId, recentlyClosed, getPanelItems]);
+	}, [
+		compositions,
+		dispatch,
+		panelId,
+		recentlyClosed,
+		getPanelItems,
+		newTabItem,
+	]);
 
 	const getDropIndex = useCallback((clientX: number) => {
 		const children = scrollableRef.current?.firstElementChild?.children;
@@ -1033,6 +1042,20 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 			onPointerDown={onPointerDown}
+			onClickCapture={(event) => {
+				if (event.detail === 1) {
+					firstClickOnEmptySpace.current =
+						event.target === event.currentTarget.firstElementChild;
+				}
+			}}
+			onDoubleClick={(event) => {
+				if (
+					firstClickOnEmptySpace.current &&
+					event.target === event.currentTarget.firstElementChild
+				) {
+					openNewTab();
+				}
+			}}
 		>
 			<ContextMenu style={tabsStyle} getItems={getTabBarMenuItems}>
 				{tabs.map((tab, index) => {

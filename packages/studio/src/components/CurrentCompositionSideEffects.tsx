@@ -36,6 +36,11 @@ export const TitleUpdater: React.FC = () => {
 			return;
 		}
 
+		if (canvasContent.type === 'new') {
+			setCurrentCanvasContentId('New');
+			return;
+		}
+
 		setCurrentCanvasContentId(
 			canvasContent.type === 'settings' ? 'Settings' : canvasContent.asset,
 		);

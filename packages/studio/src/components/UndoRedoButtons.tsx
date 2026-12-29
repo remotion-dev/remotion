@@ -10,7 +10,7 @@ import {
 	replayStudioHistory,
 	subscribeToStudioHistory,
 } from '../helpers/studio-history';
-import {pushUrl} from '../helpers/url-state';
+import {getSpecialTabType, pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -64,7 +64,7 @@ const HistoryButton: React.FC<HistoryButtonProps> = ({
 	sourceAvailable,
 }) => {
 	const keybindings = useKeybinding();
-	const {dispatch} = useContext(EditorPanelsContext);
+	const {activeId, dispatch} = useContext(EditorPanelsContext);
 	const replay = useCallback(() => {
 		cancelActivePointerSessions();
 		replayStudioHistory(direction, sourceAvailable, (expectedEntryId) => {
@@ -81,16 +81,27 @@ const HistoryButton: React.FC<HistoryButtonProps> = ({
 						response.success &&
 						response.route !== null
 					) {
-						if (typeof response.route === 'string') {
-							pushUrl(response.route);
-						} else {
+						if (typeof response.route !== 'string') {
 							dispatch(response.route);
+							return;
+						}
+
+						const type = getSpecialTabType(response.route);
+						if (type) {
+							dispatch({
+								type: 'open',
+								panelId: activeId,
+								content: {type},
+								index: null,
+							});
+						} else {
+							pushUrl(response.route);
 						}
 					}
 				})
 				.catch(() => {});
 		});
-	}, [direction, dispatch, sourceAvailable]);
+	}, [activeId, direction, dispatch, sourceAvailable]);
 
 	useEffect(() => {
 		// Color pickers commit edits while their popup remains open. Keep undo and redo available in that higher z-index context.

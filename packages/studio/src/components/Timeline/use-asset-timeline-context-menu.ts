@@ -3,6 +3,7 @@ import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {getFileManagerName} from '../../helpers/get-file-manager-name';
+import {isSpecialTab} from '../../helpers/is-special-tab';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {usePanelActions} from '../panel-menu-items';
@@ -27,7 +28,7 @@ export const useAssetTimelineContextMenu = (): (() =>
 		if (
 			!canvasContent ||
 			canvasContent.type === 'composition' ||
-			canvasContent.type === 'settings'
+			isSpecialTab(canvasContent)
 		) {
 			return null;
 		}

@@ -10,6 +10,7 @@ import {createPortal} from 'react-dom';
 import {Internals} from 'remotion';
 import {setErrorOverlayCanvas} from '../error-overlay/remotion-overlay';
 import {useStudioConfigRevision} from '../helpers/client-id';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {getStudioCurrentScaleContext} from '../helpers/studio-fit-padding';
 import {getStudioBufferStateDelayInMilliseconds} from '../helpers/studio-runtime-config';
 import {
@@ -153,7 +154,7 @@ export const Editor: React.FC<{
 							<Internals.CompositionRenderErrorContext.Provider
 								value={compositionRenderErrorContextValue}
 							>
-								{canvasMounted || canvasContent?.type === 'settings' ? (
+								{canvasMounted || isSpecialTab(canvasContent) ? (
 									<RootCompositionLoader Root={MemoRoot} />
 								) : null}
 							</Internals.CompositionRenderErrorContext.Provider>

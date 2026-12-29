@@ -15,6 +15,7 @@ import {
 } from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
 import {getTabKey} from '../helpers/get-tab-key';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
 import {
@@ -167,7 +168,7 @@ export const InitialCompositionLoader: React.FC = () => {
 			if (
 				canvasContentFromUrl &&
 				canvasContentFromUrl.type === 'composition' &&
-				(canvasContent.type === 'settings' ||
+				(isSpecialTab(canvasContent) ||
 					(canvasContent.type === 'composition' &&
 						canvasContentFromUrl.compositionId !== canvasContent.compositionId))
 			) {

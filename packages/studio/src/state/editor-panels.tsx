@@ -92,8 +92,8 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 			content = {type: 'composition', compositionId: item.compositionId};
 		} else if (item.type === 'asset' && typeof item.asset === 'string') {
 			content = {type: 'asset', asset: item.asset};
-		} else if (item.type === 'settings') {
-			content = {type: 'settings'};
+		} else if (item.type === 'settings' || item.type === 'new') {
+			content = {type: item.type};
 		} else if (item.type === 'output' && typeof item.path === 'string') {
 			content = {
 				type: 'output',

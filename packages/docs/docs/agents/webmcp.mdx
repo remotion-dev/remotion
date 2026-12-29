@@ -543,6 +543,7 @@ type CurrentContent =
   | {type: 'composition'; compositionId: string}
   | {type: 'asset'; assetPath: string}
   | {type: 'settings'}
+  | {type: 'new'}
   | {type: 'output'; outputPath: string}
   | {
       type: 'output-blob';
@@ -612,12 +613,16 @@ Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closin
 Opens content in a panel or selects the existing tab for that content.
 The tab is selected when the call returns. Its preview may still be loading.
 
+Pass `{type: 'new'}` to open the welcome actions in the New tab. Each panel can have one New tab.
+This works in all four Studio modes. The actions depend on whether Studio can edit the project.
+
 ```ts title="Input"
 {panelId?: string} & (
   | {type: 'composition'; compositionId: string}
   | {type: 'asset'; assetPath: string}
   | {type: 'output'; jobId: string}
   | {type: 'settings'}
+  | {type: 'new'}
 )
 ```
 
@@ -1322,7 +1327,7 @@ Shows or hides the fixed-width Audio Levels panel to the right of the timeline. 
 
 Shows or hides one panel's inspector without changing focus.
 Read `inspectorVisible` from [`get_workspace`](#get_workspace) to check its current state.
-Available in every Studio mode. The Settings tab has no inspector.
+Available in every Studio mode. The Settings and New tabs have no inspector.
 
 ```ts title="Input"
 {
@@ -1499,7 +1504,7 @@ The current timeline zoom, from `0` (fully zoomed out) to `1` (maximum zoom). Re
 
 #### `currentContent`
 
-Identifies the open canvas content. When the Settings tab is active, `currentContent` is `{type: 'settings'}`.
+Identifies the open canvas content. The Settings tab returns `{type: 'settings'}` and the New tab returns `{type: 'new'}`.
 Server outputs report their path. Local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
 
 ### `get_selection`

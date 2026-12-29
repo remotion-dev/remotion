@@ -1,4 +1,5 @@
 import type {CanvasContent} from 'remotion';
+import {isSpecialTab} from './is-special-tab';
 
 export type AssetFileType =
 	| 'audio'
@@ -90,11 +91,7 @@ export const getCanvasFileName = (content: FileContent) => {
 };
 
 export const getCanvasFileType = (content: CanvasContent | null) => {
-	if (
-		!content ||
-		content.type === 'composition' ||
-		content.type === 'settings'
-	) {
+	if (!content || content.type === 'composition' || isSpecialTab(content)) {
 		return null;
 	}
 
