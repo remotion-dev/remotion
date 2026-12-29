@@ -788,7 +788,7 @@ class TrackBoundaries(TypedDict):
 
 
 class CaptionTrack(TypedDict):
-    """The caption track of a completed media render."""
+    """The caption track of a completed render."""
 
     captions: List[Caption]
     fps: float

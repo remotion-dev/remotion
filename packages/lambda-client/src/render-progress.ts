@@ -27,7 +27,7 @@ export type GenericRenderProgress = {
 	renderMetadata: RenderMetadata | null;
 	bucket: string;
 	outputFile: string | null;
-	/** Captions in output time, available once a media render is complete. */
+	/** Captions in output time, available once a render is complete. */
 	captionTrack: CaptionTrack | null;
 	/** True if Lambda omitted the track to fit its response limit. Use skipLambdaInvocation to read it from S3. */
 	captionTrackTooLarge: boolean;

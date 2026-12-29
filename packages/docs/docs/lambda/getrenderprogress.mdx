@@ -180,7 +180,7 @@ For image sequences, this is `null`; use `outputSequence`.
 
 ### `captionTrack`<AvailableFrom v="4.0.553" />
 
-Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
+Once a [render](/docs/lambda/rendermediaonlambda) finishes, this is a [`CaptionTrack`](/docs/captions/caption-track) with the same timing as [`renderMedia()`](/docs/renderer/render-media#captiontrack).
 
 `captionTrack` is `null` while rendering, for image sequences, or when [`captionTrackTooLarge`](#captiontracktoolarge) is `true`.
 

@@ -475,7 +475,7 @@ export const getProgress = async (
 		!renderMetadata ||
 		renderMetadata.type === 'still' ||
 		renderMetadata.type === 'sequence' ||
-		// Older renders omitted this field. New media renders set it before upload.
+		// Older renders omitted this field. New renders set it before upload.
 		overallProgress.captionTrack === null ||
 		Array.from({length: renderMetadata.totalChunks}, (_, index) => index).some(
 			(index) => !overallProgress.chunks.includes(index),
