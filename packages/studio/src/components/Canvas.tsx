@@ -66,13 +66,11 @@ import {EditorRulers} from './EditorRuler';
 import {useIsRulerVisible} from './EditorRuler/use-is-ruler-visible';
 import {
 	getEffectDragData,
+	hasExplicitEffectDragType,
 	isEffectDragOverTarget,
 	isLutEffectDrop,
 } from './effect-drag-and-drop';
-import {
-	getElementDragData,
-	mayHaveElementDragData,
-} from './element-drag-and-drop';
+import {getElementDragData} from './element-drag-and-drop';
 import {handleDrop} from './handle-drop';
 import {
 	hasSvgFile,
@@ -847,11 +845,6 @@ export const Canvas: React.FC<{
 			}
 
 			const mayBeCanvasCapture = isFileDragEvent(event);
-			const canDropElementIntoNewComposition =
-				cannotAddSequence &&
-				canReceiveElementInstallRequest &&
-				!isAddingAsset &&
-				mayHaveElementDragData(event.dataTransfer);
 
 			if (!canDropAssets && !cannotAddSequence && !mayBeCanvasCapture) {
 				setCompositionDropPreview(null);
@@ -860,10 +853,13 @@ export const Canvas: React.FC<{
 
 			event.preventDefault();
 			if (event.dataTransfer) {
+				const canReceiveUninsertableDrop =
+					cannotAddSequence &&
+					canReceiveElementInstallRequest &&
+					!isAddingAsset &&
+					!hasExplicitEffectDragType(event.dataTransfer);
 				event.dataTransfer.dropEffect =
-					canDropAssets ||
-					canDropElementIntoNewComposition ||
-					mayBeCanvasCapture
+					canDropAssets || canReceiveUninsertableDrop || mayBeCanvasCapture
 						? 'copy'
 						: 'none';
 			}
