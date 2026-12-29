@@ -25,6 +25,7 @@ Agents can:
 - Play, pause and seek
 - Set timeline zoom, playback rate, looping, volume and mute state
 - Inspect and resize Studio panels
+- Check the update notification and hide it until tomorrow
 - See, select, add, move and remove guides
 - See, select, add and remove timeline markers
 - Install packages into the current project
@@ -551,6 +552,27 @@ Takes no arguments and returns once Studio has selected the tab.
   }
 }
 ```
+
+### `get_update_notification`<AvailableFrom v="4.0.553" />
+
+Reads the update indicator on the Settings button. Takes no arguments.
+
+#### `type`
+
+Returns `{type: 'update'}` for a Remotion or Agent Skills update and `{type: 'bugfixes'}` when Studio highlights known bug fixes.
+Returns `{type: null}` while the check is pending, when the indicator is hidden or when there is no update.
+Detached Studio, read-only Studio and remotion.new always return `{type: null}`.
+
+### `hide_update_until_tomorrow`<AvailableFrom v="4.0.553" />
+
+Hides the indicator immediately, just like right-clicking the update icon and choosing "Hide until tomorrow".
+The update remains available under Settings → Updates.
+Takes no arguments and requires a visible notification in a connected interactive Studio. Otherwise the call fails.
+
+#### `hiddenUntil`
+
+Returns `{hiddenUntil: number}` with the next local midnight in milliseconds since the Unix epoch.
+Studio checks the saved time when it opens. If Studio stays open past midnight, the indicator stays hidden until the page reloads or Studio remounts.
 
 ### `get_sequences`
 
