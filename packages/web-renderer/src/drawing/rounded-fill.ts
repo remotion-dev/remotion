@@ -167,22 +167,33 @@ export const drawRoundedFill = async ({
 
 		// The SVG cannot fetch external images. Keep failed layers in place
 		// so the remaining images keep their clips and blend modes.
+		const urls: {index: number; url: string}[] = [];
 		for (let i = 0; i < backgrounds.length; i++) {
 			if (isLocalLayer(backgrounds[i])) continue;
 			if (!cssGradient || backgrounds.length === 1) return false;
 			const url = parseUrlFunction(backgrounds[i]);
 			if (url === null) return false;
-			try {
-				const {src} = await getEmbeddedRasterImage({
-					src: url,
-					state: rasterImageLoaderState,
-					sourceProperty: 'background-image',
-				});
-				backgrounds[i] = src;
-			} catch (err) {
-				if (rasterImageLoaderState.signal?.aborted) throw err;
-				backgrounds[i] = 'none';
+			backgrounds[i] = 'none';
+			if (!rasterImageLoaderState.timedOutBackgrounds.has(url)) {
+				urls.push({index: i, url});
 			}
+		}
+
+		if (urls.length > 0) {
+			await Promise.all(
+				urls.map(async ({index, url}) => {
+					try {
+						const {src} = await getEmbeddedRasterImage({
+							src: url,
+							state: rasterImageLoaderState,
+							sourceProperty: 'background-image',
+						});
+						backgrounds[index] = src;
+					} catch (err) {
+						if (rasterImageLoaderState.signal?.aborted) throw err;
+					}
+				}),
+			);
 		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
