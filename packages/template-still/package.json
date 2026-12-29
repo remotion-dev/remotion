@@ -38,7 +38,7 @@
     "@remotion/eslint-config-flat": "workspace:*",
     "eslint": "10.15.0",
     "prettier": "3.8.1",
-    "bun": "1.4.3",
+    "bun": "1.4.4",
     "typescript": "5.9.3"
   },
   "engines": {
