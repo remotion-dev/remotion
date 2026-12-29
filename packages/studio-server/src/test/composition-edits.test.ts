@@ -305,7 +305,7 @@ test('deleteCompositionHandler pushes composition deletions to undo and redo sta
 			expect(contents).not.toContain('id="DeleteMe"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedActionLabel: 'Delete composition',
+		expectedActionLabel: 'Composition Deletion',
 		expectedLogMessage: null,
 	});
 });
@@ -324,7 +324,7 @@ test('renameCompositionHandler logs composition renames and pushes them to the u
 			expect(contents).toContain('id="Renamed"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedActionLabel: 'Rename composition',
+		expectedActionLabel: 'Composition Rename',
 		expectedLogMessage: 'Renamed composition "DeleteMe" to "Renamed"',
 	});
 });
@@ -355,7 +355,7 @@ test('duplicateCompositionHandler pushes composition and still duplications to u
 					expect(still).not.toContain('durationInFrames=');
 				}
 			},
-			expectedActionLabel: 'Duplicate composition',
+			expectedActionLabel: 'Composition Duplication',
 			expectedLogMessage: null,
 		});
 	}
@@ -374,7 +374,7 @@ test('addFolderHandler pushes folder creations to undo and redo stacks', async (
 			expect(contents).toContain('<Folder name="FreshFolder" />');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedActionLabel: 'Create folder',
+		expectedActionLabel: 'Folder Creation',
 		expectedLogMessage: null,
 	});
 });
@@ -457,7 +457,7 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 		);
 		expect(movedContents).toContain('component={Component2}');
 		expect(contents).toContain("import {Component} from './Component';");
-		expect(getUndoStack()[0].actionLabel).toBe('Move composition');
+		expect(getUndoStack()[0].actionLabel).toBe('Composition Move');
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
@@ -536,7 +536,7 @@ test('moveCompositionHandler pushes composition moves to root to undo and redo s
 		expect(contents.indexOf('id="NestedB"')).toBeLessThan(
 			contents.indexOf('id="NestedA"'),
 		);
-		expect(getUndoStack()[0].actionLabel).toBe('Move composition');
+		expect(getUndoStack()[0].actionLabel).toBe('Composition Move');
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({

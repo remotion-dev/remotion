@@ -123,7 +123,7 @@ export const deleteNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Delete ${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])}`,
+				actionLabel: `${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])} Deletion`,
 				entryType: 'delete-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

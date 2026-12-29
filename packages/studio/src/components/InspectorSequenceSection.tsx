@@ -1072,7 +1072,7 @@ export const InspectorSequenceSection: React.FC<{
 			movedKeyframes: null,
 			setPropStatuses,
 			clientId: previewServerState.clientId,
-			actionLabel: 'Change border radius representation',
+			actionLabel: 'Border Radius Mode Change',
 		});
 	}, [
 		borderRadiusConversion,

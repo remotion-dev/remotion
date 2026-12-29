@@ -2,13 +2,14 @@ import type {CompositionRename} from '@remotion/studio-shared';
 import React, {
 	createContext,
 	useCallback,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from 'react';
-import type {CanvasContent, PreviewSize} from 'remotion';
+import {type CanvasContent, Internals, type PreviewSize} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
 import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
@@ -57,6 +58,7 @@ type PanelAction = {panelId: number} & (
 	| {type: 'prune'; compositionIds: Set<string>}
 	| {type: 'apply-rename'; rename: CompositionRename}
 	| {type: 'close' | 'close-others'; content: CanvasContent}
+	| {type: 'activate'; tab: EditorTab}
 	| {type: 'open'; content: CanvasContent; index: number | null}
 	| {
 			type: 'beside';
@@ -92,8 +94,8 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 			content = {type: 'composition', compositionId: item.compositionId};
 		} else if (item.type === 'asset' && typeof item.asset === 'string') {
 			content = {type: 'asset', asset: item.asset};
-		} else if (item.type === 'settings') {
-			content = {type: 'settings'};
+		} else if (item.type === 'settings' || item.type === 'new') {
+			content = {type: item.type};
 		} else if (item.type === 'output' && typeof item.path === 'string') {
 			content = {
 				type: 'output',
@@ -427,11 +429,33 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			);
 		}
 
-		case 'open':
+		case 'activate':
+			return update({...panel, selected: action.tab}, panel.id);
+		case 'open': {
+			if (
+				action.index === null &&
+				panel.selected?.type === 'new' &&
+				(action.content.type === 'composition' ||
+					action.content.type === 'asset')
+			) {
+				const key = getTabKey(action.content);
+				const existing = panel.tabs.find((tab) => getTabKey(tab) === key);
+				const index = panel.tabs.indexOf(panel.selected);
+				const next = removeTab(panel, panel.selected, true);
+				return update(
+					existing
+						? {...next, selected: existing}
+						: insertTab(next, action.content, index, null),
+					panel.id,
+				);
+			}
+
 			return update(
 				insertTab(panel, action.content, action.index, null),
 				panel.id,
 			);
+		}
+
 		case 'reorder':
 			return update(
 				{
@@ -548,6 +572,22 @@ export const EditorPanelsContext = createContext<PanelWorkspace>({
 export const EditorPanelContext = createContext<EditorPanel | null>(null);
 export const ActivePanelContext = createContext(true);
 
+export const useSelectTab = () => {
+	const {activeId, dispatch} = useContext(EditorPanelsContext);
+	const panelId = useContext(EditorPanelContext)?.id ?? activeId;
+	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	return useCallback(
+		(content: CanvasContent, push: boolean) => {
+			if (push) {
+				dispatch({type: 'open', panelId, content, index: null});
+			} else {
+				setCanvasContent(content);
+			}
+		},
+		[dispatch, panelId, setCanvasContent],
+	);
+};
+
 export const EditorPanelsProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
@@ -575,6 +615,7 @@ export const EditorPanelsProvider: React.FC<{
 			if (route !== getRoute()) {
 				if (
 					action.type === 'beside' ||
+					action.type === 'activate' ||
 					action.type === 'open' ||
 					action.type === 'focus'
 				) {

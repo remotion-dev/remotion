@@ -5,6 +5,7 @@ import React, {
 	useRef,
 	useEffect,
 } from 'react';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {noop} from '../helpers/noop';
 import {EditorPanelsContext} from '../state/editor-panels';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
@@ -64,8 +65,8 @@ export const StudioPanels: React.FC<{
 		reveal();
 		return () => observer.disconnect();
 	}, [activeIndex, panels.length]);
-	const canvasContent = panels.find((panel) => panel.id === activeId)?.selected;
-	const settingsActive = canvasContent?.type === 'settings';
+	const canvasContent =
+		panels.find((panel) => panel.id === activeId)?.selected ?? null;
 	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
 	const {
@@ -88,10 +89,10 @@ export const StudioPanels: React.FC<{
 		setLeftSidebarOverlayOpen(false);
 	}, [setLeftSidebarOverlayOpen]);
 	useEffect(() => {
-		if (selectedModal !== null || settingsActive) {
+		if (selectedModal !== null || isSpecialTab(canvasContent)) {
 			closeLeftSidebarOverlay();
 		}
-	}, [closeLeftSidebarOverlay, selectedModal, settingsActive]);
+	}, [closeLeftSidebarOverlay, selectedModal, canvasContent]);
 
 	const libraryPanel = library ? (
 		<ElementLibraryModal

@@ -2,6 +2,7 @@ import React, {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {observeHover} from '../helpers/observe-hover';
 import {
@@ -45,7 +46,7 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedDuringDrag,
 	} = useContext(SidebarContext);
 	const {canvasContent} = useContext(Internals.CompositionManager);
-	const settingsActive = canvasContent?.type === 'settings';
+	const specialTabActive = isSpecialTab(canvasContent);
 	const keybindings = useKeybinding();
 	const setInspectorVisible = useSetInspectorVisible();
 	const mobileLayout = useMobileLayout();
@@ -151,7 +152,7 @@ export const SidebarCollapserControl: React.FC<{
 		const zen = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'toggleBothSidebars',
-			callback: settingsActive ? toggleLeft : toggleBoth,
+			callback: specialTabActive ? toggleLeft : toggleBoth,
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -161,10 +162,10 @@ export const SidebarCollapserControl: React.FC<{
 			left.unregister();
 			zen.unregister();
 		};
-	}, [keybindings, side, toggleBoth, toggleLeft, settingsActive]);
+	}, [keybindings, side, toggleBoth, toggleLeft, specialTabActive]);
 
 	useEffect(() => {
-		if (side !== 'right' || settingsActive) {
+		if (side !== 'right' || specialTabActive) {
 			return;
 		}
 
@@ -180,12 +181,12 @@ export const SidebarCollapserControl: React.FC<{
 		return () => {
 			right.unregister();
 		};
-	}, [keybindings, side, toggleRight, settingsActive]);
+	}, [keybindings, side, toggleRight, specialTabActive]);
 
 	const action = side === 'left' ? 'toggleLeftSidebar' : 'toggleRightSidebar';
 	const shortcut = useKeyboardShortcutLabel(action);
 	const ariaShortcut = useKeyboardShortcutAriaKeyShortcuts(action);
-	const disabled = side === 'right' && settingsActive;
+	const disabled = side === 'right' && specialTabActive;
 	const shortcutsDisabled = disabled || areKeyboardShortcutsDisabled();
 	const expanded =
 		!disabled &&

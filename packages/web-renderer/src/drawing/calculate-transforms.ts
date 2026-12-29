@@ -1943,9 +1943,10 @@ export const calculateTransforms = ({
 			elementComputedStyle.display === 'inline' &&
 			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
 				elementComputedStyle.outlineStyle === 'solid') &&
-				elementComputedStyle.backgroundImage === 'none') ||
-				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
-			elementComputedStyle.backgroundClip === 'border-box' &&
+				elementComputedStyle.backgroundImage === 'none' &&
+				elementComputedStyle.backgroundClip === 'border-box') ||
+				(elementComputedStyle.backgroundImage.includes('gradient(') &&
+					!elementComputedStyle.backgroundClip.includes('text'))) &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,

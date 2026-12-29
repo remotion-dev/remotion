@@ -89,7 +89,7 @@ export const addEffectKeyframeHandler: ApiHandler<
 			logLevel,
 			remotionRoot,
 			logLine,
-			actionLabel: 'Add keyframe',
+			actionLabel: 'Keyframe Addition',
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
 			nodePathRemappings: null,

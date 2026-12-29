@@ -32,6 +32,7 @@ import {
 	getUnboundedCenterPointWhileScrolling,
 } from '../helpers/get-effective-translation';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {
 	preloadCompositionComponentInfo,
 	useCachedCompositionComponentInfo,
@@ -795,10 +796,7 @@ export const Canvas: React.FC<{
 
 	useEffect(() => {
 		setLoadedAsset(null);
-		if (
-			canvasContent.type === 'composition' ||
-			canvasContent.type === 'settings'
-		) {
+		if (canvasContent.type === 'composition' || isSpecialTab(canvasContent)) {
 			return;
 		}
 
