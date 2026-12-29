@@ -758,7 +758,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				),
 		);
 
-		const panelItems = getPanelItems();
+		const panelItems = getPanelItems('tab-bar');
 		return [
 			{
 				type: 'item',

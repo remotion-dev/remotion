@@ -486,7 +486,7 @@ const useMenuStructureBase = ({
 	);
 
 	const structure = useMemo((): Structure => {
-		const panelItems = getPanelItems().map((item) =>
+		const panelItems = getPanelItems(placement).map((item) =>
 			item.type !== 'item'
 				? item
 				: {

@@ -70,54 +70,60 @@ export const usePanelActions = () => {
 		[dispatch, panelId],
 	);
 
-	const getPanelItems = useCallback((): ComboboxValue[] => {
-		if (!current) {
-			return [];
-		}
-
-		const {selected} = current;
-		if (!split) {
-			if (!selected) {
+	const getPanelItems = useCallback(
+		(placement: 'toolbar' | 'quick-switcher' | 'tab-bar'): ComboboxValue[] => {
+			if (!current) {
 				return [];
 			}
 
-			return [
-				{
-					...panelItem('split-right', 'Split right', () =>
-						openBeside(selected),
-					),
-					keyHint:
-						areKeyboardShortcutsDisabled() || selected.type === 'settings'
-							? null
-							: getPrimaryKeyboardShortcutLabel('splitRight'),
-				},
-			];
-		}
+			const {selected} = current;
+			if (!split) {
+				if (!selected) {
+					return [];
+				}
 
-		const other = panels.find((p) => p.id !== panelId)!;
-		return [
-			...(selected
-				? [
-						{...moveItem(selected), label: `Move tab to ${destination} panel`},
-						{type: 'divider' as const, id: 'panel-divider'},
-					]
-				: []),
-			panelItem('close-other-panel', 'Close other panel', () =>
-				dispatch({type: 'close-panel', panelId: other.id}),
-			),
-			closePanelItem(),
-		];
-	}, [
-		closePanelItem,
-		current,
-		dispatch,
-		moveItem,
-		openBeside,
-		panelId,
-		panels,
-		split,
-		destination,
-	]);
+				return [
+					{
+						...panelItem('split-right', 'Split right', () =>
+							openBeside(selected),
+						),
+						keyHint:
+							areKeyboardShortcutsDisabled() || selected.type === 'settings'
+								? null
+								: getPrimaryKeyboardShortcutLabel('splitRight'),
+					},
+				];
+			}
+
+			const other = panels.find((p) => p.id !== panelId)!;
+			return [
+				...(placement !== 'tab-bar' && selected
+					? [
+							{
+								...moveItem(selected),
+								label: `Move tab to ${destination} panel`,
+							},
+							{type: 'divider' as const, id: 'panel-divider'},
+						]
+					: []),
+				panelItem('close-other-panel', 'Close other panel', () =>
+					dispatch({type: 'close-panel', panelId: other.id}),
+				),
+				closePanelItem(),
+			];
+		},
+		[
+			closePanelItem,
+			current,
+			dispatch,
+			moveItem,
+			openBeside,
+			panelId,
+			panels,
+			split,
+			destination,
+		],
+	);
 
 	return {
 		openBeside,
