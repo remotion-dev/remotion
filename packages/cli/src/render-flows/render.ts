@@ -136,6 +136,7 @@ export const renderVideoFlow = async ({
 	binariesDirectory,
 	forSeamlessAacConcatenation,
 	separateAudioTo,
+	captionsTo,
 	publicPath,
 	metadata,
 	hardwareAcceleration,
@@ -211,6 +212,7 @@ export const renderVideoFlow = async ({
 	binariesDirectory: string | null;
 	forSeamlessAacConcatenation: boolean;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	publicPath: string | null;
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
@@ -233,9 +235,6 @@ export const renderVideoFlow = async ({
 		checkIfValidForCurrentMachine: true,
 	});
 
-	const captionsTo = BrowserSafeApis.options.captionsToOption.getValue({
-		commandLine,
-	}).value;
 	if (captionsTo !== null && !captionsTo.toLowerCase().endsWith('.json')) {
 		throw new Error('--captions-to expects a .json file path.');
 	}

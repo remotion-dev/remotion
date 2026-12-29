@@ -1,10 +1,9 @@
 import type {Codec, LogLevel} from '@remotion/renderer';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {NoReactAPIs} from '@remotion/renderer/pure';
-import React, {useCallback, useMemo} from 'react';
+import React, {useMemo} from 'react';
 import type {_InternalTypes, VideoConfig} from 'remotion';
 import {labelProResProfile} from '../../helpers/prores-labels';
-import {useFileExistence} from '../../helpers/use-file-existence';
 import {Checkmark} from '../../icons/Checkmark';
 import {Spacing} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
@@ -14,12 +13,14 @@ import {RightAlignInput} from '../NewComposition/RemInput';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {FrameRangeSetting} from './FrameRangeSetting';
+import {getStringBeforeSuffix} from './get-string-before-suffix';
 import {humanReadableCodec} from './human-readable-codec';
 import {humanReadableLogLevel} from './human-readable-loglevel';
-import {input, label, optionRow, rightRow} from './layout';
+import {label, optionRow, rightRow} from './layout';
 import {OptionExplainerBubble} from './OptionExplainerBubble';
 import type {RenderType} from './RenderModalAdvanced';
-import {RenderModalOutputName} from './RenderModalOutputName';
+import {ServerRenderModalOutputName} from './RenderModalOutputName';
+import {SeparateOutputOption} from './SeparateOutputOption';
 import type {RenderFrameInput} from './use-render-frame-input';
 
 const container: React.CSSProperties = {
@@ -32,6 +33,9 @@ export const RenderModalBasic: React.FC<{
 	readonly codec: Codec;
 	readonly setVideoCodec: (newCodec: Codec) => void;
 	readonly outName: string;
+	readonly captionsTo: string | null;
+	readonly setCaptionsTo: (value: string | null) => void;
+	readonly captionsValidationMessage: string | null;
 	readonly proResProfile: _InternalTypes['ProResProfile'] | null;
 	readonly setProResProfile: React.Dispatch<
 		React.SetStateAction<_InternalTypes['ProResProfile']>
@@ -49,6 +53,9 @@ export const RenderModalBasic: React.FC<{
 	renderMode,
 	imageFormatOptions,
 	outName,
+	captionsTo,
+	setCaptionsTo,
+	captionsValidationMessage,
 	codec,
 	setVideoCodec: setCodec,
 	proResProfile,
@@ -63,11 +70,6 @@ export const RenderModalBasic: React.FC<{
 	logLevel,
 	showOutputName,
 }) => {
-	const {
-		exists: existence,
-		checkFailed: existenceCheckFailed,
-		canOpenInFileExplorer,
-	} = useFileExistence(outName);
 	const videoCodecOptions = useMemo((): ComboboxValue[] => {
 		return BrowserSafeApis.validCodecs
 			.filter((c) => {
@@ -107,13 +109,6 @@ export const RenderModalBasic: React.FC<{
 		});
 	}, [proResProfile, setProResProfile]);
 
-	const onValueChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
-		(e) => {
-			setOutName(e.target.value);
-		},
-		[setOutName],
-	);
-
 	const logLevelOptions = useMemo((): ComboboxValue[] => {
 		return (['trace', 'verbose', 'info', 'warn', 'error'] as const).map(
 			(level): ComboboxValue => {
@@ -131,6 +126,11 @@ export const RenderModalBasic: React.FC<{
 			},
 		);
 	}, [logLevel, setVerboseLogging]);
+
+	const outputBaseName =
+		renderMode === 'sequence'
+			? outName.replace(/[/\\]+$/, '')
+			: getStringBeforeSuffix(outName);
 
 	return (
 		<div style={container}>
@@ -196,18 +196,23 @@ export const RenderModalBasic: React.FC<{
 				/>
 			)}
 			{showOutputName ? (
-				<RenderModalOutputName
-					ariaLabel={null}
-					existingOutputPath={canOpenInFileExplorer ? outName : null}
-					existence={existence}
-					existenceCheckFailed={existenceCheckFailed}
-					inputStyle={input}
+				<ServerRenderModalOutputName
 					outName={outName}
-					onValueChange={onValueChange}
+					setOutName={setOutName}
 					validationMessage={validationMessage}
 					label={renderMode === 'sequence' ? 'Folder name' : 'Output name'}
 				/>
 			) : null}
+			{renderMode === 'still' ? null : (
+				<SeparateOutputOption
+					option="captionsToOption"
+					labelText="Export captions"
+					defaultName={`${outputBaseName}-captions.json`}
+					outName={captionsTo}
+					setOutName={setCaptionsTo}
+					validationMessage={captionsValidationMessage}
+				/>
+			)}
 			<div style={optionRow}>
 				<div style={label}>
 					Log Level <Spacing x={0.5} />

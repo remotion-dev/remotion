@@ -77,6 +77,7 @@ export type ServerRenderRetrySettings = {
 	outName: string;
 	crf: number | null;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	disallowParallelEncoding: boolean;
 	sequenceImageFormat: VideoImageFormat | null;
 };
