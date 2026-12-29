@@ -1,4 +1,8 @@
-type RasterImageResource = {image: ImageBitmap; blob: Blob};
+type RasterImageResource = {
+	image: ImageBitmap;
+	blob: Blob;
+	dataUrl: Promise<string> | null;
+};
 
 type CacheEntry = {
 	promise: Promise<RasterImageResource>;
@@ -7,6 +11,7 @@ type CacheEntry = {
 
 export type RasterImageLoaderState = {
 	cache: Map<string, CacheEntry>;
+	timedOutBackgrounds: Set<string>;
 	images: Set<ImageBitmap>;
 	signal: AbortSignal | null;
 	timeoutInMilliseconds: number;
@@ -23,6 +28,7 @@ export const makeRasterImageLoaderState = ({
 }): RasterImageLoaderState => {
 	const images = new Set<ImageBitmap>();
 	const cache = new Map<string, CacheEntry>();
+	const timedOutBackgrounds = new Set<string>();
 	const owner = new AbortController();
 	const abort = () => owner.abort();
 	if (signal?.aborted) abort();
@@ -30,6 +36,7 @@ export const makeRasterImageLoaderState = ({
 
 	return {
 		cache,
+		timedOutBackgrounds,
 		images,
 		signal: owner.signal,
 		timeoutInMilliseconds,
@@ -58,6 +65,7 @@ export const makeRasterImageLoaderState = ({
 
 			images.clear();
 			cache.clear();
+			timedOutBackgrounds.clear();
 		},
 	};
 };
@@ -129,7 +137,7 @@ const loadRasterImage = async ({
 			);
 		}
 
-		return {image: await createImageBitmap(blob), blob};
+		return {image: await createImageBitmap(blob), blob, dataUrl: null};
 	})();
 	operation.then(
 		(resource) => {
@@ -149,10 +157,17 @@ const loadRasterImage = async ({
 
 	try {
 		const resource = await Promise.race([operation, aborted]);
+		state.timedOutBackgrounds.delete(src);
 		state.images.add(resource.image);
 		return resource;
 	} catch (error) {
 		if (timedOut) {
+			// A mixed background can keep rendering without this layer.
+			// Don't wait for the same timeout on every frame of the export.
+			if (sourceProperty === 'background-image' && !state.signal?.aborted) {
+				state.timedOutBackgrounds.add(src);
+			}
+
 			throw new Error(
 				`Timed out loading ${sourceProperty} URL after ${state.timeoutInMilliseconds}ms: ${resolvedSrc}`,
 			);
@@ -227,8 +242,16 @@ export const imageBlobDataUrl = async (
 // SVG image documents cannot fetch the original URL themselves. Embed the
 // bytes already fetched and validated by the incumbent raster resource loader.
 export const getEmbeddedRasterImage = async (request: RasterImageRequest) => {
-	const {blob, image} = await getRasterImageResource(request);
-	return {image, src: await imageBlobDataUrl(blob, request.state.signal)};
+	const resource = await getRasterImageResource(request);
+	const {signal} = request.state;
+	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
+
+	// An animated gradient can repaint every frame over the same image.
+	resource.dataUrl ??= imageBlobDataUrl(resource.blob, signal).catch((err) => {
+		resource.dataUrl = null;
+		throw err;
+	});
+	return {image: resource.image, src: await resource.dataUrl};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.

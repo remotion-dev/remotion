@@ -1,3 +1,4 @@
+import {getAssetType} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -27,7 +28,6 @@ import {
 	markAssetSidebarScrollFromRowClick,
 	maybeScrollAssetSidebarRowIntoView,
 } from '../helpers/sidebar-scroll-into-view';
-import {pushUrl} from '../helpers/url-state';
 import useAssetDragEvents, {
 	isAssetUploadDragEvent,
 } from '../helpers/use-asset-drag-events';
@@ -35,6 +35,7 @@ import {getCachedImageMetadata} from '../helpers/use-image-metadata';
 import {getCachedMediaMetadata} from '../helpers/use-media-metadata';
 import {EllipsisIcon} from '../icons/ellipsis';
 import {CollapsedFolderIcon, ExpandedFolderIcon} from '../icons/folder';
+import {useSelectTab} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {
 	getAssetActionAvailability,
@@ -49,13 +50,13 @@ import {
 	getExplorerRowPadding,
 	getExplorerRowStyle,
 } from './explorer-row-style';
-import {getAssetElementFromPath} from './import-assets';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
 import {Row, Spacing} from './layout';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import {openInFileExplorer} from './RenderQueue/actions';
 
 export {
@@ -102,7 +103,7 @@ export const getCanDragAsset = ({
 }) => {
 	return (
 		!readOnlyStudio &&
-		(getAssetElementFromPath(relativePath) !== null ||
+		(getAssetType({src: relativePath, contents: null}) !== null ||
 			getPreviewFileType(relativePath) === 'lut')
 	);
 };
@@ -363,6 +364,7 @@ const AssetFolderItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}
@@ -466,17 +468,28 @@ const AssetSelectorItem: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({item, tabIndex, level, parentFolder, readOnlyStudio}) => {
 	const [isDragging, setIsDragging] = useState(false);
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
 	const relativePath = useMemo(() => {
 		return parentFolder ? parentFolder + '/' + item.name : item.name;
 	}, [parentFolder, item.name]);
-	const {fileExplorerDisabled, fileManagerName, getContextMenuItems} =
-		useAssetContextMenuItems({
-			relativePath,
-			readOnlyStudio,
-		});
+	const {openBeside, openItem} = usePanelActions();
+	const {
+		fileExplorerDisabled,
+		fileManagerName,
+		getContextMenuItems: getAssetItems,
+	} = useAssetContextMenuItems({
+		relativePath,
+		readOnlyStudio,
+	});
+	const getContextMenuItems = useCallback(
+		(): ComboboxValue[] => [
+			openItem({type: 'asset', asset: relativePath}),
+			...getAssetItems(),
+		],
+		[openItem, relativePath, getAssetItems],
+	);
 	const previewFileType = useMemo(() => {
 		return getPreviewFileType(relativePath);
 	}, [relativePath]);
@@ -502,11 +515,18 @@ const AssetSelectorItem: React.FC<{
 		});
 	}, [relativePath, selected]);
 
-	const onClick = useCallback(() => {
-		markAssetSidebarScrollFromRowClick(relativePath);
-		setCanvasContent({type: 'asset', asset: relativePath});
-		pushUrl(`/assets/${relativePath}`);
-	}, [relativePath, setCanvasContent]);
+	const onClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (event.altKey) {
+				openBeside({type: 'asset', asset: relativePath});
+				return;
+			}
+
+			markAssetSidebarScrollFromRowClick(relativePath);
+			selectTab({type: 'asset', asset: relativePath}, true);
+		},
+		[openBeside, relativePath, selectTab],
+	);
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(
 		(e) => {
@@ -621,6 +641,7 @@ const AssetSelectorItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}

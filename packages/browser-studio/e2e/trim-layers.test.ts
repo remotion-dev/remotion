@@ -75,14 +75,15 @@ const getScale = async (studio: FrameLocator) => {
 const readClips = async (studio: FrameLocator, layers: Locator[]) => {
 	const {origin, pixelsPerFrame} = await getScale(studio);
 	const boxes = await Promise.all(layers.map((layer) => layer.boundingBox()));
-	return boxes.map((box) =>
-		box === null
-			? null
-			: [
-					Math.round((box.x - origin) / pixelsPerFrame),
-					Math.round(box.width / pixelsPerFrame),
-				],
-	);
+	return boxes.map((box) => {
+		if (box === null) return null;
+		const left = box.x - origin;
+		const visibleWidth = box.width + Math.min(0, left);
+		return [
+			left < 0 ? `${left}px` : Math.round(left / pixelsPerFrame),
+			Math.round(visibleWidth / pixelsPerFrame),
+		];
+	});
 };
 
 const pressHandle = async (
@@ -662,7 +663,7 @@ export const Layers: React.FC = () => {
 					writtenVideo('Clip', 20, 20),
 				),
 			);
-		expect(labels).toEqual(['Adjust source start']);
+		expect(labels).toEqual(['Source Start Change']);
 	});
 
 	await test.step('the sources of two selected videos move together', async () => {
@@ -685,7 +686,7 @@ export const Layers: React.FC = () => {
 						writtenVideo('Other', 100, 25),
 					),
 			);
-		expect(labels.at(-1)).toBe('Adjust source start of selected sequences');
+		expect(labels.at(-1)).toBe('Source Start Change');
 	});
 
 	await test.step('a trim of the start is undone as one or several layers', async () => {
@@ -695,7 +696,7 @@ export const Layers: React.FC = () => {
 		await dragBy(5);
 		await page.mouse.up();
 		await expect.poll(() => labels.length).toBe(3);
-		expect(labels.at(-1)).toBe('Resize selected sequences');
+		expect(labels.at(-1)).toBe('Multi-Item Resize');
 		await expect
 			.poll(() => readSource(page))
 			.toContain(writtenLevel('First', 25, 35, 5));
@@ -704,7 +705,7 @@ export const Layers: React.FC = () => {
 		await dragSecondBy(5);
 		await page.mouse.up();
 		await expect.poll(() => labels.length).toBe(4);
-		expect(labels.at(-1)).toBe('Resize sequence');
+		expect(labels.at(-1)).toBe('Item Resize');
 		await expect
 			.poll(() => readSource(page))
 			.toContain(writtenLevel('Second', 110, 30, 10));
@@ -804,7 +805,7 @@ export const Layers: React.FC = () => {
 	const two = clip(studio, 'Two');
 	const second = clip(studio, 'Second');
 	const layers = [keyed, inner, clip(studio, 'One'), two, second];
-	const expectClips = (expected: [number, number][]) =>
+	const expectClips = (expected: [number | `${number}px`, number][]) =>
 		expect.poll(() => readClips(studio, layers)).toEqual(expected);
 	const expectLevel = (level: number) =>
 		expect(
@@ -814,7 +815,7 @@ export const Layers: React.FC = () => {
 
 	await expectClips([
 		[40, 40],
-		[-2, 32],
+		['-16px', 30],
 		[0, 30],
 		[30, 30],
 		[30, 40],
@@ -873,7 +874,9 @@ export const Layers: React.FC = () => {
 		const dragBy = await startTrimAtStart(page, studio, inner);
 		await dragBy(-10);
 		await expect.poll(() => readTooltip(studio)).toBe('00:00.00\n00:00.00');
-		await expect.poll(() => readClips(studio, [inner])).toEqual([[-2, 32]]);
+		await expect
+			.poll(() => readClips(studio, [inner]))
+			.toEqual([['-16px', 30]]);
 		await dragBy(10);
 		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:00.10');
 		await expect.poll(() => readClips(studio, [inner])).toEqual([[10, 20]]);

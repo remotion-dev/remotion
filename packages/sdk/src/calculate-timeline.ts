@@ -11,6 +11,7 @@ import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-ke
 type SequenceTiming = {
 	mapping: ReturnType<typeof createTimelineMapping>;
 	hasRamp: boolean;
+	parentOrigin: number;
 	parentPlaybackRate: number;
 	sequencePlaybackRate: number;
 	cascadedStart: number;
@@ -154,13 +155,19 @@ const calculateTimelineState = (
 		const parentPlaybackRate = parentTiming?.sequencePlaybackRate ?? 1;
 		const sequencePlaybackRate =
 			parentPlaybackRate * sequence.sequencePlaybackRate;
+		const parentTrimBefore = parent?.trimBefore ?? 0;
 		const parentOrigin = parentTiming
-			? parentTiming.cascadedStart -
-				(parent!.trimBefore ?? 0) / parentPlaybackRate
+			? parentTiming.cascadedStart - parentTrimBefore / parentPlaybackRate
 			: 0;
 		const parentMapping = parentTiming?.mapping ?? null;
 		const toComposition = (frame: number) => {
-			if (!parentMapping) return parentOrigin + frame / parentPlaybackRate;
+			if (!parentMapping) {
+				return parentTiming
+					? parentTiming.cascadedStart +
+							(frame - parentTrimBefore) / parentPlaybackRate
+					: frame;
+			}
+
 			const mapped = parentMapping.toComposition(frame);
 			return Number.isFinite(mapped)
 				? mapped
@@ -212,6 +219,7 @@ const calculateTimelineState = (
 		const timing: SequenceTiming = {
 			mapping,
 			hasRamp: Boolean(sequence.playbackRateCurve || parentTiming?.hasRamp),
+			parentOrigin,
 			parentPlaybackRate,
 			sequencePlaybackRate,
 			cascadedStart,
@@ -401,7 +409,9 @@ const calculateTimelineState = (
 				? parentTiming.visibleStart + parentTiming.visibleDuration
 				: null,
 			keyframeDisplayOffset: hasKeyframeRows
-				? cascadedStart - sequence.from / parentPlaybackRate
+				? parentTiming?.mapping
+					? cascadedStart - sequence.from / parentPlaybackRate
+					: timing.parentOrigin
 				: 0,
 			sequenceFrameOffset,
 			keyframePlaybackRate: parentPlaybackRate,

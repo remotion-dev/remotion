@@ -28,6 +28,8 @@ type TracedBufferingHandle = BufferingTraceSource & {
 };
 
 type BufferingEvent = {
+	panelId: string | null;
+	tabId: string | null;
 	id: number;
 	compositionId: string | null;
 	frame: number;
@@ -84,11 +86,15 @@ export const bufferingDiagnostics = {
 		traceRevision++;
 	},
 	startEvent: ({
+		panelId,
+		tabId,
 		compositionId,
 		frame,
 		handles,
 		untracedHandles,
 	}: {
+		panelId: string | null;
+		tabId: string | null;
 		compositionId: string | null;
 		frame: number;
 		handles: TracedBufferingHandle[];
@@ -100,6 +106,8 @@ export const bufferingDiagnostics = {
 
 		const event: BufferingEvent = {
 			id: nextEventId++,
+			panelId,
+			tabId,
 			compositionId,
 			frame,
 			startedAt: performance.now(),

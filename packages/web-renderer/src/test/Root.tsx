@@ -46,6 +46,7 @@ import {borderRadiusNone} from './fixtures/border-radius-none';
 import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
+import {borderedShadow} from './fixtures/bordered-shadow';
 import {boxShadow} from './fixtures/box-shadow';
 import {
 	mixedClipShapes,
@@ -113,7 +114,9 @@ import {filterImage} from './fixtures/filter-image';
 import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {glassPill} from './fixtures/glass-pill';
 import {gradientOrigin} from './fixtures/gradient-origin';
+import {gradientTitleShadow} from './fixtures/gradient-title-shadow';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
 	canvasBackdrop,
@@ -189,6 +192,7 @@ import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
 import {
 	maskImageUrlSizing,
 	rasterMaskTiles,
+	singleMaskTile,
 	unclippedRasterMask,
 	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
@@ -280,6 +284,7 @@ import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {canvasTint} from './fixtures/solid-opacity';
 import {
+	autoLayers,
 	mixedLayers,
 	positiveLayers,
 	stackingContextSiblings,
@@ -361,6 +366,7 @@ import {
 	svgFullSourceUrlContain,
 	svgFullSourceBlobContain,
 } from './fixtures/svg-full-source';
+import {svgIconPaint} from './fixtures/svg-icon-paint';
 import {
 	svgInactiveTitleMediaCache,
 	svgInactiveTitleModes,
@@ -369,6 +375,7 @@ import {
 import {svgLayoutOffset} from './fixtures/svg-layout-offset';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
+import {svgObjectOverflow} from './fixtures/svg-object-overflow';
 import {
 	svgPreferredFontCarrier,
 	svgPreferredFontModes,
@@ -410,6 +417,7 @@ import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {rtlPunctuation, textFixture} from './fixtures/text/text';
 import {
+	struckPrices,
 	textDecoration,
 	textDecorationStyles,
 	textDecorationWavy,
@@ -503,6 +511,7 @@ export const Root: React.FC = () => {
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
+			<Composition {...glassPill} />
 			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
 			<Composition {...coverZoom} />
@@ -519,6 +528,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelatedBackgroundSamplerControl} />
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectOverflow} />
+			<Composition {...svgObjectOverflow} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...objectPositionPadded} />
@@ -604,6 +614,7 @@ export const Root: React.FC = () => {
 			<Composition {...svgFullSourceUrlContainFractional} />
 			<Composition {...svgFullSourceBlobContainFractional} />
 			<Composition {...svgPreserveAspectRatioNone} />
+			<Composition {...svgIconPaint} />
 			<Composition {...svgLayoutViewport} />
 			<Composition {...svgViewportLengthValues} />
 			<Composition {...svgViewportMedia} />
@@ -677,6 +688,7 @@ export const Root: React.FC = () => {
 			<Composition {...referencedShape} />
 			<Composition {...instanceVisibility} />
 			<Composition {...stackingContextSiblings} />
+			<Composition {...autoLayers} />
 			<Folder name="linear-gradient">
 				<Composition {...maskImage} />
 				<Composition {...maskImageTransformedVisibility} />
@@ -687,6 +699,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
 				<Composition {...rasterMaskTiles} />
+				<Composition {...singleMaskTile} />
 				<Composition {...unclippedRasterMask} />
 				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
@@ -725,6 +738,7 @@ export const Root: React.FC = () => {
 			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
+			<Composition {...borderedShadow} />
 			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">
@@ -779,6 +793,7 @@ export const Root: React.FC = () => {
 				<Composition {...textDecorationStyles} />
 				<Composition {...textDecorationWavy} />
 				<Composition {...underlineInk} />
+				<Composition {...struckPrices} />
 				<Composition {...fontStyle} />
 				<Composition {...fontStretch} />
 				<Composition {...fontVariantCaps} />
@@ -786,6 +801,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
 				<Composition {...gradientOrigin} />
+				<Composition {...gradientTitleShadow} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
 				<Composition {...transformedGradient} />

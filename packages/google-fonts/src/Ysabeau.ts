@@ -25,311 +25,311 @@ export const getInfo = () => ({
 		italic: {
 			'100': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'200': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'300': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'400': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'500': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'600': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'700': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'800': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 			'900': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3Q7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLQXKUnuQ&skey=b793bc70af854141&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V1A7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLZXKUnuQ&skey=b793bc70af854141&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0w7dmuQ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9VrA7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLeXKUnuQ&skey=b793bc70af854141&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKhXKUnuQ&skey=b793bc70af854141&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9Vvg7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vKzXKUnuQ&skey=b793bc70af854141&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3w7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLSXKUnuQ&skey=b793bc70af854141&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V3g7dmuQ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLTXKUnuQ&skey=b793bc70af854141&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK_ZqEiBAXLcnuMlD9V0A7d.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKRZqEiBAXLcnuMlD9_3CYscnjwsKZeS95yS86cNms-gkonCSMr8vLdXKU&skey=b793bc70af854141&v=v5',
 			},
 		},
 		normal: {
 			'100': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'200': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'300': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'400': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'500': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'600': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'700': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'800': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 			'900': {
 				'cyrillic-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDdl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavMLfRKE&skey=478e7c51860613bc&v=v5',
 				cyrillic:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlD5l0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdatcLfRKE&skey=478e7c51860613bc&v=v5',
 				greek:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDll0hbZ.woff2',
-				math: 'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlEZl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdassLfRKE&skey=478e7c51860613bc&v=v5',
+				math: 'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdazcLfRKE&skey=478e7c51860613bc&v=v5',
 				symbols:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlFRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGda38LfRKE&skey=478e7c51860613bc&v=v5',
 				vietnamese:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDVl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdavsLfRKE&skey=478e7c51860613bc&v=v5',
 				'latin-ext':
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDRl0hbZ.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdav8LfRKE&skey=478e7c51860613bc&v=v5',
 				latin:
-					'https://fonts.gstatic.com/s/ysabeau/v5/kmK9ZqEiBAXLcnuMlDpl0g.woff2',
+					'https://fonts.gstatic.com/l/font?kit=kmKXZqEiBAXLcnuMvjZNI_5FGeJet7OWCVQ7ATFEXwCkLE0yaGdascLf&skey=478e7c51860613bc&v=v5',
 			},
 		},
 	},

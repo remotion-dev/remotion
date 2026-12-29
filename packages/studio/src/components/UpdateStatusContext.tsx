@@ -14,7 +14,10 @@ import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {callApi} from './call-api';
+import {showNotification} from './Notifications/NotificationCenter';
 import {updateAvailable} from './RenderQueue/actions';
+
+const hiddenUntilKey = 'remotion.updateNotificationHiddenUntil';
 
 // Keep in sync with packages/bugs/api/[v].ts
 export type Bug = {
@@ -34,6 +37,10 @@ type UpdateStatusContextValue = {
 	readonly error: string | null;
 	readonly info: UpdateAvailableResponse | null;
 	readonly knownBugs: Bug[] | null;
+	readonly updateNotification: {
+		readonly type: 'update' | 'bugfixes';
+		readonly hideUntilTomorrow: () => number;
+	} | null;
 };
 
 const UpdateStatusContext = createContext<UpdateStatusContextValue | null>(
@@ -91,6 +98,26 @@ export const UpdateStatusProvider: React.FC<{
 		isBrowserStudio: getBrowserStudioOperations() !== null,
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});
+	const [updateHidden, setUpdateHidden] = useState(() => {
+		try {
+			const until = Number(localStorage.getItem(hiddenUntilKey));
+			return Number.isFinite(until) && until > Date.now();
+		} catch {
+			return false;
+		}
+	});
+
+	const hideUntilTomorrow = useCallback(() => {
+		const until = new Date().setHours(24, 0, 0, 0);
+		setUpdateHidden(true);
+		try {
+			localStorage.setItem(hiddenUntilKey, String(until));
+		} catch {
+			showNotification('Could only hide the update in this tab.', 3000);
+		}
+
+		return until;
+	}, []);
 
 	useEffect(() => {
 		if (!showUpdates) {
@@ -139,16 +166,38 @@ export const UpdateStatusProvider: React.FC<{
 	}, [showUpdates, skillsRevision]);
 
 	const value = useMemo<UpdateStatusContextValue>(() => {
+		const showNotificationIcon =
+			showUpdates &&
+			!updateHidden &&
+			(info?.updateAvailable || info?.skillsUpdateAvailable);
 		return {
 			error,
 			info,
 			knownBugs,
+			updateNotification: showNotificationIcon
+				? {
+						type:
+							info.updateAvailable && knownBugs?.length ? 'bugfixes' : 'update',
+						hideUntilTomorrow,
+					}
+				: null,
 			upgradeState,
 			upgradeError,
 			upgrade,
 			restart,
 		};
-	}, [error, info, knownBugs, upgradeState, upgradeError, upgrade, restart]);
+	}, [
+		error,
+		info,
+		knownBugs,
+		showUpdates,
+		updateHidden,
+		hideUntilTomorrow,
+		upgradeState,
+		upgradeError,
+		upgrade,
+		restart,
+	]);
 
 	return (
 		<UpdateStatusContext.Provider value={value}>

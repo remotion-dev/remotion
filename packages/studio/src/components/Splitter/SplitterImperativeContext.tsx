@@ -1,8 +1,15 @@
 import React, {createContext, useMemo, useRef} from 'react';
-import type {SplitterOrientation, SplitterPosition} from './SplitterContext';
+import type {
+	SplitterOrientation,
+	SplitterPosition,
+	TSplitterContext,
+} from './SplitterContext';
 
 export type SplitterState = SplitterPosition & {
 	id: string;
+	kind: TSplitterContext['kind'];
+	panelId: string | null;
+	between: [string, string] | null;
 	label: string;
 	orientation: SplitterOrientation;
 	isDragging: boolean;

@@ -6,7 +6,7 @@ import {Internals} from 'remotion';
 import type {CaptionJob} from '../components/RenderQueue/caption-job-types';
 import {CaptionQueueItem} from '../components/RenderQueue/CaptionQueueItem';
 import {RenderQueueContext} from '../components/RenderQueue/context';
-import {RendersTab} from '../components/RendersTab';
+import {SidebarPanelButtons} from '../components/SidebarPanelButtons';
 import {FolderContextProvider} from '../state/folders';
 
 afterEach(cleanup);
@@ -30,11 +30,12 @@ const renderWithCaptionJob = (job: CaptionJob) => {
 						{
 							jobs: [],
 							captionJobs: [job],
+							videoMattingJobs: [],
 						} as never
 					}
 				>
 					<>
-						<RendersTab selected={false} onClick={() => undefined} />
+						<SidebarPanelButtons />
 						<CaptionQueueItem job={job} selected={false} />
 					</>
 				</RenderQueueContext.Provider>
@@ -69,7 +70,7 @@ const baseJob = {
 	noRepeatNgramSize: 0,
 } as const;
 
-test('labels the render queue tab as Jobs while a caption job is running', () => {
+test('shows the Renders tab while a caption job is running', () => {
 	renderWithCaptionJob({
 		...baseJob,
 		status: 'running',
@@ -79,7 +80,7 @@ test('labels the render queue tab as Jobs while a caption job is running', () =>
 		},
 	});
 
-	expect(screen.getByText('Jobs')).toBeTruthy();
+	expect(screen.getByRole('button', {name: 'Renders'})).toBeTruthy();
 	expect(screen.getByText('Downloading tiny.en 50%')).toBeTruthy();
 	const progress = screen.getByRole('progressbar', {
 		name: 'Caption job progress',
@@ -102,7 +103,7 @@ test('opens a completed caption output as an asset without showing its caption c
 			captionCount: 10,
 		});
 
-		expect(screen.getByText('Jobs')).toBeTruthy();
+		expect(screen.getByRole('button', {name: 'Renders'})).toBeTruthy();
 		expect(screen.queryByText(/10 captions/)).toBeNull();
 		expect(screen.getByText('dialogue-captions.json')).toBeTruthy();
 		fireEvent.click(screen.getByText('dialogue-captions.json'));

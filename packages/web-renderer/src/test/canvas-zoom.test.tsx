@@ -590,6 +590,8 @@ test.runIf(server.browser === 'chromium')(
 			[3, 5],
 			[4, 6],
 			[7, 5],
+			[8, 6],
+			[9, 10],
 		]) {
 			const expected = await render(control);
 			const actual = await render(frame);
@@ -668,6 +670,91 @@ test.runIf(server.browser === 'chromium')(
 		} finally {
 			releaseCrop(buffers, canvas);
 			viewport.remove();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'fits a zoomed canvas in layout pixels before doubling the export resolution',
+	async () => {
+		const render = async (
+			fit: boolean,
+			wrapped: boolean,
+			fadeHeight: number | null,
+		) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						id: 'ZoomedCanvasFit',
+						width: 32,
+						height: 32,
+						component: () => (
+							<div
+								style={
+									wrapped
+										? {
+												position: 'absolute',
+												width: 16,
+												height: fadeHeight ?? 16,
+												overflow: 'hidden',
+												opacity: fadeHeight === null ? 1 : 0.5,
+												transform: 'scale(2)',
+												transformOrigin: '0 0',
+											}
+										: {display: 'contents'}
+								}
+							>
+								<canvas
+									ref={(node) => {
+										if (!node) return;
+										const ctx = node.getContext('2d')!;
+										ctx.fillStyle = '#369';
+										ctx.fillRect(0, 0, 48, 27);
+										ctx.fillStyle = '#fc2';
+										ctx.fillRect(0, 0, 19, 12);
+									}}
+									width={48}
+									height={27}
+									style={{
+										position: 'absolute',
+										left: 0,
+										top: fit ? 0 : wrapped ? 4 : 8,
+										width: 16,
+										height: fit ? (fadeHeight ?? 16) : 9,
+										objectFit: fit ? 'contain' : 'fill',
+										transform: wrapped ? 'none' : 'scale(2)',
+										transformOrigin: '0 0',
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					scale: 2,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// The centered 16×9 image begins at 3.5 CSS pixels. Chromium rounds
+		// that edge to 4 before the 2× transform moves it to 8.
+		const control = await render(false, false, null);
+		for (const wrapped of [false, true]) {
+			const result = await compareNativePixels(
+				control,
+				await render(true, wrapped, null),
+			);
+			expect(result.mismatchedPixels).toBe(0);
+		}
+
+		// The letterbox also rounds to 4 when the container is 16.25px tall.
+		for (const height of [16, 16.25]) {
+			const faded = await compareNativePixels(
+				await render(false, true, height),
+				await render(true, true, height),
+			);
+			expect(faded.mismatchedPixels).toBe(0);
 		}
 	},
 );

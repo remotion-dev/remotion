@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {
-	BLACK_HEX,
+	BLACK,
 	ERROR_LINK_COLOR,
 	WHITE,
 	WHITE_ALPHA_10,
@@ -18,7 +18,7 @@ const container: React.CSSProperties = {
 	borderRadius: 3,
 	color: WHITE,
 	padding: 12,
-	backgroundColor: BLACK_HEX,
+	backgroundColor: BLACK,
 	fontSize: 14,
 	fontFamily: 'sans-serif',
 	lineHeight: 1.5,

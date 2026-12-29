@@ -155,6 +155,7 @@ export const SequencePrerenderAction: React.FC<{
 			repro: false,
 			forSeamlessAacConcatenation: false,
 			separateAudioTo: null,
+			captionsTo: null,
 			metadata: defaults.metadata,
 			hardwareAcceleration: defaults.hardwareAcceleration,
 			chromeMode: defaults.chromeMode,

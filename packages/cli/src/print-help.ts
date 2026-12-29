@@ -21,6 +21,7 @@ const packagejson = require('../package.json');
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const flagSyntax: Readonly<Record<string, string>> = {
+	'captions-to': '--captions-to <path.json>',
 	composition: '--composition <id>',
 	'display-name': '--display-name <name>',
 	element: '--element <slug>',

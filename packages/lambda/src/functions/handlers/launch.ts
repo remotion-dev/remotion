@@ -1,6 +1,7 @@
 import {existsSync, mkdirSync, rmSync} from 'fs';
 import {type EventEmitter} from 'node:events';
 import {join} from 'path';
+import {concatCaptionTracks} from '@remotion/captions';
 import {
 	LambdaClientInternals,
 	OutputFileAccessDeniedError,
@@ -957,6 +958,7 @@ const innerLaunchHandler = async ({
 		try {
 			postRenderData = await finishRender({
 				bucketName: params.bucketName,
+				captionTrack: directRender.captionTrack,
 				separateAudioFile: directRender.separateAudioFile,
 				separateAudioCredentials:
 					separateAudioDestination?.customCredentials ?? null,
@@ -999,7 +1001,7 @@ const innerLaunchHandler = async ({
 		mkdirSync(outdir);
 		const files: string[] = [];
 
-		await waitForPromisesToFinish(
+		const captionTracks = await waitForPromisesToFinish(
 			lambdaPayloads.map((payload) =>
 				renderRendererFunctionWithRetry({
 					files,
@@ -1018,8 +1020,13 @@ const innerLaunchHandler = async ({
 			),
 		);
 
+		if (!captionTracks.every(LambdaClientInternals.truthy)) {
+			throw new Error('A media chunk finished without a caption track.');
+		}
+
 		postRenderData = await mergeChunksAndFinishRender({
 			bucketName: params.bucketName,
+			captionTrack: concatCaptionTracks(captionTracks),
 			renderId: params.renderId,
 			expectedBucketOwner: options.expectedBucketOwner,
 			numberOfFrames: comp.durationInFrames,

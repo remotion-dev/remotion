@@ -25,12 +25,14 @@ import {useConfirmationDialog} from './ConfirmationDialog';
 import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import type {SelectedOutline} from './selected-outline-geometry';
 import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
+	type GetSelectedOutlineRotation,
 	type SelectedOutlineContextMenuOpenHandler,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
@@ -72,6 +74,7 @@ type SelectedOutlineElementProps = {
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -98,6 +101,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	getAllDragOutlines,
 	getLatestTargetByKey,
 	getOutlineMove,
+	getOutlineRotation,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -137,6 +141,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	const confirm = useConfirmationDialog();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const selectComposition = useSelectComposition();
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
@@ -435,6 +440,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				);
 			},
 			originalLocation,
+			getOpenInPanelItem: openItem,
 			selectAsset,
 			sequence: contextMenuTarget.sequence,
 			sourceActions: sourceEditingEnabled
@@ -553,6 +559,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		resolveOriginalLocation,
 		rotateShortcut,
 		setManuallyEnabled,
+		openItem,
 		selectAsset,
 		setSelectedModal,
 		setPropStatuses,
@@ -597,6 +604,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			outline.path === null ? (
 				<SelectedOutlineCanvasRotation
 					getLatestTargetByKey={getLatestTargetByKey}
+					getOutlineRotation={getOutlineRotation}
 					layoutTarget={layoutTarget}
 					onDraggingChange={onDraggingChange}
 					outline={outline}

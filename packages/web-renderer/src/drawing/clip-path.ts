@@ -296,12 +296,29 @@ const isClipShape = (node: Element): node is SVGGeometryElement =>
 	node instanceof SVGPolylineElement ||
 	node instanceof SVGPathElement;
 
-// Only direct, same-document geometry is valid here. Do not follow chains of uses.
+// Clip dependencies must resolve within the source document. Do not
+// follow chains of uses or external paths into the serialized mask.
+const getClipTarget = (source: SVGUseElement | SVGTextPathElement) => {
+	const id = getLocalSvgFragmentId(source.href.baseVal, source);
+	return id ? getFragmentTarget(source, id) : null;
+};
+
+export const getClipTextPath = (source: SVGTextPathElement) => {
+	const path = getClipTarget(source);
+	return path instanceof SVGPathElement ? path : null;
+};
+
+const isClipText = (node: Element): node is SVGTextElement =>
+	node instanceof SVGTextElement &&
+	Array.from(node.querySelectorAll('*')).every(
+		(child) =>
+			child instanceof SVGTSpanElement ||
+			(child instanceof SVGTextPathElement && getClipTextPath(child) !== null),
+	);
+
 export const getClipTemplate = (use: SVGUseElement) => {
-	const id = getLocalSvgFragmentId(use.href.baseVal, use);
-	if (!id) return null;
-	const target = getFragmentTarget(use, id);
-	return target && isClipShape(target) ? target : null;
+	const target = getClipTarget(use);
+	return target && (isClipShape(target) || isClipText(target)) ? target : null;
 };
 
 // A shape can itself be clipped. Only move its clip into an isolated
@@ -309,7 +326,9 @@ export const getClipTemplate = (use: SVGUseElement) => {
 export const getInnerClip = (node: Element, value: string) => {
 	if (
 		!value.startsWith('url(') ||
-		(!(node instanceof SVGClipPathElement) && !isClipShape(node))
+		(!(node instanceof SVGClipPathElement) &&
+			!isClipShape(node) &&
+			!isClipText(node))
 	)
 		return null;
 	const parsed = parseClipPath(value, new DOMRect());
@@ -388,6 +407,7 @@ export const getSvgClipForPrecompositing = (
 		return children.every(
 			(node) =>
 				isClipShape(node) ||
+				(element instanceof HTMLElement && isClipText(node)) ||
 				(node instanceof SVGUseElement && getClipTemplate(node) !== null),
 		)
 			? resource

@@ -1,7 +1,11 @@
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {getClipTemplate, parseClipPath} from '../drawing/clip-path';
+import {
+	getClipTemplate,
+	getClipTextPath,
+	parseClipPath,
+} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -593,6 +597,21 @@ test('rejects non-local or indirect SVG clip templates', () => {
 		}
 
 		use.remove();
+		const path = document.createElementNS(namespace, 'path');
+		path.id = 'clip-curve';
+		svg.append(path);
+		const textPath = document.createElementNS(namespace, 'textPath');
+		textPath.setAttribute('href', '#clip-curve');
+		expect(getClipTextPath(textPath)).toBe(path);
+		for (const href of [
+			'#clip-source',
+			'#clip-cycle',
+			'https://example.invalid/clip.svg#clip-curve',
+		]) {
+			textPath.setAttribute('href', href);
+			expect(getClipTextPath(textPath)).toBeNull();
+		}
+
 		use.setAttribute('href', '#clip-source');
 		expect(getClipTemplate(use)).toBe(rect);
 		use.setAttribute('href', 'https://example.invalid/clip.svg#clip-source');
@@ -640,4 +659,61 @@ test('keeps translucent circle compositing when a preserve-3d plane has no child
 		(await compareNativePixels(await render(true), await render(false)))
 			.mismatchedPixels,
 	).toBe(0);
+});
+
+test('clips a solid panel to SVG text and a shape using inherited typography', async () => {
+	await expectNativePixels({
+		composition: {
+			id: 'TextClip',
+			width: 136,
+			height: 104,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<svg
+						width="0"
+						height="0"
+						style={{
+							position: 'absolute',
+							fontFamily: 'Arial',
+							fontSize: 48,
+							fontWeight: 'bold',
+						}}
+					>
+						<defs>
+							<path id="title-arc" d="M66 28 Q92 8 130 28" />
+							<text id="title-word">UP</text>
+							<clipPath id="title-cut">
+								<rect x={24} y={84} width={22} height={20} />
+							</clipPath>
+							<clipPath id="title-letters">
+								<text x={20} y={101} fontSize={18} clipPath="url(#title-cut)">
+									CUT
+								</text>
+								<use href="#title-word" x={8} y={24} fontSize={22} />
+								<text fontSize={16}>
+									<textPath href="#title-arc">NOW</textPath>
+								</text>
+								<text x={68} y={70} textAnchor="middle">
+									GO<tspan style={{fontSize: 32}}>!</tspan>
+								</text>
+								<rect x={20} y={80} width={96} height={4} />
+							</clipPath>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'blue',
+							clipPath: 'url(#title-letters)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
 });

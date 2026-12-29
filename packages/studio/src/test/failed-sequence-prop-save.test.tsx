@@ -146,7 +146,7 @@ test('a failed rename or freeze shows the error and restores the previous value'
 				movedKeyframes: null,
 				setPropStatuses,
 				clientId: 'browser-studio',
-				actionLabel: 'Rename sequence',
+				actionLabel: 'Rename item',
 			}),
 		);
 		expect(readProp(change.fieldKey)).toEqual(staticStatus(change.before));
@@ -178,7 +178,7 @@ test('two failed saves in flight on the same layer restore the value from before
 				movedKeyframes: null,
 				setPropStatuses,
 				clientId: 'browser-studio',
-				actionLabel: 'Rename sequence',
+				actionLabel: 'Rename item',
 			}),
 			saveSequenceProps({
 				changes: [
@@ -329,7 +329,7 @@ test('a failed reset of a layer prop and an effect param restores both', async (
 			movedKeyframes: null,
 			setPropStatuses,
 			clientId: 'browser-studio',
-			actionLabel: 'Reset selected props',
+			actionLabel: 'Reset props',
 		});
 		while (requests.length === 0) {
 			await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -718,7 +718,7 @@ test('a save that fails after its layer was removed still shows the error', asyn
 		movedKeyframes: null,
 		setPropStatuses,
 		clientId: 'browser-studio',
-		actionLabel: 'Rename sequence',
+		actionLabel: 'Rename item',
 	});
 	while (settlers.length === 0) {
 		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));

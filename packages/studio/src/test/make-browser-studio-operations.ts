@@ -61,6 +61,8 @@ export const makeBrowserStudioOperations = (
 			lastEditId: null,
 			undo: [],
 			redo: [],
+			undoLabel: null,
+			redoLabel: null,
 		}),
 		withHistoryId() {
 			return this;

@@ -98,7 +98,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 				],
 				logLevel,
 				remotionRoot,
-				actionLabel: `Wrap in ${wrapper}`,
+				actionLabel: `${wrapper} Wrap`,
 				entryType: 'wrap-node',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

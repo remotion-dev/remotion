@@ -12,7 +12,6 @@ export const GPU_COMMAND = 'gpu';
 const {
 	enableMultiprocessOnLinuxOption,
 	glOption,
-	delayRenderTimeoutInMillisecondsOption,
 	headlessOption,
 	chromeModeOption,
 	darkModeOption,
@@ -40,9 +39,6 @@ export const gpuCommand = async (
 		commandLine,
 	}).value;
 	const gl = glOption.getValue({commandLine}).value;
-	const puppeteerTimeout = delayRenderTimeoutInMillisecondsOption.getValue({
-		commandLine,
-	}).value;
 	const headless = headlessOption.getValue({
 		commandLine,
 	}).value;
@@ -91,7 +87,6 @@ export const gpuCommand = async (
 		indent: false,
 		logLevel,
 		chromiumOptions,
-		timeoutInMilliseconds: puppeteerTimeout,
 		onBrowserDownload,
 		chromeMode,
 		onLog: RenderInternals.defaultOnLog,

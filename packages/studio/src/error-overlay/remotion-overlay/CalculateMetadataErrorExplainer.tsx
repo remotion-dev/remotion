@@ -1,6 +1,6 @@
 import React from 'react';
 import {inlineCodeSnippet} from '../../components/Menu/styles';
-import {BLACK_HEX, WHITE} from '../../helpers/colors';
+import {BLACK, WHITE} from '../../helpers/colors';
 
 export const CalculateMetadataErrorExplainer: React.FC<{}> = () => {
 	return (
@@ -15,7 +15,7 @@ const style: React.CSSProperties = {
 	borderRadius: 3,
 	color: WHITE,
 	padding: 12,
-	backgroundColor: BLACK_HEX,
+	backgroundColor: BLACK,
 	fontSize: 14,
 	fontFamily: 'sans-serif',
 };

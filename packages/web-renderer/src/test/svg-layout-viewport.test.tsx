@@ -3,6 +3,7 @@ import {preserveSvgAttributeSelectors} from '../drawing/preserve-svg-style-selec
 import '../symbol-dispose';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {svgViewportMedia} from './fixtures/svg-viewport-media';
@@ -356,41 +357,12 @@ test('preserves owning-document media queries when resolving the SVG viewport', 
 test.for([1, 1.25])(
 	'preserves user coordinates when flex layout resizes an SVG at scale %s',
 	async (scale) => {
-		const still = await renderStillOnWeb({
-			composition: svgLayoutViewport,
+		// Both flex boxes end by x=192 and y=204. Keep a white margin at both scales.
+		await expectNativePixels({
+			composition: {...svgLayoutViewport, width: 200, height: 212},
 			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
 			scale,
 		});
-		const Component = svgLayoutViewport.component;
-		const reference = await captureNativeReference(
-			{
-				...svgLayoutViewport,
-				width: svgLayoutViewport.width * scale,
-				height: svgLayoutViewport.height * scale,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							width: svgLayoutViewport.width,
-							height: svgLayoutViewport.height,
-							transform: `scale(${scale})`,
-							transformOrigin: '0 0',
-						}}
-					>
-						<Component />
-					</div>
-				),
-			},
-			0,
-			{omitBackground: false},
-		);
-		const actual = await still.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	},
 );
 

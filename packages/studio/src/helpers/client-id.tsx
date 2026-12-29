@@ -14,10 +14,7 @@ import {
 	type PreviewServerConnectionState,
 } from './preview-server-events';
 import {applyStudioHighContrast} from './studio-css-variables';
-import {
-	getStudioDefaultPremountInSeconds,
-	getStudioExperimentalNewLayout,
-} from './studio-runtime-config';
+import {getStudioDefaultPremountInSeconds} from './studio-runtime-config';
 import {reloadUrl} from './url-state';
 
 type Context = {
@@ -76,7 +73,6 @@ export const PreviewServerConnection: React.FC<{
 	const clientId = useRef<string | null>(null);
 
 	useEffect(() => {
-		let configuredLayout = getStudioExperimentalNewLayout();
 		const handleEvent = (newEvent: EventSourceEvent) => {
 			if (
 				newEvent.type === 'new-input-props' ||
@@ -86,21 +82,9 @@ export const PreviewServerConnection: React.FC<{
 			}
 
 			if (newEvent.type === 'config-file-changed') {
-				const layout = getStudioExperimentalNewLayout();
-				const nextLayout =
-					newEvent.studioRuntimeConfig.experimentalNewLayout ?? false;
-				const layoutChanged = configuredLayout !== nextLayout;
-				configuredLayout = nextLayout;
-				const changeType =
-					newEvent.changeType === 'runtime' && layout !== nextLayout
-						? 'reload'
-						: newEvent.changeType;
+				const {changeType} = newEvent;
 				window.remotion_renderDefaults = newEvent.renderDefaults;
-				window.remotion_studioConfig = {
-					...newEvent.studioRuntimeConfig,
-					// The layout is selected when the page loads.
-					experimentalNewLayout: layout,
-				};
+				window.remotion_studioConfig = newEvent.studioRuntimeConfig;
 				applyStudioHighContrast(
 					newEvent.studioRuntimeConfig.highContrast?.value ?? false,
 				);
@@ -111,16 +95,7 @@ export const PreviewServerConnection: React.FC<{
 					newEvent.originatorClientId === clientId.current;
 				setRestartRequired(changeType === 'restart');
 
-				const shouldShowNotification =
-					!isOwnConfigChange || changeType === 'reload';
-				if (
-					isOwnConfigChange &&
-					layoutChanged &&
-					layout !== nextLayout &&
-					changeType === 'reload'
-				) {
-					reloadUrl();
-				} else if (shouldShowNotification) {
+				if (!isOwnConfigChange || changeType === 'reload') {
 					showNotification(getConfigFileChangeMessage(changeType), 4000);
 				}
 			}

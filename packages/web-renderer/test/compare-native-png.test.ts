@@ -21,6 +21,7 @@ for (const [name, reference, actual] of [
 		const result = compareNativePngs(expected, received, true);
 		expect(result.mismatchedPixels).toBe(1);
 		expect(result.maxChannelDelta).toBe(1);
+		expect(result.onlyOpaqueDifferences).toBe(false);
 		expect([
 			...PNG.sync.read(Buffer.from(result.diff!, 'base64')).data,
 		]).toEqual([255, 0, 255, 255]);
@@ -42,6 +43,7 @@ test('identical translucent pixels need no diff image', () => {
 		const result = compareNativePngs(image, actual, true);
 		expect(result.mismatchedPixels).toBe(0);
 		expect(result.maxChannelDelta).toBe(0);
+		expect(result.onlyOpaqueDifferences).toBe(true);
 		expect(result.diff).toBeNull();
 		expect(result.firstMismatch).toBeNull();
 	}

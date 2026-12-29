@@ -88,6 +88,15 @@ export type {
 	CanvasLayerScaledLayers,
 	CanvasOutlineEdge,
 } from './canvas-layer-scale';
+export {
+	getCanvasLayerRotation,
+	getCanvasLayerRotationPivot,
+	startCanvasLayerRotationDrag,
+} from './canvas-layer-rotation';
+export type {
+	CanvasLayerRotation,
+	CanvasLayerRotationReason,
+} from './canvas-layer-rotation';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {
 	CanvasOutlines,
@@ -174,6 +183,11 @@ export type {
 	TimelineEffectDuplicationOptions,
 	TimelineEffectDuplicationReason,
 } from './effects';
+export {getAssetType} from './asset-type';
+export type {AssetType} from './asset-type';
+export {getDroppedMediaUrl} from './dropped-media-url';
+export {getLayerAddition} from './layer-addition';
+export type {LayerAddition} from './layer-addition';
 export {
 	getTimelineDuplicatedSelection,
 	getTimelineLayerDuplication,
@@ -271,4 +285,5 @@ export type {
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
+	SelectedOutlineRotationDragState,
 } from './editor-internals';

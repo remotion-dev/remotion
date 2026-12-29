@@ -1,53 +1,67 @@
-import React, {useContext} from 'react';
-import {
-	DIVIDER_BORDER,
-	FAIL_COLOR,
-	PRIMARY_BUTTON_BACKGROUND,
-	WHITE,
-} from '../helpers/colors';
+import React, {useCallback, useContext, useEffect, useRef} from 'react';
+import {DIVIDER_BORDER} from '../helpers/colors';
+import {isAssetUploadDragEvent} from '../helpers/use-asset-drag-events';
 import {SidebarContext} from '../state/sidebar';
+import {EXPLORER_ROW_HORIZONTAL_MARGIN} from './explorer-row-style';
 import {RenderQueueContext} from './RenderQueue/context';
-import {SegmentedControl} from './SegmentedControl';
+import {SidebarSegmentedControl} from './SegmentedControl';
 
 const header: React.CSSProperties = {
-	padding: '5px 32px 5px 6px',
+	padding: `5px ${EXPLORER_ROW_HORIZONTAL_MARGIN}px`,
 	borderBottom: DIVIDER_BORDER,
 };
 
-const jobBadge: React.CSSProperties = {
-	marginLeft: 3,
-	alignSelf: 'center',
-	padding: '0 2px',
-	minWidth: 15,
-	borderRadius: 8,
-	color: WHITE,
-	fontSize: 10,
-	lineHeight: '13px',
-	textAlign: 'center',
-	pointerEvents: 'none',
-};
+const labelStyle: React.CSSProperties = {font: 'inherit', color: 'inherit'};
 
-export const SidebarPanelButtons: React.FC<{
-	readonly onAssetDragEnter: React.DragEventHandler;
-	readonly cancelAssetHover: () => void;
-}> = ({onAssetDragEnter, cancelAssetHover}) => {
+const compositionsLabel = (
+	<>
+		<span className="__remotion-compositions-full" style={labelStyle}>
+			Compositions
+		</span>
+		<span className="__remotion-compositions-short" style={labelStyle}>
+			Comps
+		</span>
+	</>
+);
+
+export const SidebarPanelButtons: React.FC = () => {
 	const {selectedSidebarPanel, setSelectedSidebarPanel} =
 		useContext(SidebarContext);
 	const {jobs, captionJobs, videoMattingJobs} = useContext(RenderQueueContext);
 	const jobCount = jobs.length + captionJobs.length + videoMattingJobs.length;
-	const hasFailedJobs = [jobs, captionJobs, videoMattingJobs].some((queue) =>
-		queue.some((job) => job.status === 'failed'),
-	);
+
+	const assetTabFocusTimer = useRef<number | null>(null);
+	const cancelAssetHover = useCallback(() => {
+		if (assetTabFocusTimer.current !== null) {
+			window.clearTimeout(assetTabFocusTimer.current);
+			assetTabFocusTimer.current = null;
+		}
+	}, []);
+	useEffect(() => cancelAssetHover, [cancelAssetHover]);
+
+	const onAssetDragEnter: React.DragEventHandler = (event) => {
+		if (
+			selectedSidebarPanel === 'assets' ||
+			!isAssetUploadDragEvent(event) ||
+			assetTabFocusTimer.current !== null
+		) {
+			return;
+		}
+
+		assetTabFocusTimer.current = window.setTimeout(() => {
+			assetTabFocusTimer.current = null;
+			setSelectedSidebarPanel('assets');
+		}, 500);
+	};
 
 	return (
 		<div style={header}>
-			<SegmentedControl
-				size="compact"
-				needsWrapping={false}
+			<SidebarSegmentedControl
 				items={[
 					{
 						key: 'compositions',
-						label: 'Compositions',
+						'aria-label': 'Compositions',
+						label: compositionsLabel,
 						selected: selectedSidebarPanel === 'compositions',
 						onClick: () => setSelectedSidebarPanel('compositions'),
 					},
@@ -66,29 +80,25 @@ export const SidebarPanelButtons: React.FC<{
 							jobCount > 0
 								? `${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`
 								: undefined,
-						label: (
-							<>
-								Renders
-								{jobCount > 0 ? (
-									<span
-										aria-hidden
-										style={{
-											...jobBadge,
-											backgroundColor: hasFailedJobs
-												? FAIL_COLOR
-												: PRIMARY_BUTTON_BACKGROUND,
-										}}
-									>
-										{jobCount > 99 ? '99+' : jobCount}
-									</span>
-								) : null}
-							</>
-						),
+						label: 'Renders',
 						selected: selectedSidebarPanel === 'renders',
 						onClick: () => setSelectedSidebarPanel('renders'),
 					},
 				]}
 			/>
+			<style>{`
+				.__remotion-compositions-short {
+					display: none;
+				}
+				@container (width < 7em) {
+					.__remotion-compositions-full {
+						display: none;
+					}
+					.__remotion-compositions-short {
+						display: inline;
+					}
+				}
+			`}</style>
 		</div>
 	);
 };

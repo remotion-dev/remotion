@@ -102,40 +102,32 @@ export const SelectedInspector: React.FC<{
 		}
 	}, [selection]);
 
-	const content = (
-		<SelectedInspectorContent
-			selection={displayedSelection}
-			readOnlyStudio={readOnlyStudio}
-		/>
-	);
-
 	return (
 		<div
 			ref={panel}
 			style={container}
 			className="__remotion-inspector-viewport"
 		>
-			{heading === null ? (
-				content
-			) : (
-				<div
-					key={
-						isSequenceSectionSelection(displayedSelection) &&
-						displayedSelection.type !== 'sequence-all-effects'
-							? 'sequence'
-							: displayedSelection.type
-					}
-					style={
-						displayedSelection.type === 'sequence-all-effects'
-							? container
-							: selectedContainer
-					}
-					className={VERTICAL_SCROLLBAR_CLASSNAME}
-				>
-					{heading}
-					{content}
-				</div>
-			)}
+			<div
+				key={
+					isSequenceSectionSelection(displayedSelection) &&
+					displayedSelection.type !== 'sequence-all-effects'
+						? 'sequence'
+						: displayedSelection.type
+				}
+				style={
+					displayedSelection.type === 'sequence-all-effects'
+						? container
+						: selectedContainer
+				}
+				className={VERTICAL_SCROLLBAR_CLASSNAME}
+			>
+				{heading}
+				<SelectedInspectorContent
+					selection={displayedSelection}
+					readOnlyStudio={readOnlyStudio}
+				/>
+			</div>
 		</div>
 	);
 };
