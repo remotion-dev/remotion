@@ -10,7 +10,7 @@ import {
 	type WriteFileInput,
 	type RequestHandler,
 } from '@remotion/lambda-client';
-import type {LogLevel} from '@remotion/renderer';
+import type {CaptionTrack, LogLevel} from '@remotion/renderer';
 import type {DownloadBehavior} from 'remotion/no-react';
 import {cleanupProps} from './cleanup-props';
 import {createPostRenderData} from './create-post-render-data';
@@ -35,6 +35,7 @@ type FinishRenderInput = {
 	storageClass: StorageClass | null;
 	requestHandler: RequestHandler | null;
 	outputFile: string;
+	captionTrack: CaptionTrack;
 	timeToCombine: number | null;
 	bucketName: string;
 	separateAudioFile: string | null;
@@ -58,12 +59,14 @@ export const finishRender = async ({
 	storageClass,
 	requestHandler,
 	outputFile,
+	captionTrack,
 	timeToCombine,
 	bucketName,
 	separateAudioFile,
 	separateAudioCredentials,
 }: FinishRenderInput): Promise<PostRenderData> => {
 	const outputSize = fs.statSync(outputFile).size;
+	overallProgress.setMediaRenderResult({captionTrack, timeToCombine});
 
 	if (
 		(renderMetadata.separateAudioTo ?? null) !== null &&

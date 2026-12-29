@@ -9,7 +9,11 @@ import {
 	type SeparateAudioOutput,
 	type AwsRegion,
 } from '@remotion/lambda-client';
-import {RenderInternals, type LogLevel} from '@remotion/renderer';
+import {
+	RenderInternals,
+	type CaptionTrack,
+	type LogLevel,
+} from '@remotion/renderer';
 
 const progressUploadAttempts = 3;
 
@@ -44,7 +48,10 @@ export type OverallProgressHelper = {
 		rendered: number,
 	) => void;
 	setCombinedFrames: (framesEncoded: number) => void;
-	setTimeToCombine: (timeToCombine: number) => void;
+	setMediaRenderResult: (result: {
+		timeToCombine: number | null;
+		captionTrack: CaptionTrack;
+	}) => void;
 	addRetry: (retry: ChunkRetry) => void;
 	setPostRenderData: (postRenderData: PostRenderData) => Promise<void>;
 	setRenderMetadata: (renderMetadata: RenderMetadata) => void;
@@ -76,6 +83,7 @@ export const makeInitialOverallRenderProgress = (
 		rendererMemorySizeInMb: null,
 		retries: [],
 		postRenderData: null,
+		captionTrack: null,
 		separateAudio: null,
 		timings: [],
 		renderMetadata: null,
@@ -323,9 +331,10 @@ export const makeOverallRenderProgress = ({
 			renderProgress.combinedFrames = frames;
 			upload(`setCombinedFrames(${frames})`);
 		},
-		setTimeToCombine: (timeToCombine: number) => {
+		setMediaRenderResult: ({timeToCombine, captionTrack}) => {
 			renderProgress.timeToCombine = timeToCombine;
-			upload(`setTimeToCombine(${timeToCombine})`);
+			renderProgress.captionTrack = captionTrack;
+			upload('setMediaRenderResult');
 		},
 		setLambdaInvoked(chunk, memorySizeInMb) {
 			if (lambdasInvoked.length === 0) {
