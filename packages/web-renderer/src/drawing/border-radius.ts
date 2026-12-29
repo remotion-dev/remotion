@@ -167,46 +167,19 @@ export function parseBorderRadius({
 	});
 }
 
-export function setBorderRadius({
-	zoom,
+export function appendRoundedBox({
 	ctx,
 	rect,
+	boundingRect,
 	borderRadius,
-	forceClipEvenWhenZero = false,
-	computedStyle,
-	backgroundClip,
+	reverse,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
+	boundingRect: DOMRect;
 	borderRadius: BorderRadiusCorners;
-	forceClipEvenWhenZero: boolean;
-	zoom: number;
-	computedStyle: CSSStyleDeclaration;
-	backgroundClip: string;
+	reverse: boolean;
 }) {
-	if (
-		borderRadius.topLeft.horizontal === 0 &&
-		borderRadius.topLeft.vertical === 0 &&
-		borderRadius.topRight.horizontal === 0 &&
-		borderRadius.topRight.vertical === 0 &&
-		borderRadius.bottomRight.horizontal === 0 &&
-		borderRadius.bottomRight.vertical === 0 &&
-		borderRadius.bottomLeft.horizontal === 0 &&
-		borderRadius.bottomLeft.vertical === 0 &&
-		!forceClipEvenWhenZero
-	) {
-		return () => {};
-	}
-
-	ctx.save();
-
-	const boundingRect = getBoxBasedOnBackgroundClip(
-		rect,
-		computedStyle,
-		backgroundClip,
-		zoom,
-	);
-
 	// See background-clip tests for why this logic matters!
 	const actualBorderRadius: BorderRadiusCorners = {
 		topLeft: {
@@ -251,36 +224,23 @@ export function setBorderRadius({
 		},
 	};
 
+	const {topLeft, topRight, bottomRight, bottomLeft} = actualBorderRadius;
+	const corners = [topLeft, topRight, bottomRight, bottomLeft];
 	if (
 		typeof ctx.roundRect === 'function' &&
-		Object.values(actualBorderRadius).some(
-			(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
-		)
+		(reverse ||
+			corners.some(
+				(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
+			))
 	) {
-		ctx.beginPath();
+		// A negative height reverses the path and swaps the top and bottom corners.
+		if (reverse) corners.reverse();
 		ctx.roundRect(
 			boundingRect.left,
-			boundingRect.top,
+			reverse ? boundingRect.bottom : boundingRect.top,
 			boundingRect.width,
-			boundingRect.height,
-			[
-				{
-					x: actualBorderRadius.topLeft.horizontal,
-					y: actualBorderRadius.topLeft.vertical,
-				},
-				{
-					x: actualBorderRadius.topRight.horizontal,
-					y: actualBorderRadius.topRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomRight.horizontal,
-					y: actualBorderRadius.bottomRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomLeft.horizontal,
-					y: actualBorderRadius.bottomLeft.vertical,
-				},
-			],
+			reverse ? -boundingRect.height : boundingRect.height,
+			corners.map(({horizontal, vertical}) => ({x: horizontal, y: vertical})),
 		);
 	} else {
 		drawRoundedRectPath({
@@ -290,9 +250,53 @@ export function setBorderRadius({
 			width: boundingRect.width,
 			height: boundingRect.height,
 			borderRadius: actualBorderRadius,
+			appendToPath: true,
 		});
 	}
+}
 
+export function setBorderRadius({
+	zoom,
+	ctx,
+	rect,
+	borderRadius,
+	forceClipEvenWhenZero = false,
+	computedStyle,
+	backgroundClip,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	rect: DOMRect;
+	borderRadius: BorderRadiusCorners;
+	forceClipEvenWhenZero: boolean;
+	zoom: number;
+	computedStyle: CSSStyleDeclaration;
+	backgroundClip: string;
+}) {
+	if (
+		borderRadius.topLeft.horizontal === 0 &&
+		borderRadius.topLeft.vertical === 0 &&
+		borderRadius.topRight.horizontal === 0 &&
+		borderRadius.topRight.vertical === 0 &&
+		borderRadius.bottomRight.horizontal === 0 &&
+		borderRadius.bottomRight.vertical === 0 &&
+		borderRadius.bottomLeft.horizontal === 0 &&
+		borderRadius.bottomLeft.vertical === 0 &&
+		!forceClipEvenWhenZero
+	) {
+		return () => {};
+	}
+
+	ctx.save();
+
+	const boundingRect = getBoxBasedOnBackgroundClip(
+		rect,
+		computedStyle,
+		backgroundClip,
+		zoom,
+	);
+
+	ctx.beginPath();
+	appendRoundedBox({ctx, rect, boundingRect, borderRadius, reverse: false});
 	ctx.clip();
 
 	return () => {

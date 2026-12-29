@@ -1,4 +1,6 @@
 import type {BorderRadiusCorners} from './border-radius';
+import {appendRoundedBox} from './border-radius';
+import {getPaddingBox} from './get-padding-box';
 
 interface BorderSideProperties {
 	width: number;
@@ -420,6 +422,50 @@ export const drawBorder = ({
 	// Computed widths are in CSS pixels, while the measured border box
 	// already includes zoom from this element and its ancestors.
 	const zoom = element.currentCSSZoom ?? 1;
+	if (computedStyle.borderRadius !== '0px') {
+		const sides = Object.values(borders).filter((side) => side.width > 0);
+		const {color} = sides[0];
+		if (sides.every((side) => side.style === 'solid' && side.color === color)) {
+			// A centered stroke can't preserve both curves when the widths
+			// differ or a border is thicker than a corner radius.
+			const paddingBox = getPaddingBox(rect, computedStyle, zoom);
+			ctx.save();
+			ctx.beginPath();
+			appendRoundedBox({
+				ctx,
+				rect,
+				boundingRect: rect,
+				borderRadius,
+				reverse: false,
+			});
+			if (paddingBox.width > 0 && paddingBox.height > 0) {
+				// If a curve reaches the opposite border, roundRect can shrink
+				// the inner radii and put part of the hole outside the box.
+				if (
+					Object.values(borderRadius).some(
+						({horizontal, vertical}) =>
+							horizontal > paddingBox.width || vertical > paddingBox.height,
+					)
+				)
+					ctx.clip();
+
+				// Opposite winding cancels shared edges on unbordered sides.
+				appendRoundedBox({
+					ctx,
+					rect,
+					boundingRect: paddingBox,
+					borderRadius,
+					reverse: true,
+				});
+			}
+
+			ctx.fillStyle = color;
+			ctx.fill('evenodd');
+			ctx.restore();
+			return;
+		}
+	}
+
 	if (zoom !== 1) {
 		borders.top.width *= zoom;
 		borders.right.width *= zoom;
