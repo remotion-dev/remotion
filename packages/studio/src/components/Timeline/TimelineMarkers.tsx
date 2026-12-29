@@ -470,16 +470,14 @@ const TimelineMarkerFlag = React.memo<{
 									return;
 								}
 
-								const action = mode === 'move' ? 'Move' : 'Resize';
-								const actionLabel =
-									targets.length > 1 ? action + ' markers' : action + ' marker';
+								const target = targets.length > 1 ? 'Multi-Marker' : 'Marker';
 								commitTimelineTimingEdit({
 									preview,
 									operation: mode === 'move' ? 'move-marker' : 'resize-marker',
 									movedKeyframes: null,
 									changes,
 									clientId: previewServerState.clientId,
-									actionLabel,
+									actionLabel: `${target} ${mode === 'move' ? 'Move' : 'Resize'}`,
 								});
 							},
 						};
@@ -547,9 +545,9 @@ const TimelineMarkerFlag = React.memo<{
 			const saveChanges = async (
 				changes: SaveSequencePropChange[],
 				actionLabel: string,
+				errorLabel: string,
 			) => {
 				if (!canEditSource || previewServerState.type !== 'connected') return;
-				const errorLabel = `Could not ${actionLabel.toLowerCase()}`;
 				try {
 					const response = await saveSequencePropsWithResult({
 						changes,
@@ -654,7 +652,8 @@ const TimelineMarkerFlag = React.memo<{
 											),
 											schema: controls.schema,
 										})),
-									'Change marker color',
+									'Marker Color Change',
+									'Could not change marker color',
 								);
 							},
 						})),
@@ -675,7 +674,11 @@ const TimelineMarkerFlag = React.memo<{
 								onClick: () => {
 									const change = getRangeConversionChange();
 									if (change)
-										return saveChanges([change], 'Convert marker to range');
+										return saveChanges(
+											[change],
+											'Marker-to-Range Conversion',
+											'Could not convert marker to range',
+										);
 								},
 							},
 						]

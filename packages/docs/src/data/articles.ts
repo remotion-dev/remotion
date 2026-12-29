@@ -5517,6 +5517,15 @@ export const articles = [
 		slug: 'options/bundle-cache',
 	},
 	{
+		id: 'options/captions-to',
+		title: 'Caption output path',
+		relativePath: 'docs/options/captions-to.mdx',
+		compId: 'articles-docs-options-captions-to',
+		crumb: 'Options',
+		noAi: false,
+		slug: 'options/captions-to',
+	},
+	{
 		id: 'options/chrome-mode',
 		title: 'Chrome mode',
 		relativePath: 'docs/options/chrome-mode.mdx',

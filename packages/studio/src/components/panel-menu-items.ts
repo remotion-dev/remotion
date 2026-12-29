@@ -1,5 +1,6 @@
 import {useCallback, useContext} from 'react';
 import type {CanvasContent} from 'remotion';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {areKeyboardShortcutsDisabled} from '../helpers/use-keybinding';
 import {EditorPanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {SetSelectedModalContext} from '../state/modals';
@@ -38,6 +39,17 @@ export const usePanelActions = () => {
 			? 'right'
 			: 'left';
 
+	const openNewTab = useCallback(() => {
+		dispatch({type: 'open', panelId, content: {type: 'new'}, index: null});
+	}, [dispatch, panelId]);
+	const newTabItem = useCallback(
+		() => ({
+			...panelItem('new-canvas-tab', 'New Tab', openNewTab),
+			quickSwitcherLabel: 'New tab',
+		}),
+		[openNewTab],
+	);
+
 	const openBeside = useCallback(
 		(content: CanvasContent) => {
 			setSelectedModal(null);
@@ -58,7 +70,7 @@ export const usePanelActions = () => {
 		(content: CanvasContent): SelectionItem => ({
 			...panelItem('split-right', 'Split right', () => openBeside(content)),
 			keyHint:
-				areKeyboardShortcutsDisabled() || content.type === 'settings'
+				areKeyboardShortcutsDisabled() || isSpecialTab(content)
 					? null
 					: getPrimaryKeyboardShortcutLabel('splitRight'),
 		}),
@@ -122,6 +134,8 @@ export const usePanelActions = () => {
 	);
 
 	return {
+		openNewTab,
+		newTabItem,
 		openBeside,
 		openItem,
 		splitRightItem,

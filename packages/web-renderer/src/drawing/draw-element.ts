@@ -24,7 +24,6 @@ import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
-import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
@@ -794,15 +793,7 @@ export const drawElement = async ({
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
 	// Keep the CSS gradient stack together in the box's own coordinates.
-	const nativeGradient =
-		backgroundImage !== 'none' &&
-		(needsCssGradient(computedStyle) ||
-			(!hasCssTransform &&
-				!outlined &&
-				computedStyle.borderRadius === '0px' &&
-				computedStyle.borderWidth === '0px' &&
-				computedStyle.backgroundClip === 'border-box' &&
-				needsPremultipliedGradient(backgroundImage)));
+	const nativeGradient = needsCssGradient(computedStyle);
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&
@@ -852,11 +843,12 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			slices,
+			decoration: {slices, corners: borderRadius, filtered},
+			backgroundColor,
 			ctx: context,
 			element,
 			style: computedStyle,
-			filtered,
+			rasterImageLoaderState: internalState.rasterImageLoaderState,
 			// Snap the outline and fill together without shifting the glyphs.
 			rect:
 				collapsed?.box ??
@@ -865,7 +857,6 @@ export const drawElement = async ({
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
 					: rect),
-			corners: borderRadius,
 		}));
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
@@ -883,12 +874,19 @@ export const drawElement = async ({
 				inset: false,
 			});
 		const layers = getLinearLayers(computedStyle);
+		const cssBackground = nativeGradient && !layers && !slices;
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
 			const layer = layers?.[i] ?? computedStyle;
-			const clip = layers ? layer.backgroundClip : backgroundClip;
+			// Each CSS layer has its own clip. Applying the top layer's inset
+			// to the whole stack would clip the photo underneath it too.
+			const clip = layers
+				? layer.backgroundClip
+				: cssBackground && !computedStyle.backgroundClip.includes('text')
+					? 'border-box'
+					: backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
 				ctx: context,
@@ -912,6 +910,7 @@ export const drawElement = async ({
 			}
 
 			const snappedBox = await drawBackground({
+				cssBackground,
 				maskTransform:
 					internalState.textPivotRoot === element &&
 					scale === 1 &&

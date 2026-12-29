@@ -23,6 +23,7 @@ import {
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
 import {WebMcpPanel} from './WebMcp';
+import {WelcomeActions} from './WelcomeActions';
 import {WorkspaceCorners} from './WorkspaceCorners';
 
 const noop = () => undefined;
@@ -135,6 +136,8 @@ export const EditorContent: React.FC<{
 					<div style={{...container, position: 'relative'}}>
 						{canvasContent?.type === 'settings' ? (
 							<SettingsCanvas />
+						) : canvasContent?.type === 'new' ? (
+							<WelcomeActions />
 						) : (
 							<TimelineKeyframeDragStateProvider>
 								{content}

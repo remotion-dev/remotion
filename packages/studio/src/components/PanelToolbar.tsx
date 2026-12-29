@@ -1,5 +1,6 @@
 import React, {useContext, useEffect} from 'react';
 import {TIMELINE_BACKGROUND_COLOR} from '../helpers/colors';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
@@ -32,7 +33,7 @@ export const PanelToolbar: React.FC = () => {
 	const keybindings = useKeybinding();
 
 	useEffect(() => {
-		if (split || !selected || selected.type === 'settings') {
+		if (split || !selected || isSpecialTab(selected)) {
 			return;
 		}
 

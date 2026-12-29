@@ -134,7 +134,7 @@ export const moveCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					actionLabel: 'Move composition',
+					actionLabel: 'Composition Move',
 					entryType: 'move-composition-or-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

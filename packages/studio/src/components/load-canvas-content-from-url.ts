@@ -1,11 +1,12 @@
 import type {CanvasContent} from 'remotion';
-import {getRoute, settingsRoute} from '../helpers/url-state';
+import {getRoute, getSpecialTabType} from '../helpers/url-state';
 
 export const deriveCanvasContentFromRoute = (
 	route: string,
 ): CanvasContent | null => {
-	if (route === settingsRoute) {
-		return {type: 'settings'};
+	const type = getSpecialTabType(route);
+	if (type) {
+		return {type};
 	}
 
 	const substrings = route.split('/').filter(Boolean);

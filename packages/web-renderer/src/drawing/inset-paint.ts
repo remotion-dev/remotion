@@ -9,12 +9,12 @@ import {isWebKit} from './opacity';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
+export const isLocalLayer = (layer: string) =>
+	layer === 'none' ||
+	/^(repeating-)?(linear|radial|conic)-gradient\(/.test(layer);
+
 export const hasLocalLayers = (image: string) =>
-	splitAtTopLevel(image, ',').every(
-		(layer) =>
-			layer === 'none' ||
-			/^(repeating-)?(linear|radial|conic)-gradient\(/.test(layer),
-	);
+	splitAtTopLevel(image, ',').every(isLocalLayer);
 
 const hasLocalBackground = (style: CSSStyleDeclaration) =>
 	hasLocalLayers(style.backgroundImage) &&

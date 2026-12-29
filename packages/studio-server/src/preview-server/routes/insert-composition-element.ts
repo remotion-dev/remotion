@@ -4,6 +4,7 @@ import {addElement} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {
+	getHistoryInsertionLabel,
 	isUrl,
 	type InsertCompositionElementRequest,
 	type InsertCompositionElementResponse,
@@ -371,10 +372,7 @@ export const insertCompositionElementHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel:
-					element.type === 'marker' || element.type === 'composition'
-						? `Add ${element.type}`
-						: `Add ${elementLabel}`,
+				actionLabel: getHistoryInsertionLabel(element),
 				entryType: 'insert-composition-element',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

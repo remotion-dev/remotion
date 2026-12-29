@@ -426,7 +426,7 @@ const useMenuStructureBase = ({
 }) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const openSettings = useOpenSettings();
-	const {getPanelItems} = usePanelActions();
+	const {getPanelItems, newTabItem} = usePanelActions();
 	const {checkerboard, setCheckerboard} = useContext(CheckerboardContext);
 	const audioLevelsMenuItem = useAudioLevelsMenuItem(closeMenu);
 	const {editorZoomGestures, setEditorZoomGestures} = useContext(
@@ -549,6 +549,7 @@ const useMenuStructureBase = ({
 						subMenu: null,
 						quickSwitcherLabel: 'Help: Changelog',
 					},
+					placement === 'quick-switcher' ? newTabItem() : null,
 					placement === 'quick-switcher'
 						? {
 								id: 'settings',
@@ -1279,6 +1280,7 @@ const useMenuStructureBase = ({
 		setEditorSnapping,
 		setSidebarCollapsedState,
 		getPanelItems,
+		newTabItem,
 		setCheckerboard,
 		openSettings,
 		setSelectedModal,

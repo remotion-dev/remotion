@@ -10,6 +10,7 @@ import type {
 	KeyframeMutationResult,
 	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
+import {getHistoryKeyframeLabel} from '@remotion/studio-shared';
 import {captureJsxNodePaths} from '../../codemods/get-node-path-remappings';
 import {
 	updateEffectKeyframes,
@@ -368,7 +369,6 @@ export const addKeyframes = ({
 			absolutePath: snapshot.filePath,
 			remappings: snapshot.nodePathRemappings,
 		}));
-	const action = paste === null ? 'Add' : 'Paste';
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -378,10 +378,7 @@ export const addKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		actionLabel:
-			totalKeyframes === 1
-				? `${action} keyframe`
-				: `${action} ${totalKeyframes} keyframes`,
+		actionLabel: `${getHistoryKeyframeLabel(totalKeyframes)} ${paste === null ? 'Addition' : 'Paste'}`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? // Dead code for now: sequence props and effect props cannot be selected

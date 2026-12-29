@@ -39,6 +39,7 @@ import {
 } from '../helpers/get-timeline-max-zoom';
 import type {EditorLayer} from '../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {
 	applyOptimisticCompositionOperations,
 	getActiveOptimisticCompositionOperations,
@@ -344,7 +345,7 @@ const useWebMcpPanelState = () => {
 	const currentContent = canvasContent ? serializeContent(canvasContent) : null;
 	const currentComposition = currentCompositionDefinition?.id ?? null;
 	const inspectorVisible =
-		canvasContent?.type !== 'settings' && inspector === 'expanded';
+		!isSpecialTab(canvasContent) && inspector === 'expanded';
 	const portal = Internals.useCompositionPortal();
 	const resolvedComposition = video?.id === currentComposition ? video : null;
 	const playbackTarget = resolvedComposition ?? currentAssetMetadata;
@@ -2015,7 +2016,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'set_inspector_visible',
 		title: 'Set inspector visibility',
 		description:
-			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Settings tab.',
+			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Settings and New tabs.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2036,8 +2037,13 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 				throw new Error('visible must be a boolean.');
 			}
 
-			if (currentContent?.type === 'settings') {
-				throw new Error('The Settings tab has no inspector.');
+			if (
+				currentContent?.type === 'settings' ||
+				currentContent?.type === 'new'
+			) {
+				throw new Error(
+					`The ${currentContent.type === 'new' ? 'New' : 'Settings'} tab has no inspector.`,
+				);
 			}
 
 			if (visible !== inspectorVisible) {

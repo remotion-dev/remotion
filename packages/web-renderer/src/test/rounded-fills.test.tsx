@@ -2,6 +2,7 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {parseBorderRadius} from '../drawing/border-radius';
 import {drawRoundedFill} from '../drawing/rounded-fill';
+import {makeInternalState} from '../internal-state';
 import {renderFramesOnWeb} from '../render-still-on-web';
 import {
 	cropGridCell,
@@ -96,6 +97,7 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 	document.body.appendChild(element);
 	try {
 		const ctx = new OffscreenCanvas(180, 180).getContext('2d')!;
+		using state = makeInternalState();
 		ctx.scale(1.5, 1.5);
 		const style = getComputedStyle(element);
 		const corners = parseBorderRadius({
@@ -105,12 +107,12 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		});
 		const paint = (x: number, y: number) =>
 			drawRoundedFill({
-				slices: null,
-				filtered: null,
+				decoration: {slices: null, filtered: null, corners},
+				backgroundColor: style.backgroundColor,
 				ctx,
 				element,
 				style,
-				corners,
+				rasterImageLoaderState: state.rasterImageLoaderState,
 				rect: new DOMRect(x, y, 100, 100),
 			});
 		expect(await paint(2, 2)).toBe(true);
