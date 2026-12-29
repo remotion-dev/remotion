@@ -32,6 +32,7 @@ import {
 	getUnboundedCenterPointWhileScrolling,
 } from '../helpers/get-effective-translation';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {useCachedCompositionComponentInfo} from '../helpers/open-in-editor';
 import {
 	MAX_ZOOM,
@@ -775,10 +776,7 @@ export const Canvas: React.FC<{
 
 	useEffect(() => {
 		setLoadedAsset(null);
-		if (
-			canvasContent.type === 'composition' ||
-			canvasContent.type === 'settings'
-		) {
+		if (canvasContent.type === 'composition' || isSpecialTab(canvasContent)) {
 			return;
 		}
 

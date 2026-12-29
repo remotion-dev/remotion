@@ -28,6 +28,7 @@ import {
 	getCanvasFileType,
 } from '../helpers/get-preview-file-type';
 import type {Dimensions} from '../helpers/is-current-selected-still';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {calculateStudioCanvasTransformation} from '../helpers/studio-fit-padding';
 import {AudioFileIcon} from '../icons/audio';
 import {CheckerboardContext} from '../state/checkerboard';
@@ -373,7 +374,7 @@ const CompWhenItHasDimensions: React.FC<{
 
 	if (
 		canvasContent.type !== 'composition' &&
-		canvasContent.type !== 'settings' &&
+		!isSpecialTab(canvasContent) &&
 		assetMetadata?.type === 'found'
 	) {
 		return (

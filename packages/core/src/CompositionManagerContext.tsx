@@ -21,6 +21,7 @@ export type BaseMetadata = Pick<
 
 export type CanvasContent =
 	| {type: 'settings'}
+	| {type: 'new'}
 	| {
 			type: 'composition';
 			compositionId: string;
