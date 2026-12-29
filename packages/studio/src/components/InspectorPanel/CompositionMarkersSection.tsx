@@ -6,6 +6,7 @@ import {
 	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
+	WHITE_ALPHA_50,
 } from '../../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
@@ -58,7 +59,10 @@ import {
 	InspectorSection,
 	inspectorActionIconContainerStyle,
 } from './common';
-import {InlineMarkerEditor} from './InlineMarkerEditor';
+import {
+	InlineMarkerEditor,
+	MARKER_COMMENT_PLACEHOLDER,
+} from './InlineMarkerEditor';
 import {sectionHeaderActionIcon, sectionHeaderActionStyle} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
@@ -104,11 +108,9 @@ const markerButton: React.CSSProperties = {
 const markerText: React.CSSProperties = {
 	display: '-webkit-box',
 	WebkitBoxOrient: 'vertical',
-	WebkitLineClamp: 3,
 	fontFamily: 'sans-serif',
 	fontSize: 13,
 	lineHeight: '18px',
-	color: 'inherit',
 	marginInline: INSPECTOR_CONTROL_PADDING,
 	marginBottom: INSPECTOR_CONTROL_PADDING,
 	overflow: 'hidden',
@@ -199,8 +201,8 @@ const MarkerRow: React.FC<{
 	const showControls =
 		selected && canEdit && track?.sequence.controls && selection;
 	const editing = single && showControls;
-	const text =
-		comment ?? name ?? (track === null ? 'Adding marker…' : 'Marker');
+	const content = comment ?? name ?? (track === null ? 'Adding marker…' : null);
+	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 
 	useLayoutEffect(() => {
 		if (single) {
@@ -333,11 +335,11 @@ const MarkerRow: React.FC<{
 							{showControls ? null : markerHeader}
 							<span
 								ref={textRef}
-								style={
-									single
-										? {...markerText, WebkitLineClamp: 'unset'}
-										: markerText
-								}
+								style={{
+									...markerText,
+									WebkitLineClamp: single ? 'unset' : 3,
+									color: content === null ? WHITE_ALPHA_50 : 'inherit',
+								}}
 							>
 								{text}
 							</span>

@@ -7,7 +7,6 @@ import {
 	FOCUS_BOX_SHADOW,
 	DIVIDER_BORDER,
 	DIVIDER_COLOR,
-	LIGHT_TEXT,
 	TEXT_SELECTION_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
@@ -234,11 +233,7 @@ const makeDefaultGlobalCSS = () => {
   }
 
   .__remotion-marker-comment textarea::placeholder {
-    color: ${LIGHT_TEXT};
-  }
-
-  .__remotion-marker-comment textarea:focus::placeholder {
-    color: ${WHITE};
+    color: ${WHITE_ALPHA_50};
   }
 
   .__remotion-settings-search:focus-visible {

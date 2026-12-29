@@ -30,7 +30,11 @@ const commentStyle: React.CSSProperties = {
 	minHeight: 18,
 };
 
-const commentAppearance = {style: commentStyle, placeholder: 'Add a comment…'};
+export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
+const commentAppearance = {
+	style: commentStyle,
+	placeholder: MARKER_COMMENT_PLACEHOLDER,
+};
 
 const MarkerComment: React.FC<StaticSequencePropValueProps> = (props) => {
 	const value = useStaticSequencePropValue(props);
