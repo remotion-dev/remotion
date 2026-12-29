@@ -4,6 +4,7 @@ import React, {
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from 'react';
 import {useMobileLayout} from '../helpers/mobile-layout';
@@ -28,7 +29,9 @@ type Context = {
 	setSelectedSidebarPanel: (panel: SidebarPanel) => void;
 	openSidebarPanel: (panel: SidebarPanel) => void;
 	leftSidebarOverlayOpen: boolean;
-	setLeftSidebarOverlayOpen: React.Dispatch<React.SetStateAction<boolean>>;
+	leftSidebarOverlayPreview: boolean;
+	setLeftSidebarOverlayOpen: (open: boolean) => void;
+	onLeftSidebarHoverChange: (hovered: boolean) => void;
 
 	rightSidebarTemporaryExpansion: boolean;
 	setRightSidebarTemporaryExpansion: React.Dispatch<
@@ -70,7 +73,9 @@ const defaults: Context = {
 	setSelectedSidebarPanel: () => undefined,
 	openSidebarPanel: () => undefined,
 	leftSidebarOverlayOpen: false,
+	leftSidebarOverlayPreview: false,
 	setLeftSidebarOverlayOpen: () => undefined,
+	onLeftSidebarHoverChange: () => undefined,
 	rightSidebarTemporaryExpansion: false,
 	setRightSidebarTemporaryExpansion: () => undefined,
 	sidebarCollapsedDuringDrag: null,
@@ -91,7 +96,37 @@ export const SidebarContextProvider: React.FC<{
 		getSavedCollapsedState('left'),
 	);
 
-	const [leftSidebarOverlayOpen, setLeftSidebarOverlayOpen] = useState(false);
+	const [overlay, setOverlay] = useState<'closed' | 'preview' | 'open'>(
+		'closed',
+	);
+	const hoverTimer = useRef(0);
+	const cancelHover = useCallback(() => {
+		window.clearTimeout(hoverTimer.current);
+	}, []);
+	useEffect(() => cancelHover, [cancelHover]);
+
+	const setLeftSidebarOverlayOpen = useCallback(
+		(open: boolean) => {
+			cancelHover();
+			setOverlay(open ? 'open' : 'closed');
+		},
+		[cancelHover],
+	);
+
+	const onLeftSidebarHoverChange = useCallback(
+		(hovered: boolean) => {
+			cancelHover();
+			// Ignore brief passes over the button and bridge the gap to the portal.
+			const next = hovered ? 'preview' : 'closed';
+			hoverTimer.current = window.setTimeout(
+				() => {
+					setOverlay((state) => (state === 'open' ? state : next));
+				},
+				hovered ? 80 : 120,
+			);
+		},
+		[cancelHover],
+	);
 
 	const [sidebarCollapsedDuringDrag, setSidebarCollapsedDuringDrag] =
 		useState<Sidebars | null>(null);
@@ -106,29 +141,32 @@ export const SidebarContextProvider: React.FC<{
 	}, []);
 	const setSidebarCollapsedState = useCallback<
 		Context['setSidebarCollapsedState']
-	>((options) => {
-		const {left} = options;
-		if (left !== null) {
-			setLeftState((prev) => {
-				const next = typeof left === 'function' ? left(prev) : left;
-				saveCollapsedState(next, 'left');
-				return next;
-			});
-		}
-	}, []);
+	>(
+		(options) => {
+			const {left} = options;
+			if (left !== null) {
+				setLeftSidebarOverlayOpen(false);
+				setLeftState((prev) => {
+					const next = typeof left === 'function' ? left(prev) : left;
+					saveCollapsedState(next, 'left');
+					return next;
+				});
+			}
+		},
+		[setLeftSidebarOverlayOpen],
+	);
 
 	const mobileLayout = useMobileLayout();
 	const narrowLeftSidebar = useWindowBreakpoint(
 		SIDEBAR_RESPONSIVE_BREAKPOINTS.left,
 	);
 	const expanded =
-		leftState === 'expanded' ||
-		(leftState === 'responsive' && !narrowLeftSidebar);
+		!mobileLayout &&
+		(leftState === 'expanded' ||
+			(leftState === 'responsive' && !narrowLeftSidebar));
 	useEffect(() => {
-		if (!mobileLayout) {
-			setLeftSidebarOverlayOpen(false);
-		}
-	}, [mobileLayout]);
+		setLeftSidebarOverlayOpen(false);
+	}, [expanded, mobileLayout, setLeftSidebarOverlayOpen]);
 
 	const openSidebarPanel = useCallback(
 		(panel: SidebarPanel) => {
@@ -139,7 +177,13 @@ export const SidebarContextProvider: React.FC<{
 				setSidebarCollapsedState({left: 'expanded', right: null});
 			}
 		},
-		[expanded, mobileLayout, setSelectedSidebarPanel, setSidebarCollapsedState],
+		[
+			expanded,
+			mobileLayout,
+			setLeftSidebarOverlayOpen,
+			setSelectedSidebarPanel,
+			setSidebarCollapsedState,
+		],
 	);
 
 	const value: Context = useMemo(() => {
@@ -148,8 +192,10 @@ export const SidebarContextProvider: React.FC<{
 			selectedSidebarPanel,
 			setSelectedSidebarPanel,
 			openSidebarPanel,
-			leftSidebarOverlayOpen,
+			leftSidebarOverlayOpen: overlay !== 'closed',
+			leftSidebarOverlayPreview: overlay === 'preview',
 			setLeftSidebarOverlayOpen,
+			onLeftSidebarHoverChange,
 			sidebarCollapsedDuringDrag,
 			setSidebarCollapsedDuringDrag,
 			sidebarCollapsedStateLeft: leftState,
@@ -160,7 +206,9 @@ export const SidebarContextProvider: React.FC<{
 		setSelectedSidebarPanel,
 		openSidebarPanel,
 		setSidebarCollapsedState,
-		leftSidebarOverlayOpen,
+		overlay,
+		setLeftSidebarOverlayOpen,
+		onLeftSidebarHoverChange,
 		leftState,
 		sidebarCollapsedDuringDrag,
 	]);
