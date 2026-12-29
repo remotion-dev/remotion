@@ -22,6 +22,7 @@ import {SplitterContainer} from './Splitter/SplitterContainer';
 import {SplitterElement} from './Splitter/SplitterElement';
 import {SplitterHandle} from './Splitter/SplitterHandle';
 import {SplitterImperativeProvider} from './Splitter/SplitterImperativeContext';
+import {WebMcpProvider} from './WebMcp';
 
 const content: React.CSSProperties = {
 	display: 'flex',
@@ -105,99 +106,101 @@ export const StudioPanels: React.FC<{
 	return (
 		<ActivePanelProvider>
 			<SplitterImperativeProvider>
-				<ForceSpecificCursor />
-				<div
-					style={{...content, visibility: library ? 'hidden' : undefined}}
-					inert={library !== null}
-					aria-hidden={library !== null}
-				>
-					<HigherZIndex
-						disabled={!leftSidebarOverlayOpen}
-						containerStyle={chrome}
-						onEscape={closeLeftSidebarOverlay}
-						onOutsideClick={null}
+				<WebMcpProvider>
+					<ForceSpecificCursor />
+					<div
+						style={{...content, visibility: library ? 'hidden' : undefined}}
+						inert={library !== null}
+						aria-hidden={library !== null}
 					>
-						{leftSidebarOverlayOpen && selectedModal === null ? (
-							<WithActivePanel>
-								<MobilePanel
-									readOnlyStudio={readOnlyStudio}
-									onClose={closeLeftSidebarOverlay}
-								/>
-							</WithActivePanel>
-						) : null}
-						<ExplorerSplitter
-							readOnlyStudio={readOnlyStudio}
-							hideSidebar={library !== null}
+						<HigherZIndex
+							disabled={!leftSidebarOverlayOpen}
+							containerStyle={chrome}
+							onEscape={closeLeftSidebarOverlay}
+							onOutsideClick={null}
 						>
-							<ZIndexContext.Provider value={editorZIndex}>
-								<div ref={scroller} style={panelScroller}>
-									<div
-										style={{
-											display: 'flex',
-											flex: 1,
-											minWidth:
-												panels.length > 1
-													? panels.length * minimumPanelWidth + 1
-													: 0,
-										}}
-									>
-										<SplitterContainer
-											header={null}
-											orientation="vertical"
-											width={null}
-											id="editor-panels"
-											maxFlex={0.72}
-											minFlex={0.28}
-											defaultFlex={0.5}
-											maxFlexerSize={null}
-											minFlexerSize={
-												panels.length > 1 ? minimumPanelWidth : null
-											}
-											maxAntiFlexerSize={null}
-											minAntiFlexerSize={
-												panels.length > 1 ? minimumPanelWidth : null
-											}
+							{leftSidebarOverlayOpen && selectedModal === null ? (
+								<WithActivePanel>
+									<MobilePanel
+										readOnlyStudio={readOnlyStudio}
+										onClose={closeLeftSidebarOverlay}
+									/>
+								</WithActivePanel>
+							) : null}
+							<ExplorerSplitter
+								readOnlyStudio={readOnlyStudio}
+								hideSidebar={library !== null}
+							>
+								<ZIndexContext.Provider value={editorZIndex}>
+									<div ref={scroller} style={panelScroller}>
+										<div
+											style={{
+												display: 'flex',
+												flex: 1,
+												minWidth:
+													panels.length > 1
+														? panels.length * minimumPanelWidth + 1
+														: 0,
+											}}
 										>
-											{panels.map((panel, index) => (
-												<React.Fragment key={panel.id}>
-													{index > 0 ? (
-														<SplitterHandle
-															label="Panel width"
-															allowToCollapse="none"
-															onCollapse={noop}
-															onCollapseDuringDrag={null}
-														/>
-													) : null}
-													<SplitterElement
-														type={index === 0 ? 'flexer' : 'anti-flexer'}
-														sticky={null}
-													>
-														<EditorPanel
-															panel={panel}
-															Root={Root}
-															readOnlyStudio={readOnlyStudio}
-														/>
-													</SplitterElement>
-												</React.Fragment>
-											))}
-										</SplitterContainer>
+											<SplitterContainer
+												header={null}
+												orientation="vertical"
+												width={null}
+												id="editor-panels"
+												maxFlex={0.72}
+												minFlex={0.28}
+												defaultFlex={0.5}
+												maxFlexerSize={null}
+												minFlexerSize={
+													panels.length > 1 ? minimumPanelWidth : null
+												}
+												maxAntiFlexerSize={null}
+												minAntiFlexerSize={
+													panels.length > 1 ? minimumPanelWidth : null
+												}
+											>
+												{panels.map((panel, index) => (
+													<React.Fragment key={panel.id}>
+														{index > 0 ? (
+															<SplitterHandle
+																label="Panel width"
+																allowToCollapse="none"
+																onCollapse={noop}
+																onCollapseDuringDrag={null}
+															/>
+														) : null}
+														<SplitterElement
+															type={index === 0 ? 'flexer' : 'anti-flexer'}
+															sticky={null}
+														>
+															<EditorPanel
+																panel={panel}
+																Root={Root}
+																readOnlyStudio={readOnlyStudio}
+															/>
+														</SplitterElement>
+													</React.Fragment>
+												))}
+											</SplitterContainer>
+										</div>
 									</div>
-								</div>
-							</ZIndexContext.Provider>
-						</ExplorerSplitter>
-					</HigherZIndex>
-				</div>
-				{libraryPanel === null ? null : (
-					<HigherZIndex
-						onEscape={dismiss}
-						onOutsideClick={null}
-						containerStyle={chrome}
-					>
-						<WithActivePanel>{libraryPanel}</WithActivePanel>
-					</HigherZIndex>
-				)}
-				<MenuBuildIndicator />
-				<NotificationCenter />
+								</ZIndexContext.Provider>
+							</ExplorerSplitter>
+						</HigherZIndex>
+					</div>
+					{libraryPanel === null ? null : (
+						<HigherZIndex
+							onEscape={dismiss}
+							onOutsideClick={null}
+							containerStyle={chrome}
+						>
+							<WithActivePanel>{libraryPanel}</WithActivePanel>
+						</HigherZIndex>
+					)}
+					<MenuBuildIndicator />
+					<NotificationCenter />
+				</WebMcpProvider>
 			</SplitterImperativeProvider>
 		</ActivePanelProvider>
 	);

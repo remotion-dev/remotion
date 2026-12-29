@@ -6,6 +6,7 @@ import {
 } from '../../helpers/inserted-element-selection';
 
 export type PendingMarker = {
+	readonly tabId: string | null;
 	readonly markerId: string;
 	readonly rulerPreviewId: number | null;
 	readonly compositionId: string;
@@ -24,12 +25,15 @@ type MarkerInsertion = {
 };
 
 let insertions: readonly MarkerInsertion[] = [];
-const markerIdsBySequenceId = new Map<string, string>();
+const markerIdsBySequenceId = new Map<
+	string,
+	Pick<PendingMarker, 'tabId' | 'markerId'>
+>();
 const listeners = new Set<() => void>();
 
 export const getMarkerInsertions = () => insertions;
 export const getMarkerId = (sequenceId: string) =>
-	markerIdsBySequenceId.get(sequenceId) ?? sequenceId;
+	markerIdsBySequenceId.get(sequenceId)?.markerId ?? sequenceId;
 
 export const subscribeToPendingMarkers = (listener: () => void) => {
 	listeners.add(listener);
@@ -92,13 +96,23 @@ export const clearPendingMarkers = () => {
 	if (insertions.length > 0) setInsertions([]);
 };
 
+export const forgetMarkerTab = (tabId: string | null) => {
+	for (const [id, marker] of markerIdsBySequenceId) {
+		if (marker.tabId === tabId) markerIdsBySequenceId.delete(id);
+	}
+
+	setInsertions(insertions.filter((entry) => entry.marker.tabId !== tabId));
+};
+
 const matchMountedMarkers = (
+	tabId: string | null,
 	compositionId: string,
 	markers: readonly EditorMarker[],
 ): readonly MarkerInsertion[] =>
 	insertions.map((entry) => {
 		const {marker: pending} = entry;
 		if (
+			pending.tabId !== tabId ||
 			pending.compositionId !== compositionId ||
 			entry.mountedSequenceId !== null
 		)
@@ -115,25 +129,31 @@ const matchMountedMarkers = (
 		);
 		if (!inserted) return entry;
 		const mountedSequenceId = inserted.track.sequence.id;
-		markerIdsBySequenceId.set(mountedSequenceId, pending.markerId);
+		markerIdsBySequenceId.set(mountedSequenceId, {
+			tabId,
+			markerId: pending.markerId,
+		});
 		return {...entry, mountedSequenceId};
 	});
 
 export const reconcilePendingMarkers = (
+	tabId: string | null,
 	compositionId: string,
 	markers: readonly EditorMarker[],
 	selection: PendingInsertedElementSelection | null,
 ) => {
 	if (markerIdsBySequenceId.size > 0) {
 		const mountedIds = new Set(markers.map(({track}) => track.sequence.id));
-		for (const id of markerIdsBySequenceId.keys()) {
-			if (!mountedIds.has(id)) markerIdsBySequenceId.delete(id);
+		for (const [id, marker] of markerIdsBySequenceId) {
+			if (marker.tabId === tabId && !mountedIds.has(id)) {
+				markerIdsBySequenceId.delete(id);
+			}
 		}
 	}
 
 	setInsertions(
-		matchMountedMarkers(compositionId, markers).filter((entry) => {
-			if (entry.marker.compositionId !== compositionId) return false;
+		matchMountedMarkers(tabId, compositionId, markers).filter((entry) => {
+			if (entry.marker.tabId !== tabId) return true;
 			if (entry.mountedSequenceId === null) return true;
 			return (
 				entry.marker.rulerPreviewId !== null &&
@@ -145,10 +165,11 @@ export const reconcilePendingMarkers = (
 };
 
 export const getOptimisticMarkers = (
+	tabId: string | null,
 	compositionId: string,
 	markers: readonly EditorMarker[],
 ) => {
-	setInsertions(matchMountedMarkers(compositionId, markers));
+	setInsertions(matchMountedMarkers(tabId, compositionId, markers));
 	return [
 		...markers.map((marker) => ({
 			...marker,

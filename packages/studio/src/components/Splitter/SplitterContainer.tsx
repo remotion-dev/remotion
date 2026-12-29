@@ -17,6 +17,7 @@ import type {
 } from './SplitterContext';
 import {
 	getEffectiveSplitterFlex,
+	splitterKinds,
 	SplitterContext,
 	SplitterLayoutContext,
 } from './SplitterContext';
@@ -47,7 +48,7 @@ export const SplitterContainer: React.FC<{
 	readonly minFlexerSize: number | null;
 	readonly maxAntiFlexerSize: number | null;
 	readonly minAntiFlexerSize: number | null;
-	readonly id: string;
+	readonly id: keyof typeof splitterKinds;
 	readonly defaultFlex: number;
 	readonly children: React.ReactNode;
 	readonly header: React.ReactNode;
@@ -176,7 +177,7 @@ export const SplitterContainer: React.FC<{
 			setFlexValue,
 			isDragging,
 			orientation,
-			id,
+			kind: splitterKinds[splitterId],
 			firstPaneId,
 			getPosition,
 			setPosition,
@@ -197,7 +198,7 @@ export const SplitterContainer: React.FC<{
 		getPosition,
 		setPosition,
 		setFlexValue,
-		id,
+		splitterId,
 		maxFlex,
 		maxFlexerSize,
 		minFlexerSize,

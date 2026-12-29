@@ -1,6 +1,5 @@
 import type {RenderJob} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useEffect, useMemo} from 'react';
-import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {
@@ -15,6 +14,7 @@ import type {ClientRenderJob} from './client-side-render-types';
 import {isRestoredClientJob} from './client-side-render-types';
 import type {AnyRenderJob} from './context';
 import {isClientRenderJob} from './context';
+import {getOutputForRenderJob} from './get-render-job-for-output';
 import {
 	getRenderQueueRowProps,
 	renderQueueActionGroupProps,
@@ -61,29 +61,8 @@ export const RenderQueueItem: React.FC<{
 			?.scrollIntoView({behavior: 'smooth'});
 	}, []);
 
-	const clientBlobInfo = useMemo(() => {
-		if (!isClientJob || job.status !== 'done' || !job.localOutput) {
-			return null;
-		}
-
-		return {
-			getBlob: job.localOutput.getBlob,
-			width: job.metadata.width,
-			height: job.metadata.height,
-			sizeInBytes: job.metadata.sizeInBytes,
-		};
-	}, [isClientJob, job]);
-
 	const {openItem, openBeside} = usePanelActions();
-	const output: CanvasContent | null = useMemo(() => {
-		if (job.status !== 'done' || (!isClientJob && job.type === 'sequence')) {
-			return null;
-		}
-
-		return clientBlobInfo
-			? {type: 'output-blob', displayName: job.outName, ...clientBlobInfo}
-			: {type: 'output', path: outputPath};
-	}, [clientBlobInfo, isClientJob, job, outputPath]);
+	const output = useMemo(() => getOutputForRenderJob(job), [job]);
 	const getItems = useCallback(
 		() => (output ? [openItem(output)] : []),
 		[openItem, output],
@@ -200,7 +179,7 @@ export const RenderQueueItem: React.FC<{
 							<RenderQueueRemoveItem job={job} />
 						)}
 						{job.status === 'done' ? (
-							clientBlobInfo ? (
+							output?.type === 'output-blob' ? (
 								<RenderQueueDownloadItem job={job as ClientRenderJob} />
 							) : isBrowserStudio ? null : (
 								<RenderQueueOpenInFinderItem job={job} inQueue />

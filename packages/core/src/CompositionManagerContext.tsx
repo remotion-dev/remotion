@@ -74,6 +74,8 @@ const defaultCompositionManagerContext: CompositionManagerContext = {
 };
 
 export const StudioCanvasContext = createContext<{
+	readonly panelId: string;
+	readonly tabId: string | null;
 	readonly canvasContent: CanvasContent | null;
 	readonly setCanvasContent: CompositionManagerSetters['setCanvasContent'];
 	readonly active: boolean;

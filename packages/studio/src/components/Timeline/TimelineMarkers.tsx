@@ -33,6 +33,7 @@ import {startThresholdPointerSession} from '../../helpers/start-threshold-pointe
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {Checkmark} from '../../icons/Checkmark';
+import {EditorPanelContext} from '../../state/editor-panels';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip} from '../ActionTooltip';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
@@ -46,6 +47,7 @@ import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-men
 import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
 import {
 	finishDrawnMarkerSelection,
+	forgetMarkerTab,
 	getMarkerInsertions,
 	reconcilePendingMarkers,
 	subscribeToPendingMarkers,
@@ -817,13 +819,16 @@ export const TimelineMarkers: React.FC<{
 	const timelineWidth = useContext(TimelineWidthContext);
 	const layerRef = useRef<HTMLDivElement>(null);
 	const compositionId = videoConfig?.id ?? null;
+	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	const durationInFrames = videoConfig?.durationInFrames ?? 0;
+
+	useLayoutEffect(() => () => forgetMarkerTab(tabId), [tabId]);
 
 	useLayoutEffect(() => {
 		if (compositionId !== null) {
-			reconcilePendingMarkers(compositionId, markers, selection);
+			reconcilePendingMarkers(tabId, compositionId, markers, selection);
 		}
-	}, [compositionId, insertions, markers, selection]);
+	}, [tabId, compositionId, insertions, markers, selection]);
 
 	const visibleMarkers = useMemo(
 		() =>

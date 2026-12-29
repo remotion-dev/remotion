@@ -41,7 +41,10 @@ import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-rev
 import {useKeyboardShortcutLabel} from '../../helpers/use-keyboard-shortcut-label';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {AudioLevelsContext} from '../../state/audio-levels';
-import {ActivePanelContext} from '../../state/editor-panels';
+import {
+	ActivePanelContext,
+	EditorPanelContext,
+} from '../../state/editor-panels';
 import {useToggleTimelineInOutPoint} from '../../state/in-out';
 import {AUDIO_LEVELS_PANEL_WIDTH} from '../AudioLevels';
 import {callApi} from '../call-api';
@@ -558,6 +561,7 @@ const TimelineSplitter: React.FC<{
 
 const TimelineInner: React.FC = () => {
 	const activePanel = useContext(ActivePanelContext);
+	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	const sequences = Internals.useSequenceManagerSequences();
 	const compactSeries = useCompactSeries();
 	const {canvasContent, compositions} = useContext(
@@ -861,18 +865,10 @@ const TimelineInner: React.FC = () => {
 	);
 	useLayoutEffect(() => {
 		if (
-			!activePanel ||
 			duplicatedSelection === null ||
+			duplicatedSelection.tabId !== tabId ||
 			getDuplicatedElementSelection() !== duplicatedSelection
 		) {
-			return;
-		}
-
-		if (
-			canvasContent?.type !== 'composition' ||
-			canvasContent.compositionId !== duplicatedSelection.compositionId
-		) {
-			cancelDuplicatedElementSelection(duplicatedSelection.request);
 			return;
 		}
 
@@ -896,17 +892,15 @@ const TimelineInner: React.FC = () => {
 				revealInInspector: duplicatedSelection.effectIndices !== null,
 			});
 		}
-	}, [
-		activePanel,
-		canvasContent,
-		currentSelection,
-		duplicatedSelection,
-		fastRefreshes,
-		timeline,
-	]);
+	}, [tabId, currentSelection, duplicatedSelection, fastRefreshes, timeline]);
 
 	useLayoutEffect(() => {
-		if (!activePanel || pendingInsertedElementSelection === null) {
+		if (
+			pendingInsertedElementSelection === null ||
+			(pendingInsertedElementSelection.tabId === null
+				? !activePanel
+				: pendingInsertedElementSelection.tabId !== tabId)
+		) {
 			pendingSelectionStart.current = null;
 			return;
 		}
@@ -1004,6 +998,7 @@ const TimelineInner: React.FC = () => {
 		}
 	}, [
 		activePanel,
+		tabId,
 		canvasContent,
 		currentSelection,
 		fastRefreshes,

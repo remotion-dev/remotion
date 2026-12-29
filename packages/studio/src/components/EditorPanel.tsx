@@ -105,8 +105,14 @@ export const EditorPanel: React.FC<{
 		[dispatch, panel.id],
 	);
 	const canvas = useMemo(
-		() => ({canvasContent: panel.selected, setCanvasContent, active}),
-		[active, panel.selected, setCanvasContent],
+		() => ({
+			panelId: panel.instanceId,
+			tabId: panel.selected?.tabId ?? null,
+			canvasContent: panel.selected,
+			setCanvasContent,
+			active,
+		}),
+		[active, panel.instanceId, panel.selected, setCanvasContent],
 	);
 
 	const onDragOver = useCallback(

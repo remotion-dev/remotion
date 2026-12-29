@@ -112,11 +112,13 @@ test('WebMCP records React Scan and controls the Studio lifecycle', async ({
 			readOnly: false,
 			result: {recording: true},
 		});
-		await runTool('select_composition', {
-			compositionName: 'AnimatedBarChart',
+		await runTool('open_tab', {
+			type: 'composition',
+			compositionId: 'AnimatedBarChart',
 		});
-		await runTool('select_composition', {
-			compositionName: 'schema-test',
+		await runTool('open_tab', {
+			type: 'composition',
+			compositionId: 'schema-test',
 		});
 		await page.waitForTimeout(100);
 		const stoppedRecording = await runTool('stop_react_scan_recording');
@@ -138,8 +140,9 @@ test('WebMCP records React Scan and controls the Studio lifecycle', async ({
 				(event) => event.kind === 'commit',
 			),
 		).toBe(true);
-		await runTool('select_composition', {
-			compositionName: 'affine-frame-clock',
+		await runTool('open_tab', {
+			type: 'composition',
+			compositionId: 'affine-frame-clock',
 		});
 		await runTool('seek_to_frame', {frame: 0});
 		const readOutlines = async () => {

@@ -36,7 +36,6 @@ const row: React.CSSProperties = {
 	boxSizing: 'border-box',
 	fontSize: 13,
 	height: MENU_TOOLBAR_HEIGHT,
-	paddingRight: 6,
 	top: 0,
 	left: 0,
 	zIndex: 1,
@@ -144,25 +143,25 @@ export const MenuToolbar: React.FC<{
 		});
 
 	return (
-		<Row
-			align="center"
+		<div
 			className="css-reset"
-			style={{
-				...row,
-				position: separateRow ? 'relative' : 'absolute',
-				width: separateRow
-					? '100%'
-					: expanded
-						? position?.positionInPixels
-						: COLLAPSED_MENU_WIDTH,
-			}}
+			style={{...row, position: separateRow ? 'relative' : 'absolute'}}
 			onPointerDown={onPointerDown}
 		>
-			<StudioNavigation readOnlyStudio={readOnlyStudio} />
-			<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
-				<UndoRedoButtons sourceAvailable={sourceAvailable} />
-				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-			</div>
-		</Row>
+			<Row
+				align="center"
+				style={{
+					width: expanded ? position?.positionInPixels : COLLAPSED_MENU_WIDTH,
+					paddingRight: 6,
+					boxSizing: 'border-box',
+				}}
+			>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
+				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
+					<UndoRedoButtons sourceAvailable={sourceAvailable} />
+					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
+				</div>
+			</Row>
+		</div>
 	);
 });

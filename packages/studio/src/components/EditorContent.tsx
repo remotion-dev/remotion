@@ -1,7 +1,7 @@
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import {AudioLevelsContext} from '../state/audio-levels';
-import {ActivePanelContext, EditorPanelsContext} from '../state/editor-panels';
+import {ActivePanelContext} from '../state/editor-panels';
 import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
@@ -22,7 +22,7 @@ import {
 	TimelineSelectionProvider,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
-import {WebMcp} from './WebMcp';
+import {WebMcpPanel} from './WebMcp';
 import {WorkspaceCorners} from './WorkspaceCorners';
 
 const noop = () => undefined;
@@ -63,7 +63,6 @@ export const EditorContent: React.FC<{
 	const {timelineViewportRef} = useTimelineRefs();
 
 	const active = useContext(ActivePanelContext);
-	const {panels} = useContext(EditorPanelsContext);
 	const {visible: audioLevelsVisible} = useContext(AudioLevelsContext);
 	const {canvasContent, currentAssetMetadata} = useContext(
 		Internals.CompositionManager,
@@ -121,7 +120,7 @@ export const EditorContent: React.FC<{
 
 	return (
 		<TimelineSelectionProvider>
-			{panels.length === 1 ? <WebMcp /> : null}
+			<WebMcpPanel />
 			{active ? <Diagnostics /> : null}
 			<Transform3DModeStateProvider>
 				<StudioClearSelectionArea>

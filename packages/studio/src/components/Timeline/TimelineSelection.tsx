@@ -47,7 +47,7 @@ import {
 } from '../../helpers/colors';
 import {
 	invalidateDuplicatedElementSelection,
-	setDuplicationSelectionComposition,
+	setActiveDuplicationTab,
 } from '../../helpers/duplicated-element-selection';
 import {cancelActivePointerSessions} from '../../helpers/escape-cancelable-pointer-session';
 import type {
@@ -78,6 +78,10 @@ import {useBreakpoint} from '../../helpers/use-breakpoint';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../../helpers/use-responsive-sidebar-status';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
+import {
+	ActivePanelContext,
+	EditorPanelContext,
+} from '../../state/editor-panels';
 import {SidebarContext} from '../../state/sidebar';
 import {useZIndex} from '../../state/z-index';
 import {
@@ -1159,14 +1163,21 @@ export const TimelineSelectionProvider: React.FC<{
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const timelineSelectionScope =
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const active = useContext(ActivePanelContext);
+	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	useLayoutEffect(() => {
-		setDuplicationSelectionComposition(timelineSelectionScope);
+		if (!active) return;
+		setActiveDuplicationTab(timelineSelectionScope === null ? null : tabId);
+		return () => setActiveDuplicationTab(null);
+	}, [active, tabId, timelineSelectionScope]);
+
+	useLayoutEffect(() => {
 		advanceTimelineSelectionRevision();
 		return () => {
-			setDuplicationSelectionComposition(null);
+			if (tabId !== null) invalidateDuplicatedElementSelection(tabId);
 			advanceTimelineSelectionRevision();
 		};
-	}, [timelineSelectionScope]);
+	}, [tabId]);
 	const {expandParentTracks} = useContext(ExpandedTracksSetterContext);
 	const {setRightSidebarTemporaryExpansion, sidebarCollapsedStateRight} =
 		useContext(SidebarContext);
@@ -1530,7 +1541,7 @@ export const TimelineSelectionProvider: React.FC<{
 				return;
 			}
 
-			invalidateDuplicatedElementSelection();
+			invalidateDuplicatedElementSelection(tabId);
 			advanceTimelineSelectionRevision();
 			clearTextHighlight();
 
@@ -1560,6 +1571,7 @@ export const TimelineSelectionProvider: React.FC<{
 		},
 		[
 			canSelectItem,
+			tabId,
 			expandParentsForSelectionItem,
 			requestRevealSelectionItemInInspector,
 			requestRevealSelectionItem,
@@ -1577,7 +1589,7 @@ export const TimelineSelectionProvider: React.FC<{
 				return;
 			}
 
-			invalidateDuplicatedElementSelection();
+			invalidateDuplicatedElementSelection(tabId);
 			advanceTimelineSelectionRevision();
 			if (items.length > 0) {
 				clearTextHighlight();
@@ -1601,6 +1613,7 @@ export const TimelineSelectionProvider: React.FC<{
 		},
 		[
 			canSelectItem,
+			tabId,
 			expandParentsForSelectionItems,
 			requestRevealSelectionItemInInspector,
 			requestRevealSelectionItem,
@@ -1673,13 +1686,13 @@ export const TimelineSelectionProvider: React.FC<{
 	}, [canSelectItem]);
 
 	const clearSelection = useCallback(() => {
-		invalidateDuplicatedElementSelection();
+		invalidateDuplicatedElementSelection(tabId);
 		advanceTimelineSelectionRevision();
 		selectionScope.current = null;
 		setInspectorRevealRequest(null);
 		setRevealRequest(null);
 		selectionController.clear();
-	}, [selectionController]);
+	}, [selectionController, tabId]);
 
 	const stepBackSelection = useCallback(
 		(preserveTopLevel: boolean) => {

@@ -4,12 +4,17 @@ import React, {
 	useEffect,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from 'react';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {
+	EditorPanelContext,
+	EditorPanelsContext,
+} from '../../state/editor-panels';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
@@ -48,6 +53,13 @@ export const SplitterHandle: React.FC<{
 		| null;
 }> = ({label, allowToCollapse, onCollapse, onCollapseDuringDrag}) => {
 	const context = useContext(SplitterContext);
+	const [id] = useState(() => Math.random().toString(36).slice(2));
+	const panelId = useContext(EditorPanelContext)?.instanceId ?? null;
+	const {panels} = useContext(EditorPanelsContext);
+	const before =
+		context.kind === 'panel-boundary' ? panels[0]?.instanceId : null;
+	const after =
+		context.kind === 'panel-boundary' ? panels[1]?.instanceId : null;
 	const {registerSplitter} = useContext(SplitterImperativeContext);
 	const {tabIndex} = useZIndex();
 	if (!context) {
@@ -84,12 +96,15 @@ export const SplitterHandle: React.FC<{
 			? null
 			: {
 					...position,
-					id: current.context.id,
+					id,
+					kind: current.context.kind,
+					panelId,
+					between: before && after ? [before, after] : null,
 					label: current.label,
 					orientation: current.context.orientation,
 					isDragging: current.context.isDragging.current !== false,
 				};
-	}, []);
+	}, [id, panelId, before, after]);
 	const setPosition = useCallback(
 		(positionInPixels: number): SplitterState => {
 			const state = getState();
@@ -110,8 +125,8 @@ export const SplitterHandle: React.FC<{
 			return;
 		}
 
-		return registerSplitter(context.id, {getState, setPosition});
-	}, [context.id, getState, label, registerSplitter, setPosition]);
+		return registerSplitter(id, {getState, setPosition});
+	}, [id, getState, label, registerSplitter, setPosition]);
 
 	const onKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -333,7 +348,7 @@ export const SplitterHandle: React.FC<{
 			tabIndex={label === null ? undefined : tabIndex}
 			onKeyDown={onKeyDown}
 			onDoubleClick={
-				context.id === 'editor-panels'
+				context.kind === 'panel-boundary'
 					? () => {
 							context.setFlexValue(context.defaultFlex);
 							context.persistFlex(context.defaultFlex);
@@ -352,8 +367,8 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: context.id === 'sidebar-to-preview' ||
-							  context.id === 'editor-panels'
+						: context.kind === 'sidebar-width' ||
+							  context.kind === 'panel-boundary'
 							? fullHeightSidebarHandle
 							: containerColumn
 			}

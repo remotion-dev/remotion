@@ -3,6 +3,10 @@ import {createTimelineState} from './imperative-state';
 import {createTimelineScrollLogic} from './timeline-scroll-logic';
 
 const createTimelineElements = () => {
+	const loopRef = React.createRef<{
+		loop: boolean;
+		setLoop: (value: boolean) => void;
+	}>();
 	const sliderAreaRef = React.createRef<HTMLDivElement>();
 	const scrollableRef = React.createRef<HTMLDivElement>();
 	const timelineVerticalScroll = React.createRef<HTMLDivElement>();
@@ -27,6 +31,7 @@ const createTimelineElements = () => {
 
 	const updateViewport = React.createRef<() => void>();
 	return {
+		loopRef,
 		sliderAreaRef,
 		scrollableRef,
 		timelineVerticalScroll,

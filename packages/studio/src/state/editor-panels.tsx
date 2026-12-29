@@ -27,12 +27,17 @@ type TabView = {
 	readonly preview: PreviewSize;
 };
 
+export type EditorTab = CanvasContent & {readonly tabId: string};
+
+const createInstanceId = () => Math.random().toString(36).slice(2);
+
 export type EditorPanel = {
+	readonly instanceId: string;
 	readonly views: React.RefObject<Record<string, TabView>>;
 	readonly id: number;
 	readonly inspector: SidebarCollapsedState;
-	readonly tabs: CanvasContent[];
-	readonly selected: CanvasContent | null;
+	readonly tabs: EditorTab[];
+	readonly selected: EditorTab | null;
 	readonly recentlyClosed: {tab: CanvasContent; index: number}[];
 };
 
@@ -62,12 +67,12 @@ const tabsKey = 'remotion.canvasTabs';
 const workspaceKey = 'remotion.canvasPanels';
 export const canvasTabDragMimeType = 'application/vnd.remotion.canvas-tab';
 
-const parseTabs = (stored: unknown): CanvasContent[] => {
+const parseTabs = (stored: unknown): EditorTab[] => {
 	if (!Array.isArray(stored)) {
 		return [];
 	}
 
-	const tabs: CanvasContent[] = [];
+	const tabs: EditorTab[] = [];
 	for (const item of stored) {
 		if (typeof item !== 'object' || item === null) {
 			continue;
@@ -96,22 +101,22 @@ const parseTabs = (stored: unknown): CanvasContent[] => {
 		}
 
 		if (content && !tabs.some((tab) => getTabKey(tab) === getTabKey(content))) {
-			tabs.push(content);
+			tabs.push({...content, tabId: createInstanceId()});
 		}
 	}
 
 	return tabs;
 };
 
-const serializeTabs = (tabs: CanvasContent[]) =>
+const serializeTabs = (tabs: EditorTab[]) =>
 	tabs
 		.filter((tab) => tab.type !== 'output-blob')
-		.map((tab) =>
+		.map(({tabId: _, ...tab}) =>
 			tab.type === 'output' ? {...tab, outputPathVersion: 1} : tab,
 		);
 
 const initialWorkspace = (): Workspace => {
-	let tabs: CanvasContent[] = [];
+	let tabs: EditorTab[] = [];
 	try {
 		tabs = parseTabs(JSON.parse(sessionStorage.getItem(tabsKey) ?? '[]'));
 		const saved = JSON.parse(sessionStorage.getItem(workspaceKey) ?? 'null');
@@ -147,6 +152,7 @@ const initialWorkspace = (): Workspace => {
 					}
 
 					return {
+						instanceId: createInstanceId(),
 						id: item.id ?? index,
 						inspector:
 							item.inspector === 'expanded' || item.inspector === 'collapsed'
@@ -184,6 +190,7 @@ const initialWorkspace = (): Workspace => {
 	return {
 		panels: [
 			{
+				instanceId: createInstanceId(),
 				id: 0,
 				tabs,
 				selected: null,
@@ -213,6 +220,7 @@ const insertTab = (
 	panel: EditorPanel,
 	content: CanvasContent,
 	index: number | null,
+	movedTabId: string | null,
 ): EditorPanel => {
 	const key = getTabKey(content);
 	const previous = panel.tabs.findIndex((tab) => getTabKey(tab) === key);
@@ -229,11 +237,15 @@ const insertTab = (
 			: previous !== -1 && previous < index
 				? index - 1
 				: index;
-	tabs.splice(target, 0, content);
+	const selected = panel.tabs[previous] ?? {
+		...content,
+		tabId: movedTabId ?? createInstanceId(),
+	};
+	tabs.splice(target, 0, selected);
 	return {
 		...panel,
 		tabs,
-		selected: content,
+		selected,
 		recentlyClosed: panel.recentlyClosed.filter(
 			({tab}) => getTabKey(tab) !== key,
 		),
@@ -301,7 +313,9 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			}
 
 			return update(
-				content ? insertTab(panel, content, null) : {...panel, selected: null},
+				content
+					? insertTab(panel, content, null, null)
+					: {...panel, selected: null},
 				panel.id,
 			);
 		}
@@ -310,7 +324,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			const tabs = [...panel.tabs];
 			for (const tab of action.tabs) {
 				if (!tabs.some((t) => getTabKey(t) === getTabKey(tab))) {
-					tabs.push(tab);
+					tabs.push({...tab, tabId: createInstanceId()});
 				}
 			}
 
@@ -344,21 +358,31 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 		}
 
 		case 'open':
-			return update(insertTab(panel, action.content, action.index), panel.id);
+			return update(
+				insertTab(panel, action.content, action.index, null),
+				panel.id,
+			);
 		case 'reorder':
 			return update(
 				{
-					...insertTab(panel, action.content, action.index),
+					...insertTab(panel, action.content, action.index, null),
 					selected: panel.selected,
 				},
 				activeId,
 			);
-		case 'close-others':
+		case 'close-others': {
+			const selected = panel.tabs.find(
+				(item) => getTabKey(item) === getTabKey(action.content),
+			);
+			if (!selected) {
+				return state;
+			}
+
 			return update(
 				{
 					...panel,
-					selected: action.content,
-					tabs: [action.content],
+					selected,
+					tabs: [selected],
 					recentlyClosed: [
 						...panel.tabs.flatMap((tab, index) =>
 							getTabKey(tab) === getTabKey(action.content)
@@ -370,6 +394,8 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				},
 				panel.id,
 			);
+		}
+
 		case 'close': {
 			const next = removeTab(panel, action.content, false);
 			if (other && next.tabs.length === 0) {
@@ -393,6 +419,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			const destination = insertTab(
 				{
 					...(other ?? {
+						instanceId: createInstanceId(),
 						id: newId,
 						inspector: 'responsive',
 						tabs: [],
@@ -407,6 +434,11 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				},
 				action.content,
 				action.index,
+				action.move
+					? (panel.tabs.find(
+							(tab) => getTabKey(tab) === getTabKey(action.content),
+						)?.tabId ?? null)
+					: null,
 			);
 			const source = action.move
 				? removeTab(panel, action.content, true)

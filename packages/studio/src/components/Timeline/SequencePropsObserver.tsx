@@ -47,6 +47,13 @@ import {
 } from './sequence-props-subscription-store';
 import {useTimelineSelection} from './TimelineSelection';
 
+type RemapTimeline = (
+	mutations: SequenceNodePathMutation[],
+	onlyWithoutFastRefresh: boolean,
+) => void;
+
+const mountedTimelines = new Set<React.RefObject<RemapTimeline>>();
+
 export const SequencePropsObserver = ({
 	remapCollapsedLayers,
 }: {
@@ -302,35 +309,7 @@ export const SequencePropsObserver = ({
 		return subscribeToEvent('sequence-props-updated', handleEvent);
 	}, [setPropStatuses, subscribeToEvent, updateDragOverrides]);
 
-	useLayoutEffect(() => {
-		const onlyWithoutFastRefresh =
-			lastRefresh.current?.started === fastRefreshStarts &&
-			lastRefresh.current.completed === fastRefreshes;
-		lastRefresh.current = {
-			started: fastRefreshStarts,
-			completed: fastRefreshes,
-		};
-		const {mutations: settled, changes: mutations} =
-			takePendingSequenceNodePathMutations(onlyWithoutFastRefresh);
-		if (settled.length === 0) {
-			return;
-		}
-
-		// Edited source gives locations another meaning, with or without a new
-		// build, and lets the reads go ahead that waited for these edits.
-		invalidateSequencePropsLocations();
-		retryCancelledSequencePropsUpdates();
-		effectMutationsToSettle.current.push(
-			...settled.map((mutation) => mutation.mutationId),
-		);
-		if (!effectRefreshInProgress.current) {
-			Internals.OptimisticEffects.settle(effectMutationsToSettle.current);
-			effectMutationsToSettle.current = [];
-		}
-
-		markDuplicationSelectionMutationsApplied(settled, fastRefreshes);
-		if (mutations.length === 0) return;
-
+	const remapTimeline: RemapTimeline = (mutations, onlyWithoutFastRefresh) => {
 		remapCanvasDragPreviews(
 			{
 				updateDragOverrides,
@@ -339,7 +318,6 @@ export const SequencePropsObserver = ({
 			},
 			mutations,
 		);
-		for (const mutation of mutations) remapOptimisticEffects(mutation);
 		remapSelectionNodePaths(mutations);
 		remapCollapsedLayers(mutations);
 
@@ -588,7 +566,10 @@ export const SequencePropsObserver = ({
 		}
 
 		for (const [overrideId, nodePath] of overrideIdsToRefresh) {
-			refreshSequencePropsSubscription(overrideId, {type: 'source', nodePath});
+			refreshSequencePropsSubscription(overrideId, {
+				type: 'source',
+				nodePath,
+			});
 		}
 
 		for (const event of statusRemappings) {
@@ -601,20 +582,51 @@ export const SequencePropsObserver = ({
 				event.nodePath,
 			);
 		}
-	}, [
-		fastRefreshes,
-		fastRefreshStarts,
-		sourceOnlyMutations,
-		migrateExpandedTracksForSubscriptionKey,
-		propStatusesRef,
-		remapSelectionNodePaths,
-		remapCollapsedLayers,
-		remapPropStatuses,
-		updateDragOverrides,
-		remapDragOverrideFields,
-		remapEffectDragOverrideFields,
-		setOverrideIdToNodePath,
-	]);
+	};
+
+	const remapTimelineRef = useRef(remapTimeline);
+	remapTimelineRef.current = remapTimeline;
+	useLayoutEffect(() => {
+		mountedTimelines.add(remapTimelineRef);
+		return () => {
+			mountedTimelines.delete(remapTimelineRef);
+		};
+	}, []);
+
+	useLayoutEffect(() => {
+		const onlyWithoutFastRefresh =
+			lastRefresh.current?.started === fastRefreshStarts &&
+			lastRefresh.current.completed === fastRefreshes;
+		lastRefresh.current = {
+			started: fastRefreshStarts,
+			completed: fastRefreshes,
+		};
+		const {mutations: settled, changes: mutations} =
+			takePendingSequenceNodePathMutations(onlyWithoutFastRefresh);
+		if (settled.length === 0) {
+			return;
+		}
+
+		// Edited source gives locations another meaning, with or without a new
+		// build, and lets the reads go ahead that waited for these edits.
+		invalidateSequencePropsLocations();
+		retryCancelledSequencePropsUpdates();
+		effectMutationsToSettle.current.push(
+			...settled.map((mutation) => mutation.mutationId),
+		);
+		if (!effectRefreshInProgress.current) {
+			Internals.OptimisticEffects.settle(effectMutationsToSettle.current);
+			effectMutationsToSettle.current = [];
+		}
+
+		markDuplicationSelectionMutationsApplied(settled, fastRefreshes);
+		if (mutations.length === 0) return;
+
+		for (const mutation of mutations) remapOptimisticEffects(mutation);
+		for (const remap of mountedTimelines) {
+			remap.current(mutations, onlyWithoutFastRefresh);
+		}
+	}, [fastRefreshes, fastRefreshStarts, sourceOnlyMutations]);
 
 	return null;
 };
