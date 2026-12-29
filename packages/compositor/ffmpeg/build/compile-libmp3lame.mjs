@@ -8,6 +8,7 @@ import fs, {
 	writeFileSync,
 } from 'fs';
 import path from 'path';
+import {getAutoconfEnv} from './autoconf.mjs';
 import {PREFIX} from './const.mjs';
 
 export const enableLibMp3Lame = (isWindows) => {
@@ -39,6 +40,7 @@ export const enableLibMp3Lame = (isWindows) => {
 			.join(' '),
 		{
 			cwd: 'libmp3lame',
+			env: getAutoconfEnv(),
 			stdio: 'inherit',
 		},
 	);

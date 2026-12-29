@@ -2,6 +2,7 @@ import {execSync} from 'child_process';
 import {dir} from 'console';
 import fs, {existsSync, readFileSync, copyFileSync, mkdirSync} from 'fs';
 import path from 'path';
+import {getAutoconfEnv} from './autoconf.mjs';
 import {PREFIX} from './const.mjs';
 
 const dirname = 'opus-1.3.1';
@@ -24,7 +25,7 @@ export const enableOpus = (isWindows) => {
 			'--disable-extra-programs',
 			isWindows ? '--host=x86_64-w64-mingw32' : null,
 		].join(' '),
-		{cwd: dirname, stdio: 'inherit'},
+		{cwd: dirname, env: getAutoconfEnv(), stdio: 'inherit'},
 	);
 
 	execSync('make', {

@@ -63,9 +63,27 @@ assert(
 
 const exit2 = spawnSync(
 	ffmpegBinary,
-	['-i', 'sample-5s.webm', '-t', '1', 'out-test.mp4', '-y'],
+	[
+		'-i',
+		'sample-5s.webm',
+		'-t',
+		'1',
+		'-map',
+		'0:v:0',
+		'-map',
+		'0:a:0',
+		'-c:a',
+		'aac',
+		'-profile:a',
+		'aac_main',
+		'-aac_tns',
+		'1',
+		'out-test.mp4',
+		'-y',
+	],
 	{
 		env,
+		stdio: 'inherit',
 	},
 );
 assert(exit2.status === 0);
