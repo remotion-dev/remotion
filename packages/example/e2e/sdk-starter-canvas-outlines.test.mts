@@ -193,6 +193,220 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			await expectOnlyVisibleOutline('Cropped', 0.25);
 		});
 
+		await page.evaluate(() => {
+			const w = window as unknown as Record<string, unknown>;
+			const post = MessagePort.prototype.postMessage;
+			w.__postToPreview = post;
+			w.__statusesMode = 'newest';
+			w.__heldBundles = [];
+			MessagePort.prototype.postMessage = function (
+				this: MessagePort,
+				message: unknown,
+				...rest: [StructuredSerializeOptions?]
+			) {
+				if (!Array.isArray(message)) {
+					return post.call(this, message, ...rest);
+				}
+
+				const slowEditor = w.__statusesMode === 'slow-editor';
+				const items = message.flatMap((item) => {
+					if (slowEditor && item?.message?.method === 'apply-bundle') {
+						(w.__heldBundles as unknown[]).push(item);
+						return [];
+					}
+
+					if (item?.message?.type !== 'set-prop-statuses') {
+						return [item];
+					}
+
+					w.__statusesPort = this;
+					w.__statuses = item;
+					if (slowEditor) {
+						return [];
+					}
+
+					return w.__statusesMode === 'none'
+						? [{...item, message: {type: 'set-prop-statuses', statuses: {}}}]
+						: [item];
+				});
+				return items.length === 0 ? undefined : post.call(this, items, ...rest);
+			};
+		});
+
+		await test.step('the inspector enters crop mode, and the crop handles crop the layer, twice in a row and while statuses are not known', async () => {
+			const cropped = preview.getByText('Cropped', {exact: true});
+			const cropHandles = preview.locator('rect[data-crop-handle]');
+			const scaleEdges = preview.locator('line[data-scale-edge]');
+			const cropButton = page.getByRole('button', {name: 'Crop', exact: true});
+			const start = await cropped.boundingBox();
+			if (!start) throw new Error('Expected Cropped in the preview');
+			const scale = start.width / 200;
+			const getHandle = async (handle: string) => {
+				const box = await preview
+					.locator(`rect[data-crop-handle="${handle}"]`)
+					.boundingBox();
+				if (!box) throw new Error(`Expected the ${handle} crop handle`);
+				return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+			};
+			const toLayer = ({x, y}: {x: number; y: number}) => [
+				Math.round((x - start.x) / scale),
+				Math.round((y - start.y) / scale),
+			];
+			const dragHandle = async (
+				handle: string,
+				deltaX: number,
+				deltaY: number,
+				beforeRelease: (() => Promise<void>) | null,
+			) => {
+				const {x, y} = await getHandle(handle);
+				await page.mouse.move(x, y);
+				await page.mouse.down();
+				await page.mouse.move(x + deltaX * scale, y + deltaY * scale, {
+					steps: 3,
+				});
+				await beforeRelease?.();
+				await page.mouse.up();
+			};
+			const expectCropped = (source: string) =>
+				expect
+					.poll(async () => {
+						let written = (await getSource('Cropped')) ?? '';
+						for (const [pattern, tolerance] of [
+							[/cropLeft=\{([\d.]+)\}/, 0.006],
+							[/cropRight=\{([\d.]+)\}/, 0.006],
+							[/cropTop=\{([\d.]+)\}/, 0.012],
+							[/transformOrigin: '([\d.]+)%/, 0.6],
+							[/transformOrigin: '[\d.]+% ([\d.]+)%/, 0.6],
+						] as const) {
+							const actual = written.match(pattern);
+							const expected = source.match(pattern);
+							if (
+								actual &&
+								expected &&
+								Math.abs(Number(actual[1]) - Number(expected[1])) < tolerance
+							) {
+								written = written.replace(
+									actual[0],
+									actual[0].replace(actual[1], expected[1]),
+								);
+							}
+						}
+
+						return written;
+					})
+					.toBe(source);
+			const croppedSource = (cropLeft: number, props: string) =>
+				`\n\t\tcropLeft={${cropLeft}}\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 100,\n\t\t\twidth: 200,\n\t\t\theight: 100,\n\t\t\tbackground: 'skyblue',\n\t\t\ttransformOrigin: ${props}`;
+			await moveTo('Cropped', 0.6, 0.5);
+			await page.mouse.down();
+			await page.mouse.up();
+			await expect(scaleEdges).toHaveCount(4);
+			await expect
+				.poll(async () => {
+					const box = await preview
+						.locator('line[data-scale-edge="left"]')
+						.boundingBox();
+					return box === null
+						? null
+						: toLayer({x: box.x + box.width / 2, y: 0})[0];
+				})
+				.toBe(50);
+			await expect(cropButton).toHaveAttribute('aria-pressed', 'false');
+			await cropButton.click();
+			await expect(cropButton).toHaveAttribute('aria-pressed', 'true');
+			await expect(cropHandles).toHaveCount(8);
+			await expect(scaleEdges).toHaveCount(0);
+			await expect(preview.locator('circle[data-rotation-corner]')).toHaveCount(
+				0,
+			);
+			expect(toLayer(await getHandle('top-left'))).toEqual([50, 0]);
+			expect(toLayer(await getHandle('bottom-right'))).toEqual([200, 100]);
+
+			await dragHandle('right', -20, 0, async () => {
+				await expect
+					.poll(async () => toLayer(await getHandle('right')))
+					.toEqual([180, 50]);
+			});
+			await expectCropped(
+				croppedSource(
+					0.25,
+					"'57.5% 50%'\n\t\t}}\n\t\tcropRight={0.1}\n\t>Cropped",
+				),
+			);
+
+			await setStatuses('slow-editor');
+			await dragHandle('top', 0, 20, null);
+			await expect
+				.poll(async () => toLayer(await getHandle('top')))
+				.toEqual([115, 20]);
+			await dragHandle('top', 0, 20, null);
+			await setStatuses('newest');
+			await expectCropped(
+				croppedSource(
+					0.25,
+					"'57.5% 70%'\n\t\t}}\n\t\tcropRight={0.1}\n\t\tcropTop={0.4}\n\t>Cropped",
+				),
+			);
+
+			const written = await getSource('Cropped');
+			await page.locator('iframe[title="Composition preview"]').focus();
+			await dragHandle('bottom', 0, -20, async () => {
+				await expect
+					.poll(async () => toLayer(await getHandle('bottom')))
+					.toEqual([115, 80]);
+				await page.keyboard.press('Escape');
+				await expect
+					.poll(async () => toLayer(await getHandle('bottom')))
+					.toEqual([115, 100]);
+			});
+			expect(await getSource('Cropped')).toBe(written);
+
+			await setStatuses('none');
+			await moveTo('Plain', 0.5, 0.5);
+			await page.mouse.down();
+			await page.mouse.up();
+			await moveTo('Cropped', 0.7, 0.7);
+			await page.mouse.down();
+			await page.mouse.up();
+			await cropButton.click();
+			await expect(cropHandles).toHaveCount(8);
+			await dragHandle('left', 20, 0, null);
+			await page.waitForTimeout(500);
+			expect(await getSource('Cropped')).toBe(written);
+			await setStatuses('newest');
+			await dragHandle('left', 20, 0, null);
+			await expectCropped(
+				croppedSource(
+					0.35,
+					"'62.5% 70%'\n\t\t}}\n\t\tcropRight={0.1}\n\t\tcropTop={0.4}\n\t>Cropped",
+				),
+			);
+
+			await cropButton.click();
+			await expect(cropButton).toHaveAttribute('aria-pressed', 'false');
+			await expect(cropHandles).toHaveCount(0);
+			await expect(scaleEdges).toHaveCount(4);
+			await cropButton.click();
+			await expect(cropHandles).toHaveCount(8);
+
+			await page.mouse.move(5, 5);
+			await page.keyboard.press('Escape');
+			await expect(cropHandles).toHaveCount(0);
+			await moveTo('Cropped', 0.7, 0.7);
+			await page.mouse.down();
+			await page.mouse.up();
+			await moveTo('Plain', 0.5, 0.5);
+			await page.keyboard.down('ControlOrMeta');
+			await page.mouse.down();
+			await page.mouse.up();
+			await page.keyboard.up('ControlOrMeta');
+			await expect(scaleEdges).toHaveCount(8);
+			await expect(cropButton).toHaveCount(0);
+			await expect(cropHandles).toHaveCount(0);
+			await page.keyboard.press('Escape');
+			await expect(scaleEdges).toHaveCount(0);
+		});
+
 		await test.step('a press on a child over its parent selects the child', async () => {
 			await moveTo('Child', 0.5, 0.5);
 			await expectOnlyVisibleOutline('Child', 0);
@@ -246,47 +460,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 		});
 
 		await test.step('the edges of a selected layer scale it, twice in a row and while its statuses are not known', async () => {
-			await page.evaluate(() => {
-				const w = window as unknown as Record<string, unknown>;
-				const post = MessagePort.prototype.postMessage;
-				w.__postToPreview = post;
-				w.__statusesMode = 'newest';
-				w.__heldBundles = [];
-				MessagePort.prototype.postMessage = function (
-					this: MessagePort,
-					message: unknown,
-					...rest: [StructuredSerializeOptions?]
-				) {
-					if (!Array.isArray(message)) {
-						return post.call(this, message, ...rest);
-					}
-
-					const slowEditor = w.__statusesMode === 'slow-editor';
-					const items = message.flatMap((item) => {
-						if (slowEditor && item?.message?.method === 'apply-bundle') {
-							(w.__heldBundles as unknown[]).push(item);
-							return [];
-						}
-
-						if (item?.message?.type !== 'set-prop-statuses') {
-							return [item];
-						}
-
-						w.__statusesPort = this;
-						w.__statuses = item;
-						if (slowEditor) {
-							return [];
-						}
-
-						return w.__statusesMode === 'none'
-							? [{...item, message: {type: 'set-prop-statuses', statuses: {}}}]
-							: [item];
-					});
-					return items.length === 0
-						? undefined
-						: post.call(this, items, ...rest);
-				};
-			});
 			const plain = preview.getByText('Plain', {exact: true});
 			const rightEdge = preview.locator('line[data-scale-edge="right"]');
 			const getRightEdgeX = async () => {

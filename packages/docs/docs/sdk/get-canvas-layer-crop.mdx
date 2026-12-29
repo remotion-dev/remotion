@@ -1,0 +1,116 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-crop.png
+title: getCanvasLayerCrop()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerCrop()
+
+Reads the crop of a [layer](/docs/sdk/layers) from its `cropLeft`, `cropRight`, `cropTop` and `cropBottom` props, and checks whether it can be cropped by changing them. Pass the result to [`startCanvasLayerCropDrag()`](/docs/sdk/start-canvas-layer-crop-drag), which crops the layer while a handle of its outline is dragged.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example checks whether a "Crop" menu item of a layer should be enabled. A layer whose prop status is not known yet keeps the item, because the status can arrive without a new render. The press on a crop handle calls the function again, and no drag starts while the status is still not known.
+
+```ts twoslash title="can-crop.ts"
+// @moduleResolution: bundler
+import {getCanvasLayerCrop, type EditorLayer, type EditorSequencePropStatusResolver} from '@remotion/sdk';
+
+export const canCrop = ({
+  layer,
+  playhead,
+  getSequencePropStatuses,
+}: {
+  layer: EditorLayer;
+  playhead: number;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+}) => {
+  const {reason} = getCanvasLayerCrop({
+    layer,
+    frame: playhead,
+    keyframeFrame: null,
+    getSequencePropStatuses,
+    getOptimisticValues: null,
+  });
+  return reason === null || reason === 'status-unknown';
+};
+```
+
+The `crop` of the result can also be returned from [`getTargets()`](/docs/sdk/use-canvas-outlines#gettargets) of `useCanvasOutlines()`, so that the outline of a cropped layer only covers its visible part. See the example of [`startCanvasLayerCropDrag()`](/docs/sdk/start-canvas-layer-crop-drag).
+
+## Parameters
+
+An object with the following properties:
+
+### layer
+
+The layer to crop, as an `EditorLayer` object from [`controller.layers`](/docs/sdk/create-editor-controller#layers), or as a target of [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). Pass it as it is, not as a copy of some of its fields. Inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`.
+
+### frame
+
+The frame of the composition at which the crop is read, for example the position of the playhead.
+
+### keyframeFrame
+
+The frame of the composition at which a drag adds a keyframe to an animated crop, or `null` to add it at [`frame`](#frame). Pass the `displayFrame` of [`getCanvasSelectionHandleMode()`](/docs/sdk/get-canvas-selection-handle-mode) to crop at a selected keyframe.
+
+### getSequencePropStatuses
+
+An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. The function calls it with the `nodePathInfo` of the layer and the keys of the props to read. It returns how these props are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be cropped yet.
+
+Besides the four crop props, the function reads `style.transformOrigin`, which a drag moves with the center of the crop.
+
+### getOptimisticValues
+
+A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The crop is then read from these values instead of from the source code. Pass `null` if none are set.
+
+The controller does not return the values it was given. To read the crop that a drag previews, keep the values that you pass to [`set()`](/docs/sdk/create-editor-controller#set) until you clear them, and return them here.
+
+## Return value
+
+A `CanvasLayerCrop` object with the following properties. It can be sent with `postMessage()`.
+
+### crop
+
+The crop of the layer in fractions of its width and height, as `{left, right, top, bottom}`. Each value is between `0` and `1`. If the left and right crop together are `1` or more, both are `0.5`, and the same for the top and bottom crop.
+
+A crop prop that is not written in the source code is read from the default value in the [schema](/docs/interactivity-schema). A crop that is computed in the source code is read from the value that the layer currently renders. The crop is also read if the layer cannot be cropped.
+
+### reason
+
+`null` if the layer can be cropped, or a code that says why it cannot be cropped. Its type is exported as `CanvasLayerCropReason`. The codes are not meant to be shown to users. The application writes the text.
+
+| Code                    | The layer cannot be cropped because                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                     |
+| `no-crop-prop`          | Its component has no number field for one of the four crop props in its [schema](/docs/interactivity-schema), or not with the current values of its props. |
+| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for one of the crop props.                                                                        |
+| `computed`              | One of the crop props is computed in the source code, for example by a function call or from a variable.                                                   |
+| `unsupported-keyframes` | One of the crop props is animated with another function than [`interpolate()`](/docs/interpolate).                                                         |
+
+If several reasons apply, the function returns the first one in the order of this table. For `status-unknown`, `computed` and `unsupported-keyframes`, the props are checked in the order `cropLeft`, `cropRight`, `cropTop`, `cropBottom`.
+
+### start
+
+Where a drag starts from, for [`startCanvasLayerCropDrag()`](/docs/sdk/start-canvas-layer-crop-drag), or `null` if [`reason`](#reason) is not `null`. Pass the whole object, not a copy of some of its fields.
+
+## Known issues
+
+- An animated crop is read at [`frame`](#frame), but a drag adds its keyframe at [`keyframeFrame`](#keyframeframe). If they differ, the drag starts from the crop at the playhead and writes it at the selected keyframe. [Issue #14990](https://github.com/remotion-dev/remotion/issues/14990)
+- If the props of a layer are animated with differently shifted frames, for example `interpolate(frame - 10, ...)` for `cropLeft` and `interpolate(frame, ...)` for `style.transformOrigin`, a drag places the keyframes of all crop props with the shift of the first animated prop, so a keyframe can land on another frame than the one at [`keyframeFrame`](#keyframeframe). [Issue #14991](https://github.com/remotion-dev/remotion/issues/14991)
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-crop.ts)
+- [`startCanvasLayerCropDrag()`](/docs/sdk/start-canvas-layer-crop-drag)
+- [`getCanvasSelectionHandleMode()`](/docs/sdk/get-canvas-selection-handle-mode)
+- [`getCanvasLayerRotation()`](/docs/sdk/get-canvas-layer-rotation)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)

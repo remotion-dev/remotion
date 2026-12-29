@@ -32,7 +32,7 @@ const SelectionInspector: React.FC = () => {
     const keys = new Set(
       selection.selectedItems.map((item) =>
         getEditorSelectionItemKey(
-          item.type === "sequence-effect"
+          item.type === "sequence-effect" || item.type === "sequence-prop"
             ? { type: "sequence", nodePathInfo: item.nodePathInfo }
             : item,
         ),

@@ -109,6 +109,19 @@ export {
 	startCanvasLayerRotationSurfaceDrag,
 } from './canvas-layer-rotation';
 export type {SelectedOutlineRotationDragState} from './canvas-layer-rotation';
+export {canEditSelectedOutlineCrop, cropFieldKeys} from './canvas-layer-crop';
+export type {
+	SelectedOutlineCropEdge,
+	SelectedOutlineCropField,
+} from './canvas-layer-crop';
+export {
+	getKeyframeOrEasingField,
+	getSelectedCropInfo,
+} from './canvas-handle-mode';
+export type {
+	SelectedCropInfo,
+	SelectedRotationInfo,
+} from './canvas-handle-mode';
 export {propStatusHas3DTransformValue} from './transform-3d-mode';
 export {
 	axisValueToUv,

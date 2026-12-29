@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  getCanvasSelectionHandleMode,
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
   getEditorKeyframeValueChange,
@@ -12,6 +13,7 @@ import {
   parseEditorTranslateWithUnits,
   serializeEditorRotation,
   serializeEditorTranslate,
+  useEditorSelection,
 } from "@remotion/sdk";
 import { getNodeProps, type SequencePropUpdate } from "@remotion/codemods";
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
@@ -39,6 +41,7 @@ import { isTextField } from "../shortcuts/clipboard-events";
 import { CopyMenu } from "./copy-menu";
 import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
+import { fallbackSelectionController } from "../layers/fallback-selection";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
 import { getMoveReasonText } from "../layers/move-reason";
@@ -720,7 +723,12 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
 export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
-  const { project, actions, composition } = useEditor();
+  const { project, actions, composition, host } = useEditor();
+  const { selectedItems } = useEditorSelection(
+    host?.controller.selection ?? fallbackSelectionController,
+  );
+  const cropMode =
+    getCanvasSelectionHandleMode({ selectedItems })?.mode === "crop";
   const node = getNodeReference(layer.selectionItem);
   const source = layer.source;
   const schema = getLayerSchema(layer);
@@ -866,9 +874,39 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
       <EffectsSection layer={layer} />
       {grouped.map(({ group, items }) => (
         <section key={group} className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground text-[11px] font-medium">
-            {fieldGroupLabels[group]}
-          </h3>
+          {group === "crop" ? (
+            <button
+              type="button"
+              aria-pressed={cropMode}
+              title="Show crop handles on the canvas"
+              className={cn(
+                "self-start text-[11px] font-medium",
+                cropMode
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() =>
+                host?.controller.selection.setSelectedItems([
+                  cropMode
+                    ? layer.selectionItem
+                    : {
+                        type: "sequence-prop",
+                        nodePathInfo: {
+                          ...layer.nodePathInfo,
+                          auxiliaryKeys: ["controls", "cropLeft"],
+                        },
+                        key: "cropLeft",
+                      },
+                ])
+              }
+            >
+              {fieldGroupLabels[group]}
+            </button>
+          ) : (
+            <h3 className="text-muted-foreground text-[11px] font-medium">
+              {fieldGroupLabels[group]}
+            </h3>
+          )}
           {items.map(({ key, field }) => (
             <CopyMenu
               key={key}

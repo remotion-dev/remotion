@@ -1,13 +1,16 @@
 import {PlayerInternals} from '@remotion/player';
 import {
 	EditorInternals,
+	getCanvasLayerCrop,
 	getCanvasLayerMove,
 	getCanvasLayerRotation,
 	getCanvasLayerScale,
 	getCanvasSelectableOutlines,
+	getCanvasSelectionHandleMode,
 	useCanvasOutlines,
 	type CanvasOutlineLayoutTarget,
 	type CanvasOutlineTargetsOptions,
+	type CanvasSelectionHandleMode,
 } from '@remotion/sdk';
 import React, {
 	useCallback,
@@ -17,13 +20,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {
-	Internals,
-	type GetDragOverrides,
-	type InteractivitySchema,
-	type RuntimeValueStore,
-	type TSequence,
-} from 'remotion';
+import {Internals, type RuntimeValueStore, type TSequence} from 'remotion';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
@@ -41,11 +38,8 @@ import {
 import {Transform3DModeStateContext} from '../state/transform-3d-mode';
 import {getSelectedOutlineActiveSchema} from './selected-outline-drag';
 import {
-	getSelectedCropInfo,
 	getSelectedEffectFieldsBySequenceKey,
-	getSelectedRotationInfo,
 	getSelectedSequenceKeys,
-	getSelectedTransformOriginInfo,
 	getSequenceKeysContainingSelection,
 } from './selected-outline-measurement';
 import type {
@@ -54,16 +48,12 @@ import type {
 } from './selected-outline-move';
 import {orderOutlinesForRendering} from './selected-outline-order';
 import {
-	canEditSelectedOutlineCrop,
-	cropFieldKeys,
 	rotateFieldKey,
 	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
 	type GetSelectedOutlineRotation,
 	type GetSelectedOutlineScale,
-	type SelectedOutlineCropDragTarget,
-	type SelectedOutlineCropFieldKey,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineSelection,
 	type SelectedOutlineTarget,
@@ -103,9 +93,6 @@ export {
 	compensateTranslateForTransformOrigin,
 	getSelectedOutline3DRotationDragValues,
 	getSelectedOutlineActiveSchema,
-	getSelectedOutlineCropDragChanges,
-	getSelectedOutlineCropDragValues,
-	getSelectedOutlineCropFollowingTransformOrigin,
 	getSelectedOutlineRotationDragChanges,
 	getSelectedOutlineRotationDragStates,
 	getSelectedOutlineRotationDragValues,
@@ -131,84 +118,6 @@ export {
 	getSelectedSequenceKeys,
 	getTransformedSvgViewportPoints,
 } from './selected-outline-measurement';
-
-const getEffectiveCropValue = ({
-	activeSchema,
-	dragOverrides,
-	fieldKey,
-	frame,
-	propStatuses,
-	runtimeValues,
-}: {
-	readonly activeSchema: InteractivitySchema | null;
-	readonly dragOverrides: ReturnType<GetDragOverrides>;
-	readonly fieldKey: string;
-	readonly frame: number;
-	readonly propStatuses: ReturnType<typeof Internals.getPropStatusesCtx>;
-	readonly runtimeValues: Readonly<Record<string, unknown>>;
-}): number => {
-	const fieldSchema = activeSchema?.[fieldKey];
-	if (fieldSchema?.type !== 'number') {
-		return 0;
-	}
-
-	const propStatus = propStatuses?.[fieldKey];
-	const value =
-		propStatus?.status === 'static' || propStatus?.status === 'keyframed'
-			? Internals.getEffectiveVisualModeValue({
-					propStatus,
-					dragOverrideValue: dragOverrides[fieldKey],
-					defaultValue: fieldSchema.default,
-					frame,
-					shouldResortToDefaultValueIfUndefined: true,
-				})
-			: (runtimeValues[fieldKey] ?? fieldSchema.default);
-
-	return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-};
-
-const getCropDragFields = ({
-	activeSchema,
-	cropValues,
-	propStatuses,
-}: {
-	readonly activeSchema: InteractivitySchema | null;
-	readonly cropValues: Record<SelectedOutlineCropFieldKey, number>;
-	readonly propStatuses: ReturnType<typeof Internals.getPropStatusesCtx>;
-}): SelectedOutlineCropDragTarget['fields'] | null => {
-	if (
-		!canEditSelectedOutlineCrop({
-			schema: activeSchema,
-			propStatuses,
-		})
-	) {
-		return null;
-	}
-
-	const fields: Partial<SelectedOutlineCropDragTarget['fields']> = {};
-
-	for (const fieldKey of Object.values(cropFieldKeys)) {
-		const fieldSchema = activeSchema?.[fieldKey];
-		const propStatus = propStatuses?.[fieldKey];
-		const canEditStatus =
-			propStatus?.status === 'static' ||
-			(propStatus?.status === 'keyframed' &&
-				propStatus.interpolationFunction === 'interpolate');
-
-		if (fieldSchema?.type !== 'number' || !canEditStatus) {
-			return null;
-		}
-
-		fields[fieldKey] = {
-			defaultValue: fieldSchema.default,
-			fieldSchema,
-			propStatus,
-			value: cropValues[fieldKey],
-		};
-	}
-
-	return fields as SelectedOutlineCropDragTarget['fields'];
-};
 
 type SelectableOutlines = Readonly<
 	ReturnType<typeof getCanvasSelectableOutlines>
@@ -257,14 +166,12 @@ const calculateOutlineTargets = ({
 	readonly propStatuses: React.ContextType<
 		typeof Internals.VisualModePropStatusesContext
 	>['propStatuses'];
-	readonly selectedCropInfo: ReturnType<typeof getSelectedCropInfo>;
+	readonly selectedCropInfo: CanvasSelectionHandleMode | null;
 	readonly selectedEffectsBySequenceKey: ReturnType<
 		typeof getSelectedEffectFieldsBySequenceKey
 	>;
-	readonly selectedRotationInfo: ReturnType<typeof getSelectedRotationInfo>;
-	readonly selectedTransformOriginInfo: ReturnType<
-		typeof getSelectedTransformOriginInfo
-	>;
+	readonly selectedRotationInfo: CanvasSelectionHandleMode | null;
+	readonly selectedTransformOriginInfo: CanvasSelectionHandleMode | null;
 	readonly studioInteractivityEnabled: boolean;
 }): SelectedOutlineLayoutTarget[] => {
 	if (
@@ -340,41 +247,14 @@ const calculateOutlineTargets = ({
 					frame: localFrame,
 				})
 			: null;
-		const cropValues = {
-			cropLeft: getEffectiveCropValue({
-				activeSchema,
-				dragOverrides,
-				fieldKey: cropFieldKeys.left,
-				frame: localFrame,
-				propStatuses: nodePropStatuses,
-				runtimeValues,
-			}),
-			cropRight: getEffectiveCropValue({
-				activeSchema,
-				dragOverrides,
-				fieldKey: cropFieldKeys.right,
-				frame: localFrame,
-				propStatuses: nodePropStatuses,
-				runtimeValues,
-			}),
-			cropTop: getEffectiveCropValue({
-				activeSchema,
-				dragOverrides,
-				fieldKey: cropFieldKeys.top,
-				frame: localFrame,
-				propStatuses: nodePropStatuses,
-				runtimeValues,
-			}),
-			cropBottom: getEffectiveCropValue({
-				activeSchema,
-				dragOverrides,
-				fieldKey: cropFieldKeys.bottom,
-				frame: localFrame,
-				propStatuses: nodePropStatuses,
-				runtimeValues,
-			}),
-		};
-		const crop = Internals.resolveSequenceCrop(cropValues);
+		const layerCrop = getCanvasLayerCrop({
+			layer: canvasLayoutTarget,
+			frame: targetTimelinePosition,
+			keyframeFrame: selectedCropInfo?.displayFrame ?? null,
+			getSequencePropStatuses: () => sourcePropStatuses ?? null,
+			getOptimisticValues: () => dragOverrides,
+		});
+		const {crop} = layerCrop;
 		const selectedForTransformOrigin =
 			selectedTransformOriginInfo?.sequenceKey === key;
 		const selectedForCrop = selectedCropInfo?.sequenceKey === key;
@@ -411,11 +291,6 @@ const calculateOutlineTargets = ({
 			return [layoutTarget];
 		}
 
-		const cropFields = getCropDragFields({
-			activeSchema,
-			cropValues,
-			propStatuses: nodePropStatuses,
-		});
 		const canScale =
 			previewInteractive &&
 			getCanvasLayerScale({
@@ -459,16 +334,8 @@ const calculateOutlineTargets = ({
 			fieldSchema?.type === 'translate' &&
 			canTransformOriginStatus &&
 			canTransformOriginTranslateStatus;
-		const cropSourceFrame = {
-			displayFrame: selectedCropInfo?.displayFrame ?? targetTimelinePosition,
-			keyframeDisplayOffset: nodeKeyframeDisplayOffset,
-			keyframePlaybackRate,
-		};
 		const canCropDrag =
-			previewInteractive &&
-			selectedForCrop &&
-			controls !== null &&
-			cropFields !== null;
+			previewInteractive && selectedForCrop && layerCrop.reason === null;
 		return [
 			{
 				...layoutTarget,
@@ -497,24 +364,9 @@ const calculateOutlineTargets = ({
 								},
 							}
 						: null,
-				canCrop: previewInteractive && controls !== null && cropFields !== null,
+				canCrop: previewInteractive && layerCrop.reason === null,
 				cropDrag: canCropDrag
-					? {
-							clientId: connectedClientId,
-							fields: cropFields,
-							nodePath,
-							schema: controls.schema,
-							sourceFrame: cropSourceFrame,
-							transformOrigin:
-								transformOriginFieldSchema?.type === 'transform-origin' &&
-								transformOriginPropStatus !== undefined
-									? {
-											defaultValue: transformOriginFieldSchema.default,
-											propStatus: transformOriginPropStatus ?? null,
-											value: transformOriginValueForRotation,
-										}
-									: null,
-						}
+					? {crop: layerCrop, clientId: connectedClientId}
 					: null,
 				canScale,
 				rotationDrag,
@@ -765,18 +617,18 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		() => getSelectedEffectFieldsBySequenceKey(selectedItems),
 		[selectedItems],
 	);
-	const selectedTransformOriginInfo = useMemo(
-		() => getSelectedTransformOriginInfo(selectedItems),
+	const selectionHandleMode = useMemo(
+		() => getCanvasSelectionHandleMode({selectedItems}),
 		[selectedItems],
 	);
-	const selectedRotationInfo = useMemo(
-		() => getSelectedRotationInfo(selectedItems),
-		[selectedItems],
-	);
-	const selectedCropInfo = useMemo(
-		() => getSelectedCropInfo(selectedItems),
-		[selectedItems],
-	);
+	const selectedTransformOriginInfo =
+		selectionHandleMode?.mode === 'transform-origin'
+			? selectionHandleMode
+			: null;
+	const selectedRotationInfo =
+		selectionHandleMode?.mode === 'rotation' ? selectionHandleMode : null;
+	const selectedCropInfo =
+		selectionHandleMode?.mode === 'crop' ? selectionHandleMode : null;
 	const getSelectableOutlines = useMemo(() => {
 		// Resolve source identities once per sequence snapshot, on first demand.
 		// Playback only filters the cached candidates by their visible range.

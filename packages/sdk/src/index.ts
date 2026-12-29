@@ -97,6 +97,17 @@ export type {
 	CanvasLayerRotation,
 	CanvasLayerRotationReason,
 } from './canvas-layer-rotation';
+export {
+	getCanvasLayerCrop,
+	startCanvasLayerCropDrag,
+} from './canvas-layer-crop';
+export type {
+	CanvasLayerCrop,
+	CanvasLayerCropHandle,
+	CanvasLayerCropReason,
+} from './canvas-layer-crop';
+export {getCanvasSelectionHandleMode} from './canvas-handle-mode';
+export type {CanvasSelectionHandleMode} from './canvas-handle-mode';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {
 	CanvasOutlines,
@@ -286,4 +297,8 @@ export type {
 	TimelineTrimLimitReason,
 	SelectedOutlineScaleDragState,
 	SelectedOutlineRotationDragState,
+	SelectedOutlineCropEdge,
+	SelectedOutlineCropField,
+	SelectedCropInfo,
+	SelectedRotationInfo,
 } from './editor-internals';
