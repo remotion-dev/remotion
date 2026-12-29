@@ -73,7 +73,7 @@ import {useSelectAsset} from './use-select-asset';
 const getTabLabel = (content: CanvasContent): string => {
 	switch (content.type) {
 		case 'new':
-			return 'New';
+			return 'New tab';
 		case 'settings':
 			return 'Settings';
 		case 'composition':
@@ -548,7 +548,9 @@ const CanvasTab: React.FC<{
 				{tabLabel}
 			</button>
 			<InlineAction
-				aria-label={`Close ${label} tab`}
+				aria-label={
+					tab.type === 'new' ? `Close ${label}` : `Close ${label} tab`
+				}
 				className={`__remotion-canvas-tab-close ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 				onClick={(event) => {
 					event.stopPropagation();

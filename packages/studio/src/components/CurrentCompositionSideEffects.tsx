@@ -37,7 +37,7 @@ export const TitleUpdater: React.FC = () => {
 		}
 
 		if (canvasContent.type === 'new') {
-			setCurrentCanvasContentId('New');
+			setCurrentCanvasContentId('New tab');
 			return;
 		}
 
