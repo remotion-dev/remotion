@@ -5,6 +5,7 @@ import type {
 	DuplicateEffectRequest,
 	DuplicateEffectResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -103,9 +104,7 @@ export const duplicateEffectHandler: ApiHandler<
 				null,
 			);
 
-			const effectDescription = getDuplicatedEffectDescription(
-				updates.flatMap((update) => update.effectLabels),
-			);
+			const allEffectLabels = updates.flatMap((update) => update.effectLabels);
 			pushTransactionToUndoStack({
 				snapshots: updates.map((update) => ({
 					filePath: update.absolutePath,
@@ -116,7 +115,7 @@ export const duplicateEffectHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Duplicate ${effectDescription}`,
+				actionLabel: `${getHistoryEffectLabel(allEffectLabels.length, allEffectLabels[0])} Duplication`,
 				entryType: 'duplicate-effect',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

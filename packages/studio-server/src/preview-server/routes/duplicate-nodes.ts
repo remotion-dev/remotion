@@ -103,7 +103,7 @@ export const duplicateNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				actionLabel: `Duplicate ${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])}`,
+				actionLabel: `${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])} Duplication`,
 				entryType: 'duplicate-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

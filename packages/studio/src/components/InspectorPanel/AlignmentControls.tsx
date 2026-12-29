@@ -173,12 +173,12 @@ const AlignmentControlsUnmemoized: React.FC<{
 			}
 
 			const actionLabels = {
-				left: 'Align left',
-				'center-h': 'Align center horizontally',
-				right: 'Align right',
-				top: 'Align top',
-				'center-v': 'Align center vertically',
-				bottom: 'Align bottom',
+				left: 'Left Alignment',
+				'center-h': 'Horizontal Centering',
+				right: 'Right Alignment',
+				top: 'Top Alignment',
+				'center-v': 'Vertical Centering',
+				bottom: 'Bottom Alignment',
 			};
 
 			const preview = createCanvasDragPreview({

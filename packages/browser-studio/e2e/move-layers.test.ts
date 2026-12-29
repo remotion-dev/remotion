@@ -222,7 +222,7 @@ test('selected layers move together with their keyframes', async ({page}) => {
 		await expect(selection).toBeVisible();
 		await studio.getByRole('button', {name: 'Undo', exact: true}).hover();
 		await expect(studio.getByRole('tooltip')).toContainText(
-			'Undo · Move items',
+			'Undo Multi-Item Move',
 		);
 		await undo();
 	});

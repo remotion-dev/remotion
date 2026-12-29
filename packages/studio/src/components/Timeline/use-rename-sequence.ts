@@ -156,7 +156,7 @@ export const useRenameSequence = ({
 				],
 				setPropStatuses,
 				clientId,
-				actionLabel: 'Rename item',
+				actionLabel: 'Item Rename',
 			});
 		},
 		[

@@ -814,7 +814,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
-						actionLabel: 'Delete asset',
+						actionLabel: 'Asset Deletion',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -898,7 +898,7 @@ export const createBrowserStudioProjectController = ({
 
 				applyProjectMutation(
 					{
-						actionLabel: 'Rename asset',
+						actionLabel: 'Asset Rename',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
@@ -955,7 +955,7 @@ export const createBrowserStudioProjectController = ({
 						: new Uint8Array(contents.slice(0));
 				applyProjectMutation(
 					{
-						actionLabel: 'Write asset',
+						actionLabel: 'Asset Save',
 						nodePathMutationFiles: null,
 						timelineSelection: null,
 						undoRedoNavigation: null,
