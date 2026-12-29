@@ -376,10 +376,20 @@ test('column rule width alone does not require a paragraph image', () => {
 });
 
 test('rotates wrapped highlights and their shadows with each line', async () => {
+	const boxShadow = '10px 0 blue, inset 8px 0 lime';
+	const variants = {
+		clone: {
+			boxShadow,
+			boxDecorationBreak: 'clone',
+			WebkitBoxDecorationBreak: 'clone',
+		},
+		slice: {boxShadow},
+		plain: {},
+	} as const;
 	const {check, read} = await renderOpaquePixels(
 		{
 			id: 'RotatedHighlight',
-			width: 192,
+			width: 288,
 			height: 180,
 			fps: 30,
 			durationInFrames: 1,
@@ -393,7 +403,7 @@ test('rotates wrapped highlights and their shadows with each line', async () => 
 						font: 'bold 20px/32px Arial',
 					}}
 				>
-					{(['clone', 'slice'] as const).map((mode, index) => (
+					{Object.entries(variants).map(([mode, decoration], index) => (
 						<div
 							key={mode}
 							style={{
@@ -411,10 +421,7 @@ test('rotates wrapped highlights and their shadows with each line', async () => 
 									backgroundColor: 'orange',
 									borderRadius: 4,
 									padding: '2px 4px',
-									WebkitBoxDecorationBreak: mode,
-									boxDecorationBreak: mode,
-									boxShadow:
-										mode === 'clone' ? '10px 0 blue, inset 8px 0 lime' : 'none',
+									...decoration,
 								}}
 							>
 								here and continue
@@ -432,17 +439,25 @@ test('rotates wrapped highlights and their shadows with each line', async () => 
 	// first fragment and after the second must keep the black background.
 	const black = [0, 0, 0];
 	const orange = [255, 165, 0];
-	for (const x of [80, 176]) {
+	for (const x of [80, 176, 272]) {
 		check(x, 20, black);
 		check(x, 88, orange);
 		check(x - 32, 40, orange);
 		check(x - 32, 135, black);
 	}
 
-	// Cloned highlights have separate inner and outer shadows on each line.
+	// A clone casts a shadow at both ends of every fragment. A slice
+	// only casts one at the start of the first and end of the last.
+	const line = (x: number) => Array.from({length: 180}, (_, y) => read(x, y));
+	const inner = [0, 255, 0];
+	const outer = [0, 0, 255];
 	for (const x of [80, 48]) {
-		const line = Array.from({length: 180}, (_, y) => read(x, y));
-		expect(line).toContainEqual([0, 255, 0]);
-		expect(line).toContainEqual([0, 0, 255]);
+		expect(line(x)).toContainEqual(inner);
+		expect(line(x)).toContainEqual(outer);
 	}
+
+	expect(line(176)).toContainEqual(inner);
+	expect(line(176)).not.toContainEqual(outer);
+	expect(line(144)).not.toContainEqual(inner);
+	expect(line(144)).toContainEqual(outer);
 });
