@@ -83,8 +83,8 @@ const clip = (studio: FrameLocator, name: string) =>
 
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
-		.locator('[draggable]:not(section[aria-label="Effects"] *)')
-		.filter({has: studio.getByRole('group', {name, exact: true})});
+		.getByRole('region', {name: 'Timeline', exact: true})
+		.getByRole('group', {name, exact: true});
 
 const inspectorEffect = (studio: FrameLocator, name: string) =>
 	studio
@@ -134,7 +134,7 @@ export const RemotionRoot = () => (
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
 	await studio.locator('[data-compname="Layers"]').click();
-	await expect(clip(studio, firstLayer)).toBeVisible();
+	await expect(clip(studio, firstLayer).first()).toBeVisible();
 	return studio;
 };
 
@@ -159,6 +159,7 @@ const layerRow = (studio: FrameLocator, name: string) =>
 const dropEffect = (
 	target: ReturnType<FrameLocator['locator']>,
 	effect: {name: string; config: Record<string, unknown>},
+	link: string | null = null,
 ) => {
 	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
 		type: 'effect',
@@ -169,24 +170,57 @@ const dropEffect = (
 		(dropTarget, data) => {
 			const dataTransfer = new DataTransfer();
 			dataTransfer.setData(data.mimeType, data.payload);
+			if (data.link !== null) {
+				dataTransfer.setData('text/uri-list', data.link);
+			}
+
+			const {left, top, width, height} = dropTarget.getBoundingClientRect();
 			for (const type of ['dragenter', 'dragover', 'drop']) {
 				dropTarget.dispatchEvent(
 					new DragEvent(type, {
 						bubbles: true,
 						cancelable: true,
+						clientX: left + width / 2,
+						clientY: top + height / 2,
 						dataTransfer,
 					}),
 				);
 			}
 		},
-		{mimeType, payload},
+		{mimeType, payload, link},
 	);
 };
+
+test('adds an effect from a link to an existing layer in a conditional composition', async ({
+	page,
+}) => {
+	const studio = await openLayers(
+		page,
+		`import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers = ({hidden = false}: {hidden?: boolean}) =>
+	hidden ? null : (
+		<AbsoluteFill>
+			<Solid name="Single" width={200} height={100} color="black" />
+		</AbsoluteFill>
+	);
+`,
+	);
+	await clip(studio, 'Single').click();
+	await dropEffect(
+		studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
+		{name: 'brightness', config: {amount: 0.5}},
+		'https://www.remotion.dev/docs/effects/brightness',
+	);
+	await expect
+		.poll(() => readSource(page))
+		.toMatch(/effects=\{\[\s*brightness\(/);
+});
 
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();
 	if (!box) throw new Error('Expected a row');
-	return {x: box.x + 40, y: box.y + box.height / 2, top: box.y};
+	return {x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y};
 };
 
 test('effects of one layer are added, reordered and deleted', async ({
@@ -589,14 +623,20 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 			const getSequences = tools.get('get_sequences');
 			const deleteEffect = tools.get('delete_effect');
 			if (!getSequences || !deleteEffect) throw new Error('Expected tools');
-			const {sequences} = (await getSequences.execute({})) as {
-				sequences: {sequenceId: string; name: string | null}[];
+			const {sequences, tabId} = (await getSequences.execute({})) as {
+				tabId: string;
+				sequences: {
+					sequenceId: string;
+					name: string | null;
+					effects: {effectId: string}[];
+				}[];
 			};
 			const single = sequences.find(({name}) => name === 'Single');
 			if (!single) throw new Error('Expected the layer Single');
 			return deleteEffect.execute({
+				tabId,
 				sequenceId: single.sequenceId,
-				effectIndex: 0,
+				effectId: single.effects[0].effectId,
 			});
 		});
 		expect(result).toMatchObject({status: 'success'});
@@ -705,6 +745,63 @@ export const Layers: React.FC = () => (
 	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
 });
 
+for (const [layout, copies] of [
+	[
+		'overlapping',
+		`{[0, 1].map((i) => (
+			<Solid key={i} name="Twin" width={100} height={100} color="gray" durationInFrames={i === 0 ? 30 : 100} effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+		))}`,
+	],
+	[
+		'series',
+		`<Series>
+			{[0, 1].map((i) => (
+				<Series.Sequence key={i} durationInFrames={i === 0 ? 30 : 100} layout="none">
+					<Solid name="Twin" width={100} height={100} color="gray" effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+				</Series.Sequence>
+			))}
+		</Series>`,
+	],
+] as const) {
+	test(`the effects of the first of several ${layout} copies of a layer come back after seeking past it and back`, async ({
+		page,
+	}) => {
+		const studio = await openLayers(
+			page,
+			`import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {Series, Solid, useCurrentFrame} from 'remotion';
+
+// Every copy rerenders on each frame, with new effects arrays.
+export const Layers: React.FC = () => {
+	useCurrentFrame();
+	return (
+		<>
+		${copies}
+		</>
+	);
+};
+`,
+			'Twin',
+		);
+		const seek = async (frame: number) => {
+			await page.keyboard.press('g');
+			await studio.locator('input:focus').fill(String(frame));
+			await studio.locator('input:focus').press('Enter');
+			await expect(studio.locator('input:focus')).toHaveCount(0);
+		};
+
+		await seek(5);
+		await clip(studio, 'Twin').first().click();
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+		await seek(50);
+		await seek(5);
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+		await clip(studio, 'Twin').first().click();
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+	});
+}
+
 test('effects are copied, cut and pasted', async ({context, page}) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const file = "/project/src/Editor's cut/Clipboard.tsx";
@@ -761,7 +858,6 @@ ${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name)
 				),
 			)
 			.toBe(getSource());
-	// The clipboard is written after the key press.
 	const copy = async (text: string) => {
 		await page.keyboard.press('ControlOrMeta+c');
 		await expect
@@ -916,162 +1012,142 @@ export const RemotionRoot = () => (
 		await expectSource();
 	});
 
-	await test.step('a second cut before the first one reached the clipboard deletes nothing else', async () => {
-		await studio.locator('body').evaluate(() => {
-			const studioWindow = window as typeof window & {
-				__releaseClipboard: () => void;
-			};
-			const {clipboard} = navigator;
-			const write = clipboard.write.bind(clipboard);
-			const gate = new Promise<void>((resolve) => {
-				studioWindow.__releaseClipboard = resolve;
-			});
-			clipboard.write = (items) => gate.then(() => write(items));
-		});
+	await test.step('a second cut or delete acts on the next selected effect', async () => {
 		const [invert, brightness] = effects.Target;
-		await inspectorEffect(studio, 'invert()').click();
-		await page.keyboard.press('ControlOrMeta+x');
-		await page.keyboard.press('ControlOrMeta+x');
-		await expectSource();
-		await studio.locator('body').evaluate(() => {
-			(
-				window as unknown as {__releaseClipboard: () => void}
-			).__releaseClipboard();
-		});
-		effects.Target = [brightness];
-		await expectSource();
-		await page.keyboard.press('ControlOrMeta+v');
-		effects.Target = [invert, brightness];
-		await expectSource();
+		for (const key of ['ControlOrMeta+x', 'Backspace']) {
+			await inspectorEffect(studio, 'invert()').click();
+			await page.keyboard.press('ControlOrMeta+x');
+			await page.keyboard.press(key);
+			effects.Target = [];
+			await expectSource();
 
-		await inspectorEffect(studio, 'invert()').click();
-		await page.keyboard.press('ControlOrMeta+x');
-		effects.Target = [brightness];
-		await expectSource();
-		await page.keyboard.press('ControlOrMeta+v');
-		effects.Target = [invert, brightness];
-		await expectSource();
-	});
-
-	await test.step('a delete or paste right after a cut does not make the cut delete another effect', async () => {
-		const holdClipboard = () =>
-			studio.locator('body').evaluate(() => {
-				const studioWindow = window as typeof window & {
-					__releaseClipboard: () => void;
-				};
-				const {clipboard} = navigator;
-				const write = clipboard.write.bind(clipboard);
-				const gate = new Promise<void>((resolve) => {
-					studioWindow.__releaseClipboard = resolve;
-				});
-				clipboard.write = (items) => gate.then(() => write(items));
-			});
-		const releaseClipboard = () =>
-			studio.locator('body').evaluate(() => {
-				(
-					window as unknown as {__releaseClipboard: () => void}
-				).__releaseClipboard();
-			});
-		const readHtml = () =>
-			page.evaluate(async () => {
+			const html = await page.evaluate(async () => {
 				const [item] = await navigator.clipboard.read();
 				return (await item.getType('text/html')).text();
 			});
+			const callee = key === 'Backspace' ? 'invert' : 'brightness';
+			expect(html).toContain(encodeURIComponent(`"callee":"${callee}"`));
+
+			for (const list of [[brightness], [invert, brightness]]) {
+				await page.keyboard.press('ControlOrMeta+z');
+				effects.Target = list;
+				await expectSource();
+			}
+		}
+	});
+
+	await test.step('pasting immediately after a cut uses the new effect', async () => {
 		const [invert, brightness] = effects.Target;
+		for (const previous of ['invert', 'svg']) {
+			if (previous === 'svg') {
+				await page.evaluate(() =>
+					navigator.clipboard.writeText(
+						'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+					),
+				);
+			}
 
-		await holdClipboard();
-		await inspectorEffect(studio, 'invert()').click();
-		await page.keyboard.press('ControlOrMeta+x');
-		await page.keyboard.press('Backspace');
-		effects.Target = [brightness];
-		await expectSource();
-		await releaseClipboard();
-		await expect(
-			studio.getByText(
-				'The project changed during the cut. The effects are in the clipboard.',
-			),
-		).toBeVisible();
-		await expectSource();
-		await page.keyboard.press('ControlOrMeta+v');
-		effects.Target = [invert, brightness];
-		await expectSource();
+			await inspectorEffect(studio, 'brightness()').click();
+			await page.keyboard.press('ControlOrMeta+x');
+			await page.keyboard.press('ControlOrMeta+v');
 
-		for (const list of [[brightness], [invert, brightness]]) {
+			// Undo just the paste to verify the cut happened first.
 			await page.keyboard.press('ControlOrMeta+z');
-			effects.Target = list;
+			effects.Target = [invert];
+			await expectSource();
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			effects.Target = [invert, brightness];
 			await expectSource();
 		}
+	});
 
-		const cutInvert = await readHtml();
-		const withBrightness = getSource();
-		effects.Target = [invert];
-		const withoutBrightness = getSource();
-		effects.Target = [invert, brightness];
-		await page.evaluate(() => {
-			const w = window as typeof window & {
-				__browserStudioProject: unknown;
-				__savedSources: string[];
-			};
-			let project = w.__browserStudioProject;
-			w.__savedSources = [];
-			Object.defineProperty(w, '__browserStudioProject', {
-				configurable: true,
-				get: () => project,
-				set: (next: {files: Record<string, string>}) => {
-					project = next;
-					w.__savedSources.push(
-						next.files["/project/src/Editor's cut/Clipboard.tsx"],
-					);
-				},
-			});
+	await test.step('pasting immediately after a copy uses the copied effect', async () => {
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		// The copy is complete when the key press is, without the Clipboard API.
+		await studio.locator('body').evaluate(() => {
+			const {clipboard} = navigator;
+			clipboard.writeText = () => new Promise(() => {});
+			clipboard.write = () => new Promise(() => {});
 		});
-		await holdClipboard();
-		await inspectorEffect(studio, 'brightness()').click();
-		await page.keyboard.press('ControlOrMeta+x');
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+c');
 		await page.keyboard.press('ControlOrMeta+v');
-		await releaseClipboard();
-		await expect.poll(readHtml).not.toBe(cutInvert);
-		// The cut deletes the effect first, then the paste adds it back.
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						(window as typeof window & {__savedSources: string[]})
-							.__savedSources,
-				),
-			)
-			.toEqual([withoutBrightness, withBrightness]);
+		effects.Target = [invert, brightness, invert];
+		await expectSource();
+		await expect(studio.getByText('Copied effect to clipboard')).toBeVisible();
 		await page.keyboard.press('ControlOrMeta+z');
-		effects.Target = [invert];
-		await expectSource();
-		await page.keyboard.press('ControlOrMeta+Shift+z');
 		effects.Target = [invert, brightness];
 		await expectSource();
-
-		// The clipboard holds an SVG until the cut is written.
-		await page.evaluate(() =>
-			navigator.clipboard.writeText(
-				'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
-			),
-		);
-		await page.evaluate(() => {
-			(window as typeof window & {__savedSources: string[]}).__savedSources =
-				[];
+		await studio.locator('body').evaluate(() => {
+			const clipboard = navigator.clipboard as Partial<Clipboard>;
+			delete clipboard.writeText;
+			delete clipboard.write;
 		});
-		await holdClipboard();
-		await inspectorEffect(studio, 'brightness()').click();
-		await page.keyboard.press('ControlOrMeta+x');
-		await page.keyboard.press('ControlOrMeta+v');
-		await releaseClipboard();
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						(window as typeof window & {__savedSources: string[]})
-							.__savedSources,
-				),
-			)
-			.toEqual([withoutBrightness, withBrightness]);
+	});
+
+	await test.step('a selected effect enables copy without a text selection, highlighted text is copied instead', async () => {
+		// Safari fires the copy event without a text selection only when
+		// `beforecopy` is canceled.
+		const cancelBeforeCopy = (target: 'none' | 'input' | 'text') =>
+			studio.locator('body').evaluate((body, kind) => {
+				const node = document.createElement(kind === 'input' ? 'input' : 'p');
+				node.textContent = 'Highlighted text';
+				body.append(node);
+				if (kind === 'input') {
+					node.focus();
+				} else if (kind === 'text') {
+					getSelection()?.selectAllChildren(node);
+				}
+
+				const event = new Event('beforecopy', {cancelable: true});
+				document.dispatchEvent(event);
+				if (kind !== 'text') {
+					node.remove();
+				}
+
+				return event.defaultPrevented;
+			}, target);
+		await inspectorEffect(studio, 'invert()').click();
+		expect(await cancelBeforeCopy('none')).toBe(true);
+		expect(await cancelBeforeCopy('input')).toBe(false);
+		expect(await cancelBeforeCopy('text')).toBe(false);
+		await copy('Highlighted text');
+
+		// A selection of only whitespace is not visible, so the effect is copied.
+		const highlight = (text: string) =>
+			studio.locator('body').evaluate((body, textContent) => {
+				const node = document.createElement('p');
+				node.textContent = textContent;
+				body.append(node);
+				getSelection()?.selectAllChildren(node);
+			}, text);
+		await highlight(' \n ');
+		await copy('"invert"');
+
+		// Selecting a layer and an effect ends the highlight.
+		await highlight('Highlighted again');
+		await copy('Highlighted again');
+		await clip(studio, 'Target').click();
+		await inspectorEffect(studio, 'invert()').click();
+		await copy('"invert"');
+		await studio.locator('body > p').evaluateAll((nodes) => {
+			for (const node of nodes) {
+				node.remove();
+			}
+		});
+
+		// Shift-clicking layers leaves no text selection behind that would be
+		// copied instead of the selected effect.
+		await clip(studio, 'Source').click();
+		await clip(studio, 'Spread').click({modifiers: ['Shift']});
+		await clip(studio, 'RootImport').click({modifiers: ['Shift']});
+		expect(
+			await studio
+				.locator('body')
+				.evaluate(() => getSelection()?.toString().trim() ?? ''),
+		).toBe('');
+		await clip(studio, 'Target').click();
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {

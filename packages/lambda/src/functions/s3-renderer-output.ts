@@ -10,6 +10,7 @@ import {
 } from '@remotion/lambda-client';
 import type {EmittedArtifact} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
+import type {OnMediaFiles} from './handlers/renderer';
 import {getCurrentMemorySizeInMb} from './helpers/get-current-memory-size';
 
 type S3StatusWriterState =
@@ -202,6 +203,7 @@ export const makeS3RendererOutput = ({
 					completedAt: message.payload.rendered,
 					videoKey: null,
 					audioKey: null,
+					captionTrack: null,
 					artifacts,
 				});
 			}
@@ -214,16 +216,12 @@ export const makeS3RendererOutput = ({
 		);
 	};
 
-	const uploadMediaAndComplete = async ({
+	const uploadMediaAndComplete: OnMediaFiles = async ({
 		videoOutputLocation,
 		audioOutputLocation,
 		isAudioOnly,
 		completedAt,
-	}: {
-		videoOutputLocation: string;
-		audioOutputLocation: string | null;
-		isAudioOnly: boolean;
-		completedAt: number;
+		captionTrack,
 	}) => {
 		const videoKey = isAudioOnly
 			? null
@@ -291,6 +289,7 @@ export const makeS3RendererOutput = ({
 			completedAt,
 			videoKey,
 			audioKey,
+			captionTrack,
 			artifacts,
 		});
 	};

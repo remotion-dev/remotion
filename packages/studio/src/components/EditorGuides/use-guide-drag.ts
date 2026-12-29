@@ -2,7 +2,7 @@ import {useCallback, useContext, useEffect, useRef} from 'react';
 import {isGuidePointerUpAClick} from '../../helpers/editor-guide-selection';
 import {startEscapeCancelableCapturedPointerSession} from '../../helpers/escape-cancelable-pointer-session';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
-import {canvasRef} from '../../state/canvas-ref';
+import {CanvasRefsContext} from '../../state/canvas-ref';
 import {EditorShowGuidesContext, type Guide} from '../../state/editor-guides';
 import {
 	forceSpecificCursor,
@@ -19,6 +19,8 @@ export const useGuideDrag = ({
 	scale: number;
 	compositionId: string;
 }) => {
+	const {canvasRef} = useContext(CanvasRefsContext);
+
 	const {setGuidesList, setDraggingGuideId, cancelGuidePreview} = useContext(
 		EditorShowGuidesContext,
 	);
@@ -134,6 +136,7 @@ export const useGuideDrag = ({
 			scale,
 			setDraggingGuideId,
 			setGuidesList,
+			canvasRef,
 		],
 	);
 };

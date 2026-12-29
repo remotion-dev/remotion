@@ -18,6 +18,21 @@ test.each<[...Refused<Parameters<typeof getCopyReasonText>[0]>, string | null]>(
 	[
 		[null, 'nothing-selected', null],
 		[
+			'keyframes',
+			'mixed-selection',
+			'Select only keyframes and easings to copy',
+		],
+		['keyframes', 'source-unknown', saving],
+		[
+			'keyframes',
+			'not-continuous',
+			'Select a continuous keyframe range from one property to copy',
+		],
+		['easing', 'multiple-selected', 'Select one easing to copy'],
+		['easing', 'source-unknown', saving],
+		['easing', 'not-copyable', 'Cannot copy easing because it cannot be read'],
+		['easing', 'segment-not-found', null],
+		[
 			'effects',
 			'mixed-selection',
 			'Cannot copy individual effects together with all effects',
@@ -87,6 +102,45 @@ test.each<
 	[...Refused<Parameters<typeof getPasteReasonText>[0]>, string | null]
 >([
 	[null, 'nothing-to-paste', null],
+	[
+		'keyframes',
+		'unsupported-version',
+		'Cannot paste keyframe copied from a different Remotion Studio version',
+	],
+	[
+		'keyframes',
+		'nothing-selected',
+		'Select a property or keyframe to paste onto',
+	],
+	[
+		'keyframes',
+		'multiple-props',
+		'Select one property or keyframe to paste onto',
+	],
+	['keyframes', 'source-unknown', saving],
+	[
+		'keyframes',
+		'not-editable',
+		'Cannot paste onto a property that cannot be updated',
+	],
+	[
+		'keyframes',
+		'incompatible',
+		'The copied keyframe is not compatible with this property',
+	],
+	[
+		'easing',
+		'unsupported-version',
+		'Cannot paste easing copied from a different Remotion Studio version',
+	],
+	['easing', 'nothing-selected', 'Select an easing to paste onto'],
+	['easing', 'source-unknown', saving],
+	[
+		'easing',
+		'not-editable',
+		'Cannot paste onto an easing that cannot be updated',
+	],
+	['easing', 'segment-not-found', null],
 	[
 		'layer-prop',
 		'unsupported-version',
@@ -170,6 +224,8 @@ test.each<
 });
 
 test.each([
+	['keyframes', 'Could not copy keyframe: Denied'],
+	['easing', 'Could not copy easing: Denied'],
 	['layer-prop', 'Could not copy property: Denied'],
 	['effect-prop', 'Could not copy effect prop: Denied'],
 	['effects', 'Could not copy effects: Denied'],

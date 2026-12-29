@@ -70,6 +70,8 @@ const emptyHistory = {
 	lastEditId: null,
 	undo: [],
 	redo: [],
+	undoLabel: null,
+	redoLabel: null,
 };
 beforeEach(() => {
 	startSourceHistorySession({...emptyHistory, sessionId: crypto.randomUUID()});
@@ -430,7 +432,7 @@ test('a reset of a layer prop and an effect param follows the effect when an ear
 			addedKeyframes: null,
 			movedKeyframes: null,
 			clientId: 'test',
-			actionLabel: 'Reset selected props',
+			actionLabel: 'Reset props',
 		} satisfies SaveSequencePropsRequest,
 		async (body) =>
 			(body as SaveSequencePropsRequest).effectEdits?.map(

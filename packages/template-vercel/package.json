@@ -1,6 +1,7 @@
 {
   "name": "template-vercel",
   "version": "1.0.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,7 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "remotion": "remotion studio",
-    "create-snapshot": "bun create-snapshot.ts",
+    "create-snapshot": "node create-snapshot.ts",
     "render": "remotion render"
   },
   "dependencies": {
@@ -22,7 +23,7 @@
     "@types/bun": "1.4.2",
     "@vercel/blob": "2.3.0",
     "@vercel/functions": "3.4.1",
-    "@vercel/sandbox": "1.6.0",
+    "@vercel/sandbox": "5.4.1",
     "clsx": "2.1.1",
     "next": "16.4.5",
     "react": "19.3.1",

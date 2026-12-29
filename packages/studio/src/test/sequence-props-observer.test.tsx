@@ -15,7 +15,10 @@ import {
 import {ExpandedTracksSetterContext} from '../components/ExpandedTracksProvider';
 import {SequencePropsSubscriptionProvider} from '../components/SequencePropsSubscriptionProvider';
 import {subscribeToSequencePropsRefresh} from '../components/Timeline/sequence-props-subscription-store';
-import {SequencePropsObserver} from '../components/Timeline/SequencePropsObserver';
+import {
+	SequencePropsObserver,
+	SequencePropsProvider,
+} from '../components/Timeline/SequencePropsObserver';
 import {
 	TimelineSelectionProvider,
 	useTimelineSelection,
@@ -76,7 +79,7 @@ const ObserverTestProviders = ({
 							<Internals.VisualModeSettersContext.Provider
 								value={values.visualModeSetters}
 							>
-								{children}
+								<SequencePropsProvider>{children}</SequencePropsProvider>
 							</Internals.VisualModeSettersContext.Provider>
 						</Internals.VisualModePropStatusesRefContext.Provider>
 					</Internals.OverrideIdsToNodePathsSettersContext.Provider>

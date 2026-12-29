@@ -1,9 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
 
-const breakpoint = 800;
+export const MOBILE_LAYOUT_BREAKPOINT = 800;
 
 function getIsMobile() {
-	return window.innerWidth < breakpoint;
+	return window.innerWidth < MOBILE_LAYOUT_BREAKPOINT;
 }
 
 export const useMobileLayout = () => {

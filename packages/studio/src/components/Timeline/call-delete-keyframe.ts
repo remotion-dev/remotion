@@ -73,7 +73,12 @@ export const callDeleteKeyframes = ({
 				valueWhenLastKeyframeDeleted: keyframe.valueWhenLastKeyframeDeleted,
 				videoConfigValues: keyframe.nodePath.videoConfigValues,
 			}),
-		save: deleteKeyframes,
+		// Deleting keyframes keeps the node paths.
+		save: (request) =>
+			deleteKeyframes(request).then(({results}) => ({
+				results,
+				nodePathMutation: null,
+			})),
 		request: {
 			sequenceKeyframes: sequenceKeyframes.map((keyframe) => ({
 				fileName: keyframe.fileName,

@@ -50,11 +50,22 @@ A [`NodeReference`](/docs/codemods#node-references) from [`getNodes()`](/docs/co
 
 ### updates
 
-An array of `{key, operation}` objects, applied in order. Node prop keys may use paths such as `style.opacity`. Effect keys name configuration properties.
+An array of `{key, operation}` objects, applied in order. The type of an item is exported as `SourceKeyframeUpdate`. Node prop keys may use paths such as `style.opacity`. Effect keys name configuration properties.
 
 #### operation
 
 Use `{type: 'add', frame, value}` to add or replace a keyframe; `{type: 'remove', frame, valueWhenLastKeyframeDeleted}` to remove one; `{type: 'move', moves: [{fromFrame, toFrame}]}` to move keyframes; `{type: 'easing', segmentIndex, easing}` to change easing; or `{type: 'settings', clamping, posterize, output}` to change interpolation settings. For settings, pass `undefined` for unchanged fields. `valueWhenLastKeyframeDeleted` supplies the static fallback when removing the final keyframe, or `null` to use the supported default.
+
+Use the `paste` operation to write several keyframes and the easings between them. Existing keyframes between the first and the last written one are removed. [`getTimelinePaste()`](/docs/sdk/get-timeline-paste#operation) returns this operation for copied keyframes. It has `type: 'paste'` and these fields:
+
+| Field                   | Contents                                                                                                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keyframes`             | An array of `{displayFrame, value}` objects with ascending frames. `displayFrame` is a frame of the composition.                                                                                     |
+| `easing`                | One easing for each pair of neighboring keyframes, such as `{type: 'linear'}`. The types are the same as in [`ClipboardParam`](/docs/codemods/update-node-props#clipboardparam).                     |
+| `keyframeDisplayOffset` | The composition frame at which the frame clock of the component starts, such as `0`. The layers of [`@remotion/sdk`](/docs/sdk) have this field.                                                     |
+| `keyframePlaybackRate`  | The speed of the frame clock of the component, `1` if it is the one of the composition. The layers of `@remotion/sdk` have this field.                                                               |
+| `callbackFrames`        | The frames to write for `keyframes`, in the frame clock of the expression. `null` to calculate them from `displayFrame`.                                                                             |
+| `isCallback?`           | Whether the keyframes are written into a frame callback, such as `volume={(f) => interpolate(f, ...)}`. Defaults to `true` if `callbackFrames` are passed. Throws if the source code does not match. |
 
 ### schema?
 

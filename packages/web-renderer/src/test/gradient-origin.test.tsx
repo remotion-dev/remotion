@@ -2,61 +2,118 @@ import {expect, test, vi} from 'vitest';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {
+	cropGridCell,
+	cropNativeFixture,
+	expectNativePixels,
+	makeNativeGrid,
+	expectExactPixels,
+} from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {renderOpaquePixels} from './utils';
 
-test.for([
-	{name: 'origin, repeat and clip lists', frames: [0, 1, 2, 3, 4, 5, 6, 8, 9]},
-	{
-		name: 'filters, rounded corners and transformed children',
-		// Keep the rounded gradients at the origin for software Chrome.
-		frames: [12, 10, 11, 13, 14, 19, 20, 21, 22],
-	},
-	{
-		name: 'fractional positions, oversized tiles and spaced repeats',
-		frames: [16, 17, 23, 24, 26, 30, 31, 36, 38],
-	},
-])('positions gradient tiles with $name', async ({frames}, t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
+test('positions gradient tiles across origins, repeats, clips and filters', async (t) => {
+	// Frame 26 ends with a translucent 17px tile on black. Check every
+	// pixel against the premultiplied endpoints, including the lime child.
+	const strip = cropNativeFixture(gradientOrigin, {
+		left: 0,
+		top: 224,
+		width: gradientOrigin.width,
+		height: 16,
+	});
+	const {check} = await renderOpaquePixels(strip, 26, 1);
+	for (let x = 0; x < strip.width; x++) {
+		const progress = (((x - 10) % 17) + 0.5) / 17;
+		const color =
+			x < 10 || x >= 350
+				? [255, 255, 255]
+				: [Math.round(204 * (1 - progress)), 0, Math.round(102 * progress)];
+		for (let y = 0; y < strip.height; y++) {
+			check(x, y, x >= 10 && x < 18 && y < 8 ? [0, 255, 0] : color);
+		}
 	}
 
+	if (t.task.file.projectName !== 'chromium') return;
+	// Keep the rounded gradients at the origin for software Chrome.
+	const frames = [
+		12, 10, 11, 0, 1, 2, 3, 4, 5, 6, 8, 9, 16, 17, 23, 24, 26, 30, 31, 36, 38,
+	];
 	await expectNativePixels({
 		columns: 3,
-		cases: frames.map((frame) => ({composition: gradientOrigin, frame})),
+		cases: frames.map((frame) => ({
+			composition:
+				frame === 26
+					? cropGridCell(gradientOrigin, {
+							left: 0,
+							width: strip.width,
+							height: 224,
+						})
+					: gradientOrigin,
+			frame,
+		})),
+	});
+});
+
+test('keeps filtered text and transformed children inside gradient clips', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// The widest shadow reaches x=300. Keep the original 360×240 containing
+	// block for text layout and a margin beyond the last painted row at y=154.
+	const composition = cropGridCell(gradientOrigin, {
+		left: 0,
+		width: 312,
+		height: 168,
+	});
+	await expectNativePixels({
+		columns: 3,
+		cases: [13, 14, 19, 20, 21, 22].map((frame) => ({composition, frame})),
 	});
 });
 
 // WebKit on macOS 26 dithers repeated gradients differently between
 // CSS and Canvas. Keep the mixed clip screenshots there and also check
 // native pixels for the fractional tile fixture on macOS 27.
-const compareGradient = (project: string | undefined, frame: number) =>
-	project === 'chromium' ||
-	(project === 'webkit' &&
-		(frame === 33 || frame === 34) &&
-		process.env.REMOTION_TEST_DARWIN_MAJOR === '27');
-
-// Exercise both scales for fractional tiles. Use 2× for a hard stop,
-// a calculated translation and an oversized tile.
 test.for([
-	{frame: 33, scale: 1},
-	{frame: 34, scale: 1},
-	{frame: 18, scale: 2},
-	{frame: 25, scale: 2},
-	{frame: 28, scale: 2},
-	{frame: 33, scale: 2},
-	{frame: 34, scale: 2},
+	{frames: [33, 34], scale: 1},
+	{frames: [33, 34, 18, 25], scale: 2},
+	{frames: [28], scale: 2},
 ])(
-	'positions fractional gradient tiles at frame $frame, scale $scale',
-	async ({frame, scale}, t) => {
-		if (!compareGradient(t.task.file.projectName, frame)) {
-			t.skip();
+	'positions fractional gradient tiles at frames $frames, scale $scale',
+	async ({frames, scale}, t) => {
+		const browser = t.task.file.projectName;
+		if (
+			browser === 'webkit' &&
+			frames.includes(33) &&
+			process.env.REMOTION_TEST_DARWIN_MAJOR === '27'
+		) {
+			for (const frame of [33, 34])
+				await expectNativePixels({composition: gradientOrigin, frame, scale});
 			return;
 		}
 
-		await expectNativePixels({composition: gradientOrigin, frame, scale});
+		if (browser !== 'chromium') return t.skip();
+		// The tall tile crosses the picture area limit at 2×. Preserve its
+		// full height and keep a white margin beyond its right edge at 320px.
+		if (frames.length === 1) {
+			await expectNativePixels({
+				composition: {...gradientOrigin, width: 328},
+				frame: frames[0],
+				scale,
+			});
+			return;
+		}
+
+		// The fractional tiles end before x=351 and y=227. Trim only blank
+		// margins and keep a shared origin along the vertical axis.
+		const composition = {...gradientOrigin, width: 352, height: 228};
+		const grid = makeNativeGrid(
+			{
+				columns: frames.length,
+				cases: frames.map((frame) => ({composition, frame})),
+			},
+			'white',
+		);
+		await expectNativePixels({composition: grid, frame: 0, scale});
 	},
 );
 
@@ -266,14 +323,24 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 	t.onTestFinished(() => {
 		vi.unstubAllGlobals();
 	});
-	for (const filter of [
-		'brightness(1)',
-		'drop-shadow(24px 0 0 blue)',
-		'blur(3px)',
-	]) {
-		const reference = await captureNativeReference(scene(filter, false), 0, {
-			omitBackground: false,
-		});
+	const filters = ['brightness(1)', 'drop-shadow(24px 0 0 blue)', 'blur(3px)'];
+	// Share the native reference only. Export each distant child with its
+	// original viewport so the allocation guard still exercises culling.
+	const grid = makeNativeGrid(
+		{
+			columns: filters.length,
+			cases: filters.map((filter) => ({
+				composition: {...scene(filter, false), id: filter},
+				frame: 0,
+			})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	const actual = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	for (const [column, filter] of filters.entries()) {
 		const [rendered] = await renderFramesOnWeb({
 			composition: scene(filter, true),
 			frames: [0],
@@ -281,12 +348,10 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 			inputProps: {},
 			allowHtmlInCanvas: false,
 		});
-		const actual = await rendered.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			filter,
-		).toBe(0);
+		actual.drawImage(await rendered.canvas(), column * grid.cellWidth, 0);
 	}
+
+	await expectExactPixels(grid, reference, await actual.canvas.convertToBlob());
 });
 
 test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(

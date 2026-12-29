@@ -36,6 +36,8 @@ crumb: '@remotion/my-package'
 
 **Compatibility tables**: API pages should ideally include a `## Compatibility` section with `<CompatibilityTable>` before `## See also`.
 
+**Source links**: Under `## See also` on each API page, link to the GitHub file that implements the API. Use `[Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/use-current-frame.ts)` as a model and adapt the label for components, types and other exports.
+
 **Sidebar order**: When adding or moving docs in `packages/docs/sidebars.ts`, inspect the surrounding entries and match the ordering logic already used there. If a section is alphabetical, place the new entry alphabetically; if it is grouped by workflow or importance, place it consistently with that grouping. Do not leave new additions as one-off outliers.
 
 ## Language guidelines

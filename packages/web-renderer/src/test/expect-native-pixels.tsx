@@ -4,6 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	captureNativeReference,
 	compareNativePixels,
+	matchesWithRgbRounding,
 	type NativeFixture,
 } from './native-reference';
 
@@ -12,6 +13,40 @@ export type NativeGrid = {
 	cases: NativeCase[];
 	columns: number;
 };
+
+// Trim blank margins in a grid cell without moving transform origins or
+// changing the containing block used for positioning and text wrapping.
+export const cropNativeFixture = (
+	fixture: NativeFixture,
+	{
+		left,
+		top,
+		width,
+		height,
+	}: {left: number; top: number; width: number; height: number},
+): NativeFixture => ({
+	...fixture,
+	width,
+	height,
+	component: () => (
+		<div
+			style={{
+				position: 'absolute',
+				left: -left,
+				top: -top,
+				width: fixture.width,
+				height: fixture.height,
+			}}
+		>
+			<fixture.component />
+		</div>
+	),
+});
+
+export const cropGridCell = (
+	fixture: NativeFixture,
+	{left, width, height}: {left: number; width: number; height: number},
+): NativeFixture => cropNativeFixture(fixture, {left, top: 0, width, height});
 
 // Viewport-dependent layout and document-wide selectors need their own capture.
 export const makeNativeGrid = (
@@ -79,15 +114,15 @@ export const expectExactPixels = async (
 	reference: Blob,
 	actual: Blob,
 ) => {
-	const {mismatchedPixels, evidence, firstMismatch} = await compareNativePixels(
-		reference,
-		actual,
-	);
+	const {mismatchedPixels, evidence, firstMismatch, width, height} =
+		await compareNativePixels(reference, actual);
 	let message = evidence;
 	if (firstMismatch && 'cases' in composition) {
-		const row = Math.floor(firstMismatch.y / composition.cellHeight);
-		const column = Math.floor(firstMismatch.x / composition.cellWidth);
-		const cell = composition.cases[row * composition.columns + column];
+		const {cases, columns} = composition;
+		const rows = Math.ceil(cases.length / columns);
+		const row = Math.floor((firstMismatch.y * rows) / height);
+		const column = Math.floor((firstMismatch.x * columns) / width);
+		const cell = cases[row * columns + column];
 		const label = cell
 			? `${cell.composition.id} frame ${cell.frame}`
 			: 'grid background';
@@ -97,8 +132,10 @@ export const expectExactPixels = async (
 	expect(mismatchedPixels, message ?? composition.id).toBe(0);
 };
 
-export const expectNativePixels = async (
-	options: NativeGrid | (NativeCase & {scale: number}),
+type NativeOptions = NativeGrid | (NativeCase & {scale: number});
+
+export const expectNativePixelsWithRounding = async (
+	options: NativeOptions & {maxRgbDelta: 0 | 1 | 2},
 ) => {
 	const {composition, frame, scale} =
 		'cases' in options
@@ -137,9 +174,16 @@ export const expectNativePixels = async (
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	await expectExactPixels(
-		composition,
-		reference,
-		await actual.blob({format: 'png'}),
-	);
+	const png = await actual.blob({format: 'png'});
+	if (
+		options.maxRgbDelta !== 0 &&
+		(await matchesWithRgbRounding(reference, png, options.maxRgbDelta))
+	) {
+		return;
+	}
+
+	await expectExactPixels(composition, reference, png);
 };
+
+export const expectNativePixels = (options: NativeOptions) =>
+	expectNativePixelsWithRounding({...options, maxRgbDelta: 0});

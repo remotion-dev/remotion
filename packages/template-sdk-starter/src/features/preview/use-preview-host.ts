@@ -9,6 +9,7 @@ import {
   type PreviewClipboardEvent,
   type PreviewHost,
   type PreviewKeyEvent,
+  type PreviewMediaDrop,
 } from "./bridge";
 import { createRemotePreviewHost } from "./remote-host";
 
@@ -21,6 +22,7 @@ export const usePreviewHost = ({
   onError,
   onKeyDown,
   onClipboardEvent,
+  onMediaDrop,
   onArrowKeyReleased,
   onChangeCommitted,
 }: {
@@ -34,6 +36,7 @@ export const usePreviewHost = ({
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => void;
   onClipboardEvent: (event: PreviewClipboardEvent) => void;
+  onMediaDrop: (drop: PreviewMediaDrop) => void;
   onArrowKeyReleased: () => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
 }) => {
@@ -43,11 +46,13 @@ export const usePreviewHost = ({
   const onErrorRef = useRef(onError);
   const onKeyDownRef = useRef(onKeyDown);
   const onClipboardEventRef = useRef(onClipboardEvent);
+  const onMediaDropRef = useRef(onMediaDrop);
   const onArrowKeyReleasedRef = useRef(onArrowKeyReleased);
   const onChangeCommittedRef = useRef(onChangeCommitted);
   onErrorRef.current = onError;
   onKeyDownRef.current = onKeyDown;
   onClipboardEventRef.current = onClipboardEvent;
+  onMediaDropRef.current = onMediaDrop;
   onArrowKeyReleasedRef.current = onArrowKeyReleased;
   onChangeCommittedRef.current = onChangeCommitted;
 
@@ -104,6 +109,7 @@ export const usePreviewHost = ({
         onError: (message) => onErrorRef.current(message),
         onKeyDown: (event) => onKeyDownRef.current(event),
         onClipboardEvent: (event) => onClipboardEventRef.current(event),
+        onMediaDrop: (drop) => onMediaDropRef.current(drop),
         onArrowKeyReleased: () => onArrowKeyReleasedRef.current(),
         onChangeCommitted: (changes) => onChangeCommittedRef.current(changes),
       });

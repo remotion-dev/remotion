@@ -2,13 +2,15 @@
 set -euo pipefail
 
 # =============================================================================
-# build-chromium.sh — Build Chromium 158.0.8127.2 headless_shell (ARM64)
+# build-chromium.sh — Build Chromium 159.0.8154.112 headless_shell (ARM64)
 #
 # Runs INSIDE the Docker container.
 # Adapted from V2.md (Chrome 123) for Chrome 157.
 # =============================================================================
 
-CHROME_VERSION="158.0.8127.2"
+CHROME_VERSION="159.0.8154.112"
+CHROMIUM_COMMIT="320e043c27115e490236803d38a3bac84239eff5"
+DEPOT_TOOLS_COMMIT="4f03b64de807e57fa0c1168cb3e272237bc21511"
 
 echo "========================================="
 echo "Building Chromium $CHROME_VERSION headless_shell"
@@ -74,36 +76,22 @@ retry_git git -c protocol.version=2 clone \
   --no-tags \
   https://chromium.googlesource.com/chromium/src.git src
 cd src
-git checkout --quiet "$CHROME_VERSION"
+test "$(git rev-parse HEAD)" = "$CHROMIUM_COMMIT"
+git log -1 --oneline
 
 # =============================================================================
-# 3. Sync depot_tools to match the Chromium commit date
+# 3. Pin depot_tools to the same revision as the macOS and Windows builds
 # =============================================================================
-echo ">>> Step 3: Sync depot_tools to matching date"
-COMMIT_DATE=$(git log -n 1 --pretty=format:%ci)
-# Also capture the date (YYYY-MM-DD) so we can pick a matching Rust nightly later.
-CHROMIUM_COMMIT_YMD=$(git log -n 1 --pretty=format:%cd --date=format:%Y-%m-%d)
-echo "Chromium $CHROME_VERSION commit date: $COMMIT_DATE ($CHROMIUM_COMMIT_YMD)"
+echo ">>> Step 3: Check out depot_tools $DEPOT_TOOLS_COMMIT"
 cd /root/depot_tools
-git checkout $(git rev-list -n 1 --before="$COMMIT_DATE" main)
+git checkout "$DEPOT_TOOLS_COMMIT"
 export DEPOT_TOOLS_UPDATE=0
 
 # =============================================================================
-# 4. Patch DEPS to skip reclient (Windows-only) and fix lastchange.py
+# 4. Patch DEPS for ARM64
 # =============================================================================
-echo ">>> Step 4: Patch DEPS and lastchange.py"
+echo ">>> Step 4: Patch DEPS for ARM64"
 cd /root/chromium/src
-
-# In Chrome 144, reclient already has a condition ('download_reclient and non_git_source')
-# and download_reclient defaults to 'checkout_chromeos' which is false for us.
-# No DEPS patching needed for reclient.
-echo "Skipping reclient DEPS patch (not needed for Chrome 144)"
-
-# Fix lastchange.py quoting for git log format
-if [ -f build/util/lastchange.py ]; then
-  sed -i "s/git_args = \['log', '-1', '--format=%H %ct'\]/git_args = ['log', '-1', '--format=\"%H %ct\"']/" build/util/lastchange.py
-  echo "Patched lastchange.py"
-fi
 
 # The `infra/3pp/tools/gperf/<platform>` CIPD package has no linux-arm64 build,
 # so gclient sync fails with "no such package: infra/3pp/tools/gperf/linux-arm64".
@@ -133,6 +121,7 @@ echo ">>> Step 5: gclient sync"
 cd /root/chromium/src
 gclient sync -D --no-history --shallow --force --reset
 gclient runhooks
+grep -F "LASTCHANGE=$CHROMIUM_COMMIT" build/util/LASTCHANGE
 
 # Apply the same shared-memory CDP patch as the macOS build.
 cd /root/chromium/src

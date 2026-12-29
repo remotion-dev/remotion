@@ -1,34 +1,8 @@
 import {render} from '@testing-library/react';
 import type {ComponentType} from 'react';
-import React, {
-	act,
-	useCallback,
-	useContext,
-	useLayoutEffect,
-	useMemo,
-	useState,
-} from 'react';
+import React, {useContext, useMemo} from 'react';
 import type {CompositionManagerContext, TRenderAsset} from 'remotion';
 import {Internals} from 'remotion';
-
-// @ts-expect-error
-global.IS_REACT_ACT_ENVIRONMENT = true;
-
-let collectAssets = (): TRenderAsset[] => [];
-
-const waitForWindowToBeReady = () => {
-	return new Promise<void>((resolve) => {
-		let interval: Timer | null = null;
-		const check = () => {
-			if (window.remotion_renderReady) {
-				clearInterval(interval as Timer);
-				resolve();
-			}
-		};
-
-		interval = setInterval(check, 5);
-	});
-};
 
 const ID = 'markup';
 
@@ -42,33 +16,12 @@ export const getAssetsForMarkup = async (
 	},
 ) => {
 	const collectedAssets: TRenderAsset[][] = [];
-	const Wrapped = () => {
+	const Wrapped: React.FC<{
+		readonly frameState: Record<string, number>;
+	}> = ({frameState}) => {
 		window.remotion_audioEnabled = true;
 		window.remotion_videoEnabled = true;
 		window.remotion_logLevel = 'info';
-		const [renderAssets, setAssets] = useState<TRenderAsset[]>([]);
-
-		const registerRenderAsset = useCallback((renderAsset: TRenderAsset) => {
-			Internals.validateRenderAsset(renderAsset);
-			setAssets((assts) => {
-				return [...assts, renderAsset];
-			});
-		}, []);
-		const unregisterRenderAsset = useCallback((id: string) => {
-			setAssets((assts) => {
-				return assts.filter((a) => a.id !== id);
-			});
-		}, []);
-		useLayoutEffect(() => {
-			if (typeof window !== 'undefined') {
-				collectAssets = () => {
-					act(() => {
-						setAssets([]); // clear assets at next render
-					});
-					return renderAssets;
-				};
-			}
-		}, [renderAssets]);
 		const compositions = useContext(Internals.CompositionManager);
 
 		const value: CompositionManagerContext = useMemo(() => {
@@ -103,10 +56,6 @@ export const getAssetsForMarkup = async (
 			};
 		}, [compositions]);
 
-		const assetContext = useMemo(() => {
-			return {renderAssets, registerRenderAsset, unregisterRenderAsset};
-		}, [renderAssets, registerRenderAsset, unregisterRenderAsset]);
-
 		return (
 			<Internals.CanUseRemotionHooksProvider>
 				<Internals.CompositionManagerProvider
@@ -117,7 +66,7 @@ export const getAssetsForMarkup = async (
 				>
 					<Internals.RemotionRootContexts
 						audioContextMode="suspend-when-idle"
-						frameState={null}
+						frameState={frameState}
 						audioEnabled
 						videoEnabled
 						numberOfAudioTags={0}
@@ -128,9 +77,7 @@ export const getAssetsForMarkup = async (
 						<Internals.RenderAssetManagerProvider collectAssets={null}>
 							<Internals.CompositionManager.Provider value={value}>
 								<Internals.VideoProvider>
-									<Internals.RenderAssetManager.Provider value={assetContext}>
-										<Markup />
-									</Internals.RenderAssetManager.Provider>
+									<Markup />
 								</Internals.VideoProvider>
 							</Internals.CompositionManager.Provider>
 						</Internals.RenderAssetManagerProvider>
@@ -140,17 +87,19 @@ export const getAssetsForMarkup = async (
 		);
 	};
 
-	render(<Wrapped />);
+	window.remotion_attempt = 1;
+	const {rerender} = render(null);
 	for (
 		let currentFrame = 0;
 		currentFrame < config.durationInFrames;
 		currentFrame++
 	) {
-		act(() => {
-			window.remotion_setFrame(currentFrame, ID, 1);
-		});
-		await waitForWindowToBeReady();
-		collectedAssets.push(collectAssets());
+		rerender(<Wrapped frameState={{[ID]: currentFrame}} />);
+		while (window.remotion_delayRenderHandles.length > 0) {
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		}
+
+		collectedAssets.push(window.remotion_collectAssets());
 	}
 
 	return collectedAssets;

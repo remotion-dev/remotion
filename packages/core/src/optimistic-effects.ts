@@ -84,8 +84,12 @@ type Entry = {
 };
 
 const entries = new Map<string, Entry>();
-// Copies of one layer (e.g. from .map()) share an entry. Only the first mounted copy reconciles it, or they would overwrite each other forever.
-const reconcilers = new Map<string, Set<object>>();
+// Copies of one layer (e.g. from .map()) share an entry. Only the first copy in tree order reconciles it, or they would overwrite each other forever.
+// `order` lists the members in the order their layout effects ran with the current snapshot. Every publish rerenders all members in one commit, so this is tree order.
+const reconcilers = new Map<
+	string,
+	{readonly members: Set<object>; order: object[]}
+>();
 const listeners = new Set<() => void>();
 const nodeListeners = new Map<string, Set<() => void>>();
 const installedMutations = new Set<string>();
@@ -710,15 +714,39 @@ export const OptimisticEffects = {
 		nodePath: NodePath,
 		definitions: readonly Definition[],
 		owner: object,
+		rendered: OptimisticEffectSnapshot | null,
 	) => {
 		const key = keyForNode(nodePath);
-		const owners = reconcilers.get(key) ?? new Set<object>();
-		owners.add(owner);
-		reconcilers.set(key, owners);
 		const entry = entries.get(key);
+		// A copy that rendered an older snapshot rerenders before its effects run again. Only register it then, so that `order` stays in tree order.
+		// The first copy reconciles anyway: a reader that recreates the entry during render notifies nobody, so it may not rerender.
+		if (
+			(entry?.snapshot ?? null) !== rendered &&
+			reconcilers.get(key)?.order[0] !== owner
+		) {
+			// If all copies are about to register again, join them now. Otherwise each copy that mounts in this commit would cause another rerender of all copies.
+			const pending = reconcilers.get(key);
+			if (pending?.order.length === 0) pending.members.add(owner);
+			return;
+		}
+
+		const owners = reconcilers.get(key) ?? {members: new Set(), order: []};
+		reconcilers.set(key, owners);
+		if (entry && !owners.members.has(owner) && owners.members.size > 0) {
+			// A copy that mounts later (e.g. after seeking back) may come first in the tree.
+			// Rerender all copies so that they register again in tree order.
+			owners.members.add(owner);
+			owners.order = [];
+			update(entry);
+			publish([key]);
+			return;
+		}
+
+		owners.members.add(owner);
+		if (!owners.order.includes(owner)) owners.order.push(owner);
 		if (
 			!entry ||
-			owners.values().next().value !== owner ||
+			owners.order[0] !== owner ||
 			entry.operations.some(
 				(operation) =>
 					operation.status === 'queued' || operation.status === 'acknowledged',
@@ -761,12 +789,18 @@ export const OptimisticEffects = {
 	releaseReconcileOwner: (key: string, owner: object) => {
 		const owners = reconcilers.get(key);
 		if (!owners) return;
-		const wasFirst = owners.values().next().value === owner;
-		owners.delete(owner);
-		if (owners.size === 0) reconcilers.delete(key);
+		const wasFirst = owners.order[0] === owner;
+		owners.members.delete(owner);
+		owners.order = owners.order.filter((member) => member !== owner);
+		if (owners.members.size === 0) reconcilers.delete(key);
 		const entry = entries.get(key);
-		if (!wasFirst || owners.size === 0 || !entry) return;
-		// A new snapshot rerenders the remaining copies, so that the next one reconciles.
+		if (
+			(!wasFirst && owners.order.length > 0) ||
+			owners.members.size === 0 ||
+			!entry
+		)
+			return;
+		// A new snapshot rerenders the remaining copies, so that they register again and the first one reconciles.
 		update(entry);
 		publish([key]);
 	},

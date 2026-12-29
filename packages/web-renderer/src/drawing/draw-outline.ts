@@ -117,6 +117,7 @@ export const drawOutline = ({
 		y: outlineY,
 		width: outlineW,
 		height: outlineH,
+		startOffset: null,
 		borderRadius: adjustedBorderRadius,
 	});
 	ctx.stroke();

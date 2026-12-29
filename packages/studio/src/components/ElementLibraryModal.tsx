@@ -216,8 +216,6 @@ export const ElementLibraryModal: React.FC<{
 
 	return (
 		<StudioPanel
-			placement="fullscreen"
-			className={null}
 			ariaLabel="Elements"
 			headerContent={
 				<div style={urlBar}>
@@ -231,7 +229,6 @@ export const ElementLibraryModal: React.FC<{
 					/>
 				</div>
 			}
-			rightAction={null}
 			sidebarWidth={sidebarSize?.width ?? null}
 		>
 			<ContextMenuForTarget

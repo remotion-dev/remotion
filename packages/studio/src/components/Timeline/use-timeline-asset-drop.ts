@@ -29,12 +29,8 @@ import {handleDrop} from '../handle-drop';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useSvgImportDialog} from '../SvgImportDialog';
-import {getCurrentFrame} from './imperative-state';
-import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
-import {
-	getFrameFromTimelineDrop,
-	getTimelineContentWidth,
-} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
+import {getFrameFromTimelineDrop} from './timeline-scroll-logic';
 import {
 	createTrackDropPreview,
 	getTrackDropTarget,
@@ -48,6 +44,14 @@ const isEventTargetInsideElement = (event: DragEvent, element: HTMLElement) => {
 };
 
 export const useTimelineAssetDrop = () => {
+	const timelineRefs = useTimelineRefs();
+	const {
+		scrollableRef,
+		getTimelineContentWidth,
+		getCurrentFrame,
+		timelineVerticalScroll,
+	} = timelineRefs;
+
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
 	);
@@ -125,7 +129,7 @@ export const useTimelineAssetDrop = () => {
 					})
 				: getCurrentFrame();
 		},
-		[videoConfig],
+		[videoConfig, getCurrentFrame, getTimelineContentWidth, scrollableRef],
 	);
 
 	const onAssetDragOver = useCallback(
@@ -167,10 +171,16 @@ export const useTimelineAssetDrop = () => {
 				isEventTargetInsideElement(event, scrollable);
 			setAssetDropFrame(shouldShowDropFrame ? getDropFrame(event) : null);
 			const tracks = getTracks();
-			const target = getTrackDropTarget(event.clientX, event.clientY, tracks);
+			const target = getTrackDropTarget(
+				timelineRefs,
+				event.clientX,
+				event.clientY,
+				tracks,
+			);
 			const from = getDropFrame(event);
 			if (target && from !== null && videoConfig) {
 				trackPreview.current ??= createTrackDropPreview(
+					timelineRefs,
 					videoConfig.durationInFrames,
 				);
 				const metadata = StudioProtocolInternals.getDragPreviewMetadata(
@@ -209,6 +219,9 @@ export const useTimelineAssetDrop = () => {
 			getDropFrame,
 			getTracks,
 			videoConfig,
+			scrollableRef,
+			timelineRefs,
+			timelineVerticalScroll,
 		],
 	);
 
@@ -285,6 +298,7 @@ export const useTimelineAssetDrop = () => {
 			}
 
 			const target = getTrackDropTarget(
+				timelineRefs,
 				event.clientX,
 				event.clientY,
 				getTracks(),
@@ -346,6 +360,8 @@ export const useTimelineAssetDrop = () => {
 			getTracks,
 			setSelectedModal,
 			videoConfig,
+			timelineRefs,
+			timelineVerticalScroll,
 		],
 	);
 
@@ -388,7 +404,7 @@ export const useTimelineAssetDrop = () => {
 			controller.abort();
 			trackPreview.current?.clear();
 		};
-	}, [clearAssetDropFrame, onAssetDragOver, onAssetDrop]);
+	}, [clearAssetDropFrame, onAssetDragOver, onAssetDrop, scrollableRef]);
 
 	return assetDropFrame;
 };

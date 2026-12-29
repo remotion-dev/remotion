@@ -16,7 +16,6 @@ import {BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {getEffectsSource} from '../helpers/get-effects-source';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
-import {NO_HOVER_BACKGROUND_STYLE} from '../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {projectEffectSequence} from '../helpers/optimistic-effect-projection';
 import {
@@ -47,7 +46,10 @@ import {
 	isSmartCollapsibleInspectorGroup,
 } from './InspectorPanel/inspector-section-collapse';
 import {LevelsEditor} from './InspectorPanel/LevelsEditor';
-import {sectionHeaderActionIcon} from './InspectorPanel/styles';
+import {
+	sectionHeaderActionIcon,
+	sectionHeaderActionStyle,
+} from './InspectorPanel/styles';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {
@@ -56,7 +58,6 @@ import {
 	getBorderRadiusConversionChanges,
 } from './Timeline/border-radius-representation';
 import {requestFocusInspectorField} from './Timeline/focus-inspector-field';
-import {getCurrentFps, getCurrentFrame} from './Timeline/imperative-state';
 import {saveSequenceProps} from './Timeline/save-sequence-prop';
 import {
 	getTimelineAssetLinkInfo,
@@ -64,6 +65,7 @@ import {
 	openTimelineAssetLink,
 	splitRemoteSourceForMiddleEllipsis,
 } from './Timeline/timeline-asset-link';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	AssetSelectionContext,
 	type InspectorSourceAction,
@@ -95,11 +97,6 @@ const container: React.CSSProperties = {
 	flexDirection: 'column',
 	fontFamily: 'Arial, Helvetica, sans-serif',
 	fontSize: 12,
-};
-
-const sectionHeaderActionStyle: React.CSSProperties = {
-	...NO_HOVER_BACKGROUND_STYLE,
-	marginRight: -6,
 };
 
 const transform3DToggleIcon: React.CSSProperties = {
@@ -339,6 +336,8 @@ export const InspectorSequenceSection: React.FC<{
 	sequenceFrameOffset,
 	renderTransformControls,
 }) => {
+	const {getCurrentFrame, getCurrentFps} = useTimelineRefs();
+
 	const projectedSequence = projectEffectSequence(
 		sequence,
 		nodePathInfo.sequenceSubscriptionKey,
@@ -943,6 +942,7 @@ export const InspectorSequenceSection: React.FC<{
 			sequenceFrom,
 			sequencePlaybackRate,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 	useEffect(() => {
@@ -983,6 +983,7 @@ export const InspectorSequenceSection: React.FC<{
 		selectedItems,
 		sequenceKey,
 		setAdditionalSectionExpanded,
+		getCurrentFps,
 	]);
 
 	const revealPendingCaption = useCallback(() => {
@@ -1071,7 +1072,7 @@ export const InspectorSequenceSection: React.FC<{
 			movedKeyframes: null,
 			setPropStatuses,
 			clientId: previewServerState.clientId,
-			actionLabel: 'Change border radius representation',
+			actionLabel: 'Border Radius Mode Change',
 		});
 	}, [
 		borderRadiusConversion,

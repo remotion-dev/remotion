@@ -115,7 +115,7 @@ export const StudioInstallFallback = ({
             </a>
             , and{" "}
             <a
-              href="https://www.remotion.dev/docs/studio"
+              href="https://www.remotion.dev/docs/studio/start"
               target="_blank"
               rel="noreferrer"
             >
@@ -145,7 +145,7 @@ export const StudioInstallFallback = ({
         ) : failure?.code === "no-configurable-target" ? (
           <p>
             <a
-              href="https://www.remotion.dev/docs/studio"
+              href="https://www.remotion.dev/docs/studio/start"
               target="_blank"
               rel="noreferrer"
             >

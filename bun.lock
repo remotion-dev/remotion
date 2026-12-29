@@ -25,7 +25,7 @@
     },
     "packages/agent-plugin": {
       "name": "@remotion/agent-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -34,7 +34,7 @@
     },
     "packages/animated-emoji": {
       "name": "@remotion/animated-emoji",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -46,7 +46,7 @@
     },
     "packages/animation-utils": {
       "name": "@remotion/animation-utils",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -62,7 +62,7 @@
     },
     "packages/antigravity-plugin": {
       "name": "@remotion/antigravity-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -71,7 +71,7 @@
     },
     "packages/astro-example": {
       "name": "@remotion/astro-example",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@astrojs/react": "4.0.0",
         "@remotion/gif": "workspace:*",
@@ -90,7 +90,7 @@
     },
     "packages/babel-loader": {
       "name": "@remotion/babel-loader",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@babel/core": "7.29.6",
         "@babel/plugin-proposal-class-properties": "7.14.5",
@@ -114,7 +114,7 @@
     },
     "packages/brand": {
       "name": "@remotion/brand",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mediabunny/prores": "catalog:",
       },
@@ -164,7 +164,7 @@
     },
     "packages/browser-bundler": {
       "name": "@remotion/browser-bundler",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@rspack/browser": "2.3.0",
         "react-refresh": "0.18.0",
@@ -190,7 +190,7 @@
     },
     "packages/browser-studio": {
       "name": "@remotion/browser-studio",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/browser-bundler": "workspace:*",
         "@remotion/codemods": "workspace:*",
@@ -219,7 +219,7 @@
     },
     "packages/bundler": {
       "name": "@remotion/bundler",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/studio": "workspace:*",
         "@remotion/studio-shared": "workspace:*",
@@ -247,7 +247,7 @@
     },
     "packages/canvas-capture-extension": {
       "name": "@remotion/canvas-capture-extension",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/design": "workspace:*",
         "@remotion/studio-shared": "workspace:*",
@@ -266,7 +266,7 @@
     },
     "packages/captions": {
       "name": "@remotion/captions",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -275,7 +275,7 @@
     },
     "packages/chrome-compile": {
       "name": "@remotion/chrome-compile",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "@types/bun": "catalog:",
@@ -285,7 +285,7 @@
     },
     "packages/claude-code-plugin": {
       "name": "@remotion/claude-code-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -294,7 +294,7 @@
     },
     "packages/cli": {
       "name": "@remotion/cli",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "bin": {
         "remotion": "remotion-cli.js",
         "remotionb": "remotionb-cli.js",
@@ -346,7 +346,7 @@
     },
     "packages/cloudrun": {
       "name": "@remotion/cloudrun",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@google-cloud/artifact-registry": "3.5.1",
         "@google-cloud/functions-framework": "3.4.6",
@@ -372,7 +372,7 @@
     },
     "packages/codemods": {
       "name": "@remotion/codemods",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@babel/parser": "7.24.1",
         "@babel/types": "7.24.0",
@@ -391,39 +391,39 @@
     },
     "packages/compositor": {
       "name": "@remotion/compositor",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-darwin-arm64": {
       "name": "@remotion/compositor-darwin-arm64",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-darwin-x64": {
       "name": "@remotion/compositor-darwin-x64",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-linux-arm64-gnu": {
       "name": "@remotion/compositor-linux-arm64-gnu",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-linux-arm64-musl": {
       "name": "@remotion/compositor-linux-arm64-musl",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-linux-x64-gnu": {
       "name": "@remotion/compositor-linux-x64-gnu",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-linux-x64-musl": {
       "name": "@remotion/compositor-linux-x64-musl",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/compositor-win32-x64-msvc": {
       "name": "@remotion/compositor-win32-x64-msvc",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/convert": {
       "name": "@remotion/convert",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mediabunny/aac-encoder": "catalog:",
         "@mediabunny/ac3": "catalog:",
@@ -487,7 +487,7 @@
     },
     "packages/core": {
       "name": "remotion",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@happy-dom/global-registrator": "14.5.1",
         "@remotion/eslint-config-internal": "workspace:*",
@@ -508,7 +508,7 @@
     },
     "packages/create-video": {
       "name": "create-video",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "bin": {
         "create-video": "bin.js",
       },
@@ -528,7 +528,7 @@
     },
     "packages/design": {
       "name": "@remotion/design",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@radix-ui/react-select": "2.1.1",
         "@radix-ui/react-slot": "1.2.4",
@@ -558,11 +558,11 @@
     },
     "packages/discord-poster": {
       "name": "@remotion/discord-poster",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/docs": {
       "name": "docs",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@aws-sdk/s3-request-presigner": "catalog:",
         "@babel/parser": "7.24.1",
@@ -660,7 +660,7 @@
         "@vercel/config": "0.0.28",
         "@vercel/functions": "3.4.1",
         "@vercel/routing-utils": "6.6.1",
-        "@vercel/sandbox": "1.6.0",
+        "@vercel/sandbox": "5.4.1",
         "chalk": "4.1.2",
         "clipboard": "2.0.11",
         "clsx": "1.2.1",
@@ -707,7 +707,7 @@
     },
     "packages/docusaurus-plugin": {
       "name": "@remotion/docusaurus-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@docusaurus/types": "3.6.0",
         "@shikijs/twoslash": "3.22.0",
@@ -727,7 +727,7 @@
     },
     "packages/effects": {
       "name": "@remotion/effects",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -742,7 +742,7 @@
     },
     "packages/elevenlabs": {
       "name": "@remotion/elevenlabs",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/captions": "workspace:*",
         "zod": "catalog:",
@@ -755,7 +755,7 @@
     },
     "packages/enable-scss": {
       "name": "@remotion/enable-scss",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "css-loader": "7.1.4",
         "sass-loader": "14.2.1",
@@ -773,7 +773,7 @@
     },
     "packages/eslint-config": {
       "name": "@remotion/eslint-config",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "@remotion/eslint-plugin": "workspace:*",
@@ -790,7 +790,7 @@
     },
     "packages/eslint-config-flat": {
       "name": "@remotion/eslint-config-flat",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "eslint-plugin-react-hooks": "7.1.1",
         "typescript": "5.9.3",
@@ -810,7 +810,7 @@
     },
     "packages/eslint-config-internal": {
       "name": "@remotion/eslint-config-internal",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@eslint/compat": "1.2.2",
         "@eslint/eslintrc": "3.1.0",
@@ -828,7 +828,7 @@
     },
     "packages/eslint-plugin": {
       "name": "@remotion/eslint-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@typescript-eslint/utils": "5.19.0",
         "typescript": "5.9.3",
@@ -846,7 +846,7 @@
     },
     "packages/example": {
       "name": "@remotion/example",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mdx-js/loader": "2.3.0",
         "@mdx-js/react": "2.3.0",
@@ -941,7 +941,7 @@
     },
     "packages/example-videos": {
       "name": "@remotion/example-videos",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "dotenv": "17.3.1",
@@ -952,7 +952,7 @@
     },
     "packages/example-without-zod": {
       "name": "@remotion/example-without-zod",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/cli": "workspace:*",
         "react": "catalog:",
@@ -962,7 +962,7 @@
     },
     "packages/fonts": {
       "name": "@remotion/fonts",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -974,7 +974,7 @@
     },
     "packages/gif": {
       "name": "@remotion/gif",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -995,7 +995,7 @@
     },
     "packages/google-fonts": {
       "name": "@remotion/google-fonts",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1008,7 +1008,7 @@
     },
     "packages/gsap": {
       "name": "@remotion/gsap",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1031,7 +1031,7 @@
     },
     "packages/install-whisper-cpp": {
       "name": "@remotion/install-whisper-cpp",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/captions": "workspace:*",
       },
@@ -1043,7 +1043,7 @@
     },
     "packages/it-tests": {
       "name": "@remotion/it-tests",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@mdx-js/loader": "2.3.0",
         "@remotion/babel-loader": "workspace:*",
@@ -1098,7 +1098,7 @@
     },
     "packages/jonnys-videos": {
       "name": "@remotion/jonnys-videos",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mediabunny/prores": "catalog:",
         "@remotion/captions": "workspace:*",
@@ -1125,7 +1125,7 @@
     },
     "packages/kimi-code-plugin": {
       "name": "@remotion/kimi-code-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1134,7 +1134,7 @@
     },
     "packages/lambda": {
       "name": "@remotion/lambda",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@aws-sdk/client-cloudwatch-logs": "catalog:",
         "@aws-sdk/client-iam": "catalog:",
@@ -1146,6 +1146,7 @@
         "@aws-sdk/middleware-flexible-checksums": "catalog:",
         "@aws-sdk/s3-request-presigner": "catalog:",
         "@remotion/bundler": "workspace:*",
+        "@remotion/captions": "workspace:*",
         "@remotion/cli": "workspace:*",
         "@remotion/lambda-client": "workspace:*",
         "@remotion/licensing": "workspace:*",
@@ -1177,7 +1178,7 @@
     },
     "packages/lambda-binaries": {
       "name": "@remotion/lambda-binaries",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "@types/bun": "catalog:",
@@ -1187,7 +1188,7 @@
     },
     "packages/lambda-client": {
       "name": "@remotion/lambda-client",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@aws-sdk/client-cloudwatch-logs": "catalog:",
         "@aws-sdk/client-iam": "catalog:",
@@ -1216,25 +1217,25 @@
     },
     "packages/lambda-go": {
       "name": "@remotion/lambda-go",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "remotion": "workspace:*",
       },
     },
     "packages/lambda-go-example": {
       "name": "@remotion/lambda-go-example",
-      "version": "4.0.551",
+      "version": "4.0.552",
     },
     "packages/lambda-php": {
       "name": "@remotion/lambda-php",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "remotion": "workspace:*",
       },
     },
     "packages/lambda-python": {
       "name": "@remotion/lambda-python",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "dotenv": "17.3.1",
       },
@@ -1244,14 +1245,14 @@
     },
     "packages/lambda-ruby": {
       "name": "@remotion/lambda-ruby",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "remotion": "workspace:*",
       },
     },
     "packages/layout-utils": {
       "name": "@remotion/layout-utils",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1270,7 +1271,7 @@
     },
     "packages/licensing": {
       "name": "@remotion/licensing",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1281,7 +1282,7 @@
     },
     "packages/light-leaks": {
       "name": "@remotion/light-leaks",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/effects": "workspace:*",
         "remotion": "workspace:*",
@@ -1301,7 +1302,7 @@
     },
     "packages/lottie": {
       "name": "@remotion/lottie",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1321,7 +1322,7 @@
     },
     "packages/luts": {
       "name": "@remotion/luts",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1330,7 +1331,7 @@
     },
     "packages/mac-cursors": {
       "name": "@remotion/mac-cursors",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1348,7 +1349,7 @@
     },
     "packages/maptiler": {
       "name": "@remotion/maptiler",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@maptiler/sdk": "4.0.2",
         "@turf/turf": "7.3.2",
@@ -1368,7 +1369,7 @@
     },
     "packages/media": {
       "name": "@remotion/media",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "mediabunny": "catalog:",
         "remotion": "workspace:*",
@@ -1392,7 +1393,7 @@
     },
     "packages/media-parser": {
       "name": "@remotion/media-parser",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "@remotion/example-videos": "workspace:*",
@@ -1405,7 +1406,7 @@
     },
     "packages/media-utils": {
       "name": "@remotion/media-utils",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "mediabunny": "catalog:",
         "remotion": "workspace:*",
@@ -1422,7 +1423,7 @@
     },
     "packages/minimax-code-plugin": {
       "name": "@remotion/minimax-code-plugin",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1431,7 +1432,7 @@
     },
     "packages/motion-blur": {
       "name": "@remotion/motion-blur",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1451,7 +1452,7 @@
     },
     "packages/noise": {
       "name": "@remotion/noise",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
         "simplex-noise": "4.0.1",
@@ -1464,7 +1465,7 @@
     },
     "packages/openai-whisper": {
       "name": "@remotion/openai-whisper",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/captions": "workspace:*",
         "zod": "catalog:",
@@ -1478,7 +1479,7 @@
     },
     "packages/paths": {
       "name": "@remotion/paths",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1490,7 +1491,7 @@
     },
     "packages/player": {
       "name": "@remotion/player",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1513,7 +1514,7 @@
     },
     "packages/player-a11y": {
       "name": "@remotion/player-a11y",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/player": "workspace:*",
         "remotion": "workspace:*",
@@ -1532,7 +1533,7 @@
     },
     "packages/player-example": {
       "name": "@remotion/player-example",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/bundler": "workspace:*",
         "@remotion/eslint-config-flat": "workspace:*",
@@ -1554,7 +1555,7 @@
     },
     "packages/preload": {
       "name": "@remotion/preload",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1563,7 +1564,7 @@
     },
     "packages/promo-pages": {
       "name": "@remotion/promo-pages",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mediabunny/aac-encoder": "catalog:",
         "@mediabunny/ac3": "catalog:",
@@ -1608,7 +1609,7 @@
     },
     "packages/react18-tests": {
       "name": "@remotion/react18-tests",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/zod-types": "workspace:*",
         "@remotion/zod-types-v3": "workspace:*",
@@ -1641,7 +1642,7 @@
     },
     "packages/remotion-media": {
       "name": "@remotion/remotion-media",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/cli": "workspace:*",
         "@remotion/paths": "workspace:*",
@@ -1663,7 +1664,7 @@
     },
     "packages/renderer": {
       "name": "@remotion/renderer",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/licensing": "workspace:*",
         "@remotion/streaming": "workspace:*",
@@ -1703,7 +1704,7 @@
     },
     "packages/rive": {
       "name": "@remotion/rive",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@rive-app/canvas-advanced": "2.31.5",
         "remotion": "workspace:*",
@@ -1722,7 +1723,7 @@
     },
     "packages/rough-notation": {
       "name": "@remotion/rough-notation",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/paths": "workspace:*",
         "remotion": "workspace:*",
@@ -1742,7 +1743,7 @@
     },
     "packages/rounded-text-box": {
       "name": "@remotion/rounded-text-box",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/layout-utils": "workspace:*",
         "@remotion/paths": "workspace:*",
@@ -1755,7 +1756,7 @@
     },
     "packages/sdk": {
       "name": "@remotion/sdk",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/player": "workspace:*",
         "@remotion/studio-shared": "workspace:*",
@@ -1777,7 +1778,7 @@
     },
     "packages/sfx": {
       "name": "@remotion/sfx",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1786,7 +1787,7 @@
     },
     "packages/shapes": {
       "name": "@remotion/shapes",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/paths": "workspace:*",
         "remotion": "workspace:*",
@@ -1807,7 +1808,7 @@
     },
     "packages/skia": {
       "name": "@remotion/skia",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -1831,7 +1832,7 @@
     },
     "packages/skills": {
       "name": "@remotion/skills",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/bundler": "workspace:*",
         "@remotion/cli": "workspace:*",
@@ -1849,7 +1850,7 @@
     },
     "packages/skills-evals": {
       "name": "@remotion/skills-evals",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/skills": "workspace:*",
         "react": "catalog:",
@@ -1865,7 +1866,7 @@
     },
     "packages/starburst": {
       "name": "@remotion/starburst",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/effects": "workspace:*",
         "remotion": "workspace:*",
@@ -1885,7 +1886,7 @@
     },
     "packages/streaming": {
       "name": "@remotion/streaming",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -1894,7 +1895,7 @@
     },
     "packages/studio": {
       "name": "@remotion/studio",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@jridgewell/trace-mapping": "0.3.31",
         "@remotion/captions": "workspace:*",
@@ -1926,6 +1927,7 @@
       "devDependencies": {
         "@happy-dom/global-registrator": "14.5.1",
         "@remotion/eslint-config-internal": "workspace:*",
+        "@remotion/transitions": "workspace:*",
         "@remotion/video-matting": "workspace:*",
         "@remotion/whisper-webgpu": "workspace:*",
         "@testing-library/react": "16.1.0",
@@ -1949,7 +1951,7 @@
     },
     "packages/studio-protocol": {
       "name": "@remotion/studio-protocol",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "zod": "catalog:",
       },
@@ -1961,7 +1963,7 @@
     },
     "packages/studio-server": {
       "name": "@remotion/studio-server",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@babel/parser": "7.24.1",
         "@babel/types": "7.24.0",
@@ -1993,7 +1995,7 @@
     },
     "packages/studio-shared": {
       "name": "@remotion/studio-shared",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -2006,7 +2008,7 @@
     },
     "packages/svg-3d-engine": {
       "name": "@remotion/svg-3d-engine",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/paths": "workspace:*",
       },
@@ -2018,7 +2020,7 @@
     },
     "packages/tailwind": {
       "name": "@remotion/tailwind",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "autoprefixer": "10.4.20",
         "css-loader": "7.1.4",
@@ -2041,7 +2043,7 @@
     },
     "packages/tailwind-v4": {
       "name": "@remotion/tailwind-v4",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@tailwindcss/webpack": "4.2.0",
         "css-loader": "7.1.4",
@@ -2536,7 +2538,7 @@
     },
     "packages/template-sdk-starter": {
       "name": "template-sdk-starter",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@earendil-works/chord": "1.8.0",
         "@earendil-works/pi-ai": "1.8.0",
@@ -2728,7 +2730,7 @@
         "@types/bun": "1.4.2",
         "@vercel/blob": "2.3.0",
         "@vercel/functions": "3.4.1",
-        "@vercel/sandbox": "1.6.0",
+        "@vercel/sandbox": "5.4.1",
         "clsx": "2.1.1",
         "next": "16.4.5",
         "react": "19.3.1",
@@ -2764,7 +2766,7 @@
     },
     "packages/test-utils": {
       "name": "@remotion/test-utils",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "eslint": "catalog:",
@@ -2776,7 +2778,7 @@
     },
     "packages/three": {
       "name": "@remotion/three",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -2803,7 +2805,7 @@
     },
     "packages/timeline-utils": {
       "name": "@remotion/timeline-utils",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "mediabunny": "catalog:",
         "remotion": "workspace:*",
@@ -2818,7 +2820,7 @@
     },
     "packages/transitions": {
       "name": "@remotion/transitions",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/motion-blur": "workspace:*",
         "@remotion/paths": "workspace:*",
@@ -2844,7 +2846,7 @@
     },
     "packages/typescript-tools": {
       "name": "@remotion/typescript-tools",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@typescript-eslint/eslint-plugin": "8.73.0",
         "@typescript-eslint/parser": "8.73.0",
@@ -2854,7 +2856,7 @@
     },
     "packages/vercel": {
       "name": "@remotion/vercel",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/licensing": "workspace:*",
         "@remotion/renderer": "workspace:*",
@@ -2863,7 +2865,7 @@
       "devDependencies": {
         "@remotion/eslint-config-internal": "workspace:*",
         "@vercel/blob": "2.3.0",
-        "@vercel/sandbox": "1.6.0",
+        "@vercel/sandbox": "5.4.1",
         "eslint": "catalog:",
         "typescript": "catalog:",
       },
@@ -2873,7 +2875,7 @@
     },
     "packages/video-matting": {
       "name": "@remotion/video-matting",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "mediabunny": "catalog:",
         "onnxruntime-node": "catalog:",
@@ -2890,7 +2892,7 @@
     },
     "packages/web-renderer": {
       "name": "@remotion/web-renderer",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@mediabunny/aac-encoder": "catalog:",
         "@mediabunny/flac-encoder": "catalog:",
@@ -2931,7 +2933,7 @@
     },
     "packages/webcodecs": {
       "name": "@remotion/webcodecs",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/media-parser": "workspace:*",
       },
@@ -2948,7 +2950,7 @@
     },
     "packages/whisper-web": {
       "name": "@remotion/whisper-web",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/captions": "workspace:*",
       },
@@ -2960,7 +2962,7 @@
     },
     "packages/whisper-webgpu": {
       "name": "@remotion/whisper-webgpu",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/captions": "workspace:*",
         "onnxruntime-node": "catalog:",
@@ -2977,7 +2979,7 @@
     },
     "packages/zod-types": {
       "name": "@remotion/zod-types",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "remotion": "workspace:*",
       },
@@ -2990,7 +2992,7 @@
     },
     "packages/zod-types-v3": {
       "name": "@remotion/zod-types-v3",
-      "version": "4.0.551",
+      "version": "4.0.552",
       "dependencies": {
         "@remotion/zod-types": "workspace:*",
         "remotion": "workspace:*",
@@ -5822,17 +5824,25 @@
 
     "@vercel/blob": ["@vercel/blob@2.3.0", "", { "dependencies": { "async-retry": "^1.3.3", "is-buffer": "^2.0.5", "is-node-process": "^1.2.0", "throttleit": "^2.1.0", "undici": "^6.23.0" } }, "sha512-oYWiJbWRQ7gz9Mj0X/NHFJ3OcLMOBzq/2b3j6zeNrQmtFo6dHwU8FAwNpxVIYddVMd+g8eqEi7iRueYx8FtM0Q=="],
 
+    "@vercel/cli-config": ["@vercel/cli-config@0.6.3", "", { "dependencies": { "xdg-app-paths": "5.1.0", "zod": "^4.6.6" } }, "sha512-dnXAmYu1qQwAorYnPvD/8A1RwAabbwBlbd1PZv/xwuc/NG1k95DecHoQG/3VT0IMiPNuD00Y0IafNwPUGzWw7w=="],
+
+    "@vercel/cli-exec": ["@vercel/cli-exec@2.0.2", "", { "dependencies": { "execa": "5.1.1" } }, "sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA=="],
+
     "@vercel/config": ["@vercel/config@0.0.28", "", { "dependencies": { "pretty-cache-header": "^1.0.0", "zod": "^3.22.0" }, "bin": { "config": "dist/cli.js" } }, "sha512-lGnGmac05Rt+dYNwn6Rfub5GCnhSS33f3oQ3+1SSWw7zaI1gCaBDVetGtAIM5cMGG6UkGcRRSp1sw0dibS5wUQ=="],
+
+    "@vercel/detect-agent": ["@vercel/detect-agent@1.2.7", "", {}, "sha512-5tWaC9V+u4SHcSMKBz9FQb3Dhl/1A2lQ6QqHovu8uQeb8dTyjEevpJMANm/uQEn/usYB63fpdjWYjkJ8/bGtjA=="],
+
+    "@vercel/drives": ["@vercel/drives@1.3.2", "", { "dependencies": { "@vercel/cli-config": "0.6.3", "@vercel/detect-agent": "2.0.2", "@vercel/oidc": "6.0.7", "@workflow/serde": "4.1.0-beta.2", "async-retry": "1.3.3", "ms": "2.1.3", "picocolors": "^1.1.1", "undici": "^8.12.4", "zod": "^4.6.7" } }, "sha512-lusOyuJU7DQegUXPV1U70hPyxvSNQR7WqTfz5MAWnM0nLcV50X6abk9kn41uWo5aKO6sJDnuW+uXZ8AB8q2vyQ=="],
 
     "@vercel/functions": ["@vercel/functions@3.4.1", "", { "dependencies": { "@vercel/oidc": "3.1.0" }, "peerDependencies": { "@aws-sdk/credential-provider-web-identity": "*" }, "optionalPeers": ["@aws-sdk/credential-provider-web-identity"] }, "sha512-+wqs1fscC1l2NZYL8Ahxe/vba4YzcuhxTV99Kf8sNwNeATaxQ9rbR6BILksoGDmm99YiD0wc0hBJcYxVNwiNaw=="],
 
-    "@vercel/oidc": ["@vercel/oidc@3.1.0", "", {}, "sha512-Fw28YZpRnA3cAHHDlkt7xQHiJ0fcL+NRcIqsocZQUSmbzeIKRpwttJjik5ZGanXP+vlA4SbTg+AbA3bP363l+w=="],
+    "@vercel/oidc": ["@vercel/oidc@6.0.3", "", { "dependencies": { "@vercel/cli-config": "0.6.1", "@vercel/cli-exec": "2.0.2" } }, "sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA=="],
 
     "@vercel/remix": ["@vercel/remix@2.16.7", "", { "dependencies": { "@vercel/static-config": "3.0.0", "isbot": "^3.6.8", "ts-morph": "12.0.0" }, "peerDependencies": { "@remix-run/dev": "2.16.7", "@remix-run/node": "2.16.7", "@remix-run/server-runtime": "2.16.7", "react": "*", "react-dom": "*" } }, "sha512-lQ7GdUO0ilX5eqIC4Wwewo5coAvacZzZrirr46BRwCp71jFqLscsruLqd6RI8s55cZWsXFZsIuOIQhcYUiL/3Q=="],
 
     "@vercel/routing-utils": ["@vercel/routing-utils@6.6.1", "", { "dependencies": { "path-to-regexp": "6.1.0", "path-to-regexp-updated": "npm:path-to-regexp@6.3.0" }, "optionalDependencies": { "ajv": "^6.12.3" } }, "sha512-rIVybdiezAVE4KZVjXRrKHUEoUNW1RzNTkcUR/0v1rsOnxn2EqNjleNP7HFoPlr0vfWvXUUtUKPTM7AFxIcJnw=="],
 
-    "@vercel/sandbox": ["@vercel/sandbox@1.6.0", "", { "dependencies": { "@vercel/oidc": "^3.1.0", "async-retry": "1.3.3", "jsonlines": "0.1.1", "ms": "2.1.3", "picocolors": "^1.1.1", "tar-stream": "3.1.7", "undici": "^7.16.0", "xdg-app-paths": "5.1.0", "zod": "3.24.4" } }, "sha512-T204S3RZIdo+BCR5gpErTQBYz+ruXjTMRiZyf+HV/UQeKjPKAVKWu27T65kahDvVvJrbadHhxR2Cds28rXXF/Q=="],
+    "@vercel/sandbox": ["@vercel/sandbox@5.4.1", "", { "dependencies": { "@vercel/detect-agent": "1.2.7", "@vercel/drives": "^1.2.5", "@vercel/oidc": "6.0.3", "@workflow/serde": "4.1.0-beta.2", "async-retry": "1.3.3", "jose": "6.2.3", "jsonlines": "0.1.1", "lru-cache": "^10.4.3", "ms": "2.1.3", "picocolors": "^1.1.1", "tar-stream": "3.1.7", "undici": "^8.12.4", "xdg-app-paths": "5.1.0", "zod": "^4.6.7" } }, "sha512-5Oih4dHVam2WjCjB0HJtca5oJB1WK8YU6wZa9vPdKFlrDmGyYdcO8WDSw1SwPOaUXj45OOMIcTcZIrV8XuNVFQ=="],
 
     "@vercel/static-config": ["@vercel/static-config@3.0.0", "", { "dependencies": { "ajv": "8.6.3", "json-schema-to-ts": "1.6.4", "ts-morph": "12.0.0" } }, "sha512-2qtvcBJ1bGY0dYGYh3iM7yGKkk971FujLEDXzuW5wcZsPr1GSEjO/w2iSr3qve6nDDtBImsGoDEnus5FI4+fIw=="],
 
@@ -5897,6 +5907,8 @@
     "@webext-core/match-patterns": ["@webext-core/match-patterns@2.0.0", "", {}, "sha512-EsyMMKfQuSE4rWCjP/TifwvUWlhC/OhiGn5OK3p9F0d57UmtLib0nzguzPKyxM1/kZV7SkE+jYXkE8gsdPRLmw=="],
 
     "@webgpu/types": ["@webgpu/types@0.1.74", "", {}, "sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA=="],
+
+    "@workflow/serde": ["@workflow/serde@4.1.0-beta.2", "", {}, "sha512-8kkeoQKLDaKXefjV5dbhBj2aErfKp1Mc4pb6tj8144cF+Em5SPbyMbyLCHp+BVrFfFVCBluCtMx+jjvaFVZGww=="],
 
     "@wxt-dev/browser": ["@wxt-dev/browser@0.2.5", "", { "dependencies": { "@types/filesystem": "*", "@types/har-format": "*" } }, "sha512-676RhVsOFNSZnisfeM9U40DdYjZmx5whJuBHJ7v4R2sR6e/SYfuIuzmJf3owr2n82d2vCDwGNbvt4nLU14sGZg=="],
 
@@ -11300,15 +11312,27 @@
 
     "@vercel/config/zod": ["zod@3.25.76", "", {}, "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ=="],
 
+    "@vercel/drives/@vercel/detect-agent": ["@vercel/detect-agent@2.0.2", "", {}, "sha512-lVEvgx0uSxU/o3MYUR4TXNV2aAlGc3udQ7V8CY6jkAcQ22a2rYa+HEcjWy2ZEMECLEIKiGnG1dLW6SnEIHv1jQ=="],
+
+    "@vercel/drives/@vercel/oidc": ["@vercel/oidc@6.0.7", "", { "dependencies": { "@vercel/cli-config": "0.6.3", "@vercel/cli-exec": "2.0.4" } }, "sha512-PqpMfte/FAuhwsRyXIrhl/kGip2cYNqnBF9FjyxN3ixs5D03vwKMXIenOsRxvY+QtNC1/hyA3honabkqwAmujg=="],
+
+    "@vercel/drives/undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
+
+    "@vercel/functions/@vercel/oidc": ["@vercel/oidc@3.1.0", "", {}, "sha512-Fw28YZpRnA3cAHHDlkt7xQHiJ0fcL+NRcIqsocZQUSmbzeIKRpwttJjik5ZGanXP+vlA4SbTg+AbA3bP363l+w=="],
+
+    "@vercel/oidc/@vercel/cli-config": ["@vercel/cli-config@0.6.1", "", { "dependencies": { "xdg-app-paths": "5.1.0", "zod": "^4.6.6" } }, "sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww=="],
+
     "@vercel/remix/isbot": ["isbot@3.8.0", "", {}, "sha512-vne1mzQUTR+qsMLeCBL9+/tgnDXRyc2pygLGl/WsgA+EZKIiB5Ehu0CiVTHIIk30zhJ24uGz4M5Ppse37aR0Hg=="],
 
     "@vercel/routing-utils/ajv": ["ajv@6.15.0", "", { "dependencies": { "fast-deep-equal": "^3.1.1", "fast-json-stable-stringify": "^2.0.0", "json-schema-traverse": "^0.4.1", "uri-js": "^4.2.2" } }, "sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw=="],
 
     "@vercel/routing-utils/path-to-regexp": ["path-to-regexp@6.1.0", "", {}, "sha512-h9DqehX3zZZDCEm+xbfU0ZmwCGFCAAraPJWMXJ4+v32NjZJilVg3k1TcKsRgIb8IQ/izZSaydDc1OhJCZvs2Dw=="],
 
-    "@vercel/sandbox/undici": ["undici@7.20.0", "", {}, "sha512-MJZrkjyd7DeC+uPZh+5/YaMDxFiiEEaDgbUSVMXayofAkDWF1088CDo+2RPg7B1BuS1qf1vgNE7xqwPxE0DuSQ=="],
+    "@vercel/sandbox/jose": ["jose@6.2.3", "", {}, "sha512-YYVDInQKFJfR/xa3ojUTl8c2KoTwiL1R5Wg9YCydwH0x0B9grbzlg5HC7mMjCtUJjbQ/YnGEZIhI5tCgfTb4Hw=="],
 
-    "@vercel/sandbox/zod": ["zod@3.24.4", "", {}, "sha512-OdqJE9UDRPwWsrHjLN2F8bPxvwJBK22EHLWtanu0LSYr5YqzsaaW3RMgmjwr8Rypg5k+meEJdSPXJZXE/yqOMg=="],
+    "@vercel/sandbox/lru-cache": ["lru-cache@10.4.3", "", {}, "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="],
+
+    "@vercel/sandbox/undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
 
     "@vercel/static-config/ajv": ["ajv@8.6.3", "", { "dependencies": { "fast-deep-equal": "3.1.3", "json-schema-traverse": "1.0.0", "require-from-string": "2.0.2", "uri-js": "4.4.1" } }, "sha512-SMJOdDP6LqTkD0Uq8qLi+gMwSt0imXLSV080qFVwJCpH9U6Mb+SUGHAXM0KNbcBPguytWyvFxcHgMLe2D2XSpw=="],
 
@@ -16723,6 +16747,8 @@
     "@vanilla-extract/integration/vite/postcss": ["postcss@8.5.1", "", { "dependencies": { "nanoid": "3.3.11", "picocolors": "1.1.1", "source-map-js": "1.2.1" } }, "sha512-6oz2beyjc5VMn/KV1pPw8fliQkhBXrVn1Z3TVyqZxU8kZpzEKhBdmCFqI6ZbmGtamQvQGuU1sgPTk8ZrXDD7jQ=="],
 
     "@vanilla-extract/integration/vite/rollup": ["rollup@4.40.1", "", { "dependencies": { "@types/estree": "1.0.7" }, "optionalDependencies": { "@rollup/rollup-android-arm-eabi": "4.40.1", "@rollup/rollup-android-arm64": "4.40.1", "@rollup/rollup-darwin-arm64": "4.40.1", "@rollup/rollup-darwin-x64": "4.40.1", "@rollup/rollup-freebsd-arm64": "4.40.1", "@rollup/rollup-freebsd-x64": "4.40.1", "@rollup/rollup-linux-arm-gnueabihf": "4.40.1", "@rollup/rollup-linux-arm-musleabihf": "4.40.1", "@rollup/rollup-linux-arm64-gnu": "4.40.1", "@rollup/rollup-linux-arm64-musl": "4.40.1", "@rollup/rollup-linux-loongarch64-gnu": "4.40.1", "@rollup/rollup-linux-powerpc64le-gnu": "4.40.1", "@rollup/rollup-linux-riscv64-gnu": "4.40.1", "@rollup/rollup-linux-riscv64-musl": "4.40.1", "@rollup/rollup-linux-s390x-gnu": "4.40.1", "@rollup/rollup-linux-x64-gnu": "4.40.1", "@rollup/rollup-linux-x64-musl": "4.40.1", "@rollup/rollup-win32-arm64-msvc": "4.40.1", "@rollup/rollup-win32-ia32-msvc": "4.40.1", "@rollup/rollup-win32-x64-msvc": "4.40.1", "fsevents": "2.3.3" }, "bin": { "rollup": "dist/bin/rollup" } }, "sha512-C5VvvgCCyfyotVITIAv+4efVytl5F7wt+/I2i9q9GZcEXW9BP52YYOXC58igUi+LFZVHukErIIqQSWwv/M3WRw=="],
+
+    "@vercel/drives/@vercel/oidc/@vercel/cli-exec": ["@vercel/cli-exec@2.0.4", "", { "dependencies": { "execa": "5.1.1" } }, "sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw=="],
 
     "@vercel/static-config/ajv/json-schema-traverse": ["json-schema-traverse@1.0.0", "", {}, "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="],
 

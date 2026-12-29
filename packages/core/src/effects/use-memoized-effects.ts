@@ -382,6 +382,7 @@ export const useMemoizedEffects = ({
 				optimisticNodePath,
 				sourceEffects.map((effect) => effect.definition),
 				reconcileOwner,
+				optimistic,
 			);
 	}, [optimisticNodePath, optimistic, sourceEffects, reconcileOwner]);
 	const effectDragOverrides = useEffectDragOverridesForNodePath(nodePath);

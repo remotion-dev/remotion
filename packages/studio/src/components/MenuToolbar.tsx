@@ -1,43 +1,30 @@
-import React, {useCallback, useContext, useMemo, useState} from 'react';
+import React, {useCallback, useContext, useState} from 'react';
+import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {canShowUpdates} from '../helpers/can-show-updates';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
-	BACKGROUND,
-	BORDER_BLACK,
 	TIMELINE_BACKGROUND_COLOR,
 	WARNING_COLOR,
 	WHITE,
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {noop} from '../helpers/noop';
 import {canEditStudioConfig} from '../helpers/settings-tab-availability';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {EditorPanelsContext} from '../state/editor-panels';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
-import {CanvasTabs} from './CanvasTabs';
 import {InlineAction} from './InlineAction';
 import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
-import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
-import {MenuBuildIndicator} from './MenuBuildIndicator';
-import {SettingsButton} from './SettingsButton';
 import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
-import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {SplitterContext} from './Splitter/SplitterContext';
-import {SPLITTER_HANDLE_SIZE} from './Splitter/SplitterHandle';
-import {
-	CompositionToolbarMenuItem,
-	FileToolbarMenuItem,
-	MobileToolbarMenuItem,
-} from './ToolbarMenuItems';
 import {UndoRedoButtons} from './UndoRedoButtons';
+import {useOpenSettings} from './use-open-settings';
 
 const ENABLE_DECLARE_LICENSE_BUTTON = false;
 
@@ -49,36 +36,19 @@ const row: React.CSSProperties = {
 	boxSizing: 'border-box',
 	fontSize: 13,
 	height: MENU_TOOLBAR_HEIGHT,
-	paddingLeft: 6,
-	paddingRight: 6,
-};
-
-const classicRow: React.CSSProperties = {
-	...row,
-	borderBottom: BORDER_BLACK,
-	backgroundColor: BACKGROUND,
-};
-
-const experimentalRow: React.CSSProperties = {
-	...row,
+	top: 0,
+	left: 0,
+	zIndex: 1,
 	paddingLeft: 0,
 	flexShrink: 0,
 	backgroundColor: TIMELINE_BACKGROUND_COLOR,
 };
 
-const flex: React.CSSProperties = {
-	flex: 1,
-};
-
-const menuItems: React.CSSProperties = {
-	display: 'inline-flex',
-	height: 24,
-};
-
 const DeclareLicenseButton: React.FC = () => {
 	const {studioRuntimeConfig} = useSettings();
-	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsOpen = canvasContent?.type === 'settings';
+	const openSettings = useOpenSettings();
 
 	if (settingsOpen || studioRuntimeConfig?.publicLicenseKey !== null) {
 		return null;
@@ -95,37 +65,25 @@ const DeclareLicenseButton: React.FC = () => {
 				variant={null}
 				className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 				aria-label="Declare License"
-				aria-haspopup="dialog"
 				unhoveredColor={WARNING_COLOR}
 				hoveredColor={WARNING_COLOR}
 				renderAction={(color) => (
-					<DeclareLicenseIcon
-						color={color}
-						width={20}
-						height={20}
-						style={{marginTop: getStudioExperimentalNewLayout() ? 0 : 1}}
-					/>
+					<DeclareLicenseIcon color={color} width={20} height={20} />
 				)}
-				onClick={() => {
-					setSelectedModal({
-						type: 'settings',
-						initialTab: 'license',
-						initialPublicLicenseKey: null,
-					});
-				}}
+				onClick={() => openSettings('license', null)}
 			/>
 		</ActionTooltip>
 	);
 };
 
+export const COLLAPSED_MENU_WIDTH = 120;
+
 const StudioNavigation: React.FC<{
 	readonly readOnlyStudio: boolean;
-	readonly showUpdates: boolean;
-}> = ({readOnlyStudio, showUpdates}) => {
-	const {position, collapsedDuringDrag} = useContext(SplitterContext);
-	const leftSidebarStatus = useResponsiveSidebarStatus('left');
-	const [selected, setSelected] = useState<string | null>(null);
-	const closeMenu = useCallback(() => setSelected(null), []);
+}> = ({readOnlyStudio}) => {
+	const [selected, setSelected] = useState(false);
+	const closeMenu = useCallback(() => setSelected(false), []);
+	const [menu] = useToolbarMenuStructure(closeMenu, readOnlyStudio);
 	return (
 		<nav
 			aria-label="Studio navigation"
@@ -133,142 +91,20 @@ const StudioNavigation: React.FC<{
 			style={{
 				display: 'flex',
 				alignItems: 'center',
-				gap: 2,
-				height: MENU_TOOLBAR_HEIGHT,
-				width:
-					leftSidebarStatus === 'expanded' &&
-					collapsedDuringDrag !== 'left' &&
-					position
-						? position.positionInPixels + SPLITTER_HANDLE_SIZE
-						: undefined,
-				minWidth: 'max-content',
-				padding: '0 6px',
-				flexShrink: 0,
-				backgroundColor: TIMELINE_BACKGROUND_COLOR,
+				flex: 1,
+				minWidth: 0,
 			}}
 		>
-			<MobileToolbarMenuItem
-				readOnlyStudio={readOnlyStudio}
-				closeMenu={closeMenu}
-				selected={selected !== null}
-				onItemSelected={setSelected}
-				onItemHovered={noop}
-				onItemQuit={closeMenu}
-				onPreviousMenu={noop}
-				onNextMenu={noop}
-			/>
-			<SidebarPanelButtons showUpdates={showUpdates} />
+			<div style={{display: 'flex', paddingLeft: 8, gap: 4}}>
+				<SidebarCollapserControl side="left" />
+				<MenuItem
+					menu={menu}
+					selected={selected}
+					setSelected={setSelected}
+					onItemQuit={closeMenu}
+				/>
+			</div>
 		</nav>
-	);
-};
-
-const ClassicToolbarMenus: React.FC<{
-	readonly readOnlyStudio: boolean;
-	readonly mobileLayout: boolean;
-}> = ({readOnlyStudio, mobileLayout}) => {
-	const [selected, setSelected] = useState<string | null>(null);
-	const itemHovered = useCallback(
-		(itemId: MenuId) => {
-			if (selected) {
-				setSelected(itemId);
-			}
-		},
-		[selected, setSelected],
-	);
-
-	const closeMenu = useCallback(() => {
-		setSelected(null);
-	}, []);
-
-	const structure = useToolbarMenuStructure(closeMenu, readOnlyStudio);
-
-	const menuIdsKey = structure.map((s) => s.id).join('|');
-	const menus = useMemo(() => menuIdsKey.split('|') as MenuId[], [menuIdsKey]);
-
-	const onPreviousMenu = useCallback(() => {
-		setSelected((s) => {
-			if (s === null) {
-				return null;
-			}
-
-			return menus[(menus.indexOf(s as MenuId) + 1) % menus.length];
-		});
-	}, [menus]);
-
-	const onNextMenu = useCallback(() => {
-		setSelected((s) => {
-			if (s === null) {
-				return null;
-			}
-
-			if (menus.indexOf(s as MenuId) === 0) {
-				return menus[menus.length - 1];
-			}
-
-			return menus[(menus.indexOf(s as MenuId) - 1) % menus.length];
-		});
-	}, [menus]);
-
-	const onItemQuit = useCallback(() => {
-		setSelected(null);
-	}, [setSelected]);
-
-	return (
-		<div style={menuItems}>
-			{structure.map((s) => {
-				const props = {
-					selected: selected === s.id,
-					onItemSelected: setSelected,
-					onItemHovered: itemHovered,
-					onItemQuit,
-					onPreviousMenu,
-					onNextMenu,
-				};
-				if (mobileLayout) {
-					return (
-						<MobileToolbarMenuItem
-							key={s.id}
-							{...props}
-							closeMenu={closeMenu}
-							readOnlyStudio={readOnlyStudio}
-						/>
-					);
-				}
-
-				if (s.id === 'file') {
-					return (
-						<FileToolbarMenuItem
-							key={s.id}
-							{...props}
-							closeMenu={closeMenu}
-							readOnlyStudio={readOnlyStudio}
-						/>
-					);
-				}
-
-				if (s.id === 'composition') {
-					return (
-						<CompositionToolbarMenuItem
-							key={s.id}
-							{...props}
-							closeMenu={closeMenu}
-							readOnlyStudio={readOnlyStudio}
-						/>
-					);
-				}
-
-				return (
-					<MenuItem
-						key={s.id}
-						{...props}
-						id={s.id}
-						label={s.label}
-						menu={s}
-						leaveLeftPadding={s.leaveLeftPadding}
-					/>
-				);
-			})}
-		</div>
 	);
 };
 
@@ -284,16 +120,20 @@ const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
 export const MenuToolbar: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = React.memo(({readOnlyStudio}) => {
+	const {panels} = useContext(EditorPanelsContext);
+	const separateRow = useMobileLayout() && panels.length > 1;
+	const {position, collapsedDuringDrag} = useContext(SplitterContext);
+	const {leftSidebarOverlayOpen} = useContext(SidebarContext);
+	const leftSidebarStatus = useResponsiveSidebarStatus('left');
+	const expanded =
+		leftSidebarStatus === 'expanded' &&
+		!leftSidebarOverlayOpen &&
+		collapsedDuringDrag !== 'left';
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const browserStudioOperations = getBrowserStudioOperations();
 	const sourceAvailable =
 		previewServerState.type === 'connected' &&
 		(!readOnlyStudio || browserStudioOperations !== null);
-	const showUpdates = canShowUpdates({
-		connectionStatus: previewServerState.type,
-		isBrowserStudio: browserStudioOperations !== null,
-		readOnlyStudio,
-	});
 	const showDeclareLicenseButton =
 		ENABLE_DECLARE_LICENSE_BUTTON &&
 		canEditStudioConfig({
@@ -302,84 +142,26 @@ export const MenuToolbar: React.FC<{
 			readOnlyStudio,
 		});
 
-	const mobileLayout = useMobileLayout();
-	const experimentalLayout = getStudioExperimentalNewLayout();
-
-	const fixedWidthRight: React.CSSProperties = useMemo(() => {
-		return {
-			...(mobileLayout
-				? {width: 'fit-content'}
-				: {
-						width: '330px',
-					}),
-			display: 'flex',
-			alignItems: 'center',
-			justifyContent: 'flex-end',
-		};
-	}, [mobileLayout]);
-
-	const fixedWidthLeft: React.CSSProperties = useMemo(() => {
-		return {
-			...(mobileLayout
-				? {minWidth: '0px'}
-				: {
-						minWidth: '330px',
-					}),
-			display: 'flex',
-			flexShrink: 0,
-			alignItems: 'center',
-			justifyContent: 'flex-start',
-		};
-	}, [mobileLayout]);
-
-	if (experimentalLayout) {
-		return (
+	return (
+		<div
+			className="css-reset"
+			style={{...row, position: separateRow ? 'relative' : 'absolute'}}
+			onPointerDown={onPointerDown}
+		>
 			<Row
 				align="center"
-				className="css-reset"
-				style={experimentalRow}
-				onPointerDown={onPointerDown}
+				style={{
+					width: expanded ? position?.positionInPixels : COLLAPSED_MENU_WIDTH,
+					paddingRight: 6,
+					boxSizing: 'border-box',
+				}}
 			>
-				<StudioNavigation
-					readOnlyStudio={readOnlyStudio}
-					showUpdates={showUpdates}
-				/>
-				<div style={{flex: 1, minWidth: 0}}>
-					<CanvasTabs />
-				</div>
+				<StudioNavigation readOnlyStudio={readOnlyStudio} />
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
 					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-					<MenuBuildIndicator mobileLayout={mobileLayout} />
-					<SidebarCollapserControl side="right" />
 				</div>
 			</Row>
-		);
-	}
-
-	return (
-		<Row
-			align="center"
-			className="css-reset"
-			style={classicRow}
-			onPointerDown={onPointerDown}
-		>
-			<div style={fixedWidthLeft}>
-				<SidebarCollapserControl side="left" />
-				<ClassicToolbarMenus
-					readOnlyStudio={readOnlyStudio}
-					mobileLayout={mobileLayout}
-				/>
-			</div>
-			{mobileLayout ? null : <div style={flex} />}
-			<MenuBuildIndicator mobileLayout={mobileLayout} />
-			<div style={flex} />
-			<div style={fixedWidthRight}>
-				<UndoRedoButtons sourceAvailable={sourceAvailable} />
-				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
-				<SettingsButton showUpdates={showUpdates} />
-				<SidebarCollapserControl side="right" />
-			</div>
-		</Row>
+		</div>
 	);
 });

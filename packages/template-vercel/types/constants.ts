@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const COMP_NAME = "MyComp";
+export const SANDBOX_ARCHITECTURE = "amd64";
 
 export const CompositionProps = z.object({
   title: z.string(),

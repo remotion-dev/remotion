@@ -2,9 +2,11 @@ import type React from 'react';
 import {
 	BLACK_ALPHA_60,
 	LIGHT_TEXT,
+	SELECTED_BACKGROUND,
 	TRANSPARENT,
 	WHITE,
 	WHITE_ALPHA_05,
+	WHITE_ALPHA_06,
 } from './colors';
 
 // Purely visual hover styling must be driven by CSS `:hover` rather than
@@ -54,6 +56,14 @@ export const hoverableStyle = ({
 	} as React.CSSProperties;
 };
 
+export const selectableHoverStyle = (selected: boolean) =>
+	hoverableStyle({
+		idleBackground: selected ? SELECTED_BACKGROUND : TRANSPARENT,
+		hoverBackground: selected ? SELECTED_BACKGROUND : WHITE_ALPHA_06,
+		idleColor: selected ? WHITE : LIGHT_TEXT,
+		hoverColor: WHITE,
+	});
+
 // The doubled class names give these rules a higher specificity than the
 // `.css-reset, .css-reset *` rule which sets `color` and `background` on
 // every descendant - the injection order of the two stylesheets is not
@@ -64,6 +74,12 @@ const hoverable = `.${HOVERABLE_CLASS_NAME}.${HOVERABLE_CLASS_NAME}`;
 const hoverGroup = `.${HOVER_GROUP_CLASS_NAME}`;
 const reveal = `.${HOVER_GROUP_REVEAL_CLASS_NAME}.${HOVER_GROUP_REVEAL_CLASS_NAME}`;
 const revealKeepSpace = `.${HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME}.${HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME}`;
+const activeHoverGroup = `${hoverGroup}:is(
+  :hover,
+  :focus-visible,
+  :has(:focus-visible),
+  :has(:is(${reveal}, ${revealKeepSpace}) [aria-expanded="true"])
+)`;
 const inputHover = `.${INPUT_HOVER_CLASS_NAME}`;
 
 export const makeHoverableCSS = () => `
@@ -114,9 +130,7 @@ export const makeHoverableCSS = () => `
       overflow: hidden;
     }
 
-    ${hoverGroup}:hover ${reveal},
-    ${hoverGroup}:focus-within ${reveal},
-    ${hoverGroup}:has([aria-expanded="true"]) ${reveal} {
+    ${activeHoverGroup} ${reveal} {
       opacity: 1;
       width: auto;
       overflow: visible;
@@ -127,9 +141,7 @@ export const makeHoverableCSS = () => `
       pointer-events: none;
     }
 
-    ${hoverGroup}:hover ${revealKeepSpace},
-    ${hoverGroup}:focus-within ${revealKeepSpace},
-    ${hoverGroup}:has([aria-expanded="true"]) ${revealKeepSpace} {
+    ${activeHoverGroup} ${revealKeepSpace} {
       opacity: 1;
       pointer-events: auto;
     }

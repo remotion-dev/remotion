@@ -1,4 +1,5 @@
 import type {Sandbox} from '@vercel/sandbox';
+import {SANDBOX_DIR} from './sandbox-paths';
 
 const GLIBC_DIR = '/tmp/glibc235';
 const LIBC6_DEB_URL =
@@ -89,6 +90,7 @@ echo "[patch-compositor] Compositor patched successfully"
 `;
 
 	const cmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'bash',
 		args: ['-c', script],
 		detached: true,

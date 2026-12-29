@@ -138,4 +138,7 @@ See also: [Timing props](../remotion-markup/timing-props.md)
 
 ## White-space preservation
 
-The captions are whitespace sensitive. You should include spaces in the `text` field before each word.
+Preserve the original spacing. If a space separates two words, include it in the `text` field at the start of the second word, as in `"Hello"` and `" world"`.
+
+For Chinese and Japanese, do not insert spaces between characters. From Remotion 4.0.552, `createTikTokStyleCaptions()` detects word boundaries without spaces when `Intl.Segmenter` is available.
+To force a page break, set `pageBreakAfter: true` on the last token of a phrase or on each complete SRT cue.

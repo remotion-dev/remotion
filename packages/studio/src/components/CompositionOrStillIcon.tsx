@@ -6,7 +6,7 @@ import {FilmIcon} from '../icons/video';
 
 export const CompositionOrStillIcon: React.FC<{
 	readonly color: string;
-	readonly composition: _InternalTypes['AnyComposition'];
+	readonly composition: _InternalTypes['AnyComposition'] | null;
 	readonly style: React.CSSProperties;
 }> = ({color, composition, style}) => {
 	return isCompositionStill(composition) ? (

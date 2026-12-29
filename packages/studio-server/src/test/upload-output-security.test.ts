@@ -101,7 +101,6 @@ const requestWriteRoute = async ({
 			askAIEnabled: false,
 			elementLibraries: [],
 			bufferStateDelayInMilliseconds: null,
-			canvasTabsEnabled: true,
 			configFileStudioSettings: null,
 			defaultCodingAgent: null,
 			defaultEditor: null,

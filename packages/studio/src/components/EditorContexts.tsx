@@ -1,5 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import React from 'react';
+import {Internals} from 'remotion';
 import {PreviewServerConnection} from '../helpers/client-id';
 import {AudioLevelsProvider} from '../state/audio-levels';
 import {FolderContextProvider} from '../state/folders';
@@ -19,10 +20,16 @@ import {VideoMattingQueueProcessorLoader} from './RenderQueue/VideoMattingQueueP
 import {SetTimelineInOutProvider} from './SetTimelineInOutProvider';
 import {SettingsProvider} from './SettingsContext';
 import {ShowGuidesProvider} from './ShowGuidesProvider';
-import {ShowOutlinesProvider} from './ShowOutlinesProvider';
+import {
+	ShowOutlinesProvider,
+	TimelineSequenceHoverProvider,
+} from './ShowOutlinesProvider';
 import {ShowPixelGridProvider} from './ShowPixelGridProvider';
 import {ShowRulersProvider} from './ShowRulersProvider';
 import {SnappingProvider} from './SnappingProvider';
+import {SequencePropsProvider} from './Timeline/SequencePropsObserver';
+import {TimelineTickFormatProvider} from './Timeline/TimelineTickFormatProvider';
+import {SettingsNavigationProvider} from './use-open-settings';
 import {ZoomGesturesProvider} from './ZoomGesturesProvider';
 
 export const EditorContexts: React.FC<{
@@ -44,29 +51,21 @@ export const EditorContexts: React.FC<{
 											<ShowGuidesProvider>
 												<ShowOutlinesProvider>
 													<SnappingProvider>
-														<PreviewSizeProvider>
-															<ModalsProvider>
-																<MediaVolumeProvider>
-																	<PlayerInternals.PlayerEmitterProvider
-																		currentPlaybackRate={null}
-																	>
-																		<SidebarContextProvider>
-																			<FolderContextProvider>
-																				<HighestZIndexProvider>
-																					<SetTimelineInOutProvider>
-																						<ExpandedTracksProvider>
-																							<AudioLevelsProvider>
-																								{children}
-																							</AudioLevelsProvider>
-																						</ExpandedTracksProvider>
-																					</SetTimelineInOutProvider>
-																				</HighestZIndexProvider>
-																			</FolderContextProvider>
-																		</SidebarContextProvider>
-																	</PlayerInternals.PlayerEmitterProvider>
-																</MediaVolumeProvider>
-															</ModalsProvider>
-														</PreviewSizeProvider>
+														<ModalsProvider>
+															<SidebarContextProvider>
+																<FolderContextProvider>
+																	<HighestZIndexProvider>
+																		<TimelineTickFormatProvider>
+																			<Internals.VisualModeProvider>
+																				<SequencePropsProvider>
+																					{children}
+																				</SequencePropsProvider>
+																			</Internals.VisualModeProvider>
+																		</TimelineTickFormatProvider>
+																	</HighestZIndexProvider>
+																</FolderContextProvider>
+															</SidebarContextProvider>
+														</ModalsProvider>
 													</SnappingProvider>
 												</ShowOutlinesProvider>
 											</ShowGuidesProvider>
@@ -79,5 +78,29 @@ export const EditorContexts: React.FC<{
 				</SettingsProvider>
 			</PreviewServerConnection>
 		</ZodProvider>
+	);
+};
+
+export const PanelContexts: React.FC<{
+	readonly children: React.ReactNode;
+}> = ({children}) => {
+	return (
+		<TimelineSequenceHoverProvider>
+			<PreviewSizeProvider>
+				<MediaVolumeProvider>
+					<PlayerInternals.PlayerEmitterProvider currentPlaybackRate={null}>
+						<SetTimelineInOutProvider>
+							<ExpandedTracksProvider>
+								<AudioLevelsProvider>
+									<SettingsNavigationProvider>
+										{children}
+									</SettingsNavigationProvider>
+								</AudioLevelsProvider>
+							</ExpandedTracksProvider>
+						</SetTimelineInOutProvider>
+					</PlayerInternals.PlayerEmitterProvider>
+				</MediaVolumeProvider>
+			</PreviewSizeProvider>
+		</TimelineSequenceHoverProvider>
 	);
 };

@@ -370,24 +370,24 @@ export const getTimelineSequenceTimingLimits = ({
 	);
 	const spatialLimitReason: TimelineTrimLimitReason =
 		maximumEnd === maximumNeighbourEnd
-			? 'Adjacent clip'
+			? 'adjacent-clip'
 			: parentEnd === timelineDurationInFrames
-				? 'Composition edge'
-				: 'Parent edge';
+				? 'composition-edge'
+				: 'parent-edge';
 	const minimumDurationReason = getTimelineTrimLimitReason(minimumDuration, [
 		[keyframeMinimumDuration, keyframeLimits.minimumReason],
 		[
 			transitionLimits.minimum,
-			transitionLimits.minimum > 1 ? 'Transition limit' : 'Minimum duration',
+			transitionLimits.minimum > 1 ? 'transition-limit' : 'minimum-duration',
 		],
-		[minimumDuration, 'Minimum duration'],
+		[minimumDuration, 'minimum-duration'],
 	]);
 	const minimumFromReason: TimelineTrimLimitReason =
 		minimumFrom === parentFrame(minimumNeighbourStart)
-			? 'Adjacent clip'
+			? 'adjacent-clip'
 			: sequence.parent === null
-				? 'Composition edge'
-				: 'Parent edge';
+				? 'composition-edge'
+				: 'parent-edge';
 	return {
 		playbackRate,
 		parentFrame,
@@ -414,7 +414,7 @@ export const getTimelineSequenceTimingLimits = ({
 					[keyframeMaximumDuration, keyframeLimits.maximumReason],
 					[spatialMaximumDuration, spatialLimitReason],
 					[minimumDuration, minimumDurationReason],
-					[maximumDuration, isMedia ? 'Source end' : 'Content end'],
+					[maximumDuration, isMedia ? 'source-end' : 'content-end'],
 				],
 			),
 			minimumFrom: minimumFromReason,
@@ -423,11 +423,11 @@ export const getTimelineSequenceTimingLimits = ({
 					keyframeLimits.minimumEnd - localDuration,
 					keyframeLimits.minimumReason,
 				],
-				[0, 'Source start'],
+				[0, 'source-start'],
 				[
 					minimumTrimBefore,
 					isMedia && !Number.isFinite(sourceEnd)
-						? 'Unknown media duration'
+						? 'unknown-media-duration'
 						: spatialLimitReason,
 				],
 			]),
@@ -439,8 +439,8 @@ export const getTimelineSequenceTimingLimits = ({
 				[
 					maximumTrimBefore,
 					isMedia && !Number.isFinite(sourceEnd)
-						? 'Unknown media duration'
-						: 'Source end',
+						? 'unknown-media-duration'
+						: 'source-end',
 				],
 			]),
 		},

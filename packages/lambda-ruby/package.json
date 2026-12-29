@@ -4,7 +4,7 @@
 	},
 	"name": "@remotion/lambda-ruby",
 	"private": true,
-	"version": "4.0.551",
+	"version": "4.0.552",
 	"scripts": {
 		"publishprivate": "bun publish.ts"
 	},

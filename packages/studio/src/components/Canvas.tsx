@@ -31,6 +31,8 @@ import {
 	getEffectiveTranslation,
 	getUnboundedCenterPointWhileScrolling,
 } from '../helpers/get-effective-translation';
+import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {useCachedCompositionComponentInfo} from '../helpers/open-in-editor';
 import {
 	MAX_ZOOM,
@@ -44,11 +46,12 @@ import {
 	useKeybinding,
 } from '../helpers/use-keybinding';
 import {watchRenderOutput} from '../helpers/watch-render-output';
-import {canvasRef} from '../state/canvas-ref';
+import {CanvasRefsContext} from '../state/canvas-ref';
 import {EditorShowGuidesRefContext} from '../state/editor-guides';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {EditorZoomGesturesContext} from '../state/editor-zoom-gestures';
 import {SetSelectedModalContext} from '../state/modals';
+import {SetRenderOutputMetadataContext} from '../state/render-output-metadata';
 import {getActiveStudioDialog} from '../state/studio-dialog';
 import {handleCanvasCaptureDrop} from './canvas-capture-drop';
 import {getCompositionDragPreviewMetadata} from './composition-drag-data';
@@ -84,8 +87,7 @@ import {VideoPreview} from './Preview';
 import {ResetZoomButton} from './ResetZoomButton';
 import {SelectedOutlineSnapLines} from './SelectedOutlineSnapIndicators';
 import {useSvgImportDialog} from './SvgImportDialog';
-import {isWritingCut} from './Timeline/effects-clipboard';
-import {getCurrentFrame} from './Timeline/imperative-state';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 
 const getCanvasDragPreviewMetadata = (mimeTypes: ArrayLike<string>) => {
@@ -199,8 +201,10 @@ const getDropPosition = ({
 	return {centerX, centerY};
 };
 
-const isDragEventInsideCanvas = (event: DragEvent): boolean => {
-	const {current} = canvasRef;
+const isDragEventInsideCanvas = (
+	event: DragEvent,
+	current: HTMLDivElement | null,
+): boolean => {
 	if (!current) {
 		return false;
 	}
@@ -231,10 +235,34 @@ const isDragEventInsideCanvas = (event: DragEvent): boolean => {
 	);
 };
 
+const shouldHandleCanvasDrop = (
+	event: DragEvent,
+	canvas: HTMLDivElement | null,
+): boolean => {
+	if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event, canvas)) {
+		return false;
+	}
+
+	if (isStudioInteractivityEnabled()) {
+		return true;
+	}
+
+	event.preventDefault();
+	event.stopPropagation();
+	if (event.dataTransfer) {
+		event.dataTransfer.dropEffect = 'none';
+	}
+
+	return false;
+};
+
 export const Canvas: React.FC<{
 	readonly canvasContent: CanvasContent;
 	readonly size: Size;
 }> = ({canvasContent, size}) => {
+	const {canvasRef} = useContext(CanvasRefsContext);
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {setSize, size: previewSize} = useContext(Internals.PreviewSizeContext);
 	const {editorZoomGestures} = useContext(EditorZoomGesturesContext);
 	const previewSnapshotRef = useRef({
@@ -265,10 +293,14 @@ export const Canvas: React.FC<{
 	const [isAddingAsset, setIsAddingAsset] = useState(false);
 	const [compositionDropPreview, setCompositionDropPreview] =
 		useState<CompositionDropPreview | null>(null);
-	const [assetResolution, setAssetResolution] = useState<AssetMetadata | null>(
-		null,
-	);
-	const metadataRequestRef = useRef(0);
+	const [loadedAsset, setLoadedAsset] = useState<{
+		content: CanvasContent;
+		metadata: AssetMetadata;
+	} | null>(null);
+	const assetResolution =
+		loadedAsset?.content === canvasContent ? loadedAsset.metadata : null;
+	const [metadataRevision, setMetadataRevision] = useState(0);
+	const setOutputMetadata = useContext(SetRenderOutputMetadataContext);
 
 	const currentCompositionId =
 		canvasContent.type === 'composition' ? canvasContent.compositionId : null;
@@ -293,7 +325,7 @@ export const Canvas: React.FC<{
 	});
 	const canReceiveElementInstallRequest =
 		previewServerState.type === 'connected' &&
-		!window.remotion_isReadOnlyStudio &&
+		isStudioInteractivityEnabled() &&
 		currentCompositionId !== null &&
 		compositionFile !== null;
 	const canInsertIntoCurrentComposition =
@@ -427,7 +459,7 @@ export const Canvas: React.FC<{
 		return () => {
 			current.removeEventListener('wheel', onWheel);
 		};
-	}, [onWheel]);
+	}, [onWheel, canvasRef]);
 
 	const supportsWebKitPinch =
 		typeof window !== 'undefined' && 'GestureEvent' in window;
@@ -522,7 +554,13 @@ export const Canvas: React.FC<{
 			current.removeEventListener('gestureend', onGestureEnd);
 			current.removeEventListener('gesturecancel', onGestureEnd);
 		};
-	}, [addFitPadding, editorZoomGestures, setSize, supportsWebKitPinch]);
+	}, [
+		addFitPadding,
+		canvasRef,
+		editorZoomGestures,
+		setSize,
+		supportsWebKitPinch,
+	]);
 
 	useEffect(() => {
 		const {current} = canvasRef;
@@ -633,7 +671,7 @@ export const Canvas: React.FC<{
 			current.removeEventListener('touchend', onTouchEnd);
 			current.removeEventListener('touchcancel', onTouchEnd);
 		};
-	}, [addFitPadding, editorZoomGestures, setSize]);
+	}, [addFitPadding, canvasRef, editorZoomGestures, setSize]);
 
 	const onReset = useCallback(() => {
 		setSize(() => {
@@ -736,51 +774,64 @@ export const Canvas: React.FC<{
 		};
 	}, [keybindings, onReset, onZoomIn, onZoomOut]);
 
-	const loadMetadata = useCallback(async () => {
-		const request = ++metadataRequestRef.current;
-		if (canvasContent.type === 'composition') {
-			setCurrentAssetMetadata(null);
-			return;
-		}
-
-		const metadata = await getAssetMetadata(canvasContent, true);
-		if (request !== metadataRequestRef.current) {
-			return;
-		}
-
-		setAssetResolution(metadata);
-		setCurrentAssetMetadata(getAssetPreviewMetadata({canvasContent, metadata}));
-	}, [canvasContent, setCurrentAssetMetadata]);
-
-	const fetchMetadata = useCallback(() => {
-		setAssetResolution(null);
-		return loadMetadata();
-	}, [loadMetadata]);
-
 	useEffect(() => {
-		if (canvasContent.type === 'output') {
-			return watchRenderOutput(canvasContent.path, loadMetadata);
-		}
-
-		if (canvasContent.type !== 'asset') {
+		setLoadedAsset(null);
+		if (canvasContent.type === 'composition' || isSpecialTab(canvasContent)) {
 			return;
 		}
 
-		const file = watchStaticFile(canvasContent.asset, () => {
-			fetchMetadata();
-		});
-		return () => {
-			file.cancel();
+		let controller: AbortController | null = null;
+		const loadMetadata = async () => {
+			controller?.abort();
+			controller = new AbortController();
+			const {signal} = controller;
+			const metadata = await getAssetMetadata({
+				canvasContent,
+				addTime: true,
+				signal,
+			});
+			if (signal.aborted) {
+				return;
+			}
+
+			setLoadedAsset({content: canvasContent, metadata});
+			setCurrentAssetMetadata(
+				getAssetPreviewMetadata({canvasContent, metadata}),
+			);
+			if (canvasContent.type !== 'asset') {
+				setOutputMetadata(
+					metadata.type === 'found' ? {content: canvasContent, metadata} : null,
+				);
+			}
 		};
-	}, [canvasContent, fetchMetadata, loadMetadata]);
 
-	useEffect(() => {
-		fetchMetadata();
-	}, [fetchMetadata]);
+		loadMetadata();
+		let unsubscribe: (() => void) | null = null;
+		if (canvasContent.type === 'output') {
+			unsubscribe = watchRenderOutput(canvasContent.path, loadMetadata);
+		} else if (canvasContent.type === 'asset') {
+			const file = watchStaticFile(canvasContent.asset, loadMetadata);
+			unsubscribe = () => file.cancel();
+		}
+
+		return () => {
+			unsubscribe?.();
+			controller?.abort();
+			setCurrentAssetMetadata(null);
+			if (canvasContent.type !== 'asset') {
+				setOutputMetadata(null);
+			}
+		};
+	}, [
+		canvasContent,
+		metadataRevision,
+		setCurrentAssetMetadata,
+		setOutputMetadata,
+	]);
 
 	const onDragOver = useCallback(
 		(event: DragEvent) => {
-			if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+			if (!shouldHandleCanvasDrop(event, canvasRef.current)) {
 				setCompositionDropPreview(null);
 				return;
 			}
@@ -795,8 +846,7 @@ export const Canvas: React.FC<{
 				return;
 			}
 
-			const mayBeCanvasCapture =
-				isFileDragEvent(event) && !window.remotion_isReadOnlyStudio;
+			const mayBeCanvasCapture = isFileDragEvent(event);
 			const canDropElementIntoNewComposition =
 				cannotAddSequence &&
 				canReceiveElementInstallRequest &&
@@ -930,27 +980,31 @@ export const Canvas: React.FC<{
 			isAddingAsset,
 			previewSize,
 			size,
+			canvasRef,
 		],
 	);
 
-	const onDragLeave = useCallback((event: DragEvent) => {
-		const canvas = canvasRef.current;
-		if (canvas !== null) {
-			const rect = canvas.getBoundingClientRect();
-			if (
-				(event.clientX >= rect.left &&
-					event.clientX <= rect.right &&
-					event.clientY >= rect.top &&
-					event.clientY <= rect.bottom) ||
-				(event.relatedTarget instanceof Node &&
-					canvas.contains(event.relatedTarget))
-			) {
-				return;
+	const onDragLeave = useCallback(
+		(event: DragEvent) => {
+			const canvas = canvasRef.current;
+			if (canvas !== null) {
+				const rect = canvas.getBoundingClientRect();
+				if (
+					(event.clientX >= rect.left &&
+						event.clientX <= rect.right &&
+						event.clientY >= rect.top &&
+						event.clientY <= rect.bottom) ||
+					(event.relatedTarget instanceof Node &&
+						canvas.contains(event.relatedTarget))
+				) {
+					return;
+				}
 			}
-		}
 
-		setCompositionDropPreview(null);
-	}, []);
+			setCompositionDropPreview(null);
+		},
+		[canvasRef],
+	);
 
 	const onDragEnd = useCallback(() => {
 		setCompositionDropPreview(null);
@@ -960,7 +1014,7 @@ export const Canvas: React.FC<{
 		async (event: DragEvent) => {
 			setCompositionDropPreview(null);
 
-			if (!isSupportedDropEvent(event) || !isDragEventInsideCanvas(event)) {
+			if (!shouldHandleCanvasDrop(event, canvasRef.current)) {
 				return;
 			}
 
@@ -973,7 +1027,7 @@ export const Canvas: React.FC<{
 				? Array.from(event.dataTransfer?.files ?? [])
 				: null;
 
-			if (localFiles !== null && !window.remotion_isReadOnlyStudio) {
+			if (localFiles !== null) {
 				event.preventDefault();
 				event.stopPropagation();
 				if (localFiles.length === 1) {
@@ -991,6 +1045,14 @@ export const Canvas: React.FC<{
 						setIsAddingAsset(false);
 					}
 				}
+			}
+
+			if (
+				event.dataTransfer &&
+				getEffectDragData(event.dataTransfer) !== null
+			) {
+				event.preventDefault();
+				return;
 			}
 
 			const canDropElementIntoNewComposition =
@@ -1015,14 +1077,6 @@ export const Canvas: React.FC<{
 				currentCompositionId === null ||
 				config === null
 			) {
-				return;
-			}
-
-			if (
-				event.dataTransfer &&
-				getEffectDragData(event.dataTransfer) !== null
-			) {
-				event.preventDefault();
 				return;
 			}
 
@@ -1112,6 +1166,8 @@ export const Canvas: React.FC<{
 			previewSize,
 			size,
 			setSelectedModal,
+			canvasRef,
+			getCurrentFrame,
 		],
 	);
 
@@ -1125,8 +1181,6 @@ export const Canvas: React.FC<{
 				currentCompositionId === null ||
 				config === null ||
 				event.clipboardData === null ||
-				// The timeline pastes a pending cut instead of the clipboard content.
-				isWritingCut() ||
 				activeElement instanceof HTMLInputElement ||
 				activeElement instanceof HTMLTextAreaElement ||
 				(activeElement instanceof HTMLElement &&
@@ -1153,6 +1207,7 @@ export const Canvas: React.FC<{
 						destinationDimensions:
 							contentDimensions === 'none' ? null : contentDimensions,
 						dropPosition,
+						fps: config.fps,
 						html: figmaHtml,
 					});
 				} finally {
@@ -1173,6 +1228,7 @@ export const Canvas: React.FC<{
 						destinationDimensions:
 							contentDimensions === 'none' ? null : contentDimensions,
 						dropPosition,
+						fps: config.fps,
 						markup: svgMarkup,
 					});
 				} finally {
@@ -1347,7 +1403,9 @@ export const Canvas: React.FC<{
 						contentDimensions={contentDimensions}
 						canvasSize={size}
 						assetMetadata={assetResolution}
-						onRetryAssetMetadata={fetchMetadata}
+						onRetryAssetMetadata={() =>
+							setMetadataRevision((revision) => revision + 1)
+						}
 					/>
 				) : null}
 				{compositionDropPreviewStyle === null ? null : (

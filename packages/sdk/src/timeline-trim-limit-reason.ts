@@ -1,33 +1,18 @@
-export const TIMELINE_TRIM_LIMIT_REASONS = [
-	'Keyframe constraint',
-	'Computed keyframes',
-	'Computed value',
-	'Unknown media duration',
-	'Minimum duration',
-	'Transition limit',
-	'Source start',
-	'Source end',
-	'Parent edge',
-	'Composition edge',
-	'Adjacent clip',
-	'Content end',
-	'Trim limit',
-] as const;
-
+/** Why a trimmed edge cannot go farther. The application writes the text. */
 export type TimelineTrimLimitReason =
-	(typeof TIMELINE_TRIM_LIMIT_REASONS)[number];
-
-export const getVisibleTimelineTrimLimitReason = (
-	reason: TimelineTrimLimitReason | null,
-): TimelineTrimLimitReason | null => {
-	return reason === 'Keyframe constraint' ||
-		reason === 'Computed keyframes' ||
-		reason === 'Computed value' ||
-		reason === 'Unknown media duration' ||
-		reason === 'Transition limit'
-		? reason
-		: null;
-};
+	| 'keyframe-constraint'
+	| 'computed-keyframes'
+	| 'computed-value'
+	| 'unknown-media-duration'
+	| 'minimum-duration'
+	| 'transition-limit'
+	| 'source-start'
+	| 'source-end'
+	| 'parent-edge'
+	| 'composition-edge'
+	| 'adjacent-clip'
+	| 'content-end'
+	| 'trim-limit';
 
 export const getTimelineTrimLimitReason = (
 	value: number,
@@ -40,6 +25,6 @@ export const getTimelineTrimLimitReason = (
 				Number.isFinite(limit) &&
 				Math.abs(value - limit) <=
 					Number.EPSILON * Math.max(1, Math.abs(value), Math.abs(limit)) * 8,
-		)?.[1] ?? 'Trim limit'
+		)?.[1] ?? 'trim-limit'
 	);
 };

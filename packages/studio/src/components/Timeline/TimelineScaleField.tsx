@@ -1,10 +1,14 @@
-import {parseEditorScale, serializeEditorScale} from '@remotion/sdk';
+import {
+	EditorInternals,
+	parseEditorScale,
+	serializeEditorScale,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
-import {CURRENT_COLOR_LOWERCASE, LIGHT_COLOR} from '../../helpers/colors';
+import {CURRENT_COLOR, LIGHT_COLOR} from '../../helpers/colors';
 import type {
 	SchemaFieldInfo,
 	TimelineFieldOnDragEnd,
@@ -21,7 +25,6 @@ import {
 	nextScaleAxisStyle,
 } from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
-import {normalizeTimelineNumber} from './timeline-field-utils';
 import {timelineLayerIconContainer} from './TimelineLayerEye';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
@@ -41,52 +44,7 @@ const linkIconStyle: React.CSSProperties = {
 	pointerEvents: 'none',
 };
 
-const clamp = (value: number, min: number, max: number): number => {
-	return Math.min(max, Math.max(min, value));
-};
-
-export const getLinkedScale = ({
-	axis,
-	newValue,
-	baseX,
-	baseY,
-	min,
-	max,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly newValue: number;
-	readonly baseX: number;
-	readonly baseY: number;
-	readonly min: number;
-	readonly max: number;
-}): [number, number] => {
-	const drivingBase = axis === 'x' ? baseX : baseY;
-	const linkedBase = axis === 'x' ? baseY : baseX;
-
-	if (drivingBase === 0 || linkedBase === 0) {
-		const clamped = normalizeTimelineNumber(clamp(newValue, min, max));
-		return [clamped, clamped];
-	}
-
-	let factor = newValue / drivingBase;
-	let driving = newValue;
-	let linked = linkedBase * factor;
-	const clampedLinked = clamp(linked, min, max);
-
-	if (clampedLinked !== linked) {
-		factor = clampedLinked / linkedBase;
-		linked = clampedLinked;
-		driving = drivingBase * factor;
-	}
-
-	const clampedDriving = clamp(driving, min, max);
-	const normalizedDriving = normalizeTimelineNumber(clampedDriving);
-	const normalizedLinked = normalizeTimelineNumber(linked);
-
-	return axis === 'x'
-		? [normalizedDriving, normalizedLinked]
-		: [normalizedLinked, normalizedDriving];
-};
+export const {getLinkedScale}: typeof EditorInternals = EditorInternals;
 
 const valuesEqual = (left: unknown, right: unknown): boolean => {
 	return JSON.stringify(left) === JSON.stringify(right);
@@ -124,7 +82,7 @@ const LinkToggle: React.FC<{
 						style={linkIconStyle}
 					>
 						<path
-							fill={CURRENT_COLOR_LOWERCASE}
+							fill={CURRENT_COLOR}
 							d="M32 320C32 214 118 128 224 128L288 128L288 192L224 192C153.3 192 96 249.3 96 320C96 390.7 153.3 448 224 448L288 448L288 512L224 512C118 512 32 426 32 320zM608 320C608 426 522 512 416 512L352 512L352 448L416 448C486.7 448 544 390.7 544 320C544 249.3 486.7 192 416 192L352 192L352 128L416 128C522 128 608 214 608 320zM224 288L448 288L448 352L192 352L192 288L224 288z"
 						/>
 					</svg>

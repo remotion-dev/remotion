@@ -28,6 +28,8 @@ export type SourceHistorySnapshot = {
 	lastEditId: string | null;
 	undo: SourceHistoryEntry[];
 	redo: SourceHistoryEntry[];
+	undoLabel: string | null;
+	redoLabel: string | null;
 };
 
 export type EventSourceEvent =

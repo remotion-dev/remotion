@@ -53,7 +53,6 @@ const {
 	askAIOption,
 	interactivityOption,
 	keyboardShortcutsOption,
-	canvasTabsOption,
 	forceNewStudioOption,
 	audioContextModeOption,
 	sequenceActivityLimitOption,
@@ -281,10 +280,6 @@ export const studioCommand = async (
 			publicLicenseKey: publicLicenseKeyOption.getValue({
 				commandLine,
 			}).value,
-			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
-			canvasTabsEnabled: canvasTabsOption.getValue({
-				commandLine,
-			}).value,
 			configFileStudioSettings:
 				configFile === null
 					? null
@@ -317,9 +312,6 @@ export const studioCommand = async (
 							numberOfSharedAudioTags:
 								numberOfSharedAudioTagsOption.getConfigValue(),
 							rspack: rspackOption.getConfigValue(),
-							experimentalNewLayout:
-								ConfigInternals.getConfiguredExperimentalNewLayout(),
-							canvasTabsEnabled: canvasTabsOption.getConfigValue(),
 						},
 		};
 	};

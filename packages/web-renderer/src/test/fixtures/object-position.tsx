@@ -450,6 +450,31 @@ export const reducedVideoCanvas = {
 
 const OffsetCanvas = () => {
 	const frame = useCurrentFrame();
+	if (frame === 6) {
+		return (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					padding: 17,
+					background: 'white',
+				}}
+			>
+				<canvas
+					width={160}
+					height={80}
+					style={{
+						display: 'block',
+						width: 10.25,
+						height: 55,
+						background: 'blue',
+						filter: 'drop-shadow(100px 0 0 red)',
+					}}
+				/>
+			</div>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<canvas
@@ -486,7 +511,7 @@ export const offsetCanvas = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 7,
 };
 
 const ObjectOverflow = () => (

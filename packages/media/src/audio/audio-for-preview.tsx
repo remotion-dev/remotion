@@ -246,6 +246,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 
 		try {
 			const player = new MediaPlayer({
+				getLocalFrame: null,
 				ramp: rampRef.current,
 				src: preloadedSrc,
 				logLevel,

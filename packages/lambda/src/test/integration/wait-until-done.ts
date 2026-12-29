@@ -1,29 +1,14 @@
-import {
-	LambdaClientInternals,
-	ServerlessRoutines,
-} from '@remotion/lambda-client';
-import {VERSION} from 'remotion/version';
+import {getRenderProgress} from '@remotion/lambda-client';
 
 export const waitUntilDone = async (bucketName: string, renderId: string) => {
 	while (true) {
-		const progress = await LambdaClientInternals.callFunctionSyncImplementation(
-			{
-				type: ServerlessRoutines.status,
-				payload: {
-					type: ServerlessRoutines.status,
-					bucketName,
-					renderId,
-					version: VERSION,
-					logLevel: 'error',
-					forcePathStyle: false,
-					s3OutputProvider: null,
-				},
-				functionName: 'remotion-dev-lambda',
-				region: 'eu-central-1',
-				timeoutInTest: 120000,
-				requestHandler: null,
-			},
-		);
+		const progress = await getRenderProgress({
+			bucketName,
+			renderId,
+			functionName: 'remotion-dev-lambda',
+			region: 'eu-central-1',
+			logLevel: 'error',
+		});
 		if (progress.done) {
 			return progress;
 		}

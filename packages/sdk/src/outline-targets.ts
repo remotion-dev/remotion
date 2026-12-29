@@ -49,17 +49,18 @@ export const getCanvasVisibleOutlineTargets = <
 	);
 };
 
-/** A null timeline position includes all registered, selectable instances. */
+/** The layers that can get an outline. A null frame includes all instances. */
 export const getCanvasSelectableOutlines = ({
-	tracks,
-	timelinePosition,
+	layers,
+	frame,
 	resolveSequenceNodePathInfo,
 }: {
-	readonly tracks: readonly EditorLayer[];
-	readonly timelinePosition: number | null;
+	readonly layers: readonly EditorLayer[];
+	readonly frame: number | null;
+	/** Null uses the node path of each layer. */
 	readonly resolveSequenceNodePathInfo: EditorSequenceNodePathResolver | null;
 }): CanvasSelectableOutline[] => {
-	const selectableOutlines = tracks
+	const selectableOutlines = layers
 		.flatMap((track, index): CanvasSelectableOutline[] => {
 			const {sequence} = track;
 			if (!sequence.showInTimeline || sequence.refForOutline === null) {
@@ -88,11 +89,11 @@ export const getCanvasSelectableOutlines = ({
 		})
 		.sort((a, b) => a.depth - b.depth);
 
-	return timelinePosition === null
+	return frame === null
 		? selectableOutlines
 		: getCanvasVisibleOutlineTargets({
 				targets: selectableOutlines,
-				timelinePosition,
+				timelinePosition: frame,
 			});
 };
 
@@ -273,9 +274,5 @@ export const getCanvasOutlineActivity = ({
 			hasSelection ||
 			hoveredSequence?.source === 'timeline',
 		measureAllOutlines,
-		hoveredTimelineNodePathKey:
-			hoveredSequence?.source === 'timeline'
-				? hoveredSequence.nodePathKey
-				: null,
 	};
 };

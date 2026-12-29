@@ -5,11 +5,15 @@ import {
 	getNodeProps,
 	getNodes,
 	pasteEffects,
+	updateEffectKeyframes,
 	updateEffectProps,
+	updateNodeKeyframes,
 	updateNodeProps,
 	type CodemodProject,
 } from '@remotion/codemods';
 import {
+	getEditorKeyframes,
+	getEditorPropStatuses,
 	getTimelineCopy,
 	getTimelineCut,
 	getTimelineDeletion,
@@ -145,11 +149,13 @@ const layerKeys = ['style.opacity', 'style.rotate', 'playbackRate', 'size'];
 const readNode = (
 	project: CodemodProject,
 	nodePathInfo: SequenceNodePathInfo,
+	effectKeys?: string[][],
 ) =>
 	getNodeProps({
 		project,
 		node: {filePath, nodePath: nodePathInfo.sequenceSubscriptionKey.nodePath},
 		keys: layerKeys,
+		effectKeys,
 	});
 
 const getEffectsOf = (
@@ -162,7 +168,11 @@ const getEffectsOf = (
 			: {reason: effect.reason},
 	);
 
-const getSource = (project: CodemodProject) => {
+const getSource = (
+	project: CodemodProject,
+	keyframeDisplayOffset = 0,
+	keyframePlaybackRate = 1,
+) => {
 	const layers = getNodes({project, filePath})
 		.filter((node) => node.tagName === 'Solid')
 		.map((node): EditorLayer => {
@@ -197,8 +207,8 @@ const getSource = (project: CodemodProject) => {
 				} as unknown as EditorLayer['sequence'],
 				depth: 0,
 				nodePathInfo,
-				keyframeDisplayOffset: 0,
-				keyframePlaybackRate: 1,
+				keyframeDisplayOffset,
+				keyframePlaybackRate,
 				sequenceFrameOffset: 0,
 				cascadedStart: 0,
 				localStart: 0,
@@ -210,10 +220,12 @@ const getSource = (project: CodemodProject) => {
 		layers,
 		getSourceStatus: ({
 			nodePathInfo,
+			effectKeys,
 		}: {
 			nodePathInfo: SequenceNodePathInfo;
+			effectKeys: string[][] | undefined;
 		}) => ({
-			...readNode(project, nodePathInfo),
+			...readNode(project, nodePathInfo, effectKeys),
 			effectSchemas: null,
 		}),
 	};
@@ -284,6 +296,29 @@ const applyPaste = (
 	}
 
 	let current = project;
+	if (paste.type === 'keyframes' || paste.type === 'easing') {
+		for (const change of paste.changes) {
+			const {nodePathInfo, effectIndex, schema} = change;
+			const node = toNode(nodePathInfo);
+			const options = {
+				project: current,
+				updates: [change],
+				schema,
+				videoConfig:
+					nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+			};
+			current = applyCodemodChanges(
+				current,
+				effectIndex === null
+					? updateNodeKeyframes({...options, node}).changes
+					: updateEffectKeyframes({...options, effect: {...node, effectIndex}})
+							.changes,
+			);
+		}
+
+		return current;
+	}
+
 	if (paste.type === 'layer-prop') {
 		for (const {nodePathInfo, schema, update} of paste.changes) {
 			current = applyCodemodChanges(
@@ -370,6 +405,7 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 					text: cut.text,
 					html: cut.html,
 					selectedItems: [onto],
+					playheadFrame: 0,
 				});
 				if (!back.canPaste || back.type !== 'effects') {
 					throw new Error(`Cannot paste the cut effects: ${context}`);
@@ -402,10 +438,15 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 			continue;
 		}
 
+		if (copy.type === 'keyframes' || copy.type === 'easing') {
+			throw new Error('No keyframes or easings are selected');
+		}
+
 		count(`copy ${copy.type}`);
 		for (let attempt = 0; attempt < 4; attempt++) {
 			const paste = getTimelinePaste({
 				...source,
+				playheadFrame: 0,
 				text: copy.text,
 				html: '',
 				selectedItems: pickSelection(
@@ -426,6 +467,10 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 
 			const pasted = applyPaste(project, paste);
 			const afterSource = getSource(pasted);
+			if (paste.type === 'keyframes' || paste.type === 'easing') {
+				throw new Error('No keyframes or easings were copied');
+			}
+
 			if (paste.type === 'effects') {
 				const before =
 					paste.mode === 'replace'
@@ -544,3 +589,357 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
 	}
 }, 60_000);
+
+const getRows = (project: CodemodProject, {layers}: {layers: EditorLayer[]}) =>
+	layers.flatMap((layer) => {
+		const nodePathInfo = layer.nodePathInfo!;
+		const {props, effects} = readNode(project, nodePathInfo);
+		const videoConfig = nodePathInfo.sequenceSubscriptionKey.videoConfigValues;
+		const fields = [
+			{effectIndex: null, props},
+			...effects.map((effect) => ({
+				effectIndex: effect.effectIndex,
+				props: effect.canUpdate ? effect.props : {},
+			})),
+		];
+		return fields.flatMap(({effectIndex, props: written}) =>
+			Object.entries(
+				getEditorPropStatuses({
+					props: written,
+					videoConfig,
+					includeCallbackKeyframes: false,
+				}),
+			).map(([key, propStatus]) => {
+				const rowInfo: SequenceNodePathInfo = {
+					...nodePathInfo,
+					auxiliaryKeys:
+						effectIndex === null
+							? ['controls', key]
+							: ['effects', String(effectIndex), key],
+				};
+				const keyframes = getEditorKeyframes({track: layer, propStatus});
+				return {
+					name: JSON.stringify([
+						nodePathInfo.sequenceSubscriptionKey.nodePath,
+						effectIndex,
+						key,
+					]),
+					frames: keyframes.map(({frame}) => frame),
+					prop: (effectIndex === null
+						? {type: 'sequence-prop', nodePathInfo, key}
+						: {
+								type: 'sequence-effect-prop',
+								nodePathInfo,
+								i: effectIndex,
+								key,
+							}) as EditorSelectionItem,
+					keyframes: keyframes.map(
+						({frame}): EditorSelectionItem => ({
+							type: 'keyframe',
+							nodePathInfo: rowInfo,
+							frame,
+						}),
+					),
+					easings: keyframes.slice(1).map(
+						({frame}, segmentIndex): EditorSelectionItem => ({
+							type: 'easing',
+							nodePathInfo: rowInfo,
+							fromFrame: keyframes[segmentIndex].frame,
+							toFrame: frame,
+							segmentIndex,
+						}),
+					),
+				};
+			}),
+		);
+	});
+
+test('the codemods accept every copy and paste of keyframes and easings that the SDK allows', () => {
+	const random = createRandom(11);
+	const occurrences = new Map<string, number>();
+	const count = (name: string) =>
+		occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+	const copyAgain = (
+		source: ReturnType<typeof getSource>,
+		selectedItems: EditorSelectionItem[],
+	) => {
+		const again = getTimelineCopy({...source, selectedItems});
+		return again.canCopy ? JSON.parse(again.text) : again.reason;
+	};
+
+	for (let index = 0; index < 500; index++) {
+		const project = {rootDir: '/', files: {[filePath]: printFile(random)}};
+		const context = project.files[filePath];
+		const timing = [random.pick([0, 0, 10]), random.pick([1, 1, 2])] as const;
+		const source = getSource(project, ...timing);
+		const rows = getRows(project, source);
+		const animated = rows.filter(({keyframes}) => keyframes.length > 0);
+		if (animated.length === 0) {
+			count('no keyframes');
+			continue;
+		}
+
+		const row = random.pick(animated);
+		const start = random.int(0, row.keyframes.length - 1);
+		const end = random.int(start, row.keyframes.length - 1);
+		const kind = random.pick(['keyframes', 'keyframes', 'easing', 'mixed']);
+		const selectedItems =
+			kind === 'easing'
+				? [
+						random.pick(row.easings),
+						...random.pick([
+							[],
+							[],
+							[random.pick(random.pick(animated).easings)],
+						]),
+					]
+				: [
+						...row.keyframes.slice(start, end + 1),
+						...random.pick([[], row.easings.slice(start, end)]),
+						...(kind === 'mixed'
+							? [random.pick([row.prop, random.pick(animated).keyframes[0]])]
+							: []),
+					];
+		const copy = getTimelineCopy({...source, selectedItems});
+		if (!copy.canCopy) {
+			count(`copy ${copy.type}: ${copy.reason}`);
+			continue;
+		}
+
+		count(`copy ${copy.type}`);
+		const payload = JSON.parse(copy.text);
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const target = random.pick(rows);
+			const other = random.pick(rows);
+			const animatedTarget = random.pick(animated);
+			const [layerItem] = pickSelection(random, source, 'layer');
+			const onto = random.pick<EditorSelectionItem[]>(
+				copy.type === 'easing'
+					? [
+							animatedTarget.easings,
+							[random.pick(animatedTarget.easings)],
+							[
+								random.pick(animatedTarget.easings),
+								random.pick(random.pick(animated).easings),
+							],
+							[
+								{
+									...animatedTarget.easings[0],
+									segmentIndex: animatedTarget.easings.length,
+								} as EditorSelectionItem,
+							],
+							[target.prop],
+						]
+					: [
+							[target.prop],
+							[target.prop],
+							animatedTarget.keyframes,
+							[layerItem],
+							[target.prop, other.prop],
+							pickSelection(random, source, 'all'),
+						],
+			);
+			const paste = getTimelinePaste({
+				...source,
+				text: copy.text,
+				html: '',
+				selectedItems: onto,
+				playheadFrame: random.int(0, 20) * 2,
+			});
+			if (!paste.canPaste) {
+				count(`paste ${paste.type}: ${paste.reason}`);
+				continue;
+			}
+
+			if (
+				paste.type !== copy.type ||
+				(paste.type !== 'keyframes' && paste.type !== 'easing')
+			) {
+				throw new Error(`Pasted ${paste.type} for ${copy.type}`);
+			}
+
+			const pasted = applyPaste(project, paste);
+			const afterSource = getSource(pasted, ...timing);
+			const afterRows = new Map(
+				getRows(pasted, afterSource).map((item) => [item.name, item]),
+			);
+			const changedNames = new Set<string>();
+			for (const change of paste.changes) {
+				const name = JSON.stringify([
+					change.nodePathInfo.sequenceSubscriptionKey.nodePath,
+					change.effectIndex,
+					change.key,
+				]);
+				changedNames.add(name);
+				const after = afterRows.get(name)!;
+				if (change.operation.type === 'easing') {
+					expect(
+						copyAgain(afterSource, [
+							after.easings[change.operation.segmentIndex],
+						]).easing,
+						context,
+					).toEqual(payload.easing);
+					count('paste easing');
+					continue;
+				}
+
+				const frames = change.operation.keyframes.map(
+					({displayFrame}) => displayFrame,
+				);
+				const first = after.frames.indexOf(frames[0]);
+				expect(
+					after.frames.slice(first, first + frames.length),
+					context,
+				).toEqual(frames);
+				const {keyframes, easing, fieldType} = copyAgain(
+					afterSource,
+					after.keyframes.slice(first, first + frames.length),
+				);
+				expect({keyframes, easing, fieldType}, context).toEqual({
+					keyframes: payload.keyframes,
+					easing: payload.easing,
+					fieldType: payload.fieldType,
+				});
+				const before = rows.find((item) => item.name === name);
+				count(
+					`paste keyframes: ${change.effectIndex === null ? 'layer' : 'effect'}, ${
+						before && before.frames.length > 0 ? 'keyframed' : 'static'
+					}`,
+				);
+			}
+
+			for (const {name, frames} of rows) {
+				if (!changedNames.has(name)) {
+					expect(afterRows.get(name)?.frames, context).toEqual(frames);
+				}
+			}
+		}
+	}
+
+	const expected = [
+		'copy keyframes',
+		'copy keyframes: mixed-selection',
+		'copy keyframes: not-continuous',
+		'copy easing',
+		'copy easing: multiple-selected',
+		'paste keyframes: layer, static',
+		'paste keyframes: layer, keyframed',
+		'paste keyframes: effect, static',
+		'paste keyframes: effect, keyframed',
+		'paste keyframes: nothing-selected',
+		'paste keyframes: multiple-props',
+		'paste keyframes: not-editable',
+		'paste keyframes: incompatible',
+		'paste easing',
+		'paste easing: nothing-selected',
+		'paste easing: segment-not-found',
+	];
+	for (const name of expected) {
+		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
+	}
+}, 60_000);
+
+test('a param is refused at the same places, whether it is written or not', () => {
+	const inComponent = (element: string) =>
+		`export const Target: React.FC<{rest: object}> = ({rest}) => ${element};`;
+	type Reasons = Record<
+		'keyframes' | 'keyframed' | 'static',
+		'not-editable' | null
+	>;
+	const all: Reasons = {keyframes: null, keyframed: null, static: null};
+	const none: Reasons = {
+		keyframes: 'not-editable',
+		keyframed: 'not-editable',
+		static: 'not-editable',
+	};
+	const places: [string, (solid: string) => string, Reasons][] = [
+		['component', inComponent, all],
+		[
+			'parent with an offset',
+			(solid) => inComponent(`<Sequence from={10}>${solid}</Sequence>`),
+			all,
+		],
+		[
+			'outside of a component',
+			(solid) => `export const target = ${solid};`,
+			{...none, static: null},
+		],
+		[
+			'looping parent',
+			(solid) => inComponent(`<Video loop>${solid}</Video>`),
+			{...all, keyframes: 'not-editable'},
+		],
+		[
+			'parent with a spread',
+			(solid) => inComponent(`<Sequence {...rest}>${solid}</Sequence>`),
+			none,
+		],
+	];
+	for (const [name, place, expected] of places) {
+		for (const params of ['{}', '{amount: 2}']) {
+			const project = {
+				rootDir: '/',
+				files: {
+					[filePath]: `import {interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+import {brightness} from '@remotion/effects/brightness';
+
+export const Source: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Solid
+			effects={[
+				brightness({amount: ${printKeyframes(['1', '4'])}}),
+				brightness({amount: 3}),
+			]}
+		/>
+	);
+};
+
+${place(`<Solid effects={[brightness(${params})]} />`)}
+`,
+				},
+			};
+			const source = getSource(project);
+			const [from, onto] = source.layers.map(({nodePathInfo}) => nodePathInfo!);
+			const rowInfo = {...from, auxiliaryKeys: ['effects', '0', 'amount']};
+			const getProp = (
+				nodePathInfo: SequenceNodePathInfo,
+				i: number,
+			): EditorSelectionItem => ({
+				type: 'sequence-effect-prop',
+				nodePathInfo,
+				i,
+				key: 'amount',
+			});
+			const reasons = Object.entries({
+				keyframes: [0, 20].map(
+					(frame): EditorSelectionItem => ({
+						type: 'keyframe',
+						nodePathInfo: rowInfo,
+						frame,
+					}),
+				),
+				keyframed: [getProp(from, 0)],
+				static: [getProp(from, 1)],
+			}).map(([kind, selectedItems]) => {
+				const copy = getTimelineCopy({...source, selectedItems});
+				if (!copy.canCopy) throw new Error(`Cannot copy ${kind}`);
+				const paste = getTimelinePaste({
+					...source,
+					text: copy.text,
+					html: '',
+					selectedItems: [getProp(onto, 0)],
+					playheadFrame: 0,
+				});
+				if (!paste.canPaste) return [kind, paste.reason];
+				expect(applyPaste(project, paste).files[filePath]).not.toBe(
+					project.files[filePath],
+				);
+				return [kind, null];
+			});
+			expect(Object.fromEntries(reasons), `${name}, ${params}`).toEqual(
+				expected,
+			);
+		}
+	}
+});

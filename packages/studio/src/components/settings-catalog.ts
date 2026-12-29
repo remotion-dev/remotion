@@ -1,5 +1,4 @@
 import type {SettingsTab} from '../helpers/settings-tab-availability';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 
 export type SettingDefinition = {
 	readonly tab: SettingsTab;
@@ -18,18 +17,6 @@ export const settingsCatalog = {
 		description:
 			'Allow interactive Studio actions that edit your project code.',
 		keywords: 'visual mode source editing',
-		documentation: null,
-	},
-	canvasTabsEnabled: {
-		tab: 'studio',
-		section: 'Interface',
-		name: 'Composition Tabs',
-		get description() {
-			return getStudioExperimentalNewLayout()
-				? 'Show open compositions and assets as tabs in the title bar.'
-				: 'Show a tab interface above the canvas.';
-		},
-		keywords: 'canvas navigation',
 		documentation: null,
 	},
 	highContrast: {
@@ -62,8 +49,7 @@ export const settingsCatalog = {
 		name: 'Visualize unmounted components',
 		description: 'Affects how many items you see in the timeline at once.',
 		keywords: 'sequence activity limit infinity timeline',
-		documentation:
-			'https://www.remotion.dev/docs/studio/showing-unmounted-components',
+		documentation: 'https://www.remotion.dev/docs/studio/timeline-performance',
 	},
 	preservePitchOnPlayback: {
 		tab: 'studio',
@@ -124,15 +110,6 @@ export const settingsCatalog = {
 		name: 'Log level',
 		description: 'Verbosity of console output.',
 		keywords: 'logging debug console verbosity',
-		documentation: null,
-	},
-	experimentalNewLayout: {
-		tab: 'studio',
-		section: 'Development',
-		name: 'Experimental new layout',
-		description:
-			'Show sidebar controls and canvas tabs in the menu bar. Changing this setting reloads the page.',
-		keywords: 'interface navigation sidebar appearance',
 		documentation: null,
 	},
 	showDiagnostics: {

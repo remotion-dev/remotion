@@ -21,6 +21,7 @@ const packagejson = require('../package.json');
 const rendererOptions = Object.values(BrowserSafeApis.options);
 
 const flagSyntax: Readonly<Record<string, string>> = {
+	'captions-to': '--captions-to <path.json>',
 	composition: '--composition <id>',
 	'display-name': '--display-name <name>',
 	element: '--element <slug>',
@@ -91,7 +92,9 @@ const compositionImportDescriptions = {
 };
 
 const studioOptions = options(
-	commandFlags.studio.filter((flag) => flag !== 'license-key'),
+	commandFlags.studio.filter(
+		(flag) => flag !== 'license-key' && flag !== 'disable-canvas-tabs',
+	),
 	{
 		'browser-args': 'Pass arguments to the browser selected with --browser.',
 	},

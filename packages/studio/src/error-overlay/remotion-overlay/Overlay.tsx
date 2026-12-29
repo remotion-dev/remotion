@@ -4,7 +4,7 @@ import {Internals} from 'remotion';
 import {MENU_TOOLBAR_HEIGHT} from '../../components/menu-toolbar-height';
 import {SettingsProvider} from '../../components/SettingsContext';
 import {PreviewServerConnection} from '../../helpers/client-id';
-import {BACKGROUND_HEX, WHITE} from '../../helpers/colors';
+import {BACKGROUND, WHITE} from '../../helpers/colors';
 import {KeybindingContextProvider} from '../../state/keybindings';
 import {
 	getRuntimeErrors,
@@ -12,7 +12,6 @@ import {
 } from '../runtime-error-store';
 import {ErrorLoader} from './ErrorLoader';
 
-const BACKGROUND_COLOR = BACKGROUND_HEX;
 export const Overlay: React.FC<{readonly canvas: HTMLDivElement | null}> = ({
 	canvas,
 }) => {
@@ -38,7 +37,7 @@ export const Overlay: React.FC<{readonly canvas: HTMLDivElement | null}> = ({
 				<KeybindingContextProvider>
 					<Internals.AbsoluteFillElement
 						style={{
-							backgroundColor: BACKGROUND_COLOR,
+							backgroundColor: BACKGROUND,
 							overflow: 'auto',
 							color: WHITE,
 							top: canvas ? 0 : MENU_TOOLBAR_HEIGHT,

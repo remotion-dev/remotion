@@ -28,11 +28,10 @@ export const MyComp: React.FC = () => {
 
 Return value: _boolean_
 
-If HTML-in-canvas is not available, the component throws a fatal error during rendering.  
-In preview, the content gets passed through and a warning gets overlayed that any canvas manipulations and effects are not working.
+Returns `true` when the browser supports HTML-in-canvas.
 
-Use `HtmlInCanvas.isSupported()` to check if HTML-in-canvas is supported.  
-Buggy implementations such as the one in Chrome 147 are not considered supported.
+If HTML-in-canvas is unavailable, `<HtmlInCanvas>` throws a fatal error during rendering.
+In preview, it shows the children without canvas manipulations or effects and displays a warning.
 
 ```ts twoslash title="Check if HTML-in-canvas is supported"
 import {HtmlInCanvas} from 'remotion';
@@ -49,8 +48,7 @@ if (HtmlInCanvas.isSupported()) {
 Return value: _boolean_
 
 Returns `true` when HTML-in-canvas is enabled and the browser supports nesting.  
-Use it before nesting `<HtmlInCanvas>` components.  
-Buggy implementations are not supported.
+Use it before nesting `<HtmlInCanvas>` components.
 
 This returns `true` in current Chrome stable.
 From Remotion v4.0.534, this returns `true` during server-side rendering.
@@ -143,8 +141,7 @@ The browser synchronizes its position and hit testing when you call `drawElement
 
 #### `elementImage`
 
-An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.  
-You should paint this image to the canvas.
+An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.
 
 #### `pixelDensity`
 
@@ -152,9 +149,11 @@ The resolved pixel density. It is `1` by default, or the number passed to `pixel
 
 ### `onInit?`
 
-Runs once before the first paint. Use it to create GPU contexts or other resources tied to the [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas). Must return a cleanup function, or a `Promise` that resolves to one. The cleanup runs on unmount.
+Runs before the first paint and whenever the canvas size or pixel density changes. Use it to create GPU contexts or other resources tied to the [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas).
 
-The argument object matches [`onPaint`](#onpaint) (`canvas`, `element`, `elementImage`). The `elementImage` passed here is only for initialization — capture again inside [`onPaint`](#onpaint) for each frame.
+Return a cleanup function or a `Promise` that resolves to one. Remotion runs the cleanup function before calling `onInit` again and on unmount.
+
+`onInit` receives the same arguments as [`onPaint`](#onpaint). Use the `elementImage` passed to `onPaint` to draw each frame.
 
 ### `cropLeft?`<AvailableFrom v="4.0.500" />
 
@@ -269,19 +268,16 @@ export const HtmlInCanvas2DBlur: React.FC = () => {
 
 ### WebGL
 
-Do all setup in [`onInit`](#oninit) such as getting the WebGL context and compiling the shader.  
-`onInit` must return a cleanup function that destroys the resources that were created in `onInit`.
+In [`onInit`](#oninit), get the WebGL context, compile the shaders and allocate a texture with `gl.texStorage2D()`.
+In [`onPaint`](#onpaint), upload `elementImage` to the texture with [`gl.texElementSubImage2D()`](https://github.com/WICG/html-in-canvas#idl-changes).
 
-Use [`texElementSubImage2D`](https://github.com/WICG/html-in-canvas#idl-changes) to upload `elementImage` into a preallocated texture. Older Chromium versions expose `texElementImage2D` instead.
+For a texture that fills the canvas, pass `gl.drawingBufferWidth` and `gl.drawingBufferHeight` to both calls.
+
 WebGL does not update the DOM element's hit testing geometry automatically. If the content needs to remain interactive, call `canvas.updateElementGeometry(element, {canvasTransform})` with a transform matching where your shader draws it.
 
 <Demo type="html-in-canvas-webgl" />
 
 ```tsx twoslash title="WebGL2: minimal full component"
-/**
- * Minimal WebGL2 + HtmlInCanvas sample (same code as /docs/remotion/html-in-canvas).
- * UV wave distortion in the fragment shader (not expressible as a static CSS filter).
- */
 import React, {useCallback, useRef} from 'react';
 import {
   AbsoluteFill,
@@ -299,8 +295,6 @@ type GlState = {
   uTex: WebGLUniformLocation | null;
   uTime: WebGLUniformLocation | null;
   texture: WebGLTexture;
-  textureWidth: number;
-  textureHeight: number;
   vao: WebGLVertexArrayObject;
 };
 
@@ -381,6 +375,13 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
     const texture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(
+      gl.TEXTURE_2D,
+      1,
+      gl.RGBA8,
+      gl.drawingBufferWidth,
+      gl.drawingBufferHeight,
+    );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -405,8 +406,6 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
       uTex,
       uTime,
       texture,
-      textureWidth: 0,
-      textureHeight: 0,
       vao,
     };
 
@@ -432,39 +431,10 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, gpu.texture);
-      if (typeof gl.texElementSubImage2D === 'function') {
-        const imageWidth = Math.max(1, Math.ceil(elementImage.width));
-        const imageHeight = Math.max(1, Math.ceil(elementImage.height));
-        if (
-          gpu.textureWidth !== imageWidth ||
-          gpu.textureHeight !== imageHeight
-        ) {
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA8,
-            imageWidth,
-            imageHeight,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            null,
-          );
-          gpu.textureWidth = imageWidth;
-          gpu.textureHeight = imageHeight;
-        }
-
-        gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage);
-      } else {
-        gl.texElementImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          elementImage,
-        );
-      }
+      gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage, {
+        width: gl.drawingBufferWidth,
+        height: gl.drawingBufferHeight,
+      });
 
       if (gpu.uTex) {
         gl.uniform1i(gpu.uTex, 0);
@@ -504,9 +474,9 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
 ### WebGPU
 
-Use [`onInit`](#oninit) to get a WebGPU context, to request a GPU and to compile shaders.  
-`onInit` must return a cleanup function that destroys the resources that were created in `onInit`.  
-In `onPaint`, upload `elementImage` using [`drawElementImageToTexture`](https://github.com/WICG/html-in-canvas#idl-changes). Older Chromium versions expose `copyElementImageToTexture` instead.
+In [`onInit`](#oninit), request a GPU device, configure the WebGPU context and create the render pipeline and texture.
+In [`onPaint`](#onpaint), upload `elementImage` to the texture with [`device.queue.drawElementImageToTexture()`](https://github.com/WICG/html-in-canvas#idl-changes).
+
 WebGPU also requires `canvas.updateElementGeometry(element, {canvasTransform})` when the drawn content needs hit testing.
 
 <Demo type="html-in-canvas-webgpu" />
@@ -558,18 +528,12 @@ type GpuDevice = {
   queue: {
     submit(c: unknown[]): void;
     writeBuffer(b: GpuBuffer, offset: number, data: BufferSource): void;
-    drawElementImageToTexture?(
+    drawElementImageToTexture(
       source: {source: Element | ElementImage},
       destination: {
         texture: GpuTexture;
         size: {width: number; height: number};
       },
-    ): void;
-    copyElementImageToTexture(
-      source: Element | ElementImage,
-      width: number,
-      height: number,
-      destination: {texture: GpuTexture},
     ): void;
   };
 };
@@ -772,19 +736,10 @@ export const HtmlInCanvasComposeWebGPU: React.FC = () => {
       const {device, context, pipeline, texture, bindGroup, uniformBuffer} =
         gpu;
 
-      if (device.queue.drawElementImageToTexture) {
-        device.queue.drawElementImageToTexture(
-          {source: elementImage},
-          {texture, size: {width: gpu.width, height: gpu.height}},
-        );
-      } else {
-        device.queue.copyElementImageToTexture(
-          elementImage,
-          gpu.width,
-          gpu.height,
-          {texture},
-        );
-      }
+      device.queue.drawElementImageToTexture(
+        {source: elementImage},
+        {texture, size: {width: gpu.width, height: gpu.height}},
+      );
 
       const uniforms = new Float32Array([time, 0, gpu.width, gpu.height]);
       device.queue.writeBuffer(uniformBuffer, 0, uniforms);

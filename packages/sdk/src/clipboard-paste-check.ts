@@ -4,49 +4,11 @@ import {
 	type EffectClipboardParam,
 	type KeyframeClipboardData,
 } from '@remotion/studio-shared';
-import {
-	Internals,
-	type CanUpdateSequencePropSource,
-	type InteractivitySchemaField,
-	type PropStatuses,
-	type SequencePropsSubscriptionKey,
+import type {
+	CanUpdateSequencePropSource,
+	InteractivitySchemaField,
 } from 'remotion';
 import {normalizeFontWeightForKeyframe} from './keyframe-value';
-import type {EditorSelectionItem} from './selection';
-
-export type ProjectEffectPropStatuses = (
-	propStatuses: PropStatuses,
-	nodePath: SequencePropsSubscriptionKey,
-) => PropStatuses;
-
-export const isStatusUnknown = (
-	selection: EditorSelectionItem,
-	propStatuses: PropStatuses,
-	projectEffectPropStatuses: ProjectEffectPropStatuses,
-): boolean => {
-	if (selection.type === 'guide') return false;
-	const {sequenceSubscriptionKey: nodePath, auxiliaryKeys} =
-		selection.nodePathInfo;
-	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	if (propStatuses[key]) return false;
-	const effectIndex =
-		'i' in selection
-			? selection.i
-			: auxiliaryKeys[0] === 'effects'
-				? Number(auxiliaryKeys[1])
-				: null;
-	const status = projectEffectPropStatuses(propStatuses, nodePath)[key];
-	// The projection invents effects without an import path for such a layer.
-	return !(
-		status?.canUpdate &&
-		status.effects.some(
-			(effect) =>
-				effect.effectIndex === effectIndex &&
-				effect.canUpdate &&
-				effect.importPath !== null,
-		)
-	);
-};
 
 const isFiniteNumber = (value: unknown): boolean =>
 	typeof value === 'number' && Number.isFinite(value);

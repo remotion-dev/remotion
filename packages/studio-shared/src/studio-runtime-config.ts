@@ -8,7 +8,6 @@ import type {PreferredEffectBackend} from 'remotion';
 import type {StudioKeyboardShortcuts} from './keyboard-shortcuts';
 
 export type ConfigFileStudioSettings = {
-	readonly experimentalNewLayout?: boolean | null;
 	readonly doubleClickAction: DoubleClickAction | null;
 	readonly showDiagnostics: boolean | null;
 	readonly highContrast: boolean | null;
@@ -27,7 +26,6 @@ export type ConfigFileStudioSettings = {
 	readonly maxTimelineTracks: number | null;
 	readonly numberOfSharedAudioTags: number | null;
 	readonly rspack: boolean | null;
-	readonly canvasTabsEnabled: boolean | null;
 };
 
 export type StudioElementLibrary = {
@@ -37,7 +35,6 @@ export type StudioElementLibrary = {
 };
 
 export type StudioRuntimeConfig = {
-	readonly experimentalNewLayout?: boolean;
 	readonly doubleClickAction: {
 		readonly value: DoubleClickAction;
 		readonly source: 'cli' | 'config';
@@ -67,6 +64,5 @@ export type StudioRuntimeConfig = {
 	readonly defaultCodingAgent: DefaultCodingAgent | null;
 	readonly defaultEditor: BuiltInEditor | 'custom' | null;
 	readonly publicLicenseKey: string | null;
-	readonly canvasTabsEnabled: boolean | null;
 	readonly configFileStudioSettings: ConfigFileStudioSettings | null;
 };

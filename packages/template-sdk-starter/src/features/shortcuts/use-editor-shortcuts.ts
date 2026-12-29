@@ -431,7 +431,11 @@ export const useEditorShortcuts = ({
   );
 
   const handleClipboardEvent = useCallback(
-    (event: PreviewClipboardEvent) => {
+    (
+      event: PreviewClipboardEvent,
+      /** `null` if the event happened in the preview. */
+      browserEvent: ClipboardEvent | null,
+    ) => {
       const { state, host } = ref.current;
       if (state.dialog !== null || !host) {
         return;
@@ -443,7 +447,7 @@ export const useEditorShortcuts = ({
           void actions.copyItems(selectedItems);
           break;
         case "cut":
-          void actions.cutItems(selectedItems, deleteItems);
+          void actions.cutItems(selectedItems, deleteItems, browserEvent);
           break;
         case "paste":
           void actions.pasteOntoItems(selectedItems, event);
@@ -459,7 +463,7 @@ export const useEditorShortcuts = ({
     const onClipboardEvent = (event: ClipboardEvent) => {
       const clipboardEvent = readClipboardEvent(event);
       if (clipboardEvent !== null) {
-        handleClipboardEvent(clipboardEvent);
+        handleClipboardEvent(clipboardEvent, event);
       }
     };
 

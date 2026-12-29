@@ -207,7 +207,14 @@ const paste = (
 	text: string,
 	selectedItems: EditorSelectionItem[],
 	onto = source,
-) => getTimelinePaste({...onto, text, html: '', selectedItems});
+) =>
+	getTimelinePaste({
+		...onto,
+		text,
+		html: '',
+		selectedItems,
+		playheadFrame: 0,
+	});
 
 const getReason = (result: TimelinePaste) =>
 	result.canPaste ? null : result.reason;
@@ -294,6 +301,7 @@ test('cut effects keep the order of the source and return to their place', () =>
 			text,
 			html: cut.html,
 			selectedItems: [layerItem(target)],
+			playheadFrame: 0,
 		});
 	expect(pasteCut(first, cut.text)).toMatchObject({
 		effects: [{callee: 'halftone'}, {callee: 'blur'}],
@@ -323,6 +331,7 @@ test('cut effects keep the order of the source and return to their place', () =>
 			text: '',
 			html: cutAll.canCut ? cutAll.html : '',
 			selectedItems: [layerItem(first)],
+			playheadFrame: 0,
 		}),
 	).toMatchObject({mode: 'replace', insertAtIndices: null});
 });

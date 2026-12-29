@@ -1,9 +1,6 @@
 import {createContext, createRef, useContext, useMemo} from 'react';
 import type {AnyComposition} from './CompositionManager.js';
-import {
-	CompositionManager,
-	getAssetPreviewCompositionId,
-} from './CompositionManagerContext.js';
+import {CompositionManager} from './CompositionManagerContext.js';
 import {getInputProps} from './config/input-props.js';
 import {EditorPropsContext} from './EditorProps.js';
 import type {VideoConfigMetadataSource} from './resolve-video-config.js';
@@ -75,17 +72,13 @@ export const useResolvedVideoConfig = (
 	const env = useRemotionEnvironment();
 
 	return useMemo(() => {
-		if (
-			preferredCompositionId === null &&
-			canvasContent?.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset
-		) {
+		if (preferredCompositionId === null && currentAssetMetadata !== null) {
+			const {content, src, ...metadata} = currentAssetMetadata;
 			return {
 				type: 'success',
 				metadataSource: null,
 				result: {
-					...currentAssetMetadata,
-					id: getAssetPreviewCompositionId(canvasContent.asset),
+					...metadata,
 					defaultProps: {},
 				},
 			} as const;
@@ -171,7 +164,6 @@ export const useResolvedVideoConfig = (
 		return context[composition.id] as VideoConfigState;
 	}, [
 		composition,
-		canvasContent,
 		context,
 		currentAssetMetadata,
 		currentCompositionMetadata,

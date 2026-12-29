@@ -9,6 +9,7 @@ import {
 import type {PreferredEffectBackend} from 'remotion';
 import type {CalculateMetadataFunction} from 'remotion';
 import {Internals, type LogLevel} from 'remotion';
+import {type CaptionTrack, NoReactInternals} from 'remotion/no-react';
 import {VERSION} from 'remotion/version';
 import type {z} from 'zod';
 import type {$ZodObject} from 'zod/v4/core';
@@ -19,8 +20,8 @@ import {createBackgroundKeepalive} from './background-keepalive';
 import {canUseWebFsWriter} from './can-use-webfs-target';
 import {createAudioSampleSource} from './create-audio-sample-source';
 import {checkForError, createScaffold} from './create-scaffold';
+import {getCapturePlan} from './drawing/capture-plan';
 import {getRealFrameRange, type FrameRange} from './frame-range';
-import {supportsNativeHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
 import {makeInternalState} from './internal-state';
 import {makeOutputWithCleanup} from './mediabunny-cleanups';
@@ -116,6 +117,8 @@ export type RenderMediaOnWebProgress = {
 
 export type RenderMediaOnWebResult = {
 	getBlob: () => Promise<Blob>;
+	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
+	captionTrack: CaptionTrack;
 	internalState: InternalState;
 };
 
@@ -378,6 +381,10 @@ const internalRenderMediaOnWeb = async <
 		frameRange,
 	);
 
+	await Internals.CSSUtils.waitForRenderStyles(
+		delayRenderTimeoutInMilliseconds,
+		signal,
+	);
 	if (signal?.aborted) {
 		return Promise.reject(new Error('renderMediaOnWeb() was cancelled'));
 	}
@@ -416,29 +423,12 @@ const internalRenderMediaOnWeb = async <
 		htmlInCanvasContext,
 	} = scaffold;
 
-	if (allowHtmlInCanvas && !htmlInCanvasContext) {
-		if (!supportsNativeHtmlInCanvas()) {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
-				shouldWarn: false,
-			});
-		} else {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
-				shouldWarn: true,
-			});
-		}
-	} else if (!allowHtmlInCanvas) {
-		onHtmlInCanvasLayerOutcome({
-			native: false,
-			reason: 'allowHtmlInCanvas is false; using the built-in DOM composer.',
-			shouldWarn: false,
-		});
-	}
+	const setup = getCapturePlan(div, scale, {
+		type: 'setup',
+		allowHtmlInCanvas,
+		context: htmlInCanvasContext,
+	});
+	if (setup?.outcome) onHtmlInCanvasLayerOutcome(setup.outcome);
 
 	using internalState = makeInternalState({
 		signal,
@@ -477,6 +467,7 @@ const internalRenderMediaOnWeb = async <
 	};
 
 	const artifactsHandler = handleArtifacts();
+	const captions = NoReactInternals.createCaptionCollector(resolved, 1);
 
 	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
@@ -690,6 +681,8 @@ const internalRenderMediaOnWeb = async <
 			try {
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
+					// Cells can change their borders and opacity between frames.
+					internalState.uniformCellBorders = new WeakMap();
 					const layer = await createLayer({
 						cssFilterSurface: false,
 						element: div,
@@ -769,6 +762,7 @@ const internalRenderMediaOnWeb = async <
 
 				const audioCombineStart = performance.now();
 				const assets = collectAssets.current!.collectAssets();
+				captions.addFrame(frame - realFrameRange[0], frame, assets);
 				if (onArtifact) {
 					await artifactsHandler.handle({
 						imageData: layerCanvas,
@@ -852,6 +846,7 @@ const internalRenderMediaOnWeb = async <
 			`Render timings: waitForReady=${internalState.getWaitForReadyTime().toFixed(2)}ms, createFrame=${internalState.getCreateFrameTime().toFixed(2)}ms, addSample=${internalState.getAddSampleTime().toFixed(2)}ms, audioMixing=${internalState.getAudioMixingTime().toFixed(2)}ms`,
 		);
 
+		const captionTrack = captions.getTrack();
 		if (outputWritable) {
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
@@ -861,6 +856,7 @@ const internalRenderMediaOnWeb = async <
 			});
 
 			return {
+				captionTrack,
 				getBlob: () =>
 					Promise.reject(
 						new Error('getBlob() is unavailable when outputWritable is used'),
@@ -879,6 +875,7 @@ const internalRenderMediaOnWeb = async <
 			});
 
 			return {
+				captionTrack,
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();
 					return new Blob([file], {type: getMimeType(container)});
@@ -899,6 +896,7 @@ const internalRenderMediaOnWeb = async <
 		});
 
 		return {
+			captionTrack,
 			getBlob: () => {
 				if (!target.buffer) {
 					throw new Error('The resulting buffer is empty');

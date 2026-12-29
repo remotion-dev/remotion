@@ -32,8 +32,14 @@ const makeKey = () => {
 	return `remotion.time-all`;
 };
 
+export const serializeTimelineState = (state: Record<string, unknown>) => {
+	return JSON.stringify(state, (key, value) =>
+		key.startsWith('output-blob:') ? undefined : value,
+	);
+};
+
 export const persistCurrentFrame = (time: CurrentTimePerComposition) => {
-	localStorage.setItem(makeKey(), JSON.stringify(time));
+	localStorage.setItem(makeKey(), serializeTimelineState(time));
 };
 
 export const getInitialFrameState = (): CurrentTimePerComposition => {

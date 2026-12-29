@@ -148,11 +148,7 @@
 }
 
 .studioGuidance {
-	margin-top: 12px;
-	padding: 12px;
-	border: 1px solid var(--ifm-color-emphasis-300);
-	border-radius: 8px;
-	background: var(--ifm-color-emphasis-100);
+	margin-top: 20px;
 	font-size: 0.875rem;
 }
 

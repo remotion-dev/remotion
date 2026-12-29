@@ -36,7 +36,14 @@ export const TitleUpdater: React.FC = () => {
 			return;
 		}
 
-		setCurrentCanvasContentId(canvasContent.asset);
+		if (canvasContent.type === 'new') {
+			setCurrentCanvasContentId('New tab');
+			return;
+		}
+
+		setCurrentCanvasContentId(
+			canvasContent.type === 'settings' ? 'Settings' : canvasContent.asset,
+		);
 	}, [canvasContent]);
 
 	useEffect(() => {

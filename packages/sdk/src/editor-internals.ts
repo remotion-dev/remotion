@@ -10,7 +10,6 @@ export {
 	getKeyframeRanges,
 	withKeyframeTiming,
 } from './keyframe-ranges';
-export {normalizeFontWeightForKeyframe} from './keyframe-value';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -35,9 +34,7 @@ export type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useCanvasOutlines} from './use-canvas-outlines';
 export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
-export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
 export {
 	getCanvasOutlineSelectionInteraction,
@@ -45,10 +42,7 @@ export {
 } from './outline-interaction';
 export {
 	createCanvasOutlineLayoutTargetLookup,
-	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
-	getCanvasOutlineLayoutTargets,
-	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
 	getCanvasVisibleOutlineTargets,
@@ -83,9 +77,48 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
-	parseRotationToEuler,
+	parseCssRotationToDegrees,
+	parseCssRotationToEuler,
 	serializeRotationFromEuler,
 } from './rotation-value';
+export {getLinkedScale} from './linked-scale';
+export {
+	getDecimalPlaces,
+	getTimelineDisplayDecimalPlaces,
+} from './decimal-places';
+export {
+	getSelectedOutlineScaleDragChanges,
+	getSelectedOutlineScaleDragStates,
+	getSelectedOutlineScaleDragValues,
+	midpoint,
+	vectorBetween,
+	vectorLength,
+} from './canvas-layer-scale';
+export type {SelectedOutlineScaleDragState} from './canvas-layer-scale';
+export {
+	getAngleDegrees,
+	getOutlineCenter,
+	getSelectedOutline3DRotationDragValues,
+	getSelectedOutlineRotationDeltaDegrees,
+	getSelectedOutlineRotationDragChanges,
+	getSelectedOutlineRotationDragStates,
+	getSelectedOutlineRotationDragValues,
+	getTransformOriginValueForRotation,
+	selectedOutlineRotationSnapStepDegrees,
+	snapSelectedOutlineRotationDeltaDegrees,
+	startCanvasLayerRotationSurfaceDrag,
+} from './canvas-layer-rotation';
+export type {SelectedOutlineRotationDragState} from './canvas-layer-rotation';
+export {propStatusHas3DTransformValue} from './transform-3d-mode';
+export {
+	axisValueToUv,
+	parsedTransformOriginToPercent,
+	parsedTransformOriginToUv,
+	parseTransformOrigin,
+	parseTransformOriginZ,
+	serializeTransformOrigin,
+	transformOriginPercentToUv,
+} from './transform-origin-value';
 export {
 	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeDisplayOffset,
@@ -105,20 +138,14 @@ export {
 	getCanvasOutlineSnapTargets,
 } from './outline-snap';
 export type {CanvasOutlineSnapPoint} from './outline-snap';
-export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
 export {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
-	getEffectiveSequenceTimingValues,
 	getTimelineSequenceTimingLimits,
 	getTransitionSeriesDurationLimits,
-	getTrimPlaybackRate,
 } from './get-timeline-sequence-timing-limits';
 export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
-export {
-	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
+export {getTimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export {
 	getParentClock,
@@ -126,16 +153,25 @@ export {
 	toParentDelta,
 } from './timeline-drag-clock';
 export {
+	canUpdateTrimBefore,
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceDurationDragValue,
+	getTimelineSequenceEndFieldValue,
+	getTimelineSequenceLeftEdgeDragAppliedDelta,
+	getTimelineSequenceLeftEdgeDragChanges,
+	getTimelineSequenceLeftEdgeDragLimitReason,
+	getTimelineSequenceLeftEdgeDragPreview,
+	getTimelineSequenceLeftEdgeDragTargets,
+	getTimelineSequenceLeftEdgeDragValuesForTarget,
+} from './timeline-layer-trim';
+export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
-export {
-	getClipboardPasteProblem,
-	isStatusUnknown,
-} from './clipboard-paste-check';
+export {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+export {getSelectedEasing} from './selected-easing';
 export {
 	getStudioSequencePropStatus,
 	isCallbackKey,
 } from './sequence-keyframe-timing';
-export {withCurrentSourceKeys} from './with-current-source-keys';

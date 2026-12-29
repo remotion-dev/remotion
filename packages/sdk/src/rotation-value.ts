@@ -133,6 +133,30 @@ export const parseRotationToEuler = (
 	) as [number, number, number];
 };
 
+export const parseCssRotationToDegrees = (value: string): number => {
+	const parsed = parseEditorRotation(value);
+	if (parsed) {
+		return parsed.degrees;
+	}
+
+	if (typeof DOMMatrix === 'undefined') {
+		return 0;
+	}
+
+	try {
+		const m = new DOMMatrix(`rotate(${value})`);
+		return normalizeNumber(Math.atan2(m.b, m.a) * (180 / Math.PI));
+	} catch {
+		return 0;
+	}
+};
+
+export const parseCssRotationToEuler = (value: string): ParsedRotationEuler => {
+	return (
+		parseRotationToEuler(value) ?? [0, 0, parseCssRotationToDegrees(value)]
+	);
+};
+
 export type SerializeEditorRotationOptions = {
 	readonly degrees: number;
 	readonly decimalPlaces?: number;
