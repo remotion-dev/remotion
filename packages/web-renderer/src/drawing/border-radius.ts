@@ -284,7 +284,7 @@ export function appendRoundedBox({
 			y: top,
 			width,
 			height,
-			startOffset: 0,
+			startOffset: null,
 			borderRadius: actualBorderRadius,
 			appendToPath: true,
 		});

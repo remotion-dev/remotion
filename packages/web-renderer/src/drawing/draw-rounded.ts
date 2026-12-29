@@ -15,7 +15,7 @@ export const drawRoundedRectPath = ({
 	y: number;
 	width: number;
 	height: number;
-	startOffset: number;
+	startOffset: number | null;
 	borderRadius: BorderRadiusCorners;
 	appendToPath?: boolean;
 }) => {
@@ -24,7 +24,7 @@ export const drawRoundedRectPath = ({
 	}
 
 	// A patterned stroke can start along the top edge to keep the join off the corner.
-	ctx.moveTo(x + borderRadius.topLeft.horizontal + startOffset, y);
+	ctx.moveTo(x + borderRadius.topLeft.horizontal + (startOffset ?? 0), y);
 
 	// Top edge
 	ctx.lineTo(x + width - borderRadius.topRight.horizontal, y);
