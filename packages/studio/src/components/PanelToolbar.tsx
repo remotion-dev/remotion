@@ -59,7 +59,7 @@ export const PanelToolbar: React.FC = () => {
 				paddingLeft:
 					!separateRow && collapsed && id === panels[0].id
 						? COLLAPSED_MENU_WIDTH
-						: 3,
+						: 0,
 			}}
 			onPointerDown={(e) => e.stopPropagation()}
 		>

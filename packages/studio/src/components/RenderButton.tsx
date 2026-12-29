@@ -448,7 +448,7 @@ const RenderButtonInner: React.FC<{
 			: renderType === 'render-command'
 				? 'Render via CLI'
 				: 'Render in browser';
-	const showRenderLabel = !narrow || renderType !== 'server-render';
+	const showRenderLabel = !narrow;
 	const segments = useMemo((): SegmentedButtonSegment[] => {
 		const buttonSegments: SegmentedButtonSegment[] = [
 			{
