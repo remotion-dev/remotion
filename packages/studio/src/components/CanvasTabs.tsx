@@ -28,6 +28,7 @@ import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
 import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-composition-operations';
 import {getRoute, getTabRoute, pushUrl, replaceUrl} from '../helpers/url-state';
+import {useApplyCompositionRename} from '../helpers/use-rename-composition';
 import {watchRenderOutput} from '../helpers/watch-render-output';
 import {GearIcon} from '../icons/gear';
 import {ThinRenderIcon} from '../icons/render';
@@ -602,7 +603,13 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	const {compositionListState} = useContext(CompositionListContext);
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
-	const {tabs, id: panelId, recentlyClosed} = useContext(EditorPanelContext)!;
+	const {
+		tabs,
+		id: panelId,
+		recentlyClosed,
+		pendingRenames,
+	} = useContext(EditorPanelContext)!;
+	const applyRename = useApplyCompositionRename();
 	const {dispatch, draggedTab} = useContext(EditorPanelsContext);
 	const active = useContext(ActivePanelContext);
 	const {getPanelItems} = usePanelActions();
@@ -686,6 +693,32 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			observer.disconnect();
 		};
 	}, [activeTabKey, tabs]);
+
+	useLayoutEffect(() => {
+		if (compositionListState !== 'ready' || pendingRenames.length === 0) return;
+		const compositionIds = new Set(compositions.map(({id}) => id));
+		const waiting = new Set<string>();
+		for (const rename of pendingRenames) {
+			if (
+				waiting.has(rename.from) ||
+				compositionIds.has(rename.from) ||
+				!compositionIds.has(rename.to)
+			) {
+				waiting.add(rename.to);
+				continue;
+			}
+
+			applyRename(rename);
+			dispatch({type: 'apply-rename', panelId, rename});
+		}
+	}, [
+		applyRename,
+		compositionListState,
+		compositions,
+		dispatch,
+		panelId,
+		pendingRenames,
+	]);
 
 	useEffect(() => {
 		if (compositionListState === 'ready') {

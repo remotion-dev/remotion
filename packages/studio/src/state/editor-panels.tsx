@@ -1,3 +1,4 @@
+import type {CompositionRename} from '@remotion/studio-shared';
 import React, {
 	createContext,
 	useCallback,
@@ -10,6 +11,7 @@ import React, {
 import type {CanvasContent, PreviewSize} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
 import {getTabKey} from '../helpers/get-tab-key';
+import {moveRecordKey} from '../helpers/move-record-key';
 import {
 	closedAllCanvasTabsStorageKey,
 	getNavigationWindow,
@@ -36,6 +38,7 @@ export type EditorPanel = {
 	readonly views: React.RefObject<Record<string, TabView>>;
 	readonly id: number;
 	readonly inspector: SidebarCollapsedState;
+	readonly pendingRenames: CompositionRename[];
 	readonly tabs: EditorTab[];
 	readonly selected: EditorTab | null;
 	readonly recentlyClosed: {tab: CanvasContent; index: number}[];
@@ -46,12 +49,13 @@ type Workspace = {
 	readonly activeId: number;
 };
 
-type Action = {panelId: number} & (
+type PanelAction = {panelId: number} & (
 	| {type: 'focus' | 'close-panel'}
 	| {type: 'select'; content: React.SetStateAction<CanvasContent | null>}
 	| {type: 'inspector'; state: React.SetStateAction<SidebarCollapsedState>}
 	| {type: 'add-tabs'; tabs: CanvasContent[]}
 	| {type: 'prune'; compositionIds: Set<string>}
+	| {type: 'apply-rename'; rename: CompositionRename}
 	| {type: 'close' | 'close-others'; content: CanvasContent}
 	| {type: 'open'; content: CanvasContent; index: number | null}
 	| {
@@ -62,6 +66,11 @@ type Action = {panelId: number} & (
 	  }
 	| {type: 'reorder'; content: CanvasContent; index: number}
 );
+
+type Action =
+	| PanelAction
+	| CompositionRename
+	| {type: 'cancel-rename'; rename: CompositionRename};
 
 const tabsKey = 'remotion.canvasTabs';
 const workspaceKey = 'remotion.canvasPanels';
@@ -120,7 +129,10 @@ const initialWorkspace = (): Workspace => {
 	try {
 		tabs = parseTabs(JSON.parse(sessionStorage.getItem(tabsKey) ?? '[]'));
 		const saved = JSON.parse(sessionStorage.getItem(workspaceKey) ?? 'null');
-		if (Array.isArray(saved?.panels) && saved.panels.length === 2) {
+		if (
+			Array.isArray(saved?.panels) &&
+			(saved.panels.length === 2 || saved.panels.length === 1)
+		) {
 			const panels: EditorPanel[] = saved.panels.map(
 				(
 					item: {
@@ -128,6 +140,7 @@ const initialWorkspace = (): Workspace => {
 						tabs: unknown;
 						selected: string | null;
 						inspector: unknown;
+						pendingRenames: CompositionRename[];
 						views: Record<string, TabView>;
 					},
 					index: number,
@@ -159,6 +172,15 @@ const initialWorkspace = (): Workspace => {
 								? item.inspector
 								: 'responsive',
 						tabs: restored,
+						pendingRenames: Array.isArray(item.pendingRenames)
+							? item.pendingRenames.filter(
+									(rename) =>
+										rename?.type === 'rename-composition' &&
+										typeof rename.from === 'string' &&
+										typeof rename.to === 'string' &&
+										rename.from !== rename.to,
+								)
+							: [],
 						views: {current: views},
 						selected:
 							restored.find((tab) => getTabKey(tab) === item.selected) ??
@@ -194,6 +216,7 @@ const initialWorkspace = (): Workspace => {
 				id: 0,
 				tabs,
 				selected: null,
+				pendingRenames: [],
 				recentlyClosed: [],
 				views: {current: {}},
 				inspector: getSavedCollapsedState('right'),
@@ -279,6 +302,19 @@ const removeTab = (
 
 const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 	const {panels, activeId} = state;
+	if (action.type === 'rename-composition' || action.type === 'cancel-rename') {
+		return {
+			activeId,
+			panels: panels.map((item) => ({
+				...item,
+				pendingRenames:
+					action.type === 'cancel-rename'
+						? item.pendingRenames.filter((rename) => rename !== action.rename)
+						: [...item.pendingRenames, action],
+			})),
+		};
+	}
+
 	const panel = panels.find((p) => p.id === action.panelId);
 	if (!panel) {
 		return state;
@@ -329,6 +365,40 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			}
 
 			return update({...panel, tabs}, activeId);
+		}
+
+		case 'apply-rename': {
+			if (!panel.pendingRenames.includes(action.rename)) return state;
+			const {from, to} = action.rename;
+			const rename = <T extends CanvasContent>(tab: T) =>
+				tab.type === 'composition' && tab.compositionId === from
+					? {...tab, compositionId: to}
+					: tab;
+			const oldKey = getTabKey({type: 'composition', compositionId: from});
+			const newKey = getTabKey({type: 'composition', compositionId: to});
+			const views = moveRecordKey(panel.views.current, oldKey, newKey);
+			if (panel.views.current[oldKey]) {
+				views[newKey] = {...views[newKey], videoId: to};
+			}
+
+			const tabs = panel.tabs.map(rename);
+			return update(
+				{
+					...panel,
+					tabs,
+					selected:
+						tabs.find((tab) => tab.tabId === panel.selected?.tabId) ?? null,
+					recentlyClosed: panel.recentlyClosed.map(({tab, index}) => ({
+						tab: rename(tab),
+						index,
+					})),
+					pendingRenames: panel.pendingRenames.filter(
+						(entry) => entry !== action.rename,
+					),
+					views: views === panel.views.current ? panel.views : {current: views},
+				},
+				activeId,
+			);
 		}
 
 		case 'prune': {
@@ -422,6 +492,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 						instanceId: createInstanceId(),
 						id: newId,
 						inspector: 'responsive',
+						pendingRenames: panel.pendingRenames,
 						tabs: [],
 						selected: null,
 						recentlyClosed: [],
@@ -555,7 +626,7 @@ export const EditorPanelsProvider: React.FC<{
 					tabsKey,
 					JSON.stringify(serializeTabs(active.tabs)),
 				);
-				if (workspace.panels.length === 1) {
+				if (workspace.panels.length === 1 && !active.pendingRenames.length) {
 					sessionStorage.removeItem(workspaceKey);
 				} else {
 					sessionStorage.setItem(
@@ -568,6 +639,7 @@ export const EditorPanelsProvider: React.FC<{
 									id: panel.id,
 									tabs,
 									inspector: panel.inspector,
+									pendingRenames: panel.pendingRenames,
 									views: getTabViews(panel, tabs),
 									selected:
 										panel.selected && panel.selected.type !== 'output-blob'

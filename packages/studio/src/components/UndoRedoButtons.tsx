@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect} from 'react';
+import React, {useCallback, useContext, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {cancelActivePointerSessions} from '../helpers/escape-cancelable-pointer-session';
@@ -22,6 +22,7 @@ import {
 import {useSyncExternalStore} from '../helpers/use-sync-external-store';
 import {RedoIcon} from '../icons/redo';
 import {UndoIcon} from '../icons/undo';
+import {EditorPanelsContext} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {callApi} from './call-api';
 import type {RenderInlineAction} from './InlineAction';
@@ -36,6 +37,7 @@ export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
 	sourceAvailable,
 }) => {
 	const keybindings = useKeybinding();
+	const {dispatch} = useContext(EditorPanelsContext);
 	const replay = useCallback(
 		(direction: HistoryDirection) => {
 			cancelActivePointerSessions();
@@ -53,13 +55,17 @@ export const UndoRedoButtons: React.FC<{readonly sourceAvailable: boolean}> = ({
 							response.success &&
 							response.route !== null
 						) {
-							pushUrl(response.route);
+							if (typeof response.route === 'string') {
+								pushUrl(response.route);
+							} else {
+								dispatch(response.route);
+							}
 						}
 					})
 					.catch(() => {});
 			});
 		},
-		[sourceAvailable],
+		[dispatch, sourceAvailable],
 	);
 	const onUndo = useCallback(() => replay('undo'), [replay]);
 	const onRedo = useCallback(() => replay('redo'), [replay]);
