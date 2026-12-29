@@ -4,6 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	captureNativeReference,
 	compareNativePixels,
+	matchesWithRgbRounding,
 	type NativeFixture,
 } from './native-reference';
 
@@ -131,8 +132,10 @@ export const expectExactPixels = async (
 	expect(mismatchedPixels, message ?? composition.id).toBe(0);
 };
 
-export const expectNativePixels = async (
-	options: NativeGrid | (NativeCase & {scale: number}),
+type NativeOptions = NativeGrid | (NativeCase & {scale: number});
+
+export const expectNativePixelsWithRounding = async (
+	options: NativeOptions & {maxRgbDelta: 0 | 1 | 2},
 ) => {
 	const {composition, frame, scale} =
 		'cases' in options
@@ -171,9 +174,16 @@ export const expectNativePixels = async (
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	await expectExactPixels(
-		composition,
-		reference,
-		await actual.blob({format: 'png'}),
-	);
+	const png = await actual.blob({format: 'png'});
+	if (
+		options.maxRgbDelta !== 0 &&
+		(await matchesWithRgbRounding(reference, png, options.maxRgbDelta))
+	) {
+		return;
+	}
+
+	await expectExactPixels(composition, reference, png);
 };
+
+export const expectNativePixels = (options: NativeOptions) =>
+	expectNativePixelsWithRounding({...options, maxRgbDelta: 0});

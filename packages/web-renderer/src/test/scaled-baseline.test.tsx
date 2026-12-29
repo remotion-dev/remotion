@@ -4,6 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	cropNativeFixture,
 	expectNativePixels,
+	expectNativePixelsWithRounding,
 	makeNativeGrid,
 } from './expect-native-pixels';
 import {
@@ -50,7 +51,13 @@ test.for([
 			},
 			'white',
 		);
-		await expectNativePixels({composition: grid, frame: 0, scale});
+		await expectNativePixelsWithRounding({
+			composition: grid,
+			frame: 0,
+			scale,
+			// Frames 14 and 17 fade the text inside a group.
+			maxRgbDelta: frames.some((f) => f === 14 || f === 17) ? 1 : 0,
+		});
 	},
 );
 
