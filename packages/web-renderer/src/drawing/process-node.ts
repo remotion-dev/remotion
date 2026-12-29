@@ -18,7 +18,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {setClipPath, usesCssClipMask} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {
@@ -543,8 +543,15 @@ export const processNode = async ({
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;
+	// Paint geometry-box and shape() clips from the live layout. Replaying
+	// child boxes would lose CSS zoom, isolation and writing direction.
+	const resource = precompositing.needsSvgClip;
+	const cssMask = typeof resource === 'string' && usesCssClipMask(resource);
+
 	const scaledInsetPaint =
-		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+		scaledInset && !cssMask && opacity === 1
+			? getInsetPaint(element, computedStyle)
+			: null;
 	const hasBackdrop = Boolean(
 		computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
 	);
@@ -1189,6 +1196,7 @@ export const processNode = async ({
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
+			!cssMask &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1218,8 +1226,8 @@ export const processNode = async ({
 					? parentRect
 					: precomposeRect;
 			const image = await createSvgClipMask({
+				element,
 				zoom: null,
-				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
 				precomposeRect: paintRect,
@@ -2023,6 +2031,7 @@ export const processNode = async ({
 				logLevel,
 				internalState:
 					filter ||
+					cssMask ||
 					opacityCanvas ||
 					filterRoot !== internalState.filterRoot ||
 					is3DPrecomposition ||
@@ -2061,7 +2070,8 @@ export const processNode = async ({
 								filteredLayer: filter ? element : null,
 								// The clip applies to the completed layer, including its backdrop.
 								promotedClip:
-									(filter || hasBackdrop) && precompositing.needsSvgClip
+									(filter || hasBackdrop || cssMask) &&
+									precompositing.needsSvgClip
 										? element
 										: null,
 								zoomedCanvas: opacityCanvas,
@@ -2244,8 +2254,9 @@ export const processNode = async ({
 			clip.endsWith(')') &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
-			// Path coordinates are unitless but still need the mask's CSS zoom.
-			!clip.startsWith('path(') &&
+			// Only promote percentage shapes that setClipPath can draw.
+			// path() needs CSS zoom and shape() needs the browser's parser.
+			/^(?:inset|circle|ellipse|polygon)\(/.test(clip) &&
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;

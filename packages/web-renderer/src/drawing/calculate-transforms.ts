@@ -4,7 +4,7 @@ import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
-import {getSvgClipForPrecompositing} from './clip-path';
+import {getSvgClipForPrecompositing, usesCssClipMask} from './clip-path';
 import {isPointwiseFilter} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
@@ -1270,8 +1270,8 @@ export const calculateTransforms = ({
 			// on a leaf and the value inherited by its children.
 			const deferHtmlClip =
 				filterHandled !== null &&
-				(filterForPrecompositing || hasBackdrop) &&
 				typeof svgClip === 'string' &&
+				(filterForPrecompositing || hasBackdrop || usesCssClipMask(svgClip)) &&
 				element instanceof HTMLElement;
 			if (svgClip && !deferHtmlClip) {
 				overrides.push(['clip-path', 'none']);
