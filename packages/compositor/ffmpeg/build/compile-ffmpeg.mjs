@@ -233,6 +233,7 @@ for (const patch of [
 	'x265-api.patch',
 	'fdk-aac-free.patch',
 	'remotion-shm-input.patch',
+	'aacenc-tns-cve-2025-1594.patch',
 ]) {
 	execFileSync('git', ['apply', path.resolve(patch)], {
 		cwd: 'ffmpeg',
