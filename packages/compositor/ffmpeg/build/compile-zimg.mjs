@@ -1,6 +1,7 @@
 import {execSync} from 'child_process';
 import {existsSync, writeFileSync} from 'fs';
 import path from 'path';
+import {getAutoconfEnv} from './autoconf.mjs';
 import {PREFIX} from './const.mjs';
 
 const dirname = 'zimg';
@@ -70,6 +71,7 @@ Cflags: -I$\{includedir\}
 		)} --disable-shared ${isWindows ? '--host=x86_64-w64-mingw32' : ''}`,
 		{
 			cwd: dirname,
+			env: getAutoconfEnv(),
 			stdio: 'inherit',
 		},
 	);
