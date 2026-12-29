@@ -311,6 +311,8 @@ type RenderProgress struct {
 	RenderId                 string               `json:"renderId"`
 	RenderMetadata           *RenderMetadata      `json:"renderMetadata,omitempty"`
 	OutputFile               *string              `json:"outputFile,omitempty"`
+	CaptionTrack             *CaptionTrack        `json:"captionTrack"`
+	CaptionTrackTooLarge     bool                 `json:"captionTrackTooLarge"`
 	SeparateAudio            *SeparateAudioOutput `json:"separateAudio"`
 	OutputSequence           *ImageSequenceOutput `json:"outputSequence"`
 	FramesUploaded           *int                 `json:"framesUploaded"`
@@ -332,6 +334,35 @@ type RenderProgress struct {
 	// ErrorMessage is populated from the AWS error document when the invoke
 	// itself failed (FunctionError is set).
 	ErrorMessage string `json:"errorMessage,omitempty"`
+}
+
+type CaptionTrack struct {
+	Captions         []Caption       `json:"captions"`
+	Fps              float64         `json:"fps"`
+	DurationInFrames int             `json:"durationInFrames"`
+	Boundaries       TrackBoundaries `json:"boundaries"`
+}
+
+type Caption struct {
+	Text           string   `json:"text"`
+	StartMs        float64  `json:"startMs"`
+	EndMs          float64  `json:"endMs"`
+	TimestampMs    *float64 `json:"timestampMs"`
+	Confidence     *float64 `json:"confidence"`
+	PageBreakAfter *bool    `json:"pageBreakAfter,omitempty"`
+}
+
+type TrackBoundaries struct {
+	Start []TrackBoundary `json:"start"`
+	End   []TrackBoundary `json:"end"`
+}
+
+type TrackBoundary struct {
+	CaptionIndex     int      `json:"captionIndex"`
+	Source           string   `json:"source"`
+	CompositionFrame int      `json:"compositionFrame"`
+	LocalFrame       float64  `json:"localFrame"`
+	TimestampFrame   *float64 `json:"timestampFrame"`
 }
 
 type SeparateAudioOutput struct {
