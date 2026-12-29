@@ -165,19 +165,24 @@ export const drawRoundedFill = async ({
 		)
 			return false;
 
-		// The SVG cannot fetch external images. Replace URLs in place so
-		// even a disabled layer keeps its clip and blend mode.
+		// The SVG cannot fetch external images. Keep failed layers in place
+		// so the remaining images keep their clips and blend modes.
 		for (let i = 0; i < backgrounds.length; i++) {
 			if (isLocalLayer(backgrounds[i])) continue;
 			if (!cssGradient || backgrounds.length === 1) return false;
 			const url = parseUrlFunction(backgrounds[i]);
 			if (url === null) return false;
-			const {src} = await getEmbeddedRasterImage({
-				src: url,
-				state: rasterImageLoaderState,
-				sourceProperty: 'background-image',
-			});
-			backgrounds[i] = src;
+			try {
+				const {src} = await getEmbeddedRasterImage({
+					src: url,
+					state: rasterImageLoaderState,
+					sourceProperty: 'background-image',
+				});
+				backgrounds[i] = src;
+			} catch (err) {
+				if (rasterImageLoaderState.signal?.aborted) throw err;
+				backgrounds[i] = 'none';
+			}
 		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
