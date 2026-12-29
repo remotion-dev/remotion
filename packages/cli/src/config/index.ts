@@ -42,12 +42,6 @@ import {
 import {getEntryPoint, resetEntryPoint, setEntryPoint} from './entry-point';
 import {getDotEnvLocation} from './env-file';
 import {
-	getConfiguredExperimentalNewLayout,
-	getExperimentalNewLayout,
-	resetExperimentalNewLayout,
-	setExperimentalNewLayout,
-} from './experimental-new-layout';
-import {
 	getFfmpegOverrideFunction,
 	resetFfmpegOverrideFunction,
 	setFfmpegOverrideFunction,
@@ -256,11 +250,6 @@ declare global {
 		 * @deprecated Studio always shows canvas tabs. This method has no effect.
 		 */
 		readonly setCanvasTabsEnabled: (enabled: boolean) => void;
-		/**
-		 * Enable the experimental Studio layout with sidebar controls and canvas tabs in the menu bar.
-		 * @default false
-		 */
-		readonly setExperimentalNewLayout: (enabled: boolean) => void;
 		readonly setShowDiagnostics: (enabled: boolean) => void;
 		/**
 		 * Allow the experimental HTML-in-canvas capture path in Studio client-side renders.
@@ -862,7 +851,6 @@ export const Config: FlatConfig = {
 	setPreservePitchOnPlayback: preservePitchOnPlaybackOption.setConfig,
 	setShowDiagnostics: showDiagnosticsOption.setConfig,
 	setCanvasTabsEnabled: canvasTabsOption.setConfig,
-	setExperimentalNewLayout,
 	setSequenceActivityLimit: sequenceActivityLimitOption.setConfig,
 	setAllowHtmlInCanvasEnabled: allowHtmlInCanvasOption.setConfig,
 	setRspack: rspackOption.setConfig,
@@ -1031,7 +1019,6 @@ const resetBrowserSafeConfigOptions = () => {
 
 const resetConfigOptions = () => {
 	resetBrowserSafeConfigOptions();
-	resetExperimentalNewLayout();
 	StudioServerInternals.resetMaxTimelineTracks();
 	resetBufferStateDelayInMilliseconds();
 	resetElementLibraries();
@@ -1045,8 +1032,6 @@ const resetConfigOptions = () => {
 };
 
 export const ConfigInternals = {
-	getConfiguredExperimentalNewLayout,
-	getExperimentalNewLayout,
 	getBrowser,
 	getStudioPort,
 	getRendererPortFromConfigFile,

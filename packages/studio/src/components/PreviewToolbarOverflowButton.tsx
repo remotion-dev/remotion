@@ -284,6 +284,7 @@ export const PreviewToolbarOverflowButton: React.FC<{
 			dismissOnClick
 		>
 			<InlineDropdown
+				placement="cursor"
 				variant={null}
 				renderAction={renderAction}
 				values={values}

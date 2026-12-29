@@ -7,8 +7,8 @@ import {useKeybinding} from '../../helpers/use-keybinding';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {duplicateSelectedTimelineItems} from './duplicate-selected-timeline-item';
-import {getCurrentFrame} from './imperative-state';
 import {splitSelectedTimelineItems} from './split-selected-timeline-item';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
@@ -16,6 +16,8 @@ import {
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 
 const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const keybindings = useKeybinding();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const calculateTimeline = useTimelineCalculator();
@@ -118,6 +120,7 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 		propStatusesRef,
 		previewServerState,
 		sequencesRef,
+		getCurrentFrame,
 	]);
 
 	return null;

@@ -12,9 +12,9 @@ import {
 	FAIL_COLOR,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
-	SELECTED_BACKGROUND,
 	WARNING_COLOR,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {INPUT_HOVER_CLASS_NAME} from '../../helpers/hoverable';
 import {useZIndex} from '../../state/z-index';
@@ -66,7 +66,7 @@ export const getInputBorderColor = ({
 		: status === 'error'
 			? FAIL_COLOR
 			: isFocused
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: `var(--remotion-studio-input-hover-border, ${BLACK_ALPHA_60})`;
 
 const RemInputForwardRef: React.ForwardRefRenderFunction<

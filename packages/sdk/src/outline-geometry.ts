@@ -110,7 +110,7 @@ const mix = (from: number, to: number, progress: number): number => {
 	return from + (to - from) * progress;
 };
 
-const mixPoint = (
+export const mixPoint = (
 	from: CanvasOutlinePoint,
 	to: CanvasOutlinePoint,
 	progress: number,

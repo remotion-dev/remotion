@@ -110,6 +110,7 @@ export const PreviewViewOptionsDropdown: React.FC<{
 			dismissOnClick
 		>
 			<InlineDropdown
+				placement="cursor"
 				variant={null}
 				style={{width: 20}}
 				renderAction={(color) => <CaretDown color={color} />}

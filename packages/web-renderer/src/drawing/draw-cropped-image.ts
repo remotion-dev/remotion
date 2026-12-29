@@ -1,4 +1,5 @@
 import type {ObjectFitResult} from './calculate-object-fit';
+import {drawFittedBitmap} from './draw-fitted-bitmap';
 import {isColorTransparent} from './get-background-fill';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
@@ -8,12 +9,17 @@ type Crop = {
 		src: string;
 		left: number;
 		top: number;
+		width: number;
+		height: number;
 		clear: () => void;
 	} | null;
 	current: OffscreenCanvasRenderingContext2D;
 };
 
 const maxPixels = 8 * 1024 * 1024;
+export const fitsImageCache = (pixels: number, count: number) =>
+	pixels <= maxPixels && count <= 8;
+
 export const fitsCropBudget = (width: number, height: number) =>
 	width >= 1 &&
 	height >= 1 &&
@@ -60,7 +66,7 @@ const acquireCrop = (
 	for (const {current} of buffers.values())
 		pixels += current.canvas.width * current.canvas.height;
 	for (const [key, {current}] of buffers) {
-		if (pixels <= maxPixels && buffers.size < 8) break;
+		if (fitsImageCache(pixels, buffers.size + 1)) break;
 		pixels -= current.canvas.width * current.canvas.height;
 		releaseCrop(buffers, key);
 	}
@@ -218,10 +224,130 @@ export const drawRoundedCanvas = ({
 	return true;
 };
 
-// Chromium samples a clipped CSS image differently from a whole image
-// scaled to the same size. Canvas can reuse a downsampled decode even at
-// low quality. Copy the visible texels at 1:1 before scaling the crop.
+// A bilinear sample covers two texels per axis. For a projected photo,
+// choose the coarsest power-of-two reduction that still leaves a source
+// texel per raster pixel on both axes. The final projection keeps the
+// original fractional crop, independent of the selected resolution.
+export const getImageReduction = (
+	sourceWidth: number,
+	sourceHeight: number,
+	width: number,
+	height: number,
+) => {
+	const density = Math.min(sourceWidth / width, sourceHeight / height);
+	return density > 2 && Number.isFinite(density)
+		? 2 ** Math.floor(Math.log2(density))
+		: 1;
+};
+
+// Cache either an isolated crop or a filtered copy of the whole photo.
+// Check the source and the surface size separately. Two nearby crops
+// may round to the same dimensions at a reduced resolution.
+export const getImageSurface = async ({
+	image,
+	buffers,
+	left,
+	top,
+	width,
+	height,
+	full,
+	reduction,
+}: {
+	image: HTMLImageElement;
+	buffers: ImageCropBuffer;
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	full: boolean;
+	reduction: number;
+}) => {
+	const rasterWidth = Math.ceil(width / reduction);
+	const rasterHeight = Math.ceil(height / reduction);
+	const scratch = acquireCrop(buffers, image, rasterWidth, rasterHeight);
+	if (!scratch) return null;
+	const buffer = scratch.current;
+	const src = image.currentSrc;
+	const {cached} = scratch;
+	if (
+		!cached ||
+		cached.image !== image ||
+		cached.src !== src ||
+		cached.left !== left ||
+		cached.top !== top ||
+		cached.width !== width ||
+		cached.height !== height ||
+		!image.complete ||
+		buffer.isContextLost()
+	) {
+		cached?.clear();
+
+		buffer.globalCompositeOperation = 'copy';
+		// Drawing the original image at full resolution can change how Chromium
+		// samples the next uncropped frame. Isolate the visible source pixels.
+		let bitmap: ImageBitmap;
+		try {
+			// A full-size bitmap can alias Chromium’s original image. Request one
+			// transparent column beyond the right edge to force an isolated copy.
+			// The scratch canvas clips that column before sampling.
+			bitmap = await createImageBitmap(
+				image,
+				left,
+				top,
+				full && reduction === 1 ? width + 1 : width,
+				height,
+				reduction > 1
+					? {
+							resizeWidth: rasterWidth,
+							resizeHeight: rasterHeight,
+							resizeQuality: 'high',
+						}
+					: undefined,
+			);
+		} catch {
+			return null;
+		}
+
+		try {
+			if (
+				buffers.get(image) !== scratch ||
+				buffer.isContextLost() ||
+				image.currentSrc !== src
+			)
+				return null;
+			buffer.drawImage(bitmap, 0, 0);
+			if (
+				src &&
+				image.complete &&
+				image.currentSrc === src &&
+				!buffer.isContextLost()
+			) {
+				const clear = () => {
+					image.removeEventListener('load', clear);
+					image.removeEventListener('error', clear);
+					buffer.canvas.removeEventListener('contextrestored', clear);
+					scratch.cached = null;
+				};
+
+				// The same URL can be reloaded with different bytes.
+				image.addEventListener('load', clear);
+				image.addEventListener('error', clear);
+				// Restoration clears the surface even when no frame saw the loss.
+				buffer.canvas.addEventListener('contextrestored', clear);
+				scratch.cached = {image, src, left, top, width, height, clear};
+			}
+		} finally {
+			bitmap.close();
+		}
+	}
+
+	return buffer.canvas;
+};
+
+// An isolated copy gives a cropped draw its own sampling grid without
+// changing the browser's cached decode of the original photo.
 export const drawCroppedImage = async ({
+	willBeProjected,
 	ctx,
 	image,
 	fit,
@@ -232,6 +358,7 @@ export const drawCroppedImage = async ({
 	image: HTMLImageElement;
 	fit: ObjectFitResult;
 	buffers: ImageCropBuffer;
+	willBeProjected: boolean;
 	snapped: boolean;
 }) => {
 	const {
@@ -273,80 +400,41 @@ export const drawCroppedImage = async ({
 	if (!fitsCropBudget(width, height)) return false;
 	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
 	if (typeof ctx.isContextLost !== 'function') return false;
-	const scratch = acquireCrop(buffers, image, width, height);
-	if (!scratch) return false;
-	const buffer = scratch.current;
-	const src = image.currentSrc;
-	const {cached} = scratch;
-	if (
-		!cached ||
-		cached.image !== image ||
-		cached.src !== src ||
-		cached.left !== left ||
-		cached.top !== top ||
-		!image.complete ||
-		buffer.isContextLost()
-	) {
-		cached?.clear();
-
-		buffer.globalCompositeOperation = 'copy';
-		// Drawing the original image at full resolution can change how Chromium
-		// samples the next uncropped frame. Isolate the visible source pixels.
-		let bitmap: ImageBitmap;
-		try {
-			// A full-size bitmap can alias Chromium’s original image. Request one
-			// transparent column beyond the right edge to force an isolated copy.
-			// The scratch canvas clips that column before sampling.
-			bitmap = await createImageBitmap(
-				image,
-				left,
-				top,
-				full ? width + 1 : width,
-				height,
-			);
-		} catch {
-			return false;
-		}
-
-		try {
-			if (
-				buffers.get(image) !== scratch ||
-				buffer.isContextLost() ||
-				image.currentSrc !== src
+	const reduction = willBeProjected
+		? getImageReduction(
+				sourceWidth,
+				sourceHeight,
+				Math.hypot(a, b) * destWidth,
+				Math.hypot(c, d) * destHeight,
 			)
-				return false;
-			buffer.drawImage(bitmap, 0, 0);
-			if (
-				src &&
-				image.complete &&
-				image.currentSrc === src &&
-				!buffer.isContextLost()
-			) {
-				const clear = () => {
-					image.removeEventListener('load', clear);
-					image.removeEventListener('error', clear);
-					buffer.canvas.removeEventListener('contextrestored', clear);
-					scratch.cached = null;
-				};
-
-				// The same URL can be reloaded with different bytes.
-				image.addEventListener('load', clear);
-				image.addEventListener('error', clear);
-				// Restoration clears the surface even when no frame saw the loss.
-				buffer.canvas.addEventListener('contextrestored', clear);
-				scratch.cached = {image, src, left, top, clear};
-			}
-		} finally {
-			bitmap.close();
-		}
-	}
-
+		: 1;
+	const bitmap = await getImageSurface({
+		image,
+		buffers,
+		left,
+		top,
+		width,
+		height,
+		full,
+		reduction,
+	});
+	if (!bitmap) return false;
+	// Use the actual dimensions after rounding a partial row or column.
+	const ratioX = bitmap.width / width;
+	const ratioY = bitmap.height / height;
+	const crop = new DOMRect(
+		(sourceX - left) * ratioX,
+		(sourceY - top) * ratioY,
+		sourceWidth * ratioX,
+		sourceHeight * ratioY,
+	);
+	if (!magnified && drawFittedBitmap({ctx, bitmap, fit, crop})) return true;
 	ctx.drawImage(
-		buffer.canvas,
-		sourceX - left,
-		sourceY - top,
-		sourceWidth,
-		sourceHeight,
+		bitmap,
+		crop.x,
+		crop.y,
+		crop.width,
+		crop.height,
 		destX,
 		destY,
 		destWidth,
@@ -434,16 +522,21 @@ const drawZoomEdges = (
 // With a painted parent, Chromium can rasterize a zoomed canvas at twice
 // its layout size before compositing. Keep the full fitted bitmap on this
 // grid so that a cover crop doesn't change the sampling phase.
-export const drawPaintedZoom = (
-	ctx: OffscreenCanvasRenderingContext2D,
-	canvas: HTMLCanvasElement,
-	fit: ObjectFitResult,
-	buffers: ImageCropBuffer,
-) => {
+export const drawPaintedZoom = ({
+	ctx,
+	canvas,
+	fit,
+	buffers,
+	style,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	canvas: HTMLCanvasElement;
+	fit: ObjectFitResult;
+	buffers: ImageCropBuffer;
+	style: CSSStyleDeclaration;
+}) => {
 	const {a, b, c, d, e, f} = ctx.getTransform();
-	const parent = canvas.parentElement;
 	if (
-		!parent ||
 		a <= 1 ||
 		a >= 2 ||
 		a !== d ||
@@ -460,7 +553,6 @@ export const drawPaintedZoom = (
 	// blend the outer pixels, and the 2x layer changes interior samples.
 	if (hasHardImageEdges()) return false;
 
-	const style = getComputedStyle(parent);
 	if (isColorTransparent(style.backgroundColor)) return false;
 	const x = Math.fround(a * fit.destX + e);
 	const y = Math.fround(d * fit.destY + f);

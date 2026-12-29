@@ -109,6 +109,13 @@ const diagonalSplit = (slope: number) => (
 );
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	// Paint this flat overlap first. Between composited planes Chromium
+	// can round its green channel differently when the slots overlap.
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
 	'compressed planes stay visible along either axis': (
 		<div style={preserve3d}>
 			<div
@@ -171,11 +178,6 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 	),
 	'translucent planes blend as separate layers': (
 		<div style={preserve3d}>{translucentPlanes}</div>
-	),
-	'a boxless wrapper cannot establish a 3D context': (
-		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
-			{translucentPlanes}
-		</div>
 	),
 	'a boxless wrapper passes through the 3D context': (
 		<div style={preserve3d}>
@@ -356,6 +358,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			/>
 		</div>
 	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
@@ -376,27 +399,6 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
-		</div>
-	),
-	'child shadow extends past the transformed plane': (
-		<div
-			style={{
-				position: 'absolute',
-				left: 8,
-				top: 58,
-				width: 64,
-				height: 64,
-				transform: 'translateZ(1px)',
-			}}
-		>
-			<div
-				style={{
-					position: 'absolute',
-					inset: 0,
-					backgroundColor: 'navy',
-					filter: 'drop-shadow(96px 0 0 red)',
-				}}
-			/>
 		</div>
 	),
 };
@@ -612,6 +614,7 @@ export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
 	stride: number | null,
+	trim: number | null,
 ) => {
 	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
@@ -623,8 +626,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * spacing,
-							top: Math.floor(index / columns) * spacing,
+							left: (index % columns) * spacing - (trim ?? 0),
+							top: Math.floor(index / columns) * spacing - (trim ?? 0),
 							width: cell,
 							height: cell,
 						}}
@@ -642,7 +645,9 @@ export const grid = (
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5, null),
+	// Keep each 180px containing block. The last row places the shadow
+	// between shorter neighbors so its right edge stays clear.
+	...grid(axisAlignedScenes, 5, 160, 10),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
@@ -652,6 +657,11 @@ const faceTransforms = [5, 30, 60].flatMap((angle) => [
 	`rotate3d(1, 1, 0, ${angle}deg)`,
 	`rotate3d(1, -2, 0, ${angle}deg)`,
 ]);
+
+// The painted faces fit inside [8,128) on each axis. Pack only
+// their blank margins, keeping the original 180px perspective boxes.
+const crossingStride = 120;
+const crossingInset = 8;
 
 export const fadingCrossings = {
 	...grid(
@@ -681,14 +691,11 @@ export const fadingCrossings = {
 			}),
 		]),
 		4,
-		144,
+		crossingStride,
+		crossingInset,
 	),
 	id: 'fading-crossings',
 } as const;
-
-// Pack these 100px faces closer together without resizing their 180px
-// perspective containing blocks or changing their local pixel coordinates.
-const crossingStride = 136;
 
 const crossingGrid = (
 	id: string,
@@ -726,6 +733,7 @@ const crossingGrid = (
 			),
 			4,
 			crossingStride,
+			crossingInset,
 		),
 		id,
 	}) as const;
@@ -760,6 +768,7 @@ export const diagonalCrossings = {
 		),
 		4,
 		crossingStride,
+		crossingInset,
 	),
 	id: 'diagonal-crossings',
 } as const;
@@ -804,6 +813,7 @@ export const fractionalCrossings = {
 		),
 		4,
 		crossingStride,
+		crossingInset,
 	),
 	id: 'fractional-crossings',
 } as const;
@@ -830,12 +840,17 @@ export const orthographicFaces = {
 		),
 		4,
 		null,
+		null,
 	),
+	// Moving the diagonal faces changes subpixel edge coverage.
+	// Keep the original origins and crop only the right and bottom margins.
+	width: 672,
+	height: 496,
 	id: 'orthographic-faces',
 } as const;
 
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 5, null),
+	...grid(rotatedScenes, 5, null, null),
 	id: 'preserve-3d-rotated',
 } as const;
 
@@ -891,7 +906,8 @@ export const viewportZooms = [
 				),
 			},
 			3,
-			null,
+			164,
+			8,
 		),
 		id: 'preserve-3d-fractional-zoom',
 	},
@@ -1028,6 +1044,7 @@ export const flattenedOpacityGroups = {
 		),
 		4,
 		144,
+		null,
 	),
 };
 
@@ -1064,6 +1081,7 @@ export const translucentFaces = {
 		},
 		2,
 		128,
+		null,
 	),
 	id: 'translucent-faces',
 } as const;

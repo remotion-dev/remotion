@@ -446,9 +446,35 @@ Customize the [number of retries](/docs/delay-render#retrying) of the [`delayRen
 
 ### `onVideoFrame?`
 
-A callback function that gets called when a frame is extracted from the video.  
-Useful for [video manipulation](/docs/videos/video-manipulation).
-The callback is called with a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource) object, more specifically, either an `ImageBitmap` or a `VideoFrame`.
+Called with the extracted frame as a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource). Useful for [video manipulation](/docs/videos/video-manipulation).
+
+#### Frame metadata<AvailableFrom v="4.0.552" />
+
+During scrubbing, [`useCurrentFrame()`](/docs/use-current-frame) can advance before the video paints the next frame.
+Use the second argument of `onVideoFrame` to keep a crop or transform in sync with the visible picture.
+
+```ts twoslash title="on-video-frame.ts"
+import type {OnVideoFrame} from '@remotion/media';
+
+export const onVideoFrame: OnVideoFrame = (frame, {localFrame, mediaTime}) => {
+  console.log(`Local frame ${localFrame} at ${mediaTime}s in the source`, frame);
+};
+```
+
+##### `localFrame`
+
+The frame relative to the start of `<Video>`, before applying its [`trimBefore`](#trimbefore), [`playbackRate`](#playbackrate) or [`loop`](#loop).
+It keeps increasing across video loops and can be fractional if a parent [`<Sequence>`](/docs/sequence) changes the playback rate.
+
+If preview falls back to [`<Html5Video>`](/docs/html5-video), `localFrame` reflects the playhead when the browser reports the frame.
+
+##### `mediaTime`
+
+The requested position in the source video in seconds, accounting for trimming, playback rate and looping.
+For example, at 30 fps with `trimBefore={30}` and `playbackRate={2}`, local frame 15 corresponds to 2 seconds in the source.
+
+If the requested time falls between two source frames, `mediaTime` can differ from the timestamp of the decoded frame.
+When preview falls back to [`<Html5Video>`](/docs/html5-video), `mediaTime` comes from the browser.
 
 ### `audioStreamIndex?`
 

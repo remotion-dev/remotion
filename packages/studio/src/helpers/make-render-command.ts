@@ -229,6 +229,7 @@ type ReadOnlyStudioRenderCommandInput = RenderMediaCommandOptions &
 		locationHref: string;
 		compositionId: string;
 		outName: string;
+		captionsTo: string | null;
 		renderMode: RenderMode;
 		renderDefaults: RenderDefaults;
 		durationInFrames: number;
@@ -257,6 +258,7 @@ export const makeReadOnlyStudioRenderCommand = ({
 	locationHref,
 	compositionId,
 	outName,
+	captionsTo,
 	renderMode,
 	renderDefaults,
 	durationInFrames,
@@ -417,6 +419,7 @@ export const makeReadOnlyStudioRenderCommand = ({
 		]);
 	} else {
 		addValueFlagsIfChanged(flags, [
+			valueFlag(options.captionsToOption.cliFlag, captionsTo, null),
 			valueFlag(
 				options.concurrencyOption.cliFlag,
 				concurrency,

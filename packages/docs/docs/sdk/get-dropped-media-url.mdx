@@ -1,0 +1,69 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-dropped-media-url.png
+title: getDroppedMediaUrl()
+crumb: '@remotion/sdk'
+---
+
+# getDroppedMediaUrl()
+
+Returns the address of an image, a video or audio that a user drags from another page into your editor, or `null` if the drag has no address. Use it in a `drop` event listener before [adding the media to a composition](/docs/sdk/adding-elements).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="handle-drop.ts"
+// @moduleResolution: bundler
+declare const addMedia: (url: string) => void;
+// ---cut---
+import {getDroppedMediaUrl} from '@remotion/sdk';
+
+export const handleDrop = (event: DragEvent) => {
+  if (event.dataTransfer === null) {
+    return;
+  }
+
+  event.preventDefault();
+  const url = getDroppedMediaUrl({dataTransfer: event.dataTransfer});
+  if (url !== null) {
+    addMedia(url);
+  }
+};
+```
+
+The browser only sends a `drop` event if a `dragover` listener calls [`preventDefault()`](https://developer.mozilla.org/en-US/docs/Web/API/Event/preventDefault) as well.
+
+If the preview runs in an iframe, call the function inside the iframe and send the returned string to the editor. A `DataTransfer` cannot be sent.
+
+## Parameters
+
+An object with the following property.
+
+### dataTransfer
+
+The [`DataTransfer`](https://developer.mozilla.org/en-US/docs/Web/API/DataTransfer) of a `drop` event. During a `dragover` event, browsers hide the data and the function returns `null`.
+
+## Return value
+
+An `http:` or `https:` address, or `null`.
+
+If an image inside a link is dragged, the address of the image is returned, not the address of the link. If that image has no `http:` or `https:` address in its `src` or `srcset`, for example only a `data:` URL, or if the text of a link is dragged, the address of the link is returned.
+
+If the browser chooses between several files for an image, the address of the chosen file is returned. In Chromium there are two exceptions, which return the `src`: an image in a `<picture>`, and an image with a `srcset` inside a link. If the `src` is a placeholder without an `http:` or `https:` address, the last such address of the `srcset` is returned. When choosing a fallback from `src` or `srcset`, the function uses `https:` for addresses that start with `//`.
+
+The function does not check whether the address leads to media. Load the first bytes and pass them to [`getAssetType()`](/docs/sdk/get-asset-type) to find out.
+
+Files from the computer have no address. Read them from [`dataTransfer.files`](https://developer.mozilla.org/en-US/docs/Web/API/DataTransfer/files).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/dropped-media-url.ts)
+- [`getAssetType()`](/docs/sdk/get-asset-type)
+- [`getLayerAddition()`](/docs/sdk/get-layer-addition)
+- [Adding elements](/docs/sdk/adding-elements)

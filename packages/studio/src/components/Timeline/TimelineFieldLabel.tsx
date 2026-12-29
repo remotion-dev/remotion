@@ -10,7 +10,7 @@ import {
 	getTimelineSelectedLabelStyle,
 } from './TimelineSelection';
 
-const fieldNameBase: React.CSSProperties = {
+export const timelineFieldNameStyle: React.CSSProperties = {
 	fontSize: 12,
 	lineHeight: `${TIMELINE_STACKED_FIELD_HEADER_HEIGHT}px`,
 	color: WHITE_ALPHA_80,
@@ -49,7 +49,7 @@ export const TimelineFieldLabel: React.FC<{
 
 	const fieldNameStyle = useMemo(
 		(): React.CSSProperties => ({
-			...fieldNameBase,
+			...timelineFieldNameStyle,
 			color: getTimelineColor(selected, true),
 		}),
 		[selected],

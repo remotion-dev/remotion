@@ -1,32 +1,62 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
-import {drawImageThroughReadbackCanvas} from './draw-dom-element';
-import {hasLocalLayers} from './inset-paint';
-import {isWebKit} from './opacity';
+import {isLocalLayer} from './inset-paint';
+import {parseUrlFunction} from './mask-image';
+import {
+	getEmbeddedRasterImage,
+	type RasterImageLoaderState,
+} from './raster-image-loader';
 
-export const hasRepeatingGradient = (image: string) =>
-	/repeating-(linear|radial|conic)-gradient\(/.test(image);
+// Canvas handles ordinary linear layers and a single radial gradient.
+// A repeating gradient has its own period, independent of background-repeat.
+export const needsCssGradient = (style: CSSStyleDeclaration) => {
+	const image = style.backgroundImage;
+	if (image === 'none') return false;
+	if (/repeating-(linear|radial|conic)-gradient\(/.test(image)) return true;
 
-const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
+	if (image.includes('conic-gradient(')) return true;
 
-// Chromium rasterizes a clipped canvas fill differently from a rounded
-// CSS box. An SVG image paints the curve and the color in a single pass.
+	// Blend the background stack in isolation from children and the page.
+	const blended =
+		style.backgroundBlendMode !== 'normal' &&
+		style.backgroundBlendMode
+			.split(',')
+			.some((mode) => mode.trim() !== 'normal');
+	return (
+		(blended || image.includes('radial-gradient(')) &&
+		splitAtTopLevel(image, ',').length > 1
+	);
+};
+
+const cache = new WeakMap<
+	Element,
+	{key: string; backgrounds: string[]; image: HTMLImageElement}
+>();
+
+// An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
-	slices,
+	decoration,
+	backgroundColor: color,
 	ctx,
 	element,
 	style,
+	rasterImageLoaderState,
 	rect,
-	corners,
-	filtered,
 }: {
-	slices: readonly DOMRect[] | null;
+	backgroundColor: string;
+	// A null decoration paints just the background into the current layer.
+	decoration: {
+		slices: readonly DOMRect[] | null;
+		corners: BorderRadiusCorners;
+		filtered: boolean | null;
+	} | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
+	rasterImageLoaderState: RasterImageLoaderState;
 	rect: DOMRect;
-	corners: BorderRadiusCorners;
-	filtered: boolean | null;
 }) => {
+	const slices = decoration?.slices ?? null;
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
 	if (slices) {
@@ -51,22 +81,52 @@ export const drawRoundedFill = async ({
 	}
 
 	const {width, height, left, top} = rect;
+	const cssGradient = needsCssGradient(style);
+	if (!decoration && !cssGradient) return false;
 	const bordered = style.borderWidth !== '0px';
-	const outlined = style.outlineStyle !== 'none';
-	const {horizontal: rx, vertical: ry} = corners.topLeft;
+	const outlined = decoration !== null && style.outlineStyle !== 'none';
+	if (!(width > 0 && height > 0)) return false;
 	if (
-		!(width > 0 && height > 0) ||
-		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
-		) ||
-		(bordered &&
+		decoration &&
+		((bordered &&
 			(style.borderStyle !== 'solid' ||
 				style.borderImageSource !== 'none' ||
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
-		style.boxShadow !== 'none' ||
-		(outlined &&
-			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
+			style.boxShadow !== 'none' ||
+			(outlined &&
+				(style.outlineStyle === 'auto' ||
+					(element.currentCSSZoom ?? 1) !== 1)) ||
+			(!decoration.filtered && style.filter !== 'none') ||
+			style.backdropFilter !== 'none' ||
+			style.maskImage !== 'none' ||
+			style.mixBlendMode !== 'normal' ||
+			(!cssGradient &&
+				!/Chrome\/|Chromium\//.test(
+					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				)) ||
+			// The compositor applies group opacity after painting the fill and text.
+			// Only reject opacity that is already on this canvas.
+			ctx.globalAlpha !== 1)
+	)
+		return false;
+
+	// Inline fragments share a strip rasterized in CSS pixels. The destination
+	// applies its transform when each fragment is drawn from that strip.
+	const matrix = slices ? new DOMMatrix() : ctx.getTransform();
+	if (cssGradient) {
+		// The caller still needs to draw the contents of replaced elements.
+		if (
+			decoration &&
+			(!(element instanceof HTMLElement) ||
+				element instanceof HTMLImageElement ||
+				element instanceof HTMLCanvasElement)
+		)
+			return false;
+	} else if (
+		!(
+			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+		) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
 		(style.clipPath !== 'none' &&
 			!(
@@ -76,27 +136,8 @@ export const drawRoundedFill = async ({
 				style.borderRadius === '0px' &&
 				style.backgroundImage.startsWith('linear-gradient(')
 			)) ||
-		(!filtered && style.filter !== 'none') ||
-		style.backdropFilter !== 'none' ||
-		style.maskImage !== 'none' ||
-		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		(!hasRepeatingGradient(style.backgroundImage) &&
-			!/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			)) ||
-		// The compositor applies group opacity after painting the fill and text.
-		// Only reject opacity that is already on this canvas.
-		ctx.globalAlpha !== 1
-	)
-		return false;
-
-	// Inline fragments share a strip rasterized in CSS pixels. The destination
-	// applies its transform when each fragment is drawn from that strip.
-	const matrix = slices ? new DOMMatrix() : ctx.getTransform();
-
-	if (
 		matrix.a <= 0 ||
 		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
@@ -109,19 +150,57 @@ export const drawRoundedFill = async ({
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
 	const gradient = style.backgroundImage !== 'none';
+	const text = style.backgroundClip.includes('text');
+	const backgrounds = gradient
+		? splitAtTopLevel(style.backgroundImage, ',')
+		: [];
 	if (gradient) {
 		if (
-			style.backgroundClip.includes('text') ||
-			!hasLocalLayers(style.backgroundImage) ||
+			(text &&
+				(decoration ||
+					style.backgroundClip
+						.split(',')
+						.some((clip) => clip.trim() !== 'text'))) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
 		)
 			return false;
+
+		// The SVG cannot fetch external images. Keep failed layers in place
+		// so the remaining images keep their clips and blend modes.
+		const urls: {index: number; url: string}[] = [];
+		for (let i = 0; i < backgrounds.length; i++) {
+			if (isLocalLayer(backgrounds[i])) continue;
+			if (!cssGradient || backgrounds.length === 1) return false;
+			const url = parseUrlFunction(backgrounds[i]);
+			if (url === null) return false;
+			backgrounds[i] = 'none';
+			if (!rasterImageLoaderState.timedOutBackgrounds.has(url)) {
+				urls.push({index: i, url});
+			}
+		}
+
+		if (urls.length > 0) {
+			await Promise.all(
+				urls.map(async ({index, url}) => {
+					try {
+						const {src} = await getEmbeddedRasterImage({
+							src: url,
+							state: rasterImageLoaderState,
+							sourceProperty: 'background-image',
+						});
+						backgrounds[index] = src;
+					} catch (err) {
+						if (rasterImageLoaderState.signal?.aborted) throw err;
+					}
+				}),
+			);
+		}
 	} else if (
 		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
-		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
+		(!bordered && !outlined && color === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
 	// Leave room for the outline without resizing the CSS box.
@@ -134,7 +213,7 @@ export const drawRoundedFill = async ({
 			)
 		: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
-	if (!Number.isInteger(outset * matrix.a)) return false;
+	if (!cssGradient && !Number.isInteger(outset * matrix.a)) return false;
 	const clone =
 		slices && style.getPropertyValue('box-decoration-break') === 'clone'
 			? slices
@@ -144,35 +223,47 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
-	if (
-		cssBox &&
-		(!Number.isInteger(w) ||
-			!Number.isInteger(h) ||
-			w > 8192 ||
-			h > 8192 ||
-			w * h > 16777216)
-	)
-		return false;
+	let w = slices ? width : paintWidth * matrix.a;
+	let h = slices ? height : paintHeight * matrix.a;
+	if (cssGradient && !slices) {
+		// Each transformed axis determines the raster density, even at 90°.
+		w = Math.max(1, Math.round(paintWidth * Math.hypot(matrix.a, matrix.b)));
+		h = Math.max(1, Math.round(paintHeight * Math.hypot(matrix.c, matrix.d)));
+	}
+
+	if (cssBox && (!Number.isInteger(w) || !Number.isInteger(h))) return false;
+	const maxSide = 8192;
+	const maxPixels = 16 * 1024 ** 2;
+	if (cssBox && (w > maxSide || h > maxSide || w * h > maxPixels)) {
+		if (!cssGradient || slices) return false;
+		// The viewBox preserves CSS lengths when zoom exceeds the raster budget.
+		w = Math.min(w, maxSide);
+		h = Math.min(h, maxSide);
+		if (w * h > maxPixels) {
+			const factor = Math.sqrt(maxPixels / (w * h));
+			w = Math.floor(w * factor);
+			h = Math.floor(h * factor);
+		}
+	}
+
 	const shape = style.getPropertyValue('corner-shape');
 	const round = ['', 'round', 'superellipse(1)'].includes(shape);
+	const rx = decoration?.corners.topLeft.horizontal ?? 0;
+	const ry = decoration?.corners.topLeft.vertical ?? 0;
 	const uniform =
+		decoration &&
 		rx > 0 &&
 		ry > 0 &&
 		round &&
-		Object.values(corners).every(
+		Object.values(decoration.corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
-	const color = style.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
-	// Keep the box in normal flow with room for the outline inside foreignObject.
-	const local = cssBox && isWebKit(navigator.userAgent);
 	const layers = cssBox
 		? {
-				...(local
+				// Keep the cached gradient independent of the box position.
+				...(cssGradient
 					? {margin: outset + 'px'}
 					: {
 							position: 'absolute',
@@ -180,16 +271,24 @@ export const drawRoundedFill = async ({
 							top: top / zoom + 'px',
 						}),
 				color: style.color,
-				border: bordered ? style.border : undefined,
-				outline: style.outline,
-				outlineOffset: style.outlineOffset,
-				backgroundImage: style.backgroundImage,
+				// A background still needs the border widths for positioning.
+				// Leave the actual stroke and effects to the outer painter.
+				...(bordered && !decoration
+					? {
+							borderWidth: style.borderWidth,
+							borderStyle: 'solid',
+							borderColor: 'transparent',
+						}
+					: {border: bordered ? style.border : undefined}),
+				outline: outlined ? style.outline : undefined,
+				outlineOffset: outlined ? style.outlineOffset : undefined,
+				imageRendering: style.imageRendering,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
 				backgroundRepeat: style.backgroundRepeat,
 				backgroundBlendMode: style.backgroundBlendMode,
 				backgroundOrigin: style.backgroundOrigin,
-				backgroundClip: style.backgroundClip,
+				backgroundClip: text ? 'border-box' : style.backgroundClip,
 				padding: style.padding,
 				boxSizing: 'border-box',
 			}
@@ -199,7 +298,13 @@ export const drawRoundedFill = async ({
 		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
-	if (!image || previous?.key !== key) {
+	// Keep encoded photos out of the serialized key on every frame.
+	if (
+		!image ||
+		previous?.key !== key ||
+		previous.backgrounds.length !== backgrounds.length ||
+		backgrounds.some((layer, i) => layer !== previous.backgrounds[i])
+	) {
 		let paint: string;
 		if (simple) {
 			paint = `<rect width="${width}" height="${height}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
@@ -212,6 +317,11 @@ export const drawRoundedFill = async ({
 				width: width / zoom + 'px',
 				height: height / zoom + 'px',
 				...layers,
+				backgroundImage: backgrounds
+					.map((layer) =>
+						layer.startsWith('data:') ? `url("${layer}")` : layer,
+					)
+					.join(', '),
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
@@ -231,7 +341,10 @@ export const drawRoundedFill = async ({
 					const child = box.cloneNode(false) as HTMLDivElement;
 					// A spacer has no content height. Preserve the real padding and
 					// positioning area for gradients sized relative to the content box.
-					if (style.backgroundOrigin.includes('content-box')) {
+					if (
+						style.backgroundOrigin.includes('content-box') ||
+						style.backgroundClip.includes('content-box')
+					) {
 						Object.assign(child.style, {
 							position: 'static',
 							display: 'inline-block',
@@ -256,52 +369,23 @@ export const drawRoundedFill = async ({
 				}
 			}
 
-			paint = `<foreignObject overflow="visible" width="${local ? paintWidth : width}" height="${local ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${cssGradient ? paintWidth : width}" height="${cssGradient ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
 		const viewBoxOrigin =
-			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+			cssBox && !cssGradient ? `${left - outset} ${top - outset}` : '0 0';
+		// The two axes can have different raster scales. Fill the entire image.
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" preserveAspectRatio="none" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
 			await image.decode();
-			// WebKit caches the tile raster on first paint. Initialize it on a
-			// normal canvas before compositing translucent stops on the readback
-			// surface. Only one pixel of the destination needs to be allocated.
-			if (
-				local &&
-				!slices &&
-				!outset &&
-				style.backgroundRepeat !== 'no-repeat' &&
-				(style.backgroundSize !== 'auto' ||
-					style.backgroundPosition !== '0% 0%')
-			) {
-				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
-			}
 		} catch {
 			return false;
 		}
 
-		cache.set(element, {key, image});
+		cache.set(element, {key, backgrounds, image});
 	}
-
-	if (
-		local &&
-		!slices &&
-		drawImageThroughReadbackCanvas({
-			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
-			context: ctx,
-			drawable: image,
-			fitted: {
-				left: left - outset,
-				top: top - outset,
-				width: paintWidth,
-				height: paintHeight,
-			},
-		})
-	)
-		return true;
 
 	if (slices) {
 		let x = 0;

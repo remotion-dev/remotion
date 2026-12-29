@@ -66,6 +66,40 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 134,
+								left: 190,
+								width: 136,
+								display: 'flex',
+								font: 'bold 14px/19px Arial',
+								color: 'white',
+							}}
+						>
+							<ol
+								reversed
+								start={12}
+								style={{margin: 0, paddingLeft: 30, width: 36}}
+							>
+								<li>Draft</li>
+								<li value={5}>
+									<em>Edit</em>
+								</li>
+								<li>Ship</li>
+							</ol>
+							<div>
+								<ul style={{margin: 0, paddingLeft: 20, width: 40}}>
+									<li style={{marginTop: 6, height: 25, alignContent: 'end'}}>
+										One
+									</li>
+									<li style={{listStyleType: 'circle'}}>Two</li>
+									<li style={{listStyleType: 'square'}}>Three</li>
+								</ul>
+							</div>
+						</div>
+					) : null}
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
 								<div
@@ -233,6 +267,61 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</div>
 							))
 						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 238,
+								top: 388,
+								width: '4ch',
+								font: '24px/24px monospace',
+								overflowWrap: 'anywhere',
+								color: 'white',
+							}}
+						>
+							א(1<a style={{textDecoration: 'none'}}>)ABCD</a>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 206,
+								top: 78,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+								direction: 'rtl',
+								unicodeBidi: 'bidi-override',
+							}}
+						>
+							<span style={{direction: 'ltr'}}>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 388,
+								left: 650,
+								width: 500,
+								color: 'white',
+								font: 'bold 21px/27px Arial',
+								letterSpacing: 1.3,
+								display: 'flex',
+								gap: 20,
+							}}
+						>
+							<div style={{width: 240}}>
+								<span style={{WebkitTextStroke: '1px #ff0077'}}>
+									A bright title on a dark blue field
+								</span>
+							</div>
+							<div style={{width: 240, overflowWrap: 'anywhere'}}>
+								<span>remotion.example/launch-video</span>
+							</div>
+						</div>
+					) : null}
 				</div>
 			),
 		},

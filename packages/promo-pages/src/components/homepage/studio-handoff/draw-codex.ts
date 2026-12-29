@@ -175,7 +175,8 @@ export const drawCodex = (
 
 	// Match the right-aligned model selector in the composer.
 	ctx.font = '400 14px Arial, Helvetica, sans-serif';
-	const modelWidth = ctx.measureText('GPT-6.1 Sol').width;
+	const modelLabel = 'GPT-6.3 Astra';
+	const modelWidth = ctx.measureText(modelLabel).width;
 	const effortWidth = ctx.measureText('High').width;
 	const selectorWidth =
 		14 + 8 + 15 + 4 + modelWidth + 4 + effortWidth + 1 + 13 + 11 + 16;
@@ -200,7 +201,7 @@ export const drawCodex = (
 		'#e4e4e4',
 	);
 	for (const {label, x, color} of [
-		{label: 'GPT-6.1 Sol', x: selectorLeft + 38, color: '#e4e4e4'},
+		{label: modelLabel, x: selectorLeft + 38, color: '#e4e4e4'},
 		{label: 'High', x: selectorLeft + 41 + modelWidth, color: '#8b8b8b'},
 	]) {
 		textInRow(ctx, label, {

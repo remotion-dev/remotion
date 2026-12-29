@@ -1,6 +1,14 @@
-import {useEffect, useRef, useState} from 'react';
+import {createContext, useContext, useEffect, useRef, useState} from 'react';
+
+export const PanelWidthContext = createContext<number | null>(null);
 
 export function useBreakpoint(breakpoint: number): boolean {
+	const width = useContext(PanelWidthContext);
+	const narrow = useWindowBreakpoint(breakpoint);
+	return width === null ? narrow : width < breakpoint;
+}
+
+export function useWindowBreakpoint(breakpoint: number): boolean {
 	const [compactUI, setCompactUI] = useState<boolean>(
 		window.innerWidth < breakpoint,
 	);

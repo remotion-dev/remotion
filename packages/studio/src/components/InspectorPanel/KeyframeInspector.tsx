@@ -66,7 +66,6 @@ import {
 } from './common';
 import {clampInspectorKeyframeDisplayFrame} from './keyframe-inspector-frame';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
-import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
 import {
 	detailsBeforeInlineAction,
@@ -632,7 +631,7 @@ export const KeyframeInspector: React.FC<{
 	}
 
 	return (
-		<SelectedInspectorBody>
+		<>
 			<SequenceInspectorSections track={track} selection={null} />
 			<InspectorBackAction
 				disabled={parentSelection === null}
@@ -715,6 +714,6 @@ export const KeyframeInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			</div>
-		</SelectedInspectorBody>
+		</>
 	);
 };

@@ -7,7 +7,10 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {CompositionManagerRefContext} from './CompositionManagerContext';
+import {
+	CompositionManagerRefContext,
+	StudioCanvasContext,
+} from './CompositionManagerContext';
 import type {LogLevel} from './log';
 import {LogLevelContext} from './log-level-context';
 import {
@@ -40,6 +43,7 @@ const useBufferManager = (
 	const event =
 		useRef<ReturnType<typeof bufferingDiagnostics.startEvent>>(null);
 	const composition = useContext(CompositionManagerRefContext);
+	const canvas = useContext(StudioCanvasContext);
 	const {frameRef} = useContext(SetTimelineContext);
 	const getPosition = useCallback(() => {
 		const content = composition.current.canvasContent;
@@ -116,6 +120,8 @@ const useBufferManager = (
 			playbackDiagnostics.bufferingStatesTriggered++;
 			event.current = bufferingDiagnostics.startEvent({
 				...getPosition(),
+				panelId: canvas?.panelId ?? null,
+				tabId: canvas?.tabId ?? null,
 				handles,
 				untracedHandles: blockCount - handles.length,
 			});

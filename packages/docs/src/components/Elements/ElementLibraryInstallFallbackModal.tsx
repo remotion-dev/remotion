@@ -47,7 +47,7 @@ export const ElementLibraryInstallFallbackModal: React.FC<{
 						<p>Finding a compatible Remotion Studio…</p>
 					) : failure?.code === 'no-compatible-studio' ? (
 						<p>
-							<a href="/docs/studio" target="_blank" rel="noreferrer">
+							<a href="/docs/studio/start" target="_blank" rel="noreferrer">
 								Open a Remotion Studio
 							</a>
 							, then try again.

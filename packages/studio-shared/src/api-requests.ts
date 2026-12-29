@@ -221,6 +221,7 @@ type AddRenderRequestDynamicFields =
 	  }
 	| {
 			type: 'sequence';
+			captionsTo: string | null;
 			imageFormat: VideoImageFormat;
 			jpegQuality: number | null;
 			scale: number;
@@ -262,6 +263,7 @@ type AddRenderRequestDynamicFields =
 			repro: boolean;
 			forSeamlessAacConcatenation: boolean;
 			separateAudioTo: string | null;
+			captionsTo: string | null;
 			hardwareAcceleration: HardwareAccelerationOption;
 			chromeMode: ChromeMode;
 			sampleRate: number;
@@ -324,9 +326,15 @@ export type UpdateDefaultPropsRequest = {
 
 export type UpdateDefaultPropsResponse = CompositionEditResponse;
 
+export type CompositionRename = {
+	readonly type: 'rename-composition';
+	readonly from: string;
+	readonly to: string;
+};
+
 export type UndoRedoNavigation = {
-	undoRoute: string;
-	redoRoute: string;
+	undoRoute: string | CompositionRename;
+	redoRoute: string | CompositionRename;
 };
 
 type CompositionEditRequest = {
@@ -1706,7 +1714,7 @@ export type UndoResponse =
 			sequenceProps?: SequencePropsSubscriptionUpdate[];
 			success: true;
 			nodePathMutation: SequenceNodePathMutation | null;
-			route: string | null;
+			route: UndoRedoNavigation['undoRoute'] | null;
 	  }
 	| {
 			success: false;
@@ -1722,7 +1730,7 @@ export type RedoResponse =
 			sequenceProps?: SequencePropsSubscriptionUpdate[];
 			success: true;
 			nodePathMutation: SequenceNodePathMutation | null;
-			route: string | null;
+			route: UndoRedoNavigation['redoRoute'] | null;
 	  }
 	| {
 			success: false;

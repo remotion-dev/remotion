@@ -124,7 +124,7 @@ export const getSequenceFreezeFrameMenuItem = ({
 			],
 			setPropStatuses,
 			clientId,
-			actionLabel: remove ? 'Unfreeze sequence' : 'Freeze sequence',
+			actionLabel: remove ? 'Freeze Frame Removal' : 'Frame Freeze',
 		});
 	};
 

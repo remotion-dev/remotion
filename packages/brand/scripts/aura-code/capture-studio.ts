@@ -101,11 +101,9 @@ try {
 		});
 		console.log(`${shot.id}: Studio loaded`);
 		await page
-			.waitForFunction(
-				() => window.auraTimeline?.tools.has('select_composition'),
-				null,
-				{timeout: 30_000},
-			)
+			.waitForFunction(() => window.auraTimeline?.tools.has('open_tab'), null, {
+				timeout: 30_000,
+			})
 			.catch(async (error) => {
 				await page.screenshot({
 					path: path.join(outputDir, `${shot.id}-incomplete.png`),
@@ -119,8 +117,11 @@ try {
 				throw error;
 			});
 		await page.evaluate(
-			(compositionName) =>
-				window.auraTimeline.call('select_composition', {compositionName}),
+			(compositionId) =>
+				window.auraTimeline.call('open_tab', {
+					type: 'composition',
+					compositionId,
+				}),
 			shot.composition,
 		);
 		console.log(`${shot.id}: composition selected`);
@@ -263,15 +264,18 @@ try {
 		const playback = await page.evaluate(() =>
 			window.auraTimeline.call('get_playback_state', {}),
 		);
-		const currentError = await page.evaluate(() =>
-			window.auraTimeline.call('get_current_error', {}),
+		const {errors: studioErrors} = await page.evaluate(
+			() =>
+				window.auraTimeline.call('get_errors', {}) as Promise<{
+					errors: unknown[];
+				}>,
 		);
-		if (errors.length > 0 || currentError !== null) {
+		if (errors.length > 0 || studioErrors.length > 0) {
 			await page.screenshot({
 				path: path.join(outputDir, `${shot.id}-incomplete.png`),
 			});
 			throw new Error(
-				`${shot.id}: Studio reported an error: ${JSON.stringify({errors, currentError})}`,
+				`${shot.id}: Studio reported an error: ${JSON.stringify({errors, studioErrors})}`,
 			);
 		}
 		await page.screenshot({
@@ -322,7 +326,7 @@ try {
 						sampleIntervalMs: 500,
 						pendingMedia: [...pendingMedia],
 						errors,
-						currentError,
+						studioErrors,
 					},
 					...state,
 					sequences,

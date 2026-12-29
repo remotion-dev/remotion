@@ -992,12 +992,10 @@ const CloseupPlaceholder = () => {
 		);
 
 		await studioPage.bringToFront();
-		const licenseDialog = studioPage.getByRole('dialog');
+		const settings = studioPage.getByRole('region', {name: 'Settings'});
+		await expect(settings).toBeVisible();
 		await expect(
-			licenseDialog.getByText('Settings', {exact: true}),
-		).toBeVisible();
-		await expect(
-			licenseDialog.getByRole('textbox', {name: 'Public license key'}),
+			settings.getByRole('textbox', {name: 'Public license key'}),
 		).toHaveValue(`rm_pub_${'a'.repeat(48)}`);
 	} catch (error) {
 		throw new Error(`${String(error)}\nTemporary Studio logs:\n${studioLogs}`);

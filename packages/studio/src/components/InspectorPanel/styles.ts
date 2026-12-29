@@ -1,15 +1,18 @@
 import type React from 'react';
 import {
-	getDividerColor,
+	DIVIDER_COLOR,
 	BACKGROUND,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_40,
 } from '../../helpers/colors';
+import {NO_HOVER_BACKGROUND_STYLE} from '../../helpers/hoverable';
 import {fixLinkStyle} from '../fix-link-style';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import {
+	INSPECTOR_CONTROL_PADDING,
+	INSPECTOR_PANEL_HORIZONTAL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 
 export const container: React.CSSProperties = {
@@ -39,7 +42,7 @@ export const inspectorOverviewSection: React.CSSProperties = {
 };
 
 export const sequenceHeaderDivider: React.CSSProperties = {
-	backgroundColor: getDividerColor(LINE_COLOR),
+	backgroundColor: DIVIDER_COLOR,
 	flexShrink: 0,
 	height: 1,
 	margin: '4px 0',
@@ -92,6 +95,12 @@ export const sectionHeaderRow: React.CSSProperties = {
 	gap: 8,
 	justifyContent: 'space-between',
 	minWidth: 0,
+};
+
+export const sectionHeaderActionStyle: React.CSSProperties = {
+	...NO_HOVER_BACKGROUND_STYLE,
+	cursor: 'default',
+	marginRight: -INSPECTOR_CONTROL_PADDING,
 };
 
 export const sectionHeaderActionIcon: React.CSSProperties = {

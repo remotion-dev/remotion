@@ -26,7 +26,6 @@ import {
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {getNextMenuTreeId, MenuTreeContext} from '../Menu/menu-tree-context';
 import {MenuDivider} from '../Menu/MenuDivider';
-import type {MenuId} from '../Menu/MenuItem';
 import {MenuSectionHeader} from '../Menu/MenuSectionHeader';
 import type {SubMenuActivated} from '../Menu/MenuSubItem';
 import {MenuSubItem} from '../Menu/MenuSubItem';
@@ -56,7 +55,6 @@ export const MenuContent: React.FC<{
 	readonly menuTrigger: HTMLElement | null;
 	readonly values: readonly ComboboxValue[];
 	readonly onHide: () => void;
-	readonly onNextMenu: () => void;
 	readonly onPreviousMenu: () => void;
 	readonly leaveLeftSpace: boolean;
 	readonly preselectIndex: false | number;
@@ -67,7 +65,6 @@ export const MenuContent: React.FC<{
 	onHide,
 	values,
 	preselectIndex,
-	onNextMenu,
 	onPreviousMenu,
 	leaveLeftSpace,
 	topItemCanBeUnselected,
@@ -158,7 +155,7 @@ export const MenuContent: React.FC<{
 
 	const [selectedItem, setSelectedItem] = useState<string | null>(
 		typeof preselectIndex === 'number' && preselectIndex >= 0
-			? (values[preselectIndex].id as string)
+			? values[preselectIndex].id
 			: null,
 	);
 
@@ -197,12 +194,12 @@ export const MenuContent: React.FC<{
 				(v, i) => i < index && isItemSelectable(v),
 			);
 			if (previousItems.length > 0) {
-				return previousItems[previousItems.length - 1].id as MenuId;
+				return previousItems[previousItems.length - 1].id;
 			}
 
 			const firstSelectable = values.find((v) => isItemSelectable(v));
 			if (firstSelectable) {
-				return firstSelectable.id as MenuId;
+				return firstSelectable.id;
 			}
 
 			throw new Error('could not find previous item');
@@ -262,7 +259,7 @@ export const MenuContent: React.FC<{
 
 	const onArrowRight = useCallback(() => {
 		if (selectedItem === null) {
-			return onNextMenu();
+			return;
 		}
 
 		const item = values.find((i) => i.id === selectedItem);
@@ -271,7 +268,7 @@ export const MenuContent: React.FC<{
 		}
 
 		if (item.type === 'custom') {
-			return onNextMenu();
+			return;
 		}
 
 		if (item.type !== 'item') {
@@ -279,11 +276,11 @@ export const MenuContent: React.FC<{
 		}
 
 		if (!item.subMenu) {
-			return onNextMenu();
+			return;
 		}
 
 		setSubMenuActivated('without-mouse');
-	}, [onNextMenu, selectedItem, values]);
+	}, [selectedItem, values]);
 
 	const onTypeahead = useCallback(
 		(event: KeyboardEvent) => {
@@ -442,7 +439,6 @@ export const MenuContent: React.FC<{
 	}, [
 		keybindings,
 		onEscape,
-		onNextMenu,
 		onPreviousMenu,
 		onArrowDown,
 		onArrowUp,
@@ -553,7 +549,6 @@ export const MenuContent: React.FC<{
 							leftItem={item.leftItem}
 							subMenu={item.subMenu}
 							onQuitMenu={onHide}
-							onNextMenu={onNextMenu}
 							subMenuActivated={subMenuActivated}
 							setSubMenuActivated={setSubMenuActivated}
 							disabled={item.disabled}

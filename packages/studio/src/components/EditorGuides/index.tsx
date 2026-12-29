@@ -1,10 +1,11 @@
 import {type Size} from '@remotion/player';
-import {useContext, useMemo} from 'react';
+import {useContext, useLayoutEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import type {AssetMetadata} from '../../helpers/get-asset-metadata';
 import type {Dimensions} from '../../helpers/is-current-selected-still';
 import {useStudioCanvasDimensions} from '../../helpers/use-studio-canvas-dimensions';
 import {EditorShowGuidesContext} from '../../state/editor-guides';
+import {useCurrentTimelineSelectionStateAsRef} from '../Timeline/TimelineSelection';
 import GuideComp from './Guide';
 
 const EditorGuides: React.FC<{
@@ -31,6 +32,19 @@ const EditorGuides: React.FC<{
 			return guide.compositionId === canvasContent.compositionId;
 		});
 	}, [canvasContent.compositionId, guidesList]);
+	const selection = useCurrentTimelineSelectionStateAsRef();
+	useLayoutEffect(() => {
+		const {selectedItems} = selection.current.getSnapshot();
+		const remaining = selectedItems.filter(
+			(item) =>
+				item.type !== 'guide' ||
+				guidesForThisComposition.some((guide) => guide.id === item.guideId),
+		);
+		if (remaining.length !== selectedItems.length) {
+			selection.current.selectItems(remaining);
+		}
+	}, [guidesForThisComposition, selection]);
+
 	if (!editorShowGuides) {
 		return null;
 	}

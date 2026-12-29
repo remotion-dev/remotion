@@ -32,7 +32,7 @@ export const restorePrerenderedSceneHandler: ApiHandler<
 				source: sidecar.source,
 				importStatements: sidecar.importStatements,
 			}),
-		actionLabel: 'Restore unrendered scene',
+		actionLabel: 'Scene Restoration',
 		logMessage: 'Restored unrendered scene',
 		entryType: 'restore-prerendered-scene',
 	}).then(

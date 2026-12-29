@@ -9,7 +9,10 @@ import React, {
 } from 'react';
 import type {CanvasContent, PreviewSize, PreviewSizeCtx} from 'remotion';
 import {Internals} from 'remotion';
+import {getTabKey} from '../helpers/get-tab-key';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import {moveRecordKey} from '../helpers/move-record-key';
+import {EditorPanelContext} from './editor-panels';
 import {EditorZoomGesturesContext} from './editor-zoom-gestures';
 
 const key = 'remotion.previewSizeMap';
@@ -33,15 +36,9 @@ const loadPreviewSizes = (): Record<string, PreviewSize> => {
 // Each composition and asset remembers its own zoom and pan.
 // Anything that was not visited yet opens in "Fit".
 const getPreviewSizeKey = (canvasContent: CanvasContent | null) => {
-	return canvasContent?.type === 'composition'
-		? `composition:${canvasContent.compositionId}`
-		: canvasContent?.type === 'asset'
-			? `asset:${canvasContent.asset}`
-			: canvasContent?.type === 'output'
-				? `output:${canvasContent.path}`
-				: canvasContent?.type === 'output-blob'
-					? `output-blob:${canvasContent.displayName}`
-					: fallbackKey;
+	return canvasContent && !isSpecialTab(canvasContent)
+		? getTabKey(canvasContent)
+		: fallbackKey;
 };
 
 // Call when a composition or asset was renamed, so it keeps its zoom and pan.
@@ -53,6 +50,22 @@ export const PreviewSizeProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const [sizes, setSizes] = useState(() => loadPreviewSizes());
+	const views = useContext(EditorPanelContext)?.views;
+	useLayoutEffect(() => {
+		if (!views) {
+			return;
+		}
+
+		const saved = Object.entries(views.current);
+		if (!saved.length) {
+			return;
+		}
+
+		setSizes((current) => ({
+			...current,
+			...Object.fromEntries(saved.map(([name, view]) => [name, view.preview])),
+		}));
+	}, [views]);
 	const [translation, setTranslation] = useState(() => {
 		return {
 			x: 0,
@@ -79,7 +92,13 @@ export const PreviewSizeProvider: React.FC<{
 						prevSizes[sizeKeyRef.current] ?? defaultPreviewSize,
 					),
 				};
-				localStorage.setItem(key, JSON.stringify(newSizes));
+				localStorage.setItem(
+					key,
+					Internals.Timeline.serializeTimelineState({
+						...loadPreviewSizes(),
+						[sizeKeyRef.current]: newSizes[sizeKeyRef.current],
+					}),
+				);
 				return newSizes;
 			});
 		},
@@ -94,7 +113,10 @@ export const PreviewSizeProvider: React.FC<{
 					getPreviewSizeKey(from),
 					getPreviewSizeKey(to),
 				);
-				localStorage.setItem(key, JSON.stringify(newSizes));
+				localStorage.setItem(
+					key,
+					Internals.Timeline.serializeTimelineState(newSizes),
+				);
 				return newSizes;
 			});
 		},
