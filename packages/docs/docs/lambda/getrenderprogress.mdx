@@ -184,9 +184,6 @@ Once a [media render](/docs/lambda/rendermediaonlambda) finishes, this is a [`Ca
 
 `captionTrack` is `null` while rendering and for image sequences.
 
-If the track makes the response exceed 6 MiB, [`getRenderProgress()`](/docs/lambda/getrenderprogress) makes additional Lambda calls to retrieve the full track.
-With [`skipLambdaInvocation`](#skiplambdainvocation) enabled, it reads the result directly from S3.
-
 ### `separateAudio`<AvailableFrom v="4.0.535" />
 
 Details of the audio output when [`separateAudioTo`](/docs/lambda/rendermediaonlambda#separateaudioto) was used. Returns `null` until the render completes, or when no separate audio output was requested. `done` becomes `true` after both outputs have uploaded successfully.
