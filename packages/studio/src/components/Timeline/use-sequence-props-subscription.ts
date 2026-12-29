@@ -333,6 +333,7 @@ export const useSequencePropsSubscription = ({
 			sourceRevision: refresh.sourceRevision,
 			nodePath: recoverFromLocation.current ? null : requestedNodePath,
 			clientId,
+			setPropStatuses,
 			stack:
 				stack !== null && liveStack?.startsWith(stack + compiledSourceFrame)
 					? liveStack

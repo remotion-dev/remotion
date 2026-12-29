@@ -535,7 +535,9 @@ test('several layers are split in one edit with every entry point, and the other
 					),
 				).toBeVisible();
 			} else if (entry === 'inspector') {
-				await studio.getByRole('button', {name: /split/i}).click();
+				await studio
+					.getByRole('button', {name: 'Split selected', exact: true})
+					.click();
 			} else {
 				await clip(studio, 'Trimmed').click({button: 'right'});
 				await splitAction(studio).last().click();
