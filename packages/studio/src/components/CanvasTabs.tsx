@@ -214,7 +214,8 @@ const CanvasTab: React.FC<{
 }) => {
 	const {tabIndex} = useZIndex();
 	const active = useContext(ActivePanelContext);
-	const {openBeside, moveItem, closePanelItem, split} = usePanelActions();
+	const {openBeside, splitRightItem, moveItem, closePanelItem, split} =
+		usePanelActions();
 	const {canvasContent, compositions, currentCompositionMetadata} = useContext(
 		Internals.CompositionManager,
 	);
@@ -364,12 +365,8 @@ const CanvasTab: React.FC<{
 				subMenu: null,
 				disabled: !canCloseOthers,
 			},
-			...(canCloseOthers || split
-				? [
-						{type: 'divider' as const, id: 'canvas-tab-actions-divider'},
-						moveItem(tab),
-					]
-				: []),
+			{type: 'divider', id: 'canvas-tab-actions-divider'},
+			canCloseOthers || split ? moveItem(tab) : splitRightItem(tab),
 			...(split ? [closePanelItem()] : []),
 			...(items.length > 0
 				? [
@@ -389,6 +386,7 @@ const CanvasTab: React.FC<{
 		resolvedLocation,
 		setSelectedModal,
 		tab,
+		splitRightItem,
 		moveItem,
 		split,
 		closePanelItem,

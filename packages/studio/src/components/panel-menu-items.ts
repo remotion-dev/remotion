@@ -54,6 +54,16 @@ export const usePanelActions = () => {
 			),
 		[destination, openBeside],
 	);
+	const splitRightItem = useCallback(
+		(content: CanvasContent): SelectionItem => ({
+			...panelItem('split-right', 'Split right', () => openBeside(content)),
+			keyHint:
+				areKeyboardShortcutsDisabled() || content.type === 'settings'
+					? null
+					: getPrimaryKeyboardShortcutLabel('splitRight'),
+		}),
+		[openBeside],
+	);
 	const moveItem = useCallback(
 		(content: CanvasContent) =>
 			panelItem('move-to-panel', `Move to ${destination} panel`, () => {
@@ -78,21 +88,7 @@ export const usePanelActions = () => {
 
 			const {selected} = current;
 			if (!split) {
-				if (!selected) {
-					return [];
-				}
-
-				return [
-					{
-						...panelItem('split-right', 'Split right', () =>
-							openBeside(selected),
-						),
-						keyHint:
-							areKeyboardShortcutsDisabled() || selected.type === 'settings'
-								? null
-								: getPrimaryKeyboardShortcutLabel('splitRight'),
-					},
-				];
+				return selected ? [splitRightItem(selected)] : [];
 			}
 
 			const other = panels.find((p) => p.id !== panelId)!;
@@ -117,7 +113,7 @@ export const usePanelActions = () => {
 			current,
 			dispatch,
 			moveItem,
-			openBeside,
+			splitRightItem,
 			panelId,
 			panels,
 			split,
@@ -128,6 +124,7 @@ export const usePanelActions = () => {
 	return {
 		openBeside,
 		openItem,
+		splitRightItem,
 		moveItem,
 		closePanelItem,
 		getPanelItems,
