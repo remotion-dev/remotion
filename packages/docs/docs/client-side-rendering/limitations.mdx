@@ -40,7 +40,8 @@ See [Z-indexing](#z-indexing) for stacking order.
 
 `background-image` supports linear, radial and conic gradients and raster images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
 You can stack gradients, raster images and `none`.
-Some gradients may disappear on elements with shadows, filters or dashed borders.
+An unsupported or unavailable background image URL can cause rendering to fail.
+Some background layers may disappear with shadows, filters, dashed borders or `background-attachment: fixed`.
 
 `background-repeat` and `background-origin` are <a style={{color: 'green'}}>supported</a> for raster images and linear gradients.
 
