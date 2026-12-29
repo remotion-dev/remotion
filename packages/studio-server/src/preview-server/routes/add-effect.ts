@@ -5,6 +5,7 @@ import type {
 	AddEffectRequest,
 	AddEffectResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -74,7 +75,7 @@ export const addEffectHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Add ${effectLabel}`,
+				actionLabel: `${getHistoryEffectLabel(1, effectLabel)} Addition`,
 				entryType: 'add-effect',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings: result.nodePathRemappings,

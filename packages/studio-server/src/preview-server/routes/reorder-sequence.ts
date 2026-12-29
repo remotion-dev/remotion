@@ -83,7 +83,7 @@ export const reorderSequenceHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				actionLabel: `Reorder ${getHistoryItemLabel(sourceNodePaths.length, sequenceLabel)}`,
+				actionLabel: `${getHistoryItemLabel(sourceNodePaths.length, sequenceLabel)} Reorder`,
 				entryType: 'reorder-sequence',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

@@ -157,7 +157,9 @@ export const precomposeJsxNodesHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				actionLabel:
-					nodes.length === 1 ? 'Pre-compose item' : 'Pre-compose items',
+					nodes.length === 1
+						? 'Item Precomposition'
+						: 'Multi-Item Precomposition',
 				entryType: 'precompose-jsx-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: {

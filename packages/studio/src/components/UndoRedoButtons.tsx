@@ -56,7 +56,7 @@ const HistoryTooltipLabel: React.FC<HistoryButtonProps> = ({
 		getLabel,
 		getLabel,
 	);
-	return action ? `${labels[direction]} · ${action}` : labels[direction];
+	return action ? `${labels[direction]} ${action}` : labels[direction];
 };
 
 const HistoryButton: React.FC<HistoryButtonProps> = ({

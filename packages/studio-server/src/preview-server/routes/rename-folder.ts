@@ -61,7 +61,7 @@ export const renameFolderHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: 'Rename folder',
+					actionLabel: 'Folder Rename',
 					entryType: 'rename-folder',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

@@ -57,7 +57,7 @@ export const deleteCompositionHandler: ApiHandler<
 					logLine,
 					logLevel,
 					remotionRoot,
-					actionLabel: 'Delete composition',
+					actionLabel: 'Composition Deletion',
 					entryType: 'delete-composition',
 					undoRedoNavigation: request.undoRedoNavigation,
 				});

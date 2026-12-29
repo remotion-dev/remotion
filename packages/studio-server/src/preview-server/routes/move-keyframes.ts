@@ -8,6 +8,7 @@ import type {
 	KeyframeMutationResult,
 	MoveSequenceKeyframe,
 } from '@remotion/studio-shared';
+import {getHistoryKeyframeLabel} from '@remotion/studio-shared';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
@@ -301,10 +302,7 @@ export const moveKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		actionLabel:
-			totalKeyframes === 1
-				? 'Move keyframe'
-				: `Move ${totalKeyframes} keyframes`,
+		actionLabel: `${getHistoryKeyframeLabel(totalKeyframes)} Move`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? 'keyframe-delete'

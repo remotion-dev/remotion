@@ -134,7 +134,8 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 							changes,
 							clientId,
 							preview,
-							actionLabel: changes.length > 1 ? 'Scale items' : 'Scale item',
+							actionLabel:
+								changes.length > 1 ? 'Multi-Item Scaling' : 'Item Scaling',
 						});
 					}
 				},

@@ -169,6 +169,7 @@ export const useMarkerContextMenu = () => {
 			const saveChanges = async (
 				changes: SaveSequencePropChange[],
 				actionLabel: string,
+				errorLabel: string,
 			) => {
 				if (
 					!canEditSource ||
@@ -185,7 +186,6 @@ export const useMarkerContextMenu = () => {
 					);
 				}
 
-				const errorLabel = `Could not ${actionLabel.toLowerCase()}`;
 				try {
 					const response = await saveSequencePropsWithResult({
 						changes,
@@ -227,7 +227,8 @@ export const useMarkerContextMenu = () => {
 										),
 										schema: controls.schema,
 									})),
-								'Change marker color',
+								'Marker Color Change',
+								'Could not change marker color',
 							),
 						),
 						leftItem: (
@@ -397,8 +398,11 @@ export const useMarkerContextMenu = () => {
 									return saveChanges(
 										[change],
 										isRange
-											? 'Convert marker to point'
-											: 'Convert marker to range',
+											? 'Marker-to-Point Conversion'
+											: 'Marker-to-Range Conversion',
+										isRange
+											? 'Could not convert marker to point'
+											: 'Could not convert marker to range',
 									);
 							},
 						),
