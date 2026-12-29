@@ -4,22 +4,54 @@ import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
 import {
 	cropGridCell,
+	cropNativeFixture,
 	expectNativePixels,
 	makeNativeGrid,
 	expectExactPixels,
 } from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {renderOpaquePixels} from './utils';
 
 test('positions gradient tiles across origins, repeats, clips and filters', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Frame 26 ends with a translucent 17px tile on black. Check every
+	// pixel against the premultiplied endpoints, including the lime child.
+	const strip = cropNativeFixture(gradientOrigin, {
+		left: 0,
+		top: 224,
+		width: gradientOrigin.width,
+		height: 16,
+	});
+	const {check} = await renderOpaquePixels(strip, 26, 1);
+	for (let x = 0; x < strip.width; x++) {
+		const progress = (((x - 10) % 17) + 0.5) / 17;
+		const color =
+			x < 10 || x >= 350
+				? [255, 255, 255]
+				: [Math.round(204 * (1 - progress)), 0, Math.round(102 * progress)];
+		for (let y = 0; y < strip.height; y++) {
+			check(x, y, x >= 10 && x < 18 && y < 8 ? [0, 255, 0] : color);
+		}
+	}
+
+	if (t.task.file.projectName !== 'chromium') return;
 	// Keep the rounded gradients at the origin for software Chrome.
 	const frames = [
 		12, 10, 11, 0, 1, 2, 3, 4, 5, 6, 8, 9, 16, 17, 23, 24, 26, 30, 31, 36, 38,
 	];
 	await expectNativePixels({
 		columns: 3,
-		cases: frames.map((frame) => ({composition: gradientOrigin, frame})),
+		cases: frames.map((frame) => ({
+			composition:
+				frame === 26
+					? cropGridCell(gradientOrigin, {
+							left: 0,
+							width: strip.width,
+							height: 224,
+						})
+					: gradientOrigin,
+			frame,
+		})),
 	});
 });
 

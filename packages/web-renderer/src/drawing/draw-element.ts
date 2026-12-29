@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import {compose} from '../compose';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
-import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
+import {scalePixelLengths} from './background-image-rect';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
@@ -24,7 +24,6 @@ import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
-import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
@@ -794,10 +793,7 @@ export const drawElement = async ({
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
 	// Keep the CSS gradient stack together in the box's own coordinates.
-	const premultipliedGradient =
-		backgroundImage.includes('rgba(') &&
-		splitAtTopLevel(backgroundImage, ',').some(needsPremultipliedGradient);
-	const cssGradient = premultipliedGradient || needsCssGradient(computedStyle);
+	const nativeGradient = needsCssGradient(computedStyle);
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&
@@ -840,26 +836,23 @@ export const drawElement = async ({
 		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
-		(cssGradient ||
+		(nativeGradient ||
 			slices ||
 			outlined ||
 			computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			cssGradient,
 			slices,
 			ctx: context,
 			element,
 			style: computedStyle,
 			filtered,
-			// Changing a stop's alpha can switch between Canvas and CSS.
-			// Keep the same layout edges as drawBackground() at every scale.
+			// Snap the outline and fill together without shifting the glyphs.
 			rect:
 				collapsed?.box ??
 				((!hasCssTransform || totalMatrix.isIdentity) &&
-				(scale === 1 ||
-					(premultipliedGradient && computedStyle.borderRadius === '0px')) &&
+				scale === 1 &&
 				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
 					? snapGradientBox(rect)
 					: rect),
