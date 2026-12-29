@@ -13,14 +13,12 @@ import {RightAlignInput} from '../NewComposition/RemInput';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {FrameRangeSetting} from './FrameRangeSetting';
-import {getStringBeforeSuffix} from './get-string-before-suffix';
 import {humanReadableCodec} from './human-readable-codec';
 import {humanReadableLogLevel} from './human-readable-loglevel';
 import {label, optionRow, rightRow} from './layout';
 import {OptionExplainerBubble} from './OptionExplainerBubble';
 import type {RenderType} from './RenderModalAdvanced';
 import {ServerRenderModalOutputName} from './RenderModalOutputName';
-import {SeparateOutputOption} from './SeparateOutputOption';
 import type {RenderFrameInput} from './use-render-frame-input';
 
 const container: React.CSSProperties = {
@@ -33,9 +31,6 @@ export const RenderModalBasic: React.FC<{
 	readonly codec: Codec;
 	readonly setVideoCodec: (newCodec: Codec) => void;
 	readonly outName: string;
-	readonly captionsTo: string | null;
-	readonly setCaptionsTo: (value: string | null) => void;
-	readonly captionsValidationMessage: string | null;
 	readonly proResProfile: _InternalTypes['ProResProfile'] | null;
 	readonly setProResProfile: React.Dispatch<
 		React.SetStateAction<_InternalTypes['ProResProfile']>
@@ -53,9 +48,6 @@ export const RenderModalBasic: React.FC<{
 	renderMode,
 	imageFormatOptions,
 	outName,
-	captionsTo,
-	setCaptionsTo,
-	captionsValidationMessage,
 	codec,
 	setVideoCodec: setCodec,
 	proResProfile,
@@ -126,11 +118,6 @@ export const RenderModalBasic: React.FC<{
 			},
 		);
 	}, [logLevel, setVerboseLogging]);
-
-	const outputBaseName =
-		renderMode === 'sequence'
-			? outName.replace(/[/\\]+$/, '')
-			: getStringBeforeSuffix(outName);
 
 	return (
 		<div style={container}>
@@ -203,16 +190,6 @@ export const RenderModalBasic: React.FC<{
 					label={renderMode === 'sequence' ? 'Folder name' : 'Output name'}
 				/>
 			) : null}
-			{renderMode === 'still' ? null : (
-				<SeparateOutputOption
-					option="captionsToOption"
-					labelText="Export captions"
-					defaultName={`${outputBaseName}-captions.json`}
-					outName={captionsTo}
-					setOutName={setCaptionsTo}
-					validationMessage={captionsValidationMessage}
-				/>
-			)}
 			<div style={optionRow}>
 				<div style={label}>
 					Log Level <Spacing x={0.5} />

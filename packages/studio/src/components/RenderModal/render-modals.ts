@@ -42,6 +42,7 @@ export const leftSidebar: React.CSSProperties = {
 	flexShrink: 0,
 	display: 'flex',
 	flexDirection: 'column',
+	overflowY: 'auto',
 	padding: 6,
 };
 

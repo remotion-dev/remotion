@@ -47,6 +47,7 @@ import {PicIcon} from '../../icons/frame';
 import {GearIcon} from '../../icons/gear';
 import {GifIcon} from '../../icons/gif';
 import {InputPropsIcon} from '../../icons/input-props';
+import {TranscriptionIcon} from '../../icons/transcription';
 import {FilmIcon} from '../../icons/video';
 import type {ServerRenderRetrySettings} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
@@ -91,6 +92,7 @@ import type {RenderType} from './RenderModalAdvanced';
 import {RenderModalAdvanced} from './RenderModalAdvanced';
 import {RenderModalAudio} from './RenderModalAudio';
 import {RenderModalBasic} from './RenderModalBasic';
+import {RenderModalCaptions} from './RenderModalCaptions';
 import {RenderModalEncoding, type QualityControl} from './RenderModalEncoding';
 import {RenderModalEnvironmentVariables} from './RenderModalEnvironmentVariables';
 import {RenderModalGif} from './RenderModalGif';
@@ -1527,7 +1529,7 @@ const RenderModal: React.FC<
 				</div>
 			) : null}
 			<div style={horizontalLayout}>
-				<div style={leftSidebar}>
+				<div style={leftSidebar} className={VERTICAL_SCROLLBAR_CLASSNAME}>
 					{shownTabs.includes('general') ? (
 						<VerticalTab
 							draggable={false}
@@ -1603,6 +1605,21 @@ const RenderModal: React.FC<
 							GIF
 						</VerticalTab>
 					) : null}
+					{shownTabs.includes('captions') ? (
+						<VerticalTab
+							draggable={false}
+							style={horizontalTab}
+							selected={tab === 'captions'}
+							onClick={() => setTab('captions')}
+							renderIcon={(color) => (
+								<div style={iconContainer}>
+									<TranscriptionIcon color={color} style={icon} />
+								</div>
+							)}
+						>
+							Captions
+						</VerticalTab>
+					) : null}
 					{shownTabs.includes('encoding') ? (
 						<VerticalTab
 							draggable={false}
@@ -1657,9 +1674,6 @@ const RenderModal: React.FC<
 							frame={stillFrameInput}
 							imageFormatOptions={imageFormatOptions}
 							outName={outName}
-							captionsTo={captionsTo}
-							setCaptionsTo={setCaptionsTo}
-							captionsValidationMessage={captionsValidationMessage}
 							proResProfile={proResProfile}
 							renderMode={renderMode}
 							setVideoCodec={setCodec}
@@ -1725,6 +1739,14 @@ const RenderModal: React.FC<
 							setEveryNthFrameSetting={setEveryNthFrameSetting}
 							setLimitNumberOfGifLoops={setLimitNumberOfGifLoops}
 							setNumberOfGifLoopsSetting={setNumberOfGifLoopsSetting}
+						/>
+					) : tab === 'captions' ? (
+						<RenderModalCaptions
+							renderMode={renderMode}
+							outName={outName}
+							captionsTo={captionsTo}
+							setCaptionsTo={setCaptionsTo}
+							validationMessage={captionsValidationMessage}
 						/>
 					) : tab === 'encoding' ? (
 						<RenderModalEncoding
