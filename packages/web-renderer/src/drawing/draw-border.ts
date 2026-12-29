@@ -1,4 +1,5 @@
 import type {BorderRadiusCorners} from './border-radius';
+import {appendRoundedBox} from './border-radius';
 
 interface BorderSideProperties {
 	width: number;
@@ -425,6 +426,65 @@ export const drawBorder = ({
 		borders.right.width *= zoom;
 		borders.bottom.width *= zoom;
 		borders.left.width *= zoom;
+	}
+
+	if (
+		computedStyle.borderRadius !== '0px' ||
+		computedStyle.borderStyle.includes('double')
+	) {
+		const sides = Object.values(borders).filter((side) => side.width > 0);
+		const {color, style} = sides[0];
+		if (
+			(style === 'solid' || style === 'double') &&
+			sides.every((side) => side.style === style && side.color === color)
+		) {
+			const {left, top, right, bottom} = borders;
+			const inset = (fraction: number) =>
+				new DOMRect(
+					rect.left + left.width * fraction,
+					rect.top + top.width * fraction,
+					rect.width - (left.width + right.width) * fraction,
+					rect.height - (top.width + bottom.width) * fraction,
+				);
+
+			// A centered stroke can't preserve both curves when the widths
+			// differ or a border is thicker than a corner radius.
+			const paintBand = (outer: DOMRect, inner: DOMRect) => {
+				if (outer.width <= 0 || outer.height <= 0) return;
+				ctx.save();
+				ctx.beginPath();
+				appendRoundedBox({
+					ctx,
+					rect,
+					boundingRect: outer,
+					borderRadius,
+					edge: 'outer',
+				});
+				if (inner.width > 0 && inner.height > 0) {
+					appendRoundedBox({
+						ctx,
+						rect,
+						boundingRect: inner,
+						borderRadius,
+						edge: 'inner',
+					});
+				}
+
+				ctx.fillStyle = color;
+				// The ellipse fallback traces both edges in the same direction.
+				ctx.fill(typeof ctx.roundRect === 'function' ? 'nonzero' : 'evenodd');
+				ctx.restore();
+			};
+
+			if (style === 'double') {
+				paintBand(rect, inset(1 / 3));
+				paintBand(inset(2 / 3), inset(1));
+			} else {
+				paintBand(rect, inset(1));
+			}
+
+			return;
+		}
 	}
 
 	// Save original canvas state
