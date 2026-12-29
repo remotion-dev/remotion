@@ -10,13 +10,14 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {Combobox} from '../NewComposition/ComboBox';
 import {RemotionInput} from '../NewComposition/RemInput';
 import {EnforceAudioTrackSetting} from './EnforceAudioTrackSetting';
+import {getStringBeforeSuffix} from './get-string-before-suffix';
 import {humanReadableAudioCodec} from './human-readable-audio-codecs';
 import {input, label, optionRow, rightRow} from './layout';
 import {MutedSetting} from './MutedSetting';
 import {OptionExplainerBubble} from './OptionExplainerBubble';
 import type {RenderType} from './RenderModalAdvanced';
 import {RenderModalHr} from './RenderModalHr';
-import {SeparateAudioOption} from './SeparateAudioOption';
+import {SeparateOutputOption} from './SeparateOutputOption';
 
 const container: React.CSSProperties = {
 	flex: 1,
@@ -52,6 +53,7 @@ export const RenderModalAudio: React.FC<{
 		React.SetStateAction<string | null>
 	>;
 	readonly separateAudioTo: string | null;
+	readonly separateAudioValidationMessage: string | null;
 	readonly outName: string;
 	readonly sampleRate: number;
 	readonly setSampleRate: React.Dispatch<React.SetStateAction<number>>;
@@ -71,6 +73,7 @@ export const RenderModalAudio: React.FC<{
 	forSeamlessAacConcatenation,
 	setForSeamlessAacConcatenation,
 	separateAudioTo,
+	separateAudioValidationMessage,
 	setSeparateAudioTo,
 	outName,
 	sampleRate,
@@ -175,11 +178,13 @@ export const RenderModalAudio: React.FC<{
 				</>
 			)}
 			{renderMode === 'video' && !muted ? (
-				<SeparateAudioOption
-					separateAudioTo={separateAudioTo}
-					setSeparateAudioTo={setSeparateAudioTo}
-					audioCodec={audioCodec}
-					outName={outName}
+				<SeparateOutputOption
+					option="separateAudioOption"
+					labelText="Separate audio"
+					defaultName={`${getStringBeforeSuffix(outName)}.${BrowserSafeApis.getExtensionFromAudioCodec(audioCodec)}`}
+					outName={separateAudioTo}
+					setOutName={setSeparateAudioTo}
+					validationMessage={separateAudioValidationMessage}
 				/>
 			) : null}
 			{audioCodec === 'aac' && !muted ? (

@@ -17,8 +17,7 @@ import {useTimelineInOutFramePosition} from '../state/in-out';
 import {ActionTooltip} from './ActionTooltip';
 import {ControlButton} from './ControlButton';
 import {keyboardEventMatchesAction} from './keyboard-shortcuts';
-import {getCurrentDuration, getCurrentFps} from './Timeline/imperative-state';
-import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
 import {useSelectEffects} from './use-select-effects';
 
@@ -74,6 +73,9 @@ const PlayPauseInner: React.FC<{
 	muted,
 	hideNavigationControls,
 }) => {
+	const {ensureFrameIsInViewport, getCurrentDuration, getCurrentFps} =
+		useTimelineRefs();
+
 	const {inFrame, outFrame} = useTimelineInOutFramePosition();
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
@@ -153,7 +155,7 @@ const PlayPauseInner: React.FC<{
 			durationInFrames: getCurrentDuration(),
 			frame: Math.max(0, getCurrentFrame() - 1),
 		});
-	}, [frameBack, getCurrentFrame]);
+	}, [frameBack, getCurrentFrame, ensureFrameIsInViewport, getCurrentDuration]);
 
 	const oneFrameForward = useCallback(() => {
 		frameForward(1);
@@ -162,7 +164,12 @@ const PlayPauseInner: React.FC<{
 			durationInFrames: getCurrentDuration(),
 			frame: Math.min(getCurrentDuration() - 1, getCurrentFrame() + 1),
 		});
-	}, [frameForward, getCurrentFrame]);
+	}, [
+		frameForward,
+		getCurrentFrame,
+		ensureFrameIsInViewport,
+		getCurrentDuration,
+	]);
 
 	const jumpToStart = useCallback(() => {
 		seek(inFrame ?? 0);
@@ -170,7 +177,7 @@ const PlayPauseInner: React.FC<{
 
 	const jumpToEnd = useCallback(() => {
 		seek(outFrame ?? getCurrentDuration() - 1);
-	}, [seek, outFrame]);
+	}, [seek, outFrame, getCurrentDuration]);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const selectEffects = useSelectEffects();
 	const onEffectsOrJumpToEnd = useCallback(
@@ -202,22 +209,30 @@ const PlayPauseInner: React.FC<{
 
 	const keybindings = useKeybinding();
 
-	const onAssetArrowKey = useCallback(
+	const onMediaArrowKey = useCallback(
 		(event: KeyboardEvent) => {
 			// Compositions handle arrow seeking and layer nudging in their outline.
-			if (compositionManagerRef.current.canvasContent?.type !== 'asset') {
+			if (
+				compositionManagerRef.current.currentAssetMetadata === null ||
+				event.defaultPrevented ||
+				event.isComposing ||
+				isKeyboardEventOwnedByControl(event)
+			) {
 				return;
 			}
 
 			event.preventDefault();
+			const frames = event.shiftKey
+				? Math.max(1, Math.round(getCurrentFps()))
+				: 1;
 			const backwards = event.key === 'ArrowLeft';
 			const durationInFrames = getCurrentDuration();
 			if (event.altKey) {
 				seek(backwards ? 0 : durationInFrames - 1);
 			} else if (backwards) {
-				frameBack(event.shiftKey ? getCurrentFps() : 1);
+				frameBack(frames);
 			} else {
-				frameForward(event.shiftKey ? getCurrentFps() : 1);
+				frameForward(frames);
 			}
 
 			ensureFrameIsInViewport({
@@ -226,15 +241,24 @@ const PlayPauseInner: React.FC<{
 				frame: getCurrentFrame(),
 			});
 		},
-		[compositionManagerRef, frameBack, frameForward, getCurrentFrame, seek],
+		[
+			compositionManagerRef,
+			frameBack,
+			frameForward,
+			getCurrentFrame,
+			seek,
+			ensureFrameIsInViewport,
+			getCurrentDuration,
+			getCurrentFps,
+		],
 	);
 
 	useEffect(() => {
-		const assetArrowBindings = ['ArrowLeft', 'ArrowRight'].map((key) =>
+		const mediaArrowBindings = ['ArrowLeft', 'ArrowRight'].map((key) =>
 			keybindings.registerKeybinding({
 				event: 'keydown',
 				key,
-				callback: onAssetArrowKey,
+				callback: onMediaArrowKey,
 				commandCtrlKey: false,
 				preventDefault: false,
 				triggerIfInputFieldFocused: false,
@@ -301,7 +325,7 @@ const PlayPauseInner: React.FC<{
 		});
 
 		return () => {
-			for (const binding of assetArrowBindings) {
+			for (const binding of mediaArrowBindings) {
 				binding.unregister();
 			}
 
@@ -317,7 +341,7 @@ const PlayPauseInner: React.FC<{
 		onEffectsOrJumpToEnd,
 		jumpToStart,
 		keybindings,
-		onAssetArrowKey,
+		onMediaArrowKey,
 		onEnter,
 		onSpace,
 		oneFrameBack,

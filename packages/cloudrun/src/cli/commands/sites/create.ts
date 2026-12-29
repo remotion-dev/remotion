@@ -202,7 +202,6 @@ export const sitesCreateSubcommand = async (
 			publicDir: null,
 			rootDir: remotionRoot,
 			askAIEnabled,
-			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
 			keyboardShortcutsEnabled,
 		},
 		indent: false,

@@ -10,8 +10,11 @@ import {
 	inspectorActionIconStyle,
 	inspectorHeaderActionStyle,
 } from './InspectorPanel/common';
-import {INSPECTOR_CONTENT_RIGHT_INSET} from './InspectorPanelLayout';
+import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 import {showNotification} from './Notifications/NotificationCenter';
+
+const HEADER_ACTION_RIGHT_MARGIN = 1;
+const COPY_ICON_WIDTH = 12;
 
 const row: React.CSSProperties = {
 	alignItems: 'center',
@@ -36,8 +39,7 @@ const action: React.CSSProperties = {
 	flexShrink: 0,
 	height: 24,
 	marginLeft: 0,
-	marginRight:
-		INSPECTOR_CONTENT_RIGHT_INSET - (INSPECTOR_HEADER_ACTION_WIDTH - 12) / 2,
+	marginRight: HEADER_ACTION_RIGHT_MARGIN,
 };
 
 export const inspectorHeaderIconStyle: React.CSSProperties = {
@@ -49,13 +51,12 @@ const clipboardIconStyle: React.CSSProperties = {
 	...inspectorHeaderIconStyle,
 	height: 16,
 	overflow: 'visible',
-	width: 12,
-};
-
-const copyIconContainer: React.CSSProperties = {
-	display: 'flex',
-	justifyContent: 'center',
-	width: 12,
+	width: COPY_ICON_WIDTH,
+	position: 'relative',
+	left:
+		HEADER_ACTION_RIGHT_MARGIN +
+		(INSPECTOR_HEADER_ACTION_WIDTH - COPY_ICON_WIDTH) / 2 -
+		INSPECTOR_PANEL_HORIZONTAL_PADDING,
 };
 
 const actionSlot: React.CSSProperties = {
@@ -100,15 +101,13 @@ export const InspectorLocationCopy: React.FC<{
 	const renderCopyAction: RenderInlineAction = useCallback(
 		(color) => {
 			return (
-				<span style={copyIconContainer}>
-					<CopyIcon
-						copied={copied}
-						style={clipboardIconStyle}
-						viewBox={copied ? '0 0 512 512' : '0 32 384 480'}
-						preserveAspectRatio={copied ? 'xMidYMid meet' : 'none'}
-						color={color}
-					/>
-				</span>
+				<CopyIcon
+					copied={copied}
+					style={clipboardIconStyle}
+					viewBox={copied ? '0 0 512 512' : '0 32 384 480'}
+					preserveAspectRatio={copied ? 'xMidYMid meet' : 'none'}
+					color={color}
+				/>
 			);
 		},
 		[copied],

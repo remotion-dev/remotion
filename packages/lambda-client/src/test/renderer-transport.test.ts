@@ -21,6 +21,12 @@ const completedStatus: S3RendererStatus = {
 	completedAt: 200,
 	videoKey: 'video',
 	audioKey: null,
+	captionTrack: {
+		fps: 30,
+		durationInFrames: 20,
+		captions: [],
+		boundaries: {start: [], end: []},
+	},
 	artifacts: [],
 };
 

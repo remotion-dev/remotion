@@ -2,6 +2,7 @@ import {PlayerInternals} from '@remotion/player';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
+import {isKeyboardEventOwnedByControl} from '../helpers/is-keyboard-event-owned-by-control';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {stepPlaybackRate} from '../state/playbackrate';
 import {toggleLoop} from './LoopToggle';
@@ -19,28 +20,40 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
 	);
-	const canControlPlayback = useCallback(() => {
-		const {canvasContent, currentAssetMetadata} = compositionManagerRef.current;
-		const resolved = resolvedConfigRef.current;
-		const metadata =
-			canvasContent?.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset
-				? currentAssetMetadata
-				: canvasContent?.type === 'composition' &&
-					  (resolved?.type === 'success' ||
-							resolved?.type === 'success-and-refreshing') &&
-					  resolved.result.id === canvasContent.compositionId
+	const canControlPlayback = useCallback(
+		(event: KeyboardEvent | null) => {
+			const {canvasContent, currentAssetMetadata} =
+				compositionManagerRef.current;
+			if (
+				currentAssetMetadata &&
+				event &&
+				(event.defaultPrevented ||
+					event.isComposing ||
+					isKeyboardEventOwnedByControl(event))
+			) {
+				return false;
+			}
+
+			const resolved = resolvedConfigRef.current;
+			const metadata =
+				currentAssetMetadata ??
+				(canvasContent?.type === 'composition' &&
+				(resolved?.type === 'success' ||
+					resolved?.type === 'success-and-refreshing') &&
+				resolved.result.id === canvasContent.compositionId
 					? resolved.result
-					: null;
-		return (
-			metadata !== null &&
-			Number.isFinite(metadata.durationInFrames) &&
-			metadata.durationInFrames > 1 &&
-			Number.isFinite(metadata.fps) &&
-			metadata.fps > 0
-		);
-	}, [compositionManagerRef]);
-	const isVideoComposition = canControlPlayback();
+					: null);
+			return (
+				metadata !== null &&
+				Number.isFinite(metadata.durationInFrames) &&
+				metadata.durationInFrames > 1 &&
+				Number.isFinite(metadata.fps) &&
+				metadata.fps > 0
+			);
+		},
+		[compositionManagerRef],
+	);
+	const isVideoComposition = canControlPlayback(null);
 
 	useEffect(() => {
 		if (!isVideoComposition) {
@@ -51,7 +64,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 			event: 'keydown',
 			action: 'toggleMute',
 			callback: (event) => {
-				if (!canControlPlayback()) return;
+				if (!canControlPlayback(event)) return;
 				event.preventDefault();
 				if (!event.repeat) toggleMute(setMuted);
 			},
@@ -63,7 +76,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 			event: 'keydown',
 			action: 'toggleLoop',
 			callback: (event) => {
-				if (!canControlPlayback()) return;
+				if (!canControlPlayback(event)) return;
 				event.preventDefault();
 				if (!event.repeat) toggleLoop(setLoop);
 			},
@@ -81,7 +94,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 
 	const onJKey = useCallback(
 		(event: KeyboardEvent) => {
-			if (!canControlPlayback()) return;
+			if (!canControlPlayback(event)) return;
 			event.preventDefault();
 			const wasPlaying = isPlaying();
 			setPlaybackRate((prevPlaybackRate) => {
@@ -106,7 +119,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 
 	const onKKey = useCallback(
 		(event: KeyboardEvent) => {
-			if (!canControlPlayback()) return;
+			if (!canControlPlayback(event)) return;
 			event.preventDefault();
 			setPlaybackRate(1);
 			pause();
@@ -116,7 +129,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 
 	const onLKey = useCallback(
 		(event: KeyboardEvent) => {
-			if (!canControlPlayback()) return;
+			if (!canControlPlayback(event)) return;
 			event.preventDefault();
 			const wasPlaying = isPlaying();
 			setPlaybackRate((prevPlaybackRate) => {
@@ -170,7 +183,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 			event: 'keydown',
 			action: 'decreasePlaybackRate',
 			callback: (event) => {
-				if (!canControlPlayback()) return;
+				if (!canControlPlayback(event)) return;
 				event.preventDefault();
 				setPlaybackRate((prevPlaybackRate) =>
 					stepPlaybackRate(prevPlaybackRate, -1),
@@ -184,7 +197,7 @@ export const PlaybackKeyboardShortcutsManager: React.FC<{
 			event: 'keydown',
 			action: 'increasePlaybackRate',
 			callback: (event) => {
-				if (!canControlPlayback()) return;
+				if (!canControlPlayback(event)) return;
 				event.preventDefault();
 				setPlaybackRate((prevPlaybackRate) =>
 					stepPlaybackRate(prevPlaybackRate, 1),

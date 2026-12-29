@@ -286,7 +286,7 @@ export const ElementPage: React.FC<ElementPageProps> = ({
 													<span>
 														Open your Remotion project, or{' '}
 														<a href="/docs/">create a new one</a>, and{' '}
-														<a href="/docs/studio">start Studio</a>.
+														<a href="/docs/studio/start">start Studio</a>.
 													</span>
 												</li>
 												<li>

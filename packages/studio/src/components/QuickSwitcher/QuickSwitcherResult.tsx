@@ -106,12 +106,6 @@ const iconStyle: React.CSSProperties = {
 	flexShrink: 0,
 };
 
-const selectFileIconStyle: React.CSSProperties = {
-	...iconStyle,
-	width: 20,
-	height: 20,
-};
-
 const labelContainer: React.CSSProperties = {
 	overflow: 'hidden',
 	flex: 1,
@@ -233,7 +227,7 @@ export const QuickSwitcherResult: React.FC<{
 					style={iconStyle}
 				/>
 			) : result.type === 'select-file' ? (
-				<UploadIcon color={CURRENT_COLOR} style={selectFileIconStyle} />
+				<UploadIcon color={CURRENT_COLOR} style={iconStyle} />
 			) : null}
 			<Spacing x={1} />
 			<div style={labelContainer}>

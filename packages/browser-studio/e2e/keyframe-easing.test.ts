@@ -1,5 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import type {BrowserStudioOperations} from '@remotion/studio-shared';
+import {Easing} from 'remotion';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -390,6 +391,8 @@ export const Layers: React.FC = () => {
 		const round = (value: number) => Math.round(value * 10_000) / 10_000;
 		const x2 = round((((release.x - curve.x) / curve.width) * 560 - 12) / 536);
 		const y2 = round(3 - ((release.y - curve.y) / curve.height) * 5);
+		const levelAtMidpoint = (x: number) =>
+			(40 * Easing.bezier(1, -2, x, y2)(0.5)).toFixed(2);
 		expect([x2, y2]).not.toEqual([0.3, 0.7]);
 		level = {
 			...level,
@@ -397,7 +400,7 @@ export const Layers: React.FC = () => {
 		};
 		await expectSource();
 		await expectText('Moved: -29, 20');
-		await expect(rowValue).toHaveText('-29.24');
+		await expect(rowValue).toHaveText(levelAtMidpoint(x2));
 
 		await studio.getByRole('button', {name: 'X1: 1', exact: true}).click();
 		await studio.locator('input:focus').fill('0.2');
@@ -414,7 +417,7 @@ export const Layers: React.FC = () => {
 		};
 		await expectSource();
 		await expectText('Moved: -29, 20');
-		await expect(rowValue).toHaveText('-29.08');
+		await expect(rowValue).toHaveText(levelAtMidpoint(0.5));
 		await expectRows(['20 60 100 20-60*', '20 100']);
 	});
 

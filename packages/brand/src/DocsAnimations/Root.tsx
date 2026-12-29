@@ -6,6 +6,7 @@ import {
 import {ConnectedCompositionExamples} from './ConnectedCompositions';
 import {GrowBoundsClippedWaveComposition} from './GrowBoundsClippedWaveComposition';
 import {GrowBoundsRevealWaveComposition} from './GrowBoundsRevealWaveComposition';
+import {StudioReferencingItems} from './StudioReferencingItems';
 
 const transparentVideoMetadata = () => ({
 	defaultCodec: 'vp9' as const,
@@ -16,6 +17,14 @@ const transparentVideoMetadata = () => ({
 export const DocsAnimationCompositions = () => {
 	return (
 		<Folder name="DocsAnimations">
+			<Composition
+				id="StudioReferencingItems"
+				component={StudioReferencingItems}
+				durationInFrames={168}
+				fps={30}
+				width={1152}
+				height={540}
+			/>
 			<Composition
 				id="GrowBoundsClippedWave"
 				component={GrowBoundsClippedWaveComposition}

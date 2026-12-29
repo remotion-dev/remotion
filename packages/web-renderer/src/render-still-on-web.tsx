@@ -152,6 +152,10 @@ async function internalRenderImagesOnWeb<
 				})
 			: requestedFrames;
 
+	await Internals.CSSUtils.waitForRenderStyles(
+		delayRenderTimeoutInMilliseconds,
+		signal,
+	);
 	if (signal?.aborted) {
 		return Promise.reject(new Error(`${apiName}() was cancelled`));
 	}

@@ -64,12 +64,11 @@ const backButton: React.CSSProperties = {
 };
 
 export const StudioPanel: React.FC<{
-	readonly className: string | null;
 	readonly children: React.ReactNode;
 	readonly ariaLabel: string;
 	readonly headerContent: React.ReactNode;
 	readonly sidebarWidth: number | null;
-}> = ({className, children, ariaLabel, headerContent, sidebarWidth}) => {
+}> = ({children, ariaLabel, headerContent, sidebarWidth}) => {
 	const {getPortal} = useZIndex();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const goBack = useCallback(() => {
@@ -84,7 +83,7 @@ export const StudioPanel: React.FC<{
 
 	return createPortal(
 		<div
-			className={className ? `css-reset ${className}` : 'css-reset'}
+			className="css-reset"
 			role="dialog"
 			aria-label={ariaLabel}
 			style={fullscreenPanel}

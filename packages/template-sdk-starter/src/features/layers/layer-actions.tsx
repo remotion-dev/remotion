@@ -8,12 +8,10 @@ import {
   CopyIcon,
   ImageIcon,
   LayersIcon,
-  Music2Icon,
   PlusIcon,
   ScissorsIcon,
   SquareIcon,
   Trash2Icon,
-  VideoIcon,
 } from "lucide-react";
 import { getEditorSequenceActions } from "@remotion/sdk";
 import React from "react";
@@ -242,15 +240,10 @@ export const LayerActionBar: React.FC<{ readonly layer: ResolvedLayer }> = ({
   );
 };
 
-const promptForUrl = (label: string) => {
-  const url = window.prompt(`${label} URL`, "https://");
-  return url && url !== "https://" ? url.trim() : null;
-};
-
 export const AddLayerMenu: React.FC<{ readonly size?: "sm" | "xs" }> = ({
   size = "xs",
 }) => {
-  const { actions, activeComposition, mainFile, state } = useEditor();
+  const { actions, activeComposition, mainFile, playback, state } = useEditor();
   const components = Object.keys(state.files)
     .filter((filePath) => /\.tsx$/.test(filePath) && filePath !== mainFile)
     .flatMap((filePath) => {
@@ -277,27 +270,21 @@ export const AddLayerMenu: React.FC<{ readonly size?: "sm" | "xs" }> = ({
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
-            const url = promptForUrl("Image");
-            if (url) void actions.addMedia("image", url);
+            const url = window
+              .prompt("URL of an image, a video or audio", "https://")
+              ?.trim();
+            if (url && url !== "https://") {
+              void actions.addMedia({
+                url,
+                acceptDataUrl: true,
+                dropPosition: null,
+                frame: playback.getSnapshot().frame,
+                preferCompositionStart: false,
+              });
+            }
           }}
         >
-          <ImageIcon /> Image from URL…
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            const url = promptForUrl("Video");
-            if (url) void actions.addMedia("video", url);
-          }}
-        >
-          <VideoIcon /> Video from URL…
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            const url = promptForUrl("Audio");
-            if (url) void actions.addMedia("audio", url);
-          }}
-        >
-          <Music2Icon /> Audio from URL…
+          <ImageIcon /> Image, video or audio from URL…
         </DropdownMenuItem>
         {components.length > 0 ? (
           <>

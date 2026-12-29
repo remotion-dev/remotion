@@ -42,7 +42,6 @@ import {
 import {getEasingSelectionFromCurrentKeyframes} from './easing-inspector-selection';
 import {KeyframeEasingNavigator} from './KeyframeEasingNavigator';
 import {KeyframeSettings} from './KeyframeSettings';
-import {SelectedInspectorBody} from './SelectedInspectorBody';
 import {SequenceInspectorSections} from './SequenceInspectorHeader';
 import {useTrackForSelection} from './use-track-for-selection';
 
@@ -371,7 +370,7 @@ export const EasingInspector: React.FC<{
 	}
 
 	return (
-		<SelectedInspectorBody>
+		<>
 			<SequenceInspectorSections track={track} selection={null} />
 			<EasingEditor
 				key={getTimelineSelectionKey(currentEasingSelection)}
@@ -393,6 +392,6 @@ export const EasingInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			) : null}
-		</SelectedInspectorBody>
+		</>
 	);
 };

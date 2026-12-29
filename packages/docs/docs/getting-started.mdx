@@ -7,17 +7,26 @@ slug: /
 crumb: "Let's begin!"
 ---
 
-import {CreateWithChatGPTButton} from '../components/CreateWithChatGPTButton';
+import {ChatGPTLogo, ClaudeLogo, GrokBuildLogo} from '@remotion/promo-pages/dist/homepage/PromptAgentLogos.js';
+import {SkillIcon} from '@site/src/components/icons/skill';
+import styles from './getting-started.module.css';
 
-## Using ChatGPT
+## Using a plugin
 
-If you have the [ChatGPT desktop app](https://chatgpt.com/download/), it can create a complete Remotion project that you can edit, run, and render locally using the [Remotion plugin](/docs/agents/codex-plugin).
+Install the Remotion plugin for your coding agent to create a video from a prompt.
 
-<CreateWithChatGPTButton />
+<nav className={styles.plugins} aria-label="Remotion plugins">
 
-## Coding Agent Prompt
+- [<ClaudeLogo />Claude Code](/docs/agents/claude-code-plugin)
+- [<ChatGPTLogo />ChatGPT](/docs/agents/codex-plugin)
+- [<GrokBuildLogo />Grok Build](/docs/agents/grok-build-plugin)
+- [<SkillIcon />More agents](/docs/agents/plugins)
 
-Paste into a coding agent, such as Claude Code, Codex or OpenCode:
+</nav>
+
+## Coding agent prompt
+
+To start without a plugin, paste this prompt into a coding agent.
 
 > Ensure Node.js is installed.  
 > Install Remotion Skills: `npx -y skills@latest add remotion-dev/skills -g -y`  
@@ -118,7 +127,7 @@ values={[
 }>
 <TabItem value="npm">
 
-After the project has been scaffolded, we recommend to open the project in your text editor and starting the [Remotion Studio](/docs/studio):
+Open the project in your text editor and [start the Remotion Studio](/docs/studio/start).
 
 ```bash
 npm run dev
@@ -133,7 +142,7 @@ After the project has been scaffolded, we recommend to open the project in your 
 npm run dev
 ```
 
-To start the [Remotion Studio](/docs/studio):
+[Start the Remotion Studio](/docs/studio/start) in a separate terminal.
 
 ```bash
 npm run remotion

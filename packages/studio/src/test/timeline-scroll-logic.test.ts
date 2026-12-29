@@ -1,19 +1,21 @@
 import {expect, test} from 'bun:test';
-import {
-	scrollableRef,
-	sliderAreaRef,
-	timelineVerticalScroll,
-} from '../components/Timeline/timeline-refs';
+import {createTimelineRefs} from '../components/Timeline/timeline-refs';
 import {
 	getFrameFromX,
 	getFrameFromTimelineDrop,
 	getFrameIncrementFromWidth,
 	getScrollLeftToKeepCursorInPlace,
+} from '../components/Timeline/timeline-scroll-logic';
+import {TIMELINE_PADDING} from '../helpers/timeline-layout';
+
+const {
+	scrollableRef,
+	sliderAreaRef,
+	timelineVerticalScroll,
 	getTimelineContentWidth,
 	prepareToPreserveTimelineCursor,
 	startTimelineEdgeAutoScroll,
-} from '../components/Timeline/timeline-scroll-logic';
-import {TIMELINE_PADDING} from '../helpers/timeline-layout';
+} = createTimelineRefs();
 
 test('vertical top offset accounts for the covered timeline header', () => {
 	timelineVerticalScroll.current = {
