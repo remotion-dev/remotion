@@ -10,8 +10,7 @@ export const captionsToOption = cliStringOption({
 			<a href="/docs/captions/caption">
 				<code>Caption[]</code>
 			</a>
-			. Timestamps are relative to the first rendered frame. If the render
-			contains no captions, the file contains <code>[]</code>.
+			.
 		</>
 	),
 });
