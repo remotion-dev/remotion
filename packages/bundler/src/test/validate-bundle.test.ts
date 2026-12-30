@@ -1,12 +1,14 @@
 import {expect, test} from 'bun:test';
 import {bundle, convertBundleArgumentsIntoOptions} from '../bundle';
 
-test('Should reject bad bundle options', () => {
+test('Should reject bad bundle options', async () => {
 	// @ts-expect-error
-	expect(() => bundle()).toThrow(/bundle\(\) was called without arguments/);
+	await expect(() => bundle()).toThrow(
+		/bundle\(\) was called without arguments/,
+	);
 
 	// @ts-expect-error
-	expect(() => bundle({})).toThrow(
+	await expect(() => bundle({})).toThrow(
 		/bundle\(\) was called without the `entryPoint` option/,
 	);
 });

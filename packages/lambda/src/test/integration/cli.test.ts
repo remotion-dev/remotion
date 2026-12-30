@@ -7,7 +7,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import type {LambdaCommandLine} from '../../cli/args';
 import {lambdaCliMetadata} from '../../cli/cli-metadata';
 import {LambdaInternals} from '../../internals';
-import {fakeAws, useFakeAws} from '../mocks/fake-aws';
+import {fakeAws, fakeAwsDefaults, useFakeAws} from '../mocks/fake-aws';
 import {
 	clearMockCreateFunctionCalls,
 	getMockCreateFunctionCalls,
@@ -46,7 +46,7 @@ test('Deploy, list and delete a named function in a selected region', async () =
 	using deleteFunction = spyOn(
 		lambdaClient,
 		'deleteFunction',
-	).mockImplementation(fakeAws().deleteFunction);
+	).mockImplementation(fakeAwsDefaults.deleteFunction);
 	await runLambdaCommand(
 		[
 			'functions',

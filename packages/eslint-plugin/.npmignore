@@ -1,7 +1,7 @@
 dist/tests/**
 src
 .eslintrc
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .prettierrc
 vitest.config.mts
 *.tgz

@@ -3,5 +3,5 @@ dist/test
 .turbo
 src
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 bundle.ts

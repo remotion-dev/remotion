@@ -1,6 +1,6 @@
 src
 .eslintrc
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.tgz
 .turbo
 tsconfig.json

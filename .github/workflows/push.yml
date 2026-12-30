@@ -45,7 +45,7 @@ jobs:
           filter: blob:none
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Query Turborepo task graph and create CI plan
         id: query
         run: bun .github/scripts/ci.ts plan
@@ -89,7 +89,7 @@ jobs:
           node-version: 25
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
       - name: Cache Turbo
@@ -120,7 +120,7 @@ jobs:
           node-version: 25
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
       - name: Cache Turbo
@@ -144,7 +144,7 @@ jobs:
           node-version: 25
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
       - name: Cache Turbo
@@ -177,7 +177,7 @@ jobs:
           node-version: 26
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       # Install Design and Studio directly so their peer types resolve to React 19.
       - name: Install test workspaces
         run: >-
@@ -214,7 +214,7 @@ jobs:
           node-version: 26
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
       - name: Install E2E deps
@@ -247,7 +247,7 @@ jobs:
           node-version: 26
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install test workspace
         run: bun ci --filter=remotion-monorepo --filter=@remotion/web-renderer
       - name: Install browsers
@@ -278,7 +278,7 @@ jobs:
           node-version: 16
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
       - name: Cache Turbo
@@ -303,7 +303,7 @@ jobs:
               node-version: 16
           - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
             with:
-              bun-version: 1.4.3
+              bun-version: 1.5.0
           - name: Setup Go
             uses: actions/setup-go@v6
             with:
@@ -356,7 +356,7 @@ jobs:
               node-version: 25
           - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
             with:
-              bun-version: 1.4.3
+              bun-version: 1.5.0
           - name: Cache Bun dependencies (Windows)
             if: matrix.os == 'windows-latest'
             uses: actions/cache@v5
@@ -393,7 +393,7 @@ jobs:
           node-version: 25
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Install
         run: bun ci
         env:
@@ -436,7 +436,7 @@ jobs:
               node-version: ${{ matrix.node_version }}
           - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
             with:
-              bun-version: 1.4.3
+              bun-version: 1.5.0
           - name: Cache Bun dependencies (Windows)
             if: matrix.os == 'windows-latest'
             uses: actions/cache@v5
@@ -499,7 +499,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - name: Validate required CI results
         env:
           CI_PLAN: ${{ needs.affected.outputs.plan }}

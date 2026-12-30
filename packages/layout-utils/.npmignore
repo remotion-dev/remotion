@@ -1,7 +1,7 @@
 dist/test/**
 dist/cjs/test
 src
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.tgz
 .turbo
 tsconfig.json

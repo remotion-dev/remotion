@@ -1,11 +1,10 @@
 dist/test/**
 src
 eslint.config.mjs
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .prettierrc
 *.tgz
 .turbo
-dist/tsconfig.tsbuildinfo
 tsconfig.json
 .prettierrc.js
 bundle.ts

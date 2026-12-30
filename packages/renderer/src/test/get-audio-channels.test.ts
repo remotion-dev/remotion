@@ -86,11 +86,11 @@ test('Get audio channels for mp3', async () => {
 	});
 }, 90000);
 
-test('Throw error if parsing a non video file', () => {
+test('Throw error if parsing a non video file', async () => {
 	const downloadMap = makeDownloadMap(48000);
 	const tsFile = path.join(__dirname, '..', 'can-use-parallel-encoding.ts');
 	expect(existsSync(tsFile)).toEqual(true);
-	expect(() =>
+	await expect(() =>
 		getAudioChannelsAndDuration({
 			downloadMap,
 			src: tsFile,

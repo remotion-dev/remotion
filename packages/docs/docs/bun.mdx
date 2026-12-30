@@ -5,32 +5,38 @@ crumb: bun bun bun bun bun
 title: Bun support
 ---
 
-Remotion supports [Bun](https://bun.com).
+Remotion supports [Bun](https://bun.com) as a package manager and as a JavaScript runtime.
 
 ## As a package manager
 
-You can use `bun i` to initialize all Remotion templates.  
-To scaffold a new project with bun, use:
+Run `bun install` in an existing Remotion project to install its dependencies.
+To create a new project, run the following command.
 
-```
+```sh title="Create a Remotion project"
 bun create video
 ```
 
-This command sets all scripts to use [`bunx remotionb`](/docs/cli/#using-bun) which will use Bun as a runtime.  
-Change `remotionb` to `remotion` if you want to use Node.js as a runtime.
+The generated `package.json` scripts use `remotionb` to run the CLI with Bun.
+Change `remotionb` to `remotion` to run the CLI with Node.js.
 
 ## Remotion CLI
 
-If you want to run the Remotion CLI using Bun, **use `remotionb` instead of the `remotion` command**.  
-It doesn't matter if you prefix `remotionb` with `npx`, `bunx` or another runner command.
+Running the [Remotion CLI](/docs/cli/#using-bun) with Bun requires Bun <MinBunVersion /> or later.
+`bunx remotion` uses Node.js by default. Use `bunx remotionb` to run the CLI with Bun.
 
-```
-npx remotionb render
+```sh title="Render with Bun"
+bunx remotionb render
 ```
 
 ## For contributors
 
-Start the example testbed using `bun run start-bun`.
+Developing Remotion itself requires Bun 1.5.0 or later.
+After [setting up the repository](/docs/contributing#setup), run these commands from the repository root to start the example testbed with Bun.
+
+```sh title="Start the example testbed with Bun"
+cd packages/example
+bun run start-bun
+```
 
 ## See also
 

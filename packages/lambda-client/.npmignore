@@ -5,4 +5,4 @@ src
 dist/cjs/test
 dist/test
 tsconfig.json
-dist/tsconfig.tsbuildinfo
+*.tsbuildinfo

@@ -98,7 +98,7 @@ test('should retry and succeed after transient network error', async () => {
 	});
 });
 
-test('should exhaust all retries and throw last error', () => {
+test('should exhaust all retries and throw last error', async () => {
 	let attemptCount = 0;
 
 	server.use(
@@ -108,7 +108,7 @@ test('should exhaust all retries and throw last error', () => {
 		}),
 	);
 
-	expect(
+	await expect(
 		registerUsageEvent({
 			licenseKey: 'rm_pub_test123',
 			host: 'https://test.com',
@@ -120,7 +120,7 @@ test('should exhaust all retries and throw last error', () => {
 	expect(attemptCount).toBe(4);
 });
 
-test('should not retry on non-retryable errors (invalid API key)', () => {
+test('should not retry on non-retryable errors (invalid API key)', async () => {
 	let attemptCount = 0;
 
 	server.use(
@@ -136,7 +136,7 @@ test('should not retry on non-retryable errors (invalid API key)', () => {
 		}),
 	);
 
-	expect(
+	await expect(
 		registerUsageEvent({
 			licenseKey: 'rm_pub_invalid',
 			host: 'https://test.com',
@@ -148,7 +148,7 @@ test('should not retry on non-retryable errors (invalid API key)', () => {
 	expect(attemptCount).toBe(1);
 });
 
-test('should not retry on server errors (500)', () => {
+test('should not retry on server errors (500)', async () => {
 	let attemptCount = 0;
 
 	server.use(
@@ -164,7 +164,7 @@ test('should not retry on server errors (500)', () => {
 		}),
 	);
 
-	expect(
+	await expect(
 		registerUsageEvent({
 			licenseKey: 'rm_pub_test123',
 			host: 'https://test.com',

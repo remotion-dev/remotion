@@ -16,8 +16,8 @@ test('worker should work', async () => {
 	expect(audioCodec).toBe('aac');
 });
 
-test('worker should throw error as normal', () => {
-	expect(() =>
+test('worker should throw error as normal', async () => {
+	await expect(() =>
 		parseMediaOnServerWorker({
 			src: 'wrongurl',
 			fields: {

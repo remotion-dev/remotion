@@ -7,7 +7,7 @@ packages/**/node_modules
 packages/**/dist
 packages/**/build
 packages/**/.docusaurus
-packages/**/tsconfig.tsbuildinfo
+packages/**/*.tsbuildinfo
 packages/**/target
 out
 .DS_Store
