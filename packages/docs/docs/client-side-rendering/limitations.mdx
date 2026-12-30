@@ -173,9 +173,8 @@ HTML elements also support `content-box`, `padding-box` and `border-box` clips.
 
 ## Backdrop filters
 
-In Chromium, the DOM renderer applies the functions in `backdrop-filter` in the order listed.
-You can combine drop shadows, color adjustments and multiple blurs, as in `blur(3px) invert(1) blur(4px)`.
-The renderer skips the entire filter if the image needed for any blur is too large.
+`backdrop-filter` is <a style={{color: 'orange'}}>partially supported</a>.
+Chromium supports `blur()`, `drop-shadow()` and color adjustments. Other browsers only support `blur()`.
 
 ## Unsupported styles
 
