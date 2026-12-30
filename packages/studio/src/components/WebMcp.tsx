@@ -86,6 +86,7 @@ import {
 } from './RenderQueue/context';
 import {useRenderJobRetry} from './RenderQueue/render-retry';
 import {measureOutlineTargets} from './selected-outline-measurement';
+import {useSettings} from './SettingsContext';
 import {SplitterImperativeContext} from './Splitter/SplitterImperativeContext';
 import {getPendingTimelineTimingEdits} from './Timeline/commit-timeline-timing-edit';
 import {deleteEffectsFromSource} from './Timeline/delete-effects-from-source';
@@ -313,6 +314,7 @@ const useWebMcpPanelState = () => {
 	const renderQueueActions = useContext(RenderQueueActionsContext);
 	const renderJobRetry = useRenderJobRetry();
 	const staticFiles = useStaticFiles();
+	const {studioRuntimeConfig} = useSettings();
 	const {updateNotification} = useUpdateStatus();
 	const timelineSelectionRef = useCurrentTimelineSelectionStateAsRef();
 	const commitGuide = useCommitGuide();
@@ -522,6 +524,7 @@ const useWebMcpPanelState = () => {
 		renderQueueActions,
 		renderJobRetry,
 		staticFiles,
+		elementLibraries: studioRuntimeConfig?.elementLibraries ?? [],
 		updateNotification,
 		timelineSelectionRef,
 		commitGuide,
@@ -2036,7 +2039,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'set_inspector_visible',
 		title: 'Set inspector visibility',
 		description:
-			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Elements, Settings and New tabs.',
+			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on Elements, library, Settings and New tabs.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2059,6 +2062,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 
 			if (
 				currentContent?.type === 'elements' ||
+				currentContent?.type === 'element-library' ||
 				currentContent?.type === 'settings' ||
 				currentContent?.type === 'new'
 			) {

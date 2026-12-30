@@ -2,7 +2,7 @@ import {NoReactInternals} from 'remotion/no-react';
 import type {AnyRenderJob} from '../components/RenderQueue/context';
 import {isClientRenderJob} from '../components/RenderQueue/context';
 import type {ModalState} from '../state/modals';
-import {getNavigationWindow} from './url-state';
+import {getNavigationWindow} from './get-navigation-window';
 
 let currentItemName: string | null = null;
 let currentModal: ModalState | null = null;

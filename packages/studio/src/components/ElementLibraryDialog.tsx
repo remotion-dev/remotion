@@ -43,9 +43,8 @@ const footer: React.CSSProperties = {
 
 export const ElementLibraryDialog: React.FC<{
 	readonly library: StudioElementLibrary | null;
-	readonly onUrlChange: ((url: string) => void) | null;
 	readonly onClose: () => void;
-}> = ({library, onUrlChange, onClose}) => {
+}> = ({library, onClose}) => {
 	const [url, setUrl] = useState(library?.url ?? '');
 	const [displayName, setDisplayName] = useState(library?.displayName ?? '');
 	const [busy, setBusy] = useState(false);
@@ -93,20 +92,13 @@ export const ElementLibraryDialog: React.FC<{
 		};
 		setBusy(true);
 		setError(null);
-		const saving =
+		const success =
 			library === null
-				? addElementLibrary(updated)
-				: updateElementLibrary(library.url, updated);
-		onUrlChange?.(updated.url);
-
-		const success = await saving;
+				? await addElementLibrary(updated)
+				: await updateElementLibrary(library.url, updated);
 		if (success) {
 			onClose();
 			return;
-		}
-
-		if (library !== null) {
-			onUrlChange?.(library.url);
 		}
 
 		setBusy(false);
@@ -118,7 +110,6 @@ export const ElementLibraryDialog: React.FC<{
 		normalizedName,
 		normalizedUrl,
 		onClose,
-		onUrlChange,
 		updateElementLibrary,
 	]);
 

@@ -10,7 +10,7 @@ import {
 	replayStudioHistory,
 	subscribeToStudioHistory,
 } from '../helpers/studio-history';
-import {getSpecialTabType, pushUrl} from '../helpers/url-state';
+import {getSpecialTab, pushUrl} from '../helpers/url-state';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -86,12 +86,12 @@ const HistoryButton: React.FC<HistoryButtonProps> = ({
 							return;
 						}
 
-						const type = getSpecialTabType(response.route);
-						if (type) {
+						const content = getSpecialTab(response.route);
+						if (content) {
 							dispatch({
 								type: 'open',
 								panelId: activeId,
-								content: {type},
+								content,
 								index: null,
 							});
 						} else {

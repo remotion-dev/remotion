@@ -1,8 +1,30 @@
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
-import type {StudioElementLibrary} from '@remotion/studio-shared';
+import {
+	elementLibraries,
+	type StudioElementLibrary,
+} from '@remotion/studio-shared';
 
-export const ELEMENT_LIBRARIES_URL =
-	'https://www.remotion.dev/elements/libraries';
+export const curatedElementLibraries = elementLibraries.map(
+	({libraryUrl, displayName, captionStylesUrl, bannerUrl}) => ({
+		url: new URL(libraryUrl).href,
+		displayName,
+		captionStylesUrl,
+		bannerUrl: bannerUrl
+			? new URL(bannerUrl, 'https://www.remotion.dev').href
+			: null,
+	}),
+);
+
+export const getElementLibrary = (
+	libraryUrl: string,
+	libraries: readonly StudioElementLibrary[],
+): StudioElementLibrary | null => {
+	return (
+		libraries.find((library) => library.url === libraryUrl) ??
+		curatedElementLibraries.find((library) => library.url === libraryUrl) ??
+		null
+	);
+};
 
 export const isElementLibraryUpdateApplied = (
 	previousUrl: string,

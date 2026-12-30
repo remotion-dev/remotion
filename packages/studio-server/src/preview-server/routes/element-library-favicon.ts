@@ -40,8 +40,9 @@ export const elementLibraryFaviconHandler: ApiHandler<
 		const head =
 			html
 				.slice(0, headEnd)
-				.match(/<(?:link|base)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)
-				?.join('') ?? '';
+				.match(/<(?:link|base|meta)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)
+				?.filter((tag) => !/^<meta\b/i.test(tag) || /og:image/i.test(tag))
+				.join('') ?? '';
 		return {head, url: response.url.href};
 	} catch {
 		return null;

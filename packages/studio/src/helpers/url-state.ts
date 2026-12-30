@@ -1,4 +1,6 @@
+import {normalizeHttpUrl} from '@remotion/studio-shared';
 import type {CanvasContent} from 'remotion';
+import {getNavigationWindow} from './get-navigation-window';
 import {getOutputRoute} from './output-path';
 
 type UrlHandling = 'query-string' | 'spa';
@@ -6,24 +8,40 @@ type UrlHandling = 'query-string' | 'spa';
 export const closedAllCanvasTabsStorageKey = 'remotion.closedAllCanvasTabs';
 export const settingsRoute = '#settings';
 const elementsRoute = '#elements';
+const elementLibraryRoute = '#elements/';
 const newTabRoute = '#new';
 
-export const getSpecialTabType = (route: string) => {
+export const getSpecialTab = (route: string): CanvasContent | null => {
 	if (route === elementsRoute) {
-		return 'elements';
+		return {type: 'elements'};
+	}
+
+	if (route.startsWith(elementLibraryRoute)) {
+		try {
+			const libraryUrl = normalizeHttpUrl(
+				decodeURIComponent(route.slice(elementLibraryRoute.length)),
+			);
+			return libraryUrl
+				? {type: 'element-library', libraryUrl}
+				: {type: 'elements'};
+		} catch {
+			return {type: 'elements'};
+		}
 	}
 
 	if (route === settingsRoute) {
-		return 'settings';
+		return {type: 'settings'};
 	}
 
-	return route === newTabRoute ? 'new' : null;
+	return route === newTabRoute ? {type: 'new'} : null;
 };
 
 export const getTabRoute = (content: CanvasContent | null) => {
 	switch (content?.type) {
 		case 'elements':
 			return elementsRoute;
+		case 'element-library':
+			return `${elementLibraryRoute}${encodeURIComponent(content.libraryUrl)}`;
 		case 'settings':
 			return settingsRoute;
 		case 'new':
@@ -47,16 +65,8 @@ const getUrlHandlingType = (): UrlHandling => {
 	return 'spa';
 };
 
-export const getNavigationWindow = () => {
-	if (window.remotion_browserStudio && window.parent !== window) {
-		return window.parent;
-	}
-
-	return window;
-};
-
 export const getUrlForRoute = (route: string) => {
-	if (getSpecialTabType(route)) {
+	if (getSpecialTab(route)) {
 		const base =
 			getUrlHandlingType() === 'query-string'
 				? getNavigationWindow().location.pathname
@@ -93,8 +103,8 @@ export const reloadUrl = () => {
 };
 
 export const getRoute = () => {
-	const {hash} = getNavigationWindow().location;
-	if (getSpecialTabType(hash)) {
+	const {hash = ''} = getNavigationWindow().location;
+	if (getSpecialTab(hash)) {
 		return hash;
 	}
 

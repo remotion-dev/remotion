@@ -14,13 +14,13 @@ import {
 	subscribeToRuntimeErrors,
 } from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
+import {getNavigationWindow} from '../helpers/get-navigation-window';
 import {getTabKey} from '../helpers/get-tab-key';
 import {isSpecialTab} from '../helpers/is-special-tab';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
 import {
 	closedAllCanvasTabsStorageKey,
-	getNavigationWindow,
 	getRoute,
 	pushUrl,
 } from '../helpers/url-state';

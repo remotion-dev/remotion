@@ -1,7 +1,12 @@
+import {
+	normalizeHttpUrl,
+	type StudioElementLibrary,
+} from '@remotion/studio-shared';
 import type {ContextType} from 'react';
 import {flushSync} from 'react-dom';
 import type {CanvasContent} from 'remotion';
 import {Internals} from 'remotion';
+import {getElementLibrary} from '../helpers/element-libraries';
 import {getTabKey} from '../helpers/get-tab-key';
 import type {EditorPanel, EditorPanelsContext} from '../state/editor-panels';
 import type {useRevealBufferingHandle} from './buffering-diagnostics';
@@ -14,6 +19,7 @@ import {
 type PanelState = {
 	readonly compositions: readonly {id: string}[];
 	readonly staticFiles: readonly {name: string}[];
+	readonly elementLibraries: readonly StudioElementLibrary[];
 	readonly renderQueueActions: ContextType<typeof RenderQueueActionsContext>;
 	readonly revealBufferingHandle: ReturnType<typeof useRevealBufferingHandle>;
 	readonly isPreviewReady: () => boolean;
@@ -70,6 +76,8 @@ export const serializeContent = (content: CanvasContent) => {
 			return {type: content.type, compositionId: content.compositionId};
 		case 'asset':
 			return {type: content.type, assetPath: content.asset};
+		case 'element-library':
+			return {type: content.type, libraryUrl: content.libraryUrl};
 		case 'elements':
 		case 'settings':
 		case 'new':
@@ -263,7 +271,7 @@ export const getWebMcpTools = <State extends PanelState>({
 			name: 'open_tab',
 			title: 'Open Studio tab',
 			description:
-				'Open or select a composition, public asset, completed render output, Elements, Settings or the New tab in the specified panel. Use compositionId, assetPath or jobId for the corresponding type. Returns the updated workspace.',
+				'Open or select a composition, public asset, completed render output, Elements, element library, Settings or the New tab in the specified panel. Use compositionId, assetPath, jobId or libraryUrl for the corresponding type. Returns the updated workspace.',
 			inputSchema: {
 				type: 'object',
 				properties: {
@@ -275,6 +283,7 @@ export const getWebMcpTools = <State extends PanelState>({
 							'asset',
 							'output',
 							'elements',
+							'element-library',
 							'settings',
 							'new',
 						],
@@ -287,6 +296,10 @@ export const getWebMcpTools = <State extends PanelState>({
 						type: 'string',
 						description: 'An exact path relative to public/.',
 					},
+					libraryUrl: {
+						type: 'string',
+						description: 'The URL of a library in Saved or Explore.',
+					},
 					jobId: {
 						type: 'string',
 						description:
@@ -297,9 +310,21 @@ export const getWebMcpTools = <State extends PanelState>({
 				additionalProperties: false,
 			},
 			annotations: {readOnlyHint: false},
-			execute: ({panelId, type, compositionId, assetPath, jobId}) => {
+			execute: ({
+				panelId,
+				type,
+				compositionId,
+				assetPath,
+				jobId,
+				libraryUrl,
+			}) => {
 				const panel = getPanel(panelId);
-				const {compositions, staticFiles, renderQueueActions} = getState(panel);
+				const {
+					compositions,
+					staticFiles,
+					renderQueueActions,
+					elementLibraries,
+				} = getState(panel);
 				let content: CanvasContent;
 				switch (type) {
 					case 'composition': {
@@ -334,6 +359,16 @@ export const getWebMcpTools = <State extends PanelState>({
 						break;
 					}
 
+					case 'element-library': {
+						const url = normalizeHttpUrl(libraryUrl);
+						if (!url || !getElementLibrary(url, elementLibraries)) {
+							throw new Error('Supply a libraryUrl from Saved or Explore.');
+						}
+
+						content = {type, libraryUrl: url};
+						break;
+					}
+
 					case 'elements':
 					case 'settings':
 					case 'new':
@@ -341,7 +376,7 @@ export const getWebMcpTools = <State extends PanelState>({
 						break;
 					default:
 						throw new Error(
-							'type must be composition, asset, output, elements, settings or new.',
+							'type must be composition, asset, output, elements, element-library, settings or new.',
 						);
 				}
 
