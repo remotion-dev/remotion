@@ -75,7 +75,7 @@ export const CaptionTextEditor: React.FC<{
 	const listRef = useRef<HTMLDivElement>(null);
 	const cancelledBlurIndexes = useRef(new Set<number>());
 	const dirtyRef = useRef(false);
-	const pendingFocusIndex = useRef<number | null>(null);
+	const pendingFocusSelector = useRef<string | null>(null);
 	const latestRef = useRef({captions, onSave});
 	latestRef.current = {captions, onSave};
 	const captionRows = useMemo(() => {
@@ -162,18 +162,19 @@ export const CaptionTextEditor: React.FC<{
 	}, []);
 
 	useEffect(() => {
-		const index = pendingFocusIndex.current;
-		if (index === null) {
+		const selector = pendingFocusSelector.current;
+		if (selector === null) {
 			return;
 		}
 
-		pendingFocusIndex.current = null;
-		const input = listRef.current?.querySelector<HTMLInputElement>(
-			`[data-caption-index="${index}"]`,
-		);
-		input?.focus();
-		input?.setSelectionRange(1, 1);
-		input?.scrollIntoView({block: 'nearest'});
+		pendingFocusSelector.current = null;
+		const target = listRef.current?.querySelector<HTMLElement>(selector);
+		target?.focus();
+		if (target instanceof HTMLInputElement) {
+			target.setSelectionRange(1, 1);
+		}
+
+		target?.scrollIntoView({block: 'nearest'});
 	}, [captions]);
 
 	const splitCaption = useCallback(
@@ -222,7 +223,7 @@ export const CaptionTextEditor: React.FC<{
 
 			latestRef.current.captions = nextCaptions;
 			dirtyRef.current = true;
-			pendingFocusIndex.current = index + 1;
+			pendingFocusSelector.current = `[data-caption-index="${index + 1}"]`;
 			onChange(nextCaptions);
 			commitPending();
 		},
@@ -232,7 +233,11 @@ export const CaptionTextEditor: React.FC<{
 	return (
 		<div style={container}>
 			<div ref={listRef} style={list}>
-				{captions.length === 0 ? <div style={empty}>No captions</div> : null}
+				{captions.length === 0 ? (
+					<div data-caption-empty style={empty} tabIndex={-1}>
+						No captions
+					</div>
+				) : null}
 				{captionRows.map(({caption, key}, index) => {
 					const hasPageBreakAfter = Boolean(caption.pageBreakAfter);
 					const pageBreakTitle = hasPageBreakAfter
@@ -338,12 +343,24 @@ export const CaptionTextEditor: React.FC<{
 							>
 								<InlineAction
 									aria-label={`Delete caption ${index + 1}`}
+									data-caption-delete-index={index}
 									className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 									disabled={readOnly}
-									onClick={() => {
+									onClick={(event) => {
 										const nextCaptions = latestRef.current.captions.filter(
 											(_, captionIndex) => captionIndex !== index,
 										);
+										if (event.detail === 0) {
+											const nextIndex = Math.min(
+												index,
+												nextCaptions.length - 1,
+											);
+											pendingFocusSelector.current =
+												nextIndex < 0
+													? '[data-caption-empty]'
+													: `[data-caption-delete-index="${nextIndex}"]`;
+										}
+
 										latestRef.current.captions = nextCaptions;
 										dirtyRef.current = false;
 										onChange(nextCaptions);
