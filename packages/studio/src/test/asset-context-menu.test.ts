@@ -1,9 +1,11 @@
 import {expect, test} from 'bun:test';
+import {render} from '@testing-library/react';
+import {createElement} from 'react';
 import {
+	AssetFolderTree,
 	getAssetActionAvailability,
 	getAssetContextMenuItems,
 	getAssetFolderContextMenuItems,
-	getCanDragAsset,
 } from '../components/AssetSelectorItem';
 
 const noop = () => undefined;
@@ -197,16 +199,28 @@ test('disables file-manager actions in editable remotion.new', () => {
 });
 
 test('disables drag insertion in read-only Studio', () => {
-	expect(
-		getCanDragAsset({
-			readOnlyStudio: true,
-			relativePath: 'nested/video.mp4',
-		}),
-	).toBe(false);
-	expect(
-		getCanDragAsset({
-			readOnlyStudio: false,
-			relativePath: 'nested/video.mp4',
-		}),
-	).toBe(true);
+	for (const readOnlyStudio of [true, false]) {
+		const {getByRole, unmount} = render(
+			createElement(AssetFolderTree, {
+				item: {
+					files: [
+						{name: 'x.ts', src: '/x.ts', sizeInBytes: 1, lastModified: 0},
+					],
+					folders: [],
+				},
+				name: null,
+				parentFolder: null,
+				level: 0,
+				tabIndex: 0,
+				toggleFolder: noop,
+				dropLocation: null,
+				setDropLocation: noop,
+				readOnlyStudio,
+				uploadAssets: noop,
+			}),
+		);
+		const row = getByRole('group', {name: 'x.ts'});
+		expect(row.getAttribute('draggable')).toBe(String(!readOnlyStudio));
+		unmount();
+	}
 });

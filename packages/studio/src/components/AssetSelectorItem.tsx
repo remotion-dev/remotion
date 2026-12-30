@@ -1,4 +1,3 @@
-import {getAssetType} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -8,7 +7,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, staticFile, type StaticFile} from 'remotion';
+import {Internals, type StaticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {addAssetCacheBust} from '../helpers/add-asset-cache-bust';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
@@ -16,7 +15,6 @@ import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BACKGROUND, CURRENT_COLOR, WHITE_ALPHA_06} from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import type {AssetFolder, AssetStructure} from '../helpers/create-folder-tree';
-import {getStaticAsset} from '../helpers/detect-asset';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {
@@ -94,20 +92,6 @@ const inlineActionsStyle: React.CSSProperties = {
 
 const renderContextMenuAction: RenderInlineAction = (color) => {
 	return <EllipsisIcon svgProps={ellipsisIconStyle} fill={color} />;
-};
-
-export const getCanDragAsset = ({
-	readOnlyStudio,
-	relativePath,
-}: {
-	readOnlyStudio: boolean;
-	relativePath: string;
-}) => {
-	return (
-		!readOnlyStudio &&
-		(getAssetType({src: relativePath, contents: null}) !== null ||
-			getPreviewFileType(relativePath) === 'lut')
-	);
 };
 
 export const getAssetFolderContextMenuItems = ({
@@ -504,24 +488,6 @@ const AssetSelectorItem: React.FC<{
 		return false;
 	}, [canvasContent, relativePath]);
 
-	const [draggableStream, setDraggableStream] = useState<StaticFile | null>(
-		null,
-	);
-	const checkTransportStream = useCallback(() => {
-		if (readOnlyStudio || !relativePath.toLowerCase().endsWith('.ts')) {
-			return;
-		}
-
-		getStaticAsset(relativePath)
-			.then((asset) => {
-				setDraggableStream(asset ? item : null);
-			})
-			.catch(() => setDraggableStream(null));
-	}, [item, readOnlyStudio, relativePath]);
-	const canDragAsset =
-		getCanDragAsset({readOnlyStudio, relativePath}) ||
-		(!readOnlyStudio && draggableStream === item);
-
 	const rowRef = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		maybeScrollAssetSidebarRowIntoView({
@@ -546,14 +512,14 @@ const AssetSelectorItem: React.FC<{
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(
 		(e) => {
-			if (!canDragAsset) {
+			if (readOnlyStudio) {
 				e.preventDefault();
 				return;
 			}
 
 			setIsDragging(true);
 			e.dataTransfer.effectAllowed = 'copy';
-			const src = staticFile(relativePath);
+			const {src} = item;
 			const imageMetadata = getCachedImageMetadata(src);
 			const mediaMetadata =
 				getCachedMediaMetadata(
@@ -587,7 +553,7 @@ const AssetSelectorItem: React.FC<{
 				e.dataTransfer.setData(LUT_ASSET_DRAG_TYPE, '');
 			}
 		},
-		[canDragAsset, item.lastModified, previewFileType, relativePath],
+		[item, previewFileType, readOnlyStudio, relativePath],
 	);
 
 	const onDragEnd: React.DragEventHandler<HTMLDivElement> = useCallback(() => {
@@ -631,9 +597,7 @@ const AssetSelectorItem: React.FC<{
 					style={style}
 					className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
 					onClick={onClick}
-					onPointerEnter={checkTransportStream}
-					onFocus={checkTransportStream}
-					draggable={canDragAsset}
+					draggable={!readOnlyStudio}
 					onDragStart={onDragStart}
 					onDragEnd={onDragEnd}
 					tabIndex={tabIndex}
