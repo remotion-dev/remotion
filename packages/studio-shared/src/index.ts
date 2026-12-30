@@ -267,8 +267,9 @@ export {DEFAULT_BUFFER_STATE_DELAY_IN_MILLISECONDS} from './default-buffer-state
 export {
 	detectFileType,
 	getImageAssetType,
+	getImageFromHeader,
 	isImageFileType,
-	scanPngChunks,
+	scanImageHeader,
 	type FileDimensions,
 	type FileType,
 	type ImageFileType,

@@ -2,8 +2,9 @@ import {getAssetType, type AssetType} from '@remotion/sdk';
 import {
 	detectFileType,
 	getImageAssetType,
+	getImageFromHeader,
 	isImageFileType,
-	scanPngChunks,
+	scanImageHeader,
 	type ImageFileType,
 } from '@remotion/studio-shared';
 import {useEffect, useState} from 'react';
@@ -51,7 +52,7 @@ const createAssetRangeReader = (src: string) => {
 
 		const bytes = new Uint8Array(headerSize);
 		if (offset < position) {
-			// The next PNG chunk header straddles two reads.
+			// A JPEG segment or PNG chunk straddles two reads.
 			bytes.set(previous.subarray(offset - position));
 		}
 
@@ -88,36 +89,37 @@ const readAssetHeader = async (src: string, size: number | null) => {
 	const reader = createAssetRangeReader(src);
 	try {
 		const bytes = await reader.read(0);
-		const fileType = bytes && detectFileType(bytes);
-		const image = fileType && isImageFileType(fileType) ? fileType : null;
-		if (!bytes || image?.type !== 'png' || bytes.length === size) {
-			return {bytes, image};
+		if (!bytes) {
+			return {bytes, image: null};
+		}
+
+		let header = scanImageHeader(bytes, null);
+		if (!header) {
+			const fileType = detectFileType(bytes);
+			return {bytes, image: isImageFileType(fileType) ? fileType : null};
 		}
 
 		let offset = 0;
-		let result = scanPngChunks(bytes, 8);
-		while (typeof result === 'number') {
-			offset += result;
-			if (size !== null && offset + 8 > size) {
+		while (header.next && header.next.offset > 0) {
+			offset += header.next.offset;
+			if (size !== null && offset >= size) {
 				break;
 			}
 
 			const range = await reader.read(offset);
-			if (!range || range.length < 8) {
+			if (!range || range.length === 0) {
 				break;
 			}
 
-			result = scanPngChunks(range, 0);
+			const next = scanImageHeader(range, header);
+			if (!next) {
+				break;
+			}
+
+			header = next;
 		}
 
-		if (result === 'apng') {
-			return {
-				bytes,
-				image: {type: 'apng', dimensions: image.dimensions} as const,
-			};
-		}
-
-		return {bytes, image};
+		return {bytes, image: getImageFromHeader(header)};
 	} finally {
 		await reader.cancel();
 	}
