@@ -79,6 +79,57 @@ export const Root = () => <Composition id="MyComp" component={MyComposition} />;
 	).toHaveLength(2);
 });
 
+const positionedSolid = {
+	project: {
+		rootDir: '/',
+		files: {
+			'src/Root.tsx': `import {Composition} from 'remotion';
+export const Main = () => null;
+export const Root = () => <Composition id="Main" component={Main} />;
+`,
+		},
+	},
+	element: {type: 'solid', width: 128, height: 72, position: {x: 10, y: 20}},
+	target: {
+		type: 'composition',
+		compositionFile: 'src/Root.tsx',
+		compositionId: 'Main',
+	},
+} as const;
+
+test('positions a timed Solid only on its Sequence', () => {
+	const result = addElement({...positionedSolid, from: 30});
+	const output = result.changes[0].nextContents;
+
+	expect(output).toContain('<Sequence');
+	expect(output).toContain('from={30}');
+	expect(output).toContain("translate: '10px 20px'");
+	expect(output?.match(/translate:/g)).toHaveLength(1);
+	expect(output).toContain('<Solid width={128} height={72} color="gray" />');
+});
+
+test('positions an untimed Solid directly unless given a Sequence wrapper', () => {
+	const unwrapped = addElement(positionedSolid).changes[0].nextContents;
+	expect(unwrapped).not.toContain('<Sequence');
+	expect(unwrapped).toContain(
+		"style={{position: 'absolute', translate: '10px 20px'}}",
+	);
+
+	const wrapped = addElement({
+		...positionedSolid,
+		wrapInSequence: {
+			dimensions: null,
+			durationInFrames: null,
+			from: null,
+			name: null,
+			position: {x: 40, y: 50},
+		},
+	}).changes[0].nextContents;
+	expect(wrapped).toContain('<Sequence');
+	expect(wrapped).toContain("translate: '40px 50px'");
+	expect(wrapped).toContain('<Solid width={128} height={72} color="gray" />');
+});
+
 test('inserts a Solid as a sibling of a component root', () => {
 	const project = {
 		rootDir: '/',

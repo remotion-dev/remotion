@@ -167,7 +167,7 @@ export const createElementFromInsertable = ({
 				width: element.width,
 				height: element.height,
 				color: 'gray',
-				style: getPositionStyle(element.position),
+				...(positioned ? {style: getPositionStyle(element.position)} : {}),
 			},
 		});
 	} else if (element.type === 'text') {
