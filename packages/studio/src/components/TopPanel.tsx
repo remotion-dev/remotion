@@ -135,7 +135,7 @@ const TopPanelInner: React.FC<{
 					<RenderOutputMetadataProvider>
 						{canvasAndInspector}
 						{showInspector && floating ? (
-							<div style={floatingInspector}>
+							<div style={floatingInspector} data-canvas-drop-occluder>
 								<OptionsPanel readOnlyStudio={readOnlyStudio} />
 							</div>
 						) : null}

@@ -34,6 +34,7 @@ const createTimelineElements = () => {
 		loopRef,
 		sliderAreaRef,
 		scrollableRef,
+		timelineTracksRef: React.createRef<HTMLDivElement>(),
 		timelineVerticalScroll,
 		timelineRulerRef,
 		timelineViewportRef,

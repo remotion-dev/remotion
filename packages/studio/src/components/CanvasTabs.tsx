@@ -46,14 +46,14 @@ import {ActionTooltip} from './ActionTooltip';
 import {useAssetContextMenuItems} from './asset-context-menu';
 import {AssetFileIcon} from './AssetFileIcon';
 import {canvasTabsRef} from './CanvasTabsRef';
-import {
-	getCompositionDragPreviewMetadata,
-	parseCompositionDragData,
-} from './composition-drag-data';
 import {getCompositionContextMenuItems} from './composition-menu-items';
 import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
-import {isSupportedDropEvent} from './drop-handler-data';
+import {
+	getCompositionDragData,
+	isCompositionDragEvent,
+	isSupportedDropEvent,
+} from './drop-handler-data';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {InlineAction} from './InlineAction';
 import {fadingLabelStyle, WORKSPACE_CORNER_RADIUS} from './layout';
@@ -291,6 +291,7 @@ const CanvasTab: React.FC<{
 				tab.type !== 'composition' ||
 				window.remotion_isReadOnlyStudio ||
 				Array.from(event.dataTransfer.types).includes(canvasTabDragMimeType) ||
+				isCompositionDragEvent(event.nativeEvent) ||
 				!isSupportedDropEvent(event.nativeEvent) ||
 				dragFocusTimer.current !== null
 			) {
@@ -917,7 +918,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				if (
 					!isAsset &&
 					!dragTypes.includes(RENDER_OUTPUT_TAB_DRAG_MIME_TYPE) &&
-					getCompositionDragPreviewMetadata(event.dataTransfer.types) === null
+					!isCompositionDragEvent(event.nativeEvent)
 				) {
 					setDropIndex(null);
 					return;
@@ -982,7 +983,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				return;
 			}
 
-			const compositionDrag = parseCompositionDragData(event.dataTransfer);
+			const compositionDrag = getCompositionDragData(event.nativeEvent);
 			let content: CanvasContent;
 			if (
 				Array.from(event.dataTransfer.types).includes(

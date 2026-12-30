@@ -15,7 +15,11 @@ import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled'
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {SetSelectedModalContext} from '../../state/modals';
 import {handleCanvasCaptureDrop} from '../canvas-capture-drop';
-import {isFileDragEvent, isSupportedDropEvent} from '../drop-handler-data';
+import {
+	isCompositionDragEvent,
+	isFileDragEvent,
+	isSupportedDropEvent,
+} from '../drop-handler-data';
 import {
 	getEffectDragData,
 	isEffectDragOverTarget,
@@ -29,7 +33,7 @@ import {handleDrop} from '../handle-drop';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useSvgImportDialog} from '../SvgImportDialog';
-import {useTimelineRefs} from './timeline-refs';
+import {type TimelineRefs, useTimelineRefs} from './timeline-refs';
 import {getFrameFromTimelineDrop} from './timeline-scroll-logic';
 import {
 	createTrackDropPreview,
@@ -43,14 +47,24 @@ const isEventTargetInsideElement = (event: DragEvent, element: HTMLElement) => {
 	return event.target instanceof Node && element.contains(event.target);
 };
 
+const isTimelineDrop = (event: DragEvent, refs: TimelineRefs) => {
+	const timeline = refs.timelineVerticalScroll.current;
+	if (!timeline || !isEventTargetInsideElement(event, timeline)) {
+		return false;
+	}
+
+	if (isCompositionDragEvent(event)) {
+		const tracks = refs.timelineTracksRef.current;
+		return tracks !== null && isEventTargetInsideElement(event, tracks);
+	}
+
+	return isSupportedDropEvent(event);
+};
+
 export const useTimelineAssetDrop = () => {
 	const timelineRefs = useTimelineRefs();
-	const {
-		scrollableRef,
-		getTimelineContentWidth,
-		getCurrentFrame,
-		timelineVerticalScroll,
-	} = timelineRefs;
+	const {scrollableRef, getTimelineContentWidth, getCurrentFrame} =
+		timelineRefs;
 
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
@@ -134,14 +148,8 @@ export const useTimelineAssetDrop = () => {
 
 	const onAssetDragOver = useCallback(
 		(event: DragEvent) => {
-			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
-			if (
-				timeline === null ||
-				dataTransfer === null ||
-				!isSupportedDropEvent(event) ||
-				!isEventTargetInsideElement(event, timeline)
-			) {
+			if (dataTransfer === null || !isTimelineDrop(event, timelineRefs)) {
 				setAssetDropFrame(null);
 				trackPreview.current?.clear();
 				return;
@@ -221,21 +229,14 @@ export const useTimelineAssetDrop = () => {
 			videoConfig,
 			scrollableRef,
 			timelineRefs,
-			timelineVerticalScroll,
 		],
 	);
 
 	const onAssetDrop = useCallback(
 		async (event: DragEvent) => {
 			setAssetDropFrame(null);
-			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
-			if (
-				timeline === null ||
-				dataTransfer === null ||
-				!isSupportedDropEvent(event) ||
-				!isEventTargetInsideElement(event, timeline)
-			) {
+			if (dataTransfer === null || !isTimelineDrop(event, timelineRefs)) {
 				return;
 			}
 
@@ -361,7 +362,6 @@ export const useTimelineAssetDrop = () => {
 			setSelectedModal,
 			videoConfig,
 			timelineRefs,
-			timelineVerticalScroll,
 		],
 	);
 
