@@ -26,6 +26,7 @@ import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {getTabKey} from '../helpers/get-tab-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
+import {observeDragCleanup} from '../helpers/observe-drag-cleanup';
 import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-composition-operations';
 import {getRoute, getTabRoute, pushUrl, replaceUrl} from '../helpers/url-state';
 import {useApplyCompositionRename} from '../helpers/use-rename-composition';
@@ -46,14 +47,14 @@ import {ActionTooltip} from './ActionTooltip';
 import {useAssetContextMenuItems} from './asset-context-menu';
 import {AssetFileIcon} from './AssetFileIcon';
 import {canvasTabsRef} from './CanvasTabsRef';
-import {
-	getCompositionDragPreviewMetadata,
-	parseCompositionDragData,
-} from './composition-drag-data';
 import {getCompositionContextMenuItems} from './composition-menu-items';
 import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
-import {isSupportedDropEvent} from './drop-handler-data';
+import {
+	getCompositionDragData,
+	isCompositionDragEvent,
+	isSupportedDropEvent,
+} from './drop-handler-data';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {InlineAction} from './InlineAction';
 import {fadingLabelStyle, WORKSPACE_CORNER_RADIUS} from './layout';
@@ -266,17 +267,15 @@ const CanvasTab: React.FC<{
 		return () => controller.abort();
 	}, [assetMetadata, metadataTab, metadataVersion, tooltipHovered]);
 	const compositionMetadataRequested = useRef(false);
-	const dragFocusTimer = useRef<number | null>(null);
+	const dragFocusCleanup = useRef<(() => void) | null>(null);
 	const onCloseTab = useCallback(() => onClose(tab), [onClose, tab]);
 	const onCloseOtherTabs = useCallback(
 		() => onCloseOthers(tab),
 		[onCloseOthers, tab],
 	);
 	const cancelDragFocus = useCallback(() => {
-		if (dragFocusTimer.current !== null) {
-			window.clearTimeout(dragFocusTimer.current);
-			dragFocusTimer.current = null;
-		}
+		dragFocusCleanup.current?.();
+		dragFocusCleanup.current = null;
 	}, []);
 	useEffect(() => cancelDragFocus, [cancelDragFocus]);
 	useEffect(() => {
@@ -291,27 +290,30 @@ const CanvasTab: React.FC<{
 				tab.type !== 'composition' ||
 				window.remotion_isReadOnlyStudio ||
 				Array.from(event.dataTransfer.types).includes(canvasTabDragMimeType) ||
+				isCompositionDragEvent(event.nativeEvent) ||
 				!isSupportedDropEvent(event.nativeEvent) ||
-				dragFocusTimer.current !== null
+				dragFocusCleanup.current !== null
 			) {
 				return;
 			}
 
-			dragFocusTimer.current = window.setTimeout(() => {
-				dragFocusTimer.current = null;
+			const timer = window.setTimeout(() => {
+				cancelDragFocus();
 				onDragFocus(tab);
 			}, 500);
+			const stopObserving = observeDragCleanup(cancelDragFocus);
+			dragFocusCleanup.current = () => {
+				window.clearTimeout(timer);
+				stopObserving();
+			};
 		},
-		[onDragFocus, selected, tab],
+		[cancelDragFocus, onDragFocus, selected, tab],
 	);
 	const onDragLeave = useCallback(
 		(event: React.DragEvent<HTMLDivElement>) => {
-			const bounds = event.currentTarget.getBoundingClientRect();
 			if (
-				event.clientX < bounds.left ||
-				event.clientX > bounds.right ||
-				event.clientY < bounds.top ||
-				event.clientY > bounds.bottom
+				!(event.relatedTarget instanceof Node) ||
+				!event.currentTarget.contains(event.relatedTarget)
 			) {
 				cancelDragFocus();
 			}
@@ -887,9 +889,18 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			return;
 		}
 
-		window.addEventListener('dragend', onTabDragEnd);
-		return () => window.removeEventListener('dragend', onTabDragEnd);
-	}, [onTabDragEnd, showDropIndicator]);
+		return observeDragCleanup((event) => {
+			if (
+				event.type === 'drop' &&
+				event.target instanceof Node &&
+				scrollableRef.current?.contains(event.target)
+			) {
+				return;
+			}
+
+			setDropIndex(null);
+		});
+	}, [showDropIndicator]);
 
 	const onDragOver = useCallback(
 		(event: React.DragEvent<HTMLDivElement>) => {
@@ -921,7 +932,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				if (
 					!isAsset &&
 					!dragTypes.includes(RENDER_OUTPUT_TAB_DRAG_MIME_TYPE) &&
-					getCompositionDragPreviewMetadata(event.dataTransfer.types) === null
+					!isCompositionDragEvent(event.nativeEvent)
 				) {
 					setDropIndex(null);
 					return;
@@ -943,12 +954,9 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	);
 
 	const onDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-		const bounds = event.currentTarget.getBoundingClientRect();
 		if (
-			event.clientX < bounds.left ||
-			event.clientX > bounds.right ||
-			event.clientY < bounds.top ||
-			event.clientY > bounds.bottom
+			!(event.relatedTarget instanceof Node) ||
+			!event.currentTarget.contains(event.relatedTarget)
 		) {
 			setDropIndex(null);
 		}
@@ -986,7 +994,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 				return;
 			}
 
-			const compositionDrag = parseCompositionDragData(event.dataTransfer);
+			const compositionDrag = getCompositionDragData(event.nativeEvent);
 			let content: CanvasContent;
 			if (
 				Array.from(event.dataTransfer.types).includes(
@@ -1044,6 +1052,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			ref={scrollableRef}
 			className={`css-reset ${HORIZONTAL_SCROLLBAR_CLASSNAME} __remotion-canvas-tabs`}
 			style={titleBarContainer}
+			onDragEnter={onDragOver}
 			onDragOver={onDragOver}
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
