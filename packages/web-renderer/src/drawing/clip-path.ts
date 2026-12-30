@@ -321,10 +321,15 @@ export const getClipTemplate = (use: SVGUseElement) => {
 	return target && (isClipShape(target) || isClipText(target)) ? target : null;
 };
 
-// A shape can itself be clipped. Only move its clip into an isolated
-// mask when the referenced geometry is self-contained.
+// A shape or its clipPath can itself be clipped. Only copy a reference
+// into the isolated mask when its geometry is self-contained.
 export const getInnerClip = (node: Element, value: string) => {
-	if (!value.startsWith('url(') || (!isClipShape(node) && !isClipText(node)))
+	if (
+		!value.startsWith('url(') ||
+		(!(node instanceof SVGClipPathElement) &&
+			!isClipShape(node) &&
+			!isClipText(node))
+	)
 		return null;
 	const parsed = parseClipPath(value, new DOMRect());
 	if (parsed.type !== 'url') return null;
@@ -401,11 +406,12 @@ export const getSvgClipForPrecompositing = (
 			return null;
 	}
 
-	// HTML targets use an isolated SVG mask. Native clipPath painting
-	// unions overlapping shapes even when their winding directions differ.
+	// A single shape normally uses Path2D on SVG targets. A clip on its
+	// container needs the mask to intersect both paths, even for one shape.
 	if (
 		element instanceof HTMLElement ||
-		(filteredSvg && children.length === 1)
+		(filteredSvg && children.length === 1) ||
+		getInnerClip(resource, getComputedStyle(resource).clipPath)
 	) {
 		return children.every(
 			(node) =>

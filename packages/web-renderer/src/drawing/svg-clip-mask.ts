@@ -225,38 +225,47 @@ export const createSvgClipMask = ({
 		height,
 		scale: 1,
 	});
-	if (fill) {
-		target.replaceChildren(...fill.children);
-		target.style.backgroundColor = fill.background;
-	}
-
-	target.style.clipPath = 'url(#remotion-svg-clip)';
 
 	using _selectors = restoreClipSelectors(resource.ownerSVGElement);
 	const clip = resource.cloneNode(true) as SVGClipPathElement;
 	clip.id = 'remotion-svg-clip';
 	copyGeometry(resource, clip);
-	const factor =
-		resource.clipPathUnits.animVal === 2 ? 1 : scale * (cssZoom ?? 1);
-	if (factor !== 1) {
-		// Scale user coordinates about the viewport origin. CSS applies transforms
-		// around the clip's own origin, with individual translation on the outside.
-		// Move that origin and translation with the scaled geometry.
-		const {transform, transformOrigin, translate} = getComputedStyle(resource);
+	const scaleClip = (
+		source: SVGClipPathElement,
+		destination: SVGClipPathElement,
+	) => {
+		if (
+			source.clipPathUnits.animVal ===
+			SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX
+		)
+			return;
+		const factor = scale * (cssZoom ?? 1);
+		if (factor === 1) return;
+		// Use the individual scale property so the SVG transform attribute
+		// survives even when the computed transform is 'none'. Scale the
+		// origin and translation with the geometry.
+		const {
+			scale: authoredScale,
+			transformOrigin,
+			translate,
+		} = getComputedStyle(source);
+		const [x, y = x, z = ''] =
+			authoredScale === 'none' ? ['1'] : splitAtTopLevel(authoredScale, ' ');
 		const origin = splitAtTopLevel(transformOrigin, ' ');
 		const offset = translate === 'none' ? [] : splitAtTopLevel(translate, ' ');
 		const shift = [0, 1].map(
 			(axis) =>
 				`calc(${offset[axis] || '0px'} * ${factor} + ${origin[axis] || '0px'} * ${factor - 1})`,
 		);
-		clip.style.setProperty('translate', shift.join(' '), 'important');
-		clip.style.setProperty(
-			'transform',
-			`scale(${factor}) ${transform === 'none' ? '' : transform}`,
+		destination.style.setProperty('translate', shift.join(' '), 'important');
+		destination.style.setProperty(
+			'scale',
+			`calc(${x} * ${factor}) calc(${y} * ${factor}) ${z}`,
 			'important',
 		);
-	}
+	};
 
+	scaleClip(resource, clip);
 	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
 	const innerClips = new Map<SVGClipPathElement, string>();
 	const templates = new Map<SVGGeometryElement | SVGTextElement, SVGElement>();
@@ -294,6 +303,41 @@ export const createSvgClipMask = ({
 		(node): node is SVGTextElement => node instanceof SVGTextElement,
 	);
 	withScaffoldVisible(resource, () => {
+		const copyInnerClip = (inner: SVGClipPathElement, id: string) => {
+			const copy = inner.cloneNode(true) as SVGClipPathElement;
+			copy.id = id;
+			copyGeometry(inner, copy);
+			for (const [index, shape] of Array.from(inner.children).entries()) {
+				const copiedShape = copy.children[index] as SVGElement;
+				copyGeometry(shape as SVGElement, copiedShape);
+				const computed = getComputedStyle(shape);
+				copiedShape.style.clipRule = computed.clipRule;
+				copiedShape.style.visibility = computed.visibility;
+				copiedShape.style.display = computed.display;
+			}
+
+			defs.appendChild(copy);
+			return copy;
+		};
+
+		const containerClip = getInnerClip(
+			resource,
+			getComputedStyle(resource).clipPath,
+		);
+		if (containerClip) {
+			// Intersect the two clips in the target's coordinates. Nesting the
+			// definitions can apply the outer clip's transform to both paths.
+			const copy = copyInnerClip(containerClip, 'remotion-container-clip');
+			scaleClip(containerClip, copy);
+			clip.style.setProperty('clip-path', 'none', 'important');
+			const wrapper = target.cloneNode(false) as HTMLDivElement;
+			wrapper.style.clipPath = `url(#${copy.id})`;
+			target.replaceWith(wrapper);
+			wrapper.appendChild(target);
+			target.style.left = '0';
+			target.style.top = '0';
+		}
+
 		for (let i = 0; i < originals.length; i++) {
 			const original = originals[i] as SVGElement;
 			const style = getComputedStyle(original);
@@ -312,19 +356,7 @@ export const createSvgClipMask = ({
 				let id = innerClips.get(inner);
 				if (!id) {
 					id = `remotion-inner-clip-${innerClips.size}`;
-					const copy = inner.cloneNode(true) as SVGClipPathElement;
-					copy.id = id;
-					copyGeometry(inner, copy);
-					for (const [index, shape] of Array.from(inner.children).entries()) {
-						const copiedShape = copy.children[index] as SVGElement;
-						copyGeometry(shape as SVGElement, copiedShape);
-						const computed = getComputedStyle(shape);
-						copiedShape.style.clipRule = computed.clipRule;
-						copiedShape.style.visibility = computed.visibility;
-						copiedShape.style.display = computed.display;
-					}
-
-					defs.appendChild(copy);
+					copyInnerClip(inner, id);
 					innerClips.set(inner, id);
 				}
 
@@ -350,6 +382,13 @@ export const createSvgClipMask = ({
 			}
 		}
 	});
+
+	if (fill) {
+		target.replaceChildren(...fill.children);
+		target.style.backgroundColor = fill.background;
+	}
+
+	target.style.clipPath = 'url(#remotion-svg-clip)';
 
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);

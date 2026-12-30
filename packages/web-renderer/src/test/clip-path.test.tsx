@@ -42,6 +42,62 @@ test('measures side radii from the clip center on each axis', () => {
 	});
 });
 
+test('a clip on a clipPath intersects all shapes at export scale', async () => {
+	const scale = 2;
+	const still = await renderStillOnWeb({
+		composition: {
+			id: 'NestedClip',
+			width: 96,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<svg width="0" height="0" style={{position: 'absolute'}}>
+						<defs>
+							<clipPath id="stripe" transform="translate(20 8)">
+								<rect width={56} height={48} />
+							</clipPath>
+							<clipPath id="bars" clipPath="url(#stripe)">
+								<rect width={96} height={24} clipPath="url(#stripe)" />
+								<rect y={36} width={96} height={28} />
+							</clipPath>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							background: 'blue',
+							clipPath: 'url(#bars)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		scale,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await still.canvas()).getContext('2d')!;
+	const pixel = (x: number, y: number) =>
+		Array.from(ctx.getImageData(x * scale, y * scale, 1, 1).data);
+	const blue = [0, 0, 255, 255];
+	const white = [255, 255, 255, 255];
+
+	// The upper bar also references the stripe. Scale it only once.
+	expect(pixel(22, 10)).toEqual(blue);
+	expect(pixel(18, 10)).toEqual(white);
+	expect(pixel(22, 6)).toEqual(white);
+	expect(pixel(48, 30)).toEqual(white);
+	// The lower bar is clipped by the container alone.
+	expect(pixel(74, 54)).toEqual(blue);
+	expect(pixel(78, 54)).toEqual(white);
+	expect(pixel(74, 58)).toEqual(white);
+});
+
 test('renders circle and ellipse side radii like equivalent explicit lengths', async () => {
 	const pairs = [
 		['circle()', 'circle(40px)'],
