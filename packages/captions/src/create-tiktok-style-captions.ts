@@ -104,11 +104,10 @@ export const createTikTokStyleCaptions = ({
 			currentText !== '' &&
 			item.startMs - currentTo >= breakOnSilenceAfterMilliseconds;
 
-		const wordCount = currentText.trim()
-			? currentText.trim().split(/\s+/).length
-			: 0;
 		const exceedsWordLimit =
-			maxWordsPerPage !== undefined && wordCount >= maxWordsPerPage;
+			maxWordsPerPage !== undefined &&
+			currentText.trim() !== '' &&
+			currentText.trim().split(/\s+/).length >= maxWordsPerPage;
 
 		if (
 			startsWord &&
