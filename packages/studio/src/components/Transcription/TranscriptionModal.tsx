@@ -1168,6 +1168,7 @@ export const TranscriptionModal: React.FC<TranscriptionModalState> = ({
 								name="Caption styles"
 								url={libraryUrl}
 								context="captions"
+								onDragChange={null}
 								captionStyleSelection={captionStyleSelection}
 								onUrlChange={null}
 							/>

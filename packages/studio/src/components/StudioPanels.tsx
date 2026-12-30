@@ -2,6 +2,7 @@ import React, {
 	useCallback,
 	useContext,
 	useLayoutEffect,
+	useState,
 	useRef,
 	useEffect,
 } from 'react';
@@ -94,8 +95,12 @@ export const StudioPanels: React.FC<{
 		}
 	}, [closeLeftSidebarOverlay, selectedModal, canvasContent]);
 
+	const [draggingElement, setDraggingElement] = useState(false);
+	const hideEditor = library !== null && !draggingElement;
 	const libraryPanel = library ? (
 		<ElementLibraryModal
+			dragging={draggingElement}
+			onDragChange={setDraggingElement}
 			name={library.name}
 			url={library.url}
 			installState={
@@ -113,9 +118,9 @@ export const StudioPanels: React.FC<{
 				<WebMcpProvider>
 					<ForceSpecificCursor />
 					<div
-						style={{...content, visibility: library ? 'hidden' : undefined}}
-						inert={library !== null}
-						aria-hidden={library !== null}
+						style={{...content, visibility: hideEditor ? 'hidden' : undefined}}
+						inert={hideEditor}
+						aria-hidden={hideEditor}
 					>
 						<HigherZIndex
 							disabled={!leftSidebarOverlayOpen}
@@ -134,7 +139,7 @@ export const StudioPanels: React.FC<{
 							) : null}
 							<ExplorerSplitter
 								readOnlyStudio={readOnlyStudio}
-								hideSidebar={library !== null}
+								hideSidebar={hideEditor}
 							>
 								<ZIndexContext.Provider value={editorZIndex}>
 									<div ref={scroller} style={panelScroller}>

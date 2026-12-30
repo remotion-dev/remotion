@@ -248,6 +248,9 @@ export const ElementPage: React.FC<ElementPageProps> = ({
 									posterRef={posterRef}
 									showDragHandle={
 										isEmbeddedInStudio === false ||
+										(isEmbeddedInStudio === true &&
+											window.name ===
+												StudioProtocolInternals.elementLibraryFrameName) ||
 										(installStatus.type === 'error' &&
 											installStatus.code === 'no-installable-target')
 									}

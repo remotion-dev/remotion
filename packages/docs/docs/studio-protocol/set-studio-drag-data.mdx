@@ -52,6 +52,12 @@ Drag-and-drop lets the user choose the exact Studio tab, timeline position, and 
 
 A drag event has no reliable website provenance. Studio therefore labels the Element source as unverified. Also offer [`installInStudio()`](/docs/studio-protocol/install-in-studio) when possible so the user can choose between precise placement and an installation request with a displayed source.
 
+## Dragging from an embedded library<AvailableFrom v="4.0.553" /> {#studio-panels}
+
+From [Browse Elements](/docs/studio/browse-elements), drag an Element onto the preview to choose a position or onto the timeline to choose a start frame. Studio shows the drop position while dragging and asks for confirmation before installing.
+
+Some browsers block native drops from a library hosted on a different origin. To support these browsers, update your library to `@remotion/studio-protocol` v4.0.553 or later, then rebuild and redeploy it. The same `setStudioDragData()` call works inside and outside Studio.
+
 ## Arguments
 
 Pass an object with the following properties.
@@ -70,7 +76,7 @@ The protocol MIME type contains dimensions and duration metadata so Studio can s
 
 A `text/plain` fallback is also written so you can switch browser tabs while dragging an Element. The structured payload remains available through the protocol MIME type.
 
-`setStudioDragData()` does not call `setDragImage()`. The website owns the visual drag image.
+For native drags from a standalone website, the browser uses its default drag image unless the website calls `setDragImage()`.
 
 ## Compatibility
 

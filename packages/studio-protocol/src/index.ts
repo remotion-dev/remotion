@@ -19,6 +19,7 @@ import {
 } from './component-drag-data';
 import {makeDragData, parseDragData} from './drag-data';
 import {getDragPreviewMetadata} from './drag-preview-metadata';
+import {elementLibraryFrameName} from './drag-transport';
 import {
 	assertElementAssetReferences,
 	assertElementAssets,
@@ -142,6 +143,7 @@ export const StudioProtocolInternals = {
 	areComponentProps,
 	assertElementAssetReferences,
 	assertElementAssets,
+	elementLibraryFrameName,
 	isStaticFileRef,
 	getDragPreviewMetadata,
 	getElementComponentNameFromSourceCode,

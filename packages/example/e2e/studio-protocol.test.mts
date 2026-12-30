@@ -263,6 +263,11 @@ const CloseupPlaceholder = () => {
 	const externalLibraryRequests: string[] = [];
 	const studioProtocolRequests: string[] = [];
 	const context = await browser.newContext();
+	await context.route('http://localhost:*/api/studio-protocol', (route) =>
+		new URL(route.request().url()).origin === studioUrl
+			? route.continue()
+			: route.abort(),
+	);
 	context.on('request', (request) => {
 		if (new URL(request.url()).pathname.startsWith('/api/studio-protocol')) {
 			studioProtocolRequests.push(request.url());
@@ -400,14 +405,61 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(installInStudio).toBeVisible();
 		studioProtocolRequests.length = 0;
-		await installInStudio.click();
-
 		const dialog = studioPage.getByRole('dialog', {
 			name: 'Install Protocol Element',
 		});
-		await expect(dialog).toBeVisible();
-		await dialog.getByRole('button', {name: 'Cancel'}).click();
-		await expect(dialog).toHaveCount(0);
+		const compositionPanel = studioPage.getByRole('region', {
+			name: 'Editor',
+			exact: true,
+		});
+		const dragHandle = elementsFrame.getByText('Drag into Studio', {
+			exact: true,
+		});
+		for (const {target, preview} of [
+			{
+				target: compositionPanel.locator(
+					'.remotion-studio-composition-container',
+				),
+				preview: compositionPanel.getByTestId('composition-drop-preview'),
+			},
+			{
+				target: compositionPanel.locator('[data-timeline-scrollable="true"]'),
+				preview: compositionPanel.locator(
+					'[data-timeline-asset-drop-indicator]',
+				),
+			},
+		]) {
+			const start = await dragHandle.boundingBox();
+			if (!start) throw new Error('Expected visible drag endpoints');
+			await studioPage.mouse.move(
+				start.x + start.width / 2,
+				start.y + start.height / 2,
+			);
+			await studioPage.mouse.down();
+			await studioPage.mouse.move(
+				start.x + start.width / 2 + 15,
+				start.y + start.height / 2,
+				{steps: 3},
+			);
+			await expect(target).toBeVisible();
+			const end = await target.boundingBox();
+			if (!end) throw new Error('Expected a visible drop target');
+			await studioPage.mouse.move(
+				end.x + end.width / 2,
+				end.y + end.height / 2,
+				{steps: 20},
+			);
+			await expect(preview).toBeVisible();
+			await studioPage.mouse.up();
+			await expect(dialog).toBeVisible();
+
+			await expect(
+				dialog.getByText('Unverified drag-and-drop payload'),
+			).toBeVisible();
+			await dialog.getByRole('button', {name: 'Cancel'}).click();
+			await expect(dialog).toHaveCount(0);
+		}
+
 		await expect(elementsIframe).toBeVisible();
 		expect(externalLibraryRequests).toHaveLength(1);
 		expect(fs.existsSync(installedAsset)).toBe(false);
