@@ -9,6 +9,7 @@ import {
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {EnterIcon} from '../icons/enter';
+import {TrashIcon} from '../icons/trash';
 import {ActionTooltip} from './ActionTooltip';
 import {InlineAction} from './InlineAction';
 import {INSPECTOR_CONTROL_MARGIN} from './InspectorPanelLayout';
@@ -33,7 +34,7 @@ const row: React.CSSProperties = {
 	borderBottom: DIVIDER_BORDER,
 	display: 'grid',
 	gap: 8,
-	gridTemplateColumns: '100px minmax(0, 1fr) 24px',
+	gridTemplateColumns: '100px minmax(0, 1fr) 24px 24px',
 	paddingBlock: 5,
 	paddingLeft: 12,
 	paddingRight: INSPECTOR_CONTROL_MARGIN,
@@ -65,7 +66,9 @@ const formatMilliseconds = (milliseconds: number): number => {
 export const CaptionTextEditor: React.FC<{
 	readonly captions: Caption[];
 	readonly onChange: (captions: Caption[]) => void;
-	readonly onSave: ((captions: Caption[]) => void) | null;
+	readonly onSave:
+		| ((captions: Caption[], deletedIndex: number | null) => void)
+		| null;
 	readonly onCancel: (() => void) | null;
 	readonly readOnly: boolean;
 }> = React.memo(({captions, onChange, onSave, onCancel, readOnly}) => {
@@ -96,7 +99,7 @@ export const CaptionTextEditor: React.FC<{
 		}
 
 		dirtyRef.current = false;
-		latestRef.current.onSave?.(latestRef.current.captions);
+		latestRef.current.onSave?.(latestRef.current.captions, null);
 	}, []);
 
 	useEffect(() => {
@@ -324,6 +327,36 @@ export const CaptionTextEditor: React.FC<{
 										/>
 									)}
 									aria-label={pageBreakTitle}
+									variant={null}
+								/>
+							</ActionTooltip>
+							<ActionTooltip
+								label="Delete caption"
+								shortcut={null}
+								delay={800}
+								dismissOnClick
+							>
+								<InlineAction
+									aria-label={`Delete caption ${index + 1}`}
+									className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+									disabled={readOnly}
+									onClick={() => {
+										const nextCaptions = latestRef.current.captions.filter(
+											(_, captionIndex) => captionIndex !== index,
+										);
+										latestRef.current.captions = nextCaptions;
+										dirtyRef.current = false;
+										onChange(nextCaptions);
+										onSave?.(nextCaptions, index);
+									}}
+									renderAction={(color) => (
+										<TrashIcon
+											aria-hidden="true"
+											color={color}
+											focusable="false"
+											style={{height: 14, width: 14}}
+										/>
+									)}
 									variant={null}
 								/>
 							</ActionTooltip>

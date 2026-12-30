@@ -489,12 +489,14 @@ export const saveSequencePropsHandler: ApiHandler<
 									`${field}: ${patch.before[field as keyof typeof patch.before]}`,
 							)
 							.join(', '),
-						newValueString: changedFields
-							.map(
-								(field) =>
-									`${field}: ${patch.changes[field as keyof typeof patch.changes]}`,
-							)
-							.join(', '),
+						newValueString: patch.delete
+							? 'Deleted'
+							: changedFields
+									.map(
+										(field) =>
+											`${field}: ${patch.changes[field as keyof typeof patch.changes]}`,
+									)
+									.join(', '),
 					});
 				}
 			}

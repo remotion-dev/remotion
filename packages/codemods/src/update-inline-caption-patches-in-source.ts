@@ -1,6 +1,7 @@
 import type {Expression, ObjectExpression, ObjectProperty} from '@babel/types';
 import type {CaptionPatch} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
+import {recastLocToOffset} from './recast-loc-to-offset';
 import {findJsxElementNodeAtNodePath} from './sequence-props';
 import {parseAst} from './sequence-props/parse-ast';
 
@@ -305,6 +306,39 @@ const updateCaption = ({
 	}
 
 	const changedKeys = Object.keys(patch.changes);
+	if (patch.delete === true) {
+		if (changedKeys.length > 0 || patch.insertAfter !== null) {
+			throw new Error('Cannot edit or split a deleted caption');
+		}
+
+		if (!caption.loc) {
+			throw new Error('Could not locate the inline caption to delete');
+		}
+
+		const start = recastLocToOffset(input, caption.loc.start);
+		const end = recastLocToOffset(input, caption.loc.end);
+		const prefix = input.slice(0, start).trimEnd();
+		const previousLine = prefix.slice(prefix.lastIndexOf('\n') + 1);
+		const trivia =
+			input.slice(end).match(/^(?:\s|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)*/)?.[0] ??
+			'';
+		const separator = end + trivia.length;
+		return {
+			changedFields: ['text'],
+			replacements: [
+				{
+					start:
+						!previousLine.includes('//') &&
+						(prefix.endsWith(',') || prefix.endsWith('['))
+							? prefix.length
+							: start,
+					end: input[separator] === ',' ? separator + 1 : end,
+					value: '',
+				},
+			],
+		};
+	}
+
 	if (
 		(changedKeys.length === 0 && patch.insertAfter === null) ||
 		!changedKeys.every(isCaptionKey)
