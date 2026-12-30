@@ -91,15 +91,14 @@ export const parseImageSource = (
 	const direct = parseUrlFunction(image);
 	if (direct !== null) return {url: direct, density: 1};
 	if (!image.startsWith('image-set(') || !image.endsWith(')')) return null;
-	// Computed URL candidates only. Do not guess support for type() or
-	// convert gradients to URLs. Only the selected asset enters the loader.
-	let selected: Source | null = null;
+	// A generated image can compete with a URL at another density.
+	// Only the selected candidate needs to resolve to a URL.
+	let selected: {value: string; density: number} | null = null;
 	for (const candidate of splitAtTopLevel(image.slice(10, -1), ',')) {
 		const [value, descriptor = '1x', extra] = splitAtTopLevel(candidate, ' ');
 		if (!value) return null;
-		const url = parseUrlFunction(value);
 		const density = parseDensity(descriptor);
-		if (extra !== undefined || url === null || density === null) return null;
+		if (extra !== undefined || density === null) return null;
 		// Prefer the lowest sufficient density, or the largest available.
 		if (
 			!selected ||
@@ -107,10 +106,12 @@ export const parseImageSource = (
 				? density > selected.density
 				: density >= pixelRatio && density < selected.density)
 		)
-			selected = {url, density};
+			selected = {value, density};
 	}
 
-	return selected;
+	if (!selected) return null;
+	const url = parseUrlFunction(selected.value);
+	return url === null ? null : {url, density: selected.density};
 };
 
 // Chromium serializes type() after the density. Keep type selection
