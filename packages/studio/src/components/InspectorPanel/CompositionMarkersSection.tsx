@@ -230,8 +230,9 @@ const MarkerRow: React.FC<{
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)?.children?.status === 'static';
 	const editing = selected && canEditMarker && commentSelection !== null;
-	const content = comment ?? name ?? (track === null ? 'Adding marker…' : null);
+	const content = comment ?? name;
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
+	const rowStyle = selected && !commentSelection ? selectedRow : row;
 
 	useLayoutEffect(() => {
 		if (single) {
@@ -321,9 +322,10 @@ const MarkerRow: React.FC<{
 			ref={rowRef}
 			role="group"
 			aria-label={`Marker at ${time}`}
+			aria-busy={track === null}
 			{...{[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true'}}
 			className={selected ? '__remotion-selected-marker' : HOVERABLE_CLASS_NAME}
-			style={selected && !commentSelection ? selectedRow : row}
+			style={track === null ? {...rowStyle, opacity: 0.6} : rowStyle}
 		>
 			<ContextMenu
 				getItems={getInspectorMenu}
