@@ -14,7 +14,7 @@ import {
 	useDelayRender,
 } from 'remotion';
 import {delayMapRender} from './delay-map-render';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 import {useMapPremounting} from './use-map-premounting';
 
 export type MapHeatmapProps = InteractiveBaseProps &
@@ -69,6 +69,7 @@ const MapHeatmapDrawing = ({
 		radius: radiusIsDynamic ? null : radius,
 		weight,
 		zoomCompensation,
+		sourceId,
 	});
 
 	optionsRef.current = {
@@ -88,31 +89,24 @@ const MapHeatmapDrawing = ({
 	};
 
 	useEffect(() => {
-		if (!map || !optionsRef.current) {
+		if (!isMapActive(map) || !optionsRef.current) {
 			return;
 		}
 
-		const loadingHandle = delayRender(`Loading MapTiler heatmap ${layerId}`);
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
-
-			hasFinished = true;
-			continueRender(loadingHandle);
-		};
-
 		layerIdsRef.current = helpers.addHeatmap(map, optionsRef.current);
 		applyPremountVisibility();
-		map.once('idle', finish);
-		map.triggerRepaint();
+		const finish = delayMapRender({
+			continueRender,
+			delayRender,
+			label: `Loading MapTiler heatmap ${layerId}`,
+			map,
+		});
 
 		return () => {
-			map.off('idle', finish);
 			finish();
 			const ids = layerIdsRef.current;
-			if (!ids) {
+			layerIdsRef.current = null;
+			if (!ids || !isMapActive(map)) {
 				return;
 			}
 
@@ -124,8 +118,12 @@ const MapHeatmapDrawing = ({
 				map.removeSource(ids.heatmapSourceId);
 			}
 
-			layerIdsRef.current = null;
-			map.triggerRepaint();
+			delayMapRender({
+				continueRender,
+				delayRender,
+				label: `Removing MapTiler heatmap ${layerId}`,
+				map,
+			});
 		};
 	}, [
 		applyPremountVisibility,
@@ -138,13 +136,16 @@ const MapHeatmapDrawing = ({
 	]);
 
 	useEffect(() => {
-		if (!map || typeof data === 'string') {
+		if (!isMapActive(map) || typeof data === 'string') {
 			return;
 		}
 
 		const ids = layerIdsRef.current;
-		if (ids && map.getSource(ids.heatmapSourceId)) {
-			(map.getSource(ids.heatmapSourceId) as GeoJSONSource).setData(data);
+		const source = ids
+			? map.getSource<GeoJSONSource>(ids.heatmapSourceId)
+			: null;
+		if (source) {
+			source.setData(data);
 			return delayMapRender({
 				continueRender,
 				delayRender,
@@ -155,7 +156,7 @@ const MapHeatmapDrawing = ({
 	}, [continueRender, data, delayRender, layerId, map]);
 
 	useEffect(() => {
-		if (!map) {
+		if (!isMapActive(map)) {
 			return;
 		}
 

@@ -1,12 +1,13 @@
 import {
 	config as maptilerConfig,
+	MapMLGL,
 	MapStyle,
 	Map as MapTilerMap,
 	type MapOptions,
 } from '@maptiler/sdk';
 import '@maptiler/sdk/style.css';
 import type {ComponentType, CSSProperties, FC, ReactNode} from 'react';
-import {useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
 	Interactive,
 	Internals,
@@ -18,7 +19,7 @@ import {
 	type InteractivitySchema,
 	type SequenceControls,
 } from 'remotion';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 
 export type MapViewportMapOptions = Omit<
 	MapOptions,
@@ -226,6 +227,46 @@ type MapViewportContentProps = Omit<
 	readonly style?: CSSProperties;
 };
 
+class RemotionMap extends MapTilerMap {
+	override setStyle(...args: Parameters<MapTilerMap['setStyle']>): this {
+		// MapLibre's remove() passes null to clear the style. MapTiler would load a fallback.
+		if (args[0] === null) {
+			MapMLGL.prototype.setStyle.call(this, null);
+			return this;
+		}
+
+		return super.setStyle(...args);
+	}
+
+	override getLayersOrder() {
+		// MapTiler can query layers from an idle callback after remove().
+		return this.style ? super.getLayersOrder() : [];
+	}
+
+	override removeLayer(id: string): this {
+		// MapTiler 4.2.1 removes the halo even on its first initialization.
+		if (id === this.getHalo()?.id && !this.style?.getLayer(id)) {
+			return this;
+		}
+
+		return super.removeLayer(id);
+	}
+
+	override addLayer(...args: Parameters<MapTilerMap['addLayer']>): this {
+		// A late halo or space layer would make MapLibre create a new style.
+		if (this._removed) {
+			return this;
+		}
+
+		// The halo's animation loop keeps repainting after removal.
+		if (args[0] === this.getHalo()) {
+			this.disableHaloAnimations();
+		}
+
+		return super.addLayer(...args);
+	}
+}
+
 const MapViewportContent: FC<MapViewportContentProps> = ({
 	apiKey,
 	style,
@@ -236,7 +277,7 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 	children,
 	language,
 	mapOptions,
-	mapStyle = MapStyle.BASIC,
+	mapStyle: passedMapStyle = MapStyle.BASIC,
 	onMapReady,
 	paddingBottom = 0,
 	paddingLeft = 0,
@@ -264,20 +305,25 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		pitch,
 		zoom,
 	});
+	// The SDK accepts JSON strings for custom styles. Its named style presets are circular objects.
+	const mapStyle = useMemo(
+		() =>
+			typeof passedMapStyle === 'object' && 'version' in passedMapStyle
+				? JSON.stringify(passedMapStyle)
+				: passedMapStyle,
+		[passedMapStyle],
+	);
+	const styleOptions = useMemo(
+		() => ({administrativeBorders, mapStyle, showLabels}),
+		[administrativeBorders, mapStyle, showLabels],
+	);
 	const initialMapOptionsRef = useRef({
-		administrativeBorders,
 		language,
 		mapOptions,
-		mapStyle,
 		projection,
-		showLabels,
+		styleOptions,
 		terrain,
 		terrainExaggeration,
-	});
-	const lastMapStyleRef = useRef(mapStyle);
-	const lastLayerVisibilityRef = useRef({
-		administrativeBorders,
-		showLabels,
 	});
 	const onMapReadyRef = useRef(onMapReady);
 	onMapReadyRef.current = onMapReady;
@@ -286,7 +332,12 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		map: MapTilerMap;
 		handle: number;
 	} | null>(null);
-	const map = videoEnabled && loadedMap?.map.style ? loadedMap.map : null;
+	const [loadedStyle, setLoadedStyle] = useState(styleOptions);
+	const activeMap =
+		videoEnabled && loadedMap && isMapActive(loadedMap.map)
+			? loadedMap.map
+			: null;
+	const map = loadedStyle === styleOptions ? activeMap : null;
 	const [cameraRevision, setCameraRevision] = useState(0);
 	const [styleRevision, setStyleRevision] = useState(0);
 	const contextValue = useMemo(
@@ -307,15 +358,10 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		let cancelled = false;
 		const initialCamera = initialCameraRef.current;
 		const initialOptions = initialMapOptionsRef.current;
-		lastMapStyleRef.current = initialOptions.mapStyle;
-		lastLayerVisibilityRef.current = {
-			administrativeBorders: initialOptions.administrativeBorders,
-			showLabels: initialOptions.showLabels,
-		};
 		maptilerConfig.telemetry = false;
 		// Keep MapTiler's logo and attribution visible:
 		// https://docs.maptiler.com/guides/map-design/attribution/remove-attribution/
-		const mapInstance = new MapTilerMap({
+		const mapInstance = new RemotionMap({
 			fullscreenControl: false,
 			geolocateControl: false,
 			navigationControl: false,
@@ -335,7 +381,7 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 			language: initialOptions.language,
 			pitch: initialCamera.pitch,
 			projection: initialOptions.projection,
-			style: initialOptions.mapStyle,
+			style: initialOptions.styleOptions.mapStyle,
 			terrain: initialOptions.terrain,
 			terrainExaggeration: initialOptions.terrainExaggeration,
 			zoom: initialCamera.zoom,
@@ -348,30 +394,32 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		});
 		mapRef.current = mapInstance;
 
-		mapInstance.on('load', () => {
+		const onIdle = () => {
 			if (cancelled) {
 				return;
 			}
 
-			stripStyleLayers({
-				administrativeBorders: initialOptions.administrativeBorders,
-				map: mapInstance,
-				showLabels: initialOptions.showLabels,
-			});
+			setLoadedStyle(initialOptions.styleOptions);
+			setLoadedMap({map: mapInstance, handle: loadingHandle});
+			onMapReadyRef.current?.(mapInstance);
+		};
 
-			mapInstance.once('idle', () => {
-				if (cancelled) {
-					return;
-				}
+		const onLoad = () => {
+			if (cancelled) {
+				return;
+			}
 
-				setLoadedMap({map: mapInstance, handle: loadingHandle});
-				onMapReadyRef.current?.(mapInstance);
-			});
+			stripStyleLayers({...initialOptions.styleOptions, map: mapInstance});
+			mapInstance.once('idle', onIdle);
 			mapInstance.triggerRepaint();
-		});
+		};
+
+		mapInstance.once('load', onLoad);
 
 		return () => {
 			cancelled = true;
+			mapInstance.off('load', onLoad);
+			mapInstance.off('idle', onIdle);
 			setLoadedMap(null);
 			mapInstance.remove();
 			mapRef.current = null;
@@ -386,7 +434,7 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 	}, [continueRender, loadedMap]);
 
 	useLayoutEffect(() => {
-		if (!map || !map.style) {
+		if (!isMapActive(map)) {
 			return;
 		}
 
@@ -456,67 +504,62 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 	]);
 
 	useLayoutEffect(() => {
-		if (
-			!map ||
-			!map.style ||
-			(lastMapStyleRef.current === mapStyle &&
-				lastLayerVisibilityRef.current.showLabels === showLabels &&
-				lastLayerVisibilityRef.current.administrativeBorders ===
-					administrativeBorders)
-		) {
+		if (!activeMap || map) {
 			return;
 		}
 
-		const styleHandle = delayRender('Updating MapTiler style');
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
+		const handle = delayRender('Updating MapTiler style');
+		return () => continueRender(handle);
+	}, [activeMap, continueRender, delayRender, map]);
 
-			hasFinished = true;
-			lastMapStyleRef.current = mapStyle;
-			lastLayerVisibilityRef.current = {
-				administrativeBorders,
-				showLabels,
-			};
+	useEffect(() => {
+		if (!isMapActive(activeMap) || map) {
+			return;
+		}
+
+		const onIdle = () => {
+			setLoadedStyle(styleOptions);
 			setStyleRevision((revision) => revision + 1);
-			continueRender(styleHandle);
 		};
 
 		const onStyleLoad = () => {
-			stripStyleLayers({administrativeBorders, map, showLabels});
-			map.once('idle', finish);
-			map.triggerRepaint();
+			stripStyleLayers({...styleOptions, map: activeMap});
+			activeMap.once('idle', onIdle);
+			activeMap.triggerRepaint();
 		};
 
-		map.once('style.load', onStyleLoad);
-		map.setStyle(mapStyle ?? null);
-		map.triggerRepaint();
+		const applyStyle = () => {
+			// MapLibre can apply a style diff synchronously without emitting style.load.
+			activeMap.setStyle(styleOptions.mapStyle);
+			if (activeMap.getStyle()) {
+				onStyleLoad();
+			} else {
+				activeMap.once('style.load', onStyleLoad);
+			}
+		};
+
+		if (activeMap.getStyle()) {
+			applyStyle();
+		} else {
+			activeMap.once('style.load', applyStyle);
+		}
 
 		return () => {
-			map.off('style.load', onStyleLoad);
-			map.off('idle', finish);
-			finish();
+			activeMap.off('style.load', applyStyle);
+			activeMap.off('style.load', onStyleLoad);
+			activeMap.off('idle', onIdle);
 		};
-	}, [
-		administrativeBorders,
-		continueRender,
-		delayRender,
-		map,
-		mapStyle,
-		showLabels,
-	]);
+	}, [activeMap, map, styleOptions]);
 
 	useLayoutEffect(() => {
-		if (map?.style && language) {
+		if (isMapActive(map) && language) {
 			map.setLanguage(language);
 			map.triggerRepaint();
 		}
 	}, [language, map]);
 
 	useLayoutEffect(() => {
-		if (!map || !map.style) {
+		if (!isMapActive(map)) {
 			return;
 		}
 
@@ -530,7 +573,7 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 	}, [map, terrain, terrainExaggeration]);
 
 	useLayoutEffect(() => {
-		if (map?.style && projection) {
+		if (isMapActive(map) && projection) {
 			map.setProjection(projection, {persist: true});
 			map.triggerRepaint();
 		}

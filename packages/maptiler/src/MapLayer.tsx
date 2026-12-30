@@ -8,7 +8,8 @@ import {
 	type InteractiveBaseProps,
 	type InteractivePremountProps,
 } from 'remotion';
-import {MapTilerContext} from './MapTilerContext';
+import {delayMapRender} from './delay-map-render';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 
 export type MapLayerProps = InteractiveBaseProps &
 	Pick<InteractivePremountProps, 'premountFor' | 'postmountFor'> & {
@@ -36,20 +37,9 @@ const MapLayerContent = ({beforeId, layer: passedLayer}: MapLayerProps) => {
 	const {continueRender, delayRender} = useDelayRender();
 
 	useEffect(() => {
-		if (!map || !map.style) {
+		if (!isMapActive(map)) {
 			return;
 		}
-
-		const loadingHandle = delayRender(`Drawing MapTiler layer ${layer.id}`);
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
-
-			hasFinished = true;
-			continueRender(loadingHandle);
-		};
 
 		const previousLayer = previousLayerRef.current;
 		const existingLayer = map.getLayer(layer.id);
@@ -118,13 +108,12 @@ const MapLayerContent = ({beforeId, layer: passedLayer}: MapLayerProps) => {
 		}
 
 		previousLayerRef.current = layer;
-		map.once('idle', finish);
-		map.triggerRepaint();
-
-		return () => {
-			map.off('idle', finish);
-			finish();
-		};
+		return delayMapRender({
+			continueRender,
+			delayRender,
+			label: `Drawing MapTiler layer ${layer.id}`,
+			map,
+		});
 	}, [beforeId, continueRender, delayRender, layer, map, styleRevision]);
 
 	useEffect(() => {
@@ -133,16 +122,21 @@ const MapLayerContent = ({beforeId, layer: passedLayer}: MapLayerProps) => {
 		}
 
 		return () => {
-			if (!map.style) {
+			if (!isMapActive(map)) {
 				return;
 			}
 
 			if (map.getLayer(layer.id)) {
 				map.removeLayer(layer.id);
-				map.triggerRepaint();
+				delayMapRender({
+					continueRender,
+					delayRender,
+					label: `Removing MapTiler layer ${layer.id}`,
+					map,
+				});
 			}
 		};
-	}, [layer.id, map]);
+	}, [continueRender, delayRender, layer.id, map]);
 
 	return null;
 };

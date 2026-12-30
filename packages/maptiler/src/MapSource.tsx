@@ -1,9 +1,5 @@
-import type {
-	GeoJSONSource,
-	GeoJSONSourceSpecification,
-	SourceSpecification,
-} from '@maptiler/sdk';
-import {useContext, useEffect, useRef, type ReactNode} from 'react';
+import type {GeoJSONSource, SourceSpecification} from '@maptiler/sdk';
+import {useContext, useLayoutEffect, useRef, type ReactNode} from 'react';
 import {
 	Freeze,
 	Sequence,
@@ -13,7 +9,7 @@ import {
 	type InteractivePremountProps,
 } from 'remotion';
 import {delayMapRender} from './delay-map-render';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 
 export type MapSourceProps = InteractiveBaseProps &
 	Pick<InteractivePremountProps, 'premountFor' | 'postmountFor'> & {
@@ -28,38 +24,30 @@ const MapSourceContent = ({children, id, source}: MapSourceProps) => {
 	const {continueRender, delayRender} = useDelayRender();
 	sourceRef.current = source;
 
-	useEffect(() => {
-		if (!map || !map.style) {
+	useLayoutEffect(() => {
+		if (!isMapActive(map)) {
 			return;
 		}
-
-		const loadingHandle = delayRender(`Loading MapTiler source ${id}`);
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
-
-			hasFinished = true;
-			continueRender(loadingHandle);
-		};
 
 		if (!map.getSource(id)) {
 			map.addSource(id, sourceRef.current);
 		}
 
-		map.once('idle', finish);
-		map.triggerRepaint();
+		const finish = delayMapRender({
+			continueRender,
+			delayRender,
+			label: `Loading MapTiler source ${id}`,
+			map,
+		});
 
 		return () => {
-			map.off('idle', finish);
 			finish();
 
-			if (!map.style) {
+			if (!isMapActive(map)) {
 				return;
 			}
 
-			for (const layer of map.getStyle().layers ?? []) {
+			for (const layer of map.getStyle()?.layers ?? []) {
 				if (
 					'source' in layer &&
 					layer.source === id &&
@@ -73,21 +61,26 @@ const MapSourceContent = ({children, id, source}: MapSourceProps) => {
 				map.removeSource(id);
 			}
 
-			map.triggerRepaint();
+			delayMapRender({
+				continueRender,
+				delayRender,
+				label: `Removing MapTiler source ${id}`,
+				map,
+			});
 		};
 	}, [continueRender, delayRender, id, map, styleRevision]);
 
-	useEffect(() => {
-		if (!map || !map.style || source.type !== 'geojson') {
+	useLayoutEffect(() => {
+		if (!isMapActive(map) || source.type !== 'geojson') {
 			return;
 		}
 
-		const existingSource = map.getSource(id) as GeoJSONSource | undefined;
+		const existingSource = map.getSource<GeoJSONSource>(id);
 		if (!existingSource) {
 			return;
 		}
 
-		existingSource.setData((source as GeoJSONSourceSpecification).data);
+		existingSource.setData(source.data);
 		return delayMapRender({
 			continueRender,
 			delayRender,
