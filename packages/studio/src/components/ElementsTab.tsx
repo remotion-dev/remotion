@@ -122,6 +122,7 @@ const banner: React.CSSProperties = {
 };
 
 const action: React.CSSProperties = {
+	display: 'flex',
 	position: 'absolute',
 	right: 9,
 	bottom: 10,
