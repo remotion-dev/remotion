@@ -126,11 +126,9 @@ const libraryReorderMimeType = 'application/remotion-element-library-reorder';
 export const ElementLibraryModal: React.FC<{
 	readonly name: string;
 	readonly url: string;
-	readonly dragging: boolean;
-	readonly onDragChange: (dragging: boolean) => void;
 	readonly installState: ElementInstallModalState | null;
 	readonly confirmationState: ConfirmationDialogState | null;
-}> = ({name, url, dragging, onDragChange, installState, confirmationState}) => {
+}> = ({name, url, installState, confirmationState}) => {
 	const {getPortal} = useZIndex();
 	const sidebarRef = useRef<HTMLElement>(null);
 	const sidebarSize = PlayerInternals.useElementSize(sidebarRef, {
@@ -219,7 +217,6 @@ export const ElementLibraryModal: React.FC<{
 	return (
 		<StudioPanel
 			ariaLabel="Elements"
-			hiddenForDrag={dragging}
 			headerContent={
 				<div style={urlBar}>
 					<input
@@ -433,7 +430,6 @@ export const ElementLibraryModal: React.FC<{
 						context={null}
 						captionStyleSelection={null}
 						onUrlChange={setIframeUrl}
-						onDragChange={onDragChange}
 					/>
 				</div>
 			</div>

@@ -66,10 +66,9 @@ const backButton: React.CSSProperties = {
 export const StudioPanel: React.FC<{
 	readonly children: React.ReactNode;
 	readonly ariaLabel: string;
-	readonly hiddenForDrag: boolean;
 	readonly headerContent: React.ReactNode;
 	readonly sidebarWidth: number | null;
-}> = ({children, ariaLabel, headerContent, sidebarWidth, hiddenForDrag}) => {
+}> = ({children, ariaLabel, headerContent, sidebarWidth}) => {
 	const {getPortal} = useZIndex();
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const goBack = useCallback(() => {
@@ -87,11 +86,7 @@ export const StudioPanel: React.FC<{
 			className="css-reset"
 			role="dialog"
 			aria-label={ariaLabel}
-			style={
-				hiddenForDrag
-					? {...fullscreenPanel, opacity: 0, pointerEvents: 'none'}
-					: fullscreenPanel
-			}
+			style={fullscreenPanel}
 			onPointerDown={onPointerDown}
 		>
 			<div style={header}>

@@ -120,7 +120,7 @@ Create one payload and use it for both actions in the browser:
 - An Install in Studio button that calls [`installInStudio()`](/docs/studio-protocol/install-in-studio).
 - Dragging the component into Studio with [`setStudioDragData()`](/docs/studio-protocol/set-studio-drag-data).
 
-Keep Elements draggable when Studio embeds your library in [Browse Elements](/docs/studio/browse-elements). Users can [drag an Element onto the preview or timeline](/docs/studio-protocol/set-studio-drag-data#studio-panels). Use [`isInsideStudio()`](/docs/studio-protocol/is-inside-studio) to hide redundant navigation.
+When Studio embeds your library in Browse Elements, use [`isInsideStudio()`](/docs/studio-protocol/is-inside-studio) to hide actions that are redundant inside the Studio iframe.
 
 #### Fallbacks
 

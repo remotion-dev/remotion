@@ -426,8 +426,7 @@ export const ElementInstallRequestHandler: FC = () => {
 					type: 'element-install',
 					currentPlan,
 					library:
-						(activeRequest.source.type === 'studio-protocol' ||
-							activeRequest.source.type === 'drag-and-drop') &&
+						activeRequest.source.type === 'studio-protocol' &&
 						modal?.type === 'element-library'
 							? modal
 							: null,

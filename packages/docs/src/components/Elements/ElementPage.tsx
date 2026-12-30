@@ -246,14 +246,6 @@ export const ElementPage: React.FC<ElementPageProps> = ({
 									loading={installStatus.type === 'installing'}
 									onClick={installElement}
 									posterRef={posterRef}
-									showDragHandle={
-										isEmbeddedInStudio === false ||
-										(isEmbeddedInStudio === true &&
-											window.name ===
-												StudioProtocolInternals.elementLibraryFrameName) ||
-										(installStatus.type === 'error' &&
-											installStatus.code === 'no-installable-target')
-									}
 									sourceCode={sourceCode}
 								/>
 							</div>
