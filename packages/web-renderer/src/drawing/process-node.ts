@@ -79,6 +79,7 @@ import {
 import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
+import {canPaintInlineShadows} from './rounded-fill';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {drawSvgFilterImage} from './svg-filter-image';
@@ -738,6 +739,12 @@ export const processNode = async ({
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		// A single cached box would paint across the spaces between lines.
+		!(
+			transforms.inlineFragments &&
+			transforms.inlineFragments.length > 1 &&
+			canPaintInlineShadows(computedStyle)
+		) &&
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&

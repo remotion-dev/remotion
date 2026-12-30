@@ -1,5 +1,7 @@
-import {splitAtTopLevel} from './background-image-rect';
-import type {BorderRadiusCorners} from './border-radius';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
+import {parseBorderRadius, type BorderRadiusCorners} from './border-radius';
+import {drawBorderRadius, getShadowOutsets} from './draw-box-shadow';
+import {drawRoundedRectPath} from './draw-rounded';
 import {isLocalLayer} from './inset-paint';
 import {parseImageSource} from './parse-image-source';
 import {
@@ -33,6 +35,21 @@ const cache = new WeakMap<
 	{key: string; backgrounds: string[]; image: HTMLImageElement}
 >();
 
+const clonesInlineDecoration = (style: CSSStyleDeclaration) =>
+	(style.getPropertyValue('box-decoration-break') ||
+		style.getPropertyValue('-webkit-box-decoration-break')) === 'clone';
+
+export const canPaintInlineShadows = (style: CSSStyleDeclaration) =>
+	style.boxShadow !== 'none' &&
+	style.backgroundImage === 'none' &&
+	style.borderWidth === '0px' &&
+	style.outlineStyle === 'none' &&
+	style.writingMode === 'horizontal-tb' &&
+	style.backdropFilter === 'none';
+
+const maxSide = 8192;
+const maxPixels = 16 * 1024 ** 2;
+
 // An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
 	decoration,
@@ -57,12 +74,16 @@ export const drawRoundedFill = async ({
 	rect: DOMRect;
 }) => {
 	const slices = decoration?.slices ?? null;
+	const zoom = element.currentCSSZoom ?? 1;
+	const clone = slices && clonesInlineDecoration(style) ? slices : null;
+	const lineShadows = slices !== null && canPaintInlineShadows(style);
+
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
-	if (slices) {
+	if (slices && !(lineShadows && clone)) {
 		if (
 			style.writingMode !== 'horizontal-tb' ||
-			(element.currentCSSZoom ?? 1) !== 1 ||
+			(zoom !== 1 && !lineShadows) ||
 			!slices.length ||
 			slices.some(
 				(r) =>
@@ -78,6 +99,109 @@ export const drawRoundedFill = async ({
 			slices.reduce((sum, r) => sum + r.width, 0),
 			slices[0].height,
 		);
+	}
+
+	const drawStrip = (
+		source: HTMLImageElement | OffscreenCanvas,
+		lines: readonly DOMRect[],
+		ink: ReturnType<typeof getShadowOutsets> | null,
+	) => {
+		const rtl = style.direction === 'rtl';
+		let offset = 0;
+		// Only the two unbroken edges have ink outside the line boxes.
+		for (const [i, line] of lines.entries()) {
+			const leftInk = ink && i === (rtl ? lines.length - 1 : 0) ? ink.x : 0;
+			const rightInk =
+				ink && i === (rtl ? 0 : lines.length - 1) ? ink.right : 0;
+			const span = leftInk + line.width + rightInk;
+			ctx.drawImage(
+				source,
+				rtl ? source.width - offset - span : offset,
+				0,
+				span,
+				source.height,
+				line.left - leftInk,
+				line.top - (ink?.y ?? 0),
+				span,
+				source.height,
+			);
+			offset += span;
+		}
+	};
+
+	if (slices && lineShadows) {
+		const radius = scalePixelLengths(style.borderRadius, zoom);
+		const paint = (
+			target: OffscreenCanvasRenderingContext2D,
+			line: DOMRect,
+		) => {
+			if (line.width <= 0 || line.height <= 0) return;
+			const borderRadius = parseBorderRadius({
+				borderRadius: radius,
+				width: line.width,
+				height: line.height,
+			});
+			const shadow = {
+				element,
+				ctx: target,
+				computedStyle: style,
+				rect: line,
+				borderRadius,
+			};
+			drawBorderRadius({...shadow, inset: false});
+			target.fillStyle = color;
+			drawRoundedRectPath({
+				ctx: target,
+				x: line.x,
+				y: line.y,
+				width: line.width,
+				height: line.height,
+				startOffset: null,
+				borderRadius,
+			});
+			target.fill();
+			if (style.boxShadow.includes('inset'))
+				drawBorderRadius({...shadow, inset: true});
+		};
+
+		// Padding can overlap the next fragment. Finish each cloned box
+		// before painting the next one.
+		if (clone) {
+			const previousFill = ctx.fillStyle;
+			try {
+				for (const line of clone) paint(ctx, line);
+			} finally {
+				ctx.fillStyle = previousFill;
+			}
+
+			return true;
+		}
+
+		const extent = getShadowOutsets(
+			scalePixelLengths(style.boxShadow, zoom),
+			'ordinary',
+		);
+		const stripWidth = extent.x + rect.width + extent.right;
+		const stripHeight = extent.y + rect.height + extent.bottom;
+		if (
+			stripWidth > maxSide ||
+			stripHeight > maxSide ||
+			stripWidth * stripHeight > maxPixels
+		)
+			return false;
+		// Paint and blur the unbroken decoration once, then slice it.
+		const strip = new OffscreenCanvas(stripWidth, stripHeight);
+		try {
+			const target = strip.getContext('2d');
+			if (!target) return false;
+			paint(target, new DOMRect(extent.x, extent.y, rect.width, rect.height));
+			drawStrip(strip, slices, extent);
+		} finally {
+			strip.width = 0;
+			strip.height = 0;
+		}
+
+		return true;
 	}
 
 	const {width, height, left, top} = rect;
@@ -102,6 +226,7 @@ export const drawRoundedFill = async ({
 			style.maskImage !== 'none' ||
 			style.mixBlendMode !== 'normal' ||
 			(!cssGradient &&
+				!slices &&
 				!/Chrome\/|Chromium\//.test(
 					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 				)) ||
@@ -111,7 +236,8 @@ export const drawRoundedFill = async ({
 	)
 		return false;
 
-	const matrix = ctx.getTransform();
+	// The destination transform applies after the CSS strip is sliced.
+	const matrix = slices ? new DOMMatrix() : ctx.getTransform();
 	if (cssGradient) {
 		// The caller still needs to draw the contents of replaced elements.
 		if (
@@ -213,10 +339,6 @@ export const drawRoundedFill = async ({
 		: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
 	if (!cssGradient && !Number.isInteger(outset * matrix.a)) return false;
-	const clone =
-		slices && style.getPropertyValue('box-decoration-break') === 'clone'
-			? slices
-			: null;
 	const cssBox = gradient || bordered || outlined || Boolean(slices);
 	const paintWidth = width + 2 * outset;
 	const paintHeight = height + 2 * outset;
@@ -231,8 +353,6 @@ export const drawRoundedFill = async ({
 	}
 
 	if (cssBox && (!Number.isInteger(w) || !Number.isInteger(h))) return false;
-	const maxSide = 8192;
-	const maxPixels = 16 * 1024 ** 2;
 	if (cssBox && (w > maxSide || h > maxSide || w * h > maxPixels)) {
 		if (!cssGradient || slices) return false;
 		// The viewBox preserves CSS lengths when zoom exceeds the raster budget.
@@ -257,7 +377,6 @@ export const drawRoundedFill = async ({
 		Object.values(decoration.corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
-	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	const layers = cssBox
 		? {
@@ -383,25 +502,8 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, backgrounds, image});
 	}
 
-	if (slices) {
-		let x = 0;
-		const rtl = style.direction === 'rtl';
-		for (const line of slices) {
-			const sourceX = rtl ? width - x - line.width : x;
-			ctx.drawImage(
-				image,
-				sourceX,
-				0,
-				line.width,
-				line.height,
-				line.left,
-				line.top,
-				line.width,
-				line.height,
-			);
-			x += line.width;
-		}
-	} else
+	if (slices) drawStrip(image, slices, null);
+	else
 		ctx.drawImage(image, left - outset, top - outset, paintWidth, paintHeight);
 	return true;
 };

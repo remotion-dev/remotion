@@ -800,6 +800,7 @@ export const drawElement = async ({
 			computedStyle.backgroundImage === 'none' &&
 			computedStyle.writingMode === 'horizontal-tb'
 		: computedStyle.borderRadius !== '0px' ||
+			computedStyle.boxShadow !== 'none' ||
 			computedStyle.backgroundImage !== 'none';
 	const lines =
 		inlineFragments && inlineFragments.length > 1 && needsInlinePath
