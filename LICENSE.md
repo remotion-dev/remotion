@@ -35,8 +35,6 @@ It is not allowed to copy or modify Remotion source-code for the purpose of sell
 
 You must obtain Remotion's prior express written approval before offering any feature that lets end users submit Remotion code or projects created outside your service for rendering.
 
-You do not need this approval to let end users customize and render templates you provide or to let them view, edit, render and download Remotion code your service generates for them. See the [Terms and Conditions](https://www.remotion.dev/docs/terms#RenderingService) for the full policy on rendering services.
-
 ### Warranty notice
 
 The Software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of
