@@ -91,8 +91,23 @@ export const getCanvasZoom = (
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0;
-	if (!inherited && (scale !== 1 || !totalMatrix.is2D || (!rotated && !zoom)))
-		return null;
+	if (!inherited) {
+		if (!totalMatrix.is2D || (!rotated && !zoom)) return null;
+		if (scale !== 1) {
+			// A fitted bitmap over paint shares its parent's raster scale,
+			// including when exporting at several pixels per CSS pixel.
+			if (
+				!zoom ||
+				!(element instanceof HTMLCanvasElement) ||
+				(style.objectFit !== 'cover' && style.objectFit !== 'contain')
+			)
+				return null;
+			const host = transforms.getCanvasZoomHost();
+			if (!host || isColorTransparent(getComputedStyle(host).backgroundColor))
+				return null;
+		}
+	}
+
 	if (
 		(element.currentCSSZoom ?? 1) !== 1 ||
 		!/Chrome\/|Chromium\//.test(
@@ -212,13 +227,16 @@ export const getCanvasZoom = (
 	// preserves the host bounds because it has no mask to align.
 	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
 	const geometry = {matrix, dimensions, encloseCanvas, opacityCanvas};
-	if (opacityCanvas)
-		return {
-			...geometry,
-			dimensions: precompositing.needsMaskImage ? dimensions : box,
-		};
-	if (dimensions === box || element instanceof HTMLCanvasElement || coversClip)
+	if (dimensions === box) return geometry;
+	if (opacityCanvas && !precompositing.needsMaskImage)
+		return {...geometry, dimensions: box};
+	// Replaced content snaps its size independently of the layer origin.
+	// Keep a covering clip and gradient mask on that same bitmap grid.
+	if (element instanceof HTMLCanvasElement || coversClip || opacityCanvas) {
+		dimensions.width = Math.round(box.width);
+		dimensions.height = Math.round(box.height);
 		return geometry;
+	}
 
 	// Snap both clip edges independently. Rounding a fractional width
 	// alone can expose the last column of an overflowing canvas.

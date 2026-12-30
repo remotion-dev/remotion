@@ -149,6 +149,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
 		element.style.overflowClipMargin = margin + 'px';
 		const {output: bounds} = getFilterRects({
+			ink: null,
 			projected: false,
 			element,
 			omitShadow: null,
@@ -170,6 +171,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 	for (const overflow of ['auto', 'scroll']) {
 		element.style.overflow = overflow;
 		const {output: outer} = getFilterRects({
+			ink: null,
 			projected: false,
 			element: parent,
 			omitShadow: null,
@@ -195,6 +197,7 @@ test.each(['x', 'y'])(
 		document.body.append(element);
 		try {
 			const {output: bounds} = getFilterRects({
+				ink: null,
 				projected: false,
 				element,
 				omitShadow: null,

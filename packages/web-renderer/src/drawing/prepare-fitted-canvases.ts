@@ -12,7 +12,7 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
 		layoutTranslation: null,
-		filterHandled: null,
+		paint: null,
 		textMeasurement: null,
 		element: source,
 		rootElement: root,

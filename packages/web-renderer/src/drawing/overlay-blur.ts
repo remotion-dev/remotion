@@ -1,4 +1,5 @@
-import {drawBackdropFilter, parseBackdropFilter} from './draw-backdrop-filter';
+import {drawBackdropFilter} from './draw-backdrop-filter';
+import {parseBackdropFilter} from './filter-list';
 
 // A canvas and an empty overlay can be painted in two steps without
 // re-rasterizing the canvas corners or painting over foreground content.
@@ -32,8 +33,13 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 		style.clip !== 'auto'
 	)
 		return null;
-	// Native capture only admits a standalone blur.
-	const filter = parseBackdropFilter(style.backdropFilter, false);
+	// The native overlay accepts blur chains without color operations.
+	const filter = parseBackdropFilter({
+		value: style.backdropFilter,
+		foreground: null,
+		zoom: 1,
+		blurOnly: true,
+	});
 	if (!filter) return null;
 	const box = panel.getBoundingClientRect();
 	const frame = root.getBoundingClientRect();

@@ -155,6 +155,7 @@ const restoreClipSelectors = (root: SVGSVGElement | null) => {
 };
 
 export const createSvgClipMask = ({
+	transform,
 	element,
 	zoom: cssZoom,
 	fill,
@@ -166,6 +167,7 @@ export const createSvgClipMask = ({
 	height,
 	scale,
 }: {
+	transform: DOMMatrix | null;
 	element: Element;
 	zoom: number | null;
 	resource: SVGClipPathElement | string;
@@ -192,6 +194,7 @@ export const createSvgClipMask = ({
 					);
 
 		return createCssClipDrawable({
+			transform: transform?.scale(zoom) ?? null,
 			element,
 			ownerDocument: element.ownerDocument,
 			maskRect: toLayout(maskRect),
@@ -216,6 +219,7 @@ export const createSvgClipMask = ({
 			rect.height * scale,
 		);
 	const {svg, target} = createNativeMaskSvg({
+		transform: null,
 		ownerDocument: resource.ownerDocument,
 		paintCapturePadding: null,
 		maskRect: scaleRect(maskRect),

@@ -445,15 +445,22 @@ export const drawCroppedImage = async ({
 
 // A cropped drawImage can snap fractional edges to whole pixels. Paint the
 // same bitmap through a rectangle to preserve partial pixel coverage.
-// Clamp the outer samples with a one-layout-pixel gutter at 2x resolution.
-const drawZoomEdges = (
-	ctx: OffscreenCanvasRenderingContext2D,
-	canvas: HTMLCanvasElement,
-	fit: ObjectFitResult,
-	buffers: ImageCropBuffer,
-) => {
-	const width = fit.destWidth * 2;
-	const height = fit.destHeight * 2;
+// Clamp the outer samples with a two-texel gutter.
+const drawZoomEdges = ({
+	ctx,
+	canvas,
+	fit,
+	buffers,
+	density,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	canvas: HTMLCanvasElement;
+	fit: ObjectFitResult;
+	buffers: ImageCropBuffer;
+	density: number;
+}) => {
+	const width = fit.destWidth * density;
+	const height = fit.destHeight * density;
 	if (
 		!Number.isInteger(width) ||
 		!Number.isInteger(height) ||
@@ -470,10 +477,10 @@ const drawZoomEdges = (
 		layer.clip(clip);
 		layer.drawImage(
 			canvas,
-			(fit.bitmap.x - fit.destX) * 2 + 2,
-			(fit.bitmap.y - fit.destY) * 2 + 2,
-			fit.bitmap.width * 2,
-			fit.bitmap.height * 2,
+			(fit.bitmap.x - fit.destX) * density + 2,
+			(fit.bitmap.y - fit.destY) * density + 2,
+			fit.bitmap.width * density,
+			fit.bitmap.height * density,
 		);
 	} finally {
 		layer.restore();
@@ -508,8 +515,8 @@ const drawZoomEdges = (
 	if (!pattern) return false;
 	ctx.save();
 	try {
-		ctx.translate(fit.destX - 1, fit.destY - 1);
-		ctx.scale(0.5, 0.5);
+		ctx.translate(fit.destX - 2 / density, fit.destY - 2 / density);
+		ctx.scale(1 / density, 1 / density);
 		ctx.fillStyle = pattern;
 		ctx.fillRect(2, 2, width, height);
 	} finally {
@@ -519,9 +526,9 @@ const drawZoomEdges = (
 	return true;
 };
 
-// With a painted parent, Chromium can rasterize a zoomed canvas at twice
-// its layout size before compositing. Keep the full fitted bitmap on this
-// grid so that a cover crop doesn't change the sampling phase.
+// Chromium rasterizes a painted zoom layer at the next integral density.
+// Resolve it from the combined CSS and output scale. Keep the fitted bitmap
+// intact on this grid so that a cover crop retains its sampling phase.
 export const drawPaintedZoom = ({
 	ctx,
 	canvas,
@@ -538,7 +545,7 @@ export const drawPaintedZoom = ({
 	const {a, b, c, d, e, f} = ctx.getTransform();
 	if (
 		a <= 1 ||
-		a >= 2 ||
+		Number.isInteger(a) ||
 		a !== d ||
 		b !== 0 ||
 		c !== 0 ||
@@ -549,11 +556,11 @@ export const drawPaintedZoom = ({
 	)
 		return false;
 
-	// Software Chromium samples the fitted bitmap directly. A pattern would
-	// blend the outer pixels, and the 2x layer changes interior samples.
+	// Software Chromium samples the fitted bitmap directly.
 	if (hasHardImageEdges()) return false;
 
 	if (isColorTransparent(style.backgroundColor)) return false;
+	const density = Math.ceil(a);
 	const x = Math.fround(a * fit.destX + e);
 	const y = Math.fround(d * fit.destY + f);
 	const edges = [x, y, x + a * fit.destWidth, y + d * fit.destHeight];
@@ -563,12 +570,12 @@ export const drawPaintedZoom = ({
 		style.padding === '0px' &&
 		style.borderWidth === '0px' &&
 		edges.some((edge) => !Number.isInteger(edge * 2)) &&
-		drawZoomEdges(ctx, canvas, fit, buffers)
+		drawZoomEdges({ctx, canvas, fit, buffers, density})
 	)
 		return true;
 
-	const width = Math.round(fit.bitmap.width * 2);
-	const height = Math.round(fit.bitmap.height * 2);
+	const width = Math.round(fit.bitmap.width * density);
+	const height = Math.round(fit.bitmap.height * density);
 	if (!fitsCropBudget(width, height)) return false;
 	const layer = acquireCrop(buffers, canvas, width, height)?.current;
 	if (!layer) return false;

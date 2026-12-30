@@ -3,6 +3,7 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 // A native HTML masking target with disjoint white reference and capture paint.
 // Keep layout/reference padding separate so alpha edges are painted once.
 export const createNativeMaskSvg = ({
+	transform,
 	ownerDocument,
 	paintCapturePadding,
 	maskRect,
@@ -12,6 +13,7 @@ export const createNativeMaskSvg = ({
 	height,
 	scale,
 }: {
+	transform: DOMMatrix | null;
 	ownerDocument: Document;
 	paintCapturePadding: boolean | null;
 	maskRect: DOMRect;
@@ -45,7 +47,7 @@ export const createNativeMaskSvg = ({
 		position: 'relative',
 		width: `${precomposeRect.width}px`,
 		height: `${precomposeRect.height}px`,
-		zoom: String(scale),
+		zoom: transform ? '1' : String(scale),
 	});
 	const target = ownerDocument.createElementNS(
 		htmlNamespace,
@@ -76,6 +78,16 @@ export const createNativeMaskSvg = ({
 	viewport.appendChild(target);
 	foreignObject.appendChild(viewport);
 	svg.appendChild(foreignObject);
+	if (transform) {
+		Object.assign(target.style, {
+			left: '0px',
+			top: '0px',
+			transformOrigin: '0 0',
+			transform: transform.toString(),
+		});
+		return {svg, target, white};
+	}
+
 	if (paintCapturePadding === false) return {svg, target, white};
 
 	// Paint capture padding without overlapping the reference rectangle. Two

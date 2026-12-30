@@ -1,3 +1,4 @@
+import type {LayoutBox} from '../display-list';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
@@ -27,22 +28,25 @@ export const isCanvasFilterGroup = (element: Element, filter: string) =>
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getFilterRects = ({
+	ink,
 	projected,
 	filterRoot,
-	element,
+	element: source,
 	filter,
 	omitShadow,
 }: {
+	ink: true | 'zoomed' | null;
 	projected: boolean;
 	omitShadow: ((shadow: DOMRect) => boolean) | null;
 	filterRoot: Element | null;
-	element: HTMLElement | SVGElement;
+	element: HTMLElement | SVGElement | LayoutBox;
 	filter: string;
 }) => {
+	const element = source instanceof Element ? source : source.node;
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const expands = filter.includes('blur(') || filter.includes('drop-shadow(');
 	const elementRect = getBiggestBoundingClientRect(
-		element,
+		source,
 		{
 			includePaintOutsets: true,
 			scope: projected ? 'projected-subtree' : 'subtree',
@@ -55,9 +59,11 @@ export const getFilterRects = ({
 			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
-			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+			: ink === true ||
+					!('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
 					needsCjkFilterGroup(element, filter) ||
-					(expands && element.childElementCount > 0 && 'zoomed'),
+					((ink === 'zoomed' || (expands && element.childElementCount > 0)) &&
+						'zoomed'),
 	);
 	// WebKit pads its filter bitmap even after cropping. Avoid reserving
 	// the gap to an entirely offscreen sharp shadow. A filter chain may
