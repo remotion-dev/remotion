@@ -19,7 +19,10 @@ import {
 import type {EditorSelectionItem} from '../selection';
 import {getEditorSequenceSelectionKey} from '../selection';
 import {getTimelineLayerTrimEndReason} from '../sequence-actions';
-import {getTimelineSequenceDurationDragValue} from '../timeline-layer-trim';
+import {
+	getTimelineSequenceDurationDragValue,
+	getTimelineSequenceEndFieldValue,
+} from '../timeline-layer-trim';
 
 const {isTimelineSequenceDurationDraggable} = EditorInternals;
 
@@ -705,6 +708,21 @@ test('edits durationInFrames in the child clock', () => {
 		value: 24,
 	});
 	expect(trim.getResult({delta: 2}).delta).toBe(2);
+});
+
+test('does not write floating point noise into durationInFrames', () => {
+	// durationInFrames={20} playbackRate={1.1}, dragged one frame longer:
+	// (20 / 1.1 + 1) * 1.1 is 21.099999999999998 without normalization.
+	expect(
+		getTimelineSequenceEndFieldValue({
+			endField: {
+				fieldKey: 'durationInFrames',
+				trimBefore: 0,
+				playbackRate: 1.1,
+			},
+			durationInFrames: 20 / 1.1 + 1,
+		}),
+	).toBe(21.1);
 });
 
 test('uses the rate of a speed curve for durationInFrames', () => {

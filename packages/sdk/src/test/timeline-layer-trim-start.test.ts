@@ -616,6 +616,20 @@ test('Timeline left edge drag reaches exact zero with fractional playback rates'
 	).toBe(250.5);
 });
 
+test('does not write floating point noise into trimBefore', () => {
+	// 3 frames at playbackRate={1.1} is 3.3000000000000003 without
+	// normalization.
+	expect(
+		getTimelineSequenceLeftEdgeDragValues({
+			initialDuration: 20,
+			initialFrom: 20,
+			initialTrimBefore: 0,
+			deltaFrames: 3,
+			playbackRate: 1.1,
+		}).trimBefore,
+	).toBe(3.3);
+});
+
 test('changes and clamps trimBefore of a video that starts later in its file', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);

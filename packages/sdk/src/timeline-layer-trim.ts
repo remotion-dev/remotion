@@ -46,6 +46,7 @@ import {
 	getTimelineTrimLimitReason,
 	type TimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
+import {normalizeNumber} from './translate-value';
 
 /** The length of a video or audio layer and how far its end can go, in frames of the composition. */
 export type TimelineSequenceMediaDurationDragLimits = {
@@ -112,9 +113,13 @@ export const getTimelineSequenceEndFieldValue = ({
 	readonly endField: TimelineSequenceEndField;
 	readonly durationInFrames: number;
 }) => {
-	return NoReactInternals.getPlaybackPosition(
-		endField.playbackRate,
-		durationInFrames,
+	// Written to code, so drop floating point noise from the rate
+	// conversion, e.g. 21.099999999999998 for a 1.1 playback rate.
+	return normalizeNumber(
+		NoReactInternals.getPlaybackPosition(
+			endField.playbackRate,
+			durationInFrames,
+		),
 	);
 };
 
@@ -582,10 +587,12 @@ export const getTimelineSequenceLeftEdgeDragValues = ({
 			clampedDeltaFrames ===
 			NoReactInternals.getPlaybackDuration(playbackRate, -initialTrimBefore, 0)
 				? 0
-				: initialTrimBefore +
-					NoReactInternals.getPlaybackPosition(
-						playbackRate,
-						clampedDeltaFrames,
+				: normalizeNumber(
+						initialTrimBefore +
+							NoReactInternals.getPlaybackPosition(
+								playbackRate,
+								clampedDeltaFrames,
+							),
 					),
 	};
 };
@@ -632,7 +639,7 @@ export const getTimelineSequenceLeftEdgeDragValuesForTarget = ({
 			from: target.initialFrom + fromShift,
 			durationInFrames:
 				target.initialDuration - (limits.adjustDuration ? fromShift : 0),
-			trimBefore: Math.max(0, sourceOffset),
+			trimBefore: normalizeNumber(Math.max(0, sourceOffset)),
 		};
 	}
 
@@ -672,13 +679,15 @@ export const getTimelineSequenceLeftEdgeDragValuesForTarget = ({
 			from:
 				target.initialFrom +
 				toParentDelta(target.parentPlaybackRate, appliedDelta),
-			trimBefore: Math.max(
-				0,
-				target.initialTrimBefore +
-					NoReactInternals.getPlaybackPosition(
-						target.playbackRate,
-						toParentDelta(target.parentPlaybackRate, appliedDelta),
-					),
+			trimBefore: normalizeNumber(
+				Math.max(
+					0,
+					target.initialTrimBefore +
+						NoReactInternals.getPlaybackPosition(
+							target.playbackRate,
+							toParentDelta(target.parentPlaybackRate, appliedDelta),
+						),
+				),
 			),
 		};
 	}
@@ -830,9 +839,11 @@ export const getTimelineSequenceLeftEdgeDragChanges = ({
 				fileName: target.fileName,
 				nodePath: target.nodePath,
 				fieldKey: 'durationInFrames',
-				value: NoReactInternals.getPlaybackPosition(
-					target.playbackRate,
-					nextValues.durationInFrames,
+				value: normalizeNumber(
+					NoReactInternals.getPlaybackPosition(
+						target.playbackRate,
+						nextValues.durationInFrames,
+					),
 				),
 				defaultValue: null,
 				schema: target.schema,
@@ -1537,9 +1548,11 @@ export const getTimelineLayerTrim = ({
 				key: 'durationInFrames',
 				value: {
 					type: 'static',
-					value: NoReactInternals.getPlaybackPosition(
-						target.playbackRate,
-						values.durationInFrames,
+					value: normalizeNumber(
+						NoReactInternals.getPlaybackPosition(
+							target.playbackRate,
+							values.durationInFrames,
+						),
 					),
 				},
 			},
