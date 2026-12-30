@@ -304,6 +304,10 @@ export const getPrecomposedLayerGeometry = ({
 		rect,
 		drawRect: rect,
 		scale: layerScale,
+		backdropOrigin:
+			alignBackdrop && layerScale !== scale
+				? {x: deviceLeft, y: deviceTop}
+				: null,
 		pixelWidth,
 		pixelHeight,
 	};
@@ -444,6 +448,9 @@ export const getVisibleLayerGeometry = ({
 			pixelWidth / xPixelsPerUnit,
 			pixelHeight / yPixelsPerUnit,
 		),
+		backdropOrigin: layer.backdropOrigin
+			? {x: layer.backdropOrigin.x + left, y: layer.backdropOrigin.y + top}
+			: null,
 		scale,
 		pixelWidth,
 		pixelHeight,
@@ -485,6 +492,7 @@ export const boundFilterRaster = (
 	return {
 		...layer,
 		scale: density,
+		backdropOrigin: null,
 		pixelWidth: rect.width * density,
 		pixelHeight: rect.height * density,
 	};

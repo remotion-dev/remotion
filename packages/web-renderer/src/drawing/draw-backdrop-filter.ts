@@ -490,19 +490,15 @@ const getBackdropSource = (
 
 	const {scale} = plane;
 	const projection = getBackdropProjection(plane.matrix);
-	// A flat group can read directly from its parent without resampling.
 	if (
 		plane.root &&
-		!plane.outer &&
-		projection.isIdentity &&
-		scale === plane.parentScale
+		(plane.origin || (projection.isIdentity && scale === plane.parentScale))
 	) {
-		return {
-			canvas: plane.canvas,
-			x: (plane.rect.x - plane.parent.x) * scale,
-			y: (plane.rect.y - plane.parent.y) * scale,
-			[Symbol.dispose]: () => {},
-		};
+		const parent = getBackdropSource(plane.outer, state, plane.canvas);
+		if (!parent) return null;
+		parent.x += plane.origin?.x ?? (plane.rect.x - plane.parent.x) * scale;
+		parent.y += plane.origin?.y ?? (plane.rect.y - plane.parent.y) * scale;
+		return parent;
 	}
 
 	using outer = plane.outer
@@ -593,10 +589,6 @@ const drawBackdropColor = async ({
 		![left, top, width, height].every(Number.isInteger) ||
 		width <= 0 ||
 		height <= 0 ||
-		left < 0 ||
-		top < 0 ||
-		left + width > context.canvas.width ||
-		top + height > context.canvas.height ||
 		width > 16384 ||
 		height > 16384 ||
 		width * height > 16 * 1024 ** 2
