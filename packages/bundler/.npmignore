@@ -1,6 +1,6 @@
 dist/test
 eslint.config.mjs
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 remotionlambda-x64.zip
 src
 tsconfig.json

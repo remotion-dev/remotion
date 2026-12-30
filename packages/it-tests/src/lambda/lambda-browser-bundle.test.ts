@@ -5,7 +5,7 @@ import path from 'path';
 import {BundlerInternals} from '@remotion/bundler';
 
 test('Should not be able to bundle @remotion/lambda directly', async () => {
-	expect(() =>
+	await expect(() =>
 		BundlerInternals.esbuild.build({
 			platform: 'node',
 			target: 'node16',

@@ -1,5 +1,5 @@
 build.mjs
-dist/tsconfig.tsbuildinfo
+*.tsbuildinfo
 dist/cjs/test
 src
 tsconfig.json

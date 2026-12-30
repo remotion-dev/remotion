@@ -1,6 +1,6 @@
 tsconfig.json
 eslint.config.mjs
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 src
 test
 TESTING.md

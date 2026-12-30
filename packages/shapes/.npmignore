@@ -1,6 +1,6 @@
 dist/test/**
 src
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.tgz
 .turbo
 .prettierrc.js

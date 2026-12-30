@@ -20,7 +20,7 @@
     "@remotion/shapes": "workspace:*",
     "@remotion/tailwind-v4": "workspace:*",
     "@remotion/vercel": "workspace:*",
-    "@types/bun": "1.4.2",
+    "@types/bun": "1.5.0",
     "@vercel/blob": "2.3.0",
     "@vercel/functions": "3.4.1",
     "@vercel/sandbox": "5.4.1",

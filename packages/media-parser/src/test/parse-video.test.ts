@@ -87,7 +87,7 @@ test('Parse a full video', async () => {
 	});
 });
 
-test('Should warn if missing node reader', () => {
+test('Should warn if missing node reader', async () => {
 	const data = parseMedia({
 		src: exampleVideos.framer24fps,
 		fields: {
@@ -95,5 +95,5 @@ test('Should warn if missing node reader', () => {
 		},
 		acknowledgeRemotionLicense: true,
 	});
-	expect(data).rejects.toThrow(/node/);
+	await expect(data).rejects.toThrow(/node/);
 });

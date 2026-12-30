@@ -21,8 +21,8 @@ test('m3u8 stream selection 1', async () => {
 	expect(dimensions).toEqual({width: 1280, height: 720});
 });
 
-test('m3u8 stream selection 2', () => {
-	expect(() => {
+test('m3u8 stream selection 2', async () => {
+	await expect(() => {
 		return parseMedia({
 			src: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
 			fields: {
