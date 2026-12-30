@@ -1,5 +1,9 @@
 import {Composition, Folder} from 'remotion';
 import {
+	StudioAddMarkerCommentComposition,
+	studioAddMarkerCommentDuration,
+} from './StudioAddMarkerCommentComposition';
+import {
 	StudioAddMarkerComposition,
 	studioAddMarkerDuration,
 } from './StudioAddMarkerComposition';
@@ -51,6 +55,14 @@ export const StudioMarkerCompositions = () => {
 				id="StudioMarkerComment"
 				component={StudioMarkerCommentComposition}
 				durationInFrames={studioMarkerCommentDuration}
+				fps={60}
+				width={1280}
+				height={720}
+			/>
+			<Composition
+				id="StudioAddMarkerComment"
+				component={StudioAddMarkerCommentComposition}
+				durationInFrames={studioAddMarkerCommentDuration}
 				fps={60}
 				width={1280}
 				height={720}
