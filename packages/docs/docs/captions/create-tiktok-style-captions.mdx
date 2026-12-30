@@ -1,19 +1,24 @@
-
-
+---
 image: https://remotion.media/docs/generated/articles-docs-captions-create-tiktok-style-captions.png
 title: createTikTokStyleCaptions()
 crumb: '@remotion/captions'
+---
 
-createTikTokStyleCaptions()<AvailableFrom v="4.0.216"/>
+# createTikTokStyleCaptions()<AvailableFrom v="4.0.216"/>
+
 Using this function, you can segment tokens to create "pages" of captions, as commonly seen on TikTok videos.
+
 You may specify how often pages switch.
-A high value for combineTokensWithinMilliseconds will fit many words on 1 page, while a low value will lead to word-by-word animation.
+A high value for `combineTokensWithinMilliseconds` will fit many words on 1 page, while a low value will lead to word-by-word animation.
+
 This function is safe to use in the browser, Node.js and Bun.
+
 :::note
-For languages that separate words with spaces, include each space at the start of the following token, as in 'Hello' and ' world'.
-For Chinese and Japanese, keep the original spacing.
+For languages that separate words with spaces, include each space at the start of the following token, as in `'Hello'` and `' world'`.
+For [Chinese and Japanese](#chinese-and-japanese), keep the original spacing.
 :::
-twoslash title="Create pages from captions"
+
+```tsx twoslash title="Create pages from captions"
 import {createTikTokStyleCaptions, Caption} from '@remotion/captions';
 
 const captions: Caption[] = [
@@ -88,57 +93,106 @@ const {pages} = createTikTokStyleCaptions({
     ],
   },
 ] */
-API
-captions
-An array of Caption objects.
-combineTokensWithinMilliseconds
+```
+
+## API
+
+### `captions`
+
+An array of [`Caption`](/docs/captions/caption) objects.
+
+### `combineTokensWithinMilliseconds`
+
 Controls how long captions are combined into a page. Once the current page's duration exceeds this value, the next caption that starts a word begins a new page.
-breakOnSilenceAfterMilliseconds?<AvailableFrom v="4.0.514" />
-number
+
+### `breakOnSilenceAfterMilliseconds?`<AvailableFrom v="4.0.514" />
+
+_number_
+
 Starts a new page at a word boundary when the gap between captions is at least this many milliseconds.
-This can start a page before combineTokensWithinMilliseconds is exceeded. By default, gaps do not cause an early page break.
+This can start a page before `combineTokensWithinMilliseconds` is exceeded. By default, gaps do not cause an early page break.
+
 This compares caption timestamps and does not analyze the audio track.
-As with all page breaks, the previous page's durationMs extends until the next page starts, so the caption stays on screen through the pause.
-A value of 0 starts a new page at every word boundary, resulting in word-by-word pages.
-This option only adds earlier page breaks: combineTokensWithinMilliseconds remains the upper bound, and pages can only get shorter, never longer.
-maxWordsPerPage?<AvailableFrom v="4.0.554" />
-number
+
+As with all page breaks, the previous page's `durationMs` extends until the next page starts, so the caption stays on screen through the pause.
+
+A value of `0` starts a new page at every word boundary, resulting in word-by-word pages.
+
+This option only adds earlier page breaks: `combineTokensWithinMilliseconds` remains the upper bound, and pages can only get shorter, never longer.
+
+### `maxWordsPerPage?`<AvailableFrom v="4.0.554" />
+
+_number_
+
 Starts a new page at a word boundary once the current page already holds this many words.
-This can start a page before combineTokensWithinMilliseconds is exceeded.
+This can start a page before `combineTokensWithinMilliseconds` is exceeded.
 By default, there is no limit on the number of words per page.
+
 Words are never split: a page can hold more words than the limit if a single caption contains several words.
-Return value
+
+## Return value
+
 An object with the following properties:
-pages
-An array of TikTokPage objects.
-If a Caption has pageBreakAfter: true, the current page ends after the corresponding token and the next caption starts a new page. The token preserves the marker, while the page's text does not include a trailing newline.
+
+### `pages`
+
+An array of `TikTokPage` objects.
+
+If a [`Caption`](/docs/captions/caption) has `pageBreakAfter: true`, the current page ends after the corresponding token and the next caption starts a new page. The token preserves the marker, while the page's `text` does not include a trailing newline.
+
 A page consists of:
-text
+
+#### `text`
+
 The text of the page.
-startMs
+
+#### `startMs`
+
 The start time of the page in milliseconds.
-durationMs<AvailableFrom v="4.0.261" />
+
+#### `durationMs`<AvailableFrom v="4.0.261" />
+
 The duration of the page in milliseconds.
-tokens
+
+#### `tokens`
+
 An array of objects, if you want to animate word-per-word:
-text
+
+##### `text`
+
 The text of the token.
-fromMs
+
+##### `fromMs`
+
 The absolute start time of the token in milliseconds.
-toMs
+
+##### `toMs`
+
 The absolute end time of the token in milliseconds.
-pageBreakAfter?<AvailableFrom v="4.0.517" />
+
+##### `pageBreakAfter?`<AvailableFrom v="4.0.517" />
+
 Whether the source caption forced the page to end after this token.
-Whitespace sensitivity
-A leading space in text marks a word boundary. A space at the end of the preceding token does not.
-While rendering, apply the white-space: pre CSS property to the container of the caption to ensure that the spaces are preserved.
-Chinese and Japanese<AvailableFrom v="4.0.552" />
-For Chinese and Japanese text, createTikTokStyleCaptions() also detects word boundaries without spaces using Intl.Segmenter.
-Pages can only start at an existing caption boundary. For example, the tokens '你', '好', '世', '界' can break between 你好 and 世界.
-To force a break at the end of a phrase, set pageBreakAfter to true on its last token.
-This also works in environments without Intl.Segmenter.
-Compatibility
+
+## Whitespace sensitivity
+
+A leading space in [`text`](/docs/captions/caption#text) marks a word boundary. A space at the end of the preceding token does not.
+
+While rendering, apply the [`white-space: pre`](https://developer.mozilla.org/en-US/docs/Web/CSS/white-space) CSS property to the container of the caption to ensure that the spaces are preserved.
+
+### Chinese and Japanese<AvailableFrom v="4.0.552" />
+
+For Chinese and Japanese text, `createTikTokStyleCaptions()` also detects word boundaries without spaces using `Intl.Segmenter`.
+Pages can only start at an existing caption boundary. For example, the tokens `'你'`, `'好'`, `'世'`, `'界'` can break between `你好` and `世界`.
+
+To force a break at the end of a phrase, set [`pageBreakAfter`](/docs/captions/caption#pagebreakafter) to `true` on its last token.
+This also works in environments without `Intl.Segmenter`.
+
+## Compatibility
+
 <CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
-See also
-Source code for this function
-@remotion/captions
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/create-tiktok-style-captions.ts)
+- [`@remotion/captions`](/docs/captions/api)
