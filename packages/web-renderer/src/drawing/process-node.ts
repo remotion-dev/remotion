@@ -336,12 +336,15 @@ export const processNode = async ({
 	// Paint geometry-box and shape() clips from the live layout. Replaying
 	// child boxes would lose CSS zoom, isolation and writing direction.
 	const resource = precompositing.needsSvgClip;
-	const cssMask = typeof resource === 'string' && usesCssClipMask(resource);
-
+	// A single SVG cannot clip the box and let a positioned child escape
+	// an ancestor's overflow. Replay their individual clips in the layer.
+	const canPaintInset =
+		resource !== null &&
+		opacity === 1 &&
+		!command?.clip?.split.has(element) &&
+		(typeof resource !== 'string' || !usesCssClipMask(resource));
 	const scaledInsetPaint =
-		scaledInset && !cssMask && opacity === 1
-			? getInsetPaint(element, computedStyle)
-			: null;
+		scaledInset && canPaintInset ? getInsetPaint(element, computedStyle) : null;
 	const hasBackdrop = command?.effects.hasBackdrop ?? false;
 	const clipPath = command?.effects.clipPath ?? computedStyle.clipPath;
 	// Keep the mask and the backdrop on the same local surface, including
@@ -835,16 +838,14 @@ export const processNode = async ({
 		let insetPaint = scaledInsetPaint;
 		if (
 			!scaledInset &&
-			!cssMask &&
-			clip !== null &&
+			canPaintInset &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
 				(scale === 1 && totalMatrix.isIdentity && !element.hasChildNodes())) &&
 			!precompositing.needs3DTransformViaWebGL &&
 			!filter &&
 			!precompositing.needsMaskImage &&
-			!precompositing.needsBlendMode &&
-			opacity === 1
+			!precompositing.needsBlendMode
 		) {
 			insetPaint = getInsetPaint(element, computedStyle);
 		}

@@ -181,14 +181,24 @@ export const recordDisplayList = (
 		}
 
 		const source = snapshotEffectStyle(style);
+		const parentTransform = parent?.parent.transform ?? null;
+		const transform = snapshotTransformStyle(
+			style,
+			node,
+			style.transitionDuration !== '0s' || style.transitionDelay !== '0s',
+		);
 		const effects: PaintEffects = {
 			...source,
 			filteredChildren: false,
 			clippedOverflow: needsOverflowClip(node, style),
 			blendGroup: false,
 			readers: null,
+			// A flat child of a 3D context paints its contents onto its own
+			// plane. Descendants sample that plane before the depth sort.
 			backdropRoot:
-				!parent || createsBackdropRoot(style, source.maskImage !== null),
+				!parent ||
+				(parentTransform?.preserves3d && !transform.preserves3d) ||
+				createsBackdropRoot(style, source.maskImage !== null),
 			backdropFilter: source.hasBackdrop
 				? parseBackdropFilter({
 						value: style.backdropFilter,
@@ -198,7 +208,6 @@ export const recordDisplayList = (
 					})
 				: null,
 		};
-		const parentTransform = parent?.parent.transform ?? null;
 		const box: PaintBox = {
 			node,
 			layoutChildren: [],
@@ -213,11 +222,7 @@ export const recordDisplayList = (
 			overflow: null,
 			effects,
 			transform: {
-				...snapshotTransformStyle(
-					style,
-					node,
-					style.transitionDuration !== '0s' || style.transitionDelay !== '0s',
-				),
+				...transform,
 				node,
 				parent: parentTransform,
 				context3d: parentTransform?.preserves3d

@@ -400,13 +400,11 @@ export const resolveBackdropInput = ({
 	// and raster density determine the mapping, never the read boundary.
 	const own = backdrop !== null;
 
-	// Chromium stops read-through at active blend groups and flattened 3D
-	// children. A transform by itself is only a boundary for blending.
+	// A transform by itself is only a boundary for blending.
 	const through =
 		command.effects.readers &&
 		!command.effects.backdropRoot &&
-		!command.effects.blendGroup &&
-		(command.transform.preserves3d || !command.transform.context3d);
+		!command.effects.blendGroup;
 	if (!own && !through) return null;
 	// A pointwise operation commutes with coverage, but not with bilinear
 	// resampling. Project the panel's coverage and keep its source on the
@@ -453,8 +451,11 @@ export const resolveBackdropInput = ({
 		!sharesPixelGrid(projection, source, target)
 			? first
 			: null;
+	// Blended descendants see their group's foreground, including its tint,
+	// but the filtered backdrop only joins the group after it has painted.
 	const underlay =
-		deviceFilter || (own && (effects.needsBlendMode || filter))
+		deviceFilter ||
+		(own && (effects.needsBlendMode || command.effects.blendGroup || filter))
 			? {context: null as OffscreenCanvasRenderingContext2D | null}
 			: null;
 	return {

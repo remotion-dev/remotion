@@ -65,7 +65,8 @@ export const drawRoundedFill = async ({
 	decoration: {
 		slices: readonly DOMRect[] | null;
 		corners: BorderRadiusCorners;
-		filtered: boolean | null;
+		hasFilter: boolean;
+		clipPath: string;
 	} | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -207,6 +208,7 @@ export const drawRoundedFill = async ({
 	const {width, height, left, top} = rect;
 	const cssGradient = needsCssGradient(style);
 	if (!decoration && !cssGradient) return false;
+	const clipPath = decoration?.clipPath ?? style.clipPath;
 	const bordered = style.borderWidth !== '0px';
 	const outlined = decoration !== null && style.outlineStyle !== 'none';
 	if (!(width > 0 && height > 0)) return false;
@@ -221,7 +223,7 @@ export const drawRoundedFill = async ({
 			(outlined &&
 				(style.outlineStyle === 'auto' ||
 					(element.currentCSSZoom ?? 1) !== 1)) ||
-			(!decoration.filtered && style.filter !== 'none') ||
+			decoration.hasFilter ||
 			style.backdropFilter !== 'none' ||
 			(!cssGradient &&
 				!slices &&
@@ -250,9 +252,9 @@ export const drawRoundedFill = async ({
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
-		(style.clipPath !== 'none' &&
+		(clipPath !== 'none' &&
 			!(
-				style.clipPath.startsWith('inset(') &&
+				clipPath.startsWith('inset(') &&
 				!outlined &&
 				!bordered &&
 				style.borderRadius === '0px' &&

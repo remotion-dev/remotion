@@ -290,7 +290,12 @@ export const drawElement = async (options: ElementPaint) => {
 		// Only replace the box paint if its contents have a separate pass.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
-			decoration: {slices, corners: borderRadius, filtered: !paintFilter},
+			decoration: {
+				slices,
+				corners: borderRadius,
+				hasFilter: Boolean(paintFilter),
+				clipPath,
+			},
 			backgroundColor,
 			ctx: context,
 			element,

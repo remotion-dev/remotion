@@ -136,13 +136,15 @@ export const compose = async ({
 		faces: ReturnType<typeof planPlanes>['faces'],
 	): Promise<boolean> => {
 		const {node} = item;
-		if (parent && node.parentNode !== parent.node) {
-			for (
-				let ancestor = node.parentNode;
-				ancestor && ancestor !== parent.node;
-				ancestor = ancestor.parentNode
-			)
-				if (captured.has(ancestor)) return false;
+		// A 3D sort can promote descendants alongside the root of this pass.
+		// A captured root already includes those descendants.
+		const boundary = parent?.node ?? element.parentNode;
+		for (
+			let ancestor = node.parentNode;
+			ancestor && ancestor !== boundary;
+			ancestor = ancestor.parentNode
+		) {
+			if (captured.has(ancestor)) return false;
 		}
 
 		if (
@@ -195,18 +197,19 @@ export const compose = async ({
 
 			// A layer can precede its clipping ancestor's own paint. Resolve
 			// those clips against the current render target, in layout space.
-			if (parent) {
-				for (
-					let {clip} = item;
-					clip && clip !== root.clip;
-					clip = clip.parent
-				) {
+			if (!onlyBackgroundClipText) {
+				for (let {clip} = item; clip; clip = clip.parent) {
 					const owner = clip.element;
 					if (!internalState.overflowClips.has(clip)) {
-						if (owner.contains(element)) break;
+						// An outer clip normally applies to the completed layer. When
+						// a descendant escapes it, clip each box inside the layer instead.
+						// The outer pass already accounts for the ancestor transforms.
+						const split = clip.split.has(element);
+						if (!split && (clip === root.clip || owner.contains(element)))
+							break;
 						using layout = calculateTransforms({
 							element: owner,
-							rootElement: element,
+							rootElement: split ? owner : element,
 							transformStyleCache,
 							layoutTranslation: state.layoutTranslation,
 							isolated: false,
