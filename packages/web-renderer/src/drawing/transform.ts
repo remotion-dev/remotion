@@ -1,3 +1,6 @@
+export const isTranslation = (m: DOMMatrix) =>
+	m.is2D && m.a === 1 && m.d === 1 && m.b === 0 && m.c === 0;
+
 export const setTransform = ({
 	ctx,
 	transform,
@@ -11,14 +14,8 @@ export const setTransform = ({
 }) => {
 	// Translation commutes with the parent offset. Adding and subtracting a
 	// fractional cutout origin can otherwise move a glyph across a subpixel boundary.
-	const translation =
-		transform.is2D &&
-		transform.a === 1 &&
-		transform.b === 0 &&
-		transform.c === 0 &&
-		transform.d === 1;
 	const scaled = new DOMMatrix().scale(scale, scale);
-	const offsetMatrix = translation
+	const offsetMatrix = isTranslation(transform)
 		? scaled.multiply(transform)
 		: scaled
 				.translate(-parentRect.x, -parentRect.y)

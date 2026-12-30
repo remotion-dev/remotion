@@ -4,6 +4,7 @@ import {
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
+import {isTranslation} from './transform';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
 let nextFilterId = 0;
 const makeAxisBlur = ({
@@ -225,7 +226,6 @@ const reduceBackdrop = ({
 };
 
 export const getBackdropBlurPlan = ({
-	needsSampleAtZero,
 	filter,
 	left,
 	top,
@@ -241,19 +241,13 @@ export const getBackdropBlurPlan = ({
 	height: number;
 	scale: number;
 	source: {width: number; height: number};
-	needsSampleAtZero: boolean;
 }) => {
 	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
 	if (!match) return null;
 	const sigma = Number(match[1]) * scale;
 
 	if (
-		!(
-			(sigma > 0 || (sigma === 0 && needsSampleAtZero)) &&
-			Number.isFinite(sigma) &&
-			width > 0 &&
-			height > 0
-		) ||
+		!(sigma > 0 && Number.isFinite(sigma) && width > 0 && height > 0) ||
 		![left, top, width, height].every(Number.isInteger) ||
 		left < 0 ||
 		top < 0 ||
@@ -300,22 +294,16 @@ type BackdropOptions = {
 };
 
 export type BackdropFilter =
-	| {type: 'color'; value: string}
+	| {type: 'color'; value: string; alphaOnly: boolean}
 	| {type: 'blur'; value: string; before: string; after: string};
 
-const isColorOperation = (part: string) =>
-	/^(brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]+\)$/.test(
+const isPointwiseOperation = (part: string) =>
+	/^(brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^)]+\)$/.test(
 		part,
 	);
 
 export const isPointwiseFilter = (filter: string) =>
-	filter !== 'none' &&
-	filter
-		.split(' ')
-		.every(
-			(operation) =>
-				operation.startsWith('opacity(') || isColorOperation(operation),
-		);
+	filter !== 'none' && filter.split(' ').every(isPointwiseOperation);
 
 // Computed values contain resolved numbers and angles. Keep the order on
 // either side of the single supported blur and reject unsupported lists whole.
@@ -323,17 +311,28 @@ export const parseBackdropFilter = (
 	filter: string,
 	allowColor: boolean,
 ): BackdropFilter | null => {
-	const parts = filter.split(' ');
+	const parts: string[] = [];
 	let blur = -1;
-	for (const [index, part] of parts.entries()) {
+	let alphaOnly = true;
+	for (const part of filter.split(' ')) {
+		// Neutral operations must not change which pixels the other filters read.
+		if (allowColor && (part === 'blur(0px)' || part === 'opacity(1)')) continue;
 		if (part.startsWith('blur(') && blur === -1) {
-			blur = index;
-		} else if (!allowColor || !isColorOperation(part)) {
+			blur = parts.length;
+		} else if (!allowColor || !isPointwiseOperation(part)) {
 			return null;
+		} else if (!part.startsWith('opacity(')) {
+			alphaOnly = false;
 		}
+
+		parts.push(part);
 	}
 
-	if (blur === -1) return {type: 'color', value: filter};
+	// Even an identity filter establishes a boundary for nested backdrops.
+	if (blur === -1) {
+		return {type: 'color', value: parts.join(' ') || 'opacity(1)', alphaOnly};
+	}
+
 	return {
 		type: 'blur',
 		value: parts[blur],
@@ -342,8 +341,8 @@ export const parseBackdropFilter = (
 	};
 };
 
-// A column-major transform on premultiplied RGBA. The final column
-// multiplies the bias by alpha before adding it to the color channels.
+// The final column stores the RGB bias and the opacity multiplier.
+// WebGL applies both to premultiplied pixels, SVG uses straight RGBA.
 const getBackdropMatrix = (value: string) => {
 	const match =
 		/^(brightness|contrast|saturate|invert|opacity)\(([^)]+)\)$/.exec(value);
@@ -351,8 +350,6 @@ const getBackdropMatrix = (value: string) => {
 	const amount = Math.fround(Number(match[2]));
 	if (!Number.isFinite(amount)) return null;
 	if (match[1] === 'opacity') {
-		// The SVG matrix stores the RGB bias in the last column and
-		// the independent alpha multiplier in its bottom-right entry.
 		return new Float32Array([
 			1,
 			0,
@@ -484,6 +481,7 @@ const getBackdropSource = (
 	plane: BackdropLayer | null,
 	state: InternalState | null,
 	target: OffscreenCanvas,
+	allowResampling: boolean,
 ): BackdropSample | null => {
 	if (!plane || !state)
 		return {canvas: target, x: 0, y: 0, [Symbol.dispose]: () => {}};
@@ -494,15 +492,33 @@ const getBackdropSource = (
 		plane.root &&
 		(plane.origin || (projection.isIdentity && scale === plane.parentScale))
 	) {
-		const parent = getBackdropSource(plane.outer, state, plane.canvas);
+		const parent = getBackdropSource(
+			plane.outer,
+			state,
+			plane.canvas,
+			allowResampling,
+		);
 		if (!parent) return null;
 		parent.x += plane.origin?.x ?? (plane.rect.x - plane.parent.x) * scale;
 		parent.y += plane.origin?.y ?? (plane.rect.y - plane.parent.y) * scale;
 		return parent;
 	}
 
+	// Projecting unchanged colors into a layer and back softens detail.
+	// Keep earlier local paint and the boundary for nested filters.
+	if (
+		!allowResampling &&
+		(!isTranslation(projection) ||
+			scale !== plane.parentScale ||
+			!Number.isInteger(
+				(plane.rect.x + projection.e - plane.parent.x) * scale,
+			) ||
+			!Number.isInteger((plane.rect.y + projection.f - plane.parent.y) * scale))
+	)
+		return {canvas: target, x: 0, y: 0, [Symbol.dispose]: () => {}};
+
 	using outer = plane.outer
-		? getBackdropSource(plane.outer, state, plane.canvas)
+		? getBackdropSource(plane.outer, state, plane.canvas, allowResampling)
 		: null;
 	if (plane.outer && !outer) return null;
 	const source = outer?.canvas ?? plane.canvas;
@@ -595,7 +611,14 @@ const drawBackdropColor = async ({
 	)
 		return false;
 
-	using source = getBackdropSource(plane, colorState, context.canvas);
+	// A blend or foreground filter still needs the original underlay.
+	const alphaOnly = filter.type === 'color' && filter.alphaOnly;
+	using source = getBackdropSource(
+		plane,
+		colorState,
+		context.canvas,
+		!alphaOnly || Boolean(plane?.underlay),
+	);
 	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter.value);
 	// SVG fragment references resolve against the canvas's document.
@@ -695,8 +718,6 @@ export const drawBackdropFilter = async (options: BackdropOptions) => {
 
 	const plan = getBackdropBlurPlan({
 		filter: chain.value,
-		// At zero radius the sampled pixels can still supply a blend or color filter.
-		needsSampleAtZero: Boolean(chain.before || chain.after || plane?.underlay),
 		left,
 		top,
 		width,
@@ -705,7 +726,7 @@ export const drawBackdropFilter = async (options: BackdropOptions) => {
 		source: context.canvas,
 	});
 	if (!plan) return false;
-	using sample = getBackdropSource(plane, colorState, context.canvas);
+	using sample = getBackdropSource(plane, colorState, context.canvas, true);
 	if (!sample) return false;
 	const source = sample.canvas;
 	const sourceLeft = left + sample.x;

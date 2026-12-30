@@ -26,13 +26,10 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill, needsCssGradient} from './rounded-fill';
-import {setTransform} from './transform';
+import {isTranslation, setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export {prepareShadowBox} from './paint-shadow-box';
-
-const isTranslation = (m: DOMMatrix) =>
-	m.is2D && m.a === 1 && m.d === 1 && m.b === 0 && m.c === 0;
 
 const snapCanvasBox = (
 	box: DOMRect,

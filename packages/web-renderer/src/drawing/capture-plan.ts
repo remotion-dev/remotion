@@ -127,7 +127,6 @@ const supportsBlur = (
 	if (radius * 2 > Math.min(rect.width, rect.height) * scale) return false;
 	return (
 		getBackdropBlurPlan({
-			needsSampleAtZero: false,
 			filter: style.backdropFilter,
 			scale,
 			left: (rect.left - frame.left) * scale,
