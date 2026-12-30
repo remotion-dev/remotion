@@ -155,44 +155,102 @@ const isPng = (data: Uint8Array): PngType | ApngType | null => {
 	return null;
 };
 
-const getJpegDimensions = (data: Uint8Array): FileDimensions | null => {
-	let offset = 0;
+const isExif = matchesPattern(new Uint8Array([0x45, 0x78, 0x69, 0x66, 0, 0]));
 
-	const readUint16BE = (o: number): number => {
-		return (data[o] << 8) | data[o + 1];
-	};
-
-	if (data.length < 4 || readUint16BE(offset) !== 0xffd8) {
+const getExifOrientation = (app1: Uint8Array): number | null => {
+	if (app1.length < 14 || !isExif(app1)) {
 		return null;
 	}
 
-	offset += 2;
+	const tiff = new DataView(app1.buffer, app1.byteOffset + 6, app1.length - 6);
+	const byteOrder = tiff.getUint16(0);
+	const littleEndian = byteOrder === 0x4949;
+	if (
+		(!littleEndian && byteOrder !== 0x4d4d) ||
+		tiff.getUint16(2, littleEndian) !== 42
+	) {
+		return null;
+	}
 
-	while (offset + 3 < data.length) {
-		if (data[offset] === 0xff) {
-			const marker = data[offset + 1];
-			if (marker === 0xc0 || marker === 0xc2) {
-				if (offset + 8 >= data.length) {
-					return null;
-				}
+	const directory = tiff.getUint32(4, littleEndian);
+	if (directory < 8 || directory + 2 > tiff.byteLength) {
+		return null;
+	}
 
-				const height = readUint16BE(offset + 5);
-				const width = readUint16BE(offset + 7);
-				return {width, height};
-			}
+	const count = tiff.getUint16(directory, littleEndian);
+	for (let i = 0; i < count; i++) {
+		const entry = directory + 2 + i * 12;
+		if (entry + 12 > tiff.byteLength) {
+			return null;
+		}
 
-			const length = readUint16BE(offset + 2);
-			if (length <= 0) {
-				return null;
-			}
-
-			offset += length + 2;
-		} else {
-			offset++;
+		// TIFF stores Orientation as a single SHORT in the first image directory.
+		if (
+			tiff.getUint16(entry, littleEndian) === 0x0112 &&
+			tiff.getUint16(entry + 2, littleEndian) === 3 &&
+			tiff.getUint32(entry + 4, littleEndian) === 1
+		) {
+			return tiff.getUint16(entry + 8, littleEndian);
 		}
 	}
 
 	return null;
+};
+
+const getJpegDimensions = (data: Uint8Array): FileDimensions | null => {
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	let offset = 2;
+	let dimensions: FileDimensions | null = null;
+	let orientation: number | null = null;
+
+	while (offset + 3 < data.length) {
+		if (data[offset] !== 0xff || data[offset + 1] === 0xff) {
+			offset++;
+			continue;
+		}
+
+		const marker = data[offset + 1];
+		// APP1 can occur between the frame header and the first scan.
+		if (marker === 0xda || marker === 0xd9) {
+			break;
+		}
+
+		const length = view.getUint16(offset + 2);
+		if (length < 2) {
+			break;
+		}
+
+		const end = offset + 2 + length;
+		if (marker === 0xe1) {
+			orientation ??= getExifOrientation(data.subarray(offset + 4, end));
+		} else if (marker === 0xc0 || marker === 0xc2) {
+			if (length < 7 || offset + 8 >= data.length) {
+				break;
+			}
+
+			dimensions = {
+				width: view.getUint16(offset + 7),
+				height: view.getUint16(offset + 5),
+			};
+		}
+
+		if (dimensions && orientation !== null) {
+			break;
+		}
+
+		offset = end;
+	}
+
+	if (
+		dimensions &&
+		orientation !== null &&
+		orientation >= 5 &&
+		orientation <= 8
+	) {
+		return {width: dimensions.height, height: dimensions.width};
+	}
+
+	return dimensions;
 };
 
 const isJpeg = (data: Uint8Array): JpegType | null => {
