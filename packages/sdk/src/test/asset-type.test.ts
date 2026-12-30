@@ -28,6 +28,7 @@ const files: Record<string, {contents: Uint8Array; type: AssetType | null}> = {
 			0: ascii('RIFF'),
 			8: ascii('WEBPVP8X'),
 			16: [10],
+			20: [0x02],
 			30: ascii('ANIM'),
 		}),
 		type: 'animated-image',

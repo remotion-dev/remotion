@@ -104,41 +104,37 @@ const getPngDimensions = (pngData: Uint8Array): FileDimensions | null => {
 	};
 };
 
-const hasApngAnimationControlChunk = (pngData: Uint8Array): boolean => {
-	if (pngData.length < 16) {
-		return false;
-	}
-
+// If the next chunk header is outside this range, return its offset relative
+// to the start of the range so the caller can skip over the chunk payload.
+export const scanPngChunks = (
+	pngData: Uint8Array,
+	start: number,
+): 'png' | 'apng' | number => {
 	const view = new DataView(
 		pngData.buffer,
 		pngData.byteOffset,
 		pngData.byteLength,
 	);
-	let offset = 8;
+	let offset = start;
 
 	while (offset + 8 <= pngData.length) {
 		const chunkLength = view.getUint32(offset, false);
 		const chunkType = pngData.subarray(offset + 4, offset + 8);
 		if (matchesPattern(acTLChunkType)(chunkType)) {
-			return true;
+			return 'apng';
 		}
 
 		if (
 			matchesPattern(idatChunkType)(chunkType) ||
 			matchesPattern(iendChunkType)(chunkType)
 		) {
-			return false;
+			return 'png';
 		}
 
-		const nextOffset = offset + 12 + chunkLength;
-		if (nextOffset <= offset) {
-			return false;
-		}
-
-		offset = nextOffset;
+		offset += 12 + chunkLength;
 	}
 
-	return false;
+	return offset;
 };
 
 const isPng = (data: Uint8Array): PngType | ApngType | null => {
@@ -148,7 +144,7 @@ const isPng = (data: Uint8Array): PngType | ApngType | null => {
 		const png = getPngDimensions(data);
 		return {
 			dimensions: png,
-			type: hasApngAnimationControlChunk(data) ? 'apng' : 'png',
+			type: scanPngChunks(data, 8) === 'apng' ? 'apng' : 'png',
 		};
 	}
 
@@ -422,32 +418,10 @@ const getWebPDimensions = (bytes: Uint8Array): FileDimensions | null => {
 	return null;
 };
 
-const isAnimatedWebp = (data: Uint8Array): boolean => {
-	const animationChunk = new Uint8Array([0x41, 0x4e, 0x49, 0x4d]);
-	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-	let offset = 12;
-
-	while (offset + 8 <= data.length) {
-		const chunkType = data.subarray(offset, offset + 4);
-		if (matchesPattern(animationChunk)(chunkType)) {
-			return true;
-		}
-
-		const chunkLength = view.getUint32(offset + 4, true);
-		const nextOffset = offset + 8 + chunkLength + (chunkLength % 2);
-		if (nextOffset <= offset) {
-			return false;
-		}
-
-		offset = nextOffset;
-	}
-
-	return false;
-};
-
 const isWebp = (data: Uint8Array): WebpType | null => {
 	const riffPattern = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
 	const webpPattern = new Uint8Array([0x57, 0x45, 0x42, 0x50]);
+	const vp8xPattern = new Uint8Array([0x56, 0x50, 0x38, 0x58]);
 
 	if (
 		matchesPattern(riffPattern)(data.subarray(0, 4)) &&
@@ -456,7 +430,9 @@ const isWebp = (data: Uint8Array): WebpType | null => {
 		return {
 			type: 'webp',
 			dimensions: getWebPDimensions(data),
-			animated: isAnimatedWebp(data),
+			animated:
+				matchesPattern(vp8xPattern)(data.subarray(12, 16)) &&
+				(data[20] & 0x02) !== 0,
 		};
 	}
 
@@ -605,6 +581,21 @@ export type ImageFileType =
 	| PngType
 	| ApngType
 	| BmpType;
+
+export const getImageAssetType = (fileType: ImageFileType) => {
+	if (fileType.type === 'gif') {
+		return 'gif';
+	}
+
+	if (
+		fileType.type === 'apng' ||
+		(fileType.type === 'webp' && fileType.animated)
+	) {
+		return 'animated-image';
+	}
+
+	return 'image';
+};
 
 export const isImageFileType = (
 	fileType: FileType,

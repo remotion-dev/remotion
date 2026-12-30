@@ -1,5 +1,6 @@
 import {
 	detectFileType,
+	getImageAssetType,
 	isImageFileType,
 	type InsertableCompositionElement,
 } from '@remotion/studio-shared';
@@ -64,20 +65,8 @@ export const getAssetType = ({
 	}
 
 	const fileType = detectFileType(contents);
-	if (fileType.type === 'webp') {
-		return fileType.animated ? 'animated-image' : 'image';
-	}
-
-	if (fileType.type === 'apng') {
-		return 'animated-image';
-	}
-
-	if (fileType.type === 'gif') {
-		return 'gif';
-	}
-
 	if (isImageFileType(fileType)) {
-		return 'image';
+		return getImageAssetType(fileType);
 	}
 
 	if (

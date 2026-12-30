@@ -26,12 +26,10 @@ const formatImageType = (fileType: ImageFileType['type']) => {
 	return fileType.toUpperCase();
 };
 
-export const getImageMetadataFromData = (
-	data: Uint8Array,
+const getImageMetadataFromType = (
+	fileType: ImageFileType,
 ): ImageMetadata | null => {
-	const fileType = detectFileType(data);
-
-	if (!isImageFileType(fileType) || fileType.dimensions === null) {
+	if (fileType.dimensions === null) {
 		return null;
 	}
 
@@ -40,6 +38,18 @@ export const getImageMetadataFromData = (
 		width: fileType.dimensions.width,
 		height: fileType.dimensions.height,
 	};
+};
+
+export const getImageMetadataFromData = (data: Uint8Array) => {
+	const fileType = detectFileType(data);
+	return isImageFileType(fileType) ? getImageMetadataFromType(fileType) : null;
+};
+
+export const cacheImageMetadata = (src: string, fileType: ImageFileType) => {
+	const metadata = getImageMetadataFromType(fileType);
+	if (metadata) {
+		cache.set(src, metadata);
+	}
 };
 
 export const getImageMetadata = (

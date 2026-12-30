@@ -136,7 +136,7 @@ export const AssetInfo: React.FC<{
 		fileType === 'image'
 			? (file?.src ?? getCurrentAssetImageMetadataSource(assetName))
 			: null;
-	const imageMetadata = useImageMetadata(imageSrc);
+	const imageMetadata = useImageMetadata(file && !detected ? null : imageSrc);
 	const mutationsDisabled =
 		browserStudioOperations === null &&
 		(readOnlyStudio || connectionStatus !== 'connected');

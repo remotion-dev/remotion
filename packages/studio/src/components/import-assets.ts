@@ -137,6 +137,9 @@ const getAssetForInsertion = async (
 	const dimensions =
 		image?.dimensions ??
 		(await getImageDimensions({src, revokeObjectUrl: false}).catch(() => null));
+	const isWebp = image
+		? image.type === 'webp'
+		: src.toLowerCase().endsWith('.webp');
 	const durationInSeconds =
 		assetType === 'gif' || assetType === 'animated-image'
 			? await Internals.getAnimatedImageDurationInSeconds({
@@ -145,7 +148,7 @@ const getAssetForInsertion = async (
 					contentType:
 						assetType === 'gif'
 							? 'image/gif'
-							: image?.type === 'webp' || src.toLowerCase().endsWith('.webp')
+							: isWebp
 								? 'image/webp'
 								: 'image/png',
 				}).catch(() => null)
@@ -154,10 +157,10 @@ const getAssetForInsertion = async (
 	return {assetType, dimensions, durationInSeconds};
 };
 
-const getDroppedAsset = async (file: File, contents: Uint8Array) => {
+const getDroppedAsset = async (file: File) => {
 	const src = URL.createObjectURL(file);
 	try {
-		const asset = await detectAsset({name: file.name, src, contents});
+		const asset = await detectAsset({name: file.name, src, size: file.size});
 		return asset === null ? null : await getAssetForInsertion(src, asset);
 	} finally {
 		URL.revokeObjectURL(src);
@@ -337,7 +340,6 @@ export const importAssets = async ({
 
 	try {
 		for (const file of files) {
-			const contents = await file.arrayBuffer();
 			if (isSvgFile(file) && svgImportMode === 'inline') {
 				const dimensions = await getImageDimensions({
 					revokeObjectUrl: true,
@@ -350,7 +352,7 @@ export const importAssets = async ({
 					...getLayerAddition({
 						element: {
 							type: 'svg',
-							markup: new TextDecoder().decode(contents),
+							markup: await file.text(),
 							dimensions,
 						},
 						compositionDimensions: destinationDimensions,
@@ -369,7 +371,7 @@ export const importAssets = async ({
 				continue;
 			}
 
-			const asset = await getDroppedAsset(file, new Uint8Array(contents));
+			const asset = await getDroppedAsset(file);
 			if (asset === null) {
 				unsupportedFiles.push(file.name);
 				continue;
@@ -383,7 +385,7 @@ export const importAssets = async ({
 
 			if (!alreadyExists) {
 				await writeStaticFile({
-					contents,
+					contents: await file.arrayBuffer(),
 					filePath: file.name,
 				});
 				addedStaticFiles.push(file.name);
