@@ -8,7 +8,19 @@ import {
 	type Page,
 } from '@playwright/test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
-import type {BrowserStudioOperations} from '@remotion/studio-shared';
+import {
+	CANVAS_CAPTURE_METADATA_TAG,
+	type BrowserStudioOperations,
+} from '@remotion/studio-shared';
+import {
+	ALL_FORMATS,
+	BufferSource,
+	BufferTarget,
+	Conversion,
+	Input,
+	Output,
+	WebMOutputFormat,
+} from 'mediabunny';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -41,7 +53,13 @@ ${[`<AbsoluteFill name="${name} full" />`, ...layers]
 );
 `;
 
-const readSource = (page: Page, name: CompositionName) =>
+const closedSource = `import {AbsoluteFill} from 'remotion';
+
+export const Closed = ({flip}: {flip: boolean}) =>
+	flip ? null : <AbsoluteFill name="Closed full" />;
+`;
+
+const readSource = (page: Page, name: CompositionName | 'Closed') =>
 	page.evaluate(
 		(path) =>
 			(
@@ -115,6 +133,7 @@ const openDrops = async (page: Page) => {
 		{
 			files: {
 				'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Closed} from './Closed';
 import {Drops} from './Drops';
 import {Inner} from './Inner';
 import {Square} from './Square';
@@ -124,15 +143,17 @@ export const RemotionRoot = () => (
 		<Composition id="Drops" component={Drops} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
 		<Composition id="Square" component={Square} durationInFrames={${compositionDuration}} fps={30} width={1080} height={1080} />
 		<Composition id="Inner" component={Inner} durationInFrames={40} fps={30} width={400} height={300} />
+		<Composition id="Closed" component={Closed} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
 	</>
 );
 `,
+				'/project/src/Closed.tsx': closedSource,
 				'/project/src/Drops.tsx': makeSource('Drops'),
 				'/project/src/Square.tsx': makeSource('Square'),
 				'/project/src/Inner.tsx': makeSource('Inner'),
 			},
 			previewSizes: Object.fromEntries(
-				['Drops', 'Square'].map((name) => [
+				['Drops', 'Square', 'Closed'].map((name) => [
 					`composition:${name}`,
 					// Chromium truncates drag coordinates. Align the centered canvas to whole CSS pixels.
 					{size: zoom, translation: {x: 0, y: 0.5}},
@@ -859,5 +880,104 @@ ${style('100px -180px', [1080, 1080])}
 			}),
 		).toBeVisible();
 		expect(await readSource(page, 'Drops')).toBe(makeSource('Drops'));
+	});
+});
+
+const makeCanvasCapture = async () => {
+	const target = new BufferTarget();
+	const conversion = await Conversion.init({
+		input: new Input({
+			formats: ALL_FORMATS,
+			source: new BufferSource(await readFile(fixture('framer.webm'))),
+		}),
+		output: new Output({format: new WebMOutputFormat(), target}),
+		tags: {
+			raw: {
+				[CANVAS_CAPTURE_METADATA_TAG]: JSON.stringify({
+					captureMetadata: {density: 1},
+					mouseMovements: [],
+					pointerClicks: [],
+				}),
+			},
+		},
+		showWarnings: false,
+	});
+	await conversion.execute();
+	return Buffer.from(target.buffer!);
+};
+
+test('a composition that cannot take a layer says so after the drop', async ({
+	page,
+}) => {
+	const studio = await openDrops(page);
+	const image = await readFile(fixture('zurich-pin.png'));
+	await writeAssets(studio, {'zurich-pin.png': image});
+	await studio.locator('[data-compname="Closed"]').click();
+	const full = clip(studio, 'Closed full');
+	await expect(full).toBeVisible();
+	await expect(
+		studio.getByRole('button', {name: 'Add asset...', exact: true}),
+	).toBeDisabled();
+	const timelinePoint = async () => {
+		const box = await getBox(full);
+		return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+	};
+
+	const reason = studio.getByText(
+		'Cannot insert this item: This composition component cannot accept a new <Sequence>.',
+		{exact: true},
+	);
+	const expectRefused = async () => {
+		await expect(reason).toBeVisible();
+		await expect(reason).toHaveCount(0);
+		expect(await readSource(page, 'Closed')).toBe(closedSource);
+	};
+
+	await studio.getByRole('button', {name: 'Assets', exact: true}).click();
+	const asset = studio
+		.locator('[data-asset-selector]')
+		.getByRole('group', {name: 'zurich-pin.png', exact: true});
+
+	await test.step('an asset of the panel on the canvas', async () => {
+		await pressAndMove(
+			page,
+			asset,
+			await canvasPoint(studio, {x: 640, y: 360}),
+		);
+		await page.mouse.up();
+		await expectRefused();
+	});
+
+	await test.step('an asset of the panel in the timeline', async () => {
+		await pressAndMove(page, asset, await timelinePoint());
+		await page.mouse.up();
+		await expectRefused();
+	});
+
+	await test.step('a file in the timeline', async () => {
+		const drop = await dragFiles(
+			page,
+			studio,
+			[fixture('zurich-pin.png')],
+			await timelinePoint(),
+		);
+		await drop();
+		await expectRefused();
+	});
+
+	await test.step('a Canvas Capture recording in the timeline is imported', async () => {
+		const capture = test.info().outputPath('capture.webm');
+		await writeFile(capture, await makeCanvasCapture());
+		const drop = await dragFiles(
+			page,
+			studio,
+			[capture],
+			await timelinePoint(),
+		);
+		await drop();
+		await expect(
+			studio.getByText('Import Canvas Capture', {exact: true}),
+		).toBeVisible();
+		await expect(reason).toHaveCount(0);
 	});
 });

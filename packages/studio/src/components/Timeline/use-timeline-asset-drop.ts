@@ -18,13 +18,11 @@ import {handleCanvasCaptureDrop} from '../canvas-capture-drop';
 import {isFileDragEvent, isSupportedDropEvent} from '../drop-handler-data';
 import {
 	getEffectDragData,
+	hasExplicitEffectDragType,
 	isEffectDragOverTarget,
 	isLutEffectDrop,
 } from '../effect-drag-and-drop';
-import {
-	getElementDragData,
-	mayHaveElementDragData,
-} from '../element-drag-and-drop';
+import {getElementDragData} from '../element-drag-and-drop';
 import {handleDrop} from '../handle-drop';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
@@ -155,15 +153,15 @@ export const useTimelineAssetDrop = () => {
 				return;
 			}
 
-			const canDropElementIntoNewComposition =
+			const canReceiveUninsertableDrop =
 				compositionComponentInfo?.canAddSequence === false &&
 				canReceiveElementDrop &&
-				mayHaveElementDragData(dataTransfer);
+				!hasExplicitEffectDragType(dataTransfer);
 
 			event.preventDefault();
 			event.stopPropagation();
 			dataTransfer.dropEffect =
-				canInsertAsset || canDropElementIntoNewComposition ? 'copy' : 'none';
+				canInsertAsset || canReceiveUninsertableDrop ? 'copy' : 'none';
 			const scrollable = scrollableRef.current;
 			const shouldShowDropFrame =
 				canInsertAsset &&
@@ -207,7 +205,9 @@ export const useTimelineAssetDrop = () => {
 					});
 				trackPreview.current.show(target, from, previewDuration, valid);
 				dataTransfer.dropEffect =
-					valid || (knownDuration === undefined && canInsertAsset)
+					valid ||
+					canReceiveUninsertableDrop ||
+					(knownDuration === undefined && canInsertAsset)
 						? 'copy'
 						: 'none';
 			} else trackPreview.current?.clear();
@@ -228,6 +228,10 @@ export const useTimelineAssetDrop = () => {
 	const onAssetDrop = useCallback(
 		async (event: DragEvent) => {
 			setAssetDropFrame(null);
+			if (!canInsertAsset) {
+				trackPreview.current?.clear();
+			}
+
 			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
 			if (
