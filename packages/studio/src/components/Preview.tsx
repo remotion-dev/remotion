@@ -290,7 +290,10 @@ const CompWhenItHasDimensions: React.FC<{
 			scaleX: transformation.scale,
 		};
 	}, [canvasContent.type, canvasSize, contentDimensions, previewSize.size]);
-	const fileType = getCanvasFileType(canvasContent);
+	const fileType =
+		assetMetadata?.type === 'found'
+			? assetMetadata.fileType
+			: getCanvasFileType(canvasContent);
 
 	const outer: React.CSSProperties = useMemo(() => {
 		return {

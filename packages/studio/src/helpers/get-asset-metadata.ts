@@ -1,6 +1,13 @@
 import {staticFile} from 'remotion';
 import {addAssetCacheBust} from './add-asset-cache-bust';
-import {getCanvasFileType, type FileContent} from './get-preview-file-type';
+import {getStaticAsset} from './detect-asset';
+import {
+	getAssetPreviewType,
+	getCanvasFileName,
+	getPreviewFileType,
+	type AssetFileType,
+	type FileContent,
+} from './get-preview-file-type';
 import {getTabKey} from './get-tab-key';
 import type {Dimensions} from './is-current-selected-still';
 import {getEncodedOutputPath} from './output-path';
@@ -27,6 +34,7 @@ export type AssetMetadata =
 	  }
 	| {
 			type: 'found';
+			fileType: AssetFileType;
 			size: number;
 			dimensions: Dimensions | 'none' | null;
 			src: string;
@@ -49,7 +57,7 @@ export const getAssetPreviewMetadata = ({
 		return null;
 	}
 
-	const fileType = getCanvasFileType(canvasContent);
+	const {fileType} = metadata;
 	if (fileType !== 'audio' && fileType !== 'video') {
 		return null;
 	}
@@ -151,10 +159,20 @@ export const getAssetMetadata = async ({
 
 		const srcWithTime = addTime ? addAssetCacheBust({fetchedAt, src}) : src;
 
-		const fileType = getCanvasFileType(canvasContent);
+		const detected =
+			canvasContent.type === 'asset'
+				? await getStaticAsset(canvasContent.asset)
+				: null;
+		signal.throwIfAborted();
+		const fileType =
+			canvasContent.type === 'asset'
+				? getAssetPreviewType(canvasContent.asset, detected?.assetType ?? null)
+				: getPreviewFileType(getCanvasFileName(canvasContent));
 
 		if (fileType === 'video' || fileType === 'audio') {
-			const mediaMetadata = await getMediaMetadata(srcWithTime);
+			const mediaMetadata = detected
+				? detected.mediaMetadata
+				: await getMediaMetadata(srcWithTime);
 			if (mediaMetadata === null) {
 				throw new Error(`Could not read media metadata for ${src}`);
 			}
@@ -163,6 +181,7 @@ export const getAssetMetadata = async ({
 			const height = mediaMetadata.height ?? 1080;
 			return {
 				type: 'found',
+				fileType,
 				size,
 				dimensions: {width, height},
 				src: srcWithTime,
@@ -173,6 +192,7 @@ export const getAssetMetadata = async ({
 		if (canvasContent.type === 'output-blob') {
 			return {
 				type: 'found',
+				fileType,
 				size,
 				dimensions: {width: canvasContent.width, height: canvasContent.height},
 				src,
@@ -186,6 +206,7 @@ export const getAssetMetadata = async ({
 				img.onload = () => {
 					resolve({
 						type: 'found',
+						fileType,
 						size,
 						dimensions: {width: img.width, height: img.height},
 						src: srcWithTime,
@@ -204,6 +225,7 @@ export const getAssetMetadata = async ({
 
 		return {
 			type: 'found',
+			fileType,
 			dimensions: 'none',
 			size,
 			src: srcWithTime,

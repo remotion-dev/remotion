@@ -1,5 +1,7 @@
 import {
 	detectFileType,
+	getImageAssetType,
+	isImageFileType,
 	type InsertableCompositionElement,
 } from '@remotion/studio-shared';
 
@@ -18,7 +20,11 @@ const getAssetTypeFromPath = (path: string): AssetType | null => {
 		return null;
 	}
 
-	if (['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'svg'].includes(extension)) {
+	if (
+		['png', 'jpg', 'jpeg', 'jxl', 'avif', 'webp', 'bmp', 'svg'].includes(
+			extension,
+		)
+	) {
 		return 'image';
 	}
 
@@ -30,11 +36,11 @@ const getAssetTypeFromPath = (path: string): AssetType | null => {
 		return 'gif';
 	}
 
-	if (['mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts'].includes(extension)) {
+	if (['mp4', 'm4v', 'mov', 'avi', 'webm', 'm2ts'].includes(extension)) {
 		return 'video';
 	}
 
-	if (['wav', 'mp3', 'aac', 'flac'].includes(extension)) {
+	if (['wav', 'mp3', 'm4a', 'aac', 'flac'].includes(extension)) {
 		return 'audio';
 	}
 
@@ -44,6 +50,10 @@ const getAssetTypeFromPath = (path: string): AssetType | null => {
 /**
  * What kind of media a file is, as `addElement()` of `@remotion/codemods`
  * expects it. `null` if the file cannot become a layer.
+ *
+ * The file signature identifies the container. Audio-only MP4 (including
+ * M4A) and WebM files can return `video` when passing bytes. Inspect the
+ * tracks with Mediabunny when you need to distinguish these files.
  */
 export const getAssetType = ({
 	src,
@@ -59,25 +69,8 @@ export const getAssetType = ({
 	}
 
 	const fileType = detectFileType(contents);
-	if (fileType.type === 'webp') {
-		return fileType.animated ? 'animated-image' : 'image';
-	}
-
-	if (
-		fileType.type === 'png' ||
-		fileType.type === 'jpeg' ||
-		fileType.type === 'jxl' ||
-		fileType.type === 'bmp'
-	) {
-		return 'image';
-	}
-
-	if (fileType.type === 'apng') {
-		return 'animated-image';
-	}
-
-	if (fileType.type === 'gif') {
-		return 'gif';
+	if (isImageFileType(fileType)) {
+		return getImageAssetType(fileType);
 	}
 
 	if (

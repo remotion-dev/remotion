@@ -28,6 +28,7 @@ const files: Record<string, {contents: Uint8Array; type: AssetType | null}> = {
 			0: ascii('RIFF'),
 			8: ascii('WEBPVP8X'),
 			16: [10],
+			20: [0x02],
 			30: ascii('ANIM'),
 		}),
 		type: 'animated-image',
@@ -95,11 +96,11 @@ test('recognizes an SVG by its name, unless the bytes are another file type', ()
 
 test('decides by the ending if the contents are not known', () => {
 	const endings: Record<AssetType, string[]> = {
-		image: ['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'svg'],
+		image: ['png', 'jpg', 'jpeg', 'jxl', 'avif', 'webp', 'bmp', 'svg'],
 		'animated-image': ['apng'],
 		gif: ['gif'],
-		video: ['mp4', 'm4v', 'mov', 'avi', 'webm', 'ts', 'm2ts'],
-		audio: ['wav', 'mp3', 'aac', 'flac'],
+		video: ['mp4', 'm4v', 'mov', 'avi', 'webm', 'm2ts'],
+		audio: ['wav', 'mp3', 'm4a', 'aac', 'flac'],
 	};
 	for (const [type, extensions] of Object.entries(endings)) {
 		for (const extension of extensions) {

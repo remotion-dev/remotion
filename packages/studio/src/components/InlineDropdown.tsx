@@ -181,7 +181,7 @@ export const InlineDropdown = ({
 }: Omit<InlineActionProps, 'onClick'> & {
 	readonly placement: DropdownPlacement;
 	readonly values?: ComboboxValue[];
-	readonly getItems?: () => ComboboxValue[];
+	readonly getItems?: () => ComboboxValue[] | Promise<ComboboxValue[]>;
 	readonly onOpenChange?: (open: boolean) => void;
 }) => {
 	const ref = useRef<HTMLDivElement>(null);
@@ -189,16 +189,16 @@ export const InlineDropdown = ({
 	const [opened, setOpened] = useState<OpenState>({type: 'not-open'});
 
 	const onClick: React.MouseEventHandler<HTMLButtonElement> = useCallback(
-		(e) => {
+		async (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			const invocationValues = getItems?.() ?? values ?? [];
+			const keyboardBounds =
+				e.detail === 0 ? e.currentTarget.getBoundingClientRect() : null;
+			const items = getItems?.() ?? values ?? [];
+			const invocationValues = items instanceof Promise ? await items : items;
 			if (invocationValues.length === 0) {
 				return;
 			}
-
-			const keyboardBounds =
-				e.detail === 0 ? e.currentTarget.getBoundingClientRect() : null;
 
 			setOpened({
 				type: 'open',

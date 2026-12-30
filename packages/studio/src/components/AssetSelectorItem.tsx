@@ -1,4 +1,3 @@
-import {getAssetType} from '@remotion/sdk';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import React, {
 	useCallback,
@@ -8,8 +7,9 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, staticFile, type StaticFile} from 'remotion';
+import {Internals, type StaticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {addAssetCacheBust} from '../helpers/add-asset-cache-bust';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BACKGROUND, CURRENT_COLOR, WHITE_ALPHA_06} from '../helpers/colors';
@@ -92,20 +92,6 @@ const inlineActionsStyle: React.CSSProperties = {
 
 const renderContextMenuAction: RenderInlineAction = (color) => {
 	return <EllipsisIcon svgProps={ellipsisIconStyle} fill={color} />;
-};
-
-export const getCanDragAsset = ({
-	readOnlyStudio,
-	relativePath,
-}: {
-	readOnlyStudio: boolean;
-	relativePath: string;
-}) => {
-	return (
-		!readOnlyStudio &&
-		(getAssetType({src: relativePath, contents: null}) !== null ||
-			getPreviewFileType(relativePath) === 'lut')
-	);
 };
 
 export const getAssetFolderContextMenuItems = ({
@@ -461,7 +447,7 @@ export const AssetFolderTree: React.FC<{
 };
 
 const AssetSelectorItem: React.FC<{
-	readonly item: StaticFile | AssetFolder;
+	readonly item: StaticFile;
 	readonly tabIndex: number;
 	readonly level: number;
 	readonly parentFolder: string;
@@ -475,21 +461,12 @@ const AssetSelectorItem: React.FC<{
 		return parentFolder ? parentFolder + '/' + item.name : item.name;
 	}, [parentFolder, item.name]);
 	const {openBeside, openItem} = usePanelActions();
-	const {
-		fileExplorerDisabled,
-		fileManagerName,
-		getContextMenuItems: getAssetItems,
-	} = useAssetContextMenuItems({
-		relativePath,
-		readOnlyStudio,
-	});
-	const getContextMenuItems = useCallback(
-		(): ComboboxValue[] => [
-			openItem({type: 'asset', asset: relativePath}),
-			...getAssetItems(),
-		],
-		[openItem, relativePath, getAssetItems],
-	);
+	const {fileExplorerDisabled, fileManagerName, getContextMenuItems} =
+		useAssetContextMenuItems({
+			relativePath,
+			readOnlyStudio,
+			openItem,
+		});
 	const previewFileType = useMemo(() => {
 		return getPreviewFileType(relativePath);
 	}, [relativePath]);
@@ -501,10 +478,6 @@ const AssetSelectorItem: React.FC<{
 
 		return false;
 	}, [canvasContent, relativePath]);
-
-	const canDragAsset = useMemo(() => {
-		return getCanDragAsset({readOnlyStudio, relativePath});
-	}, [readOnlyStudio, relativePath]);
 
 	const rowRef = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
@@ -530,20 +503,19 @@ const AssetSelectorItem: React.FC<{
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(
 		(e) => {
-			if (!canDragAsset) {
+			if (readOnlyStudio) {
 				e.preventDefault();
 				return;
 			}
 
 			setIsDragging(true);
 			e.dataTransfer.effectAllowed = 'copy';
-			const src = staticFile(relativePath);
-			const imageMetadata =
-				previewFileType === 'image' ? getCachedImageMetadata(src) : null;
+			const {src} = item;
+			const imageMetadata = getCachedImageMetadata(src);
 			const mediaMetadata =
-				previewFileType === 'audio' || previewFileType === 'video'
-					? getCachedMediaMetadata(src)
-					: null;
+				getCachedMediaMetadata(
+					addAssetCacheBust({src, fetchedAt: item.lastModified}),
+				) ?? getCachedMediaMetadata(src);
 			const width = imageMetadata?.width ?? mediaMetadata?.width ?? null;
 			const height = imageMetadata?.height ?? mediaMetadata?.height ?? null;
 			const hasDimensions =
@@ -572,7 +544,7 @@ const AssetSelectorItem: React.FC<{
 				e.dataTransfer.setData(LUT_ASSET_DRAG_TYPE, '');
 			}
 		},
-		[canDragAsset, previewFileType, relativePath],
+		[item, previewFileType, readOnlyStudio, relativePath],
 	);
 
 	const onDragEnd: React.DragEventHandler<HTMLDivElement> = useCallback(() => {
@@ -616,7 +588,7 @@ const AssetSelectorItem: React.FC<{
 					style={style}
 					className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
 					onClick={onClick}
-					draggable={canDragAsset}
+					draggable={!readOnlyStudio}
 					onDragStart={onDragStart}
 					onDragEnd={onDragEnd}
 					tabIndex={tabIndex}
