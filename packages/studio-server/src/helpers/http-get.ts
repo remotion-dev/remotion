@@ -9,25 +9,23 @@ export type HttpGetResponse = {
 	readonly body: Uint8Array;
 };
 
-// Uses `node:http` instead of `fetch()`, which Node.js 16 does not have.
-export const httpGet = async ({
-	url,
-	headers,
-	signal,
-	maxSize,
-	tooLargeMessage,
-	maxRedirects,
-	validateUrl,
-}: {
+type HttpGetOptions = {
 	url: URL;
 	headers: Record<string, string>;
 	signal: AbortSignal;
-	maxSize: number;
-	tooLargeMessage: string;
 	maxRedirects: number;
 	/** Called before every request, including requests for redirects. */
 	validateUrl: ((url: URL) => Promise<void>) | null;
-}): Promise<HttpGetResponse> => {
+};
+
+// Uses `node:http` instead of `fetch()`, which Node.js 16 does not have.
+export const httpGetStream = async ({
+	url,
+	headers,
+	signal,
+	maxRedirects,
+	validateUrl,
+}: HttpGetOptions) => {
 	let currentUrl = url;
 
 	for (let redirects = 0; ; redirects++) {
@@ -73,35 +71,47 @@ export const httpGet = async ({
 			continue;
 		}
 
-		const body = await new Promise<Uint8Array>((resolve, reject) => {
-			const contentLength = Number(response.headers['content-length']);
-			if (Number.isFinite(contentLength) && contentLength > maxSize) {
+		return {statusCode, stream: response, url: currentUrl};
+	}
+};
+
+export const httpGet = async ({
+	maxSize,
+	tooLargeMessage,
+	...options
+}: HttpGetOptions & {
+	maxSize: number;
+	tooLargeMessage: string;
+}): Promise<HttpGetResponse> => {
+	const {statusCode, stream: response, url} = await httpGetStream(options);
+	const body = await new Promise<Uint8Array>((resolve, reject) => {
+		const contentLength = Number(response.headers['content-length']);
+		if (Number.isFinite(contentLength) && contentLength > maxSize) {
+			response.destroy();
+			reject(new Error(tooLargeMessage));
+			return;
+		}
+
+		const chunks: Uint8Array[] = [];
+		let size = 0;
+		response.on('data', (chunk: Uint8Array) => {
+			size += chunk.byteLength;
+			if (size > maxSize) {
 				response.destroy();
 				reject(new Error(tooLargeMessage));
 				return;
 			}
 
-			const chunks: Uint8Array[] = [];
-			let size = 0;
-			response.on('data', (chunk: Uint8Array) => {
-				size += chunk.byteLength;
-				if (size > maxSize) {
-					response.destroy();
-					reject(new Error(tooLargeMessage));
-					return;
-				}
-
-				chunks.push(chunk);
-			});
-			response.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
-			response.on('error', reject);
-			response.on('close', () => {
-				if (!response.complete) {
-					reject(new Error(`Connection to ${requestUrl.href} closed early`));
-				}
-			});
+			chunks.push(chunk);
 		});
+		response.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
+		response.on('error', reject);
+		response.on('close', () => {
+			if (!response.complete) {
+				reject(new Error(`Connection to ${url.href} closed early`));
+			}
+		});
+	});
 
-		return {statusCode, headers: response.headers, url: currentUrl, body};
-	}
+	return {statusCode, headers: response.headers, url, body};
 };
