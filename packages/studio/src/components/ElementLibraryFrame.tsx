@@ -4,6 +4,7 @@ import {
 } from '@remotion/studio-protocol';
 import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {receiveElementDrag} from './element-drag-and-drop';
 import {ModalButton} from './ModalButton';
 import {Spinner} from './Spinner';
 
@@ -99,6 +100,7 @@ export const ElementLibraryFrame: React.FC<{
 		setError(null);
 		let disposed = false;
 		let blocked = false;
+		let endDrag: (() => void) | null = null;
 		const iframeUrl = new URL(url);
 		iframeUrl.searchParams.set('remotion-studio', 'true');
 		if (context === null) {
@@ -116,6 +118,7 @@ export const ElementLibraryFrame: React.FC<{
 		// `load` can also fire for a browser error page. COEP reports may
 		// arrive afterward and must still be allowed to show the error screen.
 		const onLoad = () => {
+			endDrag?.();
 			if (blocked) {
 				return;
 			}
@@ -161,20 +164,41 @@ export const ElementLibraryFrame: React.FC<{
 
 		const onMessage = (event: MessageEvent) => {
 			if (
-				context !== 'captions' ||
 				event.source !== iframe.contentWindow ||
-				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(
-					event.origin,
-				) ||
-				!StudioProtocolInternals.isStudioProtocolCaptionStyleSubscription(
-					event.data,
-				)
+				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
 			) {
 				return;
 			}
 
 			const port = event.ports[0];
 			if (port === undefined) {
+				return;
+			}
+
+			if (context === null) {
+				if (
+					event.data?.protocol === 'remotion-studio-protocol' &&
+					event.data.protocolVersion === 1 &&
+					event.data.operation === 'drag-element' &&
+					!window.remotion_isReadOnlyStudio
+				) {
+					const payload = StudioProtocolInternals.parseStudioElementPayload(
+						event.data.payload,
+					);
+					if (payload) {
+						endDrag?.();
+						endDrag = receiveElementDrag({iframe, port, payload});
+					}
+				}
+
+				return;
+			}
+
+			if (
+				!StudioProtocolInternals.isStudioProtocolCaptionStyleSubscription(
+					event.data,
+				)
+			) {
 				return;
 			}
 
@@ -204,6 +228,7 @@ export const ElementLibraryFrame: React.FC<{
 
 		return () => {
 			disposed = true;
+			endDrag?.();
 			window.clearTimeout(timeout);
 			observer?.disconnect();
 			iframe.removeEventListener('load', onLoad);
@@ -222,6 +247,11 @@ export const ElementLibraryFrame: React.FC<{
 			<iframe
 				key={`${url}-${context}-${attempt}`}
 				ref={iframeRef}
+				name={
+					context === null
+						? StudioProtocolInternals.elementLibraryFrameName
+						: undefined
+				}
 				allow="local-network-access; loopback-network"
 				data-remotion-element-library={context ?? 'elements'}
 				style={{
