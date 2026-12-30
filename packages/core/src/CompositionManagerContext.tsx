@@ -20,6 +20,7 @@ export type BaseMetadata = Pick<
 >;
 
 export type CanvasContent =
+	| {type: 'elements'}
 	| {type: 'settings'}
 	| {type: 'new'}
 	| {

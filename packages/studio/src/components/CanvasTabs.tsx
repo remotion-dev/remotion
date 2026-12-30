@@ -31,6 +31,7 @@ import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-comp
 import {getRoute, getTabRoute, pushUrl, replaceUrl} from '../helpers/url-state';
 import {useApplyCompositionRename} from '../helpers/use-rename-composition';
 import {watchRenderOutput} from '../helpers/watch-render-output';
+import {BrowseElementsIcon} from '../icons/browse-elements';
 import {GearIcon} from '../icons/gear';
 import {Plus} from '../icons/plus';
 import {ThinRenderIcon} from '../icons/render';
@@ -75,6 +76,8 @@ const getTabLabel = (content: CanvasContent): string => {
 	switch (content.type) {
 		case 'new':
 			return 'New tab';
+		case 'elements':
+			return 'Elements';
 		case 'settings':
 			return 'Settings';
 		case 'composition':
@@ -512,6 +515,9 @@ const CanvasTab: React.FC<{
 					) : null}
 					{tab.type === 'output' || tab.type === 'output-blob' ? (
 						<ThinRenderIcon fill={color} svgProps={{style: tabIconStyle}} />
+					) : null}
+					{tab.type === 'elements' ? (
+						<BrowseElementsIcon color={color} style={tabIconStyle} />
 					) : null}
 					{tab.type === 'settings' ? (
 						<GearIcon color={color} style={tabIconStyle} />

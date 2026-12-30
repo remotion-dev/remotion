@@ -22,12 +22,18 @@ export const FramePersistor: React.FC = () => {
 		if (panel?.selected) {
 			panel.views.current[getTabKey(panel.selected)] = {
 				videoId: config.id,
+				metadata: {
+					width: config.width,
+					height: config.height,
+					fps: config.fps,
+					durationInFrames: config.durationInFrames,
+				},
 				frame,
 				zoom: zoom[config.id] ?? null,
 				preview: size,
 			};
 		}
-	}, [config.id, frame, panel, size, zoom]);
+	}, [config, frame, panel, size, zoom]);
 
 	useEffect(() => {
 		if (playing) {

@@ -223,7 +223,7 @@ export const ElementLibraryFrame: React.FC<{
 				key={`${url}-${context}-${attempt}`}
 				ref={iframeRef}
 				allow="local-network-access; loopback-network"
-				data-remotion-element-library=""
+				data-remotion-element-library={context ?? 'elements'}
 				style={{
 					...iframeStyle,
 					visibility: loadState === 'loaded' ? 'visible' : 'hidden',

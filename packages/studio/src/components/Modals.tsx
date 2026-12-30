@@ -6,9 +6,10 @@ import {normalizeHttpUrl} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useEffect} from 'react';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {getElementLibraryLabel} from '../helpers/get-element-library-label';
+import {isElementLibraryMessage} from '../helpers/element-libraries';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {useBrowseElements} from '../helpers/use-browse-elements';
+import {SelectedModalContext} from '../state/modals';
 import {AskAiModal} from './AskAiModal';
 import {AssetSelectorModal} from './AssetSelectorModal';
 import {BrowserStudioExperimentingNotice} from './BrowserStudioExperimentingNotice';
@@ -50,7 +51,7 @@ export const Modals: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({readOnlyStudio}) => {
 	const modalContextType = useContext(SelectedModalContext);
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const browseElements = useBrowseElements();
 	const openSettings = useOpenSettings();
 	const {previewServerState, subscribeToEvent} = useContext(
 		StudioServerConnectionCtx,
@@ -92,14 +93,9 @@ export const Modals: React.FC<{
 				displayName,
 				captionStylesUrl,
 			});
-			if (!success) return;
-			setSelectedModal({
-				type: 'element-library',
-				name: getElementLibraryLabel({url, displayName}),
-				url,
-			});
+			if (success) browseElements(url);
 		},
-		[addElementLibrary, confirm, setSelectedModal],
+		[addElementLibrary, browseElements, confirm],
 	);
 
 	useEffect(() => {
@@ -132,13 +128,7 @@ export const Modals: React.FC<{
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
-			const elementLibrary = document.querySelector<HTMLIFrameElement>(
-				'iframe[data-remotion-element-library]',
-			);
-			if (
-				event.source !== elementLibrary?.contentWindow ||
-				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
-			) {
+			if (!isElementLibraryMessage(event, 'elements')) {
 				return;
 			}
 
@@ -449,14 +439,12 @@ export const Modals: React.FC<{
 					state={modalContextType}
 				/>
 			) : null}
-			{modalContextType?.type === 'element-install' &&
-				modalContextType.library === null && (
-					<ElementInstallConfirmation state={modalContextType} />
-				)}
-			{modalContextType?.type === 'confirmation-dialog' &&
-				modalContextType.library === null && (
-					<ConfirmationDialog state={modalContextType} />
-				)}
+			{modalContextType?.type === 'element-install' && (
+				<ElementInstallConfirmation state={modalContextType} />
+			)}
+			{modalContextType?.type === 'confirmation-dialog' && (
+				<ConfirmationDialog state={modalContextType} />
+			)}
 			{modalContextType && modalContextType.type === 'svg-import-dialog' && (
 				<SvgImportDialog state={modalContextType} />
 			)}

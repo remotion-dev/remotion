@@ -1,4 +1,3 @@
-import {PlayerInternals} from '@remotion/player';
 import type {StudioElementLibrary} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -7,24 +6,22 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {createPortal} from 'react-dom';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {LIGHT_TEXT, TIMELINE_BLUE, WHITE_ALPHA_05} from '../helpers/colors';
+import {
+	BACKGROUND,
+	DIVIDER_BORDER,
+	LIGHT_TEXT,
+	TIMELINE_BLUE,
+	WHITE_ALPHA_05,
+} from '../helpers/colors';
 import {ELEMENT_LIBRARIES_URL} from '../helpers/element-libraries';
 import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {BrowseElementsIcon} from '../icons/browse-elements';
-import {
-	type ConfirmationDialogState,
-	type ElementInstallModalState,
-	SetSelectedModalContext,
-} from '../state/modals';
-import {useZIndex} from '../state/z-index';
-import {ConfirmationDialog} from './ConfirmationDialog';
+import {EditorPanelContext, EditorPanelsContext} from '../state/editor-panels';
 import {ContextMenu, ContextMenuForTarget} from './ContextMenu';
-import {ElementInstallConfirmation} from './ElementInstallConfirmation';
 import {ElementLibraryDialog} from './ElementLibraryDialog';
 import {ElementLibraryFrame} from './ElementLibraryFrame';
 import {ElementLibraryIcon} from './ElementLibraryIcon';
@@ -38,11 +35,16 @@ import {
 	leftSidebar,
 } from './RenderModal/render-modals';
 import {useSettings} from './SettingsContext';
-import {StudioPanel} from './StudioPanel';
 import {VerticalTab} from './Tabs/vertical';
+
+const container: React.CSSProperties = {
+	...horizontalLayout,
+	backgroundColor: BACKGROUND,
+};
 
 const sidebar: React.CSSProperties = {
 	...leftSidebar,
+	borderRight: DIVIDER_BORDER,
 	minHeight: 0,
 	paddingLeft: 8,
 };
@@ -80,13 +82,13 @@ const content: React.CSSProperties = {
 
 const urlBar: React.CSSProperties = {
 	backgroundColor: WHITE_ALPHA_05,
-	border: 'none',
 	borderRadius: 4,
 	display: 'flex',
+	flexShrink: 0,
 	height: 22,
+	margin: 6,
 	minWidth: 0,
 	padding: '0 8px',
-	width: '100%',
 };
 
 const urlText: React.CSSProperties = {
@@ -123,18 +125,17 @@ const reorderLine: React.CSSProperties = {
 
 const libraryReorderMimeType = 'application/remotion-element-library-reorder';
 
-export const ElementLibraryModal: React.FC<{
-	readonly name: string;
-	readonly url: string;
-	readonly installState: ElementInstallModalState | null;
-	readonly confirmationState: ConfirmationDialogState | null;
-}> = ({name, url, installState, confirmationState}) => {
-	const {getPortal} = useZIndex();
+export const ElementsTab: React.FC = () => {
+	const {dispatch} = useContext(EditorPanelsContext);
+	const {id: panelId, selected} = useContext(EditorPanelContext)!;
+	const libraryUrl = selected?.type === 'elements' ? selected.libraryUrl : null;
+	const setLibraryUrl = useCallback(
+		(nextUrl: string) => {
+			dispatch({type: 'select-library', panelId, url: nextUrl});
+		},
+		[dispatch, panelId],
+	);
 	const sidebarRef = useRef<HTMLElement>(null);
-	const sidebarSize = PlayerInternals.useElementSize(sidebarRef, {
-		triggerOnWindowResize: true,
-		shouldApplyCssTransforms: true,
-	});
 	const [iframeUrl, setIframeUrl] = useState('');
 	const [libraryDialog, setLibraryDialog] = useState<{
 		library: StudioElementLibrary | null;
@@ -145,7 +146,6 @@ export const ElementLibraryModal: React.FC<{
 		url: string;
 		before: boolean;
 	} | null>(null);
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {studioRuntimeConfig, removeElementLibrary, reorderElementLibraries} =
 		useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -155,29 +155,24 @@ export const ElementLibraryModal: React.FC<{
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});
 	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
+	const selectedLibrary =
+		libraryUrl === ELEMENT_LIBRARIES_URL
+			? null
+			: (libraries.find((library) => library.url === libraryUrl) ??
+				libraries[0]);
+	const url = selectedLibrary?.url ?? ELEMENT_LIBRARIES_URL;
+	const name = selectedLibrary
+		? getElementLibraryLabel(selectedLibrary)
+		: 'Explore';
 	useEffect(() => {
-		if (
-			studioRuntimeConfig === null ||
-			url === ELEMENT_LIBRARIES_URL ||
-			studioRuntimeConfig.elementLibraries.some(
-				(library) => library.url === url,
-			)
-		)
-			return;
-		const nextLibrary = studioRuntimeConfig.elementLibraries[0];
-		setSelectedModal((current) =>
-			current?.type === 'element-library' && current.url === url
-				? {
-						...current,
-						name: nextLibrary ? getElementLibraryLabel(nextLibrary) : 'Explore',
-						url: nextLibrary?.url ?? ELEMENT_LIBRARIES_URL,
-					}
-				: current,
-		);
-	}, [setSelectedModal, studioRuntimeConfig, url]);
-	const moveLibrary = (libraryUrl: string, toIndex: number) => {
+		if (studioRuntimeConfig !== null && libraryUrl !== url) {
+			setLibraryUrl(url);
+		}
+	}, [libraryUrl, setLibraryUrl, studioRuntimeConfig, url]);
+
+	const moveLibrary = (fromUrl: string, toIndex: number) => {
 		const urls = libraries.map((library) => library.url);
-		const fromIndex = urls.indexOf(libraryUrl);
+		const fromIndex = urls.indexOf(fromUrl);
 		if (
 			fromIndex === -1 ||
 			fromIndex === toIndex ||
@@ -186,7 +181,7 @@ export const ElementLibraryModal: React.FC<{
 		)
 			return;
 		urls.splice(fromIndex, 1);
-		urls.splice(toIndex, 0, libraryUrl);
+		urls.splice(toIndex, 0, fromUrl);
 		reorderElementLibraries(urls);
 	};
 
@@ -215,22 +210,7 @@ export const ElementLibraryModal: React.FC<{
 	};
 
 	return (
-		<StudioPanel
-			ariaLabel="Elements"
-			headerContent={
-				<div style={urlBar}>
-					<input
-						aria-label="Element library URL"
-						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-						readOnly
-						style={urlText}
-						type="text"
-						value={iframeUrl}
-					/>
-				</div>
-			}
-			sidebarWidth={sidebarSize?.width ?? null}
-		>
+		<>
 			<ContextMenuForTarget
 				triggerRef={sidebarRef}
 				getItems={(event): ComboboxValue[] | false => {
@@ -256,19 +236,18 @@ export const ElementLibraryModal: React.FC<{
 					];
 				}}
 			/>
-			<div style={horizontalLayout}>
+			<div
+				className="css-reset"
+				role="region"
+				aria-label="Elements"
+				style={container}
+			>
 				<nav ref={sidebarRef} style={sidebar} aria-label="Element libraries">
 					<VerticalTab
 						draggable={false}
 						style={tabStyle}
 						selected={url === ELEMENT_LIBRARIES_URL}
-						onClick={() => {
-							setSelectedModal({
-								type: 'element-library',
-								name: 'Explore',
-								url: ELEMENT_LIBRARIES_URL,
-							});
-						}}
+						onClick={() => setLibraryUrl(ELEMENT_LIBRARIES_URL)}
 						renderIcon={(color) => (
 							<div style={exploreIconContainer}>
 								<BrowseElementsIcon
@@ -398,13 +377,7 @@ export const ElementLibraryModal: React.FC<{
 											draggable={canManageLibraries && libraries.length > 1}
 											style={tabStyle}
 											selected={url === library.url}
-											onClick={() => {
-												setSelectedModal({
-													type: 'element-library',
-													name: label,
-													url: library.url,
-												});
-											}}
+											onClick={() => setLibraryUrl(library.url)}
 											renderIcon={(color) => (
 												<div style={iconContainer}>
 													<ElementLibraryIcon
@@ -424,6 +397,16 @@ export const ElementLibraryModal: React.FC<{
 					</div>
 				</nav>
 				<div style={content}>
+					<div style={urlBar}>
+						<input
+							aria-label="Element library URL"
+							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+							readOnly
+							style={urlText}
+							type="text"
+							value={iframeUrl}
+						/>
+					</div>
 					<ElementLibraryFrame
 						name={name}
 						url={url}
@@ -436,18 +419,12 @@ export const ElementLibraryModal: React.FC<{
 			{libraryDialog === null ? null : (
 				<ElementLibraryDialog
 					library={libraryDialog.library}
+					onUrlChange={
+						libraryDialog.library?.url === url ? setLibraryUrl : null
+					}
 					onClose={closeLibraryDialog}
 				/>
 			)}
-			{installState === null ? null : (
-				<ElementInstallConfirmation state={installState} />
-			)}
-			{confirmationState === null
-				? null
-				: createPortal(
-						<ConfirmationDialog state={confirmationState} />,
-						getPortal(),
-					)}
-		</StudioPanel>
+		</>
 	);
 };

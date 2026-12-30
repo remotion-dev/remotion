@@ -70,6 +70,7 @@ export const serializeContent = (content: CanvasContent) => {
 			return {type: content.type, compositionId: content.compositionId};
 		case 'asset':
 			return {type: content.type, assetPath: content.asset};
+		case 'elements':
 		case 'settings':
 		case 'new':
 			return {type: content.type};
@@ -262,14 +263,21 @@ export const getWebMcpTools = <State extends PanelState>({
 			name: 'open_tab',
 			title: 'Open Studio tab',
 			description:
-				'Open or select a composition, public asset, completed render output, Settings or the New tab in the specified panel. Use compositionId, assetPath or jobId for the corresponding type. Returns the updated workspace.',
+				'Open or select a composition, public asset, completed render output, Elements, Settings or the New tab in the specified panel. Use compositionId, assetPath or jobId for the corresponding type. Returns the updated workspace.',
 			inputSchema: {
 				type: 'object',
 				properties: {
 					panelId: panelIdSchema,
 					type: {
 						type: 'string',
-						enum: ['composition', 'asset', 'output', 'settings', 'new'],
+						enum: [
+							'composition',
+							'asset',
+							'output',
+							'elements',
+							'settings',
+							'new',
+						],
 					},
 					compositionId: {
 						type: 'string',
@@ -326,13 +334,14 @@ export const getWebMcpTools = <State extends PanelState>({
 						break;
 					}
 
+					case 'elements':
 					case 'settings':
 					case 'new':
 						content = {type};
 						break;
 					default:
 						throw new Error(
-							'type must be composition, asset, output, settings or new.',
+							'type must be composition, asset, output, elements, settings or new.',
 						);
 				}
 

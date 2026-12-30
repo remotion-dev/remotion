@@ -1,6 +1,7 @@
 import type {CompositionRename} from '@remotion/studio-shared';
 import React, {
 	createContext,
+	createRef,
 	useCallback,
 	useContext,
 	useEffect,
@@ -9,7 +10,12 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {type CanvasContent, Internals, type PreviewSize} from 'remotion';
+import {
+	type CanvasContent,
+	Internals,
+	type PreviewSize,
+	type VideoConfig,
+} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
 import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
@@ -26,16 +32,58 @@ import {getSavedCollapsedState, type SidebarCollapsedState} from './sidebar';
 type TabView = {
 	readonly videoId: string;
 	readonly frame: number;
+	readonly metadata: Pick<
+		VideoConfig,
+		'durationInFrames' | 'width' | 'height' | 'fps'
+	> | null;
 	readonly zoom: number | null;
 	readonly preview: PreviewSize;
 };
 
-export type EditorTab = CanvasContent & {readonly tabId: string};
+export type ElementsContent = {
+	readonly type: 'elements';
+	readonly libraryUrl: string | null;
+	readonly targetCompositionId: string | null;
+};
+
+type TabContent = Exclude<CanvasContent, {type: 'elements'}> | ElementsContent;
+export type EditorTab = TabContent & {readonly tabId: string};
 
 const createInstanceId = () => Math.random().toString(36).slice(2);
 
+const createTab = (
+	content: CanvasContent | ElementsContent,
+	previous: EditorTab | null,
+	movedTabId: string | null,
+): EditorTab => {
+	const tabId = previous?.tabId ?? movedTabId ?? createInstanceId();
+	if (content.type !== 'elements') {
+		return previous ?? {...content, tabId};
+	}
+
+	if (!('libraryUrl' in content)) {
+		return (
+			previous ?? {
+				type: 'elements',
+				tabId,
+				libraryUrl: null,
+				targetCompositionId: null,
+			}
+		);
+	}
+
+	return {
+		...content,
+		tabId,
+		libraryUrl:
+			content.libraryUrl ??
+			(previous?.type === 'elements' ? previous.libraryUrl : null),
+	};
+};
+
 export type EditorPanel = {
 	readonly instanceId: string;
+	readonly container: React.RefObject<HTMLDivElement | null>;
 	readonly views: React.RefObject<Record<string, TabView>>;
 	readonly id: number;
 	readonly inspector: SidebarCollapsedState;
@@ -60,6 +108,7 @@ type PanelAction = {panelId: number} & (
 	| {type: 'close' | 'close-others'; content: CanvasContent}
 	| {type: 'activate'; tab: EditorTab}
 	| {type: 'open'; content: CanvasContent; index: number | null}
+	| {type: 'select-library'; url: string}
 	| {
 			type: 'beside';
 			content: CanvasContent;
@@ -89,11 +138,21 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 			continue;
 		}
 
-		let content: CanvasContent | null = null;
+		let content: CanvasContent | ElementsContent | null = null;
 		if (item.type === 'composition' && typeof item.compositionId === 'string') {
 			content = {type: 'composition', compositionId: item.compositionId};
 		} else if (item.type === 'asset' && typeof item.asset === 'string') {
 			content = {type: 'asset', asset: item.asset};
+		} else if (item.type === 'elements') {
+			content = {
+				type: 'elements',
+				libraryUrl:
+					typeof item.libraryUrl === 'string' ? item.libraryUrl : null,
+				targetCompositionId:
+					typeof item.targetCompositionId === 'string'
+						? item.targetCompositionId
+						: null,
+			};
 		} else if (item.type === 'settings' || item.type === 'new') {
 			content = {type: item.type};
 		} else if (item.type === 'output' && typeof item.path === 'string') {
@@ -112,7 +171,7 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 		}
 
 		if (content && !tabs.some((tab) => getTabKey(tab) === getTabKey(content))) {
-			tabs.push({...content, tabId: createInstanceId()});
+			tabs.push(createTab(content, null, null));
 		}
 	}
 
@@ -162,12 +221,13 @@ const initialWorkspace = (): Workspace => {
 							Number.isFinite(view.preview?.translation?.x) &&
 							Number.isFinite(view.preview?.translation?.y)
 						) {
-							views[key] = view;
+							views[key] = {...view, metadata: null};
 						}
 					}
 
 					return {
 						instanceId: createInstanceId(),
+						container: createRef<HTMLDivElement>(),
 						id: item.id ?? index,
 						inspector:
 							item.inspector === 'expanded' || item.inspector === 'collapsed'
@@ -215,6 +275,7 @@ const initialWorkspace = (): Workspace => {
 		panels: [
 			{
 				instanceId: createInstanceId(),
+				container: createRef<HTMLDivElement>(),
 				id: 0,
 				tabs,
 				selected: null,
@@ -243,7 +304,7 @@ const getTabViews = (panel: EditorPanel, tabs: CanvasContent[]) => {
 
 const insertTab = (
 	panel: EditorPanel,
-	content: CanvasContent,
+	content: CanvasContent | ElementsContent,
 	index: number | null,
 	movedTabId: string | null,
 ): EditorPanel => {
@@ -262,10 +323,7 @@ const insertTab = (
 			: previous !== -1 && previous < index
 				? index - 1
 				: index;
-	const selected = panel.tabs[previous] ?? {
-		...content,
-		tabId: movedTabId ?? createInstanceId(),
-	};
+	const selected = createTab(content, panel.tabs[previous] ?? null, movedTabId);
 	tabs.splice(target, 0, selected);
 	return {
 		...panel,
@@ -331,6 +389,25 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 	switch (action.type) {
 		case 'focus':
 			return activeId === panel.id ? state : {panels, activeId: panel.id};
+		case 'select-library': {
+			if (
+				panel.selected?.type !== 'elements' ||
+				panel.selected.libraryUrl === action.url
+			) {
+				return state;
+			}
+
+			return update(
+				insertTab(
+					panel,
+					{...panel.selected, libraryUrl: action.url},
+					null,
+					null,
+				),
+				activeId,
+			);
+		}
+
 		case 'inspector': {
 			const inspector =
 				typeof action.state === 'function'
@@ -362,7 +439,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			const tabs = [...panel.tabs];
 			for (const tab of action.tabs) {
 				if (!tabs.some((t) => getTabKey(t) === getTabKey(tab))) {
-					tabs.push({...tab, tabId: createInstanceId()});
+					tabs.push(createTab(tab, null, null));
 				}
 			}
 
@@ -372,10 +449,20 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 		case 'apply-rename': {
 			if (!panel.pendingRenames.includes(action.rename)) return state;
 			const {from, to} = action.rename;
-			const rename = <T extends CanvasContent>(tab: T) =>
-				tab.type === 'composition' && tab.compositionId === from
+			const rename = <T extends CanvasContent | ElementsContent>(tab: T) => {
+				if (
+					tab.type === 'elements' &&
+					'targetCompositionId' in tab &&
+					tab.targetCompositionId === from
+				) {
+					return {...tab, targetCompositionId: to};
+				}
+
+				return tab.type === 'composition' && tab.compositionId === from
 					? {...tab, compositionId: to}
 					: tab;
+			};
+
 			const oldKey = getTabKey({type: 'composition', compositionId: from});
 			const newKey = getTabKey({type: 'composition', compositionId: to});
 			const views = moveRecordKey(panel.views.current, oldKey, newKey);
@@ -436,16 +523,15 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				action.index === null &&
 				panel.selected?.type === 'new' &&
 				(action.content.type === 'composition' ||
-					action.content.type === 'asset')
+					action.content.type === 'asset' ||
+					action.content.type === 'elements')
 			) {
 				const key = getTabKey(action.content);
 				const existing = panel.tabs.find((tab) => getTabKey(tab) === key);
 				const index = panel.tabs.indexOf(panel.selected);
 				const next = removeTab(panel, panel.selected, true);
 				return update(
-					existing
-						? {...next, selected: existing}
-						: insertTab(next, action.content, index, null),
+					insertTab(next, action.content, existing ? null : index, null),
 					panel.id,
 				);
 			}
@@ -514,6 +600,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				{
 					...(other ?? {
 						instanceId: createInstanceId(),
+						container: createRef<HTMLDivElement>(),
 						id: newId,
 						inspector: 'responsive',
 						pendingRenames: panel.pendingRenames,
@@ -558,11 +645,13 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 };
 
 type PanelWorkspace = Workspace & {
+	scroller: React.RefObject<HTMLDivElement | null>;
 	dispatch: (action: Action) => void;
 	draggedTab: React.RefObject<{panelId: number; content: CanvasContent} | null>;
 };
 
 export const EditorPanelsContext = createContext<PanelWorkspace>({
+	scroller: {current: null},
 	panels: [],
 	activeId: 0,
 	dispatch: () => undefined,
@@ -593,6 +682,7 @@ export const EditorPanelsProvider: React.FC<{
 }> = ({children}) => {
 	const [workspace, setWorkspace] = useState(initialWorkspace);
 	const current = useRef(workspace);
+	const scroller = useRef<HTMLDivElement>(null);
 	const draggedTab = useRef<{panelId: number; content: CanvasContent} | null>(
 		null,
 	);
@@ -702,7 +792,7 @@ export const EditorPanelsProvider: React.FC<{
 	}, [active, workspace]);
 
 	const value = useMemo(
-		() => ({...workspace, dispatch, draggedTab}),
+		() => ({...workspace, dispatch, draggedTab, scroller}),
 		[workspace, dispatch],
 	);
 	return (

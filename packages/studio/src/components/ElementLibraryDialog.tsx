@@ -7,9 +7,7 @@ import {createPortal} from 'react-dom';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT} from '../helpers/colors';
-import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {canEditStudioConfig} from '../helpers/settings-tab-availability';
-import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {Button} from './Button';
 import {Row, Spacing} from './layout';
@@ -45,14 +43,14 @@ const footer: React.CSSProperties = {
 
 export const ElementLibraryDialog: React.FC<{
 	readonly library: StudioElementLibrary | null;
+	readonly onUrlChange: ((url: string) => void) | null;
 	readonly onClose: () => void;
-}> = ({library, onClose}) => {
+}> = ({library, onUrlChange, onClose}) => {
 	const [url, setUrl] = useState(library?.url ?? '');
 	const [displayName, setDisplayName] = useState(library?.displayName ?? '');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const {getPortal} = useZIndex();
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {studioRuntimeConfig, addElementLibrary, updateElementLibrary} =
 		useSettings();
@@ -99,17 +97,7 @@ export const ElementLibraryDialog: React.FC<{
 			library === null
 				? addElementLibrary(updated)
 				: updateElementLibrary(library.url, updated);
-		if (library !== null) {
-			setSelectedModal((current) =>
-				current?.type === 'element-library' && current.url === library.url
-					? {
-							...current,
-							url: updated.url,
-							name: getElementLibraryLabel(updated),
-						}
-					: current,
-			);
-		}
+		onUrlChange?.(updated.url);
 
 		const success = await saving;
 		if (success) {
@@ -118,15 +106,7 @@ export const ElementLibraryDialog: React.FC<{
 		}
 
 		if (library !== null) {
-			setSelectedModal((current) =>
-				current?.type === 'element-library' && current.url === updated.url
-					? {
-							...current,
-							url: library.url,
-							name: getElementLibraryLabel(library),
-						}
-					: current,
-			);
+			onUrlChange?.(library.url);
 		}
 
 		setBusy(false);
@@ -138,7 +118,7 @@ export const ElementLibraryDialog: React.FC<{
 		normalizedName,
 		normalizedUrl,
 		onClose,
-		setSelectedModal,
+		onUrlChange,
 		updateElementLibrary,
 	]);
 
