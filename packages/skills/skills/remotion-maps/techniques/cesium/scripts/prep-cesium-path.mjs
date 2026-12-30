@@ -31,8 +31,27 @@ const havKm = (a, b) => {
 	return 2 * R * Math.asin(Math.sqrt(h));
 };
 
-const gorge = JSON.parse(readFileSync(IN, 'utf8')).features[0].geometry
-	.coordinates;
+const gorge = JSON.parse(readFileSync(IN, 'utf8')).features?.[0]?.geometry
+	?.coordinates;
+if (
+	!Array.isArray(gorge) ||
+	gorge.length === 0 ||
+	gorge.some(
+		(point) =>
+			!Array.isArray(point) ||
+			point.length < 2 ||
+			!Number.isFinite(point[0]) ||
+			!Number.isFinite(point[1]) ||
+			point[0] < -180 ||
+			point[0] > 180 ||
+			point[1] < -90 ||
+			point[1] > 90,
+	)
+) {
+	throw new Error(
+		'Input must be a GeoJSON FeatureCollection whose first feature is a LineString with [lng, lat] coordinates in range',
+	);
+}
 
 // ADAPT: clip ~24 km of river from the reach where the flythrough opens. START must be a point ON the
 // centerline (the script snaps to the nearest vertex). The sample's opening is the Yarlung gorge:
@@ -52,6 +71,15 @@ for (let i = s0, acc = 0; i < gorge.length; i++) {
 	if (i > s0) acc += havKm(gorge[i - 1], gorge[i]);
 	if (acc > WINDOW_KM) break;
 	clip.push(gorge[i]);
+}
+
+// Unwrap longitudes so a route crossing the antimeridian (179.9 -> -179.9) stays
+// continuous instead of interpolating across the whole map. Wrapped back on output.
+for (let i = 1; i < clip.length; i++) {
+	clip[i] = [
+		clip[i][0] + 360 * Math.round((clip[i - 1][0] - clip[i][0]) / 360),
+		clip[i][1],
+	];
 }
 
 // Resample to even arc-length spacing so curvature is distributed evenly along the path.
@@ -107,7 +135,10 @@ const SMOOTH_PASSES = 2;
 const DAMP = 0.45; // keep 45% of the (already-smooth) deviation → gentle, continuous swerve
 
 const even = resample(clip);
-const sm = smoothMA(even, SMOOTH_W, SMOOTH_PASSES);
+// A smoothing window wider than the path averages the endpoints into the same
+// midpoint, collapsing the chord below to zero length. Cap it at half the path.
+const smoothW = Math.min(SMOOTH_W, Math.floor((even.length - 1) / 2));
+const sm = smoothMA(even, smoothW, SMOOTH_PASSES);
 
 const lat0 = (sm[0][1] * Math.PI) / 180;
 const kx = 111.32 * Math.cos(lat0),
@@ -118,15 +149,35 @@ const A = toXY(sm[0]),
 	B = toXY(sm[sm.length - 1]);
 const AB = [B[0] - A[0], B[1] - A[1]],
 	len2 = AB[0] ** 2 + AB[1] ** 2;
+if (len2 === 0) {
+	throw new Error(
+		'Clipped path has no length. Check that START snaps to a vertex with route after it and that the first segment is shorter than WINDOW_KM',
+	);
+}
 const path = sm.map((p) => {
 	const P = toXY(p);
 	const t = ((P[0] - A[0]) * AB[0] + (P[1] - A[1]) * AB[1]) / len2;
 	const proj = [A[0] + t * AB[0], A[1] + t * AB[1]];
-	return toLL([
+	const [lng, lat] = toLL([
 		proj[0] + (P[0] - proj[0]) * DAMP,
 		proj[1] + (P[1] - proj[1]) * DAMP,
 	]);
+	return [lng > 180 ? lng - 360 : lng < -180 ? lng + 360 : lng, lat];
 });
+
+if (
+	path.some(
+		([lng, lat]) =>
+			!Number.isFinite(lng) ||
+			!Number.isFinite(lat) ||
+			lng < -180 ||
+			lng > 180 ||
+			lat < -90 ||
+			lat > 90,
+	)
+) {
+	throw new Error('Generated path contains out-of-range coordinates');
+}
 
 mkdirSync(dirname(OUT), {recursive: true});
 writeFileSync(OUT, JSON.stringify(path));
