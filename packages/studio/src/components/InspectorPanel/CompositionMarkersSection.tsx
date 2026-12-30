@@ -16,6 +16,8 @@ import {
 } from '../../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
+	HOVER_GROUP_CLASS_NAME,
+	HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
 	hoverableStyle,
 } from '../../helpers/hoverable';
@@ -24,7 +26,6 @@ import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {MarkerIcon} from '../../icons/marker';
-import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip, ClippedTextTooltip} from '../ActionTooltip';
 import {ContextMenu} from '../ContextMenu';
 import {InlineDropdown} from '../InlineDropdown';
@@ -54,8 +55,9 @@ import {
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {
+	formatMarkerTimes,
+	getMarkerNavigation,
 	getMarkerSectionMenuItems,
-	getMarkerTimes,
 	useMarkerContextMenu,
 } from '../Timeline/use-marker-context-menu';
 import {useTimelineModel} from '../Timeline/use-timeline-model';
@@ -155,8 +157,6 @@ const useInspectorMarkers = () => {
 	return useMemo(() => {
 		if (!videoConfig || isCompositionStill(videoConfig)) return [];
 		const {durationInFrames, fps} = videoConfig;
-		const format = (frame: number) =>
-			showFrames ? `${Math.round(frame)}f` : renderFrame(frame, fps);
 		return getMarkersWithPending(
 			videoConfig.id,
 			getEditorMarkers(calculation.tracks),
@@ -168,7 +168,7 @@ const useInspectorMarkers = () => {
 				canSelect && nodePathInfo
 					? {type: 'marker' as const, nodePathInfo}
 					: null;
-			const times = getMarkerTimes(
+			const times = getMarkerNavigation(
 				marker.track === null
 					? {...marker, endFrame: from + marker.durationInFrames - 1}
 					: marker,
@@ -180,7 +180,7 @@ const useInspectorMarkers = () => {
 				index,
 				selection,
 				buttonRef: React.createRef<HTMLButtonElement>(),
-				time: times.map(({position}) => format(position)).join(' – '),
+				time: formatMarkerTimes(times, fps, showFrames),
 				goToStart: times[0].goTo,
 			};
 		});
@@ -277,22 +277,29 @@ const MarkerRow: React.FC<{
 				)}
 			</span>
 			<span style={timecode}>{time}</span>
-			{single && canEditMarker ? (
-				<InlineDropdown
-					placement="cursor"
-					style={sectionHeaderActionStyle}
-					renderAction={(iconColor) => (
-						<EllipsisIcon
-							fill={iconColor}
-							svgProps={{style: sectionHeaderActionIcon}}
-						/>
-					)}
-					getItems={getInspectorMenu}
-					variant={null}
-					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-					aria-label="Marker actions"
-					aria-haspopup="menu"
-				/>
+			{canEditMarker ? (
+				<div
+					className={
+						single ? undefined : HOVER_GROUP_REVEAL_KEEP_SPACE_CLASS_NAME
+					}
+				>
+					<InlineDropdown
+						placement="cursor"
+						style={sectionHeaderActionStyle}
+						renderAction={(iconColor) => (
+							<EllipsisIcon
+								fill={iconColor}
+								svgProps={{style: sectionHeaderActionIcon}}
+							/>
+						)}
+						getItems={getInspectorMenu}
+						variant={null}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						aria-label="Marker actions"
+						aria-description={text + ' at ' + time}
+						aria-haspopup="menu"
+					/>
+				</div>
 			) : null}
 		</div>
 	);
@@ -308,6 +315,7 @@ const MarkerRow: React.FC<{
 		>
 			<ContextMenu
 				getItems={getInspectorMenu}
+				className={HOVER_GROUP_CLASS_NAME}
 				style={{color: 'inherit', display: 'grid'}}
 			>
 				{markerHeader}

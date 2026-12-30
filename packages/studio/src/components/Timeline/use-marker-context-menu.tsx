@@ -13,6 +13,7 @@ import {
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {openOriginalPositionInEditor} from '../../helpers/open-in-editor';
+import {renderFrame} from '../../state/render-frame';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
@@ -20,7 +21,7 @@ import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscripti
 import {useEditorOpening} from '../use-default-editor-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
-import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
+import {getMarkersContextForAgents} from './get-sequences-context-for-agents';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
@@ -31,6 +32,7 @@ import {
 	type TimelineSelection,
 } from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
+import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
@@ -77,24 +79,37 @@ export const getMarkerSectionMenuItems = () => [
 	}),
 ];
 
-export const getMarkerTimes = (
-	{
-		from,
-		endFrame,
-		durationInFrames,
-	}: Pick<EditorMarker, 'from' | 'endFrame' | 'durationInFrames'>,
+type MarkerTiming = Pick<
+	EditorMarker,
+	'from' | 'endFrame' | 'durationInFrames'
+>;
+
+const getMarkerTimes = ({from, endFrame, durationInFrames}: MarkerTiming) =>
+	durationInFrames > 1
+		? [
+				{id: 'go-to-start', label: 'Go to start', position: from},
+				{id: 'go-to-end', label: 'Go to end', position: endFrame},
+			]
+		: [{id: 'go-to-marker', label: 'Go to marker', position: from}];
+
+export const formatMarkerTimes = (
+	times: ReturnType<typeof getMarkerTimes>,
+	fps: number,
+	showFrames: boolean,
+) =>
+	times
+		.map(({position}) =>
+			showFrames ? `${Math.round(position)}f` : renderFrame(position, fps),
+		)
+		.join(' – ');
+
+export const getMarkerNavigation = (
+	marker: MarkerTiming,
 	compositionDuration: number,
 	{isCursorInViewport, ensureFrameIsInViewport}: TimelineRefs,
 ) => {
-	const canSeek = endFrame >= 0 && from < compositionDuration;
-	const times =
-		durationInFrames > 1
-			? [
-					{id: 'go-to-start', label: 'Go to start', position: from},
-					{id: 'go-to-end', label: 'Go to end', position: endFrame},
-				]
-			: [{id: 'go-to-marker', label: 'Go to marker', position: from}];
-	return times.map((time) => ({
+	const canSeek = marker.endFrame >= 0 && marker.from < compositionDuration;
+	return getMarkerTimes(marker).map((time) => ({
 		...time,
 		goTo: canSeek
 			? () => {
@@ -119,6 +134,7 @@ export const getMarkerTimes = (
 
 export const useMarkerContextMenu = () => {
 	const timelineRefs = useTimelineRefs();
+	const {showFrames} = useContext(TimelineTickFormatContext);
 	const selection = useCurrentTimelineSelectionStateAsRef();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const {takePreview} = useSequencePropPreview();
@@ -322,13 +338,19 @@ export const useMarkerContextMenu = () => {
 				sourceItems.push(
 					getCopyContextForAgentsMenuItem({
 						contextForAgents: () =>
-							getSequencesContextForAgents({
+							getMarkersContextForAgents({
 								nodePathInfos: items.map((item) => item.nodePathInfo),
 								tracks: calculateTimeline({
 									sequences: sequencesRef.current,
 									overrideIdsToNodePaths:
 										overrideIdToNodePathMappingsRef.current,
 								}).tracks,
+								formatTime: (entry) =>
+									formatMarkerTimes(
+										getMarkerTimes(entry),
+										timelineRefs.getCurrentFps(),
+										showFrames,
+									),
 							}),
 					}),
 				);
@@ -367,7 +389,7 @@ export const useMarkerContextMenu = () => {
 				}
 
 				const [current] = getEditorMarkers([track]);
-				for (const {id, label, goTo} of getMarkerTimes(
+				for (const {id, label, goTo} of getMarkerNavigation(
 					current,
 					timelineRefs.getCurrentDuration(),
 					timelineRefs,
@@ -448,6 +470,7 @@ export const useMarkerContextMenu = () => {
 			previewServerState,
 			propStatusesRef,
 			sequencesRef,
+			showFrames,
 			takePreview,
 			timelineRefs,
 		],
