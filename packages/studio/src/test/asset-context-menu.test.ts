@@ -31,6 +31,7 @@ test('keeps copy and open-in-new-window asset actions enabled in read-only Studi
 	});
 	const items = getAssetContextMenuItems({
 		relativePath: 'nested/video.mp4',
+		assetType: null,
 		fileManagerName: 'Finder',
 		copyFileName: noop,
 		copyStaticFilePath: noop,
@@ -56,6 +57,7 @@ test('keeps copy and open-in-new-window asset actions enabled in read-only Studi
 test('hides file-manager asset actions in remotion.new', () => {
 	const items = getAssetContextMenuItems({
 		relativePath: 'nested/video.mp4',
+		assetType: null,
 		fileManagerName: 'Finder',
 		copyFileName: noop,
 		copyStaticFilePath: noop,
@@ -125,6 +127,7 @@ test('only offers Remotion Convert for audio and video assets', () => {
 	const getItems = (relativePath: string) =>
 		getAssetContextMenuItems({
 			relativePath,
+			assetType: null,
 			fileManagerName: 'Finder',
 			copyFileName: noop,
 			copyStaticFilePath: noop,

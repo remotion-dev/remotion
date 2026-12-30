@@ -461,21 +461,12 @@ const AssetSelectorItem: React.FC<{
 		return parentFolder ? parentFolder + '/' + item.name : item.name;
 	}, [parentFolder, item.name]);
 	const {openBeside, openItem} = usePanelActions();
-	const {
-		fileExplorerDisabled,
-		fileManagerName,
-		getContextMenuItems: getAssetItems,
-	} = useAssetContextMenuItems({
-		relativePath,
-		readOnlyStudio,
-	});
-	const getContextMenuItems = useCallback(
-		(): ComboboxValue[] => [
-			openItem({type: 'asset', asset: relativePath}),
-			...getAssetItems(),
-		],
-		[openItem, relativePath, getAssetItems],
-	);
+	const {fileExplorerDisabled, fileManagerName, getContextMenuItems} =
+		useAssetContextMenuItems({
+			relativePath,
+			readOnlyStudio,
+			openItem,
+		});
 	const previewFileType = useMemo(() => {
 		return getPreviewFileType(relativePath);
 	}, [relativePath]);

@@ -25,11 +25,12 @@ import {getCurrentErrors} from '../error-overlay/current-error';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {createFolderTree} from '../helpers/create-folder-tree';
+import {getStaticAsset} from '../helpers/detect-asset';
 import {
 	formatContextForAgents,
 	getRelativeFileLocation,
 } from '../helpers/format-file-location';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getAssetPreviewType} from '../helpers/get-preview-file-type';
 import {
 	clampTimelineZoom,
 	getTimelineMinZoom,
@@ -738,7 +739,8 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		annotations: {readOnlyHint: false},
 		execute: async (input, {addCaptionJob, staticFiles}) => {
 			const assetPath = requireAssetPath(input.assetPath, staticFiles);
-			const fileType = getPreviewFileType(assetPath);
+			const asset = await getStaticAsset(assetPath);
+			const fileType = getAssetPreviewType(assetPath, asset?.assetType ?? null);
 			if (fileType !== 'audio' && fileType !== 'video') {
 				throw new Error('The transcription asset must be audio or video.');
 			}
@@ -992,7 +994,10 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		annotations: {readOnlyHint: false},
 		execute: async (input, {addVideoMattingJob, staticFiles}) => {
 			const assetPath = requireAssetPath(input.assetPath, staticFiles);
-			if (getPreviewFileType(assetPath) !== 'video') {
+			const asset = await getStaticAsset(assetPath);
+			if (
+				getAssetPreviewType(assetPath, asset?.assetType ?? null) !== 'video'
+			) {
 				throw new Error('The input asset must be a video.');
 			}
 

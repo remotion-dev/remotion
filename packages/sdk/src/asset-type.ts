@@ -50,6 +50,10 @@ const getAssetTypeFromPath = (path: string): AssetType | null => {
 /**
  * What kind of media a file is, as `addElement()` of `@remotion/codemods`
  * expects it. `null` if the file cannot become a layer.
+ *
+ * The file signature identifies the container. Audio-only MP4 (including
+ * M4A) and WebM files can return `video` when passing bytes. Inspect the
+ * tracks with Mediabunny when you need to distinguish these files.
  */
 export const getAssetType = ({
 	src,

@@ -7,11 +7,16 @@ import {
 	scanImageHeader,
 	type ImageFileType,
 } from '@remotion/studio-shared';
-import {useEffect, useState} from 'react';
-import {staticFile} from 'remotion';
+import {useEffect, useMemo, useState} from 'react';
+import {staticFile, type CanvasContent} from 'remotion';
 import {getStaticFiles, type StaticFile} from '../api/get-static-files';
+import {useStaticFiles} from '../components/use-static-files';
 import {addAssetCacheBust} from './add-asset-cache-bust';
-import {getPreviewFileType} from './get-preview-file-type';
+import {
+	getAssetPreviewType,
+	getCanvasFileType,
+	getPreviewFileType,
+} from './get-preview-file-type';
 import {cacheImageMetadata} from './use-image-metadata';
 import {
 	getMediaMetadata,
@@ -173,8 +178,12 @@ export const detectAsset = async ({
 
 const cache = new WeakMap<StaticFile, Promise<DetectedAsset | null>>();
 
-export const getStaticAsset = (name: string) => {
-	const file = getStaticFiles()?.find((entry) => entry.name === name);
+export const getStaticAsset = (source: string | StaticFile) => {
+	const name = typeof source === 'string' ? source : source.name;
+	const file =
+		typeof source === 'string'
+			? getStaticFiles()?.find((entry) => entry.name === name)
+			: source;
 	if (!file) {
 		return detectAsset({name, src: staticFile(name), size: null});
 	}
@@ -219,7 +228,7 @@ export const useDetectedAsset = (file: StaticFile | null) => {
 		}
 
 		let cancelled = false;
-		getStaticAsset(file.name)
+		getStaticAsset(file)
 			.then((asset) => {
 				if (!cancelled) {
 					setResult({file, asset});
@@ -233,4 +242,20 @@ export const useDetectedAsset = (file: StaticFile | null) => {
 	}, [file]);
 
 	return result?.file === file ? result.asset : null;
+};
+
+export const useCanvasFileType = (content: CanvasContent | null) => {
+	const files = useStaticFiles();
+	const name = content?.type === 'asset' ? content.asset : null;
+	const file = useMemo(
+		() =>
+			name === null
+				? null
+				: (files.find((entry) => entry.name === name) ?? null),
+		[files, name],
+	);
+	const asset = useDetectedAsset(file);
+	return name === null
+		? getCanvasFileType(content)
+		: getAssetPreviewType(name, asset?.assetType ?? null);
 };

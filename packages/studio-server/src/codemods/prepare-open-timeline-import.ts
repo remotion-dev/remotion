@@ -121,7 +121,7 @@ export const prepareOpenTimelineImport = async ({
 			return 'video';
 		if (['mp3', 'aac', 'wav', 'flac'].includes(type.type)) return 'audio';
 		if (
-			['png', 'jpeg', 'bmp'].includes(type.type) ||
+			['png', 'jpeg', 'bmp', 'avif'].includes(type.type) ||
 			(type.type === 'webp' && !type.animated)
 		)
 			return 'image';

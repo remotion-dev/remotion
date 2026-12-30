@@ -1,6 +1,6 @@
 import {useContext} from 'react';
 import {Internals} from 'remotion';
-import {getCanvasFileType} from '../../helpers/get-preview-file-type';
+import {useCanvasFileType} from '../../helpers/detect-asset';
 import {EditorShowRulersContext} from '../../state/editor-rulers';
 
 export const useIsRulerVisible = () => {
@@ -8,11 +8,11 @@ export const useIsRulerVisible = () => {
 		Internals.CompositionManager,
 	);
 	const {editorShowRulers} = useContext(EditorShowRulersContext);
+	const fileType = useCanvasFileType(canvasContent);
 
 	return (
 		editorShowRulers &&
 		(canvasContent?.type === 'composition' ||
-			(currentAssetMetadata !== null &&
-				getCanvasFileType(canvasContent) === 'video'))
+			(currentAssetMetadata !== null && fileType === 'video'))
 	);
 };

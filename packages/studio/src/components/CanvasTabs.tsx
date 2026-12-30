@@ -327,11 +327,17 @@ const CanvasTab: React.FC<{
 		useAssetContextMenuItems({
 			relativePath: tab.type === 'asset' ? tab.asset : null,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
+			openItem: null,
 		});
-	const getContextMenuItems = useCallback((): ComboboxValue[] => {
+	const getContextMenuItems = useCallback(async (): Promise<
+		ComboboxValue[]
+	> => {
 		let items: ComboboxValue[] = [];
 		if (tab.type === 'asset') {
-			items = getAssetContextMenuItems();
+			items = await getAssetContextMenuItems();
+			if (items.length === 0) {
+				return [];
+			}
 		} else if (composition !== null) {
 			items = getCompositionContextMenuItems({
 				closeMenu: noop,
