@@ -23,6 +23,8 @@ Headcount is the total number of people in your team or organization, including 
 
 If multiple parties own, control or directly use the same Remotion codebase, combine their headcounts. Clients and end users who only receive finished media do not count.
 
+If you operate a [rendering service](https://www.remotion.dev/docs/terms#RenderingService), do not count end users solely because they customize your templates or edit code generated for them within the service.
+
 ### Allowed use cases
 
 Permission is hereby granted, free of charge, to any person eligible for the "Free License", to use Remotion non-commercially or commercially for the purpose of creating media assets (e.g. videos and images) and to modify the Software to their own liking, for the purpose of fulfilling their custom use case or to contribute bug fixes or improvements back to Remotion.
@@ -31,7 +33,9 @@ Permission is hereby granted, free of charge, to any person eligible for the "Fr
 
 It is not allowed to copy or modify Remotion source-code for the purpose of selling, renting, licensing, relicensing, or sublicensing your own derivate of Remotion.
 
-It is not allowed to operate a rendering service that allows end-users to bring or upload their own Remotion code, unless Remotion has given prior explicit and written approval. This applies regardless of whether you are eligible for the Free License. See the [Terms and Conditions](https://www.remotion.dev/docs/terms#RenderingService) for the full policy on rendering services.
+You must obtain Remotion's prior express written approval before offering any feature that lets end users submit Remotion code or projects created outside your service for rendering. This requirement applies under every license, including the Free License.
+
+You do not need this approval to let end users customize and render templates you provide or to let them view, edit, render and download Remotion code your service generates for them. See the [Terms and Conditions](https://www.remotion.dev/docs/terms#RenderingService) for the full policy on rendering services.
 
 ### Warranty notice
 
