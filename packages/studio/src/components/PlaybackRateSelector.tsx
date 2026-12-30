@@ -25,7 +25,6 @@ const accessibilityLabel = 'Playback rate';
 const customRateRowStyle: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
-	padding: '4px 8px',
 };
 
 const customRateValueStyle: React.CSSProperties = {
