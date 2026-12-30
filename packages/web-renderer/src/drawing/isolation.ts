@@ -1,6 +1,7 @@
 import type {VisibilitySnapshot} from '../internal-state';
-import {canApplyCssTransforms, isReplacedElement} from './has-transform';
+import {canApplyCssTransforms} from './has-transform';
 import {getMaskImageValue} from './mask-image';
+import {getBoxContainment} from './overflow-clip';
 import {instanceInput} from './svg-instance-input';
 import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
 
@@ -46,16 +47,6 @@ export const createsBackdropRoot = (
 				.some((property) =>
 					willChangeBackdropRootProperties.has(property.trim()),
 				)));
-
-// Layout and paint containment require a principal box and do not
-// apply to non-atomic inlines or internal table boxes other than cells.
-const canContainPaint = (element: Element, display: string) => {
-	if (display === 'inline')
-		return element instanceof SVGSVGElement || isReplacedElement(element);
-	if (display.startsWith('table-'))
-		return display === 'table-cell' || display === 'table-caption';
-	return display !== 'none' && display !== 'contents';
-};
 
 // Boxless ancestors do not interrupt flex or grid item participation.
 export const isFlexOrGridContainer = (element: Element | null) => {
@@ -161,11 +152,7 @@ export const createsStackingContext = (element: Element) => {
 		style.isolation === 'isolate' ||
 		(Boolean(style.viewTransitionName) &&
 			style.viewTransitionName !== 'none') ||
-		// content-visibility implies containment without changing computed contain.
-		((style.contentVisibility === 'auto' ||
-			style.contentVisibility === 'hidden' ||
-			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
-			canContainPaint(element, style.display)) ||
+		getBoxContainment(element, style) !== null ||
 		style.mixBlendMode !== 'normal' ||
 		hasStackingHintOrAnimation(element, style)
 	);
@@ -191,6 +178,7 @@ export const preserves3d = (
 	style.transformStyle === 'preserve-3d' &&
 	canApplyCssTransforms({element, computedStyle: style}) &&
 	style.overflow === 'visible' &&
+	getBoxContainment(element, style) !== 'paint' &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&
 	style.clipPath === 'none' &&
