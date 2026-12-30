@@ -471,6 +471,8 @@ export const processNode = async ({
 		(!canvasGeometry || element instanceof HTMLCanvasElement) &&
 		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
+		// A panel without an area still isolates overflowing backdrop readers.
+		!(command?.effects.backdropRoot && command.effects.readers) &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
 	) {
 		return {type: 'continue', cleanupAfterChildren: null};

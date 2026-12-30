@@ -138,6 +138,7 @@ export const paintBackdrop = async (
 		backdropInput?.owner === null ? backdropInput : null;
 	const plane =
 		chromiumBackdrop && backdropInput?.owner === element ? backdropInput : null;
+	const inputPlane = plane ?? inheritedBackdrop;
 	const zoom = element.currentCSSZoom ?? 1;
 	const colorFilter = filter.type === 'color';
 	const uniform = isUniformScaleAndTranslation(totalMatrix);
@@ -290,12 +291,7 @@ export const paintBackdrop = async (
 		);
 	}
 
-	if (
-		root &&
-		root.contains(element) &&
-		!colorFilter &&
-		(totalMatrix.a === 0 || totalMatrix.b === 0)
-	) {
+	if (root && root.contains(element) && !colorFilter) {
 		const style = getComputedStyle(root);
 		const clipBoth =
 			style.overflow === 'hidden' || hasScrollableOverflow(style);
@@ -322,28 +318,41 @@ export const paintBackdrop = async (
 			);
 
 			// The scaled panel already includes the scale about the parent origin.
-			const matrix = scaledBackdrop
-				? new DOMMatrix().translate(
-						parentRect.left + totalMatrix.e,
-						parentRect.top + totalMatrix.f,
-					)
-				: totalMatrix.translate(parentRect.left, parentRect.top);
-			const viewport = transformDOMRect({rect: panel, matrix});
-			const intersection = getNarrowerRect({
-				firstRect: viewport,
-				secondRect: new DOMRect(
-					clipX ? clip.left : viewport.left,
-					clipY ? clip.top : viewport.top,
-					clipX ? clip.width : viewport.width,
-					clipY ? clip.height : viewport.height,
-				),
-			});
-			if (intersection.width > 0 && intersection.height > 0) {
-				sample = transformDOMRect({
-					rect: intersection,
-					matrix: matrix.inverse(),
+			let matrix = scaledBackdrop
+				? new DOMMatrix().translate(totalMatrix.e, totalMatrix.f)
+				: totalMatrix;
+			// The backdrop root's clip is in viewport coordinates. A local
+			// surface carries its transform on the input plane.
+			for (let layer = inputPlane; layer; layer = layer.outer)
+				matrix = layer.projection.multiply(matrix);
+			if (!clipX || !clipY) {
+				const viewport = transformDOMRect({
+					rect: new DOMRect(
+						panel.x + parentRect.x,
+						panel.y + parentRect.y,
+						panel.width,
+						panel.height,
+					),
+					matrix,
 				});
+				if (!clipX) {
+					clip.x = viewport.x;
+					clip.width = viewport.width;
+				} else {
+					clip.y = viewport.y;
+					clip.height = viewport.height;
+				}
 			}
+
+			const local = transformDOMRect({rect: clip, matrix: matrix.inverse()});
+			local.x -= parentRect.x;
+			local.y -= parentRect.y;
+			const intersection = getNarrowerRect({
+				firstRect: panel,
+				secondRect: local,
+			});
+			if (intersection.width > 0 && intersection.height > 0)
+				sample = intersection;
 		}
 	}
 
@@ -353,30 +362,37 @@ export const paintBackdrop = async (
 		plane.matrix.is2D &&
 		plane.target.scale > plane.source.scale;
 	const deviceBox = (region: DOMRect) => {
-		const width = region.width * scale;
-		const height = region.height * scale;
 		// Projected color uses the local box as a clip. Its sample is
 		// aligned to whole pixels after the box is mapped to the screen.
 		if (projectColor)
-			return new DOMRect(region.x * scale, region.y * scale, width, height);
+			return new DOMRect(
+				region.x * scale,
+				region.y * scale,
+				region.width * scale,
+				region.height * scale,
+			);
 
-		// Align both sample edges at the layer's actual raster scale.
-		// A translation can live on the layer instead of the element.
-		// Chromium starts the rectangular underlay at the containing pixel.
-		const x = (region.x + totalMatrix.e) * scale;
-		const y = (region.y + totalMatrix.f) * scale;
+		// Spatial filters use the nearest pixel on both the main and local
+		// surfaces. A translated color underlay starts at the containing pixel.
 		const snap =
-			(colorFilter && translated) ||
-			(plane?.underlay && !radius && isTranslation(plane.matrix))
+			colorFilter &&
+			(translated ||
+				(plane?.underlay && !radius && isTranslation(plane.matrix)))
 				? Math.floor
 				: Math.round;
-		const deviceLeft = snap(x);
-		const deviceTop = snap(y);
+		// Resolve edges in viewport pixels before subtracting the layer origin
+		// so a fractional cutout keeps half-pixel edges on the same grid.
+		const toX = (x: number) =>
+			snap((parentRect.x + x + totalMatrix.e) * scale - parentRect.x * scale);
+		const toY = (y: number) =>
+			snap((parentRect.y + y + totalMatrix.f) * scale - parentRect.y * scale);
+		const deviceLeft = toX(region.left);
+		const deviceTop = toY(region.top);
 		return new DOMRect(
 			deviceLeft,
 			deviceTop,
-			snap(x + width) - deviceLeft,
-			snap(y + height) - deviceTop,
+			toX(region.right) - deviceLeft,
+			toY(region.bottom) - deviceTop,
 		);
 	};
 
@@ -423,7 +439,6 @@ export const paintBackdrop = async (
 	const capture = bounds && {type: 'capture' as const, backdrop: bounds};
 	if (capture && (input.width <= 0 || input.height <= 0)) return capture;
 
-	const inputPlane = plane ?? inheritedBackdrop;
 	const underlay = inputPlane?.underlay;
 	const target = underlay
 		? new OffscreenCanvas(

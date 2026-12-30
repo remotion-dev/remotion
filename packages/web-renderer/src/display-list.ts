@@ -199,14 +199,16 @@ export const recordDisplayList = (
 				!parent ||
 				(parentTransform?.preserves3d && !transform.preserves3d) ||
 				createsBackdropRoot(style, source.maskImage !== null),
-			backdropFilter: source.hasBackdrop
-				? parseBackdropFilter({
-						value: style.backdropFilter,
-						foreground: source.filter,
-						zoom: node.currentCSSZoom ?? 1,
-						blurOnly: !chromium,
-					})
-				: null,
+			// Hidden boxes still form a backdrop root for visible descendants.
+			backdropFilter:
+				source.hasBackdrop && style.visibility === 'visible'
+					? parseBackdropFilter({
+							value: style.backdropFilter,
+							foreground: source.filter,
+							zoom: node.currentCSSZoom ?? 1,
+							blurOnly: !chromium,
+						})
+					: null,
 		};
 		const box: PaintBox = {
 			node,
@@ -242,11 +244,7 @@ export const recordDisplayList = (
 			// The transparent box itself no longer reads a backdrop.
 			if (effects.blendMode !== null)
 				parent.context.blendRoot.effects.blendGroup = true;
-			if (
-				effects.backdropFilter &&
-				effects.opacity > 0 &&
-				style.visibility === 'visible'
-			)
+			if (effects.backdropFilter && effects.opacity > 0)
 				parent.readers.push(node);
 
 			// A positioned auto box owns its in-flow paint, but its positioned
