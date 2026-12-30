@@ -1,0 +1,79 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-protocol-register-back-handler.png
+title: 'registerBackHandler()'
+crumb: '@remotion/studio-protocol'
+---
+
+# registerBackHandler()<AvailableFrom v="4.0.553" />
+
+Shows **Back** and **Forward** in an [Element Library tab](/docs/studio/browse-elements). Studio calls the handler with the destination URL when the user selects either button.
+
+Each tab has its own history of URLs reported with [`reportLibraryUrl()`](/docs/studio-protocol/report-library-url). Studio disables each button until there's a page to visit in that direction.
+
+## Example
+
+For a library that loads a new document on each visit, run this code on every page.
+
+```ts twoslash title="library.ts"
+import {registerBackHandler, reportLibraryUrl} from '@remotion/studio-protocol';
+
+reportLibraryUrl();
+registerBackHandler((url) => {
+  window.location.replace(url);
+});
+```
+
+Use `replace()` to visit the URL Studio provides. Calling `window.history.back()` or `window.history.go()` inside an iframe can also navigate the parent Studio page.
+
+## React example
+
+Pass the current URL and the router's replace function to this hook. The first effect reports each route change, including visits triggered by Studio. The second registers the handler and removes it when the component unmounts.
+
+```ts twoslash title="use-library-navigation.ts"
+import {registerBackHandler, reportLibraryUrl} from '@remotion/studio-protocol';
+import {useEffect} from 'react';
+
+export const useLibraryNavigation = (
+  url: string,
+  replace: (path: string) => void,
+) => {
+  useEffect(() => {
+    reportLibraryUrl(url);
+  }, [url]);
+
+  useEffect(() => {
+    return registerBackHandler((target) => {
+      const {pathname, search, hash} = new URL(target);
+      replace(pathname + search + hash);
+    });
+  }, [replace]);
+};
+```
+
+## Arguments
+
+### handler
+
+A function that navigates the library to the requested page. If the site also hosts pages outside the library, check the destination path before navigating.
+
+#### url
+
+An absolute URL string on the library's origin.
+
+## Return value
+
+Returns a function that unregisters the handler.
+
+## Availability
+
+On a standalone page or during server-side rendering, the function returns a cleanup function that does nothing. Studio versions before v4.0.553 ignore the registration.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering={false} player={false} studio={false} hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/studio-protocol/src/library-navigation.ts)
+- [`reportLibraryUrl()`](/docs/studio-protocol/report-library-url)
+- [Building Element Libraries](/docs/elements/libraries)

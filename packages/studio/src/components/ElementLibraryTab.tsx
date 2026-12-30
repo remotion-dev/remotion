@@ -1,15 +1,13 @@
-import React, {useRef} from 'react';
+import React from 'react';
 import {BACKGROUND, LIGHT_TEXT, WHITE_ALPHA_05} from '../helpers/colors';
 import {getElementLibrary} from '../helpers/element-libraries';
 import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useBrowseElements} from '../helpers/use-browse-elements';
+import {useElementLibraryNavigation} from '../helpers/use-element-library-navigation';
 import {ActionTooltip} from './ActionTooltip';
 import {Button} from './Button';
-import {
-	ElementLibraryFrame,
-	type ElementLibraryFrameControls,
-} from './ElementLibraryFrame';
+import {ElementLibraryFrame} from './ElementLibraryFrame';
 import {InlineAction} from './InlineAction';
 import {useSettings} from './SettingsContext';
 
@@ -63,13 +61,14 @@ const LibraryAction: React.FC<{
 	readonly label: string;
 	readonly tooltip: string;
 	readonly path: string;
-	readonly onClick: () => void;
+	readonly onClick: (() => void) | null;
 }> = ({label, tooltip, path, onClick}) => (
 	<ActionTooltip label={tooltip} shortcut={null} delay={500} dismissOnClick>
 		<InlineAction
 			aria-label={label}
 			variant={null}
-			onClick={onClick}
+			disabled={onClick === null}
+			onClick={() => onClick?.()}
 			renderAction={(color) => (
 				<svg
 					aria-hidden
@@ -94,7 +93,7 @@ export const ElementLibraryTab: React.FC<{
 }> = ({libraryUrl}) => {
 	const {studioRuntimeConfig} = useSettings();
 	const browseElements = useBrowseElements();
-	const controlsRef = useRef<ElementLibraryFrameControls>(null);
+	const navigation = useElementLibraryNavigation(libraryUrl);
 	const library = getElementLibrary(
 		libraryUrl,
 		studioRuntimeConfig?.elementLibraries ?? [],
@@ -127,21 +126,37 @@ export const ElementLibraryTab: React.FC<{
 	return (
 		<div style={content} className="css-reset">
 			<div style={toolbar} role="group" aria-label="Library navigation">
+				{navigation.hasHandler ? (
+					<>
+						<LibraryAction
+							label="Back"
+							tooltip="Back"
+							path="M7 3 2 8l5 5 M2 8h12"
+							onClick={navigation.back}
+						/>
+						<LibraryAction
+							label="Forward"
+							tooltip="Forward"
+							path="M9 3l5 5-5 5 M14 8H2"
+							onClick={navigation.forward}
+						/>
+					</>
+				) : null}
 				<LibraryAction
 					label="Home"
 					tooltip="Library home"
 					path="M1.5 7 8 1.5 14.5 7 M3 6v8h3.5V9.5h3V14H13V6"
-					onClick={() => controlsRef.current?.home()}
+					onClick={navigation.home}
 				/>
 				<LibraryAction
 					label="Reload"
 					tooltip={
-						new URL(library.url).origin === window.location.origin
+						navigation.canReloadCurrentPage
 							? 'Reload'
 							: 'Reload from the library’s starting page'
 					}
 					path="M13.5 6A5.8 5.8 0 1 0 13.5 10 M13.5 2v4h-4"
-					onClick={() => controlsRef.current?.reload()}
+					onClick={navigation.reload}
 				/>
 				<div style={urlBar}>
 					<input
@@ -150,7 +165,7 @@ export const ElementLibraryTab: React.FC<{
 						readOnly
 						style={urlText}
 						type="text"
-						value={library.url}
+						value={navigation.currentUrl}
 					/>
 				</div>
 				<LibraryAction
@@ -158,16 +173,17 @@ export const ElementLibraryTab: React.FC<{
 					tooltip="Open library in new tab"
 					path="M7 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V9 M9 2h5v5 M14 2 7 9"
 					onClick={() =>
-						window.open(library.url, '_blank', 'noopener,noreferrer')
+						window.open(navigation.currentUrl, '_blank', 'noopener,noreferrer')
 					}
 				/>
 			</div>
 			<ElementLibraryFrame
+				key={navigation.frame.key}
 				name={getElementLibraryLabel(library)}
-				url={library.url}
+				url={navigation.frame.url}
 				context={null}
 				captionStyleSelection={null}
-				controlsRef={controlsRef}
+				navigation={navigation.connection}
 			/>
 		</div>
 	);

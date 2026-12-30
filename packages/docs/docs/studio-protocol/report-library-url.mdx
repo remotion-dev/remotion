@@ -1,0 +1,53 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-protocol-report-library-url.png
+title: 'reportLibraryUrl()'
+crumb: '@remotion/studio-protocol'
+---
+
+# reportLibraryUrl()<AvailableFrom v="4.0.553" />
+
+Tells [Remotion Studio](/docs/studio/browse-elements) which page is open in an Element Library tab. Studio shows the URL in the toolbar and uses it for **Open in new tab**.
+
+For external libraries, **Reload** reopens the reported URL. If the library shares Studio's origin, **Reload** refreshes the page directly.
+
+## Example
+
+Call `reportLibraryUrl()` when the library loads and after each client-side route change, including changes to the query string or hash.
+
+```ts twoslash title="library.ts"
+import {reportLibraryUrl} from '@remotion/studio-protocol';
+
+reportLibraryUrl();
+```
+
+Studio keeps a history of the reported URLs for each tab. To let users revisit those pages with **Back** and **Forward**, also call [`registerBackHandler()`](/docs/studio-protocol/register-back-handler#example).
+
+## Arguments
+
+### url?
+
+A relative or absolute URL string. Defaults to `window.location.href`. Relative URLs resolve against the current page.
+
+Studio removes the query parameters it adds when embedding the library. It ignores invalid URLs, URLs on a different origin, and URLs containing a username or password.
+
+Only report URLs that are safe to share. The parent page receives the URL, including its query string and hash. If either contains private data, pass a public URL such as `reportLibraryUrl(window.location.pathname)`.
+
+## Return value
+
+Returns `void`.
+
+## Availability
+
+The call has no effect on a standalone page or during server-side rendering. Studio versions before v4.0.553 ignore the reported URL.
+
+The iframe name identifies a library tab, but any website can set that name. Don't rely on it to verify the parent site's identity.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering={false} player={false} studio={false} hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/studio-protocol/src/library-navigation.ts)
+- [`registerBackHandler()`](/docs/studio-protocol/register-back-handler)
+- [Building Element Libraries](/docs/elements/libraries)

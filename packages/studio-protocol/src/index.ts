@@ -35,6 +35,7 @@ import {
 	parseStudioProtocolIframeInstallRequest,
 	parseStudioProtocolInstallRequest,
 } from './install-in-studio';
+import {parseLibraryNavigationMessage} from './library-navigation';
 import {isValidPublicLicenseKey} from './license-key';
 import {resolveElementAssets} from './resolve-element-assets';
 import {
@@ -127,6 +128,8 @@ export {
 
 export {isInsideStudio} from './is-inside-studio';
 
+export {registerBackHandler, reportLibraryUrl} from './library-navigation';
+
 export {subscribeToCaptionStyleSelection} from './subscribe-to-caption-style-selection';
 
 export type {RenderOutputDragData} from './render-output-drag-data';
@@ -160,6 +163,7 @@ export const StudioProtocolInternals = {
 	parseBrowserStudioHash,
 	parseDragData,
 	parseElementPayloadsFromHtml,
+	parseLibraryNavigationMessage,
 	parseStudioElementPayload,
 	parseStudioProtocolAddElementLibraryRequest,
 	parseStudioProtocolIframeAddElementLibraryRequest,
