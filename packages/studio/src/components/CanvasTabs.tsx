@@ -1,4 +1,5 @@
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
+import type {StudioElementLibrary} from '@remotion/studio-shared';
 import React, {
 	useCallback,
 	useContext,
@@ -17,11 +18,13 @@ import {
 	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
+import {getElementLibrary} from '../helpers/element-libraries';
 import {formatMediaDuration} from '../helpers/format-media-duration';
 import {
 	getAssetMetadata,
 	type AssetMetadata,
 } from '../helpers/get-asset-metadata';
+import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {getTabKey} from '../helpers/get-tab-key';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
@@ -56,6 +59,7 @@ import {
 	isCompositionDragEvent,
 	isSupportedDropEvent,
 } from './drop-handler-data';
+import {ElementLibraryIcon} from './ElementLibraryIcon';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {InlineAction} from './InlineAction';
 import {fadingLabelStyle, WORKSPACE_CORNER_RADIUS} from './layout';
@@ -68,16 +72,22 @@ import {
 	getDraggedRenderOutputCanvasContent,
 	RENDER_OUTPUT_TAB_DRAG_MIME_TYPE,
 } from './RenderQueue/use-render-output-file-drag';
+import {useSettings} from './SettingsContext';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from './use-open-in-menu-apps';
 import {useSelectAsset} from './use-select-asset';
 
-const getTabLabel = (content: CanvasContent): string => {
+const getTabLabel = (
+	content: CanvasContent,
+	library: StudioElementLibrary | null,
+): string => {
 	switch (content.type) {
 		case 'new':
 			return 'New tab';
 		case 'elements':
 			return 'Elements';
+		case 'element-library':
+			return library ? getElementLibraryLabel(library) : 'Element Library';
 		case 'settings':
 			return 'Settings';
 		case 'composition':
@@ -196,6 +206,7 @@ const closeStyle: React.CSSProperties = {
 
 const CanvasTab: React.FC<{
 	readonly tab: CanvasContent;
+	readonly library: StudioElementLibrary | null;
 	readonly selected: boolean;
 	readonly onSelect: (content: CanvasContent) => void;
 	readonly onDragFocus: (content: CanvasContent) => void;
@@ -210,6 +221,7 @@ const CanvasTab: React.FC<{
 	readonly onDragEnd: React.DragEventHandler<HTMLDivElement>;
 }> = ({
 	tab,
+	library,
 	selected,
 	onSelect,
 	onDragFocus,
@@ -406,7 +418,7 @@ const CanvasTab: React.FC<{
 		split,
 		closePanelItem,
 	]);
-	const label = getTabLabel(tab);
+	const label = getTabLabel(tab, library);
 	let dimensions: string | null = null;
 	let duration: string | null = null;
 	if (tooltipHovered) {
@@ -516,7 +528,9 @@ const CanvasTab: React.FC<{
 					{tab.type === 'output' || tab.type === 'output-blob' ? (
 						<ThinRenderIcon fill={color} svgProps={{style: tabIconStyle}} />
 					) : null}
-					{tab.type === 'elements' ? (
+					{library ? (
+						<ElementLibraryIcon url={library.url} color={color} size={14} />
+					) : tab.type === 'elements' || tab.type === 'element-library' ? (
 						<BrowseElementsIcon color={color} style={tabIconStyle} />
 					) : null}
 					{tab.type === 'settings' ? (
@@ -621,6 +635,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 	});
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
 	const {compositionListState} = useContext(CompositionListContext);
+	const {studioRuntimeConfig} = useSettings();
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const {
@@ -1085,6 +1100,14 @@ export const CanvasTabs: React.FC = React.memo(() => {
 						<MemoizedCanvasTab
 							key={key}
 							tab={tab}
+							library={
+								tab.type === 'element-library'
+									? getElementLibrary(
+											tab.libraryUrl,
+											studioRuntimeConfig?.elementLibraries ?? [],
+										)
+									: null
+							}
 							selected={
 								canvasContent !== null && getTabKey(canvasContent) === key
 							}

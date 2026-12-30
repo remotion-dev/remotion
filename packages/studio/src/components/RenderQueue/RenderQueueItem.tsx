@@ -6,7 +6,7 @@ import {
 	getOutputRoute,
 	getRenderJobOutputPath,
 } from '../../helpers/output-path';
-import {getRoute, getSpecialTabType, pushUrl} from '../../helpers/url-state';
+import {getRoute, getSpecialTab, pushUrl} from '../../helpers/url-state';
 import {ContextMenu} from '../ContextMenu';
 import {Row, Spacing} from '../layout';
 import {usePanelActions} from '../panel-menu-items';
@@ -80,7 +80,7 @@ export const RenderQueueItem: React.FC<{
 			}
 
 			if (output.type === 'output-blob') {
-				if (getSpecialTabType(getRoute())) {
+				if (getSpecialTab(getRoute())) {
 					pushUrl('/');
 				}
 

@@ -6,14 +6,18 @@ import {
 	setCurrentModal,
 	setRenderJobs,
 } from '../helpers/document-title';
+import {getElementLibrary} from '../helpers/element-libraries';
+import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {SelectedModalContext} from '../state/modals';
 import {RenderQueueContext} from './RenderQueue/context';
+import {useSettings} from './SettingsContext';
 
 export const TitleUpdater: React.FC = () => {
 	const renderQueue = useContext(RenderQueueContext);
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const selectedModal = useContext(SelectedModalContext);
 	const {jobs} = renderQueue;
+	const {studioRuntimeConfig} = useSettings();
 
 	useEffect(() => {
 		if (!canvasContent) {
@@ -41,6 +45,17 @@ export const TitleUpdater: React.FC = () => {
 			return;
 		}
 
+		if (canvasContent.type === 'element-library') {
+			const library = getElementLibrary(
+				canvasContent.libraryUrl,
+				studioRuntimeConfig?.elementLibraries ?? [],
+			);
+			setCurrentCanvasContentId(
+				library ? getElementLibraryLabel(library) : 'Element Library',
+			);
+			return;
+		}
+
 		if (canvasContent.type === 'elements') {
 			setCurrentCanvasContentId('Elements');
 			return;
@@ -49,7 +64,7 @@ export const TitleUpdater: React.FC = () => {
 		setCurrentCanvasContentId(
 			canvasContent.type === 'settings' ? 'Settings' : canvasContent.asset,
 		);
-	}, [canvasContent]);
+	}, [canvasContent, studioRuntimeConfig?.elementLibraries]);
 
 	useEffect(() => {
 		setRenderJobs(jobs);

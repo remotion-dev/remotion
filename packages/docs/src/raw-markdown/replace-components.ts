@@ -1,12 +1,14 @@
 import fs from 'fs';
 import path from 'path';
-import {getEffectDocumentationPath} from '@remotion/studio-shared';
+import {
+	elementLibraries,
+	getEffectDocumentationPath,
+} from '@remotion/studio-shared';
 import {VERSION} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {studioTableOfContents} from '../../docs/studio/table-of-contents-data';
 import {optionDescriptionToMarkdown} from '../../option-description';
 import {effectCategories} from '../components/Effects/effect-library-data';
-import {elementLibraries} from '../components/Elements/element-libraries-data';
 import {
 	getElementLibrarySections,
 	isElementCategory,

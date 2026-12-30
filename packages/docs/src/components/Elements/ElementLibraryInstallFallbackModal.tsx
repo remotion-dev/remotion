@@ -1,7 +1,7 @@
 import type {AddElementLibraryToStudioErrorCode} from '@remotion/studio-protocol';
+import type {ElementLibraryEntry} from '@remotion/studio-shared';
 import React, {type RefObject} from 'react';
 import {BlueButton} from '../../../components/layout/Button';
-import type {ElementLibraryEntry} from './element-libraries-data';
 import {
 	CopyField,
 	StudioFallbackAlternatives,

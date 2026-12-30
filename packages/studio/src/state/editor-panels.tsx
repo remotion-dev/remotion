@@ -1,4 +1,7 @@
-import type {CompositionRename} from '@remotion/studio-shared';
+import {
+	normalizeHttpUrl,
+	type CompositionRename,
+} from '@remotion/studio-shared';
 import React, {
 	createContext,
 	createRef,
@@ -31,44 +34,9 @@ type TabView = {
 	readonly preview: PreviewSize;
 };
 
-export type ElementsContent = {
-	readonly type: 'elements';
-	readonly libraryUrl: string | null;
-};
-
-type TabContent = Exclude<CanvasContent, {type: 'elements'}> | ElementsContent;
-export type EditorTab = TabContent & {readonly tabId: string};
+export type EditorTab = CanvasContent & {readonly tabId: string};
 
 const createInstanceId = () => Math.random().toString(36).slice(2);
-
-const createTab = (
-	content: CanvasContent | ElementsContent,
-	previous: EditorTab | null,
-	movedTabId: string | null,
-): EditorTab => {
-	const tabId = previous?.tabId ?? movedTabId ?? createInstanceId();
-	if (content.type !== 'elements') {
-		return previous ?? {...content, tabId};
-	}
-
-	if (!('libraryUrl' in content)) {
-		return (
-			previous ?? {
-				type: 'elements',
-				tabId,
-				libraryUrl: null,
-			}
-		);
-	}
-
-	return {
-		...content,
-		tabId,
-		libraryUrl:
-			content.libraryUrl ??
-			(previous?.type === 'elements' ? previous.libraryUrl : null),
-	};
-};
 
 export type EditorPanel = {
 	readonly instanceId: string;
@@ -97,7 +65,6 @@ type PanelAction = {panelId: number} & (
 	| {type: 'close' | 'close-others'; content: CanvasContent}
 	| {type: 'activate'; tab: EditorTab}
 	| {type: 'open'; content: CanvasContent; index: number | null}
-	| {type: 'select-library'; url: string}
 	| {
 			type: 'beside';
 			content: CanvasContent;
@@ -127,18 +94,21 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 			continue;
 		}
 
-		let content: CanvasContent | ElementsContent | null = null;
+		let content: CanvasContent | null = null;
 		if (item.type === 'composition' && typeof item.compositionId === 'string') {
 			content = {type: 'composition', compositionId: item.compositionId};
 		} else if (item.type === 'asset' && typeof item.asset === 'string') {
 			content = {type: 'asset', asset: item.asset};
-		} else if (item.type === 'elements') {
-			content = {
-				type: 'elements',
-				libraryUrl:
-					typeof item.libraryUrl === 'string' ? item.libraryUrl : null,
-			};
-		} else if (item.type === 'settings' || item.type === 'new') {
+		} else if (item.type === 'element-library') {
+			const libraryUrl = normalizeHttpUrl(item.libraryUrl);
+			if (libraryUrl) {
+				content = {type: 'element-library', libraryUrl};
+			}
+		} else if (
+			item.type === 'elements' ||
+			item.type === 'settings' ||
+			item.type === 'new'
+		) {
 			content = {type: item.type};
 		} else if (item.type === 'output' && typeof item.path === 'string') {
 			content = {
@@ -156,7 +126,7 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 		}
 
 		if (content && !tabs.some((tab) => getTabKey(tab) === getTabKey(content))) {
-			tabs.push(createTab(content, null, null));
+			tabs.push({...content, tabId: createInstanceId()});
 		}
 	}
 
@@ -289,7 +259,7 @@ const getTabViews = (panel: EditorPanel, tabs: CanvasContent[]) => {
 
 const insertTab = (
 	panel: EditorPanel,
-	content: CanvasContent | ElementsContent,
+	content: CanvasContent,
 	index: number | null,
 	movedTabId: string | null,
 ): EditorPanel => {
@@ -308,7 +278,10 @@ const insertTab = (
 			: previous !== -1 && previous < index
 				? index - 1
 				: index;
-	const selected = createTab(content, panel.tabs[previous] ?? null, movedTabId);
+	const selected = panel.tabs[previous] ?? {
+		...content,
+		tabId: movedTabId ?? createInstanceId(),
+	};
 	tabs.splice(target, 0, selected);
 	return {
 		...panel,
@@ -374,25 +347,6 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 	switch (action.type) {
 		case 'focus':
 			return activeId === panel.id ? state : {panels, activeId: panel.id};
-		case 'select-library': {
-			if (
-				panel.selected?.type !== 'elements' ||
-				panel.selected.libraryUrl === action.url
-			) {
-				return state;
-			}
-
-			return update(
-				insertTab(
-					panel,
-					{...panel.selected, libraryUrl: action.url},
-					null,
-					null,
-				),
-				activeId,
-			);
-		}
-
 		case 'inspector': {
 			const inspector =
 				typeof action.state === 'function'
@@ -424,7 +378,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 			const tabs = [...panel.tabs];
 			for (const tab of action.tabs) {
 				if (!tabs.some((t) => getTabKey(t) === getTabKey(tab))) {
-					tabs.push(createTab(tab, null, null));
+					tabs.push({...tab, tabId: createInstanceId()});
 				}
 			}
 
@@ -500,7 +454,8 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				panel.selected?.type === 'new' &&
 				(action.content.type === 'composition' ||
 					action.content.type === 'asset' ||
-					action.content.type === 'elements')
+					action.content.type === 'elements' ||
+					action.content.type === 'element-library')
 			) {
 				const key = getTabKey(action.content);
 				const existing = panel.tabs.find((tab) => getTabKey(tab) === key);

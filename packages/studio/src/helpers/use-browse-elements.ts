@@ -1,8 +1,9 @@
 import {useCallback, useContext} from 'react';
+import type {CanvasContent} from 'remotion';
 import {
 	EditorPanelContext,
 	EditorPanelsContext,
-	type ElementsContent,
+	type EditorPanel,
 } from '../state/editor-panels';
 
 const minimumWidthForSplit = 1000;
@@ -13,18 +14,22 @@ export const useBrowseElements = () => {
 
 	return useCallback(
 		(libraryUrl: string | null) => {
-			const existing = panel.tabs.some((tab) => tab.type === 'elements')
-				? panel
-				: panels.find((p) => p.tabs.some((tab) => tab.type === 'elements'));
+			const hasTab = (candidate: EditorPanel) =>
+				candidate.tabs.some(
+					(tab) =>
+						tab.type === 'elements' ||
+						(tab.type === 'element-library' && tab.libraryUrl === libraryUrl),
+				);
+			const existing = hasTab(panel) ? panel : panels.find(hasTab);
 			const {selected} = panel;
 			const split =
 				!existing &&
 				selected?.type === 'composition' &&
 				(scroller.current?.clientWidth ?? 0) >= minimumWidthForSplit;
-			const content: ElementsContent = {
-				type: 'elements',
-				libraryUrl,
-			};
+			const content: CanvasContent =
+				libraryUrl === null
+					? {type: 'elements'}
+					: {type: 'element-library', libraryUrl};
 			if (split) {
 				dispatch({
 					type: 'beside',

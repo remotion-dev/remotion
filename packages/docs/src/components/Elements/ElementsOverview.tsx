@@ -1,6 +1,6 @@
 import Link from '@docusaurus/Link';
+import {elementLibraries} from '@remotion/studio-shared';
 import React from 'react';
-import {elementLibraries} from './element-libraries-data';
 import styles from './ElementsOverview.module.css';
 
 export const ElementLibraryStrip: React.FC = () => {

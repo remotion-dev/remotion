@@ -497,6 +497,7 @@ export {
 	stringifySequenceExpandedRowKey,
 	stringifySequenceSubscriptionKey,
 } from './stringify-sequence-subscription-key';
+export {elementLibraries, type ElementLibraryEntry} from './element-libraries';
 export {isUrl, normalizeHttpUrl} from './url';
 
 export {emptyCompositionComponent} from './empty-composition-component';

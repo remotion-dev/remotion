@@ -2,7 +2,13 @@ import {
 	StudioProtocolInternals,
 	type StudioCaptionStyleSelection,
 } from '@remotion/studio-protocol';
-import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import React, {
+	useCallback,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {receiveElementDrag} from './element-drag-and-drop';
 import {ModalButton} from './ModalButton';
@@ -65,13 +71,18 @@ const errorDescriptionStyle: React.CSSProperties = {
 	overflowWrap: 'anywhere',
 };
 
+export type ElementLibraryFrameControls = {
+	readonly home: () => void;
+	readonly reload: () => void;
+};
+
 export const ElementLibraryFrame: React.FC<{
 	readonly name: string;
 	readonly url: string;
 	readonly context: 'captions' | null;
 	readonly captionStyleSelection: StudioCaptionStyleSelection;
-	readonly onUrlChange: ((url: string) => void) | null;
-}> = ({name, url, context, captionStyleSelection, onUrlChange}) => {
+	readonly controlsRef: React.Ref<ElementLibraryFrameControls>;
+}> = ({name, url, context, captionStyleSelection, controlsRef}) => {
 	const iframeRef = useRef<HTMLIFrameElement>(null);
 	const selectionPortRef = useRef<MessagePort | null>(null);
 	const selectionMessageRef = useRef({
@@ -86,9 +97,25 @@ export const ElementLibraryFrame: React.FC<{
 	);
 	const [error, setError] = useState<'timeout' | 'coep' | null>(null);
 	const [attempt, setAttempt] = useState(0);
-	const retry = useCallback(() => {
+	const loadHome = useCallback(() => {
 		setAttempt((previous) => previous + 1);
 	}, []);
+
+	useImperativeHandle(
+		controlsRef,
+		() => ({
+			home: loadHome,
+			reload: () => {
+				const frameDocument = iframeRef.current?.contentDocument;
+				if (loadState === 'loaded' && frameDocument) {
+					frameDocument.location.reload();
+				} else {
+					loadHome();
+				}
+			},
+		}),
+		[loadHome, loadState],
+	);
 
 	useLayoutEffect(() => {
 		const iframe = iframeRef.current;
@@ -224,7 +251,6 @@ export const ElementLibraryFrame: React.FC<{
 		// compatible Cross-Origin-Embedder-Policy itself.
 		iframe.setAttribute('credentialless', '');
 		iframe.src = iframeUrl.toString();
-		onUrlChange?.(iframe.src);
 
 		return () => {
 			disposed = true;
@@ -236,7 +262,7 @@ export const ElementLibraryFrame: React.FC<{
 			selectionPortRef.current?.close();
 			selectionPortRef.current = null;
 		};
-	}, [attempt, context, onUrlChange, url]);
+	}, [attempt, context, url]);
 
 	useLayoutEffect(() => {
 		selectionPortRef.current?.postMessage(selectionMessageRef.current);
@@ -276,7 +302,7 @@ export const ElementLibraryFrame: React.FC<{
 								: 'The library did not finish loading within 15 seconds. Check your connection and try again. The browser console may have more details.'}
 						</div>
 					</div>
-					<ModalButton onClick={retry}>Retry</ModalButton>
+					<ModalButton onClick={loadHome}>Retry</ModalButton>
 				</div>
 			) : null}
 		</div>

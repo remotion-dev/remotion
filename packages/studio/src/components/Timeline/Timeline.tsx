@@ -894,11 +894,14 @@ const TimelineInner: React.FC = () => {
 	useLayoutEffect(() => {
 		if (
 			pendingInsertedElementSelection === null ||
-			(pendingInsertedElementSelection.tabId === null
-				? !activePanel
-				: pendingInsertedElementSelection.tabId !== tabId)
+			(pendingInsertedElementSelection.tabId !== null &&
+				pendingInsertedElementSelection.tabId !== tabId)
 		) {
 			pendingSelectionStart.current = null;
+			return;
+		}
+
+		if (pendingInsertedElementSelection.tabId === null && !activePanel) {
 			return;
 		}
 

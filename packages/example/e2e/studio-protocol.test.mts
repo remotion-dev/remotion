@@ -341,9 +341,10 @@ const CloseupPlaceholder = () => {
 		}
 
 		await studioPage.setViewportSize({width: 900, height: 720});
-		const closeElements = studioPage.getByRole('button', {
-			name: 'Close Elements tab',
-		});
+		const closeTab = (label: string) =>
+			studioPage
+				.getByRole('button', {name: `Close ${label} tab`, exact: true})
+				.click();
 		const browseElements = studioPage.getByRole('button', {
 			name: 'Browse Elements',
 		});
@@ -354,6 +355,12 @@ const CloseupPlaceholder = () => {
 			studioPage
 				.getByRole('region', {name: 'Editor', exact: true})
 				.getByRole('button', {name: 'Elements', exact: true, pressed: true}),
+		).toBeVisible();
+		await expect(
+			studioPage.getByRole('heading', {name: 'Saved'}),
+		).toBeVisible();
+		await expect(
+			studioPage.getByRole('heading', {name: 'Explore'}),
 		).toBeVisible();
 		const officialLibraryItem = studioPage.getByRole('button', {
 			name: 'Remotion Elements',
@@ -366,6 +373,10 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(officialLibraryItem).toBeVisible();
 		await expect(externalLibraryItem).toBeVisible();
+		await expect(
+			studioPage.locator('iframe[data-remotion-element-library="elements"]'),
+		).toHaveCount(0);
+		expect(officialLibraryRequests).toEqual([]);
 		await officialLibraryItem.click();
 
 		const officialElementsIframe = studioPage.locator(
@@ -390,7 +401,9 @@ const CloseupPlaceholder = () => {
 			dialog.getByRole('button', {name: 'Current composition'}),
 		).toHaveAttribute('aria-pressed', 'true');
 		await dialog.getByRole('button', {name: 'Cancel'}).click();
-		await closeElements.click();
+		await closeTab('Remotion Elements');
+		await expect(studioPage).toHaveURL(`${studioUrl}/#elements`);
+		await closeTab('Elements');
 		await expect(studioPage).toHaveURL(`${studioUrl}/MyComp`);
 		await studioPage.setViewportSize({width: 1440, height: 800});
 
@@ -415,7 +428,17 @@ const CloseupPlaceholder = () => {
 				exact: true,
 			}),
 		).toBeVisible({timeout: 30_000});
+		expect(externalLibraryRequests).toEqual([]);
 		await externalLibraryItem.click();
+		await expect(
+			studioPage
+				.getByRole('region', {name: 'Right panel'})
+				.getByRole('button', {
+					name: externalLibraryLabel,
+					exact: true,
+					pressed: true,
+				}),
+		).toBeVisible();
 		const elementsIframe = studioPage.locator(
 			`iframe[aria-label="${externalLibraryLabel} library"]`,
 		);
@@ -539,7 +562,8 @@ const CloseupPlaceholder = () => {
 		await dialog.getByRole('button', {name: /Install/}).click();
 		await expect(studioPage).toHaveURL(`${studioUrl}/MyComp`);
 		await expect(elementsIframe).toBeVisible();
-		await closeElements.click();
+		await closeTab(externalLibraryLabel);
+		await closeTab('Elements');
 		await expect(
 			studioPage
 				.getByRole('group', {name: 'Inspector source location'})
@@ -1021,7 +1045,7 @@ const CloseupPlaceholder = () => {
 		await expect(studioPage.getByLabel('Protocol Library library')).toBeVisible(
 			{timeout: 30_000},
 		);
-		await closeElements.click();
+		await closeTab('Protocol Library');
 
 		await browseElements.click();
 		await expect(
@@ -1030,7 +1054,7 @@ const CloseupPlaceholder = () => {
 				exact: true,
 			}),
 		).toBeVisible({timeout: 30_000});
-		await closeElements.click();
+		await closeTab('Elements');
 
 		await studioPage.bringToFront();
 		await studioPage.mouse.click(500, 300);
@@ -1057,7 +1081,7 @@ const CloseupPlaceholder = () => {
 		await expect(studioPage.getByLabel('Protocol Library library')).toBeVisible(
 			{timeout: 30_000},
 		);
-		await closeElements.click();
+		await closeTab('Protocol Library');
 
 		await studioPage.bringToFront();
 		await studioPage.mouse.click(500, 300);

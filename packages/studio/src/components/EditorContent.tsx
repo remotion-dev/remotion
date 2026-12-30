@@ -6,6 +6,7 @@ import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {Diagnostics} from './Diagnostics';
+import {ElementLibraryTab} from './ElementLibraryTab';
 import {ElementsTab} from './ElementsTab';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
@@ -137,6 +138,11 @@ export const EditorContent: React.FC<{
 					<div style={{...container, position: 'relative'}}>
 						{canvasContent?.type === 'elements' ? (
 							<ElementsTab />
+						) : canvasContent?.type === 'element-library' ? (
+							<ElementLibraryTab
+								key={canvasContent.libraryUrl}
+								libraryUrl={canvasContent.libraryUrl}
+							/>
 						) : canvasContent?.type === 'settings' ? (
 							<SettingsCanvas />
 						) : canvasContent?.type === 'new' ? (
