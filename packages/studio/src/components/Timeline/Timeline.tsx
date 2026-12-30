@@ -63,7 +63,6 @@ import {SequencePropsObserver} from './SequencePropsObserver';
 import {shouldShowTrackInTimeline} from './should-show-track-in-timeline';
 import {shouldSubscribeToSequenceProps} from './should-subscribe-to-sequence-props';
 import {SubscribeToNodePaths} from './SubscribeToNodePaths';
-import {TimelineAssetDropFrameContext} from './timeline-asset-drop-context';
 import {
 	addTimelineDisplayGroups,
 	type TimelineTrackWithDisplayGroup,
@@ -165,7 +164,7 @@ const TimelineContextMenuArea: React.FC<{
 						(audioLevelsVisible ? AUDIO_LEVELS_PANEL_WIDTH : 0),
 				);
 
-	const assetDropFrame = useTimelineAssetDrop();
+	useTimelineAssetDrop();
 	const calculateDropTracks = useTimelineCalculator();
 	const dropSequences = useContext(Internals.SequenceManagerRefContext);
 	const dropMappings = useContext(OverrideIdToNodePathMappingsRefContext);
@@ -487,11 +486,9 @@ const TimelineContextMenuArea: React.FC<{
 			className={'css-reset ' + VERTICAL_SCROLLBAR_CLASSNAME}
 		>
 			<TimelineRulerGestureContext.Provider value={rulerGesture.context}>
-				<TimelineAssetDropFrameContext.Provider value={assetDropFrame}>
-					<TimelineSplitterWidthContext.Provider value={splitterWidth}>
-						{children}
-					</TimelineSplitterWidthContext.Provider>
-				</TimelineAssetDropFrameContext.Provider>
+				<TimelineSplitterWidthContext.Provider value={splitterWidth}>
+					{children}
+				</TimelineSplitterWidthContext.Provider>
 			</TimelineRulerGestureContext.Provider>
 		</ContextMenu>
 	);

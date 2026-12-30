@@ -12,6 +12,7 @@ import {getBrowserStudioOperations} from '../../helpers/browser-studio-operation
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
+import {observeDragCleanup} from '../../helpers/observe-drag-cleanup';
 import {useCachedCompositionComponentInfo} from '../../helpers/open-in-editor';
 import {SetSelectedModalContext} from '../../state/modals';
 import {handleCanvasCaptureDrop} from '../canvas-capture-drop';
@@ -54,6 +55,7 @@ export const useTimelineAssetDrop = () => {
 		getTimelineContentWidth,
 		getCurrentFrame,
 		timelineVerticalScroll,
+		updateAssetDropFrame,
 	} = timelineRefs;
 
 	const {canvasContent, compositions} = useContext(
@@ -95,7 +97,6 @@ export const useTimelineAssetDrop = () => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const [isAddingAsset, setIsAddingAsset] = useState(false);
-	const [assetDropFrame, setAssetDropFrame] = useState<number | null>(null);
 
 	const currentCompositionId =
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
@@ -153,6 +154,11 @@ export const useTimelineAssetDrop = () => {
 		[videoConfig, getCurrentFrame, getTimelineContentWidth, scrollableRef],
 	);
 
+	const clearAssetDropFrame = useCallback(() => {
+		updateAssetDropFrame.current?.(null);
+		trackPreview.current?.clear();
+	}, [updateAssetDropFrame]);
+
 	const onAssetDragOver = useCallback(
 		(event: DragEvent) => {
 			const timeline = timelineVerticalScroll.current;
@@ -163,16 +169,14 @@ export const useTimelineAssetDrop = () => {
 				!isSupportedDropEvent(event) ||
 				!isEventTargetInsideElement(event, timeline)
 			) {
-				setAssetDropFrame(null);
-				trackPreview.current?.clear();
+				clearAssetDropFrame();
 				return;
 			}
 
 			if (isEffectDragOverTarget(event)) {
 				event.preventDefault();
 				dataTransfer.dropEffect = 'copy';
-				setAssetDropFrame(null);
-				trackPreview.current?.clear();
+				clearAssetDropFrame();
 				return;
 			}
 
@@ -191,7 +195,7 @@ export const useTimelineAssetDrop = () => {
 				scrollable !== null &&
 				isEventTargetInsideElement(event, scrollable);
 			const from = getDropFrame(event);
-			setAssetDropFrame(shouldShowDropFrame ? from : null);
+			updateAssetDropFrame.current?.(shouldShowDropFrame ? from : null);
 			const trackDrop = getAssetTrackDrop(event);
 			if (trackDrop && from !== null && videoConfig) {
 				const {target, tracks} = trackDrop;
@@ -231,6 +235,7 @@ export const useTimelineAssetDrop = () => {
 		[
 			canInsertAsset,
 			canReceiveElementDrop,
+			clearAssetDropFrame,
 			compositionComponentInfo?.canAddSequence,
 			getAssetTrackDrop,
 			getDropFrame,
@@ -238,12 +243,12 @@ export const useTimelineAssetDrop = () => {
 			scrollableRef,
 			timelineRefs,
 			timelineVerticalScroll,
+			updateAssetDropFrame,
 		],
 	);
 
 	const onAssetDrop = useCallback(
 		async (event: DragEvent) => {
-			setAssetDropFrame(null);
 			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
 			if (
@@ -376,11 +381,6 @@ export const useTimelineAssetDrop = () => {
 		],
 	);
 
-	const clearAssetDropFrame = useCallback(() => {
-		setAssetDropFrame(null);
-		trackPreview.current?.clear();
-	}, []);
-
 	useEffect(() => {
 		const controller = new AbortController();
 		const options = {capture: true, signal: controller.signal};
@@ -402,21 +402,12 @@ export const useTimelineAssetDrop = () => {
 		document.addEventListener('dragover', onAssetDragOver, options);
 		document.addEventListener('dragleave', onAssetDragLeave, options);
 		document.addEventListener('drop', onAssetDrop, options);
-		document.addEventListener('dragend', clearAssetDropFrame, options);
-		window.addEventListener('blur', clearAssetDropFrame, {
-			signal: controller.signal,
-		});
-		window.addEventListener(
-			'remotion-browser-studio-pointerleave',
-			clearAssetDropFrame,
-			{signal: controller.signal},
-		);
+		const stopObserving = observeDragCleanup(clearAssetDropFrame);
 
 		return () => {
 			controller.abort();
-			trackPreview.current?.clear();
+			stopObserving();
+			clearAssetDropFrame();
 		};
 	}, [clearAssetDropFrame, onAssetDragOver, onAssetDrop, scrollableRef]);
-
-	return assetDropFrame;
 };

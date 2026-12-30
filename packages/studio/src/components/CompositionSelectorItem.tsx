@@ -24,6 +24,7 @@ import {
 	TIMELINE_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
 } from '../helpers/colors';
+import {getRelativeFileLocation} from '../helpers/format-file-location';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -370,9 +371,12 @@ export const CompositionSelectorItem: React.FC<{
 		() =>
 			item.sourceFileRemaps.reduce<string | null>(
 				(file, remap) => (file === remap.from ? remap.to : file),
-				resolvedLocation?.source ?? null,
+				getRelativeFileLocation({
+					location: resolvedLocation,
+					root: window.remotion_cwd,
+				})?.filename ?? null,
 			),
-		[item.sourceFileRemaps, resolvedLocation?.source],
+		[item.sourceFileRemaps, resolvedLocation],
 	);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
@@ -417,12 +421,15 @@ export const CompositionSelectorItem: React.FC<{
 		(event: DragEvent<HTMLElement>) => {
 			setIsDragging(true);
 			event.dataTransfer.effectAllowed = canOrganize ? 'copyMove' : 'copy';
-			const browserStudioOperations = getBrowserStudioOperations();
-			const dragSourceFile =
-				browserStudioOperations && item.type === 'composition'
-					? browserStudioOperations.getCompositionFile(item.composition.id)
-					: sourceFile;
+			let dragSourceFile = sourceFile;
 			if (canOrganize) {
+				if (item.type === 'composition' && dragSourceFile === null) {
+					dragSourceFile =
+						getBrowserStudioOperations()?.getCompositionFile(
+							item.composition.id,
+						) ?? null;
+				}
+
 				const itemDescriptor = itemToDescriptor(item);
 				activeDragRef.current = {
 					item: itemDescriptor,

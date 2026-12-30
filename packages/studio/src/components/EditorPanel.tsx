@@ -13,7 +13,8 @@ import {
 	BORDER_TIMELINE_DROP_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
 } from '../helpers/colors';
-import {useCompositionsWithoutPendingDeletions} from '../helpers/optimistic-composition-operations';
+import {observeDragCleanup} from '../helpers/observe-drag-cleanup';
+import {getActiveOptimisticCompositionOperations} from '../helpers/optimistic-composition-operations';
 import {ResolveCompositionConfigInStudio} from '../ResolveCompositionConfigInStudio';
 import {CanvasRefsContext, createCanvasRefs} from '../state/canvas-ref';
 import {CompositionListProvider} from '../state/composition-list';
@@ -168,9 +169,7 @@ const PanelSurface: React.FC<{
 	const split = panels.length > 1;
 	const {canvasRef} = useContext(CanvasRefsContext);
 	const {timelineVerticalScroll} = useTimelineRefs();
-	const compositions = useCompositionsWithoutPendingDeletions(
-		useContext(Internals.CompositionManager),
-	);
+	const registry = useContext(Internals.CompositionManagerRefContext);
 	const [dropTarget, setDropTarget] = useState<'split' | 'panel' | null>(null);
 	const showingDropTarget = dropTarget !== null;
 
@@ -179,18 +178,7 @@ const PanelSurface: React.FC<{
 			return;
 		}
 
-		const controller = new AbortController();
-		const options = {capture: true, signal: controller.signal};
-		const clear = () => setDropTarget(null);
-		window.addEventListener('dragend', clear, options);
-		window.addEventListener('drop', clear, options);
-		window.addEventListener('blur', clear, options);
-		window.addEventListener(
-			'remotion-browser-studio-pointerleave',
-			clear,
-			options,
-		);
-		return () => controller.abort();
+		return observeDragCleanup(() => setDropTarget(null));
 	}, [showingDropTarget]);
 
 	const isLayerTarget = (target: Node) =>
@@ -263,9 +251,17 @@ const PanelSurface: React.FC<{
 		let content = target.source?.content;
 		if (!content) {
 			const composition = getCompositionDragData(event.nativeEvent);
+			const snapshot = registry.current;
 			if (
 				!composition ||
-				!compositions.some(({id}) => id === composition.compositionId)
+				!snapshot.compositions.some(
+					({id}) => id === composition.compositionId,
+				) ||
+				getActiveOptimisticCompositionOperations(snapshot).some(
+					(operation) =>
+						operation.type === 'delete' &&
+						operation.compositionId === composition.compositionId,
+				)
 			) {
 				return;
 			}

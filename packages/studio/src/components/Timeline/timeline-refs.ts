@@ -39,6 +39,7 @@ const createTimelineElements = () => {
 		timelineViewportRef,
 		timelineDurationRef,
 		timelineLayerLayoutsRef,
+		updateAssetDropFrame: React.createRef<(frame: number | null) => void>(),
 		inMarkerAreaRef: React.createRef<HTMLDivElement>(),
 		outMarkerAreaRef: React.createRef<HTMLDivElement>(),
 		inPointerHandle: React.createRef<HTMLDivElement>(),
