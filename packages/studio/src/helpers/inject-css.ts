@@ -232,10 +232,6 @@ const makeDefaultGlobalCSS = () => {
     outline: none;
   }
 
-  .__remotion-selected-marker:has(button[aria-pressed="true"]:focus-visible) {
-    box-shadow: ${FOCUS_BOX_SHADOW};
-  }
-
   .__remotion-selected-marker button[aria-pressed="true"]:focus-visible {
     box-shadow: none;
   }

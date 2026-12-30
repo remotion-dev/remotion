@@ -1,14 +1,12 @@
 import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
 import React, {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
-import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {WHITE} from '../../helpers/colors';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {openOriginalPositionInEditor} from '../../helpers/open-in-editor';
-import {renderFrame} from '../../state/render-frame';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
@@ -17,11 +15,12 @@ import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscripti
 import {useOpenInMenuApps} from '../use-open-in-menu-apps';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getMarkersContextForAgents} from './get-sequences-context-for-agents';
+import {getMarkerNavigation} from './marker-navigation';
 import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import {useTimelineRefs, type TimelineRefs} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
@@ -74,59 +73,6 @@ export const getMarkerSectionMenuItems = () => [
 		);
 	}),
 ];
-
-type MarkerTiming = Pick<
-	EditorMarker,
-	'from' | 'endFrame' | 'durationInFrames'
->;
-
-const getMarkerTimes = ({from, endFrame, durationInFrames}: MarkerTiming) =>
-	durationInFrames > 1
-		? [
-				{id: 'go-to-start', label: 'Go to start', position: from},
-				{id: 'go-to-end', label: 'Go to end', position: endFrame},
-			]
-		: [{id: 'go-to-marker', label: 'Go to marker', position: from}];
-
-export const formatMarkerTimes = (
-	times: ReturnType<typeof getMarkerTimes>,
-	fps: number,
-	showFrames: boolean,
-) =>
-	times
-		.map(({position}) =>
-			showFrames ? `${Math.round(position)}f` : renderFrame(position, fps),
-		)
-		.join(' – ');
-
-export const getMarkerNavigation = (
-	marker: MarkerTiming,
-	compositionDuration: number,
-	{isCursorInViewport, ensureFrameIsInViewport}: TimelineRefs,
-) => {
-	const canSeek = marker.endFrame >= 0 && marker.from < compositionDuration;
-	return getMarkerTimes(marker).map((time) => ({
-		...time,
-		goTo: canSeek
-			? () => {
-					const frame = Math.max(
-						0,
-						Math.min(Math.round(time.position), compositionDuration - 1),
-					);
-					seek(frame);
-					if (
-						!isCursorInViewport({frame, durationInFrames: compositionDuration})
-					) {
-						ensureFrameIsInViewport({
-							frame,
-							durationInFrames: compositionDuration,
-							direction: 'center',
-						});
-					}
-				}
-			: null,
-	}));
-};
 
 export const useMarkerContextMenu = () => {
 	const timelineRefs = useTimelineRefs();

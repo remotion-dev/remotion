@@ -239,7 +239,7 @@ export const TimelinePrimitiveFieldValue: React.FC<{
 	) {
 		return (
 			<TimelineTextContentField
-				appearance={null}
+				inlineEditor={null}
 				effectiveValue={effectiveValue}
 				field={field}
 				nodePath={scaleLockNodePath}

@@ -2,14 +2,17 @@ import {getTimelineSelectionAfterDeletion} from '@remotion/sdk';
 import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
+import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import {getTimelineSelectionRevision} from '../../helpers/timeline-selection-revision';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
+import {getMarkerAfterDeletion, getMarkerNavigation} from './marker-navigation';
 import {resetSelectedTimelineProps} from './reset-selected-timeline-props';
 import {useTimelineRefs} from './timeline-refs';
 import {
@@ -25,7 +28,7 @@ import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 export const useDeleteTimelineItems = () => {
-	const {getCurrentFrame} = useTimelineRefs();
+	const timelineRefs = useTimelineRefs();
 
 	const calculateTimeline = useTimelineCalculator();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -50,13 +53,14 @@ export const useDeleteTimelineItems = () => {
 	return useCallback(
 		(selectedItemsOverride: readonly TimelineSelection[] | null) => {
 			const {
-				selectedItems: currentSelectedItems,
 				clearSelection,
 				selectItems,
+				getSnapshot: getSelection,
 			} = currentSelection.current;
-			const selectedItems = selectedItemsOverride ?? currentSelectedItems;
+			const selectedItems =
+				selectedItemsOverride ?? getSelection().selectedItems;
 			const propStatuses = propStatusesRef.current;
-			const timelinePosition = getCurrentFrame();
+			const timelinePosition = timelineRefs.getCurrentFrame();
 			if (selectedItems.length === 0) {
 				return;
 			}
@@ -78,6 +82,15 @@ export const useDeleteTimelineItems = () => {
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
 			const selectionRevision = getTimelineSelectionRevision();
+			const deletingMarkers = selectedItems.every(
+				(item): item is Extract<TimelineSelection, {type: 'marker'}> =>
+					item.type === 'marker' &&
+					item.nodePathInfo.numberOfSequencesWithThisNodePath === 1,
+			);
+			const nextMarker =
+				deletingMarkers && selectedItems.length === 1
+					? getMarkerAfterDeletion(tracks, selectedItems[0])
+					: null;
 			const deletePromise = deleteSelectedTimelineItems({
 				currentSelection,
 				selections: selectedItems,
@@ -90,6 +103,35 @@ export const useDeleteTimelineItems = () => {
 			});
 
 			if (deletePromise !== null) {
+				if (deletingMarkers) {
+					selectItems(nextMarker ? [nextMarker.selection] : [], {
+						revealInInspector: true,
+					});
+					const target = nextMarker
+						? getMarkerNavigation(
+								nextMarker.marker,
+								timelineRefs.getCurrentDuration(),
+								timelineRefs,
+							)[0].goTo?.()
+						: null;
+					const revision = getTimelineSelectionRevision();
+					const sourceRevision = getSourceMutationRevision();
+					deletePromise
+						.then((deleted) => {
+							if (
+								deleted ||
+								revision !== getTimelineSelectionRevision() ||
+								sourceRevision !== getSourceMutationRevision()
+							)
+								return;
+							selectItems(selectedItems, {revealInInspector: true});
+							if (target === timelineRefs.getCurrentFrame())
+								seek(timelinePosition);
+						})
+						.catch(() => undefined);
+					return;
+				}
+
 				if (
 					selectedItems.every(
 						(item) =>
@@ -181,7 +223,7 @@ export const useDeleteTimelineItems = () => {
 			getSnapshot,
 			takePreview,
 			takePlaybackRatePreview,
-			getCurrentFrame,
+			timelineRefs,
 		],
 	);
 };

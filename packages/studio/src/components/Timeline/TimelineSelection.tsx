@@ -519,6 +519,7 @@ export const extendTimelineMarqueeSelection = ({
 
 type TimelineSelectionContextValue = {
 	readonly canSelect: boolean;
+	readonly getPanelSelectionRevision: () => number;
 	readonly inspectorRevealRequest: TimelineSelectionRevealRequest | null;
 	readonly revealRequest: TimelineSelectionRevealRequest | null;
 	readonly consumeRevealRequest: (token: number) => void;
@@ -551,6 +552,7 @@ type TimelineSelectionContextValue = {
 
 const defaultTimelineSelectionContextValue: TimelineSelectionContextValue = {
 	canSelect: false,
+	getPanelSelectionRevision: () => 0,
 	inspectorRevealRequest: null,
 	revealRequest: null,
 	consumeRevealRequest: () => undefined,
@@ -1189,11 +1191,16 @@ export const TimelineSelectionProvider: React.FC<{
 		return () => setActiveDuplicationTab(null);
 	}, [active, tabId, timelineSelectionScope]);
 
+	const panelRevision = useRef(0);
+	const getPanelSelectionRevision = useCallback(
+		() => panelRevision.current,
+		[],
+	);
 	useLayoutEffect(() => {
-		advanceTimelineSelectionRevision();
+		panelRevision.current = advanceTimelineSelectionRevision();
 		return () => {
 			if (tabId !== null) invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 		};
 	}, [tabId]);
 	const {expandParentTracks} = useContext(ExpandedTracksSetterContext);
@@ -1560,7 +1567,7 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 			clearTextHighlight();
 
 			expandParentsForSelectionItem(item);
@@ -1608,7 +1615,7 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 			if (items.length > 0) {
 				clearTextHighlight();
 			}
@@ -1705,7 +1712,7 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const clearSelection = useCallback(() => {
 		invalidateDuplicatedElementSelection(tabId);
-		advanceTimelineSelectionRevision();
+		panelRevision.current = advanceTimelineSelectionRevision();
 		selectionScope.current = null;
 		setInspectorRevealRequest(null);
 		setRevealRequest(null);
@@ -1789,6 +1796,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const value = useMemo(
 		(): TimelineSelectionContextValue => ({
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,
@@ -1807,6 +1815,7 @@ export const TimelineSelectionProvider: React.FC<{
 		}),
 		[
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,

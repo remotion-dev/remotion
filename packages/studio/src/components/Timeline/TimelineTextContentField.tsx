@@ -48,10 +48,21 @@ const isValidPathData = (value: string): boolean => {
 	}
 };
 
+export type InlineTextSession = {
+	readonly isRemapping: (nodePath: SequencePropsSubscriptionKey) => boolean;
+	draft: {
+		readonly value: string;
+		readonly dirty: boolean;
+		readonly start: number;
+		readonly end: number;
+	} | null;
+};
+
 export const TimelineTextContentField: React.FC<{
-	readonly appearance: {
+	readonly inlineEditor: {
 		readonly style: React.CSSProperties;
 		readonly placeholder: string;
+		readonly session: InlineTextSession;
 	} | null;
 	readonly field: SchemaFieldInfo;
 	readonly effectiveValue: unknown;
@@ -61,7 +72,7 @@ export const TimelineTextContentField: React.FC<{
 	readonly onDragValueChange: TimelineFieldOnDragValueChange;
 	readonly onSave: TimelineFieldOnSave;
 }> = ({
-	appearance,
+	inlineEditor,
 	effectiveValue,
 	field,
 	nodePath,
@@ -79,6 +90,7 @@ export const TimelineTextContentField: React.FC<{
 		value: currentValue,
 	});
 	const latestRef = useRef({
+		nodePath,
 		codeValue: propStatus.codeValue,
 		onDragEnd,
 		onDragValueChange,
@@ -86,6 +98,7 @@ export const TimelineTextContentField: React.FC<{
 	});
 
 	latestRef.current = {
+		nodePath,
 		codeValue: propStatus.codeValue,
 		onDragEnd,
 		onDragValueChange,
@@ -137,11 +150,41 @@ export const TimelineTextContentField: React.FC<{
 		return true;
 	}, [field.typeName]);
 
+	const session = active && inlineEditor ? inlineEditor.session : null;
 	useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (session && input) {
+			input.scrollIntoView({block: 'nearest'});
+			input.focus();
+			if (session.draft) {
+				const {value, dirty, start, end} = session.draft;
+				session.draft = null;
+				if (dirty) {
+					draftRef.current = {value, dirty};
+					input.value = value;
+					latestRef.current.onDragValueChange(value);
+				}
+
+				input.setSelectionRange(start, end);
+			} else {
+				input.select();
+			}
+		}
+
 		return () => {
+			const path = latestRef.current.nodePath;
+			if (session && input && path && session.isRemapping(path)) {
+				session.draft = {
+					...draftRef.current,
+					start: input.selectionStart,
+					end: input.selectionEnd,
+				};
+				return;
+			}
+
 			commitPending();
 		};
-	}, [commitPending]);
+	}, [commitPending, session]);
 
 	const setInputRef = useCallback(
 		(element: HTMLTextAreaElement | null) => {
@@ -210,9 +253,9 @@ export const TimelineTextContentField: React.FC<{
 			onChange={onChange}
 			onDoubleClick={(event) => event.stopPropagation()}
 			onKeyDownCapture={onKeyDownCapture}
-			placeholder={appearance?.placeholder}
+			placeholder={inlineEditor?.placeholder}
 			style={
-				appearance ? {...textAreaStyle, ...appearance.style} : textAreaStyle
+				inlineEditor ? {...textAreaStyle, ...inlineEditor.style} : textAreaStyle
 			}
 		/>
 	);

@@ -27,6 +27,7 @@ import {isCompositionStill} from '../../helpers/is-composition-still';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {MarkerIcon} from '../../icons/marker';
+import {useZIndex} from '../../state/z-index';
 import {ActionTooltip, ClippedTextTooltip} from '../ActionTooltip';
 import {ContextMenu} from '../ContextMenu';
 import {InlineDropdown} from '../InlineDropdown';
@@ -36,6 +37,10 @@ import {
 } from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
+import {
+	formatMarkerTimes,
+	getMarkerNavigation,
+} from '../Timeline/marker-navigation';
 import {
 	getMarkersWithPending,
 	usePendingMarkerInsertions,
@@ -53,11 +58,10 @@ import {
 	useTimelineSelection,
 	useTimelineSelectionCanSelect,
 } from '../Timeline/TimelineSelection';
+import type {InlineTextSession} from '../Timeline/TimelineTextContentField';
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {
-	formatMarkerTimes,
-	getMarkerNavigation,
 	getMarkerSectionMenuItems,
 	useMarkerContextMenu,
 } from '../Timeline/use-marker-context-menu';
@@ -200,9 +204,10 @@ const useInspectorMarkers = () => {
 
 const MarkerRow: React.FC<{
 	readonly marker: ReturnType<typeof useInspectorMarkers>[number];
+	readonly session: InlineTextSession | null;
 	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
 	readonly canEdit: boolean;
-}> = React.memo(({marker, getMarkerMenuItems, canEdit}) => {
+}> = React.memo(({marker, getMarkerMenuItems, canEdit, session}) => {
 	const {
 		buttonRef,
 		track,
@@ -215,8 +220,8 @@ const MarkerRow: React.FC<{
 	} = marker;
 	const {selected, selectedMarkers, commentSelection, onSelect, selectItem} =
 		useTimelineMarkerSelection(selection?.nodePathInfo ?? null);
+	const {tabIndex} = useZIndex();
 	const rowRef = useRef<HTMLDivElement>(null);
-	const focusAfterDone = useRef(false);
 	const textRef = useRef<HTMLSpanElement>(null);
 	const labelRef = useRef<HTMLSpanElement>(null);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -229,7 +234,8 @@ const MarkerRow: React.FC<{
 			propStatuses,
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)?.children?.status === 'static';
-	const editing = selected && canEditMarker && commentSelection !== null;
+	const editing =
+		canEditMarker && commentSelection !== null && session !== null;
 	const content = comment ?? name;
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 	const rowStyle = selected && !commentSelection ? selectedRow : row;
@@ -238,12 +244,7 @@ const MarkerRow: React.FC<{
 		if (single) {
 			rowRef.current?.scrollIntoView({block: 'nearest'});
 		}
-
-		if (!editing && focusAfterDone.current) {
-			focusAfterDone.current = false;
-			buttonRef.current?.focus({preventScroll: true});
-		}
-	}, [single, editing, marker.index, buttonRef]);
+	}, [single, editing, marker.index]);
 
 	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
@@ -350,6 +351,7 @@ const MarkerRow: React.FC<{
 						<button
 							ref={buttonRef}
 							type="button"
+							tabIndex={tabIndex}
 							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 							aria-pressed={selected}
 							aria-label={`Select marker at ${time}, ${text}`}
@@ -402,10 +404,8 @@ const MarkerRow: React.FC<{
 			{editing && track ? (
 				<InlineMarkerEditor
 					track={track}
+					session={session}
 					selection={commentSelection}
-					onKeyboardDismiss={() => {
-						focusAfterDone.current = true;
-					}}
 				/>
 			) : null}
 		</div>
@@ -420,12 +420,38 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canEdit =
 		previewServerState.type === 'connected' && isStudioInteractivityEnabled();
-	const {selectedItems, selectItem, isSelected} = useTimelineSelection();
+	const {
+		selectedItems,
+		getSnapshot,
+		getPanelSelectionRevision,
+		selectItems,
+		isSelected,
+		inspectorRevealRequest,
+		consumeInspectorRevealRequest,
+	} = useTimelineSelection();
 	const keybindings = useKeybinding();
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
 		'composition-markers',
 	);
 	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
+	const editRevision =
+		selection?.type === 'marker-prop' ? getPanelSelectionRevision() : null;
+	const session = useMemo((): InlineTextSession | null => {
+		if (editRevision === null) return null;
+		return {
+			draft: null,
+			isRemapping: (path) => {
+				const current = getSnapshot().selectedItems[0];
+				return (
+					current?.type === 'marker-prop' &&
+					editRevision === getPanelSelectionRevision() &&
+					Internals.makeSequencePropsSubscriptionKey(
+						current.nodePathInfo.sequenceSubscriptionKey,
+					) !== Internals.makeSequencePropsSubscriptionKey(path)
+				);
+			},
+		};
+	}, [getSnapshot, getPanelSelectionRevision, editRevision]);
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const canNavigate =
 		expanded && selectedItems.length === 1 && selection?.type === 'marker';
@@ -437,6 +463,35 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 
 		lastSelection.current = selectedKey;
 	}, [selectedKey, expanded, setExpanded]);
+
+	const focusedMarker = useRef<HTMLButtonElement | null>(null);
+	useLayoutEffect(() => {
+		const previous = focusedMarker.current;
+		const reveal = inspectorRevealRequest?.item.type === 'marker';
+		const keepFocus =
+			previous &&
+			(document.activeElement === previous ||
+				(!previous.isConnected && document.activeElement === document.body));
+		if (!canNavigate || (!reveal && !keepFocus)) {
+			focusedMarker.current = null;
+			return;
+		}
+
+		const selected = markers.find(
+			(marker) => marker.selection && isSelected(marker.selection),
+		);
+		if (!selected?.buttonRef.current) return;
+
+		focusedMarker.current = selected.buttonRef.current;
+		focusedMarker.current.focus({preventScroll: true});
+		if (reveal) consumeInspectorRevealRequest(inspectorRevealRequest.token);
+	}, [
+		canNavigate,
+		markers,
+		isSelected,
+		inspectorRevealRequest,
+		consumeInspectorRevealRequest,
+	]);
 
 	useEffect(() => {
 		if (!canNavigate) return;
@@ -469,8 +524,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 					if (!next?.selection) return;
 
 					next.goToStart?.();
-					selectItem(next.selection);
-					next.buttonRef.current?.focus({preventScroll: true});
+					selectItems([next.selection], {revealInInspector: true});
 				},
 			}),
 		);
@@ -478,7 +532,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		return () => {
 			for (const binding of bindings) binding.unregister();
 		};
-	}, [canNavigate, isSelected, keybindings, markers, selectItem]);
+	}, [canNavigate, isSelected, keybindings, markers, selectItems]);
 
 	if (!canShowAddMarker && markers.length === 0) return null;
 
@@ -505,6 +559,11 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 						<MarkerRow
 							key={marker.markerId}
 							marker={marker}
+							session={
+								session && marker.selection && isSelected(marker.selection)
+									? session
+									: null
+							}
 							getMarkerMenuItems={getMarkerMenuItems}
 							canEdit={canEdit}
 						/>

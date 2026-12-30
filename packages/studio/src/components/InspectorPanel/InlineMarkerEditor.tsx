@@ -1,10 +1,9 @@
-import type {EditorMarker} from '@remotion/sdk';
+import {EditorInternals, type EditorMarker} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT, WHITE} from '../../helpers/colors';
 import {ActivePanelContext} from '../../state/editor-panels';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
-import {requestFocusInspectorField} from '../Timeline/focus-inspector-field';
 import {
 	useTimelineSelection,
 	type TimelineSelection,
@@ -13,7 +12,10 @@ import {
 	useStaticSequencePropValue,
 	type StaticSequencePropValueProps,
 } from '../Timeline/TimelineSequencePropItem';
-import {TimelineTextContentField} from '../Timeline/TimelineTextContentField';
+import {
+	TimelineTextContentField,
+	type InlineTextSession,
+} from '../Timeline/TimelineTextContentField';
 import {useTimelineExpandedTree} from '../Timeline/use-timeline-expanded-tree';
 
 export const markerCommentTextStyle: React.CSSProperties = {
@@ -34,18 +36,19 @@ const commentStyle: React.CSSProperties = {
 };
 
 export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
-const commentAppearance = {
-	style: commentStyle,
-	placeholder: MARKER_COMMENT_PLACEHOLDER,
-};
-
-const MarkerComment: React.FC<StaticSequencePropValueProps> = (props) => {
+const MarkerComment: React.FC<
+	StaticSequencePropValueProps & {readonly session: InlineTextSession}
+> = (props) => {
 	const value = useStaticSequencePropValue(props);
 	return (
 		<TimelineTextContentField
 			{...value}
 			nodePath={props.nodePath}
-			appearance={commentAppearance}
+			inlineEditor={{
+				style: commentStyle,
+				placeholder: MARKER_COMMENT_PLACEHOLDER,
+				session: props.session,
+			}}
 		/>
 	);
 };
@@ -53,8 +56,8 @@ const MarkerComment: React.FC<StaticSequencePropValueProps> = (props) => {
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'];
 	readonly selection: Extract<TimelineSelection, {type: 'marker-prop'}>;
-	readonly onKeyboardDismiss: () => void;
-}> = ({track, selection, onKeyboardDismiss}) => {
+	readonly session: InlineTextSession;
+}> = ({track, selection, session}) => {
 	const {sequence} = track;
 	const {nodePathInfo} = selection;
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -69,7 +72,7 @@ export const InlineMarkerEditor: React.FC<{
 		propStatuses,
 		nodePath,
 	)?.children;
-	const {stepBackSelection} = useTimelineSelection();
+	const {stepBackSelection, selectItems} = useTimelineSelection();
 	const status = commentStatus?.status;
 	const active = useContext(ActivePanelContext);
 	const wasActive = useRef(active);
@@ -79,16 +82,8 @@ export const InlineMarkerEditor: React.FC<{
 		wasActive.current = active;
 		if (lostFocus || (status && status !== 'static')) {
 			stepBackSelection(false);
-			return;
 		}
-
-		if (!active || !status) return;
-		requestFocusInspectorField({
-			fieldKey: selection.key,
-			nodePath,
-			block: 'nearest',
-		});
-	}, [active, nodePath, selection, status, stepBackSelection]);
+	}, [active, status, stepBackSelection]);
 
 	const {controls: markerControls} = sequence;
 	if (!markerControls) return null;
@@ -98,8 +93,9 @@ export const InlineMarkerEditor: React.FC<{
 	);
 
 	const returnToMarker = () => {
-		onKeyboardDismiss();
-		stepBackSelection(false);
+		selectItems([EditorInternals.getOwningMarker(selection)], {
+			revealInInspector: true,
+		});
 	};
 
 	return (
@@ -142,6 +138,7 @@ export const InlineMarkerEditor: React.FC<{
 			comment.field &&
 			commentStatus?.status === 'static' ? (
 				<MarkerComment
+					session={session}
 					field={{...comment.field, description: 'Comment'}}
 					fileName={nodePath.absolutePath}
 					nodePath={nodePath}
