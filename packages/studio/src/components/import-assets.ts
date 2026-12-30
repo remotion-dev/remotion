@@ -1,14 +1,11 @@
-import {getAssetType, getLayerAddition, type AssetType} from '@remotion/sdk';
+import {getLayerAddition} from '@remotion/sdk';
 import type {ComponentDragData} from '@remotion/studio-protocol';
 import {
-	detectFileType,
 	getRequiredPackageForInsertableElement,
-	isImageFileType,
 	isUrl,
 	type ComponentProp,
 	type DownloadRemoteAssetResponse,
 	type ElementInstallExpectedFileState,
-	type FileType,
 	type InsertableCompositionElement,
 	type InsertableCompositionElementPosition,
 	type InsertElementRequest,
@@ -21,6 +18,11 @@ import {getStaticFiles} from '../api/get-static-files';
 import {writeStaticFile} from '../api/write-static-file';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {formatFigmaClipboardErrorNotification} from '../helpers/clipboard-figma';
+import {
+	detectAsset,
+	getStaticAsset,
+	type DetectedAsset,
+} from '../helpers/detect-asset';
 import {
 	captureInsertedElementSelectionBaseline,
 	requestInsertedElementSelection,
@@ -114,223 +116,52 @@ const getImageDimensions = ({
 	});
 };
 
-type AssetMetadataForInsertion = {
-	dimensions: Dimensions | null;
-	durationInSeconds: number | null;
-};
-
-const getMediaAssetMetadata = async (
+const getAssetForInsertion = async (
 	src: string,
-): Promise<AssetMetadataForInsertion> => {
-	const metadata = await getMediaMetadata(src);
-	return {
-		dimensions:
-			metadata?.width === null || metadata?.height === null || !metadata
-				? null
-				: {width: metadata.width, height: metadata.height},
-		durationInSeconds: metadata?.duration ?? null,
-	};
-};
-
-const getAnimatedImageAssetDuration = (
-	src: string,
-	contentType: string | null,
+	{assetType, image, mediaMetadata}: DetectedAsset,
 ) => {
-	return Internals.getAnimatedImageDurationInSeconds({
-		resolvedSrc: src,
-		signal: new AbortController().signal,
-		contentType,
-	});
-};
-
-const getFileMetadata = async ({
-	file,
-	fileType,
-}: {
-	file: File;
-	fileType: FileType;
-}): Promise<AssetMetadataForInsertion> => {
-	if (fileType.type === 'unknown' && file.name.toLowerCase().endsWith('.svg')) {
-		const objectUrl = URL.createObjectURL(file);
+	if (assetType === 'audio' || assetType === 'video') {
 		return {
-			dimensions: await getImageDimensions({
-				revokeObjectUrl: true,
-				src: objectUrl,
-			}),
-			durationInSeconds: null,
+			assetType,
+			dimensions:
+				assetType === 'video' &&
+				mediaMetadata &&
+				mediaMetadata.width !== null &&
+				mediaMetadata.height !== null
+					? {width: mediaMetadata.width, height: mediaMetadata.height}
+					: null,
+			durationInSeconds: mediaMetadata?.duration ?? null,
 		};
 	}
 
-	if (
-		fileType.type === 'wav' ||
-		fileType.type === 'mp3' ||
-		fileType.type === 'aac' ||
-		fileType.type === 'flac'
-	) {
-		const objectUrl = URL.createObjectURL(file);
-		try {
-			return await getMediaAssetMetadata(objectUrl);
-		} finally {
-			URL.revokeObjectURL(objectUrl);
-		}
-	}
-
-	if (
-		fileType.type === 'png' ||
-		fileType.type === 'jpeg' ||
-		fileType.type === 'jxl' ||
-		fileType.type === 'webp' ||
-		fileType.type === 'bmp' ||
-		fileType.type === 'apng' ||
-		fileType.type === 'gif'
-	) {
-		const objectUrl = URL.createObjectURL(file);
-		try {
-			const dimensions =
-				fileType.dimensions ??
-				(await getImageDimensions({revokeObjectUrl: false, src: objectUrl}));
-			const isAnimated =
-				fileType.type === 'gif' ||
-				fileType.type === 'apng' ||
-				(fileType.type === 'webp' && fileType.animated);
-
-			return {
-				dimensions,
-				durationInSeconds: isAnimated
-					? await getAnimatedImageAssetDuration(
-							objectUrl,
-							fileType.type === 'gif'
-								? 'image/gif'
-								: fileType.type === 'webp'
-									? 'image/webp'
-									: 'image/png',
-						)
-					: null,
-			};
-		} finally {
-			URL.revokeObjectURL(objectUrl);
-		}
-	}
-
-	if (
-		fileType.type === 'riff' ||
-		fileType.type === 'webm' ||
-		fileType.type === 'iso-base-media' ||
-		fileType.type === 'transport-stream'
-	) {
-		const objectUrl = URL.createObjectURL(file);
-		try {
-			return await getMediaAssetMetadata(objectUrl);
-		} finally {
-			URL.revokeObjectURL(objectUrl);
-		}
-	}
-
-	return {dimensions: null, durationInSeconds: null};
-};
-
-const getStaticAssetMetadata = (
-	assetPath: string,
-	assetType: AssetType,
-): AssetMetadataForInsertion | Promise<AssetMetadataForInsertion> => {
-	const extension = assetPath.split('.').pop()?.toLowerCase();
-	const src = staticFile(assetPath);
-
-	if (
-		extension &&
-		['png', 'jpg', 'jpeg', 'jxl', 'webp', 'bmp', 'gif', 'apng', 'svg'].includes(
-			extension,
-		)
-	) {
-		return Promise.all([
-			getImageDimensions({revokeObjectUrl: false, src}),
-			assetType === 'gif' || assetType === 'animated-image'
-				? getAnimatedImageAssetDuration(
-						src,
-						extension === 'gif'
+	const dimensions =
+		image?.dimensions ??
+		(await getImageDimensions({src, revokeObjectUrl: false}).catch(() => null));
+	const durationInSeconds =
+		assetType === 'gif' || assetType === 'animated-image'
+			? await Internals.getAnimatedImageDurationInSeconds({
+					resolvedSrc: src,
+					signal: new AbortController().signal,
+					contentType:
+						assetType === 'gif'
 							? 'image/gif'
-							: extension === 'webp'
+							: image?.type === 'webp' || src.toLowerCase().endsWith('.webp')
 								? 'image/webp'
 								: 'image/png',
-					)
-				: null,
-		]).then(([dimensions, durationInSeconds]) => ({
-			dimensions,
-			durationInSeconds,
-		}));
-	}
+				}).catch(() => null)
+			: null;
 
-	if (assetType === 'video' || assetType === 'audio') {
-		return getMediaAssetMetadata(src);
-	}
-
-	return {dimensions: null, durationInSeconds: null};
+	return {assetType, dimensions, durationInSeconds};
 };
 
-const getFileMetadataOrNull = async ({
-	file,
-	fileType,
-}: {
-	file: File;
-	fileType: FileType;
-}): Promise<AssetMetadataForInsertion> => {
+const getDroppedAsset = async (file: File, contents: Uint8Array) => {
+	const src = URL.createObjectURL(file);
 	try {
-		return await getFileMetadata({file, fileType});
-	} catch {
-		return {dimensions: null, durationInSeconds: null};
+		const asset = await detectAsset({name: file.name, src, contents});
+		return asset === null ? null : await getAssetForInsertion(src, asset);
+	} finally {
+		URL.revokeObjectURL(src);
 	}
-};
-
-const getStaticAssetMetadataOrNull = async (
-	assetPath: string,
-	assetType: AssetType,
-): Promise<AssetMetadataForInsertion> => {
-	try {
-		return await getStaticAssetMetadata(assetPath, assetType);
-	} catch {
-		return {dimensions: null, durationInSeconds: null};
-	}
-};
-
-const getFileTypeDimensions = (fileType: FileType): Dimensions | null =>
-	isImageFileType(fileType) ? fileType.dimensions : null;
-
-const getStaticAssetContents = async (
-	assetPath: string,
-): Promise<Uint8Array | null> => {
-	const extension = assetPath.split('.').pop()?.toLowerCase();
-	if (extension !== 'png' && extension !== 'apng' && extension !== 'webp') {
-		return null;
-	}
-
-	try {
-		const response = await fetch(staticFile(assetPath));
-		if (!response.ok) {
-			return null;
-		}
-
-		return new Uint8Array(await response.arrayBuffer());
-	} catch {
-		return null;
-	}
-};
-
-const getStaticAssetType = async (
-	assetPath: string,
-): Promise<{assetType: AssetType; dimensions: Dimensions | null} | null> => {
-	const contents = await getStaticAssetContents(assetPath);
-	if (contents !== null) {
-		const detectedType = getAssetType({src: assetPath, contents});
-		if (detectedType !== null) {
-			return {
-				assetType: detectedType,
-				dimensions: getFileTypeDimensions(detectFileType(contents)),
-			};
-		}
-	}
-
-	const assetType = getAssetType({src: assetPath, contents: null});
-	return assetType === null ? null : {assetType, dimensions: null};
 };
 
 export const pickFilesToImport = (
@@ -507,11 +338,11 @@ export const importAssets = async ({
 	try {
 		for (const file of files) {
 			const contents = await file.arrayBuffer();
-			const bytes = new Uint8Array(contents);
-			const fileType = detectFileType(bytes);
-			const metadata = await getFileMetadataOrNull({file, fileType});
-
 			if (isSvgFile(file) && svgImportMode === 'inline') {
+				const dimensions = await getImageDimensions({
+					revokeObjectUrl: true,
+					src: URL.createObjectURL(file),
+				}).catch(() => null);
 				const svgInserted = await (insert ?? insertCompositionElement)({
 					track: null,
 					compositionFile,
@@ -520,7 +351,7 @@ export const importAssets = async ({
 						element: {
 							type: 'svg',
 							markup: new TextDecoder().decode(contents),
-							dimensions: metadata.dimensions,
+							dimensions,
 						},
 						compositionDimensions: destinationDimensions,
 						fps,
@@ -538,9 +369,8 @@ export const importAssets = async ({
 				continue;
 			}
 
-			const assetType = getAssetType({src: file.name, contents: bytes});
-
-			if (assetType === null) {
+			const asset = await getDroppedAsset(file, new Uint8Array(contents));
+			if (asset === null) {
 				unsupportedFiles.push(file.name);
 				continue;
 			}
@@ -566,11 +396,9 @@ export const importAssets = async ({
 				...getLayerAddition({
 					element: {
 						type: 'asset',
-						assetType,
+						...asset,
 						src: file.name,
 						srcType: 'static',
-						dimensions: getFileTypeDimensions(fileType) ?? metadata.dimensions,
-						durationInSeconds: metadata.durationInSeconds,
 					},
 					compositionDimensions: destinationDimensions,
 					fps,
@@ -738,10 +566,11 @@ export const importRemoteAsset = async ({
 			return;
 		}
 
-		const metadata = await getStaticAssetMetadataOrNull(
-			assetPath,
-			element.assetType,
-		);
+		const metadata = await getAssetForInsertion(staticFile(assetPath), {
+			assetType: element.assetType,
+			image: null,
+			mediaMetadata: null,
+		});
 		await (insert ?? insertCompositionElement)({
 			track: null,
 			compositionFile,
@@ -795,7 +624,7 @@ export const insertRemoteAudio = async ({
 	}
 
 	try {
-		const metadata = await getMediaAssetMetadata(url);
+		const metadata = await getMediaMetadata(url);
 		await (insert ?? insertCompositionElement)({
 			track: null,
 			compositionFile,
@@ -807,7 +636,7 @@ export const insertRemoteAudio = async ({
 					src: url,
 					srcType: 'remote',
 					dimensions: null,
-					durationInSeconds: metadata.durationInSeconds,
+					durationInSeconds: metadata?.duration ?? null,
 				},
 				compositionDimensions: null,
 				fps,
@@ -855,16 +684,13 @@ export const insertExistingAssets = async ({
 
 	try {
 		for (const assetPath of assetPaths) {
-			const asset = await getStaticAssetType(assetPath);
+			const asset = await getStaticAsset(assetPath);
 			if (asset === null) {
 				unsupportedFiles.push(assetPath);
 				continue;
 			}
 
-			const metadata = await getStaticAssetMetadataOrNull(
-				assetPath,
-				asset.assetType,
-			);
+			const metadata = await getAssetForInsertion(staticFile(assetPath), asset);
 			const inserted = await (insert ?? insertCompositionElement)({
 				track: null,
 				compositionFile,
@@ -872,11 +698,9 @@ export const insertExistingAssets = async ({
 				...getLayerAddition({
 					element: {
 						type: 'asset',
-						assetType: asset.assetType,
+						...metadata,
 						src: assetPath,
 						srcType: 'static',
-						dimensions: asset.dimensions ?? metadata.dimensions,
-						durationInSeconds: metadata.durationInSeconds,
 					},
 					compositionDimensions: destinationDimensions,
 					fps,

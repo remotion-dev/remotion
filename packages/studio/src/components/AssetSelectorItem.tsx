@@ -10,11 +10,13 @@ import React, {
 } from 'react';
 import {Internals, staticFile, type StaticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {addAssetCacheBust} from '../helpers/add-asset-cache-bust';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BACKGROUND, CURRENT_COLOR, WHITE_ALPHA_06} from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import type {AssetFolder, AssetStructure} from '../helpers/create-folder-tree';
+import {getStaticAsset} from '../helpers/detect-asset';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import {
@@ -461,7 +463,7 @@ export const AssetFolderTree: React.FC<{
 };
 
 const AssetSelectorItem: React.FC<{
-	readonly item: StaticFile | AssetFolder;
+	readonly item: StaticFile;
 	readonly tabIndex: number;
 	readonly level: number;
 	readonly parentFolder: string;
@@ -502,9 +504,23 @@ const AssetSelectorItem: React.FC<{
 		return false;
 	}, [canvasContent, relativePath]);
 
-	const canDragAsset = useMemo(() => {
-		return getCanDragAsset({readOnlyStudio, relativePath});
-	}, [readOnlyStudio, relativePath]);
+	const [draggableStream, setDraggableStream] = useState<StaticFile | null>(
+		null,
+	);
+	const checkTransportStream = useCallback(() => {
+		if (readOnlyStudio || !relativePath.toLowerCase().endsWith('.ts')) {
+			return;
+		}
+
+		getStaticAsset(relativePath)
+			.then((asset) => {
+				setDraggableStream(asset ? item : null);
+			})
+			.catch(() => setDraggableStream(null));
+	}, [item, readOnlyStudio, relativePath]);
+	const canDragAsset =
+		getCanDragAsset({readOnlyStudio, relativePath}) ||
+		(!readOnlyStudio && draggableStream === item);
 
 	const rowRef = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
@@ -538,12 +554,11 @@ const AssetSelectorItem: React.FC<{
 			setIsDragging(true);
 			e.dataTransfer.effectAllowed = 'copy';
 			const src = staticFile(relativePath);
-			const imageMetadata =
-				previewFileType === 'image' ? getCachedImageMetadata(src) : null;
+			const imageMetadata = getCachedImageMetadata(src);
 			const mediaMetadata =
-				previewFileType === 'audio' || previewFileType === 'video'
-					? getCachedMediaMetadata(src)
-					: null;
+				getCachedMediaMetadata(
+					addAssetCacheBust({src, fetchedAt: item.lastModified}),
+				) ?? getCachedMediaMetadata(src);
 			const width = imageMetadata?.width ?? mediaMetadata?.width ?? null;
 			const height = imageMetadata?.height ?? mediaMetadata?.height ?? null;
 			const hasDimensions =
@@ -572,7 +587,7 @@ const AssetSelectorItem: React.FC<{
 				e.dataTransfer.setData(LUT_ASSET_DRAG_TYPE, '');
 			}
 		},
-		[canDragAsset, previewFileType, relativePath],
+		[canDragAsset, item.lastModified, previewFileType, relativePath],
 	);
 
 	const onDragEnd: React.DragEventHandler<HTMLDivElement> = useCallback(() => {
@@ -616,6 +631,8 @@ const AssetSelectorItem: React.FC<{
 					style={style}
 					className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
 					onClick={onClick}
+					onPointerEnter={checkTransportStream}
+					onFocus={checkTransportStream}
 					draggable={canDragAsset}
 					onDragStart={onDragStart}
 					onDragEnd={onDragEnd}

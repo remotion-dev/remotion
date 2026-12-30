@@ -425,9 +425,7 @@ const CanvasTab: React.FC<{
 			(tab.type === 'asset' || tab.type === 'output') &&
 			assetMetadata?.type === 'found'
 		) {
-			const fileType = getPreviewFileType(
-				tab.type === 'asset' ? tab.asset : tab.path,
-			);
+			const {fileType} = assetMetadata;
 			if (
 				fileType !== 'audio' &&
 				assetMetadata.dimensions &&

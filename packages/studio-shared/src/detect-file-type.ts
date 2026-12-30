@@ -558,6 +558,11 @@ export type JxlType = {
 	dimensions: FileDimensions | null;
 };
 
+export type AvifType = {
+	type: 'avif';
+	dimensions: null;
+};
+
 export type WebpType = {
 	type: 'webp';
 	dimensions: FileDimensions | null;
@@ -578,9 +583,7 @@ export type UnknownType = {
 };
 
 export type FileType =
-	| JpegType
-	| JxlType
-	| WebpType
+	| ImageFileType
 	| RiffType
 	| WebmType
 	| WavType
@@ -589,11 +592,6 @@ export type FileType =
 	| IsoBaseMediaType
 	| TransportStreamType
 	| Mp3Type
-	| GifType
-	| PngType
-	| ApngType
-	| BmpType
-	| AacType
 	| FlacType
 	| M3uType
 	| UnknownType;
@@ -601,6 +599,7 @@ export type FileType =
 export type ImageFileType =
 	| JpegType
 	| JxlType
+	| AvifType
 	| WebpType
 	| GifType
 	| PngType
@@ -613,6 +612,7 @@ export const isImageFileType = (
 	return (
 		fileType.type === 'jpeg' ||
 		fileType.type === 'jxl' ||
+		fileType.type === 'avif' ||
 		fileType.type === 'webp' ||
 		fileType.type === 'gif' ||
 		fileType.type === 'png' ||
@@ -657,6 +657,31 @@ export const detectFileType = (data: Uint8Array): FileType => {
 	}
 
 	if (isIsoBaseMedia(data)) {
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		const size = view.getUint32(0);
+		const end = Math.min(size || data.length, data.length, 65536);
+		const decoder = new TextDecoder();
+		let isHeif = false;
+		for (let offset = 8; offset + 4 <= end; offset += 4) {
+			if (offset === 12) {
+				// The minor version separates the major brand from compatible brands.
+				continue;
+			}
+
+			const brand = decoder.decode(data.subarray(offset, offset + 4));
+			if (brand === 'avif' || brand === 'avis') {
+				return {type: 'avif', dimensions: null};
+			}
+
+			if (['mif1', 'msf1', 'heic', 'heix', 'hevc', 'hevx'].includes(brand)) {
+				isHeif = true;
+			}
+		}
+
+		if (isHeif) {
+			return {type: 'unknown'};
+		}
+
 		return {type: 'iso-base-media'};
 	}
 

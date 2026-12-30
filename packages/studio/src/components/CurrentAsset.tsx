@@ -4,8 +4,12 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {Internals, staticFile} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
+import {useDetectedAsset} from '../helpers/detect-asset';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {
+	getAssetPreviewType,
+	getPreviewFileType,
+} from '../helpers/get-preview-file-type';
 import {TIMELINE_FRAME_WIDTH_AT_MAX_ZOOM} from '../helpers/get-timeline-max-zoom';
 import {installRequiredPackages} from '../helpers/install-required-package';
 import {
@@ -113,24 +117,30 @@ export const AssetInfo: React.FC<{
 		staticFiles,
 	});
 
-	const sizeInBytes = useMemo(() => {
-		if (!assetName) {
-			return null;
-		}
-
-		const file = staticFiles.find((f) => f.name === assetName);
-		return file?.sizeInBytes ?? null;
-	}, [assetName, staticFiles]);
-
-	const src = getCurrentAssetMetadataSource(assetName);
-	const mediaMetadata = useMediaMetadata(src);
-	const imageSrc = getCurrentAssetImageMetadataSource(assetName);
+	const file = useMemo(
+		() => staticFiles.find((f) => f.name === assetName) ?? null,
+		[assetName, staticFiles],
+	);
+	const sizeInBytes = file?.sizeInBytes ?? null;
+	const detected = useDetectedAsset(file);
+	const fileType = assetName
+		? getAssetPreviewType(assetName, detected?.assetType ?? null)
+		: null;
+	const src =
+		fileType === 'video' || fileType === 'audio'
+			? (file?.src ?? getCurrentAssetMetadataSource(assetName))
+			: null;
+	const fallbackMetadata = useMediaMetadata(file ? null : src);
+	const mediaMetadata = detected?.mediaMetadata ?? fallbackMetadata;
+	const imageSrc =
+		fileType === 'image'
+			? (file?.src ?? getCurrentAssetImageMetadataSource(assetName))
+			: null;
 	const imageMetadata = useImageMetadata(imageSrc);
 	const mutationsDisabled =
 		browserStudioOperations === null &&
 		(readOnlyStudio || connectionStatus !== 'connected');
 	const fileName = assetName?.split('/').pop() ?? '';
-	const fileType = assetName ? getPreviewFileType(assetName) : null;
 	const assetContext = assetName ? `Asset: public/${assetName}` : null;
 	const defaultComposition = getNewCompositionDefaults(null, null);
 	const compositionFps =

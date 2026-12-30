@@ -319,6 +319,34 @@ export const getMediaMetadata = (
 	return request;
 };
 
+export const probeMediaTracks = async (src: string) => {
+	const lease = acquireMetadataInput(src);
+	if (!lease) {
+		return null;
+	}
+
+	try {
+		const tracks = await safeCall(() => lease.resource.getTracks());
+		if (!tracks) {
+			return null;
+		}
+
+		const assetType = tracks.some((track) => track.isVideoTrack())
+			? 'video'
+			: tracks.some((track) => track.isAudioTrack())
+				? 'audio'
+				: null;
+		if (assetType === null) {
+			return null;
+		}
+
+		// Keep the input alive so the metadata lookup can reuse the parsed tracks.
+		return {assetType, mediaMetadata: await getMediaMetadata(src)} as const;
+	} finally {
+		lease.release();
+	}
+};
+
 export const useMediaMetadata = (src: string | null): MediaMetadata | null => {
 	const resolvedSrc = Internals.usePreload(src ?? '');
 	const metadataSrc = src === null ? null : resolvedSrc;
