@@ -81,88 +81,12 @@ export const isM3u = (data: Uint8Array) => {
 	return new TextDecoder('utf-8').decode(data.slice(0, 7)) === '#EXTM3U';
 };
 
-const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
-const acTLChunkType = new Uint8Array([0x61, 0x63, 0x54, 0x4c]);
-const idatChunkType = new Uint8Array([0x49, 0x44, 0x41, 0x54]);
-const iendChunkType = new Uint8Array([0x49, 0x45, 0x4e, 0x44]);
-
-const getPngDimensions = (pngData: Uint8Array): FileDimensions | null => {
-	if (pngData.length < 24) {
+const getExifOrientation = (data: Uint8Array): number | null => {
+	if (data.length < 8) {
 		return null;
 	}
 
-	const view = new DataView(pngData.buffer, pngData.byteOffset);
-	for (let i = 0; i < 8; i++) {
-		if (pngData[i] !== pngSignature[i]) {
-			return null;
-		}
-	}
-
-	return {
-		width: view.getUint32(16, false),
-		height: view.getUint32(20, false),
-	};
-};
-
-const hasApngAnimationControlChunk = (pngData: Uint8Array): boolean => {
-	if (pngData.length < 16) {
-		return false;
-	}
-
-	const view = new DataView(
-		pngData.buffer,
-		pngData.byteOffset,
-		pngData.byteLength,
-	);
-	let offset = 8;
-
-	while (offset + 8 <= pngData.length) {
-		const chunkLength = view.getUint32(offset, false);
-		const chunkType = pngData.subarray(offset + 4, offset + 8);
-		if (matchesPattern(acTLChunkType)(chunkType)) {
-			return true;
-		}
-
-		if (
-			matchesPattern(idatChunkType)(chunkType) ||
-			matchesPattern(iendChunkType)(chunkType)
-		) {
-			return false;
-		}
-
-		const nextOffset = offset + 12 + chunkLength;
-		if (nextOffset <= offset) {
-			return false;
-		}
-
-		offset = nextOffset;
-	}
-
-	return false;
-};
-
-const isPng = (data: Uint8Array): PngType | ApngType | null => {
-	const pngPattern = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-
-	if (matchesPattern(pngPattern)(data.subarray(0, 4))) {
-		const png = getPngDimensions(data);
-		return {
-			dimensions: png,
-			type: hasApngAnimationControlChunk(data) ? 'apng' : 'png',
-		};
-	}
-
-	return null;
-};
-
-const isExif = matchesPattern(new Uint8Array([0x45, 0x78, 0x69, 0x66, 0, 0]));
-
-const getExifOrientation = (app1: Uint8Array): number | null => {
-	if (app1.length < 14 || !isExif(app1)) {
-		return null;
-	}
-
-	const tiff = new DataView(app1.buffer, app1.byteOffset + 6, app1.length - 6);
+	const tiff = new DataView(data.buffer, data.byteOffset, data.byteLength);
 	const byteOrder = tiff.getUint16(0);
 	const littleEndian = byteOrder === 0x4949;
 	if (
@@ -197,6 +121,76 @@ const getExifOrientation = (app1: Uint8Array): number | null => {
 	return null;
 };
 
+const getOrientedDimensions = (
+	dimensions: FileDimensions | null,
+	orientation: number | null,
+): FileDimensions | null => {
+	if (
+		dimensions &&
+		orientation !== null &&
+		orientation >= 5 &&
+		orientation <= 8
+	) {
+		return {width: dimensions.height, height: dimensions.width};
+	}
+
+	return dimensions;
+};
+
+const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const isPngPrefix = matchesPattern(pngSignature.subarray(0, 4));
+const isAnimationControl = matchesPattern(
+	new Uint8Array([0x61, 0x63, 0x54, 0x4c]),
+);
+const isPngExif = matchesPattern(new Uint8Array([0x65, 0x58, 0x49, 0x66]));
+const isImageData = matchesPattern(new Uint8Array([0x49, 0x44, 0x41, 0x54]));
+const isImageEnd = matchesPattern(new Uint8Array([0x49, 0x45, 0x4e, 0x44]));
+
+const isPng = (data: Uint8Array): PngType | ApngType | null => {
+	if (!isPngPrefix(data)) {
+		return null;
+	}
+
+	if (data.length < 24 || !matchesPattern(pngSignature)(data)) {
+		return {type: 'png', dimensions: null};
+	}
+
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	const dimensions = {width: view.getUint32(16), height: view.getUint32(20)};
+	let orientation: number | null = null;
+	let offset = 8;
+	while (offset + 8 <= data.length) {
+		const chunkType = data.subarray(offset + 4, offset + 8);
+		if (isAnimationControl(chunkType)) {
+			return {type: 'apng', dimensions};
+		}
+
+		if (isImageData(chunkType) || isImageEnd(chunkType)) {
+			break;
+		}
+
+		const end = offset + 8 + view.getUint32(offset);
+		if (end > data.length) {
+			break;
+		}
+
+		if (isPngExif(chunkType)) {
+			orientation ??= getExifOrientation(data.subarray(offset + 8, end));
+		}
+
+		offset = end + 4;
+	}
+
+	return {
+		type: 'png',
+		dimensions: getOrientedDimensions(dimensions, orientation),
+	};
+};
+
+const isJpegExif = matchesPattern(
+	new Uint8Array([0x45, 0x78, 0x69, 0x66, 0, 0]),
+);
+
 const getJpegDimensions = (data: Uint8Array): FileDimensions | null => {
 	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 	let offset = 2;
@@ -222,7 +216,10 @@ const getJpegDimensions = (data: Uint8Array): FileDimensions | null => {
 
 		const end = offset + 2 + length;
 		if (marker === 0xe1) {
-			orientation ??= getExifOrientation(data.subarray(offset + 4, end));
+			const app1 = data.subarray(offset + 4, end);
+			if (isJpegExif(app1)) {
+				orientation ??= getExifOrientation(app1.subarray(6));
+			}
 		} else if (marker === 0xc0 || marker === 0xc2) {
 			if (length < 7 || offset + 8 >= data.length) {
 				break;
@@ -241,16 +238,7 @@ const getJpegDimensions = (data: Uint8Array): FileDimensions | null => {
 		offset = end;
 	}
 
-	if (
-		dimensions &&
-		orientation !== null &&
-		orientation >= 5 &&
-		orientation <= 8
-	) {
-		return {width: dimensions.height, height: dimensions.width};
-	}
-
-	return dimensions;
+	return getOrientedDimensions(dimensions, orientation);
 };
 
 const isJpeg = (data: Uint8Array): JpegType | null => {
