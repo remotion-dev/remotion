@@ -1,3 +1,5 @@
+import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {parseNativeImageSource} from './parse-image-source';
 import {decodeSvgImage, type SvgImageResource} from './svg-background';
 
 type UrlImageResource =
@@ -12,6 +14,7 @@ type CacheEntry = {
 export type RasterImageLoaderState = {
 	cache: Map<string, CacheEntry>;
 	timedOutBackgrounds: Set<string>;
+	failedNativeImages: Set<string>;
 	images: Set<ImageBitmap>;
 	signal: AbortSignal | null;
 	timeoutInMilliseconds: number;
@@ -29,6 +32,7 @@ export const makeRasterImageLoaderState = ({
 	const images = new Set<ImageBitmap>();
 	const cache = new Map<string, CacheEntry>();
 	const timedOutBackgrounds = new Set<string>();
+	const failedNativeImages = new Set<string>();
 	const owner = new AbortController();
 	const abort = () => owner.abort();
 	if (signal?.aborted) abort();
@@ -37,6 +41,7 @@ export const makeRasterImageLoaderState = ({
 	return {
 		cache,
 		timedOutBackgrounds,
+		failedNativeImages,
 		images,
 		signal: owner.signal,
 		timeoutInMilliseconds,
@@ -66,18 +71,27 @@ export const makeRasterImageLoaderState = ({
 			images.clear();
 			cache.clear();
 			timedOutBackgrounds.clear();
+			failedNativeImages.clear();
 		},
 	};
 };
 
-export const waitForNativeMask = (
-	src: string,
-	{signal, timeoutInMilliseconds}: RasterImageLoaderState,
+export const waitForNativeImage = async (
+	element: Element,
+	layer: string,
+	property: 'mask-image' | 'background-image',
+	{signal, timeoutInMilliseconds, failedNativeImages}: RasterImageLoaderState,
 ) => {
+	const source = await parseNativeImageSource(layer);
+	if (!source?.url || getLocalSvgFragmentId(source.url, element) !== null)
+		return;
+	const src = source.url;
+	const key = property + ':' + src;
+	if (failedNativeImages.has(key)) return;
 	signal?.throwIfAborted();
 	const image = new Image();
-	// Match the anonymous CORS request made by CSS mask-image.
-	image.crossOrigin = 'anonymous';
+	// CSS masks use anonymous CORS. Background images use the default image request.
+	if (property === 'mask-image') image.crossOrigin = 'anonymous';
 	image.src = src;
 	if (image.complete) return;
 
@@ -89,7 +103,7 @@ export const waitForNativeMask = (
 			reject(
 				signal?.reason ??
 					new Error(
-						`Timed out loading mask-image URL after ${timeoutInMilliseconds}ms: ${src}`,
+						`Timed out loading ${property} URL after ${timeoutInMilliseconds}ms: ${src}`,
 					),
 			);
 		};
@@ -100,9 +114,12 @@ export const waitForNativeMask = (
 		};
 
 		stop.addEventListener('abort', abort, {once: true});
-		// A failed CSS mask is transparent. Let Chromium paint that result.
+		// Let Chromium paint failed CSS images according to the property.
 		image.onload = done;
-		image.onerror = done;
+		image.onerror = () => {
+			if (!stop.aborted) failedNativeImages.add(key);
+			done();
+		};
 	});
 };
 

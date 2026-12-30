@@ -116,9 +116,8 @@ Rounded corners can show a one-pixel seam, and blurred edges may differ from the
 `mask-image` supports gradients, SVG masks in the same document and raster or self-contained SVG images from same-origin, `data:` or `blob:` URLs.
 Unsupported mask functions cause an export error.
 
-[HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) waits for images referenced by `mask-image: url(...)` on elements with a layout box.
-For `background-image` or masks on pseudo-elements, a frame may render before the image has loaded.
-To prevent flickering in those cases, [render an offscreen `<Img>` with the same URL](/docs/troubleshooting/background-image#workaround).
+[HTML-in-canvas capture](/docs/client-side-rendering/html-in-canvas) waits for URLs in `mask-image` and `background-image` on elements and their `::before` and `::after` pseudo-elements.
+For `image-set()`, it waits for the selected URL.
 
 Raster and self-contained SVG masks support both `alpha` and `luminance` for `mask-mode`.
 

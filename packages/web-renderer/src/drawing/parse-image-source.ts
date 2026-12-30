@@ -112,3 +112,28 @@ export const parseImageSource = (
 
 	return selected;
 };
+
+// Chromium serializes type() after the density. Keep type selection
+// local to native capture so the DOM composer still rejects typed sets.
+export const parseNativeImageSource = async (layer: string) => {
+	if (layer.startsWith('image-set(') && layer.includes('type(')) {
+		const candidates = splitAtTopLevel(layer.slice(10, -1), ',');
+		const supported: string[] = [];
+		for (const candidate of candidates) {
+			const type = / type\("([^"]+)"\)$/.exec(candidate);
+			if (!type) {
+				supported.push(candidate);
+			} else if (
+				type[1].toLowerCase() === 'image/svg+xml' ||
+				(typeof ImageDecoder !== 'undefined' &&
+					(await ImageDecoder.isTypeSupported(type[1])))
+			) {
+				supported.push(candidate.slice(0, type.index));
+			}
+		}
+
+		layer = `image-set(${supported.join(',')})`;
+	}
+
+	return parseImageSource(layer, window.devicePixelRatio);
+};

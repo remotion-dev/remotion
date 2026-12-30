@@ -9,10 +9,8 @@ import {contains3dTransform} from './contains-3d-transform';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
 import {parseBackdropFilter} from './filter-list';
 import {createsStackingContext} from './isolation';
-import {getLocalSvgFragmentId} from './local-svg-fragment';
 import {getMaskImageValue} from './mask-image';
 import {getOverlayBlur} from './overlay-blur';
-import {parseImageSource} from './parse-image-source';
 import {canRoundBackdrop} from './round-backdrop';
 
 const hasOpaqueStage = (
@@ -35,6 +33,7 @@ const hasOpaqueStage = (
 		style.visibility !== 'visible' ||
 		style.clip !== 'auto' ||
 		style.display === 'contents' ||
+		style.opacity === '0' ||
 		style.isolation !== 'auto'
 	)
 		return false;
@@ -160,13 +159,54 @@ const supportsBlur = ({
 	);
 };
 
+type NativeImages = {
+	masks: Set<string>;
+	backgrounds: Set<string>;
+};
+
+const collectImages = (
+	node: Element,
+	style: CSSStyleDeclaration,
+	images: NativeImages,
+) => {
+	const mask = getMaskImageValue(style);
+	const background = style.backgroundImage;
+	if (!mask?.includes('url(') && !background.includes('url(')) return;
+	if (
+		style.display === 'none' ||
+		style.display === 'contents' ||
+		style.opacity === '0' ||
+		style.visibility !== 'visible'
+	) {
+		return;
+	}
+
+	// A display: contents host can still have generated boxes.
+	let host = node;
+	while (host.parentElement && getComputedStyle(host).display === 'contents') {
+		host = host.parentElement;
+	}
+
+	if (!host.checkVisibility({opacityProperty: true})) return;
+
+	if (mask) {
+		for (const layer of splitAtTopLevel(mask, ',')) {
+			if (layer.includes('url(')) images.masks.add(layer);
+		}
+	}
+
+	for (const layer of splitAtTopLevel(background, ',')) {
+		if (layer.includes('url(')) images.backgrounds.add(layer);
+	}
+};
+
 type CaptureEnvironment =
 	| {
 			type: 'setup';
 			allowHtmlInCanvas: boolean;
 			context: HtmlInCanvasContext | null;
 	  }
-	| {type: 'layer'; context: HtmlInCanvasContext; maskUrls: Set<string>};
+	| {type: 'layer'; context: HtmlInCanvasContext; images: NativeImages};
 
 const domPlan = (reason: string | null, shouldWarn = false) => ({
 	outcome:
@@ -221,18 +261,21 @@ export const getCapturePlan = (
 	// Chromium samples backdrop blur differently in its paint record. Only
 	// switch when the DOM composer can reproduce every visible panel.
 	let canComposeBlur = !nested;
+	const doc = root.ownerDocument;
+	const checkPseudos =
+		doc.styleSheets.length > 0 || doc.adoptedStyleSheets.length > 0;
 	const children = root.querySelectorAll('*');
 	let blur = false;
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
-		const mask = getMaskImageValue(style);
-		if (environment && mask?.includes('url(') && node.getClientRects().length) {
-			for (const layer of splitAtTopLevel(mask, ',')) {
-				const source = parseImageSource(layer, window.devicePixelRatio);
-				if (source?.url && getLocalSvgFragmentId(source.url, node) === null) {
-					environment.maskUrls.add(source.url);
-				}
+		if (environment) collectImages(node, style, environment.images);
+		if (environment && checkPseudos && style.display !== 'none') {
+			for (const pseudo of ['::before', '::after']) {
+				const generated = getComputedStyle(node, pseudo);
+				const {content} = generated;
+				if (content === 'none' || content === 'normal') continue;
+				collectImages(node, generated, environment.images);
 			}
 		}
 
