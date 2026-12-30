@@ -519,6 +519,7 @@ export const extendTimelineMarqueeSelection = ({
 
 type TimelineSelectionContextValue = {
 	readonly canSelect: boolean;
+	readonly getPanelSelectionRevision: () => number;
 	readonly inspectorRevealRequest: TimelineSelectionRevealRequest | null;
 	readonly revealRequest: TimelineSelectionRevealRequest | null;
 	readonly consumeRevealRequest: (token: number) => void;
@@ -551,6 +552,7 @@ type TimelineSelectionContextValue = {
 
 const defaultTimelineSelectionContextValue: TimelineSelectionContextValue = {
 	canSelect: false,
+	getPanelSelectionRevision: () => 0,
 	inspectorRevealRequest: null,
 	revealRequest: null,
 	consumeRevealRequest: () => undefined,
@@ -655,23 +657,41 @@ export const getMultiSelectedSequenceNodePathInfos = (
 	return nodePathInfos;
 };
 
-const selectedKeysByItems = new WeakMap<
+type TimelineSelectionIndex = {
+	readonly keys: ReadonlySet<string>;
+	readonly markers: readonly Extract<TimelineSelection, {type: 'marker'}>[];
+};
+
+const selectionIndexByItems = new WeakMap<
 	readonly TimelineSelection[],
-	ReadonlySet<string>
+	TimelineSelectionIndex
 >();
 
-const getTimelineSelectedKeys = (
+export const getTimelineSelectionIndex = (
 	selectedItems: readonly TimelineSelection[],
-): ReadonlySet<string> => {
-	const cached = selectedKeysByItems.get(selectedItems);
+): TimelineSelectionIndex => {
+	const cached = selectionIndexByItems.get(selectedItems);
 	if (cached !== undefined) {
 		return cached;
 	}
 
-	// Share membership checks across rows without retaining old selections.
-	const keys = new Set(selectedItems.map(getTimelineSelectionKey));
-	selectedKeysByItems.set(selectedItems, keys);
-	return keys;
+	// Share the same marker targets across inspector rows and timeline flags.
+	const keys = new Set<string>();
+	const markers: Extract<TimelineSelection, {type: 'marker'}>[] = [];
+	for (const item of selectedItems) {
+		keys.add(getTimelineSelectionKey(item));
+		if (!EditorInternals.isMarkerSelection(item)) continue;
+
+		const marker = EditorInternals.getOwningMarker(item);
+		markers.push(marker);
+		if (item.type === 'marker-prop') {
+			keys.add(getTimelineSelectionKey(marker));
+		}
+	}
+
+	const index = {keys, markers};
+	selectionIndexByItems.set(selectedItems, index);
+	return index;
 };
 
 const containedRowsByItems = new WeakMap<
@@ -1171,11 +1191,16 @@ export const TimelineSelectionProvider: React.FC<{
 		return () => setActiveDuplicationTab(null);
 	}, [active, tabId, timelineSelectionScope]);
 
+	const panelRevision = useRef(0);
+	const getPanelSelectionRevision = useCallback(
+		() => panelRevision.current,
+		[],
+	);
 	useLayoutEffect(() => {
-		advanceTimelineSelectionRevision();
+		panelRevision.current = advanceTimelineSelectionRevision();
 		return () => {
 			if (tabId !== null) invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 		};
 	}, [tabId]);
 	const {expandParentTracks} = useContext(ExpandedTracksSetterContext);
@@ -1519,7 +1544,7 @@ export const TimelineSelectionProvider: React.FC<{
 	}, [selectionController, timelineSelectionScope]);
 
 	const selectedKeys = useMemo(
-		() => getTimelineSelectedKeys(availableSelectedItems),
+		() => getTimelineSelectionIndex(availableSelectedItems).keys,
 		[availableSelectedItems],
 	);
 
@@ -1542,7 +1567,7 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 			clearTextHighlight();
 
 			expandParentsForSelectionItem(item);
@@ -1590,7 +1615,7 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			invalidateDuplicatedElementSelection(tabId);
-			advanceTimelineSelectionRevision();
+			panelRevision.current = advanceTimelineSelectionRevision();
 			if (items.length > 0) {
 				clearTextHighlight();
 			}
@@ -1687,7 +1712,7 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const clearSelection = useCallback(() => {
 		invalidateDuplicatedElementSelection(tabId);
-		advanceTimelineSelectionRevision();
+		panelRevision.current = advanceTimelineSelectionRevision();
 		selectionScope.current = null;
 		setInspectorRevealRequest(null);
 		setRevealRequest(null);
@@ -1702,7 +1727,9 @@ export const TimelineSelectionProvider: React.FC<{
 				while (parent !== null) {
 					if (
 						canSelectItem(parent) &&
-						(!preserveTopLevel || parent.type === 'sequence')
+						(!preserveTopLevel ||
+							parent.type === 'sequence' ||
+							parent.type === 'marker')
 					) {
 						break;
 					}
@@ -1769,6 +1796,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const value = useMemo(
 		(): TimelineSelectionContextValue => ({
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,
@@ -1787,6 +1815,7 @@ export const TimelineSelectionProvider: React.FC<{
 		}),
 		[
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,
@@ -1853,6 +1882,17 @@ export const useTimelineSelection = () => {
 
 export const TIMELINE_MARQUEE_ITEM_ATTR = 'data-timeline-marquee-item';
 export const TIMELINE_SCRUBBER_ATTR = 'data-timeline-scrubber';
+
+export const deselectOnBackgroundClick = (
+	selection: TimelineSelectionContextValue,
+) => {
+	if (selection.selectedItems.some((item) => item.type === 'marker-prop')) {
+		selection.stepBackSelection(false);
+		return;
+	}
+
+	selection.clearSelection();
+};
 
 export const useCurrentTimelineSelectionStateAsRef = () => {
 	const currentSelection = useContext(CurrentTimelineSelectionContext);
@@ -2271,7 +2311,9 @@ const useTimelineSelectionItem = <
 		}
 
 		const snapshot = selectionContext.getSnapshot();
-		return getTimelineSelectedKeys(snapshot.selectedItems).has(selectionItemKey)
+		return getTimelineSelectionIndex(snapshot.selectedItems).keys.has(
+			selectionItemKey,
+		)
 			? snapshot
 			: null;
 	}, [selectionContext, selectionItemKey]);
@@ -2382,15 +2424,23 @@ export const useTimelineMarkerSelection = (
 	nodePathInfo: SequenceNodePathInfo | null,
 ) => {
 	const selectionItem = useMemo(
-		(): TimelineSelection | null =>
-			nodePathInfo === null ? null : {type: 'marker', nodePathInfo},
+		() =>
+			nodePathInfo === null ? null : {type: 'marker' as const, nodePathInfo},
 		[nodePathInfo],
 	);
-	return useTimelineSelectionItem({
+	const {selectedItems, ...state} = useTimelineSelectionItem({
 		revealInInspector: false,
 		selectionItem,
 		useSelectionOrder: true,
 	});
+	return {
+		...state,
+		selectedMarkers: getTimelineSelectionIndex(selectedItems).markers,
+		commentSelection:
+			selectedItems.length === 1 && selectedItems[0].type === 'marker-prop'
+				? selectedItems[0]
+				: null,
+	};
 };
 
 export const useTimelineRowContainsSelection = (

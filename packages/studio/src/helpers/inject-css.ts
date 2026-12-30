@@ -240,6 +240,14 @@ const makeDefaultGlobalCSS = () => {
     outline: none;
   }
 
+  .__remotion-selected-marker button[aria-pressed="true"]:focus-visible {
+    box-shadow: none;
+  }
+
+  .__remotion-marker-comment textarea::placeholder {
+    color: ${WHITE_ALPHA_50};
+  }
+
   .__remotion-settings-search:focus-visible {
     --remotion-settings-search-background: ${WHITE_ALPHA_25};
   }

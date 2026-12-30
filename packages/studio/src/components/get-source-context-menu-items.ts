@@ -34,7 +34,7 @@ export const getSourceContextMenuItems = ({
 }: {
 	readonly canOpenInEditor: boolean;
 	readonly codingAgentInfo: GetDefaultCodingAgentInfoResponse | null;
-	readonly contextForAgents: string | null;
+	readonly contextForAgents: string | null | (() => Promise<string | null>);
 	readonly editorInfo: GetDefaultEditorInfoResponse | null;
 	readonly onConfigureApps: (() => void) | null;
 	readonly openInCodingAgent: (
@@ -58,15 +58,21 @@ export const getSourceContextMenuItems = ({
 		: null;
 	const defaultOpenInName =
 		defaultOpenInTarget === 'editor' ? editorName : gitSourceName;
-	const openInCodingAgentWithContext = (
+	const openInCodingAgentWithContext = async (
 		codingAgentId: DefaultCodingAgent,
 		codingAgentName: string,
 	) => {
-		openInCodingAgent(
-			codingAgentId,
-			codingAgentName,
-			codingAgentId === 'copilot' ? null : contextForAgents,
-		);
+		try {
+			const context =
+				codingAgentId === 'copilot'
+					? null
+					: typeof contextForAgents === 'function'
+						? await contextForAgents()
+						: contextForAgents;
+			openInCodingAgent(codingAgentId, codingAgentName, context);
+		} catch (err) {
+			showNotification((err as Error).message, 2000);
+		}
 	};
 
 	const openInGitSource = async () => {

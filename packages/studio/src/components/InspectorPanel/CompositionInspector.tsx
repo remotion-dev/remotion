@@ -12,7 +12,6 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {CloudDownloadIcon} from '../../icons/cloud-download';
 import {FontFileIcon} from '../../icons/font';
 import {PicIcon} from '../../icons/frame';
-import {MarkerIcon} from '../../icons/marker';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
@@ -36,8 +35,6 @@ import type {UpdaterFunction} from '../RenderModal/SchemaEditor/ZodSwitch';
 import {WarningIndicatorButton} from '../RenderModal/WarningIndicatorButton';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
-import {useTimelineRefs} from '../Timeline/timeline-refs';
-import {useAddMarker} from '../Timeline/use-add-marker';
 import {getCachedResolvedStack} from '../Timeline/use-resolved-stack';
 import {useDownloadProject} from '../use-download-project';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
@@ -53,6 +50,7 @@ import {
 	largeInspectorActionIconStyle,
 } from './common';
 import {CompositionInspectorHeader} from './CompositionInspectorHeader';
+import {CompositionMarkersSection} from './CompositionMarkersSection';
 import {CompositionMetadata} from './CompositionMetadata';
 import {ElementLibraryButton} from './ElementLibraryButton';
 import {
@@ -68,8 +66,6 @@ import {useCompositionActions} from './use-composition-actions';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const CompositionActions: React.FC = () => {
-	const {getCurrentFrame} = useTimelineRefs();
-
 	const {
 		canInsertAsset,
 		canInsertComposition,
@@ -87,14 +83,12 @@ const CompositionActions: React.FC = () => {
 		canShowGenerateWithAgent,
 	} = useCompositionActions();
 	const downloadProject = useDownloadProject();
-	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
 
 	if (
 		!canShowInsertAsset &&
 		!canShowInsertComposition &&
 		!canShowInsertSolid &&
 		!canShowInsertText &&
-		!canShowAddMarker &&
 		!canShowGenerateWithAgent &&
 		downloadProject === null
 	) {
@@ -151,26 +145,6 @@ const CompositionActions: React.FC = () => {
 						)}
 					>
 						Add composition...
-					</InspectorQuickAction>
-				) : null}
-				{canShowAddMarker ? (
-					<InspectorQuickAction
-						disabled={!canAddMarker}
-						onClick={() =>
-							addMarker({
-								rulerPreviewId: null,
-								from: getCurrentFrame(),
-								durationInFrames: 1,
-								name: null,
-								children: null,
-								color: null,
-							})
-						}
-						renderIcon={(color) => (
-							<MarkerIcon color={color} style={inspectorActionIconStyle} />
-						)}
-					>
-						Add marker
 					</InspectorQuickAction>
 				) : null}
 				{canShowGenerateWithAgent ? (
@@ -385,12 +359,12 @@ export const CompositionDefaultPropsSection: React.FC<{
 	);
 };
 
-export const CompositionInspector: React.FC<{
+export const CompositionInspector = React.memo<{
 	readonly composition: _InternalTypes['AnyComposition'];
 	readonly currentDefaultProps: Record<string, unknown>;
 	readonly readOnlyStudio: boolean;
 	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>>;
-}> = ({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
+}>(({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 
 	return (
@@ -416,7 +390,8 @@ export const CompositionInspector: React.FC<{
 				readOnlyStudio={readOnlyStudio}
 				setDefaultProps={setDefaultProps}
 			/>
+			<CompositionMarkersSection />
 			<CompositionActions />
 		</>
 	);
-};
+});

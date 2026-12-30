@@ -24,10 +24,6 @@ const confirmDeletingDuplicatedSequences = (
 	duplicatedNodePathInfos: readonly SequenceNodePathInfo[],
 	confirm: ConfirmationDialogFunction,
 ): Promise<boolean> => {
-	if (duplicatedNodePathInfos.length === 0) {
-		return Promise.resolve(true);
-	}
-
 	if (duplicatedNodePathInfos.length === 1) {
 		const [nodePathInfo] = duplicatedNodePathInfos;
 		return confirm({
@@ -59,7 +55,10 @@ export const deleteSequencesFromSource = async (
 	},
 	confirm: ConfirmationDialogFunction,
 ): Promise<boolean> => {
-	if (!(await confirmDeletingDuplicatedSequences(needsConfirmation, confirm))) {
+	if (
+		needsConfirmation.length > 0 &&
+		!(await confirmDeletingDuplicatedSequences(needsConfirmation, confirm))
+	) {
 		return false;
 	}
 

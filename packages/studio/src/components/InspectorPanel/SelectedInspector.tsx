@@ -22,7 +22,7 @@ const SelectedInspectorContent: React.FC<{
 		return <EffectPicker selection={selection} />;
 	}
 
-	if (isSequenceSectionSelection(selection) || selection.type === 'marker') {
+	if (isSequenceSectionSelection(selection)) {
 		return (
 			<SequenceSelectionInspector
 				selection={selection}

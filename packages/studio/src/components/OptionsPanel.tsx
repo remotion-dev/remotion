@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
@@ -97,13 +98,16 @@ export const OptionsPanel: React.FC<{
 		useTimelineSelection();
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const selectedItems = useMemo(() => {
+		const items = timelineSelectedItems.filter(
+			(item) => !EditorInternals.isMarkerSelection(item),
+		);
 		if (pendingDeletions.size === 0) {
-			return timelineSelectedItems;
+			return items;
 		}
 
 		// Keep the underlying selection for rollback and undo, but stop inspecting
 		// sequences as soon as their optimistic deletion removes them from the tree.
-		return timelineSelectedItems.filter(
+		return items.filter(
 			(item) =>
 				item.type === 'guide' ||
 				!Internals.OptimisticSequenceDeletion.isDeleted(
@@ -170,8 +174,6 @@ export const OptionsPanel: React.FC<{
 				return 'Easing';
 			case 'guide':
 				return null;
-			case 'marker':
-				return 'Marker';
 			default:
 				throw new Error(
 					`Unexpected inspector selection: ${selection satisfies never}`,
@@ -320,6 +322,16 @@ export const OptionsPanel: React.FC<{
 	const onPointerDown = useCallback(
 		(e: React.PointerEvent<HTMLDivElement>) => {
 			e.stopPropagation();
+			const selection = currentSelection.current;
+			if (
+				e.button === 0 &&
+				selection.selectedItems[0]?.type === 'marker-prop' &&
+				!(e.target instanceof HTMLTextAreaElement)
+			) {
+				selection.stepBackSelection(true);
+				return;
+			}
+
 			if (
 				effectsSelection !== null ||
 				!shouldClearSelectionOnPointerDown(e) ||
@@ -327,16 +339,28 @@ export const OptionsPanel: React.FC<{
 				!e.target.closest(`[${INSPECTOR_BACKGROUND_ATTRIBUTE}]`) ||
 				e.target.closest(
 					'button, input, textarea, select, a, label, [contenteditable="true"], [role="button"], [role="tab"], [role="slider"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"]',
-				) ||
-				[...e.target.childNodes].some(
-					(node) =>
-						node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
 				)
 			) {
 				return;
 			}
 
-			currentSelection.current.stepBackSelection(true);
+			if (
+				selection.selectedItems.length > 0 &&
+				selection.selectedItems.every((item) => item.type === 'marker')
+			) {
+				selection.clearSelection();
+				return;
+			}
+
+			if (
+				[...e.target.childNodes].some(
+					(node) =>
+						node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+				)
+			)
+				return;
+
+			selection.stepBackSelection(true);
 		},
 		[effectsSelection, currentSelection],
 	);

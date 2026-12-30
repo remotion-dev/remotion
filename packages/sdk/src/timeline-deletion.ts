@@ -202,6 +202,7 @@ export const getTimelineDeletion = ({
 		}
 
 		case 'keyframe':
+		case 'marker-prop':
 		case 'sequence-prop':
 		case 'sequence-effect-prop':
 		case 'easing':

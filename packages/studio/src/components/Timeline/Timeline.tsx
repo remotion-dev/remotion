@@ -58,6 +58,7 @@ import {SplitterContainer} from '../Splitter/SplitterContainer';
 import {SplitterLayoutContext} from '../Splitter/SplitterContext';
 import {SplitterElement} from '../Splitter/SplitterElement';
 import {SplitterHandle} from '../Splitter/SplitterHandle';
+import {isMarkerSelectionStale} from './pending-markers';
 import {reconcilePendingSequenceSplits} from './pending-sequence-splits';
 import {SequencePropsObserver} from './SequencePropsObserver';
 import {shouldShowTrackInTimeline} from './should-show-track-in-timeline';
@@ -111,9 +112,9 @@ import {
 	type TrackDropTarget,
 } from './track-drop';
 import {useAddMarker} from './use-add-marker';
-import {useCompactSeries} from './use-compact-series';
 import {useResolvedStack} from './use-resolved-stack';
 import {useTimelineAssetDrop} from './use-timeline-asset-drop';
+import {useTimelineModel} from './use-timeline-model';
 import {
 	getTimelineRulerFrame,
 	TimelineRulerGestureContext,
@@ -559,40 +560,14 @@ const TimelineSplitter: React.FC<{
 const TimelineInner: React.FC = () => {
 	const activePanel = useContext(ActivePanelContext);
 	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
-	const sequences = Internals.useSequenceManagerSequences();
-	const compactSeries = useCompactSeries();
-	const {canvasContent, compositions} = useContext(
-		Internals.CompositionManager,
-	);
-	const videoConfig = Internals.useUnsafeVideoConfig();
+	const {calculation, canvasContent, compactSeries, sequences, videoConfig} =
+		useTimelineModel();
 	const isStill = useIsStill();
-	const {overrideIdToNodePathMappings} = useContext(
-		Internals.OverrideIdsToNodePathsGettersContext,
-	);
-
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 
 	const previewConnected = previewServerState.type === 'connected';
 	const previewInteractive = previewConnected && isStudioInteractivityEnabled();
 
-	const calculate = useTimelineCalculator();
-	const calculation = useMemo(
-		() =>
-			calculate({
-				sequences: videoConfig === null ? [] : sequences,
-				overrideIdsToNodePaths: overrideIdToNodePathMappings,
-				compositions,
-				showConnectedCompositionChildren: compactSeries,
-			}),
-		[
-			calculate,
-			compactSeries,
-			compositions,
-			overrideIdToNodePathMappings,
-			sequences,
-			videoConfig,
-		],
-	);
 	const previousDisplayRef = useRef<{
 		readonly structure: typeof calculation.structure;
 		readonly tracks: typeof calculation.tracks;
@@ -958,6 +933,14 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
+		if (
+			insertedTrack.sequence.marker &&
+			isMarkerSelectionStale(insertedTrack.sequence.id)
+		) {
+			clearInsertedElementSelection(pendingInsertedElementSelection);
+			return;
+		}
+
 		const layerKey = layerChildrenValue.keys.get(insertedTrack.sequence.id);
 		if (layerKey !== undefined && !layerChildrenValue.collapsed[layerKey]) {
 			layerChildrenValue.toggle(layerKey);
@@ -973,19 +956,22 @@ const TimelineInner: React.FC = () => {
 
 		currentSelection.current.selectItems(
 			[
-				effectIndex === null
+				insertedTrack.sequence.marker
 					? {
-							type: insertedTrack.sequence.marker ? 'marker' : 'sequence',
+							type: 'marker-prop',
+							key: 'children',
 							nodePathInfo: insertedTrack.nodePathInfo,
 						}
-					: {
-							type: 'sequence-effect',
-							i: effectIndex,
-							nodePathInfo: {
-								...insertedTrack.nodePathInfo,
-								auxiliaryKeys: ['effects', String(effectIndex)],
+					: effectIndex === null
+						? {type: 'sequence', nodePathInfo: insertedTrack.nodePathInfo}
+						: {
+								type: 'sequence-effect',
+								i: effectIndex,
+								nodePathInfo: {
+									...insertedTrack.nodePathInfo,
+									auxiliaryKeys: ['effects', String(effectIndex)],
+								},
 							},
-						},
 			],
 			{reveal: true, revealInInspector: effectIndex !== null},
 		);
