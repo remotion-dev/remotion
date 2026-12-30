@@ -103,6 +103,7 @@ import {
 	getPendingSequenceSplits,
 	isSequenceSplitPending,
 } from './Timeline/pending-sequence-splits';
+import {getLayerKeyframeTiming} from './Timeline/sequence-keyframe-timing';
 import {shouldShowTrackInTimeline} from './Timeline/should-show-track-in-timeline';
 import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
@@ -260,7 +261,11 @@ const WebMcpSelectionSync: FC<{
 		} else if (selectedItem.type === 'sequence-effect-prop') {
 			name = `Effect property "${selectedItem.key}"`;
 		} else {
-			name = getKeyframeContextName(selectedItem, track, propStatuses.current);
+			name = getKeyframeContextName(
+				selectedItem,
+				getLayerKeyframeTiming(track.sequence),
+				propStatuses.current,
+			);
 		}
 
 		return formatContextForAgents({
@@ -2271,7 +2276,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 							const range = track
 								? getSelectionCallbackRange(
 										item,
-										track,
+										getLayerKeyframeTiming(track.sequence),
 										field,
 										propStatusesRef.current,
 									)
