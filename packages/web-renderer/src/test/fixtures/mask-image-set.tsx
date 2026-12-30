@@ -6,7 +6,9 @@ export const maskImageSetScene = (reference: boolean) => {
 		const stacked = useCurrentFrame() === 1;
 		const source = reference
 			? `url("${rasterMask}")`
-			: `image-set(url("${rasterMask}") 2x)`;
+			: stacked
+				? `image-set(url("/unselected.png") 1x type("image/unsupported"), url("${rasterMask}") 2x type("image/png"))`
+				: `image-set(url("${rasterMask}") 2x)`;
 		return (
 			<AbsoluteFill style={{backgroundColor: '#ffbb40'}}>
 				<AbsoluteFill

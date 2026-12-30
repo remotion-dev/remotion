@@ -214,8 +214,19 @@ export const handleMask = async ({
 		maskRect.height * scale,
 	);
 
+	const source = await maskImageInfo.resolve();
+	if (!source) {
+		tempContext.clearRect(
+			0,
+			0,
+			tempContext.canvas.width,
+			tempContext.canvas.height,
+		);
+		return;
+	}
+
 	const resource = await getUrlImageResource({
-		src: maskImageInfo.src,
+		src: source.src,
 		sourceProperty: 'mask-image',
 		state: internalState.rasterImageLoaderState,
 	});
@@ -260,7 +271,7 @@ export const handleMask = async ({
 		backgroundSize: maskSize,
 		backgroundPosition: maskPosition,
 		positioningArea: maskRect,
-		intrinsicSize: rasterSize(image, maskImageInfo.density),
+		intrinsicSize: rasterSize(image, source.density),
 	});
 	const {width, height} = tile;
 	const imageLeft = (tile.left - precomposeRect.left) * scale;

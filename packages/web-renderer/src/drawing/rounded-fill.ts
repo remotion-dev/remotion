@@ -297,9 +297,11 @@ export const drawRoundedFill = async ({
 		for (let i = 0; i < backgrounds.length; i++) {
 			if (isLocalLayer(backgrounds[i])) continue;
 			if (!cssGradient || backgrounds.length === 1) return false;
-			const source = parseImageSource(backgrounds[i], window.devicePixelRatio);
-			if (!source) return false;
+			const parsed = parseImageSource(backgrounds[i], window.devicePixelRatio);
+			if (!parsed) return false;
+			const source = await parsed;
 			backgrounds[i] = 'none';
+			if (!source) continue;
 			if (!rasterImageLoaderState.timedOutBackgrounds.has(source.url)) {
 				urls.push({index: i, ...source});
 			}

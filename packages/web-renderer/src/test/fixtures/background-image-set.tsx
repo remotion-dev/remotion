@@ -11,7 +11,7 @@ const Component = () => {
 				'") 2x, url("' +
 				spaceRaster32 +
 				'") 1x)'
-			: 'image-set(url("' + spaceRaster32 + '") 2x)';
+			: 'image-set(url("' + spaceRaster32 + '") 2x type("image/png"))';
 	return (
 		<AbsoluteFill
 			style={{

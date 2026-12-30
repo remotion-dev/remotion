@@ -43,8 +43,8 @@ See [Z-indexing](#z-indexing) for stacking order.
 `background-image` supports linear, radial and conic gradients and raster or self-contained SVG images (same-origin, `data:` or `blob:`), with limited support for repeating gradients.
 You can stack gradients, images and `none`.
 
-For backgrounds and masks, `image-set()` selects a URL based on the device pixel ratio.
-You can use positive resolution descriptors such as `1x` and `2x`. The `type()` hint and gradient candidates are unsupported.
+For backgrounds and masks, `image-set()` selects a URL using supported `type()` hints and the device pixel ratio.
+Positive resolutions such as `1x` and `2x` are supported, but gradient candidates are not.
 
 If an image fails to load, blended stacks and stacks with radial, conic or repeating gradients treat that layer as `none`.
 For a standalone image or a stack of images and linear gradients with normal blending, a failed load can stop the render.

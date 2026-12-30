@@ -7,15 +7,18 @@ import {spaceRaster32} from './fixtures/background-image-url-space';
 import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {compareNativePixels} from './native-reference';
 
-test('selects URL candidates by density without splitting quoted commas', () => {
+test('selects URL candidates by density without splitting quoted commas', async () => {
 	const set =
 		'image-set(url("large") 192dpi, url("a, b).png") 1x, url("other") 2dppx)';
 	expect(parseImageSource(set, 1)).toEqual({url: 'a, b).png', density: 1});
 	for (const ratio of [1.25, 2, 3])
 		expect(parseImageSource(set, ratio)).toEqual({url: 'large', density: 2});
 	expect(
-		parseImageSource('image-set(url("file") type("image/png") 1x)', 1),
-	).toBeNull();
+		await parseImageSource(
+			'image-set(url("skip") 1x type("image/unsupported"), url("file") type("image/png") 1x)',
+			1,
+		),
+	).toEqual({url: 'file', density: 1});
 	expect(
 		parseImageSource('image-set(linear-gradient(red,blue) 1x)', 1),
 	).toBeNull();

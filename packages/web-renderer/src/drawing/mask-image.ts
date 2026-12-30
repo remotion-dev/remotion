@@ -7,10 +7,11 @@ type GradientMaskImageInfo = {
 	value: string;
 };
 
-export type UrlMaskImageInfo = {
+type MaskSource = {
+	resolve: () => Promise<{src: string; density: number} | null>;
+};
+export type UrlMaskImageInfo = MaskSource & {
 	type: 'url';
-	src: string;
-	density: number;
 	maskSize: string;
 	maskRepeat: string;
 	maskPosition: string;
@@ -21,7 +22,7 @@ export type UrlMaskImageInfo = {
 
 type SingleMaskImageInfo =
 	| GradientMaskImageInfo
-	| {type: 'luminance-url'; src: string; density: number}
+	| ({type: 'luminance-url'} & MaskSource)
 	| UrlMaskImageInfo
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
@@ -226,25 +227,28 @@ const parseSingleMaskImage = (
 ): SingleMaskImageInfo => {
 	const source = parseImageSource(maskImageValue, window.devicePixelRatio);
 	if (source !== null) {
-		const {url, density} = source;
-		if (!url) {
-			throw new Error('mask-image: url() must contain a URL');
-		}
-
-		const id = getLocalSvgFragmentId(url, element);
-		if (id !== null && maskImageValue.startsWith('image-set('))
-			throw new Error('Unsupported mask-image fragment in image-set()');
-		if (id !== null) {
-			const resource = getFragmentTarget(element, id);
-			return {
-				type: 'svg-mask',
-				resource: resource instanceof SVGMaskElement ? resource : null,
-			};
+		const isSet = maskImageValue.startsWith('image-set(');
+		if (!isSet && !(source instanceof Promise)) {
+			const id = getLocalSvgFragmentId(source.url, element);
+			if (id !== null) {
+				const resource = getFragmentTarget(element, id);
+				return {
+					type: 'svg-mask',
+					resource: resource instanceof SVGMaskElement ? resource : null,
+				};
+			}
 		}
 
 		return {
-			src: new URL(url, document.baseURI).href,
-			density,
+			resolve: async () => {
+				const selected = await source;
+				if (!selected) return null;
+				const {url, density} = selected;
+				if (!url) throw new Error('mask-image: url() must contain a URL');
+				if (isSet && getLocalSvgFragmentId(url, element) !== null)
+					throw new Error('Unsupported mask-image fragment in image-set()');
+				return {src: new URL(url, document.baseURI).href, density};
+			},
 			...validateUrlMaskImageStyle(computedStyle, layer),
 		};
 	}
