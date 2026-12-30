@@ -337,7 +337,7 @@ The service provider must obtain [Remotion's prior express written approval](#Di
 **Examples**
 
 - A drag-and-drop video editor may let end-users add their own photos and text to a template the editor provides and render the result.
-- A motion graphics service may generate Remotion code from a text prompt and let the end-user edit the code and download the rendered video. The end-user may also export the project after receiving the [license notice](#DownloadFunctionality).
+- A motion graphics service may generate Remotion code from a text prompt and let the end-user edit the code and download the rendered video. To export the project, the end-user must have [their own license](#EndUserCodeAccess) and the service must show the [license notice](#DownloadFunctionality).
 - A cloud rendering service needs Remotion's prior express written approval to let end-users upload their own Remotion projects for rendering.
 
 ### Native application distribution {#NativeAppDistribution}
@@ -350,15 +350,20 @@ In the event that the distributed native application is no longer actively devel
 
 ### End-user code access {#EndUserCodeAccess}
 
-End-users do not need a separate license to customize and render templates or to view, edit, render and download code generated for them within a [rendering service](#RenderingService). End-users do not count toward the service provider's [headcount](#TeamSize) solely because they perform these activities.
+End-users must hold their own [Remotion License](https://remotion.dev/license), independently of any license held by the provider of a service or tool, in either of the following cases.
+
+- They export or download a Remotion project or its source code.
+- They use a skill, plugin, application or other tool that creates, modifies or renders Remotion projects on their behalf in their own workspace.
+
+This applies even if the end-user never manually writes or edits Remotion code. End-users who qualify for the [Free License](#FreeLicense) may use it for these purposes.
+
+End-users do not need a separate license to customize and render templates or to view, edit and render code generated for them within a [rendering service](#RenderingService). They may also download the rendered media. These activities alone do not count toward the service provider's [headcount](#TeamSize).
 
 ### Download functionality and attribution {#DownloadFunctionality}
 
-Before an end-user exports a Remotion project or its source code, the service provider must clearly inform the end-user that they are about to export a Remotion project and that the [Remotion License](https://remotion.dev/license) applies to its use outside the service. The notice must link to the Remotion License. No notice is required when downloading only rendered media.
+Before an end-user exports a Remotion project or its source code, the service provider must clearly inform the end-user that they are about to export a Remotion project and that they need [their own license](#EndUserCodeAccess) to do so. The notice must link to the [Remotion License](https://remotion.dev/license). No notice is required when downloading only rendered media.
 
 The exported code must identify Remotion as the software used to build the project and include a link to the [Remotion licensing page](https://www.remotion.dev/docs/license/pricing).
-
-End-users who use the exported project or source code outside the service must independently meet the licensing requirements that apply to them, including holding a Company License if they do not qualify for the Free License.
 
 ### Going beyond or below licensed usage {#ExceedingUsage}
 
