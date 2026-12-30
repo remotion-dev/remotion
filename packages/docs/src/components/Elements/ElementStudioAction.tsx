@@ -14,8 +14,17 @@ export const ElementStudioAction: React.FC<{
 	readonly loading: boolean;
 	readonly onClick: () => void;
 	readonly posterRef: RefObject<HTMLImageElement | null>;
+	readonly showDragHandle: boolean;
 	readonly sourceCode: string;
-}> = ({buttonLabel, definition, loading, onClick, posterRef, sourceCode}) => {
+}> = ({
+	buttonLabel,
+	definition,
+	loading,
+	onClick,
+	posterRef,
+	showDragHandle,
+	sourceCode,
+}) => {
 	const onDragStart = (event: React.DragEvent<HTMLElement>) => {
 		setStudioDragData({
 			dataTransfer: event.dataTransfer,
@@ -31,28 +40,30 @@ export const ElementStudioAction: React.FC<{
 	return (
 		<div className={styles.studioAction}>
 			<BlueButton
-				className={styles.buttonWithDragHandle}
-				draggable
+				className={showDragHandle ? styles.buttonWithDragHandle : undefined}
+				draggable={showDragHandle}
 				fullWidth
 				loading={loading}
 				onClick={onClick}
-				onDragStart={onDragStart}
+				onDragStart={showDragHandle ? onDragStart : undefined}
 				size="sm"
 				style={{padding: '7px 12px'}}
 			>
 				{buttonLabel}
 			</BlueButton>
-			<div
-				aria-label="Drag into Studio"
-				className={styles.dragHandle}
-				data-tooltip="Drag into Studio"
-				draggable
-				onDragStart={onDragStart}
-			>
-				<span aria-hidden="true" className={styles.dragHandleIcon}>
-					⠿
-				</span>
-			</div>
+			{showDragHandle ? (
+				<div
+					aria-label="Drag into Studio"
+					className={styles.dragHandle}
+					data-tooltip="Drag into Studio"
+					draggable
+					onDragStart={onDragStart}
+				>
+					<span aria-hidden="true" className={styles.dragHandleIcon}>
+						⠿
+					</span>
+				</div>
+			) : null}
 		</div>
 	);
 };

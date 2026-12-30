@@ -73,6 +73,7 @@ export const ElementInstallFallbackModal: React.FC<{
 						loading={isInstalling}
 						onClick={onInstall}
 						posterRef={posterRef}
+						showDragHandle
 						sourceCode={sourceCode}
 					/>
 					{installFailureCount > 1 ? (
