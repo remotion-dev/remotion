@@ -25,7 +25,7 @@ description: Release a new Remotion version
 
 ## Stage npm packages locally
 
-Use the logged-in npm session for [staged publishing](https://docs.npmjs.com/staged-publishing/). Keep building, signing, packaging, staging, verification and promotion local. The maintainer approves the batch and completes 2FA in the browser. Do not run `bun run release` or bare `bun publish.ts`. Both publish directly to `latest` before the checks below.
+Use the logged-in npm session for [staged publishing](https://docs.npmjs.com/staged-publishing/). Keep npm builds, signing, packaging, staging, verification and promotion local. The maintainer approves the batch and completes 2FA in the browser. Do not run `bun run release` or bare `bun publish.ts`. Both publish directly to `latest` before the checks below.
 
 From the repository root after tagging and the Lambda test, create a private scratch directory. Keep its path for the entire release and all retries.
 
@@ -39,7 +39,7 @@ bun publish.ts --list > "$releaseDir/packages.txt"
 bun publish.ts --pack-to="$packDir"
 ```
 
-- Stop on any failed command. Review the package list and `$packDir/manifest.json`. The pack command runs the existing prepublish hooks, Bun dependency rewriting, license and build checks, and signed Windows archive verification. It saves the exact tarballs and checksums without uploading. Keep these bytes through promotion. Tarball uploads skip npm lifecycle hooks, including the Cloud Run image publish hook. Check `us-docker.pkg.dev/remotion-dev/production/render:$releaseVersion` and report any missing image separately.
+- Stop on any failed command. Review the package list and `$packDir/manifest.json`. The pack command runs the existing prepublish hooks, Bun dependency rewriting, license and build checks, and signed Windows archive verification. It saves the exact tarballs and checksums without uploading. Keep these bytes through promotion. Tarball uploads skip npm lifecycle hooks, so [publish the Cloud Run image](#publish-the-cloud-run-image) explicitly before promoting `latest`.
 - Check that the package list matches the intended release and the npm account can publish each package. First-time packages have no previous `latest` to restore. Plan them separately before staging anything. Review existing stages with `npm stage list --json` and resolve conflicting versions or actors. Never approve unrelated items.
 - Run `bun "$stageScript" upload "$packDir"`. For a pilot, append a single package name, then run the full command. The helper checks HEAD against the version tag and manifest, verifies local bytes and previous tags, saves `previous.json`, and uses `npm stage publish` with public access and the temporary tag. It records a receipt beside each archive and skips matching existing stages. It never approves or promotes.
 - On failure, inspect the receipt, `npm stage list --json`, public version, tags and lifecycle status before retrying. An empty receipt records an attempt with unknown outcome. If the stage exists, check the actor, access, tag, version and shasum. Use `npm stage download <id>` in a fresh directory and compare to the original file. For matching bytes only, restore the receipt as `{"<package>":{"stageId":"<id>","version":"<version>","integrity":"<integrity>","shasum":"<shasum>"}}`. Only after verifying absence both on npm and in staging, move that one failed receipt aside and rerun the upload for that package using the saved archive. Never upload a pending or published version again.
@@ -60,6 +60,35 @@ bun publish.ts --pack-to="$packDir"
 - Before promoting `latest`, once all packages are installable, run `bun run publishlambdaartifacts`. It downloads the exact released `@remotion/lambda` package, checks its npm integrity and ZIP checksum, and publishes `arm64.zip`, `arm64.zip.sha256`, and `manifest.json` to `s3://remotionlambda-binaries-<region>/functions/v<version>/` in every region listed in the package's `function-manifests.json`. The Lambda prepublish build generates that metadata from the same settings as `deployFunction()`. Keep the npm package and hosted artifact bytes identical; do not rebuild the ZIP for upload.
   - Require successful public byte verification in every region before promotion. On failure, leave `latest` unchanged, fix the cause, and rerun the same command. Matching existing objects are reused; differing objects are never overwritten. Use `bun run publishlambdaartifacts --check` for verification without AWS writes.
   - The regional buckets must already allow public `s3:GetObject` on `functions/*`. The command does not change bucket policies, ACLs, or lifecycle rules. Provision this prefix when adding a region, and retain old artifacts for pinned deployments. Versions published before this metadata was added, including `4.0.543`, require the original manual publishing procedure.
+
+## Publish the Cloud Run image
+
+After verifying the public npm packages, publish and verify the production image before moving any `latest` tags. This can run alongside Lambda artifact publication.
+
+From the frozen release checkout, confirm `HEAD` matches `v$releaseVersion` and `$packDir/manifest.json`. Build the local runtime and check the same version import that [the publisher](../../../packages/cloudrun/container/submit.mjs) uses to tag the image. Stop if either command fails.
+
+```bash
+image="us-docker.pkg.dev/remotion-dev/production/render:$releaseVersion"
+(
+  cd packages/cloudrun &&
+    bun build.ts &&
+    cd container &&
+    node --input-type=module -e 'import {VERSION} from "remotion/version"; if (VERSION !== process.argv[1]) throw Error("Unexpected version " + VERSION)' "$releaseVersion"
+)
+```
+
+- Before submitting or retrying, check `gcloud builds list --project=remotion-dev --region=global --filter="images=$image" --format=json` and `gcloud artifacts docker images describe "$image" --project=remotion-dev --format='value(image_summary.digest)'`. Wait for any pending or running build for this image and recheck the registry. If the tag exists, verify it below and reuse it. Never overwrite it or treat an authentication or network error as a missing image.
+- Only when the registry confirms the image is absent and no build is pending, running or awaiting propagation, submit the production build from the repository root.
+
+  ```bash
+  (
+    cd packages/cloudrun/container &&
+      CLOUDSDK_CORE_PROJECT=remotion-dev CLOUDSDK_BUILDS_REGION=global ARTIFACT_REGISTRY_ENV=production node submit.mjs
+  ) >> "$releaseDir/cloudrun-build.log" 2>&1
+  ```
+
+- Require a `SUCCESS` build whose `results.images` entry for `$image` matches the registry digest. Verify the public manifest resolves to that digest and the runtime files in the final image layer match `packages/cloudrun/container/dist` byte for byte. Record the build ID and digest in `$releaseDir`.
+- On failure, interruption or mismatch, leave `latest` unchanged. Report the problem and resume from the build history and registry checks without republishing npm packages. Recreate the local runtime from the same tag if needed.
 
 ## Promote and finish the release
 
