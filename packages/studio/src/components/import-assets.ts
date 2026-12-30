@@ -504,8 +504,10 @@ export const importAssets = async ({
 		addedStaticFiles.length = 0;
 	};
 
+	let nextFileIndex = 0;
 	try {
 		for (const file of files) {
+			nextFileIndex++;
 			const contents = await file.arrayBuffer();
 			const bytes = new Uint8Array(contents);
 			const fileType = detectFileType(bytes);
@@ -587,7 +589,6 @@ export const importAssets = async ({
 		}
 
 		notifyAddedStaticFiles();
-		notifyUnsupportedFiles(unsupportedFiles);
 	} catch (error) {
 		showNotification(
 			`Could not add asset: ${
@@ -595,6 +596,30 @@ export const importAssets = async ({
 			}`,
 			4000,
 		);
+	} finally {
+		// A failed insertion stops the batch, but later unsupported files still need
+		// to be reported. Do not read ahead during a successful import.
+		for (const file of files.slice(nextFileIndex)) {
+			if (isSvgFile(file) && svgImportMode === 'inline') {
+				continue;
+			}
+
+			try {
+				const contents = new Uint8Array(await file.arrayBuffer());
+				if (getAssetType({src: file.name, contents}) === null) {
+					unsupportedFiles.push(file.name);
+				}
+			} catch (error) {
+				showNotification(
+					`Could not inspect ${file.name}: ${
+						error instanceof Error ? error.message : String(error)
+					}`,
+					4000,
+				);
+			}
+		}
+
+		notifyUnsupportedFiles(unsupportedFiles);
 	}
 };
 
