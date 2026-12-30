@@ -31,6 +31,7 @@ import {ElementLibraryDialog} from './ElementLibraryDialog';
 import {LibraryFavicon} from './ElementLibraryIcon';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
+import {sectionHeaderRow, staticSectionTitle} from './InspectorPanel/styles';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {useSettings} from './SettingsContext';
@@ -46,20 +47,6 @@ const container: React.CSSProperties = {
 const directory: React.CSSProperties = {
 	maxWidth: 760,
 	margin: '0 auto',
-};
-
-const heading: React.CSSProperties = {
-	color: WHITE,
-	fontSize: 16,
-	fontWeight: 600,
-	lineHeight: '24px',
-	margin: 0,
-};
-
-const savedHeader: React.CSSProperties = {
-	display: 'flex',
-	alignItems: 'center',
-	justifyContent: 'space-between',
 };
 
 const libraryGrid: React.CSSProperties = {
@@ -283,8 +270,8 @@ export const ElementsTab: React.FC = () => {
 			style={container}
 		>
 			<div style={directory}>
-				<div style={savedHeader}>
-					<h2 style={heading}>Saved</h2>
+				<div style={sectionHeaderRow}>
+					<h2 style={staticSectionTitle}>Saved</h2>
 					{canManageLibraries ? (
 						<Button
 							size="compact"
@@ -468,7 +455,7 @@ export const ElementsTab: React.FC = () => {
 				</div>
 				{explore.length > 0 ? (
 					<>
-						<h2 style={{...heading, marginTop: 26}}>Explore</h2>
+						<h2 style={{...staticSectionTitle, marginTop: 26}}>Explore</h2>
 						<div style={libraryGrid}>
 							{explore.map(({bannerUrl, ...library}) => (
 								<div key={library.url} style={libraryItem}>
