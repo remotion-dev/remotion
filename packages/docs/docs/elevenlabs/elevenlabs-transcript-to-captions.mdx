@@ -60,6 +60,8 @@ Each `"word"` entry becomes one caption. `start` and `end` are measured in secon
 
 Entries with `type: "audio_event"` are skipped. Entries with `type: "spacing"` do not produce captions, but their start times are used as the start times of the following words.
 
+Every word after the first one starts with a space. If the transcript contains [Chinese or Japanese](/docs/captions/create-tiktok-style-captions#chinese-and-japanese), a word only starts with a space if a `"spacing"` entry comes before it.
+
 #### JSON export<AvailableFrom v="4.0.530" />
 
 You can also pass a JSON transcript exported from ElevenLabs. It must contain a `language_code` field (which can be `null`) and a `segments` array:

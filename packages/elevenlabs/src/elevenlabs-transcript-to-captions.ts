@@ -10,6 +10,8 @@ export type ElevenLabsTranscriptToCaptionsOutput = {
 	captions: Caption[];
 };
 
+const hanOrKana = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
 const seconds = z.number().check(z.nonnegative());
 const sttWord = z.object({
 	text: z.string(),
@@ -102,7 +104,10 @@ export const elevenLabsTranscriptToCaptions = ({
 	}
 
 	const {words} = z.parse(stt, transcript);
+	// ElevenLabs returns no "spacing" entries between Chinese and Japanese words.
+	const keepOriginalSpacing = words.some(({text}) => hanOrKana.test(text));
 	let isFirst = true;
+	let spacingSinceLastWord = false;
 	for (let i = 0; i < words.length; i++) {
 		const entry = words[i];
 		if (entry.end < entry.start) {
@@ -112,6 +117,7 @@ export const elevenLabsTranscriptToCaptions = ({
 		}
 
 		if (entry.type !== 'word') {
+			spacingSinceLastWord ||= entry.type === 'spacing';
 			continue;
 		}
 
@@ -120,7 +126,8 @@ export const elevenLabsTranscriptToCaptions = ({
 		const startMs =
 			!isFirst && hasSpacing ? prevEntry.start * 1000 : entry.start * 1000;
 		const endMs = entry.end * 1000;
-		const text = isFirst ? entry.text : ` ${entry.text}`;
+		const addSpace = !isFirst && (spacingSinceLastWord || !keepOriginalSpacing);
+		const text = addSpace ? ` ${entry.text}` : entry.text;
 		captions.push({
 			confidence: null,
 			startMs,
@@ -129,6 +136,7 @@ export const elevenLabsTranscriptToCaptions = ({
 			timestampMs: (startMs + endMs) / 2,
 		});
 		isFirst = false;
+		spacingSinceLastWord = false;
 	}
 
 	return {captions};
