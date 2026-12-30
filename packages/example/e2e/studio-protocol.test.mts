@@ -376,6 +376,20 @@ const CloseupPlaceholder = () => {
 			'https://www.remotion.dev/elements?remotion-studio=true&docusaurus-theme=dark',
 		]);
 		expect(context.pages()).toHaveLength(2);
+		const officialFrame = officialElementsIframe.contentFrame();
+		await officialFrame
+			.getByRole('button', {name: 'Install in Studio'})
+			.click();
+		await expect(officialFrame.locator('#status')).toContainText(
+			'"compositionId":"MyComp"',
+		);
+		const dialog = studioPage.getByRole('dialog', {
+			name: 'Install Protocol Element',
+		});
+		await expect(
+			dialog.getByRole('button', {name: 'Current composition'}),
+		).toHaveAttribute('aria-pressed', 'true');
+		await dialog.getByRole('button', {name: 'Cancel'}).click();
 		await closeElements.click();
 		await expect(studioPage).toHaveURL(`${studioUrl}/MyComp`);
 		await studioPage.setViewportSize({width: 1440, height: 800});
@@ -426,9 +440,6 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(installInStudio).toBeVisible();
 		studioProtocolRequests.length = 0;
-		const dialog = studioPage.getByRole('dialog', {
-			name: 'Install Protocol Element',
-		});
 		const compositionPanel = studioPage.getByRole('region', {
 			name: 'Left panel',
 		});
@@ -552,8 +563,9 @@ const CloseupPlaceholder = () => {
 		);
 		expect(compositionSource).toContain('protocol-element.element');
 		expect(fs.readFileSync(installedAsset)).toEqual(Buffer.from([0, 1, 2]));
+		expect(compositionSource).toMatch(/translate:\s*['"]320px 300px['"]/);
 		expect(compositionSource).toMatch(
-			/<Sequence\b(?=[^>]*\bfrom=\{45\})(?=[^>]*\bdurationInFrames=\{30\})[^>]*>\s*<ProtocolElement\s+assetSrc=\{staticFile\(["']protocol-element\/data\.bin["']\)\}\s*\/>\s*<\/Sequence>/,
+			/<Sequence\b(?=[^>]*\bfrom=\{0\})(?=[^>]*\bdurationInFrames=\{30\})[^>]*>\s*<ProtocolElement\s+assetSrc=\{staticFile\(["']protocol-element\/data\.bin["']\)\}\s*\/>\s*<\/Sequence>/,
 		);
 
 		const suppliedSource = fs.readFileSync(elementFile, 'utf8');

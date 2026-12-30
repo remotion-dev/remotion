@@ -342,9 +342,8 @@ export const ElementInstallConfirmation: React.FC<{
 		Internals.CompositionManager,
 	);
 	const {activeId, dispatch} = useContext(EditorPanelsContext);
-	const {panel, compositionId, getView} = useElementInstallTarget(
-		request.compositionId,
-	);
+	const {panel} = useElementInstallTarget(request.compositionId);
+	const resolved = Internals.useResolvedVideoConfig(request.compositionId);
 	const selectComposition = useSelectComposition();
 	const {getPortal} = useZIndex();
 	const [mode, setMode] = useState<'current-composition' | 'new-composition'>(
@@ -357,8 +356,10 @@ export const ElementInstallConfirmation: React.FC<{
 	const [newCompositionValues, setNewCompositionValues] =
 		useState<NewCompositionFormValues>(() => {
 			const currentCompositionMetadata =
-				compositionId !== null && compositionId === request.compositionId
-					? getView().metadata
+				request.compositionId !== null &&
+				(resolved?.type === 'success' ||
+					resolved?.type === 'success-and-refreshing')
+					? resolved.result
 					: null;
 			const elementComponentName =
 				StudioProtocolInternals.getElementComponentNameFromSourceCode(
@@ -805,7 +806,8 @@ export const ElementInstallConfirmation: React.FC<{
 					);
 				} else if (
 					panel.id !== activeId ||
-					canvasContent?.type === 'elements'
+					canvasContent?.type !== 'composition' ||
+					canvasContent.compositionId !== destination.compositionId
 				) {
 					dispatch({
 						type: 'open',

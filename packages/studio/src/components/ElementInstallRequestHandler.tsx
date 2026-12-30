@@ -31,8 +31,7 @@ import {useResolvedStack} from './Timeline/use-resolved-stack';
 
 export const ElementInstallRequestHandler: FC = () => {
 	const {compositions} = useContext(Internals.CompositionManager);
-	const {compositionId: currentCompositionId, getView} =
-		useElementInstallTarget(null);
+	const {compositionId: currentCompositionId} = useElementInstallTarget(null);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const selectedModal = useContext(SelectedModalContext);
 	const selectedModalRef = useRef(selectedModal);
@@ -251,32 +250,9 @@ export const ElementInstallRequestHandler: FC = () => {
 
 	useEffect(() => {
 		return subscribeToElementInstallRequests((request) => {
-			const shouldAddCompositionDefaults =
-				request.source.type !== 'drag-and-drop' &&
-				request.compositionFile !== null &&
-				request.compositionId !== null;
-			const {frame, metadata: config} = getView();
-			const requestWithDefaults = shouldAddCompositionDefaults
-				? {
-						...request,
-						from: request.from ?? frame,
-						position:
-							request.position ??
-							getElementPositionForDrop({
-								dimensions: request.element.dimensions,
-								dropPosition:
-									config === null
-										? null
-										: {
-												centerX: config.width / 2,
-												centerY: config.height / 2,
-											},
-							}),
-					}
-				: request;
-			setPendingRequests((requests) => [...requests, requestWithDefaults]);
+			setPendingRequests((requests) => [...requests, request]);
 		});
-	}, [getView]);
+	}, []);
 
 	useEffect(() => {
 		if (!canInstallElement || showingExperimentalNotice) {
@@ -351,7 +327,10 @@ export const ElementInstallRequestHandler: FC = () => {
 								compositionFile: activeRequest.compositionFile,
 								compositionId: activeRequest.compositionId,
 							};
-				const [newPreflight, currentPreflight] = await Promise.all([
+				const placeAtStart =
+					currentDestination !== null &&
+					activeRequest.source.type !== 'drag-and-drop';
+				const [newPreflight, currentPreflight, config] = await Promise.all([
 					prepareElementInstall({
 						installationName: null,
 						destination: {
@@ -371,6 +350,11 @@ export const ElementInstallRequestHandler: FC = () => {
 								},
 								element: activeRequest.element,
 							}),
+					placeAtStart
+						? Internals.resolveCompositionsRef.current?.resolveComposition(
+								currentDestination.compositionId,
+							)
+						: null,
 				]);
 				if (canceled) {
 					return;
@@ -417,7 +401,18 @@ export const ElementInstallRequestHandler: FC = () => {
 					missingPackages,
 					newPlan: newPreflight.plan,
 					onClose: closeElementInstallDialog,
-					request: activeRequest,
+					request: placeAtStart
+						? {
+								...activeRequest,
+								from: 0,
+								position: getElementPositionForDrop({
+									dimensions: activeRequest.element.dimensions,
+									dropPosition: config
+										? {centerX: config.width / 2, centerY: config.height / 2}
+										: null,
+								}),
+							}
+						: activeRequest,
 					sourceIsUnverified,
 					sourceLabel,
 				});

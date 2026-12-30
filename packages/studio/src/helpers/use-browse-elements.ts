@@ -24,7 +24,6 @@ export const useBrowseElements = () => {
 			const content: ElementsContent = {
 				type: 'elements',
 				libraryUrl,
-				targetCompositionId: null,
 			};
 			if (split) {
 				dispatch({
@@ -37,20 +36,10 @@ export const useBrowseElements = () => {
 				return;
 			}
 
-			const destination = existing ?? panel;
-			const localTarget =
-				selected?.type === 'composition'
-					? selected.compositionId
-					: selected?.type === 'elements'
-						? selected.targetCompositionId
-						: null;
 			dispatch({
 				type: 'open',
-				panelId: destination.id,
-				content:
-					destination.id === panel.id
-						? {...content, targetCompositionId: localTarget}
-						: content,
+				panelId: (existing ?? panel).id,
+				content,
 				index: null,
 			});
 		},

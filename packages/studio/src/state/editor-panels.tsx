@@ -10,12 +10,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {
-	type CanvasContent,
-	Internals,
-	type PreviewSize,
-	type VideoConfig,
-} from 'remotion';
+import {type CanvasContent, Internals, type PreviewSize} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
 import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
@@ -32,10 +27,6 @@ import {getSavedCollapsedState, type SidebarCollapsedState} from './sidebar';
 type TabView = {
 	readonly videoId: string;
 	readonly frame: number;
-	readonly metadata: Pick<
-		VideoConfig,
-		'durationInFrames' | 'width' | 'height' | 'fps'
-	> | null;
 	readonly zoom: number | null;
 	readonly preview: PreviewSize;
 };
@@ -43,7 +34,6 @@ type TabView = {
 export type ElementsContent = {
 	readonly type: 'elements';
 	readonly libraryUrl: string | null;
-	readonly targetCompositionId: string | null;
 };
 
 type TabContent = Exclude<CanvasContent, {type: 'elements'}> | ElementsContent;
@@ -67,7 +57,6 @@ const createTab = (
 				type: 'elements',
 				tabId,
 				libraryUrl: null,
-				targetCompositionId: null,
 			}
 		);
 	}
@@ -148,10 +137,6 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 				type: 'elements',
 				libraryUrl:
 					typeof item.libraryUrl === 'string' ? item.libraryUrl : null,
-				targetCompositionId:
-					typeof item.targetCompositionId === 'string'
-						? item.targetCompositionId
-						: null,
 			};
 		} else if (item.type === 'settings' || item.type === 'new') {
 			content = {type: item.type};
@@ -221,7 +206,7 @@ const initialWorkspace = (): Workspace => {
 							Number.isFinite(view.preview?.translation?.x) &&
 							Number.isFinite(view.preview?.translation?.y)
 						) {
-							views[key] = {...view, metadata: null};
+							views[key] = view;
 						}
 					}
 
@@ -449,19 +434,10 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 		case 'apply-rename': {
 			if (!panel.pendingRenames.includes(action.rename)) return state;
 			const {from, to} = action.rename;
-			const rename = <T extends CanvasContent | ElementsContent>(tab: T) => {
-				if (
-					tab.type === 'elements' &&
-					'targetCompositionId' in tab &&
-					tab.targetCompositionId === from
-				) {
-					return {...tab, targetCompositionId: to};
-				}
-
-				return tab.type === 'composition' && tab.compositionId === from
+			const rename = <T extends CanvasContent>(tab: T) =>
+				tab.type === 'composition' && tab.compositionId === from
 					? {...tab, compositionId: to}
 					: tab;
-			};
 
 			const oldKey = getTabKey({type: 'composition', compositionId: from});
 			const newKey = getTabKey({type: 'composition', compositionId: to});
