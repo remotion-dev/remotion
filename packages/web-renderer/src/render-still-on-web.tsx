@@ -232,6 +232,7 @@ async function internalRenderImagesOnWeb<
 		}
 
 		if (index > 0) {
+			checkForError(errorHolder);
 			timeUpdater.current!.update(frame);
 		}
 
