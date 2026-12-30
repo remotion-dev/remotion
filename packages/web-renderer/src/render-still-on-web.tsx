@@ -260,7 +260,7 @@ async function internalRenderImagesOnWeb<
 
 		const {canvas} = capturedFrame;
 
-		const assets = collectAssets.current!.collectAssets();
+		const assets = collectAssets();
 		if (onArtifact) {
 			await artifactsHandler.handle({
 				imageData: canvas,
