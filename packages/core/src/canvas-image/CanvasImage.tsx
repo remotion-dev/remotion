@@ -416,6 +416,15 @@ const CanvasImageContent = forwardRef<
 			let continued = false;
 			let cancelWaitForNextFrame: () => void = () => undefined;
 
+			const markPresented = () => {
+				if (pendingLoadHandleRef.current === null) {
+					return;
+				}
+
+				dispatchLoad({type: 'presented'});
+				releasePendingLoadDelay();
+			};
+
 			const continueRenderOnce = () => {
 				if (continued) {
 					return;
@@ -438,8 +447,7 @@ const CanvasImageContent = forwardRef<
 				try {
 					if (onErrorRef.current) {
 						onErrorRef.current(error);
-						dispatchLoad({type: 'presented'});
-						releasePendingLoadDelay();
+						markPresented();
 					} else {
 						cancelRender(error);
 					}
@@ -484,8 +492,7 @@ const CanvasImageContent = forwardRef<
 								}
 
 								continueRenderOnce();
-								dispatchLoad({type: 'presented'});
-								releasePendingLoadDelay();
+								markPresented();
 							},
 						});
 					}
@@ -498,8 +505,7 @@ const CanvasImageContent = forwardRef<
 					if (onErrorRef.current) {
 						onErrorRef.current(err as Error);
 						continueRenderOnce();
-						dispatchLoad({type: 'presented'});
-						releasePendingLoadDelay();
+						markPresented();
 					} else {
 						cancelRender(err);
 					}
