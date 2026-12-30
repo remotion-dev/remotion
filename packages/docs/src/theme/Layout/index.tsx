@@ -1,7 +1,11 @@
 import {useHistory, useLocation} from '@docusaurus/router';
 import type {WrapperProps} from '@docusaurus/types';
 import '@remotion/promo-pages/dist/tailwind.css';
-import {isInsideStudio} from '@remotion/studio-protocol';
+import {
+	isInsideStudio,
+	registerBackHandler,
+	reportLibraryUrl,
+} from '@remotion/studio-protocol';
 import Layout from '@theme-original/Layout';
 import type LayoutType from '@theme/Layout';
 import {useCrawlChatSidePanel} from 'crawlchat-client';
@@ -13,6 +17,9 @@ import React, {
 } from 'react';
 
 type Props = WrapperProps<typeof LayoutType>;
+
+const isElementsPage = (pathname: string) =>
+	pathname === '/elements' || pathname.startsWith('/elements/');
 
 const CRAWLCHAT_SCRIPT_ID = 'crawlchat-script';
 
@@ -51,14 +58,13 @@ const LayoutWithCrawlChat = (props: Props): ReactNode => {
 };
 
 const LayoutWrapper = (props: Props): ReactNode => {
-	const {pathname, search} = useLocation();
+	const history = useHistory();
+	const {pathname, search, hash} = useLocation();
 	const [isStudioElementsEmbed, setIsStudioElementsEmbed] = useState(false);
 
 	useLayoutEffect(() => {
 		// Client-side navigation drops the iframe's ?remotion-studio=true parameter.
-		const isEmbedded =
-			isInsideStudio() &&
-			(pathname === '/elements' || pathname.startsWith('/elements/'));
+		const isEmbedded = isInsideStudio() && isElementsPage(pathname);
 		const isCaptionPicker =
 			isEmbedded &&
 			new URLSearchParams(search).get('remotion-studio-context') === 'captions';
@@ -73,6 +79,31 @@ const LayoutWrapper = (props: Props): ReactNode => {
 			);
 		};
 	}, [pathname, search]);
+
+	useEffect(() => {
+		if (isStudioElementsEmbed && isElementsPage(pathname)) {
+			reportLibraryUrl();
+		}
+	}, [isStudioElementsEmbed, pathname, search, hash]);
+
+	useEffect(() => {
+		if (!isStudioElementsEmbed) {
+			return;
+		}
+
+		return registerBackHandler((url) => {
+			const target = new URL(url);
+			if (!isElementsPage(target.pathname)) {
+				return;
+			}
+
+			history.replace({
+				pathname: target.pathname,
+				search: target.search,
+				hash: target.hash,
+			});
+		});
+	}, [history, isStudioElementsEmbed]);
 
 	if (isStudioElementsEmbed) {
 		return <Layout {...props} noFooter />;
