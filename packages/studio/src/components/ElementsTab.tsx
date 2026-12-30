@@ -10,7 +10,6 @@ import {
 	WHITE,
 	WHITE_ALPHA_05,
 	WHITE_ALPHA_10,
-	WHITE_ALPHA_40,
 } from '../helpers/colors';
 import {curatedElementLibraries} from '../helpers/element-libraries';
 import {useElementLibraryImages} from '../helpers/element-library-images';
@@ -192,23 +191,6 @@ const LibraryCard: React.FC<{
 				)}
 			</span>
 			<span style={{...label, paddingRight: canManageLibraries ? 40 : 12}}>
-				{draggable ? (
-					<svg
-						aria-hidden
-						width="8"
-						height="14"
-						viewBox="0 0 8 14"
-						fill={WHITE_ALPHA_40}
-						style={{flexShrink: 0, cursor: 'grab'}}
-					>
-						<circle cx="1.5" cy="2" r="1.25" />
-						<circle cx="6.5" cy="2" r="1.25" />
-						<circle cx="1.5" cy="7" r="1.25" />
-						<circle cx="6.5" cy="7" r="1.25" />
-						<circle cx="1.5" cy="12" r="1.25" />
-						<circle cx="6.5" cy="12" r="1.25" />
-					</svg>
-				) : null}
 				<LibraryFavicon
 					candidates={images?.favicons ?? []}
 					color={LIGHT_TEXT}
