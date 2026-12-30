@@ -1926,6 +1926,10 @@ export const calculateTransforms = ({
 
 	return {
 		restore,
+		changesPlane: () =>
+			transforms[0].matrices.some(
+				(m) => m.m13 !== 0 || m.m23 !== 0 || m.m43 !== 0,
+			),
 		ownTransformOnly:
 			!hasMotionPath &&
 			transforms.length === 1 &&

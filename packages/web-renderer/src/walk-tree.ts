@@ -21,7 +21,7 @@ import {
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {needsOverflowClip} from './drawing/overflow-clip';
-import {getProjectedFill} from './drawing/process-node';
+import {getProjectedFill, getTexturePlacement} from './drawing/process-node';
 import {
 	sortPlanes,
 	splitPolygon,
@@ -96,6 +96,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	snapTextures,
 	projectedOrigin,
 	interleavedGroups,
 	visibility,
@@ -107,6 +108,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	snapTextures: boolean;
 	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
@@ -539,9 +541,19 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			// Snapping a child independently can put it behind its own parent.
+			// Only a face with its own depth transform needs a separate plane.
+			const snap = snapTextures && !projectedOrigin;
+			const onParentPlane = snap && !transforms.changesPlane();
+			const solid = onParentPlane ? null : fill;
+			const texture =
+				snap && !onParentPlane && !preserve3d && !fill
+					? getTexturePlacement(element, transforms, null)
+					: null;
 			const {left, top, right, bottom} =
-				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+				solid?.dimensions ?? transforms.dimensions;
+			const matrix =
+				solid?.matrix ?? texture?.measure ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

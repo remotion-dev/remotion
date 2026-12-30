@@ -318,7 +318,7 @@ const rebaseProjectedOrigin = (
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
-const getTexturePlacement = (
+export const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 	origin: ProjectedOrigin | null,
