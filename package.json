@@ -57,9 +57,9 @@
 		"checkskills": "bun packages/skills/scripts/sync-agent-skills.ts --check && bun packages/skills/scripts/sync-embedded-skills.ts --check && bun packages/skills/scripts/sync-readme.ts --check && bun run validateskills",
 		"syncskills": "bun packages/skills/scripts/sync-agent-skills.ts && bun packages/skills/scripts/sync-embedded-skills.ts && bun packages/skills/scripts/sync-readme.ts",
 		"validateskills": "bun packages/skills/scripts/validate-links.ts",
-		"cleantypes": "rm -rf packages/**/tsconfig.tsbuildinfo && rm -f packages/tsconfig.tsbuildinfo",
-		"clean": "turbo run clean && rm -rf packages/**/dist && rm -rf .cache && rm -rf packages/**/tsconfig.tsbuildinfo && rm -f packages/tsconfig.tsbuildinfo && rm -rf packages/**/.turbo && rm -rf .turbo",
-		"cleanall": "turbo run clean && rm -rf packages/**/dist && rm -rf packages/**/node_modules && rm -rf node_modules && rm -rf .cache && rm -rf packages/**/tsconfig.tsbuildinfo && rm -f packages/tsconfig.tsbuildinfo && rm -rf packages/**/.turbo && rm -rf .turbo",
+		"cleantypes": "bun scripts/clean-types.ts",
+		"clean": "turbo run clean && bun run cleantypes && rm -rf packages/**/dist .cache packages/**/.turbo .turbo",
+		"cleanall": "bun run clean && rm -rf packages/**/node_modules node_modules",
 		"prepare": "git config core.hooksPath .githooks"
 	},
 	"engines": {
