@@ -4,7 +4,7 @@ import {Internals} from 'remotion';
 import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {BLACK} from '../../helpers/colors';
+import {WHITE} from '../../helpers/colors';
 import {
 	getDefaultOpenInTarget,
 	getGitSourceName,
@@ -13,7 +13,6 @@ import {
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {openOriginalPositionInEditor} from '../../helpers/open-in-editor';
-import {Checkmark} from '../../icons/Checkmark';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
@@ -46,13 +45,10 @@ const markerColors = {
 	Pink: '#ff375f',
 };
 const swatch: React.CSSProperties = {
-	display: 'inline-flex',
-	alignItems: 'center',
-	justifyContent: 'center',
+	display: 'inline-block',
 	width: 11.2,
 	height: 11.2,
 	borderRadius: '50%',
-	color: BLACK,
 };
 
 const action = (
@@ -70,6 +66,16 @@ const action = (
 	quickSwitcherLabel: null,
 	subMenu: null,
 });
+
+export const getMarkerSectionMenuItems = () => [
+	action('about-markers', 'About Markers', () => {
+		window.open(
+			'https://www.remotion.dev/docs/studio/markers',
+			'_blank',
+			'noopener,noreferrer',
+		);
+	}),
+];
 
 export const getMarkerTimes = (
 	{
@@ -162,7 +168,7 @@ export const useMarkerContextMenu = () => {
 			};
 
 			const colorTargets = getColorTargets();
-			const {controls, marker, documentationLink} = track.sequence;
+			const {controls, marker} = track.sequence;
 			const isRange = (marker?.durationInFrames ?? 1) > 1;
 			const single = items.length === 1 ? items[0] : null;
 			const canEdit = canEditSource && items.length > 0;
@@ -212,6 +218,9 @@ export const useMarkerContextMenu = () => {
 			const colorItems: SelectionItem[] = [];
 			if (canEdit && controls && colorTargets.length > 0) {
 				for (const [label, value] of Object.entries(markerColors)) {
+					const selected = colorTargets.every(
+						(target) => target.color === value,
+					);
 					colorItems.push({
 						...action(value, label, () =>
 							saveChanges(
@@ -232,11 +241,13 @@ export const useMarkerContextMenu = () => {
 							),
 						),
 						leftItem: (
-							<span style={{...swatch, backgroundColor: value}}>
-								{colorTargets.every((target) => target.color === value) ? (
-									<Checkmark size={8} />
-								) : null}
-							</span>
+							<span
+								style={{
+									...swatch,
+									backgroundColor: value,
+									outline: selected ? `2px solid ${WHITE}` : 'none',
+								}}
+							/>
 						),
 					});
 				}
@@ -303,14 +314,6 @@ export const useMarkerContextMenu = () => {
 						} catch (err) {
 							showNotification((err as Error).message, 3000);
 						}
-					}),
-				);
-			}
-
-			if (documentationLink) {
-				sourceItems.push(
-					action('open-marker-docs', 'Open marker docs', () => {
-						window.open(documentationLink, '_blank', 'noopener,noreferrer');
 					}),
 				);
 			}

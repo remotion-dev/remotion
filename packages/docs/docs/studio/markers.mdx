@@ -48,15 +48,19 @@ The inspector highlights the row only when the whole marker is selected.
 
 Expand "Markers" in the composition inspector to see each marker's color, comment and time in frame order.
 
-Click a marker in the inspector to jump to its first frame and select all the comment text.
+Click a marker's time or comment in the inspector to jump to its first frame and select all the comment text.
 Type to replace it, or click again to place the cursor inside the comment.
 Click another marker to save your changes and select the next comment.
 
 Click a marker on the timeline to select the whole marker.
 To jump to the last frame of a range, right-click it and choose "Go to end".
 
+With one whole marker selected and the "Markers" section open, press <kbd>↓</kbd> or <kbd>↑</kbd> to select the next or previous marker and jump to its first frame.
+Then press <kbd>Enter</kbd> to edit its comment.
+
 Right-click a marker in the inspector or on the timeline to edit or copy its comment or change its color.
-At the top of the menu, choose "Open marker docs" to view the documentation or "Copy context for agents" to copy the marker's source location.
+Choose "Copy context for agents" to copy the marker's source location.
+To open this guide from Studio, right-click the "Markers" heading in the inspector and choose "About Markers".
 
 ### Delete a marker
 
@@ -67,8 +71,9 @@ You can also choose "Delete marker" from the marker's menu in the inspector.
 
 ## Colors
 
-Select a marker in the composition inspector, then click its colored icon to choose a preset.
-If you select multiple markers, the preset applies to all of them.
+Click a marker's colored icon in the composition inspector to choose a preset.
+A white outline indicates the current color.
+If you select multiple markers, click any selected marker's icon to change all of their colors at once.
 You can also right-click a marker on the timeline and choose "Color".
 For a custom color, set the [`color` prop](/docs/marker#color) in your code.
 

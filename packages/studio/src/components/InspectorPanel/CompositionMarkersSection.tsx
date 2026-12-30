@@ -1,5 +1,11 @@
 import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
-import React, {useContext, useLayoutEffect, useMemo, useRef} from 'react';
+import React, {
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+} from 'react';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {
 	LIGHT_TEXT,
@@ -15,6 +21,7 @@ import {
 } from '../../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {isCompositionStill} from '../../helpers/is-composition-still';
+import {useKeybinding} from '../../helpers/use-keybinding';
 import {EllipsisIcon} from '../../icons/ellipsis';
 import {MarkerIcon} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
@@ -36,6 +43,7 @@ import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {
 	getTimelineSelectionInteraction,
 	getTimelineSelectionKey,
+	isTimelineSelectionModifierEvent,
 	TIMELINE_HOVER_BACKGROUND,
 	TIMELINE_SELECTED_BACKGROUND,
 	TimelineSelectionOrderProvider,
@@ -46,6 +54,7 @@ import {
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {
+	getMarkerSectionMenuItems,
 	getMarkerTimes,
 	useMarkerContextMenu,
 } from '../Timeline/use-marker-context-menu';
@@ -83,6 +92,10 @@ const selectedRow: React.CSSProperties = {
 };
 
 const header: React.CSSProperties = {
+	gridArea: '1 / 1',
+	alignSelf: 'start',
+	zIndex: 1,
+	pointerEvents: 'none',
 	display: 'flex',
 	alignItems: 'center',
 	minHeight: COMPACT_CONTROL_ROW_HEIGHT,
@@ -97,7 +110,7 @@ const markerButton: React.CSSProperties = {
 	cursor: 'default',
 	display: 'block',
 	margin: 0,
-	padding: 0,
+	padding: `${COMPACT_CONTROL_ROW_HEIGHT}px 0 0`,
 	color: 'inherit',
 	width: '100%',
 	textAlign: 'left',
@@ -166,6 +179,7 @@ const useInspectorMarkers = () => {
 				...marker,
 				index,
 				selection,
+				buttonRef: React.createRef<HTMLButtonElement>(),
 				time: times.map(({position}) => format(position)).join(' – '),
 				goToStart: times[0].goTo,
 			};
@@ -186,6 +200,7 @@ const MarkerRow: React.FC<{
 	readonly canEdit: boolean;
 }> = React.memo(({marker, getMarkerMenuItems, canEdit}) => {
 	const {
+		buttonRef,
 		track,
 		children: comment,
 		name,
@@ -197,12 +212,12 @@ const MarkerRow: React.FC<{
 	const {selected, selectedMarkers, commentSelection, onSelect, selectItem} =
 		useTimelineMarkerSelection(selection?.nodePathInfo ?? null);
 	const rowRef = useRef<HTMLDivElement>(null);
-	const markerButtonRef = useRef<HTMLButtonElement>(null);
 	const focusAfterDone = useRef(false);
 	const textRef = useRef<HTMLSpanElement>(null);
 	const single = selected && selectedMarkers.length === 1;
-	const showControls = selected && canEdit && Boolean(track?.sequence.controls);
-	const editing = showControls && commentSelection !== null;
+	const canEditMarker =
+		canEdit && selection !== null && Boolean(track?.sequence.controls);
+	const editing = selected && canEditMarker && commentSelection !== null;
 	const content = comment ?? name ?? (track === null ? 'Adding marker…' : null);
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 
@@ -213,23 +228,21 @@ const MarkerRow: React.FC<{
 
 		if (!editing && focusAfterDone.current) {
 			focusAfterDone.current = false;
-			markerButtonRef.current?.focus({preventScroll: true});
+			buttonRef.current?.focus({preventScroll: true});
 		}
-	}, [single, editing, marker.index]);
+	}, [single, editing, marker.index, buttonRef]);
 
 	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
-		const items = selected ? selectedMarkers : selection ? [selection] : [];
-		return getMarkerMenuItems({items, track, menuType});
-	};
-
-	const getItems = () => {
 		if ((!selected || commentSelection) && selection) {
 			onSelect({mode: 'replace'});
 		}
 
-		return getMenu('inspector');
+		const items = selected ? selectedMarkers : selection ? [selection] : [];
+		return getMarkerMenuItems({items, track, menuType});
 	};
+
+	const getInspectorMenu = () => getMenu('inspector');
 
 	const glyph = (
 		<MarkerIcon
@@ -239,9 +252,9 @@ const MarkerRow: React.FC<{
 		/>
 	);
 	const markerHeader = (
-		<span style={header}>
+		<div style={editing ? {...header, pointerEvents: 'auto'} : header}>
 			<span style={iconContainer}>
-				{showControls ? (
+				{canEditMarker ? (
 					<ActionTooltip
 						label="Change marker color"
 						shortcut={null}
@@ -264,7 +277,7 @@ const MarkerRow: React.FC<{
 				)}
 			</span>
 			<span style={timecode}>{time}</span>
-			{single && showControls ? (
+			{single && canEditMarker ? (
 				<InlineDropdown
 					placement="cursor"
 					style={sectionHeaderActionStyle}
@@ -274,14 +287,14 @@ const MarkerRow: React.FC<{
 							svgProps={{style: sectionHeaderActionIcon}}
 						/>
 					)}
-					getItems={getItems}
+					getItems={getInspectorMenu}
 					variant={null}
 					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 					aria-label="Marker actions"
 					aria-haspopup="menu"
 				/>
 			) : null}
-		</span>
+		</div>
 	);
 
 	return (
@@ -293,8 +306,11 @@ const MarkerRow: React.FC<{
 			className={selected ? '__remotion-selected-marker' : HOVERABLE_CLASS_NAME}
 			style={selected && !commentSelection ? selectedRow : row}
 		>
-			<ContextMenu getItems={getItems} style={{color: 'inherit'}}>
-				{showControls ? markerHeader : null}
+			<ContextMenu
+				getItems={getInspectorMenu}
+				style={{color: 'inherit', display: 'grid'}}
+			>
+				{markerHeader}
 				{editing ? null : (
 					<ClippedTextTooltip
 						label={text}
@@ -302,10 +318,15 @@ const MarkerRow: React.FC<{
 						delay={500}
 						dismissOnClick
 						shortcut={null}
-						triggerStyle={{display: 'block', color: 'inherit'}}
+						triggerStyle={{
+							display: 'block',
+							color: 'inherit',
+							gridArea: '1 / 1',
+							minWidth: 0,
+						}}
 					>
 						<button
-							ref={markerButtonRef}
+							ref={buttonRef}
 							type="button"
 							className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 							aria-pressed={selected}
@@ -315,7 +336,7 @@ const MarkerRow: React.FC<{
 								const interaction = getTimelineSelectionInteraction(event);
 								if (interaction.mode === 'replace') {
 									goToStart?.();
-									if (selection && canEdit && track?.sequence.controls) {
+									if (canEditMarker) {
 										selectItem({
 											type: 'marker-prop',
 											key: 'children',
@@ -329,7 +350,6 @@ const MarkerRow: React.FC<{
 							}}
 							style={markerButton}
 						>
-							{showControls ? null : markerHeader}
 							<span
 								ref={textRef}
 								style={{
@@ -365,12 +385,15 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canEdit =
 		previewServerState.type === 'connected' && isStudioInteractivityEnabled();
-	const {selectedItems} = useTimelineSelection();
+	const {selectedItems, selectItem, isSelected} = useTimelineSelection();
+	const keybindings = useKeybinding();
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
 		'composition-markers',
 	);
 	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
+	const canNavigate =
+		expanded && selectedItems.length === 1 && selection?.type === 'marker';
 	const lastSelection = useRef<string | null>(null);
 	useLayoutEffect(() => {
 		if (selectedKey && !expanded && lastSelection.current !== selectedKey) {
@@ -380,6 +403,48 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		lastSelection.current = selectedKey;
 	}, [selectedKey, expanded, setExpanded]);
 
+	useEffect(() => {
+		if (!canNavigate) return;
+
+		const selectable = markers.filter((marker) => marker.selection !== null);
+		const index = selectable.findIndex(
+			(marker) => marker.selection && isSelected(marker.selection),
+		);
+		if (index === -1) return;
+
+		const bindings = ['ArrowUp', 'ArrowDown'].map((key) =>
+			keybindings.registerKeybinding({
+				event: 'keydown',
+				key,
+				commandCtrlKey: false,
+				preventDefault: false,
+				triggerIfInputFieldFocused: false,
+				keepRegisteredWhenNotHighestContext: false,
+				callback: (event) => {
+					if (
+						event.defaultPrevented ||
+						event.altKey ||
+						isTimelineSelectionModifierEvent(event)
+					) {
+						return;
+					}
+
+					event.preventDefault();
+					const next = selectable[index + (key === 'ArrowDown' ? 1 : -1)];
+					if (!next?.selection) return;
+
+					next.goToStart?.();
+					selectItem(next.selection);
+					next.buttonRef.current?.focus({preventScroll: true});
+				},
+			}),
+		);
+
+		return () => {
+			for (const binding of bindings) binding.unregister();
+		};
+	}, [canNavigate, isSelected, keybindings, markers, selectItem]);
+
 	if (!canShowAddMarker && markers.length === 0) return null;
 
 	return (
@@ -387,12 +452,14 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 			expanded={expanded}
 			headerRef={null}
 			header={
-				<CollapsibleInspectorSectionHeader
-					action={null}
-					expanded={expanded}
-					label="Markers"
-					onToggle={() => setExpanded(!expanded)}
-				/>
+				<ContextMenu getItems={getMarkerSectionMenuItems}>
+					<CollapsibleInspectorSectionHeader
+						action={null}
+						expanded={expanded}
+						label="Markers"
+						onToggle={() => setExpanded(!expanded)}
+					/>
+				</ContextMenu>
 			}
 		>
 			<InspectorQuickActionsSection>
