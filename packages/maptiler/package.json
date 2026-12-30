@@ -23,7 +23,7 @@
 		"url": "https://github.com/remotion-dev/remotion/issues"
 	},
 	"dependencies": {
-		"@maptiler/sdk": "4.0.2",
+		"@maptiler/sdk": "4.2.1",
 		"@turf/turf": "7.3.2",
 		"remotion": "workspace:*"
 	},

@@ -1,5 +1,6 @@
 import {
 	config as maptilerConfig,
+	MapMLGL,
 	MapStyle,
 	Map as MapTilerMap,
 	type MapOptions,
@@ -226,6 +227,46 @@ type MapViewportContentProps = Omit<
 	readonly style?: CSSProperties;
 };
 
+class RemotionMap extends MapTilerMap {
+	override setStyle(...args: Parameters<MapTilerMap['setStyle']>): this {
+		// MapLibre's remove() passes null to clear the style. MapTiler would load a fallback.
+		if (args[0] === null) {
+			MapMLGL.prototype.setStyle.call(this, null);
+			return this;
+		}
+
+		return super.setStyle(...args);
+	}
+
+	override getLayersOrder() {
+		// MapTiler can query layers from an idle callback after remove().
+		return this.style ? super.getLayersOrder() : [];
+	}
+
+	override removeLayer(id: string): this {
+		// MapTiler 4.2.1 removes the halo even on its first initialization.
+		if (id === this.getHalo()?.id && !this.style?.getLayer(id)) {
+			return this;
+		}
+
+		return super.removeLayer(id);
+	}
+
+	override addLayer(...args: Parameters<MapTilerMap['addLayer']>): this {
+		// A late halo or space layer would make MapLibre create a new style.
+		if (this._removed) {
+			return this;
+		}
+
+		// The halo's animation loop keeps repainting after removal.
+		if (args[0] === this.getHalo()) {
+			this.disableHaloAnimations();
+		}
+
+		return super.addLayer(...args);
+	}
+}
+
 const MapViewportContent: FC<MapViewportContentProps> = ({
 	apiKey,
 	style,
@@ -320,7 +361,7 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		maptilerConfig.telemetry = false;
 		// Keep MapTiler's logo and attribution visible:
 		// https://docs.maptiler.com/guides/map-design/attribution/remove-attribution/
-		const mapInstance = new MapTilerMap({
+		const mapInstance = new RemotionMap({
 			fullscreenControl: false,
 			geolocateControl: false,
 			navigationControl: false,
@@ -353,27 +394,32 @@ const MapViewportContent: FC<MapViewportContentProps> = ({
 		});
 		mapRef.current = mapInstance;
 
-		mapInstance.on('load', () => {
+		const onIdle = () => {
+			if (cancelled) {
+				return;
+			}
+
+			setLoadedStyle(initialOptions.styleOptions);
+			setLoadedMap({map: mapInstance, handle: loadingHandle});
+			onMapReadyRef.current?.(mapInstance);
+		};
+
+		const onLoad = () => {
 			if (cancelled) {
 				return;
 			}
 
 			stripStyleLayers({...initialOptions.styleOptions, map: mapInstance});
-
-			mapInstance.once('idle', () => {
-				if (cancelled) {
-					return;
-				}
-
-				setLoadedStyle(initialOptions.styleOptions);
-				setLoadedMap({map: mapInstance, handle: loadingHandle});
-				onMapReadyRef.current?.(mapInstance);
-			});
+			mapInstance.once('idle', onIdle);
 			mapInstance.triggerRepaint();
-		});
+		};
+
+		mapInstance.once('load', onLoad);
 
 		return () => {
 			cancelled = true;
+			mapInstance.off('load', onLoad);
+			mapInstance.off('idle', onIdle);
 			setLoadedMap(null);
 			mapInstance.remove();
 			mapRef.current = null;
