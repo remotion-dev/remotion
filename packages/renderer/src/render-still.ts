@@ -249,7 +249,7 @@ const innerRenderStill = async ({
 
 	const errorCallback = (err: Error) => {
 		onError(err);
-		cleanup();
+		cleanupAfterFailure();
 	};
 
 	const cleanUpJSException = handleJavascriptException({
@@ -272,9 +272,13 @@ const innerRenderStill = async ({
 		}
 	};
 
-	cancelSignal?.(() => {
-		cleanup();
-	});
+	const cleanupAfterFailure = () => {
+		cleanup().catch((err) => {
+			Log.verbose({indent, logLevel}, 'Cleanup error:', err);
+		});
+	};
+
+	cancelSignal?.(cleanupAfterFailure);
 
 	await setPropsAndEnv({
 		serializedInputPropsWithCustomSchema,
