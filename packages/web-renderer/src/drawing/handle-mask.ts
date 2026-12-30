@@ -407,6 +407,7 @@ export const handleSvgClip = async ({
 	precomposeRect,
 	element,
 	tempContext,
+	backdrop,
 	scale,
 }: {
 	filterRoot: Element | null;
@@ -415,6 +416,7 @@ export const handleSvgClip = async ({
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	tempContext: OffscreenCanvasRenderingContext2D;
+	backdrop: OffscreenCanvasRenderingContext2D | null;
 	scale: number;
 }) => {
 	// Gecko resolves user units at the clip definition's zoom. A sibling
@@ -447,4 +449,8 @@ export const handleSvgClip = async ({
 	});
 	tempContext.globalCompositeOperation = 'destination-in';
 	tempContext.drawImage(image, 0, 0);
+	if (backdrop) {
+		backdrop.globalCompositeOperation = 'destination-in';
+		backdrop.drawImage(image, 0, 0);
+	}
 };
