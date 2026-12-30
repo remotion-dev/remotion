@@ -125,6 +125,8 @@ export const preserves3d = (
 	getBoxContainment(element, style) !== 'paint' &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&
+	// A backdrop filter composites the children into the panel before projection.
+	(!style.backdropFilter || style.backdropFilter === 'none') &&
 	style.clipPath === 'none' &&
 	getMaskImageValue(style) === null &&
 	style.mixBlendMode === 'normal' &&

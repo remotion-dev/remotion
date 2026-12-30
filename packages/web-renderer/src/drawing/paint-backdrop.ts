@@ -401,7 +401,6 @@ export const paintBackdrop = async (
 	if (
 		chromiumBackdrop &&
 		!projectColor &&
-		(!bounds || projectedPanel) &&
 		(radius === 0 || filter.type === 'spatial') &&
 		(input.left < 0 ||
 			input.top < 0 ||
@@ -418,6 +417,11 @@ export const paintBackdrop = async (
 			),
 		});
 	}
+
+	// Children still sample the panel's foreground if its backdrop is
+	// entirely offscreen or the filter exceeds the surface limits.
+	const capture = bounds && {type: 'capture' as const, backdrop: bounds};
+	if (capture && (input.width <= 0 || input.height <= 0)) return capture;
 
 	const inputPlane = plane ?? inheritedBackdrop;
 	const underlay = inputPlane?.underlay;
@@ -525,15 +529,13 @@ export const paintBackdrop = async (
 		}
 
 		internalState.onBackdropBlurFailure?.();
-		return null;
+		return capture;
 	}
 
-	if (bounds)
-		return {
-			type: 'capture' as const,
-			backdrop:
-				contained && !separateForeground ? ('painted' as const) : bounds,
-		};
+	if (capture)
+		return contained && !separateForeground
+			? {type: 'capture' as const, backdrop: 'painted' as const}
+			: capture;
 	return {
 		type: 'painted' as const,
 		borderBox: !projectColor && !scaledBackdrop && radius === 0 ? panel : rect,

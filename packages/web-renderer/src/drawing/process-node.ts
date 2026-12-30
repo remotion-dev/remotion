@@ -212,7 +212,7 @@ export const processNode = async ({
 	const textMeasurement = textRun?.textMeasurement ?? null;
 	const command = internalState.displayList?.boxes.get(element) ?? null;
 	const isolated = Boolean(
-		element !== rootElement && command && requiresIsolation(command),
+		element !== rootElement && command && requiresIsolation(command.effects),
 	);
 	const preserve3d = command
 		? sortsChildrenIn3d(command, rootElement)
