@@ -70,6 +70,42 @@ export const makeRasterImageLoaderState = ({
 	};
 };
 
+export const waitForNativeMask = (
+	src: string,
+	{signal, timeoutInMilliseconds}: RasterImageLoaderState,
+) => {
+	signal?.throwIfAborted();
+	const image = new Image();
+	// Match the anonymous CORS request made by CSS mask-image.
+	image.crossOrigin = 'anonymous';
+	image.src = src;
+	if (image.complete) return;
+
+	const timeout = AbortSignal.timeout(timeoutInMilliseconds);
+	const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+	return new Promise<void>((resolve, reject) => {
+		const abort = () => {
+			image.removeAttribute('src');
+			reject(
+				signal?.reason ??
+					new Error(
+						`Timed out loading mask-image URL after ${timeoutInMilliseconds}ms: ${src}`,
+					),
+			);
+		};
+
+		const done = () => {
+			stop.removeEventListener('abort', abort);
+			resolve();
+		};
+
+		stop.addEventListener('abort', abort, {once: true});
+		// A failed CSS mask is transparent. Let Chromium paint that result.
+		image.onload = done;
+		image.onerror = done;
+	});
+};
+
 const validateImageUrl = (
 	src: string,
 	sourceProperty: 'mask-image' | 'background-image',

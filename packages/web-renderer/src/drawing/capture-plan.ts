@@ -4,11 +4,15 @@ import {
 	supportsNativeHtmlInCanvas,
 	type HtmlInCanvasContext,
 } from '../html-in-canvas';
+import {splitAtTopLevel} from './background-image-rect';
 import {contains3dTransform} from './contains-3d-transform';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
 import {parseBackdropFilter} from './filter-list';
 import {createsStackingContext} from './isolation';
+import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {getMaskImageValue} from './mask-image';
 import {getOverlayBlur} from './overlay-blur';
+import {parseImageSource} from './parse-image-source';
 import {canRoundBackdrop} from './round-backdrop';
 
 const hasOpaqueStage = (
@@ -162,7 +166,7 @@ type CaptureEnvironment =
 			allowHtmlInCanvas: boolean;
 			context: HtmlInCanvasContext | null;
 	  }
-	| {type: 'layer'; context: HtmlInCanvasContext};
+	| {type: 'layer'; context: HtmlInCanvasContext; maskUrls: Set<string>};
 
 const domPlan = (reason: string | null, shouldWarn = false) => ({
 	outcome:
@@ -216,12 +220,23 @@ export const getCapturePlan = (
 
 	// Chromium samples backdrop blur differently in its paint record. Only
 	// switch when the DOM composer can reproduce every visible panel.
-	if (nested) return null;
+	let canComposeBlur = !nested;
 	const children = root.querySelectorAll('*');
 	let blur = false;
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
+		const mask = getMaskImageValue(style);
+		if (environment && mask?.includes('url(') && node.getClientRects().length) {
+			for (const layer of splitAtTopLevel(mask, ',')) {
+				const source = parseImageSource(layer, window.devicePixelRatio);
+				if (source?.url && getLocalSvgFragmentId(source.url, node) === null) {
+					environment.maskUrls.add(source.url);
+				}
+			}
+		}
+
+		if (!canComposeBlur) continue;
 		const hasBlur = style.backdropFilter && style.backdropFilter !== 'none';
 		const fragments = hasBlur ? node.getClientRects() : null;
 		if (fragments && (style.visibility !== 'visible' || !fragments.length))
@@ -231,7 +246,8 @@ export const getCapturePlan = (
 			style.mixBlendMode !== 'normal' ||
 			(style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
 		) {
-			return null;
+			canComposeBlur = false;
+			continue;
 		}
 
 		if (!fragments) continue;
@@ -240,11 +256,12 @@ export const getCapturePlan = (
 		if (
 			fragments.length !== 1 ||
 			!supportsBlur({root, panel: node, style, scale, rect: fragments[0]})
-		)
-			return null;
+		) {
+			canComposeBlur = false;
+		}
 	}
 
-	if (!blur) return null;
+	if (!canComposeBlur || !blur) return null;
 	return {
 		outcome: {
 			native: false as const,
