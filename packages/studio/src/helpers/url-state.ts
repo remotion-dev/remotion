@@ -1,5 +1,6 @@
 import {normalizeHttpUrl} from '@remotion/studio-shared';
 import type {CanvasContent} from 'remotion';
+import {getNavigationWindow} from './get-navigation-window';
 import {getOutputRoute} from './output-path';
 
 type UrlHandling = 'query-string' | 'spa';
@@ -62,14 +63,6 @@ const getUrlHandlingType = (): UrlHandling => {
 	}
 
 	return 'spa';
-};
-
-export const getNavigationWindow = () => {
-	if (window.remotion_browserStudio && window.parent !== window) {
-		return window.parent;
-	}
-
-	return window;
 };
 
 export const getUrlForRoute = (route: string) => {

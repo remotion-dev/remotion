@@ -15,11 +15,11 @@ import React, {
 } from 'react';
 import {type CanvasContent, Internals, type PreviewSize} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
+import {getNavigationWindow} from '../helpers/get-navigation-window';
 import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
 import {
 	closedAllCanvasTabsStorageKey,
-	getNavigationWindow,
 	getRoute,
 	getTabRoute,
 	pushUrl,

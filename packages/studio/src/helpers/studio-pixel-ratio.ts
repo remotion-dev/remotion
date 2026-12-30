@@ -1,4 +1,4 @@
-import {getNavigationWindow} from './url-state';
+import {getNavigationWindow} from './get-navigation-window';
 
 let initialized = false;
 let overridePixelRatio: number | null = null;
