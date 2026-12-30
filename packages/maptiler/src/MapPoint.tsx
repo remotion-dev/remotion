@@ -14,7 +14,7 @@ import {
 	useDelayRender,
 } from 'remotion';
 import {delayMapRender} from './delay-map-render';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 import {useMapPremounting} from './use-map-premounting';
 
 export type MapPointProps = InteractiveBaseProps &
@@ -90,6 +90,7 @@ const MapPointDrawing = ({
 		property,
 		showLabel,
 		zoomCompensation,
+		sourceId,
 	});
 
 	optionsRef.current = {
@@ -118,33 +119,24 @@ const MapPointDrawing = ({
 	};
 
 	useEffect(() => {
-		if (!map || !optionsRef.current) {
+		if (!isMapActive(map) || !optionsRef.current) {
 			return;
 		}
 
-		const loadingHandle = delayRender(
-			`Loading MapTiler point layer ${layerId}`,
-		);
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
-
-			hasFinished = true;
-			continueRender(loadingHandle);
-		};
-
 		layerIdsRef.current = helpers.addPoint(map, optionsRef.current);
 		applyPremountVisibility();
-		map.once('idle', finish);
-		map.triggerRepaint();
+		const finish = delayMapRender({
+			continueRender,
+			delayRender,
+			label: `Loading MapTiler point layer ${layerId}`,
+			map,
+		});
 
 		return () => {
-			map.off('idle', finish);
 			finish();
 			const ids = layerIdsRef.current;
-			if (!ids) {
+			layerIdsRef.current = null;
+			if (!ids || !isMapActive(map)) {
 				return;
 			}
 
@@ -162,8 +154,12 @@ const MapPointDrawing = ({
 				map.removeSource(ids.pointSourceId);
 			}
 
-			layerIdsRef.current = null;
-			map.triggerRepaint();
+			delayMapRender({
+				continueRender,
+				delayRender,
+				label: `Removing MapTiler point layer ${layerId}`,
+				map,
+			});
 		};
 	}, [
 		applyPremountVisibility,
@@ -176,13 +172,14 @@ const MapPointDrawing = ({
 	]);
 
 	useEffect(() => {
-		if (!map || typeof data === 'string') {
+		if (!isMapActive(map) || typeof data === 'string') {
 			return;
 		}
 
 		const ids = layerIdsRef.current;
-		if (ids && map.getSource(ids.pointSourceId)) {
-			(map.getSource(ids.pointSourceId) as GeoJSONSource).setData(data);
+		const source = ids ? map.getSource<GeoJSONSource>(ids.pointSourceId) : null;
+		if (source) {
+			source.setData(data);
 			return delayMapRender({
 				continueRender,
 				delayRender,
@@ -193,7 +190,7 @@ const MapPointDrawing = ({
 	}, [continueRender, data, delayRender, layerId, map]);
 
 	useEffect(() => {
-		if (!map) {
+		if (!isMapActive(map)) {
 			return;
 		}
 
