@@ -2391,7 +2391,6 @@ export const processNode = async ({
 		computedStyle.backgroundColor.startsWith('rgb(') &&
 		opacity === 1 &&
 		computedStyle.filter === 'none' &&
-		computedStyle.maskImage === 'none' &&
 		Number.isInteger(dimensions.width) &&
 		Number.isInteger(dimensions.height) &&
 		hasPlainBoxPaint(element, computedStyle) &&

@@ -11,6 +11,7 @@ import {
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
 import {isColorTransparent} from './drawing/get-background-fill';
+import {hasApplicableAnimation} from './drawing/has-applicable-animation';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
 	canApplyCssTransforms,
@@ -18,7 +19,6 @@ import {
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {isHiddenInComposition} from './drawing/is-hidden-in-composition';
-import {hasApplicableAnimation} from './drawing/isolation';
 import {isPlainBox, isWebKit} from './drawing/opacity';
 import {getProjectedFill, getTexturePlacement} from './drawing/plane-geometry';
 import {sortPlanes, splitPolygon, type Plane} from './drawing/sort-planes';

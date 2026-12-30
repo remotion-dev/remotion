@@ -97,7 +97,7 @@ type Layer = {
 };
 
 type StackingContext = {
-	root: PaintBox;
+	blendRoot: PaintBox;
 	layers: Layer[];
 	run: number;
 	flex: boolean;
@@ -131,22 +131,35 @@ export const recordDisplayList = (
 		parent: Properties | null,
 		order: number,
 	): PaintBox => {
-		// A child plane owns its flattened descendants even if the child
-		// has no transform of its own. Their depth cannot escape that plane.
-		const stacking =
-			!parent ||
-			parent.parent.transform.preserves3d ||
-			createsStackingContext(node, style);
+		// A child plane owns the depth order of its flattened descendants.
+		// Only a CSS stacking context also isolates their blending.
+		const isolatesBlending = !parent || createsStackingContext(node, style);
+		const stacking = isolatesBlending || parent.parent.transform.preserves3d;
 		const positioned = style.position !== 'static';
 		const flex =
 			style.display.includes('flex') || style.display.includes('grid');
-		const clip = !parent
-			? null
-			: style.position === 'fixed'
-				? parent.fixedClip
-				: style.position === 'absolute'
-					? parent.absoluteClip
-					: parent.clip;
+		let clip = parent?.clip ?? null;
+		if (
+			parent &&
+			clip &&
+			(style.position === 'fixed' || style.position === 'absolute')
+		) {
+			// Read the containing block before removing transforms. An animation
+			// can establish one even while its resolved transform is none.
+			// SVG lacks offsetParent and a change of zoom can also end the lookup.
+			const offset = node instanceof HTMLElement ? node.offsetParent : null;
+			if (
+				node instanceof HTMLElement &&
+				(!offset || offset.currentCSSZoom === node.currentCSSZoom)
+			) {
+				const block = offset && boxes.get(offset);
+				clip = block?.overflow ?? block?.clip ?? null;
+			} else {
+				clip =
+					style.position === 'fixed' ? parent.fixedClip : parent.absoluteClip;
+			}
+		}
+
 		// A containing block can lie outside a clip. In that case clip the
 		// intervening boxes individually, leaving the escaping branch free.
 		if (parent && clip !== parent.clip) {
@@ -223,7 +236,7 @@ export const recordDisplayList = (
 			// Blend isolation is established even if the source fades to zero.
 			// The transparent box itself no longer reads a backdrop.
 			if (effects.blendMode !== null)
-				parent.context.root.effects.blendGroup = true;
+				parent.context.blendRoot.effects.blendGroup = true;
 			if (
 				effects.backdropFilter &&
 				effects.opacity > 0 &&
@@ -269,9 +282,16 @@ export const recordDisplayList = (
 		const childClip = box.overflow ?? clip;
 		const readers = effects.backdropRoot || !parent ? [] : parent.readers;
 		const start = readers.length;
-		const fixed = !parent || establishesFixedContainingBlock(node, style);
+		const fixed =
+			!parent ||
+			(isolatesBlending && establishesFixedContainingBlock(node, style));
 		const context: StackingContext = stacking
-			? {root: box, layers: [], run: 0, flex}
+			? {
+					blendRoot: isolatesBlending ? box : parent.context.blendRoot,
+					layers: [],
+					run: 0,
+					flex,
+				}
 			: parent.context;
 		// An outer text mask uses its descendants' glyphs even if their
 		// foreground is transparent. Keep that decision across nested boxes.

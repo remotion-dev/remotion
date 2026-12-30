@@ -223,14 +223,12 @@ export const drawRoundedFill = async ({
 					(element.currentCSSZoom ?? 1) !== 1)) ||
 			(!decoration.filtered && style.filter !== 'none') ||
 			style.backdropFilter !== 'none' ||
-			style.maskImage !== 'none' ||
-			style.mixBlendMode !== 'normal' ||
 			(!cssGradient &&
 				!slices &&
 				!/Chrome\/|Chromium\//.test(
 					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 				)) ||
-			// The compositor applies group opacity after painting the fill and text.
+			// Masks, blending and group opacity apply to the finished surface.
 			// Only reject opacity that is already on this canvas.
 			ctx.globalAlpha !== 1)
 	)

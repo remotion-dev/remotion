@@ -31,6 +31,7 @@ const textProperties = [
 	'line-height',
 	'overflow-wrap',
 	'paint-order',
+	'quotes',
 	'ruby-align',
 	'ruby-overhang',
 	'ruby-position',
@@ -120,8 +121,8 @@ const copyTextBackground = (
 	return true;
 };
 
-// Ruby bases and annotations must retain their roles in the inline layout.
-const semanticRuns = new Set(['br', 'wbr', 'ruby', 'rt', 'rp']);
+// Line breaks, quotations and ruby annotations affect the layout of adjacent runs.
+const semanticRuns = new Set(['br', 'wbr', 'q', 'ruby', 'rt', 'rp']);
 
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
@@ -187,9 +188,16 @@ const copyRuns = (
 			style.boxShadow !== 'none'
 		)
 			return false;
-		const run = target.ownerDocument.createElement(
-			item || semanticRuns.has(child.localName) ? child.localName : 'span',
-		);
+		let tag =
+			item || semanticRuns.has(child.localName) ? child.localName : 'span';
+		if (tag === 'q') {
+			const before = getComputedStyle(child, '::before').content;
+			const after = getComputedStyle(child, '::after').content;
+			if (before === 'none' && after === 'none') tag = 'span';
+			else if (before !== 'open-quote' || after !== 'close-quote') return false;
+		}
+
+		const run = target.ownerDocument.createElement(tag);
 		copyTypography(run, style);
 		if (style.backgroundClip === 'text' && !copyTextBackground(run, style))
 			return false;
@@ -489,7 +497,15 @@ export const drawTextWithSvg = async ({
 			style.counterIncrement !== 'none')
 	)
 		return false;
-	const textBlock = doc.createElement(list ? block.localName : 'div');
+	// Buttons center their anonymous content box even when align-content
+	// is normal. Preserve that layout, leaving the button paint to the caller.
+	const button = block instanceof HTMLButtonElement;
+	const textBlock = doc.createElement(list || button ? block.localName : 'div');
+	if (button) {
+		textBlock.style.appearance = 'none';
+		textBlock.style.background = 'none';
+	}
+
 	if (list) {
 		// Keep native numbering (including reversed lists and value resets).
 		// The caller already placed the list at its measured margin offset.

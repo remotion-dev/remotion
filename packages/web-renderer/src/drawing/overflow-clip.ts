@@ -1,3 +1,4 @@
+import {hasApplicableAnimation} from './has-applicable-animation';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 
 const nonOverflowClippingDisplays = new Set([
@@ -17,12 +18,14 @@ const nonOverflowClippingDisplays = new Set([
 	'ruby-text-container',
 ]);
 
-const fixedContainingBlockWillChange = new Set([
+export const willChangeContainingBlock = new Set([
 	'transform',
 	'translate',
 	'rotate',
 	'scale',
 	'perspective',
+	'transform-style',
+	'offset-path',
 	'filter',
 	'backdrop-filter',
 	'-webkit-backdrop-filter',
@@ -83,7 +86,23 @@ export const getBoxContainment = (
 	return paint ? 'paint' : 'layout';
 };
 
-export const establishesFixedContainingBlock = (
+export const isContainingBlockKeyframe = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	keyframe: ComputedKeyframe,
+) =>
+	'filter' in keyframe ||
+	'backdropFilter' in keyframe ||
+	(canApplyCssTransforms({element, computedStyle: style}) &&
+		('transform' in keyframe ||
+			'scale' in keyframe ||
+			'rotate' in keyframe ||
+			'translate' in keyframe ||
+			'perspective' in keyframe ||
+			'transformStyle' in keyframe ||
+			'offsetPath' in keyframe));
+
+export const hasFixedContainingBlockStyle = (
 	node: Element,
 	style: CSSStyleDeclaration,
 ) => {
@@ -94,7 +113,11 @@ export const establishesFixedContainingBlock = (
 			(style.translate && style.translate !== 'none') ||
 			(style.rotate && style.rotate !== 'none') ||
 			(style.scale && style.scale !== 'none') ||
-			(style.perspective && style.perspective !== 'none'))
+			(style.perspective && style.perspective !== 'none') ||
+			(style.offsetPath && style.offsetPath !== 'none') ||
+			// Overflow can flatten the 3D rendering context without changing
+			// the containing block established by the computed value.
+			style.transformStyle === 'preserve-3d')
 	) {
 		return true;
 	}
@@ -109,7 +132,7 @@ export const establishesFixedContainingBlock = (
 
 	if (style.willChange && style.willChange !== 'auto') {
 		for (const token of style.willChange.split(',')) {
-			if (fixedContainingBlockWillChange.has(token.trim().toLowerCase())) {
+			if (willChangeContainingBlock.has(token.trim().toLowerCase())) {
 				return true;
 			}
 		}
@@ -117,6 +140,15 @@ export const establishesFixedContainingBlock = (
 
 	return false;
 };
+
+export const establishesFixedContainingBlock = (
+	node: Element,
+	style: CSSStyleDeclaration,
+) =>
+	hasFixedContainingBlockStyle(node, style) ||
+	hasApplicableAnimation(node, (keyframe) =>
+		isContainingBlockKeyframe(node, style, keyframe),
+	);
 
 export const parseOverflowClipMargin = (
 	style: CSSStyleDeclaration,
@@ -190,8 +222,10 @@ export const clipsSubtree = (
 		style,
 		hasScrollableOverflow(style) ? 'auto' : 'clip',
 	) &&
-	(establishesFixedContainingBlock(element, style) ||
-		!(escapes ?? hasEscapingChild(element, style.position !== 'static')));
+	(escapes === null
+		? establishesFixedContainingBlock(element, style) ||
+			!hasEscapingChild(element, style.position !== 'static')
+		: !escapes);
 
 export const needsOverflowClip = (
 	element: Element,

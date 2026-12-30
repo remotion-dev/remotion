@@ -1,6 +1,12 @@
+import {hasApplicableAnimation} from './has-applicable-animation';
 import {canApplyCssTransforms} from './has-transform';
 import {getMaskImageValue} from './mask-image';
-import {getBoxContainment} from './overflow-clip';
+import {
+	getBoxContainment,
+	hasFixedContainingBlockStyle,
+	isContainingBlockKeyframe,
+	willChangeContainingBlock,
+} from './overflow-clip';
 
 const willChangeBackdropRootProperties = new Set([
 	'opacity',
@@ -14,15 +20,10 @@ const willChangeBackdropRootProperties = new Set([
 
 const willChangeStackingContextProperties = new Set([
 	...willChangeBackdropRootProperties,
-	'transform',
-	'translate',
-	'scale',
-	'rotate',
-	'perspective',
+	...willChangeContainingBlock,
 	'view-transition-name',
 	'isolation',
 	'position',
-	'contain',
 ]);
 
 // A transform isolates blending but does not stop backdrop sampling.
@@ -56,56 +57,6 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 	return false;
 };
 
-// Chromium keeps a fade in its own layer during the initial delay
-// and fully opaque stretches of the active interval. A CSS fade past its end can paint in flow,
-// while a paused script effect with forwards fill still contributes.
-export const hasApplicableAnimation = (
-	element: Element,
-	matches: (keyframe: ComputedKeyframe) => boolean,
-) => {
-	return element.getAnimations().some((animation) => {
-		const {effect} = animation;
-		if (
-			!(effect instanceof KeyframeEffect) ||
-			effect.target !== element ||
-			effect.pseudoElement
-		)
-			return false;
-		const {
-			localTime,
-			delay = 0,
-			activeDuration,
-			progress,
-			endTime,
-		} = effect.getComputedTiming();
-		// Scroll and view timelines report percentages instead of milliseconds.
-		// Use the browser's resolved progress when the timing units differ.
-		const applies =
-			animation instanceof CSSAnimation &&
-			typeof localTime === 'number' &&
-			typeof activeDuration === 'number' &&
-			typeof endTime === 'number'
-				? localTime < Math.min(endTime, delay + activeDuration)
-				: progress !== null;
-		return applies && effect.getKeyframes().some(matches);
-	});
-};
-
-const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) =>
-	hasApplicableAnimation(
-		element,
-		(keyframe) =>
-			'opacity' in keyframe ||
-			'filter' in keyframe ||
-			'backdropFilter' in keyframe ||
-			(canApplyCssTransforms({element, computedStyle: style}) &&
-				('transform' in keyframe ||
-					'scale' in keyframe ||
-					'rotate' in keyframe ||
-					'translate' in keyframe ||
-					'offsetPath' in keyframe)),
-	);
-
 const zIndexApplies = (element: Element, style: CSSStyleDeclaration) =>
 	style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
 
@@ -113,7 +64,12 @@ export const hasStackingHintOrAnimation = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) =>
-	hasStackingAnimation(element, style) ||
+	hasApplicableAnimation(
+		element,
+		(keyframe) =>
+			'opacity' in keyframe ||
+			isContainingBlockKeyframe(element, style, keyframe),
+	) ||
 	style.willChange.split(',').some((value) => {
 		const property = value.trim();
 		if (property === 'z-index') return zIndexApplies(element, style);
@@ -135,22 +91,12 @@ export const createsStackingContext = (
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
 		parseFloat(style.opacity) < 1 ||
-		(canApplyCssTransforms({element, computedStyle: style}) &&
-			(style.transform !== 'none' ||
-				style.translate !== 'none' ||
-				style.scale !== 'none' ||
-				style.rotate !== 'none' ||
-				style.perspective !== 'none' ||
-				(Boolean(style.offsetPath) && style.offsetPath !== 'none') ||
-				style.transformStyle === 'preserve-3d')) ||
-		style.filter !== 'none' ||
-		style.backdropFilter !== 'none' ||
+		hasFixedContainingBlockStyle(element, style) ||
 		style.clipPath !== 'none' ||
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
 		(Boolean(style.viewTransitionName) &&
 			style.viewTransitionName !== 'none') ||
-		getBoxContainment(element, style) !== null ||
 		style.mixBlendMode !== 'normal' ||
 		hasStackingHintOrAnimation(element, style)
 	);
