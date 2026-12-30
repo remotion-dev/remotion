@@ -354,35 +354,24 @@ export const paintBackdrop = async (
 		}
 	}
 
-	// A precomposed layer can absorb the transform into its origin or scale.
-	// Align the sample edges without moving the foreground or its clip.
-	const axisAligned = chromiumBackdrop && !projectColor;
 	const translated = !plane && !scaledBackdrop && !totalMatrix.isIdentity;
-	const transformedLayer =
-		internalState.layoutRoot !== null &&
-		((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 	const enlargedLayer =
 		plane?.origin &&
 		plane.matrix.is2D &&
 		plane.target.scale > plane.source.scale;
-	const alignEdges =
-		(axisAligned && (plane || inheritedBackdrop)) ||
-		scaledBackdrop ||
-		(axisAligned &&
-			!bounds &&
-			(translated || transformedLayer) &&
-			(radius === 0 ||
-				(plainBackdrop &&
-					computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')));
 	const deviceBox = (region: DOMRect) => {
-		const x = (region.x + (projectColor ? 0 : totalMatrix.e)) * scale;
-		const y = (region.y + (projectColor ? 0 : totalMatrix.f)) * scale;
 		const width = region.width * scale;
 		const height = region.height * scale;
-		if (!alignEdges) return new DOMRect(x, y, width, height);
+		// Projected color uses the local box as a clip. Its sample is
+		// aligned to whole pixels after the box is mapped to the screen.
+		if (projectColor)
+			return new DOMRect(region.x * scale, region.y * scale, width, height);
 
+		// Align both sample edges at the layer's actual raster scale.
 		// A translation can live on the layer instead of the element.
 		// Chromium starts the rectangular underlay at the containing pixel.
+		const x = (region.x + totalMatrix.e) * scale;
+		const y = (region.y + totalMatrix.f) * scale;
 		const snap =
 			(colorFilter && translated) ||
 			(plane?.underlay && !radius && isTranslation(plane.matrix))
@@ -417,7 +406,8 @@ export const paintBackdrop = async (
 	// Crop the blur input to the visible pixels. Keep the original rounded
 	// box for the output so the frame edge doesn't become a new corner.
 	if (
-		axisAligned &&
+		chromiumBackdrop &&
+		!projectColor &&
 		(!bounds || projectedPanel) &&
 		(radius === 0 || filter.type === 'spatial') &&
 		(input.left < 0 ||

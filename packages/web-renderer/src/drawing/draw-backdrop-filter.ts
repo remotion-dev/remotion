@@ -886,8 +886,7 @@ export const drawTransformedBackdropColor = async (
 ) => {
 	const {context, width, height, scale, left, top} = options;
 	if (
-		!Number.isInteger(width) ||
-		!Number.isInteger(height) ||
+		![left, top, width, height].every(Number.isFinite) ||
 		width <= 0 ||
 		height <= 0 ||
 		width > 16384 ||
