@@ -5,22 +5,17 @@ import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {WHITE} from '../../helpers/colors';
-import {
-	getDefaultOpenInTarget,
-	getGitSourceName,
-	openGitSource,
-} from '../../helpers/get-git-menu-item';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {noop} from '../../helpers/noop';
 import {openOriginalPositionInEditor} from '../../helpers/open-in-editor';
 import {renderFrame} from '../../state/render-frame';
+import {getSourceContextMenuItems} from '../get-source-context-menu-items';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
-import {useEditorOpening} from '../use-default-editor-info';
+import {useOpenInMenuApps} from '../use-open-in-menu-apps';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getMarkersContextForAgents} from './get-sequences-context-for-agents';
 import {
 	saveSequencePropsWithResult,
@@ -31,9 +26,11 @@ import {
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
 } from './TimelineSelection';
-import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
+import {getSequenceLocationStack} from './TimelineStack/get-stack';
 import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
+import {openSequenceInCodingAgent} from './use-open-sequence-in-apps';
+import {getCachedResolvedStack} from './use-resolved-stack';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const markerColors = {
@@ -140,8 +137,7 @@ export const useMarkerContextMenu = () => {
 	const {takePreview} = useSequencePropPreview();
 	const calculateTimeline = useTimelineCalculator();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {canOpenInEditor, defaultEditorId, defaultEditorName} =
-		useEditorOpening(previewServerState.type === 'connected');
+	const {openInApps} = useOpenInMenuApps();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
@@ -307,29 +303,51 @@ export const useMarkerContextMenu = () => {
 			};
 
 			const sourceItems: ComboboxValue[] = [];
-			const openIn = getDefaultOpenInTarget({canOpenInEditor});
-			const appName =
-				openIn === 'editor'
-					? defaultEditorName
-					: window.remotion_gitSource &&
-						getGitSourceName(window.remotion_gitSource);
-			if (single && openIn && appName) {
+			const getContextForAgents = () =>
+				getMarkersContextForAgents({
+					nodePathInfos: items.map((item) => item.nodePathInfo),
+					tracks: calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
+					formatTime: (entry) =>
+						formatMarkerTimes(
+							getMarkerTimes(entry),
+							timelineRefs.getCurrentFps(),
+							showFrames,
+						),
+				});
+
+			if (single) {
+				const key = single.nodePathInfo.sequenceSubscriptionKey;
+				const status =
+					propStatusesRef.current[
+						Internals.makeSequencePropsSubscriptionKey(key)
+					];
+				const sourceLocation = status?.canUpdate ? status.sourceLocation : null;
+				const originalLocation = sourceLocation
+					? {source: key.absolutePath, ...sourceLocation}
+					: getCachedResolvedStack(
+							getSequenceLocationStack(track.sequence.getStack()),
+						);
+
 				sourceItems.push(
-					action('open-marker-source', 'Open in ' + appName, async () => {
-						try {
-							const stack = track.sequence.getStack();
-							const location =
-								stack && (await getOriginalLocationFromStack(stack));
-							if (!location)
-								throw new Error('Could not find the marker source.');
-							if (openIn === 'editor' && defaultEditorId) {
-								await openOriginalPositionInEditor(location, defaultEditorId);
-							} else {
-								openGitSource({folder: false, location});
-							}
-						} catch (err) {
-							showNotification((err as Error).message, 3000);
-						}
+					...getSourceContextMenuItems({
+						...openInApps,
+						contextForAgents: getContextForAgents,
+						originalLocation,
+						sourceTarget: null,
+						openInCodingAgent: openSequenceInCodingAgent,
+						openInEditor: (editorId) => {
+							const target = editorId ?? openInApps.defaultEditorId;
+							if (!originalLocation || !target || !openInApps.canOpenInEditor)
+								return;
+							openOriginalPositionInEditor(originalLocation, target).catch(
+								(err) => {
+									showNotification((err as Error).message, 2000);
+								},
+							);
+						},
 					}),
 				);
 			}
@@ -337,35 +355,13 @@ export const useMarkerContextMenu = () => {
 			if (items.length > 0) {
 				sourceItems.push(
 					getCopyContextForAgentsMenuItem({
-						contextForAgents: () =>
-							getMarkersContextForAgents({
-								nodePathInfos: items.map((item) => item.nodePathInfo),
-								tracks: calculateTimeline({
-									sequences: sequencesRef.current,
-									overrideIdsToNodePaths:
-										overrideIdToNodePathMappingsRef.current,
-								}).tracks,
-								formatTime: (entry) =>
-									formatMarkerTimes(
-										getMarkerTimes(entry),
-										timelineRefs.getCurrentFps(),
-										showFrames,
-									),
-							}),
+						contextForAgents: getContextForAgents,
 					}),
 				);
 			}
 
 			const markerItems: ComboboxValue[] = [];
 			if (items.length <= 1) {
-				const comment = marker?.children;
-				if (comment) {
-					sourceItems.push({
-						...getCopyValueMenuItem({getValue: () => comment}),
-						label: 'Copy comment',
-					});
-				}
-
 				const status =
 					single &&
 					Internals.getPropStatusesCtx(
@@ -376,7 +372,7 @@ export const useMarkerContextMenu = () => {
 					markerItems.push(
 						action(
 							'edit-marker-comment',
-							comment ? 'Edit comment' : 'Add comment',
+							marker?.children ? 'Edit comment' : 'Add comment',
 							() => {
 								selection.current.selectItem({
 									type: 'marker-prop',
@@ -461,9 +457,7 @@ export const useMarkerContextMenu = () => {
 		[
 			calculateTimeline,
 			canEditSource,
-			canOpenInEditor,
-			defaultEditorId,
-			defaultEditorName,
+			openInApps,
 			selection,
 			deleteTimelineItems,
 			overrideIdToNodePathMappingsRef,

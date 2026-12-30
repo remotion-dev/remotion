@@ -145,6 +145,8 @@ const timecode: React.CSSProperties = {
 	fontVariantNumeric: 'tabular-nums',
 	lineHeight: '18px',
 	marginRight: 'auto',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
 };
 
 const useInspectorMarkers = () => {
