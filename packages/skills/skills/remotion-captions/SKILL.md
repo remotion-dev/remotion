@@ -1,7 +1,7 @@
 ---
 name: remotion-captions
 description: Add and style captions
-version: 4.0.552
+version: 4.0.553
 ---
 
 All captions must be processed in JSON. The captions must use the [`Caption`](https://www.remotion.dev/docs/captions/caption.md) type which is the following:

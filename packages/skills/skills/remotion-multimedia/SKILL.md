@@ -1,7 +1,7 @@
 ---
 name: remotion-multimedia
 description: Interacting with Mediabunny
-version: 4.0.552
+version: 4.0.553
 ---
 
 Use Mediabunny to read audio and video metadata in the browser, Node.js or Bun.

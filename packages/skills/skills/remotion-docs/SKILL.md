@@ -1,7 +1,7 @@
 ---
 name: remotion-docs
 description: Search Remotion documentation
-version: 4.0.552
+version: 4.0.553
 ---
 
 This skill teaches you how to discover and read current Remotion documentation.

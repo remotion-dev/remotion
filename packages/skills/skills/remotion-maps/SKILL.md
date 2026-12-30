@@ -1,7 +1,7 @@
 ---
 name: remotion-maps
 description: Create map videos
-version: 4.0.552
+version: 4.0.553
 ---
 
 # Remotion Maps
