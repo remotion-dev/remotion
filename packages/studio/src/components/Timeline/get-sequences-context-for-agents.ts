@@ -1,8 +1,4 @@
-import {
-	findEditorLayers,
-	getEditorMarkers,
-	type EditorMarker,
-} from '@remotion/sdk';
+import {findEditorLayers, getEditorMarkers} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {
@@ -48,19 +44,18 @@ export const getSequencesContextForAgents = async (selection: Selection) => {
 	return uniqueContexts.length === 0 ? null : uniqueContexts.join('\n');
 };
 
-export const getMarkersContextForAgents = async ({
-	formatTime,
-	...selection
-}: Selection & {
-	readonly formatTime: (marker: EditorMarker) => string;
-}) => {
+export const getMarkersContextForAgents = async (selection: Selection) => {
 	const markers = getEditorMarkers(getSelectedLayers(selection));
 	const contexts = await Promise.all(
 		markers.map(async (marker) => {
-			const time = formatTime(marker);
+			const start = `${Math.round(marker.from)}f`;
+			const frames =
+				marker.durationInFrames > 1
+					? `${start} – ${Math.round(marker.endFrame)}f`
+					: start;
 			const comment = marker.children?.trim().replace(/\s+/g, ' ');
 			const source = await getSequenceContextForAgents(marker.track);
-			return `${source ?? marker.name ?? '<Marker>'}\n  ${time}${comment ? ' — ' + comment : ''}`;
+			return `${source ?? marker.name ?? '<Marker>'}\n  ${frames}${comment ? ' — ' + comment : ''}`;
 		}),
 	);
 

@@ -16,13 +16,19 @@ import {
 import {TimelineTextContentField} from '../Timeline/TimelineTextContentField';
 import {useTimelineExpandedTree} from '../Timeline/use-timeline-expanded-tree';
 
+export const markerCommentTextStyle: React.CSSProperties = {
+	fontFamily: 'sans-serif',
+	fontSize: 13,
+	lineHeight: '18px',
+};
+
 const commentStyle: React.CSSProperties = {
+	...markerCommentTextStyle,
 	backgroundColor: TRANSPARENT,
 	borderStyle: 'none',
 	borderWidth: 0,
 	boxShadow: 'none',
-	fontSize: 13,
-	lineHeight: '18px',
+	cursor: 'text',
 	padding: 0,
 	minHeight: 18,
 };
@@ -145,10 +151,8 @@ export const InlineMarkerEditor: React.FC<{
 			) : (
 				<div
 					style={{
+						...markerCommentTextStyle,
 						color: WHITE,
-						fontFamily: 'sans-serif',
-						fontSize: 13,
-						lineHeight: '18px',
 						whiteSpace: 'pre-wrap',
 						overflowWrap: 'anywhere',
 					}}

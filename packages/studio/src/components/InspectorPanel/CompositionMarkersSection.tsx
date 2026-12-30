@@ -6,6 +6,7 @@ import React, {
 	useMemo,
 	useRef,
 } from 'react';
+import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {
 	LIGHT_TEXT,
@@ -71,6 +72,7 @@ import {
 import {
 	InlineMarkerEditor,
 	MARKER_COMMENT_PLACEHOLDER,
+	markerCommentTextStyle,
 } from './InlineMarkerEditor';
 import {sectionHeaderActionIcon, sectionHeaderActionStyle} from './styles';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
@@ -119,11 +121,11 @@ const markerButton: React.CSSProperties = {
 };
 
 const markerText: React.CSSProperties = {
+	...markerCommentTextStyle,
 	display: '-webkit-box',
 	WebkitBoxOrient: 'vertical',
-	fontFamily: 'sans-serif',
-	fontSize: 13,
-	lineHeight: '18px',
+	color: 'inherit',
+	cursor: 'default',
 	marginInline: INSPECTOR_CONTROL_PADDING,
 	marginBottom: INSPECTOR_CONTROL_PADDING,
 	overflow: 'hidden',
@@ -216,9 +218,17 @@ const MarkerRow: React.FC<{
 	const rowRef = useRef<HTMLDivElement>(null);
 	const focusAfterDone = useRef(false);
 	const textRef = useRef<HTMLSpanElement>(null);
+	const labelRef = useRef<HTMLSpanElement>(null);
+	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
 	const single = selected && selectedMarkers.length === 1;
 	const canEditMarker =
 		canEdit && selection !== null && Boolean(track?.sequence.controls);
+	const canEditComment =
+		canEditMarker &&
+		Internals.getPropStatusesCtx(
+			propStatuses,
+			selection.nodePathInfo.sequenceSubscriptionKey,
+		)?.children?.status === 'static';
 	const editing = selected && canEditMarker && commentSelection !== null;
 	const content = comment ?? name ?? (track === null ? 'Adding marker…' : null);
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
@@ -346,7 +356,10 @@ const MarkerRow: React.FC<{
 								const interaction = getTimelineSelectionInteraction(event);
 								if (interaction.mode === 'replace') {
 									goToStart?.();
-									if (canEditMarker) {
+									if (
+										canEditComment &&
+										(event.target === labelRef.current || event.detail === 0)
+									) {
 										selectItem({
 											type: 'marker-prop',
 											key: 'children',
@@ -354,6 +367,8 @@ const MarkerRow: React.FC<{
 										});
 										return;
 									}
+
+									event.currentTarget.focus({preventScroll: true});
 								}
 
 								onSelect(interaction);
@@ -365,10 +380,18 @@ const MarkerRow: React.FC<{
 								style={{
 									...markerText,
 									WebkitLineClamp: single ? 'unset' : 3,
-									color: content === null ? WHITE_ALPHA_50 : 'inherit',
 								}}
 							>
-								{text}
+								<span
+									ref={labelRef}
+									style={{
+										...markerCommentTextStyle,
+										color: content === null ? WHITE_ALPHA_50 : 'inherit',
+										cursor: canEditComment ? 'text' : 'default',
+									}}
+								>
+									{text}
+								</span>
 							</span>
 						</button>
 					</ClippedTextTooltip>

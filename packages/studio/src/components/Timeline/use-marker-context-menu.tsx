@@ -27,7 +27,6 @@ import {
 	type TimelineSelection,
 } from './TimelineSelection';
 import {getSequenceLocationStack} from './TimelineStack/get-stack';
-import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {openSequenceInCodingAgent} from './use-open-sequence-in-apps';
 import {getCachedResolvedStack} from './use-resolved-stack';
@@ -131,7 +130,6 @@ export const getMarkerNavigation = (
 
 export const useMarkerContextMenu = () => {
 	const timelineRefs = useTimelineRefs();
-	const {showFrames} = useContext(TimelineTickFormatContext);
 	const selection = useCurrentTimelineSelectionStateAsRef();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const {takePreview} = useSequencePropPreview();
@@ -310,12 +308,6 @@ export const useMarkerContextMenu = () => {
 						sequences: sequencesRef.current,
 						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 					}).tracks,
-					formatTime: (entry) =>
-						formatMarkerTimes(
-							getMarkerTimes(entry),
-							timelineRefs.getCurrentFps(),
-							showFrames,
-						),
 				});
 
 			if (single) {
@@ -462,7 +454,6 @@ export const useMarkerContextMenu = () => {
 			previewServerState,
 			propStatusesRef,
 			sequencesRef,
-			showFrames,
 			takePreview,
 			timelineRefs,
 		],
