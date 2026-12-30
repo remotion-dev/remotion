@@ -43,11 +43,6 @@ export type PaintEffects = ReturnType<typeof snapshotEffectStyle> & {
 	backdropFilter: BackdropFilter | null;
 };
 
-export const requiresIsolation = (effects: PaintEffects) =>
-	(effects.opacity > 0 && effects.opacity < 1) ||
-	effects.blendGroup ||
-	(effects.backdropRoot && effects.readers !== null && !effects.backdropFilter);
-
 // Layout order is independent of paint order. Bounds and filter inputs
 // include descendants in their original containing boxes.
 export type LayoutBox = {
@@ -77,14 +72,23 @@ export type PaintBox = LayoutBox & {
 	textEnd: number;
 };
 
-// The pass that materializes a blend boundary starts a fresh depth sort
-// inside the surface. The boundary only flattens its result at the parent.
+// A flat panel can isolate its foreground while painting its backdrop.
+// With preserve-3d, keep its readers together before sorting child planes.
+export const requiresIsolation = ({effects, transform}: PaintBox) =>
+	(effects.opacity > 0 && effects.opacity < 1) ||
+	effects.blendGroup ||
+	(effects.backdropRoot &&
+		effects.readers !== null &&
+		(!effects.backdropFilter || transform.preserves3d));
+
+// Start a fresh depth sort inside an isolated group. The parent sees
+// only the flattened result.
 export const sortsChildrenIn3d = (box: PaintBox, target: Element) =>
 	box.transform.preserves3d &&
 	// Anonymous runs share the containing box's plane. Only a child box
 	// can require its own position in the depth sort.
 	box.children.some((child) => 'children' in child) &&
-	(box.node === target || !requiresIsolation(box.effects));
+	(box.node === target || !requiresIsolation(box));
 
 type PaintText = {node: Text; clip: OverflowClip | null; paints: boolean};
 export type PaintItem = PaintBox | PaintText;

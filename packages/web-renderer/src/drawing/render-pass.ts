@@ -276,12 +276,18 @@ export const planRenderPass = ({
 	);
 	// A spatial filter needs the panel's axes. Keep a flat color operation
 	// in screen space to avoid resampling its input twice.
+	// Nested filters read only the panel's foreground. A plain panel on the
+	// current grid can capture it directly. Otherwise use a local surface.
 	const localBackdrop =
 		chromium &&
 		backdrop !== null &&
 		input?.owner !== element &&
 		matrix.is2D &&
 		(shiftedBackdrop ||
+			(command?.effects.readers &&
+				(!matrix.isIdentity ||
+					style.boxShadow !== 'none' ||
+					style.borderWidth !== '0px')) ||
 			(!isUniformScaleAndTranslation(matrix) &&
 				(backdrop.type === 'spatial' ||
 					rounded ||
@@ -451,11 +457,15 @@ export const resolveBackdropInput = ({
 		!sharesPixelGrid(projection, source, target)
 			? first
 			: null;
-	// Blended descendants see their group's foreground, including its tint,
-	// but the filtered backdrop only joins the group after it has painted.
+	// Blends and nested backdrop filters see the group's foreground,
+	// including its tint. Add the filtered backdrop after the group paints.
 	const underlay =
 		deviceFilter ||
-		(own && (effects.needsBlendMode || command.effects.blendGroup || filter))
+		(own &&
+			(readers ||
+				effects.needsBlendMode ||
+				command.effects.blendGroup ||
+				filter))
 			? {context: null as OffscreenCanvasRenderingContext2D | null}
 			: null;
 	return {

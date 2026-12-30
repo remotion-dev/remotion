@@ -117,7 +117,6 @@ export const paintBackdrop = async (
 		chromiumBackdrop,
 		getBackdropState,
 		waitForPageResponsiveness,
-		shadowBox,
 		computedStyle,
 		context,
 		drawContent,
@@ -183,15 +182,9 @@ export const paintBackdrop = async (
 		plane && !radius && (scale === 1 || plane.underlay)
 			? snapGradientBox(rect)
 			: null;
-	const plainBackdrop =
-		computedStyle.boxShadow === 'none' &&
-		computedStyle.borderWidth === '0px' &&
-		!shadowBox;
+	// A local pass already keeps the filtered backdrop on its own surface.
 	const nested =
-		chromiumBackdrop &&
-		!plane?.underlay &&
-		totalMatrix.isIdentity &&
-		plainBackdrop
+		chromiumBackdrop && !plane
 			? nestedBounds({
 					element,
 					parent: parentRect,

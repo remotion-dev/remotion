@@ -106,7 +106,7 @@ export const planPlanes = ({
 			// A translucent solid uses the same snapped geometry as the paint
 			// pass, but cannot join a batch of opaque faces.
 			const fill =
-				requiresIsolation(command.effects) && transforms.opacity === 1
+				requiresIsolation(command) && transforms.opacity === 1
 					? null
 					: getProjectedFill(element, transforms, projectedOrigin);
 			// Depth sorting, partition clips and batched draws use layout coordinates.
