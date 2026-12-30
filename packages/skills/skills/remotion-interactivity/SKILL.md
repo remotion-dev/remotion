@@ -1,7 +1,7 @@
 ---
 name: remotion-interactivity
 description: Structure markup so it becomes editable in Remotion Studio
-version: 4.0.552
+version: 4.0.553
 ---
 
 Make markup editable in Studio by default. Keep a part programmatic only if it is
