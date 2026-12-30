@@ -991,10 +991,6 @@ export const insertComposition = async ({
 		return;
 	}
 
-	const pending = showNotification(
-		`Adding ${composition.compositionId}...`,
-		null,
-	);
 	try {
 		const resolver = Internals.resolveCompositionsRef.current;
 		if (!resolver) {
@@ -1033,8 +1029,6 @@ export const insertComposition = async ({
 			}`,
 			4000,
 		);
-	} finally {
-		pending.dismiss();
 	}
 };
 
