@@ -1,4 +1,6 @@
 import {Composition, Folder} from 'remotion';
+import {MarkersShort, markersShortSchema} from './MarkersShort';
+import {ReviewNotes} from './ReviewNotes';
 import {
 	StudioAddMarkerCommentComposition,
 	studioAddMarkerCommentDuration,
@@ -35,6 +37,28 @@ import {
 export const StudioMarkerCompositions = () => {
 	return (
 		<Folder name="Markers">
+			<Composition
+				id="MarkersShort"
+				component={MarkersShort}
+				schema={markersShortSchema}
+				defaultProps={{format: 'portrait' as const}}
+				calculateMetadata={({props}) => ({
+					width: props.format === 'portrait' ? 1080 : 1920,
+					height: props.format === 'portrait' ? 1920 : 1080,
+				})}
+				durationInFrames={2330}
+				fps={60}
+				width={1080}
+				height={1920}
+			/>
+			<Composition
+				id="ReviewNotes"
+				component={ReviewNotes}
+				durationInFrames={1200}
+				fps={60}
+				width={1920}
+				height={1080}
+			/>
 			<Composition
 				id="StudioMarkersHero"
 				component={StudioMarkersHeroComposition}
