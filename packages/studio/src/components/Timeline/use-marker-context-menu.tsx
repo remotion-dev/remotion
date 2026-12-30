@@ -362,25 +362,23 @@ export const useMarkerContextMenu = () => {
 
 			const markerItems: ComboboxValue[] = [];
 			if (items.length <= 1) {
-				const status =
+				if (
+					canEdit &&
 					single &&
+					!marker?.children &&
 					Internals.getPropStatusesCtx(
 						propStatusesRef.current,
 						single.nodePathInfo.sequenceSubscriptionKey,
-					);
-				if (canEdit && single && status?.children?.status === 'static') {
+					)?.children?.status === 'static'
+				) {
 					markerItems.push(
-						action(
-							'edit-marker-comment',
-							marker?.children ? 'Edit comment' : 'Add comment',
-							() => {
-								selection.current.selectItem({
-									type: 'marker-prop',
-									key: 'children',
-									nodePathInfo: single.nodePathInfo,
-								});
-							},
-						),
+						action('add-marker-comment', 'Add comment', () => {
+							selection.current.selectItem({
+								type: 'marker-prop',
+								key: 'children',
+								nodePathInfo: single.nodePathInfo,
+							});
+						}),
 					);
 				}
 
