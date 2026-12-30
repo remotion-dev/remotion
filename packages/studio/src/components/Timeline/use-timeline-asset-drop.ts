@@ -33,7 +33,7 @@ import {handleDrop} from '../handle-drop';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useSvgImportDialog} from '../SvgImportDialog';
-import {type TimelineRefs, useTimelineRefs} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {getFrameFromTimelineDrop} from './timeline-scroll-logic';
 import {
 	createTrackDropPreview,
@@ -47,24 +47,14 @@ const isEventTargetInsideElement = (event: DragEvent, element: HTMLElement) => {
 	return event.target instanceof Node && element.contains(event.target);
 };
 
-const isTimelineDrop = (event: DragEvent, refs: TimelineRefs) => {
-	const timeline = refs.timelineVerticalScroll.current;
-	if (!timeline || !isEventTargetInsideElement(event, timeline)) {
-		return false;
-	}
-
-	if (isCompositionDragEvent(event)) {
-		const tracks = refs.timelineTracksRef.current;
-		return tracks !== null && isEventTargetInsideElement(event, tracks);
-	}
-
-	return isSupportedDropEvent(event);
-};
-
 export const useTimelineAssetDrop = () => {
 	const timelineRefs = useTimelineRefs();
-	const {scrollableRef, getTimelineContentWidth, getCurrentFrame} =
-		timelineRefs;
+	const {
+		scrollableRef,
+		getTimelineContentWidth,
+		getCurrentFrame,
+		timelineVerticalScroll,
+	} = timelineRefs;
 
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
@@ -81,6 +71,23 @@ export const useTimelineAssetDrop = () => {
 				overrideIdsToNodePaths: mappings.current,
 			}).tracks,
 		[calculate, mappings, sequences],
+	);
+	const getAssetTrackDrop = useCallback(
+		(event: DragEvent) => {
+			if (isCompositionDragEvent(event)) {
+				return null;
+			}
+
+			const tracks = getTracks();
+			const target = getTrackDropTarget(
+				timelineRefs,
+				event.clientX,
+				event.clientY,
+				tracks,
+			);
+			return target ? {target, tracks} : null;
+		},
+		[getTracks, timelineRefs],
 	);
 	const trackPreview = useRef<ReturnType<typeof createTrackDropPreview> | null>(
 		null,
@@ -148,8 +155,14 @@ export const useTimelineAssetDrop = () => {
 
 	const onAssetDragOver = useCallback(
 		(event: DragEvent) => {
+			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
-			if (dataTransfer === null || !isTimelineDrop(event, timelineRefs)) {
+			if (
+				timeline === null ||
+				dataTransfer === null ||
+				!isSupportedDropEvent(event) ||
+				!isEventTargetInsideElement(event, timeline)
+			) {
 				setAssetDropFrame(null);
 				trackPreview.current?.clear();
 				return;
@@ -177,16 +190,11 @@ export const useTimelineAssetDrop = () => {
 				canInsertAsset &&
 				scrollable !== null &&
 				isEventTargetInsideElement(event, scrollable);
-			setAssetDropFrame(shouldShowDropFrame ? getDropFrame(event) : null);
-			const tracks = getTracks();
-			const target = getTrackDropTarget(
-				timelineRefs,
-				event.clientX,
-				event.clientY,
-				tracks,
-			);
 			const from = getDropFrame(event);
-			if (target && from !== null && videoConfig) {
+			setAssetDropFrame(shouldShowDropFrame ? from : null);
+			const trackDrop = getAssetTrackDrop(event);
+			if (trackDrop && from !== null && videoConfig) {
+				const {target, tracks} = trackDrop;
 				trackPreview.current ??= createTrackDropPreview(
 					timelineRefs,
 					videoConfig.durationInFrames,
@@ -224,19 +232,26 @@ export const useTimelineAssetDrop = () => {
 			canInsertAsset,
 			canReceiveElementDrop,
 			compositionComponentInfo?.canAddSequence,
+			getAssetTrackDrop,
 			getDropFrame,
-			getTracks,
 			videoConfig,
 			scrollableRef,
 			timelineRefs,
+			timelineVerticalScroll,
 		],
 	);
 
 	const onAssetDrop = useCallback(
 		async (event: DragEvent) => {
 			setAssetDropFrame(null);
+			const timeline = timelineVerticalScroll.current;
 			const {dataTransfer} = event;
-			if (dataTransfer === null || !isTimelineDrop(event, timelineRefs)) {
+			if (
+				timeline === null ||
+				dataTransfer === null ||
+				!isSupportedDropEvent(event) ||
+				!isEventTargetInsideElement(event, timeline)
+			) {
 				return;
 			}
 
@@ -298,12 +313,7 @@ export const useTimelineAssetDrop = () => {
 				return;
 			}
 
-			const target = getTrackDropTarget(
-				timelineRefs,
-				event.clientX,
-				event.clientY,
-				getTracks(),
-			);
+			const target = getAssetTrackDrop(event)?.target;
 			setIsAddingAsset(true);
 			const notification = target
 				? showNotification('Adding asset to Track...', null)
@@ -357,11 +367,12 @@ export const useTimelineAssetDrop = () => {
 			compositionComponentInfo?.canAddSequence,
 			compositionFile,
 			currentCompositionId,
+			getAssetTrackDrop,
 			getDropFrame,
 			getTracks,
 			setSelectedModal,
 			videoConfig,
-			timelineRefs,
+			timelineVerticalScroll,
 		],
 	);
 
@@ -387,6 +398,7 @@ export const useTimelineAssetDrop = () => {
 			}
 		};
 
+		document.addEventListener('dragenter', onAssetDragOver, options);
 		document.addEventListener('dragover', onAssetDragOver, options);
 		document.addEventListener('dragleave', onAssetDragLeave, options);
 		document.addEventListener('drop', onAssetDrop, options);

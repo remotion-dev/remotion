@@ -167,7 +167,7 @@ const PanelSurface: React.FC<{
 	const panel = useContext(EditorPanelContext)!;
 	const split = panels.length > 1;
 	const {canvasRef} = useContext(CanvasRefsContext);
-	const {timelineTracksRef} = useTimelineRefs();
+	const {timelineVerticalScroll} = useTimelineRefs();
 	const compositions = useCompositionsWithoutPendingDeletions(
 		useContext(Internals.CompositionManager),
 	);
@@ -195,7 +195,7 @@ const PanelSurface: React.FC<{
 
 	const isLayerTarget = (target: Node) =>
 		canvasRef.current?.contains(target) ||
-		timelineTracksRef.current?.contains(target);
+		timelineVerticalScroll.current?.contains(target);
 
 	const getDropTarget = (event: React.DragEvent<HTMLDivElement>) => {
 		const {target} = event;
@@ -303,6 +303,7 @@ const PanelSurface: React.FC<{
 			data-active-panel={active}
 			onPointerDownCapture={focus}
 			onFocusCapture={focus}
+			onDragEnter={onDragOver}
 			onDragOver={onDragOver}
 			onDragLeave={(event) => {
 				const next = event.relatedTarget;

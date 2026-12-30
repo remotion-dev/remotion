@@ -159,7 +159,8 @@ const TimelineTrackRowLayout: React.FC<{
 				left: TIMELINE_PADDING,
 				position: 'absolute',
 				right: TIMELINE_PADDING,
-				// Scene clipping uses the sequence width even when it is narrower than the viewport.
+				// Sequence bars use the full zoomed timeline width, while this
+				// row's parent only fills the viewport. Clip in the same space.
 				width:
 					sceneRange !== null && windowWidth !== null
 						? windowWidth - TIMELINE_PADDING * 2
@@ -197,8 +198,7 @@ const TimelineTrackRowLayout: React.FC<{
 const TimelineTracksInner: React.FC<{
 	readonly hasBeenCut: boolean;
 }> = ({hasBeenCut}) => {
-	const {timelineDurationRef, timelineLayerLayoutsRef, timelineTracksRef} =
-		useTimelineRefs();
+	const {timelineDurationRef, timelineLayerLayoutsRef} = useTimelineRefs();
 
 	const {rows, tracksEnd, virtualItems} = useTimelineVirtualization();
 	const windowWidth = useContext(TimelineWidthContext);
@@ -253,14 +253,7 @@ const TimelineTracksInner: React.FC<{
 
 	return (
 		<div style={timelineStyle}>
-			<div
-				ref={timelineTracksRef}
-				style={{
-					...content,
-					height: tracksEnd,
-					minWidth: windowWidth ?? undefined,
-				}}
-			>
+			<div style={{...content, height: tracksEnd}}>
 				{virtualItems.map((virtualItem) => (
 					<TimelineTrackRow
 						key={virtualItem.key}

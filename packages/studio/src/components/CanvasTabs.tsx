@@ -1041,6 +1041,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			ref={scrollableRef}
 			className={`css-reset ${HORIZONTAL_SCROLLBAR_CLASSNAME} __remotion-canvas-tabs`}
 			style={titleBarContainer}
+			onDragEnter={onDragOver}
 			onDragOver={onDragOver}
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
