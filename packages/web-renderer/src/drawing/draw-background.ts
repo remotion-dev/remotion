@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
-import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
+import {hasOwnFractionalScroll} from './calculate-transforms';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {
@@ -10,9 +10,9 @@ import {
 	getChromiumContentBox,
 } from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {isSingleBackgroundFill, isWebKit} from './opacity';
+import {getBlendMode} from './paint-effects';
 import {parseImageSource} from './parse-image-source';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {drawRoundedFill} from './rounded-fill';
@@ -166,11 +166,13 @@ export const drawBackground = async ({
 			? 1
 			: (element.currentCSSZoom ?? 1);
 	const clipText = backgroundClip.includes('text');
+	const command = internalState.displayList?.boxes.get(element);
+	const paintFilter = command?.effects.filter;
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const textMatrix =
 		clipText &&
 		hasCssTransform &&
-		computedStyle.filter === 'none' &&
+		!paintFilter &&
 		/Chrome\/|Chromium\//.test(agent)
 			? context.getTransform()
 			: null;
@@ -260,7 +262,7 @@ export const drawBackground = async ({
 			)
 		: aligned
 			? snapTextBox(rect, 1)
-			: clipText && !hasCssTransform && computedStyle.filter === 'none'
+			: clipText && !hasCssTransform && !paintFilter
 				? snapTextBox(rect, scale)
 				: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
@@ -269,8 +271,7 @@ export const drawBackground = async ({
 		!clipText &&
 		!hasCssTransform &&
 		backgroundImage.startsWith('linear-gradient(') &&
-		(computedStyle.borderRadius === '0px' ||
-			(isWebKit(agent) && computedStyle.filter === 'none'));
+		(computedStyle.borderRadius === '0px' || (isWebKit(agent) && !paintFilter));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	// Snap opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
@@ -369,10 +370,6 @@ export const drawBackground = async ({
 
 		offsetLeft = boundingRect.left;
 		offsetTop = boundingRect.top;
-		const originalBackgroundClip = element.style.backgroundClip;
-		const originalWebkitBackgroundClip = element.style.webkitBackgroundClip;
-		element.style.backgroundClip = 'initial';
-		element.style.webkitBackgroundClip = 'initial';
 		if (aligned) {
 			// Align the final bitmap to device pixels. Glyphs retain subpixel
 			// horizontal positioning, while the baseline snaps before translation.
@@ -422,8 +419,6 @@ export const drawBackground = async ({
 			onlyRoot: false,
 		});
 		onlyBackgroundClipText.setTransform(new DOMMatrix().scale(scale, scale));
-		element.style.backgroundClip = originalBackgroundClip;
-		element.style.webkitBackgroundClip = originalWebkitBackgroundClip;
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
 	}
@@ -697,7 +692,7 @@ export const drawBackground = async ({
 				(/Chrome\/|Chromium\//.test(agent) &&
 					isVisibleCanvas(element.previousElementSibling, internalState))) &&
 			contextToDraw.getTransform().isIdentity;
-		if (solid && (blurred || hasPreserve3dParent(element) || overlay)) {
+		if (solid && (blurred || command?.transform.context3d || overlay)) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.
 			const ctx = internalState.getBackgroundPixel();

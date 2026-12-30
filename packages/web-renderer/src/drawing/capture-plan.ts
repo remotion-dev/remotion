@@ -6,6 +6,7 @@ import {
 } from '../html-in-canvas';
 import {contains3dTransform} from './contains-3d-transform';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
+import {parseBackdropFilter} from './filter-list';
 import {createsStackingContext} from './isolation';
 import {getOverlayBlur} from './overlay-blur';
 import {canRoundBackdrop} from './round-backdrop';
@@ -60,13 +61,19 @@ const supportsOverflowClip = (node: Element, style: CSSStyleDeclaration) => {
 	);
 };
 
-const supportsBlur = (
-	root: HTMLElement,
-	panel: Element,
-	style: CSSStyleDeclaration,
-	scale: number,
-	rect: DOMRect,
-) => {
+const supportsBlur = ({
+	root,
+	panel,
+	style,
+	scale,
+	rect,
+}: {
+	root: HTMLElement;
+	panel: Element;
+	style: CSSStyleDeclaration;
+	scale: number;
+	rect: DOMRect;
+}) => {
 	if (
 		!(panel instanceof HTMLElement) ||
 		(panel.currentCSSZoom ?? 1) !== 1 ||
@@ -92,8 +99,8 @@ const supportsBlur = (
 		node = node.parentElement
 	) {
 		const paint = node === panel ? style : getComputedStyle(node);
-		// An absolute descendant escapes overflow clips between itself and
-		// its containing block. The composer clips every DOM descendant.
+		// An absolute descendant can escape intervening overflow clips.
+		// Leave those clips to the display list and its containing blocks.
 		if (
 			seekingContainingBlock &&
 			paint.overflow !== 'visible' &&
@@ -125,17 +132,27 @@ const supportsBlur = (
 	const frame = root.getBoundingClientRect();
 	if (radius > 0 && !hasOpaqueStage(root, panel, rect)) return false;
 	if (radius * 2 > Math.min(rect.width, rect.height) * scale) return false;
+	const filter = parseBackdropFilter({
+		value: style.backdropFilter,
+		foreground: null,
+		zoom: 1,
+		blurOnly: true,
+	});
 	return (
-		getBackdropBlurPlan({
-			needsSampleAtZero: false,
-			filter: style.backdropFilter,
-			scale,
-			left: (rect.left - frame.left) * scale,
-			top: (rect.top - frame.top) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
-			source: {width: frame.width * scale, height: frame.height * scale},
-		}) !== null
+		filter?.type === 'spatial' &&
+		filter.stages.every(
+			(stage) =>
+				stage.type === 'blur' &&
+				getBackdropBlurPlan({
+					sigma: stage.sigma,
+					scale,
+					left: (rect.left - frame.left) * scale,
+					top: (rect.top - frame.top) * scale,
+					width: rect.width * scale,
+					height: rect.height * scale,
+					source: {width: frame.width * scale, height: frame.height * scale},
+				}) !== null,
+		)
 	);
 };
 
@@ -222,7 +239,7 @@ export const getCapturePlan = (
 		// A union rectangle would also blur the gutter between columns.
 		if (
 			fragments.length !== 1 ||
-			!supportsBlur(root, node, style, scale, fragments[0])
+			!supportsBlur({root, panel: node, style, scale, rect: fragments[0]})
 		)
 			return null;
 	}

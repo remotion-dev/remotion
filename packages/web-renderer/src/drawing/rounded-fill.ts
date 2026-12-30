@@ -323,7 +323,6 @@ export const drawRoundedFill = async ({
 			);
 		}
 	} else if (
-		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
 		(!bordered && !outlined && color === 'rgba(0, 0, 0, 0)')
 	)

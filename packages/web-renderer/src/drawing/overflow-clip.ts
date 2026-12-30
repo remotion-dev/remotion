@@ -143,12 +143,7 @@ export const parseOverflowClipMargin = (
 
 // A canvas clip affects the entire subtree. Do not clip an out-of-flow
 // descendant whose containing block lies outside the clipping element.
-const hasEscapingChild = (
-	node: Element,
-	positioned: boolean,
-	branches: Map<Node, 'mixed' | 'outside'> | null,
-): boolean => {
-	let escapes = false;
+const hasEscapingChild = (node: Element, positioned: boolean): boolean => {
 	for (const child of node.children) {
 		const style = getComputedStyle(child);
 		if (style.display === 'none') continue;
@@ -157,28 +152,20 @@ const hasEscapingChild = (
 			box &&
 			(style.position === 'fixed' ||
 				(!positioned && style.position === 'absolute'))
-		) {
-			branches?.set(child, 'outside');
-			escapes = true;
-		} else if (
+		)
+			return true;
+		if (
 			child.childElementCount &&
-			(!box || !establishesFixedContainingBlock(child, style))
-		) {
-			if (
-				hasEscapingChild(
-					child,
-					positioned || (box && style.position !== 'static'),
-					branches,
-				)
+			(!box || !establishesFixedContainingBlock(child, style)) &&
+			hasEscapingChild(
+				child,
+				positioned || (box && style.position !== 'static'),
 			)
-				escapes = true;
-		}
-
-		if (escapes && !branches) return true;
+		)
+			return true;
 	}
 
-	if (escapes) branches?.set(node, 'mixed');
-	return escapes;
+	return false;
 };
 
 // Chromium can preserve the clip keyword next to hidden in computed
@@ -195,7 +182,7 @@ export const hasScrollableOverflow = (style: CSSStyleDeclaration) =>
 export const clipsSubtree = (
 	element: Element,
 	style: CSSStyleDeclaration,
-	branches: Map<Node, 'mixed' | 'outside'> | null,
+	escapes: boolean | null,
 ) =>
 	element instanceof HTMLElement &&
 	canApplyOverflowClip(
@@ -204,7 +191,7 @@ export const clipsSubtree = (
 		hasScrollableOverflow(style) ? 'auto' : 'clip',
 	) &&
 	(establishesFixedContainingBlock(element, style) ||
-		!hasEscapingChild(element, style.position !== 'static', branches));
+		!(escapes ?? hasEscapingChild(element, style.position !== 'static')));
 
 export const needsOverflowClip = (
 	element: Element,
@@ -214,15 +201,3 @@ export const needsOverflowClip = (
 	style.overflowY === 'clip' ||
 	hasScrollableOverflow(style) ||
 	getBoxContainment(element, style) === 'paint';
-
-export const hasClippedOverflow = (
-	element: Element,
-	style: CSSStyleDeclaration,
-) => {
-	if (needsOverflowClip(element, style)) return true;
-	for (const child of element.querySelectorAll('*')) {
-		if (needsOverflowClip(child, getComputedStyle(child))) return true;
-	}
-
-	return false;
-};

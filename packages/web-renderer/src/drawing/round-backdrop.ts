@@ -70,6 +70,34 @@ type SampleEdges = (
 	points: readonly (readonly [number, number])[],
 ) => Uint8ClampedArray | null;
 
+const applyCoverage = (
+	pixels: Uint8ClampedArray,
+	offset: number,
+	coverage: number,
+	software: boolean,
+) => {
+	const {fround} = Math;
+	const sourceAlpha = pixels[offset + 3];
+	// ImageData exposes straight color. Apply coverage to premultiplied
+	// channels and alpha before returning to straight color.
+	const maskAlpha = Math.round(255 * Math.max(0, coverage));
+	// Software uses an integer multiplier from 1 to 256.
+	const cover = (value: number) =>
+		software
+			? (value * (maskAlpha + 1)) >> 8
+			: Math.round(255 * fround(fround(value / 255) * coverage));
+	const alpha = sourceAlpha === 255 ? maskAlpha : cover(sourceAlpha);
+	pixels[offset + 3] = alpha;
+	if (!alpha) return;
+	for (let channel = offset; channel < offset + 3; channel++) {
+		const value =
+			sourceAlpha === 255
+				? pixels[channel]
+				: Math.round((pixels[channel] * sourceAlpha) / 255);
+		pixels[channel] = (255 * cover(value)) / alpha;
+	}
+};
+
 const maskCorners = ({
 	paint,
 	radius: curve,
@@ -154,16 +182,11 @@ const maskCorners = ({
 				const [toX, toY] = points[index];
 				const start = 4 * (y * size + x);
 				const pixel = foreground.createImageData(1, 1);
-				const alpha = Math.round(255 * coverage);
-				if (!alpha) return;
-				for (let c = 0; c < 3; c++)
-					pixel.data[c] =
-						(Math.round(
-							(outside?.[index * 4 + c] ?? data[start + c]) * coverage,
-						) *
-							255) /
-						alpha;
-				pixel.data[3] = alpha;
+				const source = outside ?? data;
+				const offset = outside ? index * 4 : start;
+				pixel.data.set(source.subarray(offset, offset + 4));
+				applyCoverage(pixel.data, 0, coverage, false);
+				if (!pixel.data[3]) return;
 				// Blend behind the shadow just like the interior of the panel.
 				// Putting the pixel directly on the foreground would replace its shadow.
 				atlas.putImageData(pixel, 0, 0);
@@ -190,7 +213,6 @@ const maskCorners = ({
 				edge(3, radius - 1, size - 1);
 		}
 
-		const {fround} = Math;
 		for (let y = 0; y < size; y++)
 			for (let x = 0; x < size; x++) {
 				const offset = 4 * (y * size + x);
@@ -198,25 +220,7 @@ const maskCorners = ({
 					? softwareMask[offset + 3] / 255
 					: cornerCoverage(coordinate(x), coordinate(y), curve, clip);
 				if (coverage >= 1) continue;
-				const sourceAlpha = data[offset + 3];
-				// ImageData exposes straight color. Apply coverage to premultiplied
-				// channels and alpha before returning to straight color.
-				const maskAlpha = Math.round(255 * Math.max(0, coverage));
-				// Software uses an integer multiplier from 1 to 256.
-				const cover = (value: number) =>
-					softwareMask
-						? (value * (maskAlpha + 1)) >> 8
-						: Math.round(255 * fround(fround(value / 255) * coverage));
-				const alpha = sourceAlpha === 255 ? maskAlpha : cover(sourceAlpha);
-				data[offset + 3] = alpha;
-				if (!alpha) continue;
-				for (let channel = offset; channel < offset + 3; channel++) {
-					const value =
-						sourceAlpha === 255
-							? data[channel]
-							: Math.round((data[channel] * sourceAlpha) / 255);
-					data[channel] = (255 * cover(value)) / alpha;
-				}
+				applyCoverage(data, offset, coverage, softwareMask !== null);
 			}
 
 		for (const x of offsets)

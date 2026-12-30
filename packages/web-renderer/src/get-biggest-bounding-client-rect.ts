@@ -1,3 +1,4 @@
+import type {LayoutBox} from './display-list';
 import {
 	calculateObjectFit,
 	getVisibleOverflow,
@@ -40,7 +41,6 @@ import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
 import {transformDOMRect} from './drawing/transform-rect-with-matrix';
-import {skipToNextNonDescendant} from './walk-tree';
 
 /**
  * Calculates the vertical text overflow when line-height is less than 1.
@@ -125,7 +125,7 @@ const measureInkPlane = (
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
 					layoutTranslation: null,
-					filterHandled: null,
+					paint: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -135,7 +135,7 @@ const measureInkPlane = (
 			: null;
 	using measurement = calculateTransforms({
 		layoutTranslation: null,
-		filterHandled: null,
+		paint: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,
@@ -325,7 +325,7 @@ const hasTransformedAncestorOrSelf = (element: Element) => {
 };
 
 export const getBiggestBoundingClientRect = (
-	element: HTMLElement | SVGElement,
+	source: HTMLElement | SVGElement | LayoutBox,
 	{
 		scope,
 		includePaintOutsets,
@@ -337,10 +337,13 @@ export const getBiggestBoundingClientRect = (
 	},
 	filterMode: boolean | 'stacked-gradient' | 'zoomed' = false,
 ) => {
-	const treeWalker = document.createTreeWalker(
-		element,
-		NodeFilter.SHOW_ELEMENT,
-	);
+	const element = source instanceof Element ? source : source.node;
+	const pending: (Element | LayoutBox)[] = [source];
+	const descend = (box: Element | LayoutBox) => {
+		const children = box instanceof Element ? box.children : box.layoutChildren;
+		for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+	};
+
 	const range = document.createRange();
 	// Even an unzoomed layer can contain filters with zoomed outsets.
 	// Find them in the same walk without adding text padding to ordinary layers.
@@ -359,11 +362,15 @@ export const getBiggestBoundingClientRect = (
 	let xClipAncestor: Element | null = null;
 	let yClipAncestor: Element | null = null;
 
-	while (true) {
-		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+	while (pending.length) {
+		const current = pending.pop()!;
+		const currentElement = current instanceof Element ? current : current.node;
+		const computedStyle = getComputedStyle(currentElement);
+		const escapes =
+			current instanceof Element ? null : (current.overflow?.escapes ?? false);
 		// The capture root establishes filter coordinates, but its matrix is
 		// already accounted for outside the descendant outsets.
-		if (filteredSubtrees && treeWalker.currentNode === element) {
+		if (filteredSubtrees && currentElement === element) {
 			if (
 				establishesFilterCoordinates(computedStyle) &&
 				canApplyCssTransforms({computedStyle, element})
@@ -375,10 +382,9 @@ export const getBiggestBoundingClientRect = (
 		// extend a distant filter surface all the way to the viewport origin.
 		if (
 			filterMode &&
-			treeWalker.currentNode !== element &&
+			currentElement !== element &&
 			computedStyle.display === 'none'
 		) {
-			if (!skipToNextNonDescendant(treeWalker)) break;
 			continue;
 		}
 
@@ -387,7 +393,7 @@ export const getBiggestBoundingClientRect = (
 		const boxless =
 			includeDescendantFilters === 'stacked-gradient' &&
 			computedStyle.display === 'contents' &&
-			treeWalker.currentNode !== element;
+			currentElement !== element;
 		// Keep existing layer bounds for other captures. Filtered text and stacked gradients
 		// project local outline padding through descendant transforms.
 		const extent =
@@ -403,7 +409,6 @@ export const getBiggestBoundingClientRect = (
 					)
 				: 0;
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
-		const currentElement = treeWalker.currentNode as Element;
 		const transparentWrapper =
 			scope === 'projected-subtree' &&
 			currentElement !== element &&
@@ -464,7 +469,7 @@ export const getBiggestBoundingClientRect = (
 			!boxless &&
 			(computedStyle.overflow === 'clip' ||
 				hasScrollableOverflow(computedStyle)) &&
-			clipsSubtree(currentElement, computedStyle, null);
+			clipsSubtree(currentElement, computedStyle, escapes);
 		if (clipped && rect) {
 			const {margin} = parseOverflowClipMargin(
 				computedStyle,
@@ -524,7 +529,7 @@ export const getBiggestBoundingClientRect = (
 			const parent = currentElement.parentElement;
 			if (parent && filteredSubtrees?.has(parent))
 				filteredSubtrees.set(currentElement, filteredSubtrees.get(parent)!);
-			if (!treeWalker.nextNode()) break;
+			descend(current);
 			continue;
 		}
 
@@ -652,7 +657,8 @@ export const getBiggestBoundingClientRect = (
 		// Include the filter around the clipping box itself before pruning.
 		const clipsX = !boxless && computedStyle.overflowX === 'clip';
 		const clipsY = !boxless && computedStyle.overflowY === 'clip';
-		const hiddenOverflow = !boxless && computedStyle.overflow === 'hidden';
+		const hiddenOverflow =
+			!boxless && computedStyle.overflow === 'hidden' && !escapes;
 		const includeFilterInk =
 			includeDescendantFilters ||
 			zoomed ||
@@ -666,7 +672,7 @@ export const getBiggestBoundingClientRect = (
 		if (filtered && includeFilterInk) {
 			const ancestors: Element[] = [];
 			for (
-				let ancestor = treeWalker.currentNode as Element;
+				let ancestor = currentElement;
 				ancestor !== element;
 				ancestor = ancestor.parentElement!
 			)
@@ -782,24 +788,15 @@ export const getBiggestBoundingClientRect = (
 		if (
 			clipsX !== clipsY &&
 			!(clipsX ? xClipAncestor : yClipAncestor) &&
-			clipsSubtree(currentElement, computedStyle, null) &&
+			clipsSubtree(currentElement, computedStyle, escapes) &&
 			!hasTransformedAncestorOrSelf(currentElement)
 		) {
 			if (clipsX) xClipAncestor = currentElement;
 			else yClipAncestor = currentElement;
 		}
 
-		if ((xClipAncestor && yClipAncestor) || clipped || hiddenOverflow) {
-			if (!skipToNextNonDescendant(treeWalker)) {
-				break;
-			}
-
-			continue;
-		}
-
-		if (!treeWalker.nextNode()) {
-			break;
-		}
+		if (!(xClipAncestor && yClipAncestor) && !clipped && !hiddenOverflow)
+			descend(current);
 	}
 
 	return new DOMRect(

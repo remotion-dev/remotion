@@ -37,7 +37,7 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 	try {
 		const drawHidden = vi.fn();
 		const hiddenResult = await processNode({
-			textMeasurement: null,
+			textRun: null,
 			splitAcrossPaint: false,
 			element: hiddenParent,
 			context,
@@ -50,7 +50,6 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 			scale: 1,
 			waitForPageResponsiveness: null,
 			transformStyleCache: new WeakMap(),
-			isolatedElements: new WeakSet(),
 		});
 
 		expect(drawHidden).not.toHaveBeenCalled();
@@ -61,7 +60,7 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 
 		const drawVisible = vi.fn();
 		await processNode({
-			textMeasurement: null,
+			textRun: null,
 			splitAcrossPaint: false,
 			element: visibleChild,
 			context,
@@ -74,7 +73,6 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 			scale: 1,
 			waitForPageResponsiveness: null,
 			transformStyleCache: new WeakMap(),
-			isolatedElements: new WeakSet(),
 		});
 
 		expect(drawVisible).toHaveBeenCalledTimes(1);

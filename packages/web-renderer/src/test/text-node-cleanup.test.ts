@@ -43,7 +43,6 @@ const checkTextCleanup = async (split = false) => {
 				scale: 1,
 				waitForPageResponsiveness: null,
 				transformStyleCache: new WeakMap(),
-				isolatedElements: new WeakSet(),
 			}),
 		).rejects.toThrow('Measure failed');
 

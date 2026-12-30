@@ -1,54 +1,5 @@
-import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
-import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
-import {getPreTransformRect} from './get-pretransform-rect';
 import {transformIn3d} from './transform-in-3d';
-
-export const getPrecomposeRectFor3DTransform = ({
-	filterRoot,
-	element,
-	onlyRoot,
-	projected,
-	parentRect,
-	matrix,
-}: {
-	onlyRoot: boolean;
-	projected: boolean;
-	filterRoot: Element | null;
-	element: HTMLElement | SVGElement;
-	parentRect: DOMRect;
-	matrix: DOMMatrix;
-}) => {
-	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
-		element,
-		{
-			includePaintOutsets: true,
-			scope: onlyRoot ? 'root' : projected ? 'projected-subtree' : 'subtree',
-			filterRoot,
-		},
-		true,
-	);
-
-	const biggestPossiblePretransformRect = getPreTransformRect(
-		parentRect,
-		matrix,
-		unclampedBiggestBoundingClientRect,
-	);
-	if (!biggestPossiblePretransformRect) {
-		return null;
-	}
-
-	const preTransformRect = getNarrowerRect({
-		firstRect: unclampedBiggestBoundingClientRect,
-		secondRect: biggestPossiblePretransformRect,
-	});
-
-	if (preTransformRect.width <= 0 || preTransformRect.height <= 0) {
-		return null;
-	}
-
-	return preTransformRect;
-};
 
 export const handle3dTransform = ({
 	matrix,
