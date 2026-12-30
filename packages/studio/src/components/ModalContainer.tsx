@@ -196,3 +196,39 @@ export const ModalContainer: React.FC<ModalContainerProps> = (props) => (
 		<ModalPanel {...props} />
 	</div>
 );
+
+export const PanelModalContainer: React.FC<
+	Pick<
+		ModalContainerProps,
+		'ariaLabelledBy' | 'onEscape' | 'onOutsideClick' | 'children'
+	>
+> = ({ariaLabelledBy, children, onEscape, onOutsideClick}) => {
+	const overlay = useRef<HTMLDivElement>(null);
+	return (
+		<div
+			ref={overlay}
+			aria-labelledby={ariaLabelledBy}
+			className="css-reset"
+			data-canvas-drop-occluder
+			role="dialog"
+			style={{
+				...backgroundOverlay,
+				position: 'absolute',
+				containerType: 'size',
+				boxSizing: 'border-box',
+				zIndex: 11,
+			}}
+			onPointerDown={stopPointerPropagation}
+		>
+			<HigherZIndex
+				containerStyle={panel}
+				onEscape={onEscape}
+				onOutsideClick={(target) => {
+					if (target === overlay.current) onOutsideClick();
+				}}
+			>
+				{children}
+			</HigherZIndex>
+		</div>
+	);
+};

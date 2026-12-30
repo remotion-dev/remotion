@@ -1416,7 +1416,11 @@ export const Canvas: React.FC<{
 
 	return (
 		<>
-			<div ref={canvasRef} style={getContainerStyle(editorZoomGestures)}>
+			<div
+				ref={canvasRef}
+				className="__remotion-element-drop-target"
+				style={getContainerStyle(editorZoomGestures)}
+			>
 				{size ? (
 					<VideoPreview
 						canvasContent={canvasContent}

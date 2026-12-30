@@ -4,7 +4,6 @@ import React, {
 	useContext,
 	useEffect,
 	useMemo,
-	useRef,
 	useState,
 } from 'react';
 import type {AudioContextMode, CanvasContent} from 'remotion';
@@ -69,8 +68,7 @@ export const EditorPanel: React.FC<{
 	const [canvasRefs] = useState(createCanvasRefs);
 	const [portal] = useState(Internals.createCompositionPortal);
 	const editorProps = useContext(Internals.EditorPropsContext);
-	const ref = useRef<HTMLDivElement>(null);
-	const size = PlayerInternals.useElementSize(ref, {
+	const size = PlayerInternals.useElementSize(panel.container, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
 	});
@@ -116,7 +114,7 @@ export const EditorPanel: React.FC<{
 										initialCompositions={[]}
 										initialCanvasContent={null}
 									>
-										<PanelSurface panelRef={ref}>
+										<PanelSurface>
 											<Internals.RemotionRootContexts
 												frameState={null}
 												audioEnabled={window.remotion_audioEnabled}
@@ -160,9 +158,8 @@ export const EditorPanel: React.FC<{
 };
 
 const PanelSurface: React.FC<{
-	readonly panelRef: React.Ref<HTMLDivElement>;
 	readonly children: React.ReactNode;
-}> = ({panelRef, children}) => {
+}> = ({children}) => {
 	const active = useContext(ActivePanelContext);
 	const {panels, dispatch, draggedTab} = useContext(EditorPanelsContext);
 	const panel = useContext(EditorPanelContext)!;
@@ -292,7 +289,7 @@ const PanelSurface: React.FC<{
 
 	return (
 		<div
-			ref={panelRef}
+			ref={panel.container}
 			style={container}
 			role="region"
 			aria-label={!split ? 'Editor' : firstPanel ? 'Left panel' : 'Right panel'}

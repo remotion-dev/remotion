@@ -5,9 +5,14 @@ type UrlHandling = 'query-string' | 'spa';
 
 export const closedAllCanvasTabsStorageKey = 'remotion.closedAllCanvasTabs';
 export const settingsRoute = '#settings';
+const elementsRoute = '#elements';
 const newTabRoute = '#new';
 
 export const getSpecialTabType = (route: string) => {
+	if (route === elementsRoute) {
+		return 'elements';
+	}
+
 	if (route === settingsRoute) {
 		return 'settings';
 	}
@@ -17,6 +22,8 @@ export const getSpecialTabType = (route: string) => {
 
 export const getTabRoute = (content: CanvasContent | null) => {
 	switch (content?.type) {
+		case 'elements':
+			return elementsRoute;
 		case 'settings':
 			return settingsRoute;
 		case 'new':

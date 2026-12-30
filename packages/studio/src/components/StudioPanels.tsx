@@ -2,18 +2,16 @@ import React, {
 	useCallback,
 	useContext,
 	useLayoutEffect,
-	useRef,
 	useEffect,
 } from 'react';
 import {isSpecialTab} from '../helpers/is-special-tab';
 import {noop} from '../helpers/noop';
 import {EditorPanelsContext} from '../state/editor-panels';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {SelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {HigherZIndex, ZIndexContext} from '../state/z-index';
 import {ActivePanelProvider, WithActivePanel} from './ActivePanel';
 import {EditorPanel} from './EditorPanel';
-import {ElementLibraryModal} from './ElementLibraryModal';
 import {ExplorerSplitter} from './ExplorerSplitter';
 import {ForceSpecificCursor} from './ForceSpecificCursor';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
@@ -46,8 +44,7 @@ export const StudioPanels: React.FC<{
 	readonly Root: React.FC;
 	readonly readOnlyStudio: boolean;
 }> = ({Root, readOnlyStudio}) => {
-	const {panels, activeId} = useContext(EditorPanelsContext);
-	const scroller = useRef<HTMLDivElement>(null);
+	const {panels, activeId, scroller} = useContext(EditorPanelsContext);
 	const activeIndex = panels.findIndex((panel) => panel.id === activeId);
 	useLayoutEffect(() => {
 		const container = scroller.current;
@@ -64,7 +61,7 @@ export const StudioPanels: React.FC<{
 		observer.observe(container);
 		reveal();
 		return () => observer.disconnect();
-	}, [activeIndex, panels.length]);
+	}, [activeIndex, panels.length, scroller]);
 	const canvasContent =
 		panels.find((panel) => panel.id === activeId)?.selected ?? null;
 	const editorZIndex = useContext(ZIndexContext);
@@ -74,17 +71,6 @@ export const StudioPanels: React.FC<{
 		leftSidebarOverlayPreview,
 		setLeftSidebarOverlayOpen,
 	} = useContext(SidebarContext);
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const library =
-		selectedModal?.type === 'element-library'
-			? selectedModal
-			: selectedModal?.type === 'element-install' ||
-				  selectedModal?.type === 'confirmation-dialog'
-				? selectedModal.library
-				: null;
-	const dismiss = useCallback(() => {
-		setSelectedModal(null);
-	}, [setSelectedModal]);
 	const closeLeftSidebarOverlay = useCallback(() => {
 		setLeftSidebarOverlayOpen(false);
 	}, [setLeftSidebarOverlayOpen]);
@@ -94,29 +80,12 @@ export const StudioPanels: React.FC<{
 		}
 	}, [closeLeftSidebarOverlay, selectedModal, canvasContent]);
 
-	const libraryPanel = library ? (
-		<ElementLibraryModal
-			name={library.name}
-			url={library.url}
-			installState={
-				selectedModal?.type === 'element-install' ? selectedModal : null
-			}
-			confirmationState={
-				selectedModal?.type === 'confirmation-dialog' ? selectedModal : null
-			}
-		/>
-	) : null;
-
 	return (
 		<ActivePanelProvider>
 			<SplitterImperativeProvider>
 				<WebMcpProvider>
 					<ForceSpecificCursor />
-					<div
-						style={{...content, visibility: library ? 'hidden' : undefined}}
-						inert={library !== null}
-						aria-hidden={library !== null}
-					>
+					<div style={content}>
 						<HigherZIndex
 							disabled={!leftSidebarOverlayOpen}
 							containerStyle={chrome}
@@ -132,10 +101,7 @@ export const StudioPanels: React.FC<{
 									/>
 								</WithActivePanel>
 							) : null}
-							<ExplorerSplitter
-								readOnlyStudio={readOnlyStudio}
-								hideSidebar={library !== null}
-							>
+							<ExplorerSplitter readOnlyStudio={readOnlyStudio}>
 								<ZIndexContext.Provider value={editorZIndex}>
 									<div ref={scroller} style={panelScroller}>
 										<div
@@ -194,15 +160,6 @@ export const StudioPanels: React.FC<{
 							</ExplorerSplitter>
 						</HigherZIndex>
 					</div>
-					{libraryPanel === null ? null : (
-						<HigherZIndex
-							onEscape={dismiss}
-							onOutsideClick={null}
-							containerStyle={chrome}
-						>
-							<WithActivePanel>{libraryPanel}</WithActivePanel>
-						</HigherZIndex>
-					)}
 					<MenuBuildIndicator />
 					<NotificationCenter />
 				</WebMcpProvider>

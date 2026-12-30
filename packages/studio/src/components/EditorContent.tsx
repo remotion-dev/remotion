@@ -6,6 +6,7 @@ import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {Diagnostics} from './Diagnostics';
+import {ElementsTab} from './ElementsTab';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
 import {PanelToolbar} from './PanelToolbar';
@@ -134,7 +135,9 @@ export const EditorContent: React.FC<{
 					) : null}
 					<PanelToolbar />
 					<div style={{...container, position: 'relative'}}>
-						{canvasContent?.type === 'settings' ? (
+						{canvasContent?.type === 'elements' ? (
+							<ElementsTab />
+						) : canvasContent?.type === 'settings' ? (
 							<SettingsCanvas />
 						) : canvasContent?.type === 'new' ? (
 							<WelcomeActions />

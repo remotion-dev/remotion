@@ -1,3 +1,4 @@
+import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import type {StudioElementLibrary} from '@remotion/studio-shared';
 
 export const ELEMENT_LIBRARIES_URL =
@@ -30,4 +31,22 @@ export const isElementLibraryOrderApplied = (
 		actual.length === expected.length &&
 		actual.every((url, index) => url === expected[index])
 	);
+};
+
+export const isElementLibraryMessage = (
+	event: MessageEvent,
+	context: 'elements' | 'captions',
+) => {
+	if (
+		!event.source ||
+		!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
+	) {
+		return false;
+	}
+
+	return Array.from(
+		document.querySelectorAll<HTMLIFrameElement>(
+			`iframe[data-remotion-element-library="${context}"]`,
+		),
+	).some((iframe) => iframe.contentWindow === event.source);
 };

@@ -6,7 +6,7 @@ crumb: '@remotion/studio-protocol'
 
 # isInsideStudio()<AvailableFrom v="4.0.518" />
 
-Checks whether your site is likely displayed in Studio's Element Library modal. It also returns `true` inside any other iframe. Use it to hide redundant UI, such as a "Drag into Studio" handle.
+Checks whether your site is likely embedded in Studio's [Elements tab](/docs/studio/browse-elements). It also returns `true` inside any other iframe. Use it to hide site navigation while keeping [drag-and-drop between Studio panels](/docs/studio-protocol/set-studio-drag-data#when-to-use-drag-and-drop) available.
 
 ## Example
 
@@ -21,15 +21,15 @@ export const ElementActions = () => {
     setInsideStudio(isInsideStudio());
   }, []);
 
-  return insideStudio === false ? <button>Drag into Studio</button> : null;
+  return insideStudio === false ? <a href="/">Home</a> : null;
 };
 ```
 
-Starting with `null` hides the action until the check runs, preventing a flash. It then appears on top-level sites.
+Starting with `null` hides the link until the check runs, preventing a flash. The link then appears on top-level sites.
 
 ## Avoiding flickering on the first load
 
-HTML painted before your client code runs can briefly show unnecessary UI inside Studio, such as a navbar or an Element drag handle.
+HTML painted before your client code runs can briefly show unnecessary UI inside Studio, such as a navigation bar.
 
 For request-time SSR, check `remotion-studio=true` in the request URL before rendering. Use the same result for the initial client render to avoid hydration mismatches. The server cannot detect the iframe.
 

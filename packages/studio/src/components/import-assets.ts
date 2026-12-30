@@ -917,10 +917,17 @@ export const insertElement = async ({
 		}
 
 		onInstalled?.();
+		const file = response.nodePathMutation.files[0];
+		const insertedPath = file?.remappings.find(
+			(remapping) => remapping.oldNodePath === null,
+		)?.newNodePath;
 		requestInsertedElementSelection({
 			effect: null,
 			compositionId,
-			nodePath: null,
+			nodePath:
+				baseline === null && insertedPath
+					? {absolutePath: file.absolutePath, nodePath: insertedPath}
+					: null,
 			notification: `Installed ${element.displayName}`,
 			baseline,
 		});

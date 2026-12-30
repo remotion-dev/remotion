@@ -2026,7 +2026,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'set_inspector_visible',
 		title: 'Set inspector visibility',
 		description:
-			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Settings and New tabs.',
+			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Elements, Settings and New tabs.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2048,11 +2048,13 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 			}
 
 			if (
+				currentContent?.type === 'elements' ||
 				currentContent?.type === 'settings' ||
 				currentContent?.type === 'new'
 			) {
+				const {type} = currentContent;
 				throw new Error(
-					`The ${currentContent.type === 'new' ? 'New' : 'Settings'} tab has no inspector.`,
+					`The ${type[0].toUpperCase()}${type.slice(1)} tab has no inspector.`,
 				);
 			}
 
