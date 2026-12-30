@@ -838,8 +838,6 @@ const sidebars: SidebarsConfig = {
 				'studio-protocol/install-in-studio',
 				'studio-protocol/serialize-element-payload-for-html',
 				'studio-protocol/add-element-library-to-studio',
-				'studio-protocol/report-library-url',
-				'studio-protocol/register-back-handler',
 				'studio-protocol/subscribe-to-caption-style-selection',
 				'studio-protocol/is-inside-studio',
 				'studio-protocol/security',

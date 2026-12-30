@@ -261,7 +261,7 @@ const insertTab = (
 	panel: EditorPanel,
 	content: CanvasContent,
 	index: number | null,
-	movedTab: EditorTab | null,
+	movedTabId: string | null,
 ): EditorPanel => {
 	const key = getTabKey(content);
 	const previous = panel.tabs.findIndex((tab) => getTabKey(tab) === key);
@@ -278,11 +278,10 @@ const insertTab = (
 			: previous !== -1 && previous < index
 				? index - 1
 				: index;
-	const selected = panel.tabs[previous] ??
-		movedTab ?? {
-			...content,
-			tabId: createInstanceId(),
-		};
+	const selected = panel.tabs[previous] ?? {
+		...content,
+		tabId: movedTabId ?? createInstanceId(),
+	};
 	tabs.splice(target, 0, selected);
 	return {
 		...panel,
@@ -551,7 +550,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				action.move
 					? (panel.tabs.find(
 							(tab) => getTabKey(tab) === getTabKey(action.content),
-						) ?? null)
+						)?.tabId ?? null)
 					: null,
 			);
 			const source = action.move
