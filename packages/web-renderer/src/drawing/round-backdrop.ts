@@ -6,19 +6,14 @@ import {
 import {getShadowOutsets} from './draw-box-shadow';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
-export const canRoundBackdrop = (
-	style: CSSStyleDeclaration,
-	radius: number,
-	scale: number,
-) =>
+export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
 	style.backgroundClip === 'border-box' &&
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
-			/^\d+px$/.test(style.borderWidth) &&
-			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
+			/^\d+(?:\.\d+)?px$/.test(style.borderWidth) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
 	['', 'round', 'superellipse(1)'].includes(
@@ -250,7 +245,7 @@ export const drawRoundedBackdrop = async ({
 	context,
 	left,
 	top,
-	radius,
+	radius: scaledRadius,
 	tint,
 	border,
 	shadow,
@@ -270,7 +265,7 @@ export const drawRoundedBackdrop = async ({
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
-	if (radius * 2 > Math.min(width, height)) return false;
+	const radius = Math.min(scaledRadius, width / 2, height / 2);
 	const software = hasHardImageEdges();
 	const {x, y, right, bottom} = getShadowOutsets(shadow ?? 'none', 'backdrop');
 	if (shadow && (width + x + right > 4096 || height + y + bottom > 4096))

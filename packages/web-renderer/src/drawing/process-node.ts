@@ -1904,11 +1904,10 @@ export const processNode = async ({
 			(!precompositing.needsBlendMode || blendBackdrop) &&
 			(!filter || foregroundFilter) &&
 			(is3DPrecomposition
-				? layerScale >= scale || fullLayer.backdropOrigin
+				? layerScale >= scale || layer.backdropOrigin
 				: computedStyle.clip === 'auto' &&
 					totalMatrix.is2D &&
-					(layerScale === scale ||
-						(transformedMask && layerScale === totalMatrix.a)));
+					(layerScale === scale || layer.backdropOrigin));
 		// A temporary surface alone doesn't isolate the backdrop. Chromium
 		// isolates active blend groups and flat children in a 3D context.
 		const passThrough =
@@ -1937,7 +1936,7 @@ export const processNode = async ({
 						masked: Boolean(precompositing.needsMaskImage),
 						canvas: context.canvas,
 						parent: rasterParent,
-						origin: fullLayer.backdropOrigin ?? null,
+						origin: layer.backdropOrigin ?? null,
 						rect: layerRect,
 						matrix: totalMatrix,
 					}

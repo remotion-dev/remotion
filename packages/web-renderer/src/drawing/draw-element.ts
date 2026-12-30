@@ -305,7 +305,7 @@ export const drawElement = async ({
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				(computedStyle.maskImage === 'none' || plane?.masked) &&
-				canRoundBackdrop(computedStyle, radius, paintScale))) &&
+				canRoundBackdrop(computedStyle, radius))) &&
 		(computedStyle.filter === 'none' || plane?.underlay) &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -503,12 +503,8 @@ export const drawElement = async ({
 		const transformedLayer =
 			internalState.layoutRoot !== null &&
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
-		// Rounded panels paint the tint, border and shadow into the sample itself.
-		const scaledMask =
-			plane?.masked &&
-			plane.matrix.is2D &&
-			plane.matrix.a === scale &&
-			scale !== 1;
+		const enlargedLayer =
+			plane?.origin && plane.matrix.is2D && plane.scale > plane.parentScale;
 		const alignEdges =
 			(axisAligned && (plane || inheritedBackdrop)) ||
 			scaledBackdrop ||
@@ -541,7 +537,7 @@ export const drawElement = async ({
 		let input = sample === panel ? panelBox : deviceBox(sample);
 		// The projected layer can include transparent padding outside the parent.
 		// Mirror blur samples at the last visible pixel of the backdrop.
-		if (plane?.origin && radius === 0) {
+		if (plane?.origin && (radius === 0 || filter.type === 'blur')) {
 			input = getNarrowerRect({
 				firstRect: input,
 				secondRect: new DOMRect(
@@ -582,15 +578,15 @@ export const drawElement = async ({
 				).getContext('2d')
 			: context;
 		if (!target) throw new Error('Could not get backdrop context');
-		// Background images must paint above the tint and below the border.
-		// Leave all foreground decoration to the normal box paint in this case.
+		// CSS rounds border widths to whole pixels in a foreignObject.
+		const borderWidth = parseFloat(computedStyle.borderWidth) * paintScale;
 		const separateForeground =
-			target !== context || computedStyle.backgroundImage !== 'none';
+			target !== context ||
+			computedStyle.backgroundImage !== 'none' ||
+			!Number.isInteger(borderWidth);
 		const options: Parameters<typeof drawBackdropFilter>[0] = {
 			plane: plane ?? inheritedBackdrop,
-			enlarged: Boolean(
-				(scaledBackdrop && totalMatrix.a > 1) || (scaledMask && scale > 1),
-			),
+			enlarged: Boolean((scaledBackdrop && totalMatrix.a > 1) || enlargedLayer),
 			roundedBox: radius > 0 && input !== panelBox ? panelBox : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption: separateForeground
@@ -655,7 +651,7 @@ export const drawElement = async ({
 					: null,
 			border:
 				!separateForeground && radius > 0 && computedStyle.borderWidth !== '0px'
-					? `${parseFloat(computedStyle.borderWidth) * paintScale}px solid ${computedStyle.borderColor}`
+					? `${borderWidth}px solid ${computedStyle.borderColor}`
 					: null,
 			context: target,
 			ownerDocument: element.ownerDocument,
