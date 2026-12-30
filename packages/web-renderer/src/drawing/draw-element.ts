@@ -318,8 +318,12 @@ export const drawElement = async ({
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
+		// A separate underlay must match the foreground's snapped layout
+		// edges even when a CSS pixel spans several output pixels.
 		const projectedPanel =
-			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
+			plane && !radius && (scale === 1 || plane.underlay)
+				? snapGradientBox(rect)
+				: null;
 		const plainBackdrop =
 			computedStyle.boxShadow === 'none' &&
 			computedStyle.borderWidth === '0px' &&
@@ -521,8 +525,13 @@ export const drawElement = async ({
 			const height = region.height * scale;
 			if (!alignEdges) return new DOMRect(x, y, width, height);
 
-			// Chromium floors translated color samples in screen space only.
-			const snap = colorFilter && translated ? Math.floor : Math.round;
+			// A translation can live on the layer instead of the element.
+			// Chromium starts the rectangular underlay at the containing pixel.
+			const snap =
+				(colorFilter && translated) ||
+				(plane?.underlay && !radius && isTranslation(plane.matrix))
+					? Math.floor
+					: Math.round;
 			const deviceLeft = snap(x);
 			const deviceTop = snap(y);
 			return new DOMRect(
@@ -665,7 +674,7 @@ export const drawElement = async ({
 		const painted = rotated
 			? await drawRotatedBackdropColor(options, totalMatrix, parentRect)
 			: await drawBackdropFilter(options);
-		if (plane?.underlay && painted) plane.underlay.canvas = target.canvas;
+		if (plane?.underlay && painted) plane.underlay.context = target;
 		blurred = painted && !separateForeground;
 		if (painted && !rotated && !scaledBackdrop && radius === 0)
 			borderBox = panel;

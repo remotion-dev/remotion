@@ -14,7 +14,7 @@ export type BackdropLayer = {
 	outer: BackdropLayer | null;
 	// A foreground filter or blend needs the sampled image separately
 	// until its own transparent group has finished painting.
-	underlay: {canvas: OffscreenCanvas | null} | null;
+	underlay: {context: OffscreenCanvasRenderingContext2D | null} | null;
 	canvas: OffscreenCanvas;
 	parent: DOMRect;
 	parentScale: number;

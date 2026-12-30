@@ -1261,6 +1261,7 @@ export const processNode = async ({
 						maskRect: dimensions,
 						precomposeRect: paintRect,
 						tempContext: projectionContext,
+						backdrop: null,
 						scale,
 					});
 				}
@@ -1886,13 +1887,7 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const blendBackdrop =
-			precompositing.needsBlendMode !== null &&
-			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
-			!filter &&
-			opacity === 1 &&
-			!is3DPrecomposition;
+		const blendMode = precompositing.needsBlendMode;
 		const foregroundFilter =
 			backdropFilter && filter && !strips && isPointwiseFilter(filter);
 
@@ -1901,7 +1896,6 @@ export const processNode = async ({
 		const sampleParent =
 			chromiumBackdrop &&
 			backdropFilter &&
-			(!precompositing.needsBlendMode || blendBackdrop) &&
 			(!filter || foregroundFilter) &&
 			(is3DPrecomposition
 				? layerScale >= scale || layer.backdropOrigin
@@ -1915,11 +1909,11 @@ export const processNode = async ({
 			!precompositing.needsIsolation &&
 			(preserve3d || !hasPreserve3dParent(element));
 		using underlay =
-			sampleParent && (blendBackdrop || foregroundFilter)
+			sampleParent && (blendMode || foregroundFilter)
 				? {
-						canvas: null as OffscreenCanvas | null,
+						context: null as OffscreenCanvasRenderingContext2D | null,
 						[Symbol.dispose]() {
-							if (this.canvas) this.canvas.width = 0;
+							if (this.context) this.context.canvas.width = 0;
 						},
 					}
 				: null;
@@ -2123,7 +2117,7 @@ export const processNode = async ({
 			return sourceContext;
 		};
 
-		const tempContext = strips
+		const foreground = strips
 			? await strips.capture(capture)
 			: await capture(layerRect);
 		// Both projection paths consume this private layer before returning.
@@ -2131,7 +2125,7 @@ export const processNode = async ({
 		using _projectionSource = is3DPrecomposition
 			? {
 					[Symbol.dispose]() {
-						tempContext.canvas.width = 0;
+						foreground.canvas.width = 0;
 					},
 				}
 			: null;
@@ -2144,6 +2138,25 @@ export const processNode = async ({
 			)
 		)
 			return {type: 'skip-children'};
+
+		const background = underlay?.context;
+		// Software Chromium blends against the destination, including where
+		// the foreground extends past the filtered panel.
+		const destinationBackdrop =
+			background &&
+			blendMode &&
+			!precompositing.needsMaskImage &&
+			hasHardImageEdges()
+				? background
+				: null;
+		let tempContext = foreground;
+		if (background && blendMode && !filter && !destinationBackdrop) {
+			// Blend locally before clipping, masking, projecting or fading the group.
+			background.globalCompositeOperation = blendMode;
+			background.drawImage(foreground.canvas, 0, 0);
+			background.globalCompositeOperation = 'source-over';
+			tempContext = background;
+		}
 
 		let groupCanvas: OffscreenCanvas | null = tempContext.canvas;
 
@@ -2202,7 +2215,6 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		const background = underlay?.canvas;
 		// Chromium rounds filtered border and text coverage against the backdrop.
 		// An intermediate opacity surface rounds channel values twice.
 		const finalOpacity =
@@ -2227,15 +2239,23 @@ export const processNode = async ({
 		// Applying contrast after compositing a tint would clamp the wrong color.
 		if (background && filter) {
 			const canvas = element.ownerDocument.createElement('canvas');
-			canvas.width = background.width;
-			canvas.height = background.height;
+			canvas.width = background.canvas.width;
+			canvas.height = background.canvas.height;
 			tempContext.save();
 			try {
 				const ctx = canvas.getContext('2d');
 				if (!ctx) throw new Error('Could not get filter context');
 				using color = makeColorFilter(element.ownerDocument, filter);
 				ctx.filter = color.filter;
-				ctx.drawImage(background, 0, 0);
+				ctx.drawImage(background.canvas, 0, 0);
+				if (destinationBackdrop) {
+					destinationBackdrop.globalCompositeOperation = 'copy';
+					destinationBackdrop.drawImage(canvas, 0, 0);
+					ctx.clearRect(0, 0, canvas.width, canvas.height);
+				} else if (blendMode) {
+					ctx.globalCompositeOperation = blendMode;
+				}
+
 				ctx.drawImage(tempContext.canvas, 0, 0);
 				tempContext.resetTransform();
 				tempContext.globalAlpha = 1;
@@ -2274,6 +2294,7 @@ export const processNode = async ({
 				maskRect: rasterDimensions,
 				precomposeRect: layerRect,
 				tempContext,
+				backdrop: destinationBackdrop,
 				scale: layerScale,
 			});
 		}
@@ -2386,13 +2407,29 @@ export const processNode = async ({
 						canvas: groupCanvas,
 					})
 				: null;
-			const t = handle3dTransform({
+			const projection = {
 				matrix: totalMatrix,
 				sourceRect: shadow?.rect ?? layerRect,
-				tempCanvas: shadow?.canvas ?? groupCanvas,
 				rectAfterTransforms,
 				internalState,
 				scale,
+			};
+			if (destinationBackdrop) {
+				const projected = handle3dTransform({
+					...projection,
+					tempCanvas: destinationBackdrop.canvas,
+				});
+				// The foreground projection reuses the WebGL canvas.
+				if (projected && projected !== destinationBackdrop.canvas) {
+					destinationBackdrop.canvas.width = projected.width;
+					destinationBackdrop.canvas.height = projected.height;
+					destinationBackdrop.drawImage(projected, 0, 0);
+				}
+			}
+
+			const t = handle3dTransform({
+				...projection,
+				tempCanvas: shadow?.canvas ?? groupCanvas,
 			});
 			if (t) {
 				groupCanvas = t;
@@ -2523,14 +2560,7 @@ export const processNode = async ({
 					),
 				})
 			: null;
-		// The filtered destination must be in place before the foreground blends.
-		if (blendBackdrop && background) drawPrecomposedCanvas(background);
-
 		const previousCompositeOperation = context.globalCompositeOperation;
-		if (precompositing.needsBlendMode !== null) {
-			context.globalCompositeOperation = precompositing.needsBlendMode;
-		}
-
 		const finishOpacity =
 			needsGroup || is3DPrecomposition || finalOpacity
 				? setOpacity({
@@ -2538,6 +2568,11 @@ export const processNode = async ({
 						opacity: finalOpacity ? Number(finalOpacity[1]) : opacity,
 					})
 				: () => {};
+
+		if (destinationBackdrop) drawPrecomposedCanvas(destinationBackdrop.canvas);
+		if (blendMode && (!background || destinationBackdrop)) {
+			context.globalCompositeOperation = blendMode;
+		}
 
 		if (
 			filter &&
