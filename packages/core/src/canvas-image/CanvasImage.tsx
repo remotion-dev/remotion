@@ -284,6 +284,7 @@ const CanvasImageContent = forwardRef<
 		});
 		const sequenceContext = useContext(SequenceContext);
 		const pendingLoadHandleRef = useRef<number | null>(null);
+		const pendingImageRef = useRef<LoadedImage | null>(null);
 		const isPremounting = Boolean(sequenceContext?.premounting);
 		const isPostmounting = Boolean(sequenceContext?.postmounting);
 
@@ -351,6 +352,7 @@ const CanvasImageContent = forwardRef<
 							return;
 						}
 
+						pendingImageRef.current = image;
 						dispatchLoad({type: 'image-decoded', image});
 					})
 					.catch((err) => {
@@ -390,6 +392,7 @@ const CanvasImageContent = forwardRef<
 				}
 
 				controller.abort();
+				pendingImageRef.current = null;
 				releasePendingLoadDelay();
 			};
 		}, [
@@ -417,10 +420,11 @@ const CanvasImageContent = forwardRef<
 			let cancelWaitForNextFrame: () => void = () => undefined;
 
 			const markPresented = () => {
-				if (pendingLoadHandleRef.current === null) {
+				if (pendingImageRef.current !== loadedImage) {
 					return;
 				}
 
+				pendingImageRef.current = null;
 				dispatchLoad({type: 'presented'});
 				releasePendingLoadDelay();
 			};
