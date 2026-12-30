@@ -12,8 +12,8 @@ import {
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
-import {parseUrlFunction} from './mask-image';
 import {isSingleBackgroundFill, isWebKit} from './opacity';
+import {parseImageSource} from './parse-image-source';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {drawRoundedFill} from './rounded-fill';
 
@@ -481,7 +481,7 @@ export const drawBackground = async ({
 		};
 		if (
 			computedStyle.imageRendering === 'pixelated' &&
-			parseUrlFunction(backgroundImage) !== null
+			parseImageSource(backgroundImage, window.devicePixelRatio) !== null
 		) {
 			target.imageSmoothingEnabled = false;
 		}
@@ -578,6 +578,7 @@ export const drawBackground = async ({
 		backgroundContext.fillStyle = backgroundColor;
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
+			colorScheme: computedStyle.colorScheme,
 			pixelated: computedStyle.imageRendering === 'pixelated',
 			backgroundImage,
 			backgroundRepeat: layer.backgroundRepeat,
@@ -752,6 +753,7 @@ export const drawBackground = async ({
 	}
 
 	const backgroundFill = await getBackgroundFill({
+		colorScheme: computedStyle.colorScheme,
 		pixelated: computedStyle.imageRendering === 'pixelated',
 		backgroundImage,
 		backgroundRepeat: layer.backgroundRepeat,

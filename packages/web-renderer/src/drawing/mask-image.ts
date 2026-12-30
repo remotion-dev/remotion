@@ -1,5 +1,6 @@
 import {parseLengthPercentage, splitAtTopLevel} from './background-image-rect';
 import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
+import {parseImageSource} from './parse-image-source';
 
 type GradientMaskImageInfo = {
 	type: 'gradient';
@@ -9,20 +10,23 @@ type GradientMaskImageInfo = {
 export type UrlMaskImageInfo = {
 	type: 'url';
 	src: string;
+	density: number;
 	maskSize: string;
 	maskRepeat: string;
 	maskPosition: string;
 	maskOrigin: string;
 	usesCustomBox: boolean;
+	colorScheme: string;
 };
 
 type SingleMaskImageInfo =
 	| GradientMaskImageInfo
-	| {type: 'luminance-url'; src: string}
+	| {type: 'luminance-url'; src: string; density: number}
 	| UrlMaskImageInfo
 	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
+	| 'colorScheme'
 	| 'padding'
 	| 'borderWidth'
 	| 'borderRadius'
@@ -60,75 +64,6 @@ export const getMaskImageValue = (
 	}
 
 	return value;
-};
-
-export const parseUrlFunction = (value: string): string | null => {
-	const trimmed = value.trim();
-	if (!trimmed.toLowerCase().startsWith('url(')) {
-		return null;
-	}
-
-	let index = 4;
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	const quote =
-		trimmed[index] === '"' || trimmed[index] === "'" ? trimmed[index] : null;
-	if (quote) {
-		index++;
-	}
-
-	let url = '';
-	let closedQuote = quote === null;
-	for (; index < trimmed.length; index++) {
-		const char = trimmed[index];
-		if (char === '\\') {
-			const next = trimmed[index + 1];
-			if (next === undefined) {
-				return null;
-			}
-
-			url += next;
-			index++;
-			continue;
-		}
-
-		if (quote && char === quote) {
-			closedQuote = true;
-			index++;
-			break;
-		}
-
-		if (!quote && char === ')') {
-			break;
-		}
-
-		url += char;
-	}
-
-	if (!closedQuote) {
-		return null;
-	}
-
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	if (trimmed[index] !== ')') {
-		return null;
-	}
-
-	index++;
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	if (index !== trimmed.length) {
-		return null;
-	}
-
-	return url.trim();
 };
 
 const getMaskProperty = ({
@@ -278,6 +213,7 @@ const validateUrlMaskImageStyle = (
 		maskRepeat,
 		maskPosition,
 		maskOrigin,
+		colorScheme: computedStyle.colorScheme,
 		usesCustomBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
 	} as const;
 };
@@ -288,13 +224,16 @@ const parseSingleMaskImage = (
 	layer: number,
 	element: Element,
 ): SingleMaskImageInfo => {
-	const url = parseUrlFunction(maskImageValue);
-	if (url !== null) {
+	const source = parseImageSource(maskImageValue, window.devicePixelRatio);
+	if (source !== null) {
+		const {url, density} = source;
 		if (!url) {
 			throw new Error('mask-image: url() must contain a URL');
 		}
 
 		const id = getLocalSvgFragmentId(url, element);
+		if (id !== null && maskImageValue.startsWith('image-set('))
+			throw new Error('Unsupported mask-image fragment in image-set()');
 		if (id !== null) {
 			const resource = getFragmentTarget(element, id);
 			return {
@@ -305,6 +244,7 @@ const parseSingleMaskImage = (
 
 		return {
 			src: new URL(url, document.baseURI).href,
+			density,
 			...validateUrlMaskImageStyle(computedStyle, layer),
 		};
 	}
@@ -383,6 +323,7 @@ export const parseMaskImage = (
 		composite: getMaskComposite(computedStyle),
 		style: {
 			padding: computedStyle.padding,
+			colorScheme: computedStyle.colorScheme,
 			borderWidth: computedStyle.borderWidth,
 			// The content has its outer radius already. Only the inner clip
 			// needs the radius to compute the inset curves.

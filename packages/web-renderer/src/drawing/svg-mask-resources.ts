@@ -1,7 +1,7 @@
 import {rewriteSvgStyleHeaders} from './has-excluded-svg-style-at-rule';
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
-import {parseUrlFunction} from './mask-image';
 import {appendResourceDefs} from './native-mask-svg';
+import {parseUrlFunction} from './parse-image-source';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
 import {
 	getSvgImageDataUrl,

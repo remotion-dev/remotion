@@ -1,9 +1,17 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {
+	makeRasterImageLoaderState,
+	getUrlImageResource,
+} from '../drawing/raster-image-loader';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {createPixelatedBackgroundSamplerLifetime} from './fixtures/background-image-pixelated-sampler-lifetime';
 import {createSpaceTextMask} from './fixtures/background-image-space-text-mask';
+import {
+	backgroundImageSvg,
+	backgroundVector,
+} from './fixtures/background-image-svg';
 import {backgroundImageUrl} from './fixtures/background-image-url';
 import {backgroundImageContain} from './fixtures/background-image-url-contain';
 import {
@@ -13,7 +21,7 @@ import {
 import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
 import {compareNativePixels} from './native-reference';
-import {testCompositions, testImage} from './utils';
+import {renderOpaquePixels, testCompositions, testImage} from './utils';
 
 test.skipIf(!navigator.userAgent.includes('Chrome'))(
 	'renders spaced, rounded and pixelated backgrounds',
@@ -146,4 +154,125 @@ test('pixelated backgrounds restore smoothing before later siblings', async () =
 	const afterPixelated = await render(true);
 	const result = await compareNativePixels(control, afterPixelated);
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});
+
+// An SVG without intrinsic dimensions must resolve its size separately
+// for each use. The reference uses only opaque, integer-aligned rectangles.
+test('sizes one SVG as a repeated background and a contained logo', async () => {
+	const {width, height} = backgroundImageSvg;
+	const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+	expected.fillStyle = '#15243d';
+	expected.fillRect(0, 0, width, height);
+	const logo = (x: number, y: number, unit: number) => {
+		expected.fillStyle = '#45cbaa';
+		expected.fillRect(x + 2 * unit, y + 2 * unit, 12 * unit, 4 * unit);
+		expected.fillRect(x + 2 * unit, y + 6 * unit, 4 * unit, 8 * unit);
+		expected.fillStyle = '#ffbd45';
+		expected.fillRect(x + 8 * unit, y + 8 * unit, 6 * unit, 6 * unit);
+	};
+
+	for (let x = 0; x < 160; x += 40)
+		for (let y = 0; y < 160; y += 40) logo(x, y, 2.5);
+	logo(160, 0, 10);
+	const reference = await expected.canvas.convertToBlob();
+	const blob = URL.createObjectURL(
+		new Blob([backgroundVector], {type: 'image/svg+xml'}),
+	);
+	try {
+		for (const src of [backgroundImageSvg.defaultProps.src, blob]) {
+			const output = await renderStillOnWeb({
+				composition: backgroundImageSvg,
+				frame: 0,
+				inputProps: {src},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const actual = await output.blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	} finally {
+		URL.revokeObjectURL(blob);
+	}
+});
+
+test('shares SVG images with masks but rejects external mask fragments on cache hits', async () => {
+	using state = makeRasterImageLoaderState({
+		signal: null,
+		timeoutInMilliseconds: 5000,
+	});
+	const src = new URL('/nonzero-viewbox.svg', location.href).href;
+	const resource = await getUrlImageResource({
+		src,
+		state,
+		sourceProperty: 'background-image',
+	});
+	expect(resource.image).toBeNull();
+	expect(
+		await getUrlImageResource({src, state, sourceProperty: 'mask-image'}),
+	).toBe(resource);
+	const fragment = src + '#mask';
+	await getUrlImageResource({
+		src: fragment,
+		state,
+		sourceProperty: 'background-image',
+	});
+	await expect(
+		getUrlImageResource({src: fragment, state, sourceProperty: 'mask-image'}),
+	).rejects.toThrow(/External SVG mask fragments/);
+	await expect(
+		getUrlImageResource({
+			src: 'data:image/svg+xml,bad',
+			state,
+			sourceProperty: 'background-image',
+		}),
+	).rejects.toThrow(/Could not load background-image/);
+	state.finishFrame();
+	state.finishFrame();
+	expect(state.cache.size).toBe(0);
+});
+
+test('renders the same SVG in light and dark color schemes in one frame', async () => {
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><style>rect{fill:black}@media(prefers-color-scheme:dark){rect{fill:white}}</style><rect width="16" height="16"/></svg>';
+	const backgroundImage =
+		'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+	const render = (schemes: string[], image: string) =>
+		renderOpaquePixels(
+			{
+				...backgroundImageSvg,
+				width: 16 * schemes.length,
+				height: 16,
+				component: () => (
+					<AbsoluteFill style={{flexDirection: 'row'}}>
+						{schemes.map((colorScheme) => (
+							<div
+								key={colorScheme}
+								style={{
+									width: 16,
+									height: 16,
+									colorScheme,
+									backgroundImage: image,
+								}}
+							/>
+						))}
+					</AbsoluteFill>
+				),
+			},
+			0,
+			0,
+		);
+	// A shared source must produce the same result as independent loads,
+	// including on engines that use the system scheme for embedded images.
+	const light = (await render(['light'], backgroundImage)).read(8, 8);
+	const dark = (await render(['dark'], backgroundImage)).read(8, 8);
+	for (const image of [
+		backgroundImage,
+		'radial-gradient(transparent, transparent), ' + backgroundImage,
+	]) {
+		const {check} = await render(['light', 'dark'], image);
+		check(8, 8, light);
+		check(24, 8, dark);
+	}
 });

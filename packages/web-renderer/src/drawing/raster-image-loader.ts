@@ -1,11 +1,11 @@
-type RasterImageResource = {
-	image: ImageBitmap;
-	blob: Blob;
-	dataUrl: Promise<string> | null;
-};
+import {decodeSvgImage, type SvgImageResource} from './svg-background';
+
+type UrlImageResource =
+	| {image: ImageBitmap; blob: Blob; dataUrl: Promise<string> | null}
+	| SvgImageResource;
 
 type CacheEntry = {
-	promise: Promise<RasterImageResource>;
+	promise: Promise<UrlImageResource>;
 	usedThisFrame: boolean;
 };
 
@@ -50,7 +50,7 @@ export const makeRasterImageLoaderState = ({
 				cache.delete(src);
 				entry.promise.then(
 					({image}) => {
-						if (images.delete(image)) image.close();
+						if (image && images.delete(image)) image.close();
 					},
 					() => undefined,
 				);
@@ -70,7 +70,7 @@ export const makeRasterImageLoaderState = ({
 	};
 };
 
-const validateRasterImageUrl = (
+const validateImageUrl = (
 	src: string,
 	sourceProperty: 'mask-image' | 'background-image',
 ) => {
@@ -103,7 +103,27 @@ const fetchImageBlob = async (resolvedSrc: string, signal: AbortSignal) => {
 	return response.blob();
 };
 
-const loadRasterImage = async ({
+export const imageBlobDataUrl = async (
+	blob: Blob,
+	signal: AbortSignal | null,
+) => {
+	const reader = new FileReader();
+	if (signal?.aborted) throw new Error('Image embedding was cancelled');
+	const abort = () => reader.abort();
+	signal?.addEventListener('abort', abort, {once: true});
+	try {
+		return await new Promise<string>((resolve, reject) => {
+			reader.onload = () => resolve(reader.result as string);
+			reader.onerror = () => reject(reader.error);
+			reader.onabort = () => reject(new Error('Image embedding was cancelled'));
+			reader.readAsDataURL(blob);
+		});
+	} finally {
+		signal?.removeEventListener('abort', abort);
+	}
+};
+
+const loadUrlImage = async ({
 	src,
 	state,
 	sourceProperty,
@@ -112,7 +132,7 @@ const loadRasterImage = async ({
 	sourceProperty: 'mask-image' | 'background-image';
 	state: RasterImageLoaderState;
 }) => {
-	const resolvedSrc = validateRasterImageUrl(src, sourceProperty);
+	const resolvedSrc = validateImageUrl(src, sourceProperty);
 	if (state.signal?.aborted) {
 		throw new Error(
 			`Loading ${sourceProperty} URL was cancelled: ${resolvedSrc}`,
@@ -131,9 +151,22 @@ const loadRasterImage = async ({
 	const operation = (async () => {
 		const blob = await fetchImageBlob(resolvedSrc, controller.signal);
 		const contentType = blob.type.toLowerCase().split(';')[0];
-		if (!contentType.startsWith('image/') || contentType === 'image/svg+xml') {
+		if (contentType === 'image/svg+xml') {
+			// Decode in image mode before using the SVG as a nested CSS image.
+			// The source markup never enters the live document.
+			const url =
+				(await imageBlobDataUrl(blob, controller.signal)) +
+				new URL(resolvedSrc).hash;
+			return {
+				image: null,
+				vector: await decodeSvgImage(url, controller.signal),
+				layout: null,
+			};
+		}
+
+		if (!contentType.startsWith('image/')) {
 			throw new Error(
-				`Expected a raster image, but received Content-Type "${blob.type || 'unknown'}"`,
+				`Expected an image, but received Content-Type "${blob.type || 'unknown'}"`,
 			);
 		}
 
@@ -142,7 +175,7 @@ const loadRasterImage = async ({
 	operation.then(
 		(resource) => {
 			if (controller.signal.aborted) {
-				resource.image.close();
+				resource.image?.close();
 			}
 		},
 		() => undefined,
@@ -158,7 +191,7 @@ const loadRasterImage = async ({
 	try {
 		const resource = await Promise.race([operation, aborted]);
 		state.timedOutBackgrounds.delete(src);
-		state.images.add(resource.image);
+		if (resource.image) state.images.add(resource.image);
 		return resource;
 	} catch (error) {
 		if (timedOut) {
@@ -189,7 +222,7 @@ const loadRasterImage = async ({
 	}
 };
 
-const getRasterImageResource = ({
+const getCachedImage = ({
 	src,
 	state,
 	sourceProperty,
@@ -204,7 +237,7 @@ const getRasterImageResource = ({
 		return cached.promise;
 	}
 
-	const promise = loadRasterImage({src, state, sourceProperty});
+	const promise = loadUrlImage({src, state, sourceProperty});
 	state.cache.set(src, {promise, usedThisFrame: true});
 	promise.catch(() => {
 		if (state.cache.get(src)?.promise === promise) state.cache.delete(src);
@@ -212,51 +245,57 @@ const getRasterImageResource = ({
 	return promise;
 };
 
-type RasterImageRequest = Parameters<typeof getRasterImageResource>[0];
+type UrlImageRequest = Parameters<typeof getCachedImage>[0];
 
-export const getRasterImage = async (request: RasterImageRequest) => {
-	return (await getRasterImageResource(request)).image;
-};
-
-export const imageBlobDataUrl = async (
-	blob: Blob,
-	signal: AbortSignal | null,
-) => {
-	const reader = new FileReader();
-	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
-	const abort = () => reader.abort();
-	signal?.addEventListener('abort', abort, {once: true});
-	try {
-		return await new Promise<string>((resolve, reject) => {
-			reader.onload = () => resolve(reader.result as string);
-			reader.onerror = () => reject(reader.error);
-			reader.onabort = () =>
-				reject(new Error('Raster image embedding was cancelled'));
-			reader.readAsDataURL(blob);
-		});
-	} finally {
-		signal?.removeEventListener('abort', abort);
+export const getUrlImageResource = async (request: UrlImageRequest) => {
+	const resource = await getCachedImage(request);
+	// A fragment may identify an external <mask>, which is not an image.
+	// Check after lookup because a background can share this cache entry.
+	if (
+		!resource.image &&
+		request.sourceProperty === 'mask-image' &&
+		new URL(request.src, document.baseURI).hash
+	) {
+		throw new Error('External SVG mask fragments are not supported');
 	}
+
+	return resource;
 };
 
-// SVG image documents cannot fetch the original URL themselves. Embed the
-// bytes already fetched and validated by the incumbent raster resource loader.
-export const getEmbeddedRasterImage = async (request: RasterImageRequest) => {
-	const resource = await getRasterImageResource(request);
-	const {signal} = request.state;
-	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
+// Resolution descriptors scale raster pixels. SVGs retain their own sizing.
+export const rasterSize = (image: ImageBitmap, density: number) => ({
+	width: image.width / density,
+	height: image.height / density,
+});
 
-	// An animated gradient can repaint every frame over the same image.
+// Embed only the selected source. An isolated SVG cannot fetch the original
+// URL itself, and CSS still needs the selected resolution for auto sizing.
+export const getEmbeddedUrlImage = async (
+	request: UrlImageRequest & {density: number},
+) => {
+	const resource = await getUrlImageResource(request);
+	const {signal} = request.state;
+	if (signal?.aborted) throw new Error('Image embedding was cancelled');
+
+	if (!resource.image) {
+		return {css: `url("${resource.vector.src}")`, intrinsicSize: null};
+	}
+
 	resource.dataUrl ??= imageBlobDataUrl(resource.blob, signal).catch((err) => {
 		resource.dataUrl = null;
 		throw err;
 	});
-	return {image: resource.image, src: await resource.dataUrl};
+	const url = `url("${await resource.dataUrl}")`;
+	const {density} = request;
+	return {
+		css: density === 1 ? url : `image-set(${url} ${density}x)`,
+		intrinsicSize: rasterSize(resource.image, density),
+	};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.
-export const getSvgImageDataUrl = async (request: RasterImageRequest) => {
-	const src = validateRasterImageUrl(request.src, request.sourceProperty);
+export const getSvgImageDataUrl = async (request: UrlImageRequest) => {
+	const src = validateImageUrl(request.src, request.sourceProperty);
 	const timeout = AbortSignal.timeout(request.state.timeoutInMilliseconds);
 	const signal = request.state.signal
 		? AbortSignal.any([timeout, request.state.signal])

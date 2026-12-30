@@ -1,8 +1,8 @@
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
-import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
+import {parseImageSource} from './parse-image-source';
 import {
 	createCanvasGradient,
 	type LinearGradientInfo,
@@ -10,7 +10,8 @@ import {
 	parseLinearGradient,
 	resolveColorStops,
 } from './parse-linear-gradient';
-import {getRasterImage} from './raster-image-loader';
+import {getUrlImageResource, rasterSize} from './raster-image-loader';
+import {svgBackground} from './svg-background';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const isColorTransparent = (color: string) => {
@@ -410,6 +411,7 @@ const getSolidBands = ({
 
 export const getBackgroundFill = async ({
 	pixelated,
+	colorScheme,
 	backgroundImage,
 	backgroundPosition,
 	backgroundSize,
@@ -423,6 +425,7 @@ export const getBackgroundFill = async ({
 }: {
 	backgroundImage: string;
 	pixelated: boolean;
+	colorScheme: string;
 	backgroundPosition: string;
 	backgroundSize: string;
 	backgroundRepeat: string;
@@ -437,23 +440,42 @@ export const getBackgroundFill = async ({
 	| {bands: {rect: DOMRect; color: string}[]}
 	| CanvasPattern
 	| {pattern: CanvasPattern; clip: DOMRect}
-	| {image: ImageBitmap; rects: Iterable<DOMRect>}
+	| {image: ImageBitmap | HTMLImageElement; rects: Iterable<DOMRect>}
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
-		const url = parseUrlFunction(backgroundImage);
-		if (url !== null) {
-			const image = await getRasterImage({
-				src: url,
+		const source = parseImageSource(backgroundImage, window.devicePixelRatio);
+		if (source !== null) {
+			const resource = await getUrlImageResource({
+				src: source.url,
 				state: internalState.rasterImageLoaderState,
 				sourceProperty: 'background-image',
 			});
+			if (!resource.image) {
+				if (boundingRect.width <= 0 || boundingRect.height <= 0) return null;
+				return {
+					image: await svgBackground({
+						source: resource,
+						state: internalState.rasterImageLoaderState,
+						backgroundPosition,
+						backgroundSize,
+						backgroundRepeat,
+						positioningArea,
+						boundingRect,
+						pixelated,
+						colorScheme,
+					}),
+					rects: [boundingRect],
+				};
+			}
+
+			const {image} = resource;
 			const rect = getBackgroundImageRect({
 				backgroundPosition,
 				backgroundSize,
 				backgroundRepeat,
 				positioningArea,
-				intrinsicSize: image,
+				intrinsicSize: rasterSize(image, source.density),
 			});
 			if (rect.width === 0 || rect.height === 0) return null;
 			const [repeatX, repeatY = repeatX] = backgroundRepeat.split(/\s+/);
