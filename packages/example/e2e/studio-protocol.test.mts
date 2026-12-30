@@ -426,18 +426,54 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(installInStudio).toBeVisible();
 		studioProtocolRequests.length = 0;
-		await installInStudio.click();
-
 		const dialog = studioPage.getByRole('dialog', {
 			name: 'Install Protocol Element',
 		});
-		await expect(dialog).toBeVisible();
-		expect(await dialog.boundingBox()).toEqual(
-			await studioPage.getByRole('region', {name: 'Left panel'}).boundingBox(),
-		);
-		await installInStudio.click({trial: true});
-		await dialog.getByRole('button', {name: 'Cancel'}).click();
-		await expect(dialog).toHaveCount(0);
+		const compositionPanel = studioPage.getByRole('region', {
+			name: 'Left panel',
+		});
+		const dragHandle = elementsFrame.getByText('Drag into Studio', {
+			exact: true,
+		});
+		for (const {target, preview} of [
+			{
+				target: compositionPanel.locator(
+					'.remotion-studio-composition-container',
+				),
+				preview: compositionPanel.getByTestId('composition-drop-preview'),
+			},
+			{
+				target: compositionPanel.locator('[data-timeline-scrollable="true"]'),
+				preview: compositionPanel.locator(
+					'[data-timeline-asset-drop-indicator]',
+				),
+			},
+		]) {
+			const start = await dragHandle.boundingBox();
+			const end = await target.boundingBox();
+			if (!start || !end) throw new Error('Expected visible drag endpoints');
+			await studioPage.mouse.move(
+				start.x + start.width / 2,
+				start.y + start.height / 2,
+			);
+			await studioPage.mouse.down();
+			await studioPage.mouse.move(
+				end.x + end.width / 2,
+				end.y + end.height / 2,
+				{steps: 20},
+			);
+			await expect(preview).toBeVisible();
+			await studioPage.mouse.up();
+			await expect(dialog).toBeVisible();
+			expect(await dialog.boundingBox()).toEqual(
+				await compositionPanel.boundingBox(),
+			);
+			await expect(
+				dialog.getByText('Unverified drag-and-drop payload'),
+			).toBeVisible();
+			await dialog.getByRole('button', {name: 'Cancel'}).click();
+			await expect(dialog).toHaveCount(0);
+		}
 
 		await expect(elementsIframe).toBeVisible();
 		expect(externalLibraryRequests).toHaveLength(1);

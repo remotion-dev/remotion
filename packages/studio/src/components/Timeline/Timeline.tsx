@@ -483,7 +483,7 @@ const TimelineContextMenuArea: React.FC<{
 			getItems={getContextMenuItems}
 			onPointerDown={rulerGesture.onPointerDown}
 			style={container}
-			className={'css-reset ' + VERTICAL_SCROLLBAR_CLASSNAME}
+			className={`css-reset __remotion-element-drop-target ${VERTICAL_SCROLLBAR_CLASSNAME}`}
 		>
 			<TimelineRulerGestureContext.Provider value={rulerGesture.context}>
 				<TimelineSplitterWidthContext.Provider value={splitterWidth}>
