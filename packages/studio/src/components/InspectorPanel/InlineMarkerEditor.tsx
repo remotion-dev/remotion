@@ -2,7 +2,7 @@ import type {EditorMarker} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {LIGHT_TEXT, TRANSPARENT} from '../../helpers/colors';
+import {TRANSPARENT, WHITE} from '../../helpers/colors';
 import {getExternalSourceRevision} from '../../helpers/external-source-changes';
 import {noop} from '../../helpers/noop';
 import {ActivePanelContext} from '../../state/editor-panels';
@@ -39,10 +39,11 @@ const commentStyle: React.CSSProperties = {
 export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
 
 const recoverDraft = (value: string, reason: string) => {
+	const textStyle = {...markerCommentTextStyle, color: WHITE};
 	const notification = showNotification(
 		<div
 			style={{
-				...markerCommentTextStyle,
+				...textStyle,
 				pointerEvents: 'auto',
 				width: 340,
 				display: 'flex',
@@ -50,10 +51,8 @@ const recoverDraft = (value: string, reason: string) => {
 				gap: 6,
 			}}
 		>
-			<div style={{...markerCommentTextStyle, fontWeight: 600}}>
-				Could not save comment
-			</div>
-			<div style={{...markerCommentTextStyle, color: LIGHT_TEXT}}>
+			<div style={{...textStyle, fontWeight: 600}}>Could not save comment</div>
+			<div style={textStyle}>
 				This can happen if the marker changes or is deleted, the server
 				disconnects, or the file is read-only.
 			</div>
@@ -70,20 +69,23 @@ const recoverDraft = (value: string, reason: string) => {
 			<div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
 				<details
 					style={{
-						...markerCommentTextStyle,
+						...textStyle,
 						flex: 1,
-						color: LIGHT_TEXT,
 						overflowWrap: 'anywhere',
 						maxHeight: 120,
 						overflowY: 'auto',
 					}}
 				>
-					<summary style={{...markerCommentTextStyle, cursor: 'default'}}>
+					<summary style={{...textStyle, cursor: 'default'}}>
 						Error details
 					</summary>
 					{reason}
 				</details>
-				<Button size="compact" onClick={() => notification.dismiss()}>
+				<Button
+					size="compact"
+					style={{color: WHITE}}
+					onClick={() => notification.dismiss()}
+				>
 					Dismiss
 				</Button>
 			</div>
