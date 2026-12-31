@@ -148,26 +148,20 @@ export const ElementLibraryTab: React.FC<{
 					path="M1.5 7 8 1.5 14.5 7 M3 6v8h3.5V9.5h3V14H13V6"
 					onClick={navigation.home}
 				/>
-				<LibraryAction
-					label="Reload"
-					tooltip={
-						navigation.canReloadCurrentPage
-							? 'Reload'
-							: 'Reload from the library’s starting page'
-					}
-					path="M13.5 6A5.8 5.8 0 1 0 13.5 10 M13.5 2v4h-4"
-					onClick={navigation.reload}
-				/>
+				{navigation.canReloadCurrentPage ? (
+					<LibraryAction
+						label="Reload"
+						tooltip="Reload"
+						path="M13.5 6A5.8 5.8 0 1 0 13.5 10 M13.5 2v4h-4"
+						onClick={navigation.reload}
+					/>
+				) : null}
 				<div style={urlBar}>
 					<input
 						aria-label="Element library URL"
 						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 						readOnly
-						title={
-							navigation.reported
-								? 'URL reported by the library'
-								: 'Library starting URL'
-						}
+						title={navigation.reported ? 'URL' : 'Library starting URL'}
 						style={urlText}
 						type="text"
 						value={navigation.currentUrl}
@@ -175,7 +169,7 @@ export const ElementLibraryTab: React.FC<{
 				</div>
 				<LibraryAction
 					label="Open in new tab"
-					tooltip="Open library in new tab"
+					tooltip="Open in new tab"
 					path="M7 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V9 M9 2h5v5 M14 2 7 9"
 					onClick={() =>
 						window.open(navigation.currentUrl, '_blank', 'noopener,noreferrer')
