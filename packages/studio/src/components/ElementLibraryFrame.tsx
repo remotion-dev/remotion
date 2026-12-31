@@ -2,13 +2,7 @@ import {
 	StudioProtocolInternals,
 	type StudioCaptionStyleSelection,
 } from '@remotion/studio-protocol';
-import React, {
-	useCallback,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from 'react';
+import React, {useLayoutEffect, useRef, useState} from 'react';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {receiveElementDrag} from './element-drag-and-drop';
 import {ModalButton} from './ModalButton';
@@ -71,9 +65,14 @@ const errorDescriptionStyle: React.CSSProperties = {
 	overflowWrap: 'anywhere',
 };
 
-export type ElementLibraryFrameControls = {
-	readonly home: () => void;
-	readonly reload: () => void;
+export type ElementLibraryNavigation = {
+	readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
+	readonly onLoad: () => void;
+	readonly onMessage: (
+		message: NonNullable<
+			ReturnType<typeof StudioProtocolInternals.parseLibraryNavigationMessage>
+		>,
+	) => void;
 };
 
 export const ElementLibraryFrame: React.FC<{
@@ -81,9 +80,10 @@ export const ElementLibraryFrame: React.FC<{
 	readonly url: string;
 	readonly context: 'captions' | null;
 	readonly captionStyleSelection: StudioCaptionStyleSelection;
-	readonly controlsRef: React.Ref<ElementLibraryFrameControls>;
-}> = ({name, url, context, captionStyleSelection, controlsRef}) => {
-	const iframeRef = useRef<HTMLIFrameElement>(null);
+	readonly navigation: ElementLibraryNavigation | null;
+}> = ({name, url, context, captionStyleSelection, navigation}) => {
+	const localRef = useRef<HTMLIFrameElement>(null);
+	const iframeRef = navigation?.iframeRef ?? localRef;
 	const selectionPortRef = useRef<MessagePort | null>(null);
 	const selectionMessageRef = useRef({
 		operation: 'caption-style-selection',
@@ -97,25 +97,6 @@ export const ElementLibraryFrame: React.FC<{
 	);
 	const [error, setError] = useState<'timeout' | 'coep' | null>(null);
 	const [attempt, setAttempt] = useState(0);
-	const loadHome = useCallback(() => {
-		setAttempt((previous) => previous + 1);
-	}, []);
-
-	useImperativeHandle(
-		controlsRef,
-		() => ({
-			home: loadHome,
-			reload: () => {
-				const frameDocument = iframeRef.current?.contentDocument;
-				if (loadState === 'loaded' && frameDocument) {
-					frameDocument.location.reload();
-				} else {
-					loadHome();
-				}
-			},
-		}),
-		[loadHome, loadState],
-	);
 
 	useLayoutEffect(() => {
 		const iframe = iframeRef.current;
@@ -146,6 +127,7 @@ export const ElementLibraryFrame: React.FC<{
 		// arrive afterward and must still be allowed to show the error screen.
 		const onLoad = () => {
 			endDrag?.();
+			navigation?.onLoad();
 			if (blocked) {
 				return;
 			}
@@ -195,6 +177,15 @@ export const ElementLibraryFrame: React.FC<{
 				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
 			) {
 				return;
+			}
+
+			if (navigation && event.origin === iframeUrl.origin) {
+				const message =
+					StudioProtocolInternals.parseLibraryNavigationMessage(event);
+				if (message) {
+					navigation.onMessage(message);
+					return;
+				}
 			}
 
 			const port = event.ports[0];
@@ -262,7 +253,7 @@ export const ElementLibraryFrame: React.FC<{
 			selectionPortRef.current?.close();
 			selectionPortRef.current = null;
 		};
-	}, [attempt, context, url]);
+	}, [attempt, context, iframeRef, navigation, url]);
 
 	useLayoutEffect(() => {
 		selectionPortRef.current?.postMessage(selectionMessageRef.current);
@@ -302,7 +293,9 @@ export const ElementLibraryFrame: React.FC<{
 								: 'The library did not finish loading within 15 seconds. Check your connection and try again. The browser console may have more details.'}
 						</div>
 					</div>
-					<ModalButton onClick={loadHome}>Retry</ModalButton>
+					<ModalButton onClick={() => setAttempt((previous) => previous + 1)}>
+						Retry
+					</ModalButton>
 				</div>
 			) : null}
 		</div>

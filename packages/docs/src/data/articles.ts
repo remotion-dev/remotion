@@ -9812,6 +9812,15 @@ export const articles = [
 		slug: 'studio-protocol/create-element-payload',
 	},
 	{
+		id: 'studio-protocol/enable-library-navigation',
+		title: 'enableLibraryNavigation()',
+		relativePath: 'docs/studio-protocol/enable-library-navigation.mdx',
+		compId: 'articles-docs-studio-protocol-enable-library-navigation',
+		crumb: '@remotion/studio-protocol',
+		noAi: false,
+		slug: 'studio-protocol/enable-library-navigation',
+	},
+	{
 		id: 'studio-protocol/index',
 		title: 'Remotion Studio Protocol',
 		relativePath: 'docs/studio-protocol/index.mdx',

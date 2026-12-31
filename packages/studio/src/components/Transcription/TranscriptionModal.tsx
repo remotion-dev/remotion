@@ -1169,7 +1169,7 @@ export const TranscriptionModal: React.FC<TranscriptionModalState> = ({
 								url={libraryUrl}
 								context="captions"
 								captionStyleSelection={captionStyleSelection}
-								controlsRef={null}
+								navigation={null}
 							/>
 						</div>
 					) : null}

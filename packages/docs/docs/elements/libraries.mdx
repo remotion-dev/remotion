@@ -155,6 +155,10 @@ See [`serializeElementPayloadForHtml()`](/docs/studio-protocol/serialize-element
 
 The script must be in the HTML that your server sends. Render the page on the server or prerender it at build time. If your page renders only in the browser, [link to a JSON payload](/docs/studio-protocol/serialize-element-payload-for-html#pages-rendered-in-the-browser) instead.
 
+#### Navigate between pages in Studio
+
+Call [`enableLibraryNavigation()`](/docs/studio-protocol/enable-library-navigation) when your library loads to properly set up back and forward navigation in Studio.
+
 ### 5. Test the integration
 
 <Step>1</Step> Run your website in dev mode and install an Element into Studio with both the install button and drag-and-drop.<br />

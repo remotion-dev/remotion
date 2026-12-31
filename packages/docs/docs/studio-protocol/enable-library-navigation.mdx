@@ -1,0 +1,58 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-protocol-enable-library-navigation.png
+title: 'enableLibraryNavigation()'
+crumb: '@remotion/studio-protocol'
+---
+
+# enableLibraryNavigation()<AvailableFrom v="4.0.554" />
+
+Call this in your [Element Library](/docs/elements/libraries) to enable back and forward navigation in Remotion Studio.
+
+It also makes the reload and "Open in new tab" buttons work correctly.
+
+<img
+  src="https://remotion.media/docs/studio-protocol/enable-library-navigation-96a273c61dda.png"
+  alt="The Remotion Elements toolbar in Studio with Back, Forward, Home, Reload, the Oscilloscope URL, and Open in new tab highlighted."
+  width={1704}
+  height={282}
+  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
+
+## Example
+
+Call `enableLibraryNavigation()` once when your library loads. It tracks client-side route changes automatically.
+
+```ts twoslash title="library.ts"
+import {enableLibraryNavigation} from '@remotion/studio-protocol';
+
+enableLibraryNavigation();
+```
+
+In React, return the cleanup function from an effect in your library's layout.
+
+```tsx twoslash title="LibraryLayout.tsx"
+import {enableLibraryNavigation} from '@remotion/studio-protocol';
+import {useEffect, type ReactNode} from 'react';
+
+export const LibraryLayout = ({children}: {children: ReactNode}) => {
+  useEffect(() => {
+    return enableLibraryNavigation();
+  }, []);
+
+  return <>{children}</>;
+};
+```
+
+## Return value
+
+Returns a function that stops tracking navigation.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering={false} player={false} studio={false} hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/studio-protocol/src/library-navigation.ts)
+- [Building Element Libraries](/docs/elements/libraries)
+- [Browse Elements in Studio](/docs/studio/browse-elements)
