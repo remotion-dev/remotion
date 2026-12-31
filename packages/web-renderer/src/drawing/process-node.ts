@@ -1113,11 +1113,14 @@ export const processNode = async ({
 			);
 		}
 
-		// Mask and filter bounds can bring offscreen children back into a
-		// projected layer. Crop before their size can lower its raster scale.
+		// Crop before choosing the raster scale. Even without a mask or filter,
+		// a projected layer can exceed the texture limit outside the viewport.
 		if (
 			is3DPrecomposition &&
-			(filter || precompositing.needsMaskImage) &&
+			(filter ||
+				precompositing.needsMaskImage ||
+				Math.max(precomposeRect.width, precomposeRect.height) * scale >
+					MAX_LAYER_SIZE) &&
 			!filter?.includes('url(')
 		) {
 			const crop = getVisibleLayerGeometry({
