@@ -1,7 +1,11 @@
 import {expect, test} from 'bun:test';
 import {createBrowserStudioHmrAssetManager} from '../browser-studio-hmr-assets';
 
+const createScriptElement = (isConnected: boolean) =>
+	Object.assign(new EventTarget(), {isConnected}) as HTMLScriptElement;
+
 test('serves HMR manifests and script blobs from browser memory', async () => {
+	const script = createScriptElement(false);
 	const created: Blob[] = [];
 	const revoked: string[] = [];
 	const manager = createBrowserStudioHmrAssetManager({
@@ -31,11 +35,12 @@ test('serves HMR manifests and script blobs from browser memory', async () => {
 	expect(
 		manager.bridge.resolveScriptUrl(
 			'https://example.test/bundle.old.hot-update.js',
+			script,
 		),
 	).toBe('blob:hmr-1');
-	expect(manager.bridge.resolveScriptUrl('bundle.old.hot-update.js')).toBe(
-		'blob:hmr-1',
-	);
+	expect(
+		manager.bridge.resolveScriptUrl('bundle.old.hot-update.js', script),
+	).toBe('blob:hmr-1');
 	expect(await created[0].text()).toContain('rspackHotUpdate');
 
 	manager.updateAssets([
@@ -44,9 +49,10 @@ test('serves HMR manifests and script blobs from browser memory', async () => {
 			name: 'bundle.old.hot-update.js',
 		},
 	]);
-	expect(manager.bridge.resolveScriptUrl('bundle.old.hot-update.js')).toBe(
-		'blob:hmr-2',
-	);
+	expect(revoked).toEqual(['blob:hmr-1']);
+	expect(
+		manager.bridge.resolveScriptUrl('bundle.old.hot-update.js', script),
+	).toBe('blob:hmr-2');
 
 	manager.dispose();
 	expect(revoked).toEqual(['blob:hmr-1', 'blob:hmr-2']);
@@ -93,9 +99,12 @@ test('downloads an update while the next one arrives', async () => {
 
 	// The next build has finished before Rspack loads the script of this update.
 	manager.updateAssets(update('second'));
-	expect(manager.bridge.resolveScriptUrl('bundle.first.hot-update.js')).toBe(
-		'blob:hmr-1',
-	);
+	expect(
+		manager.bridge.resolveScriptUrl(
+			'bundle.first.hot-update.js',
+			createScriptElement(false),
+		),
+	).toBe('blob:hmr-1');
 	expect(await created[0].text()).toContain('"first"');
 	expect(revoked).toEqual([]);
 
@@ -111,6 +120,53 @@ test('fails clearly when Rspack asks for a missing HMR script', () => {
 	});
 
 	expect(() =>
-		manager.bridge.resolveScriptUrl('missing.hot-update.js'),
+		manager.bridge.resolveScriptUrl(
+			'missing.hot-update.js',
+			createScriptElement(false),
+		),
 	).toThrow('Missing browser HMR asset: missing.hot-update.js');
+});
+
+test('keeps scripts available while the preview catches up with rapid undo', async () => {
+	const revoked: string[] = [];
+	let count = 0;
+	const manager = createBrowserStudioHmrAssetManager({
+		createObjectUrl: () => `blob:update-${++count}`,
+		revokeObjectUrl: (url) => revoked.push(url),
+	});
+	const build = (hash: string) =>
+		manager.updateAssets([
+			{
+				name: `bundle.${hash}.hot-update.json`,
+				content: JSON.stringify({c: ['bundle']}),
+			},
+			{name: `bundle.${hash}.hot-update.js`, content: hash},
+		]);
+	const manifest = (hash: string) =>
+		manager.bridge.getManifest(`bundle.${hash}.hot-update.json`);
+	const script = (hash: string, element: HTMLScriptElement) =>
+		manager.bridge.resolveScriptUrl(`bundle.${hash}.hot-update.js`, element);
+	const tag = createScriptElement(true);
+	build('first');
+	await manifest('first');
+	build('second');
+	expect(script('first', tag)).toBe('blob:update-1');
+	build('third');
+	expect(revoked).toEqual([]);
+	const next = manifest('second');
+	await Promise.resolve();
+	expect(revoked).toEqual([]);
+	tag.dispatchEvent(new Event('load'));
+	expect(await next).toEqual({c: ['bundle']});
+	expect(revoked).toEqual(['blob:update-1']);
+	expect(await manifest('first')).toBeUndefined();
+	expect(script('second', createScriptElement(false))).toBe('blob:update-2');
+	expect(await manifest('third')).toEqual({c: ['bundle']});
+	expect(revoked).toEqual(['blob:update-1', 'blob:update-2']);
+	expect(script('third', tag)).toBe('blob:update-3');
+	build('fourth');
+	const interrupted = manifest('fourth');
+	manager.dispose();
+	expect(await interrupted).toBeUndefined();
+	expect(revoked).toEqual(['blob:update-1', 'blob:update-2', 'blob:update-3']);
 });
