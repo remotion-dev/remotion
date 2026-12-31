@@ -6,9 +6,19 @@ crumb: '@remotion/studio-protocol'
 
 # reportLibraryUrl()<AvailableFrom v="4.0.553" />
 
-Tells [Remotion Studio](/docs/studio/browse-elements) which page is open in an Element Library tab. Studio shows the URL in the toolbar and uses it for **Open in new tab**.
+By invoking this in your element library, [Remotion Studio](/docs/studio/browse-elements) can tell which URL is active in an Element Library tab.
 
-For external libraries, **Reload** reopens the reported URL. If the library shares Studio's origin, **Reload** refreshes the page directly.
+Studio shows the URL in the toolbar and shows the reload as well as open in new tab to link to your library correctly.
+
+To let users revisit those pages with Back and Forward, also call [`registerBackHandler()`](/docs/studio-protocol/register-back-handler#example)
+
+<img
+  src="https://remotion.media/docs/studio-protocol/report-library-url-23e6f7108a81.png"
+  alt="The Remotion Elements tab in Studio with Reload, the Oscilloscope URL, and Open in new tab highlighted."
+  width={1704}
+  height={282}
+  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
 
 ## Example
 
@@ -20,27 +30,17 @@ import {reportLibraryUrl} from '@remotion/studio-protocol';
 reportLibraryUrl();
 ```
 
-Studio keeps a history of the reported URLs for each tab. To let users revisit those pages with **Back** and **Forward**, also call [`registerBackHandler()`](/docs/studio-protocol/register-back-handler#example).
-
 ## Arguments
 
 ### url?
 
 A relative or absolute URL string. Defaults to `window.location.href`. Relative URLs resolve against the current page.
 
-Studio removes the query parameters it adds when embedding the library. It ignores invalid URLs, URLs on a different origin, and URLs containing a username or password.
-
-Only report URLs that are safe to share. The parent page receives the URL, including its query string and hash. If either contains private data, pass a public URL such as `reportLibraryUrl(window.location.pathname)`.
+Studio removes the query parameters it adds when embedding the library.
 
 ## Return value
 
-Returns `void`.
-
-## Availability
-
-The call has no effect on a standalone page or during server-side rendering. Studio versions before v4.0.553 ignore the reported URL.
-
-The iframe name identifies a library tab, but any website can set that name. Don't rely on it to verify the parent site's identity.
+Void.
 
 ## Compatibility
 

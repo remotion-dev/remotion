@@ -6,9 +6,17 @@ crumb: '@remotion/studio-protocol'
 
 # registerBackHandler()<AvailableFrom v="4.0.553" />
 
-Shows **Back** and **Forward** in an [Element Library tab](/docs/studio/browse-elements). Studio calls the handler with the destination URL when the user selects either button.
+By calling this in your element library, back and forward navigation will be enabled in an [Element Library tab](/docs/studio/browse-elements) of the [Studio](/docs/studio).
 
-Each tab has its own history of URLs reported with [`reportLibraryUrl()`](/docs/studio-protocol/report-library-url). Studio disables each button until there's a page to visit in that direction.
+Also call [`reportLibraryUrl()`](/docs/studio-protocol/report-library-url) to correctly show the current URL in the toolbar.
+
+<img
+  src="https://remotion.media/docs/studio-protocol/register-back-handler-a1a5f242600b.png"
+  alt="The Remotion Elements toolbar in Studio with Back and Forward highlighted."
+  width={1704}
+  height={282}
+  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
 
 ## Example
 
@@ -23,7 +31,7 @@ registerBackHandler((url) => {
 });
 ```
 
-Use `replace()` to visit the URL Studio provides. Calling `window.history.back()` or `window.history.go()` inside an iframe can also navigate the parent Studio page.
+Use `replace()` to visit the URL Studio provides.
 
 ## React example
 
@@ -54,7 +62,7 @@ export const useLibraryNavigation = (
 
 ### handler
 
-A function that navigates the library to the requested page. If the site also hosts pages outside the library, check the destination path before navigating.
+A function that navigates the library to the requested page.
 
 #### url
 
@@ -63,10 +71,6 @@ An absolute URL string on the library's origin.
 ## Return value
 
 Returns a function that unregisters the handler.
-
-## Availability
-
-On a standalone page or during server-side rendering, the function returns a cleanup function that does nothing. Studio versions before v4.0.553 ignore the registration.
 
 ## Compatibility
 
