@@ -12,6 +12,8 @@ The following example uses [`@mediabunny/server`](https://mediabunny.dev/guide/e
 
 ## Installation
 
+Node.js 20.9 or later is required.
+
 <Installation pkg="@remotion/whisper-webgpu @huggingface/transformers mediabunny @mediabunny/server" />
 
 ## Example
@@ -136,7 +138,7 @@ Node.js does not have WebGPU APIs available by default.
 
 Transformers.js uses the `onnxruntime-node` addon instead, whose experimental WebGPU execution provider uses [Dawn](https://github.com/google/dawn).
 
-ONNX Runtime does not work on Linux arm64.
+The prebuilt ONNX Runtime binaries for Linux arm64 do not include WebGPU.
 
 ## See also
 

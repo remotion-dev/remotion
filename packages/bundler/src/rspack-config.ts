@@ -14,7 +14,6 @@ import {
 	getOutputConfig,
 	getResolveConfig,
 	getSharedModuleRules,
-	transformersImportMetaWarning,
 } from './shared-bundler-config';
 
 export type {RspackConfiguration, RspackOverrideFn} from './override-types';
@@ -110,7 +109,6 @@ export const rspackConfig = async ({
 			? // Makes the first HMR event faster.
 				{incremental: {buildChunkGraph: true}}
 			: {}),
-		ignoreWarnings: [transformersImportMetaWarning],
 		node: {
 			// Suppress the warning in `source-map`
 			__dirname: 'mock',

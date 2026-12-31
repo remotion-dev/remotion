@@ -2,10 +2,9 @@ import './symbol-async-dispose';
 import {
 	getHostedModelId,
 	getModelInfo,
-	getWhisperWebGpuDtype,
+	getWhisperModelOptions,
 	type WhisperWebGpuModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type WhisperWebGpuModelLoadProgress = {
 	status: string;
@@ -97,14 +96,15 @@ const getOrCreateWhisperPipeline = ({
 		}
 	};
 
-	const loading = Promise.resolve().then(() => {
-		return withRemotionModelHost(async ({ModelRegistry, pipeline}) => {
+	const loading = import('@huggingface/transformers').then(
+		async ({ModelRegistry, pipeline}) => {
+			const options = getWhisperModelOptions(model);
 			const hostedModelId = getHostedModelId(model);
 			if (
 				!(await ModelRegistry.is_pipeline_cached(
 					'automatic-speech-recognition',
 					hostedModelId,
-					{device: 'webgpu', dtype: getWhisperWebGpuDtype(model)},
+					options,
 				))
 			) {
 				throw new Error(
@@ -121,8 +121,7 @@ const getOrCreateWhisperPipeline = ({
 			});
 
 			return pipeline('automatic-speech-recognition', hostedModelId, {
-				device: 'webgpu',
-				dtype: getWhisperWebGpuDtype(model),
+				...options,
 				progress_callback: (event) => {
 					const record = event as Record<string, unknown>;
 					if (record.status === 'ready') {
@@ -136,8 +135,8 @@ const getOrCreateWhisperPipeline = ({
 					}
 				},
 			}) as Promise<LoadedWhisperPipeline>;
-		});
-	});
+		},
+	);
 	state.loading = loading;
 	pipelines.set(model, state);
 	loading.catch(() => {

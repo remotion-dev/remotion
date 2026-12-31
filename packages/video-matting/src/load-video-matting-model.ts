@@ -3,9 +3,9 @@ import type {RawImage} from '@huggingface/transformers';
 import {
 	getHostedVideoMattingModelId,
 	getVideoMattingModelInfo,
+	getVideoMattingModelOptions,
 	type VideoMattingModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type VideoMattingModelLoadProgress = {
 	status: string;
@@ -165,112 +165,106 @@ const getOrCreateVideoMattingPipeline = ({
 			await pendingDisposal;
 		}
 
-		return withRemotionModelHost(
-			async ({
-				AutoModelForImageSegmentation,
-				AutoProcessor,
-				BackgroundRemovalPipeline,
-				ModelRegistry,
-				RawImage,
-			}) => {
-				const hostedModelId = getHostedVideoMattingModelId(model);
-				if (
-					!(await ModelRegistry.is_pipeline_cached(
-						'background-removal',
-						hostedModelId,
-						{device: 'webgpu', dtype: modelInfo.dtype},
-					))
-				) {
-					throw new Error(
-						`The video matting model "${model}" is not downloaded. Call downloadVideoMattingModel() first.`,
-					);
-				}
+		const {
+			AutoModelForImageSegmentation,
+			AutoProcessor,
+			BackgroundRemovalPipeline,
+			ModelRegistry,
+			RawImage,
+		} = await import('@huggingface/transformers');
+		const hostedModelId = getHostedVideoMattingModelId(model);
+		const pretrainedOptions = getVideoMattingModelOptions(modelInfo);
+		if (
+			!(await ModelRegistry.is_pipeline_cached(
+				'background-removal',
+				hostedModelId,
+				pretrainedOptions,
+			))
+		) {
+			throw new Error(
+				`The video matting model "${model}" is not downloaded. Call downloadVideoMattingModel() first.`,
+			);
+		}
 
-				notifyProgress(state, {
-					status: 'initializing',
-					file: null,
-					progress: null,
-					loadedBytes: null,
-					totalBytes: null,
-				});
+		notifyProgress(state, {
+			status: 'initializing',
+			file: null,
+			progress: null,
+			loadedBytes: null,
+			totalBytes: null,
+		});
 
-				const pretrainedOptions = {
-					device: 'webgpu' as const,
-					dtype: modelInfo.dtype,
-				};
-				const transformerProcessor = await AutoProcessor.from_pretrained(
-					hostedModelId,
-					pretrainedOptions,
-				);
-				const transformerModel =
-					await AutoModelForImageSegmentation.from_pretrained(
-						hostedModelId,
-						pretrainedOptions,
-					);
-				let transformerPipeline: TransformerPipeline | null = null;
-				let returnedPipeline = false;
-				try {
-					transformerPipeline = new BackgroundRemovalPipeline({
-						task: 'background-removal',
-						model: transformerModel,
-						processor: transformerProcessor,
-					}) as unknown as TransformerPipeline;
-					const loadedTransformerPipeline = transformerPipeline;
-
-					notifyProgress(state, {
-						status: 'ready',
-						file: null,
-						progress: 1,
-						loadedBytes: null,
-						totalBytes: null,
-					});
-
-					const loadedPipeline: LoadedPipeline = {
-						run: async (image) => {
-							const result = await loadedTransformerPipeline(
-								'data' in image
-									? new RawImage(
-											image.data,
-											image.width,
-											image.height,
-											image.channels,
-										)
-									: image,
-							);
-							if (result.channels !== 4) {
-								throw new Error(
-									`The video matting model "${model}" returned ${result.channels} channels instead of RGBA.`,
-								);
-							}
-
-							const data =
-								result.data instanceof Uint8ClampedArray &&
-								result.data.buffer instanceof ArrayBuffer
-									? (result.data as Uint8ClampedArray<ArrayBuffer>)
-									: new Uint8ClampedArray(result.data);
-
-							return {
-								data,
-								width: result.width,
-								height: result.height,
-								channels: 4,
-							};
-						},
-						dispose: () => loadedTransformerPipeline.dispose(),
-					};
-					returnedPipeline = true;
-					return loadedPipeline;
-				} finally {
-					if (!returnedPipeline) {
-						if (transformerPipeline === null) {
-							await transformerModel.dispose();
-						} else {
-							await transformerPipeline.dispose();
-						}
-					}
-				}
-			},
+		const transformerProcessor = await AutoProcessor.from_pretrained(
+			hostedModelId,
+			pretrainedOptions,
 		);
+		const transformerModel =
+			await AutoModelForImageSegmentation.from_pretrained(
+				hostedModelId,
+				pretrainedOptions,
+			);
+		let transformerPipeline: TransformerPipeline | null = null;
+		let returnedPipeline = false;
+		try {
+			transformerPipeline = new BackgroundRemovalPipeline({
+				task: 'background-removal',
+				model: transformerModel,
+				processor: transformerProcessor,
+			}) as unknown as TransformerPipeline;
+			const loadedTransformerPipeline = transformerPipeline;
+
+			notifyProgress(state, {
+				status: 'ready',
+				file: null,
+				progress: 1,
+				loadedBytes: null,
+				totalBytes: null,
+			});
+
+			const loadedPipeline: LoadedPipeline = {
+				run: async (image) => {
+					const result = await loadedTransformerPipeline(
+						'data' in image
+							? new RawImage(
+									image.data,
+									image.width,
+									image.height,
+									image.channels,
+								)
+							: image,
+					);
+					if (result.channels !== 4) {
+						throw new Error(
+							`The video matting model "${model}" returned ${result.channels} channels instead of RGBA.`,
+						);
+					}
+
+					const data =
+						result.data instanceof Uint8ClampedArray &&
+						result.data.buffer instanceof ArrayBuffer
+							? (result.data as Uint8ClampedArray<ArrayBuffer>)
+							: new Uint8ClampedArray(result.data);
+
+					return {
+						data,
+						width: result.width,
+						height: result.height,
+						channels: 4,
+					};
+				},
+				dispose: () => loadedTransformerPipeline.dispose(),
+			};
+			returnedPipeline = true;
+			return loadedPipeline;
+		} finally {
+			if (!returnedPipeline) {
+				if (transformerPipeline === null) {
+					await transformerModel.dispose();
+				} else {
+					await transformerPipeline.dispose();
+				}
+			}
+		}
 	});
 
 	pipelines.set(model, state);

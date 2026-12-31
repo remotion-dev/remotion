@@ -12,6 +12,8 @@ Register [`@mediabunny/server`](https://mediabunny.dev/guide/extensions/server) 
 
 ## Installation
 
+Node.js 20.9 or later is required.
+
 <Installation pkg="@remotion/video-matting @huggingface/transformers mediabunny @mediabunny/server" />
 
 ## Setup
@@ -49,7 +51,7 @@ env.cacheDir = resolve('.cache/video-matting');
 
 A compatible GPU is required. Transformers.js uses ONNX Runtime's native WebGPU provider in Node.js. [`canUseVideoMatting()`](/docs/video-matting/can-use-video-matting) runs a tiny inference to check support, including fp16 computation for `ben2-base`.
 
-The native ONNX Runtime dependency does not support Linux arm64. GPU availability also depends on the host and its drivers; a typical serverless environment does not provide a GPU.
+The prebuilt ONNX Runtime binaries for Linux arm64 do not include WebGPU. GPU availability also depends on the host and its drivers. Most serverless environments do not provide a GPU.
 
 ## See also
 
