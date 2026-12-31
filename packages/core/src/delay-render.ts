@@ -170,12 +170,13 @@ export const delayRenderInternal = ({
 
 		const onTimeout = () => {
 			cancel();
+			const willRetry = !environment.isClientSideRendering && retriesLeft > 0;
 			const message = [
 				`A delayRender()`,
 				label ? `"${label}"` : null,
 				`was called but not cleared after ${timeoutToUse}ms. See https://remotion.dev/docs/timeout for help.`,
-				retriesLeft > 0 ? DELAY_RENDER_RETRIES_LEFT + retriesLeft : null,
-				retriesLeft > 0 ? DELAY_RENDER_RETRY_TOKEN : null,
+				willRetry ? DELAY_RENDER_RETRIES_LEFT + retriesLeft : null,
+				willRetry ? DELAY_RENDER_RETRY_TOKEN : null,
 				DELAY_RENDER_CALLSTACK_TOKEN,
 				called,
 			]
