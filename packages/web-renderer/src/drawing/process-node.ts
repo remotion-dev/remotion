@@ -1121,8 +1121,8 @@ export const processNode = async ({
 			context.canvas.height / scale,
 		);
 
-		// Crop before choosing the raster scale. Leave unfiltered planes with
-		// backdrop readers intact since blur can sample outside the viewport.
+		// Crop before choosing the raster scale. Descendant filters can sample
+		// offscreen input, including blur inside a nested backdrop root.
 		let unfilteredCrop: ReturnType<typeof getVisibleLayerGeometry> = null;
 		const maskedOrFiltered = Boolean(filter || precompositing.needsMaskImage);
 		if (
@@ -1130,7 +1130,7 @@ export const processNode = async ({
 			!filter?.includes('url(') &&
 			(maskedOrFiltered ||
 				(!hasBackdrop &&
-					!command?.effects.readers &&
+					!command?.effects.filteredChildren &&
 					Math.max(precomposeRect.width, precomposeRect.height) * scale >
 						MAX_LAYER_SIZE))
 		) {
