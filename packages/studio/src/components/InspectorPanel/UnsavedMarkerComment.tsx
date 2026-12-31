@@ -99,7 +99,7 @@ export const UnsavedMarkerComment: React.FC<{
 			</div>
 			{copyFailed
 				? 'Could not copy automatically. Select the draft and copy it manually.'
-				: 'Copy this draft into the original marker or a new one.'}
+				: 'Copy the text and try again:'}
 			<div style={copyField}>
 				<pre style={draftText}>{draft.value}</pre>
 				<ActionTooltip
