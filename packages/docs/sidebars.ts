@@ -1876,7 +1876,13 @@ const sidebars: SidebarsConfig = {
 				id: 'license',
 			},
 			collapsed: true,
-			items: ['license/pricing', 'license/faq', 'terms', 'telemetry'],
+			items: [
+				'license/pricing',
+				'license/faq',
+				'terms',
+				'license/5-0-changes',
+				'telemetry',
+			],
 		},
 		{
 			type: 'category',

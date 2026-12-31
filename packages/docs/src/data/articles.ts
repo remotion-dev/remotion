@@ -6139,6 +6139,15 @@ export const articles = [
 		slug: 'license',
 	},
 	{
+		id: 'license/5-0-changes',
+		title: '5.0 License changes',
+		relativePath: 'docs/license/5-0-changes.mdx',
+		compId: 'articles-docs-license-5-0-changes',
+		crumb: 'License and terms',
+		noAi: false,
+		slug: 'license/5-0-changes',
+	},
+	{
 		id: 'license/faq',
 		title: 'License FAQ',
 		relativePath: 'docs/license/faq.mdx',

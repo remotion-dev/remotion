@@ -31,7 +31,7 @@ Permission is hereby granted, free of charge, to any person eligible for the "Fr
 
 It is not allowed to copy or modify Remotion source-code for the purpose of selling, renting, licensing, relicensing, or sublicensing your own derivate of Remotion.
 
-It is not allowed to operate a rendering service that allows end-users to bring or upload their own Remotion code, unless Remotion has given prior explicit and written approval. This applies regardless of whether you are eligible for the Free License. See the [Terms and Conditions](https://www.remotion.dev/docs/terms#RenderingService) for the full policy on rendering services.
+You must obtain Remotion's prior express written approval before offering any feature that lets end users submit Remotion code or projects created outside your service for rendering.
 
 ### Warranty notice
 
