@@ -200,13 +200,14 @@ test.serial(
 	},
 );
 
-test.serial(
-	'Player mutes and continues when an autoplay AudioContext resume stays pending',
-	async () => {
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'Player mutes and continues when an autoplay AudioContext resume stays pending (%s)',
+	async (audioContextMode) => {
 		const playerRef = createRef<PlayerRef>();
 		render(
 			<Player
 				ref={playerRef}
+				audioContextMode={audioContextMode}
 				component={AudioComposition}
 				durationInFrames={300}
 				compositionWidth={1920}
@@ -219,7 +220,7 @@ test.serial(
 			await Promise.resolve();
 		});
 		expect(createdAudioContexts).toBe(1);
-		expect(resumeCalls).toBe(1);
+		expect(resumeCalls).toBe(audioContextMode === 'keep-alive' ? 2 : 1);
 		expect(animationFrames.size).toBe(1);
 		const stalledFrame = playerRef.current?.getCurrentFrame();
 
@@ -234,7 +235,7 @@ test.serial(
 		expect(playerRef.current?.getCurrentFrame()).toBeGreaterThan(
 			stalledFrame ?? 0,
 		);
-		expect(resumeCalls).toBe(1);
+		expect(resumeCalls).toBe(audioContextMode === 'keep-alive' ? 2 : 1);
 		expect(animationFrames.size).toBe(1);
 	},
 );

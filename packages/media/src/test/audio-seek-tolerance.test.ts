@@ -97,7 +97,7 @@ test.each([
 			sharedAudioContext: {
 				audioContext,
 				gainNode,
-				audioSyncAnchor: {value: 0},
+				audioSyncAnchor: {value: 0, advancing: null},
 				scheduleAudioNode,
 				unscheduleAudioNode: () => undefined,
 			},
