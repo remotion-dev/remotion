@@ -98,8 +98,7 @@ export const UnsavedMarkerComment: React.FC<{
 				Unsaved comment at {draft.time}
 			</div>
 			<div style={textStyle}>
-				The marker may have changed or been deleted, the server may be offline,
-				or the file may be read-only.
+				The marker may have changed or been deleted in the meanwhile.
 			</div>
 			{copyFailed
 				? 'Could not copy automatically. Select the draft and copy it manually.'
