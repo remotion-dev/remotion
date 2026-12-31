@@ -2,7 +2,6 @@ import {execFileSync, execSync} from 'child_process';
 import fs, {existsSync} from 'fs';
 import path from 'path';
 import {enableAv1} from './compile-av1.mjs';
-import {enableFdkAac} from './compile-fdkaac.mjs';
 import {enableLibMp3Lame} from './compile-libmp3lame.mjs';
 import {enableNvencHeaders} from './compile-nvenc.mjs';
 import {enableOpus} from './compile-opus.mjs';
@@ -34,7 +33,6 @@ if (process.platform === 'darwin') {
 	);
 
 	for (const directory of [
-		'fdk-aac-free-2.0.0',
 		'zimg',
 		'libvpx-1.12.0',
 		'x264',
@@ -49,7 +47,6 @@ if (process.platform === 'darwin') {
 
 	for (const buildOutput of [
 		PREFIX,
-		'fdk-aac-free-2.0.0/remotion',
 		'av1/build',
 		'aom-build',
 		'aom/remotion',
@@ -188,7 +185,6 @@ const shouldEnableAv1Encoder = !isLambdaTarget;
 const shouldEnableNvenc =
 	process.platform === 'linux' && (isWindows || process.arch !== 'arm64');
 
-await enableFdkAac(isWindows);
 enableAv1({isWindows, enableEncoder: shouldEnableAv1Encoder});
 enableZimg(isWindows);
 enableVpx(isWindows);
@@ -231,7 +227,6 @@ for (const patch of [
 	'aac.patch',
 	'hevc_ps.patch',
 	'x265-api.patch',
-	'fdk-aac-free.patch',
 	'remotion-shm-input.patch',
 	'aacenc-tns-cve-2025-1594.patch',
 ]) {
@@ -282,7 +277,6 @@ execSync(
 		'--enable-libdav1d',
 		shouldEnableAv1Encoder ? '--enable-libaom' : null,
 		'--enable-libzimg',
-		'--enable-libfdk-aac',
 		'--disable-static',
 		'--disable-ffplay',
 		'--disable-postproc',
@@ -323,7 +317,6 @@ execSync(
 		'--disable-encoders',
 		'--enable-encoder=opus',
 		'--enable-encoder=aac',
-		'--enable-encoder=libfdk_aac',
 		'--enable-encoder=png',
 		'--enable-encoder=mjpeg',
 		'--enable-encoder=pcm_s16le',

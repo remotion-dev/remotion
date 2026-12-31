@@ -1,17 +1,4 @@
-on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'packages/compositor/ffmpeg/**'
-      - '.github/workflows/ffmpeg.yml'
-      - '.circleci/config.yml'
-  pull_request:
-    paths:
-      - 'packages/compositor/ffmpeg/**'
-      - '.github/workflows/ffmpeg.yml'
-      - '.circleci/config.yml'
-  workflow_dispatch:
+on: workflow_dispatch
 name: Build FFmpeg
 
 permissions:
@@ -23,12 +10,16 @@ defaults:
 
 env:
   FORCE_COLOR: 1
+  MAKEFLAGS: -j3
+  V: "1"
 jobs:
   build:
     name: Build on macOS ARM64
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 20
@@ -39,6 +30,7 @@ jobs:
       - run: rm -f /opt/homebrew/opt/libx11/lib/libX11.6.dylib
       - run: node clean.mjs
       - run: node compile-ffmpeg.mjs
+      - run: echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | shasum -a 256 -c -
       - run: node generate-bindings.mjs
       - run: node zip.mjs
       - run: node test-ffmpeg.mjs
@@ -52,6 +44,8 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 20
@@ -68,6 +62,7 @@ jobs:
       - run: curl https://sh.rustup.rs -sSf | sh -s -- -y
       - run: node clean.mjs
       - run: node compile-ffmpeg.mjs
+      - run: echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | shasum -a 256 -c -
       - run: node generate-bindings.mjs
       - run: node zip.mjs
       - run: node test-ffmpeg.mjs
@@ -76,3 +71,131 @@ jobs:
         with:
           name: x86_64-apple-darwin.gz
           path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+  build-linux-arm-gnu:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - run: node ../download.mjs buildInputs
+      - name: Compile and package aarch64-unknown-linux-gnu.gz
+        run: |
+          sed -e '1a ENV MAKEFLAGS=-j3 V=1' -e '/node compile-ffmpeg.mjs/a RUN cd app && echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -' Dockerfile-aws > "$RUNNER_TEMP/Dockerfile"
+          docker build --progress=plain -t ffmpeg-build -f "$RUNNER_TEMP/Dockerfile" .
+          id=$(docker create ffmpeg-build /bin/true)
+          docker cp "$id:/var/task/app/ffmpeg.tar.gz" ffmpeg.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aarch64-unknown-linux-gnu.gz
+          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+          if-no-files-found: error
+  build-linux-arm-musl:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - run: node ../download.mjs buildInputs
+      - name: Compile and package aarch64-unknown-linux-musl.gz
+        run: |
+          sed -e '1a ENV MAKEFLAGS=-j3 V=1' -e '/node compile-ffmpeg.mjs/a RUN cd app && echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -' Dockerfile > "$RUNNER_TEMP/Dockerfile"
+          docker build --progress=plain -t ffmpeg-build -f "$RUNNER_TEMP/Dockerfile" .
+          id=$(docker create ffmpeg-build /bin/true)
+          docker cp "$id:/app/ffmpeg.tar.gz" ffmpeg.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aarch64-unknown-linux-musl.gz
+          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+          if-no-files-found: error
+  build-linux-x64-gnu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - run: node ../download.mjs buildInputs
+      - name: Compile and package x86_64-unknown-linux-gnu.gz
+        run: |
+          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --volume "$(which node):/usr/local/bin/node:ro" --entrypoint /bin/sh cimg/base:current-20.04 -es <<'BUILD'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y yasm nasm clang make zlib1g-dev meson ninja-build autoconf automake libtool patchelf pkg-config cmake unzip git curl build-essential libclang-dev
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          . "$HOME/.cargo/env"
+          node clean.mjs
+          node compile-ffmpeg.mjs
+          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
+          node generate-bindings.mjs
+          node zip.mjs
+          node test-ffmpeg.mjs
+          BUILD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x86_64-unknown-linux-gnu.gz
+          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+          if-no-files-found: error
+  build-linux-x64-musl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - run: node ../download.mjs buildInputs
+      - name: Compile and package x86_64-unknown-linux-musl.gz
+        run: |
+          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --entrypoint /bin/sh node:lts-alpine@sha256:b64ced2e7cd0a4816699fe308ce6e8a08ccba463c757c00c14cd372e3d2c763e -es <<'BUILD'
+          apk add yasm nasm curl git cargo make ca-certificates pkgconfig bash cmake make cmake build-base llvm-static llvm-dev clang-static clang-dev perl zlib meson ninja-build autoconf automake libtool patchelf unzip zlib-dev
+          node clean.mjs
+          CFLAGS="$CFLAGS -static-libgcc" CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++" LDFLAGS="$LDFLAGS -static-libgcc -static-libstdc++" node compile-ffmpeg.mjs musl
+          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
+          node generate-bindings.mjs musl
+          node zip.mjs
+          node test-ffmpeg.mjs
+          BUILD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x86_64-unknown-linux-musl.gz
+          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+          if-no-files-found: error
+  build-windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - run: node ../download.mjs buildInputs
+      - name: Compile and package x86_64-pc-windows-gnu.gz
+        run: |
+          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --volume "$(which node):/usr/local/bin/node:ro" --entrypoint /bin/sh cimg/base:current-22.04 -es <<'BUILD'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y yasm nasm mingw-w64 mingw-w64-tools libz-mingw-w64-dev clang build-essential zlib1g zlib1g-dev meson ninja-build autoconf automake libtool pkg-config cmake unzip git curl build-essential libclang-dev
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          . "$HOME/.cargo/env"
+          rustup target add x86_64-pc-windows-gnu
+          node clean.mjs
+          node compile-ffmpeg.mjs windows
+          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
+          node generate-bindings.mjs windows
+          node zip.mjs windows
+          BUILD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x86_64-pc-windows-gnu.gz
+          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
+          if-no-files-found: error
