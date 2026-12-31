@@ -366,9 +366,9 @@ test('a failed caption save restores the saved captions', async () => {
 			schema,
 			patches: [
 				{
+					type: 'update',
 					index: 0,
 					before: {...hello[0], pageBreakAfter: null},
-					insertAfter: null,
 					changes: {text: 'Hi'},
 				},
 			],

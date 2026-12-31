@@ -1,5 +1,5 @@
 import type {Caption} from '@remotion/captions';
-import type {CaptionPatch} from '@remotion/studio-shared';
+import type {CaptionChanges, CaptionPatch} from '@remotion/studio-shared';
 import React, {
 	useCallback,
 	useContext,
@@ -42,10 +42,9 @@ const getCaptionPatches = ({
 
 		return [
 			{
+				type: 'delete',
 				index: deletedIndex,
 				before: {...before, pageBreakAfter: before.pageBreakAfter ?? null},
-				changes: 'delete',
-				insertAfter: null,
 			},
 		];
 	}
@@ -71,7 +70,7 @@ const getCaptionPatches = ({
 				return null;
 			}
 
-			const changes: CaptionPatch['changes'] = {};
+			const changes: CaptionChanges = {};
 			if (before.text !== after.text) {
 				changes.text = after.text;
 			}
@@ -98,6 +97,7 @@ const getCaptionPatches = ({
 
 			return [
 				{
+					type: 'split',
 					index,
 					before: {
 						...before,
@@ -122,7 +122,7 @@ const getCaptionPatches = ({
 			return null;
 		}
 
-		const changes: CaptionPatch['changes'] = {};
+		const changes: CaptionChanges = {};
 		if (before.text !== after.text) {
 			changes.text = after.text;
 		}
@@ -133,13 +133,13 @@ const getCaptionPatches = ({
 
 		if (Object.keys(changes).length > 0) {
 			patches.push({
+				type: 'update',
 				index,
 				before: {
 					...before,
 					pageBreakAfter: before.pageBreakAfter ?? null,
 				},
 				changes,
-				insertAfter: null,
 			});
 		}
 	}

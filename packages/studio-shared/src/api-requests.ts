@@ -623,15 +623,15 @@ type InlineCaption = {
 	pageBreakAfter: boolean | null;
 };
 
+export type CaptionChanges = Partial<InlineCaption & {pageBreakAfter: boolean}>;
+
 export type CaptionPatch = {
 	index: number;
 	before: InlineCaption;
 } & (
-	| {changes: 'delete'; insertAfter: null}
-	| {
-			changes: Partial<InlineCaption & {pageBreakAfter: boolean}>;
-			insertAfter: InlineCaption | null;
-	  }
+	| {type: 'update'; changes: CaptionChanges}
+	| {type: 'split'; changes: CaptionChanges; insertAfter: InlineCaption}
+	| {type: 'delete'}
 );
 
 export type SaveInlineCaptionPatchesRequest = {
