@@ -1,14 +1,31 @@
 import {getMp4BrandForExtension} from './get-mp4-brand';
 import type {AudioCodec} from './options/audio-codec';
 
-// libfdk_aac (AAC-LC) prepends 2048 samples of encoder delay ("priming") to
-// its output. The audio is encoded to ADTS first (compressAudio, combineAudio),
-// and ADTS cannot signal that delay, so stream-copying it into an MP4 or MOV
-// produced an edit list starting at media time 0: players then played the
-// priming as content and the audio was 2048 / sampleRate late (42.67ms at
-// 48kHz). Shifting the ADTS input back by the delay makes the muxer write an
-// edit list that skips the priming, like encoding straight to MP4 does.
-export const LIBFDK_AAC_LC_ENCODER_DELAY_IN_SAMPLES = 2048;
+export const AAC_PACKET_SAMPLES = 1024;
+
+// FFmpeg's native AAC-LC encoder adds one packet of delay. ADTS cannot
+// signal it, so shift the input when muxing into a container with edit lists.
+export const AAC_ENCODER_DELAY_IN_PACKETS = 1;
+
+// Warm up rate control before the cut. Two packets were insufficient for
+// the nested-clip regression in render-media-sample-rate.test.ts.
+export const AAC_PREROLL_PACKETS = 32;
+// Allow lookahead and cover a partial final packet.
+export const AAC_POSTROLL_PACKETS = 2;
+
+const roundWithFix = (targetTime: number) => {
+	// Round values where the fractional part is > 0.4999999 up to the next integer,
+	// otherwise round down. This addresses floating-point precision issues that can
+	// lead to audio imperfections, such as demonstrated in https://github.com/remotion-dev/remotion/issues/6010
+	if (targetTime % 1 > 0.4999999) {
+		return Math.ceil(targetTime);
+	}
+
+	return Math.floor(targetTime);
+};
+
+export const getClosestAacPacket = (time: number, sampleRate: number) =>
+	roundWithFix((time * sampleRate) / AAC_PACKET_SAMPLES);
 
 export const getAacPrimingInputArgs = ({
 	audioCodec,
@@ -34,7 +51,8 @@ export const getAacPrimingInputArgs = ({
 	}
 
 	const delayInMicroseconds = Math.round(
-		(LIBFDK_AAC_LC_ENCODER_DELAY_IN_SAMPLES / sampleRate) * 1_000_000,
+		((AAC_ENCODER_DELAY_IN_PACKETS * AAC_PACKET_SAMPLES) / sampleRate) *
+			1_000_000,
 	);
 
 	return ['-itsoffset', `-${delayInMicroseconds}us`];

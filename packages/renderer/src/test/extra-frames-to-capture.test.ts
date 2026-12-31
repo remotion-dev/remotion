@@ -52,7 +52,7 @@ test('Extra frames to capture 2', () => {
 	expect([
 		...extraFramesToCaptureAssetsFrontend,
 		...extraFramesToCaptureAssetsBackend,
-	]).toEqual([149, 150, 168, 169]);
+	]).toEqual([...Array.from({length: 21}, (_, i) => 130 + i), 168, 169]);
 });
 
 test('Extra frames to capture 3', () => {
@@ -74,10 +74,10 @@ test('Extra frames to capture 3', () => {
 	expect([
 		...extraFramesToCaptureAssetsFrontend,
 		...extraFramesToCaptureAssetsBackend,
-	]).toEqual([132, 133, 151, 152]);
-	expect(trimLeftOffset).toEqual(0.021333333333333114);
-	expect(trimRightOffset).toEqual(-0.017333333333333437);
-	expect(chunkLengthInSeconds).toEqual(0.6613333333333333);
+	]).toEqual([...Array.from({length: 21}, (_, i) => 113 + i), 151, 152]);
+	expect(trimLeftOffset).toEqual(0.01466666666666665);
+	expect(trimRightOffset).toEqual(-0.0173333333333332);
+	expect(chunkLengthInSeconds).toEqual(1.3013333333333335);
 });
 
 test('Extra frames to capture 4', () => {
@@ -98,8 +98,8 @@ test('Extra frames to capture 4', () => {
 	expect([
 		...extraFramesToCaptureAssetsFrontend,
 		...extraFramesToCaptureAssetsBackend,
-	]).toEqual([116, 134, 135]);
+	]).toEqual([...Array.from({length: 17}, (_, i) => 100 + i), 134, 135]);
 	expect(trimLeftOffset).toEqual(0);
-	expect(trimRightOffset).toEqual(-0.026666666666666807);
-	expect(chunkLengthInSeconds).toEqual(0.6399999999999998);
+	expect(trimRightOffset).toEqual(-0.02666666666666657);
+	expect(chunkLengthInSeconds).toEqual(1.1733333333333333);
 });

@@ -2,14 +2,14 @@ import {describe, expect, test} from 'bun:test';
 import {getAacPrimingInputArgs} from '../aac-priming';
 
 describe('AAC priming compensation', () => {
-	test('Shifts AAC input back by 2048 samples at 48kHz', () => {
+	test('Shifts AAC input back by 1024 samples at 48kHz', () => {
 		expect(
 			getAacPrimingInputArgs({
 				audioCodec: 'aac',
 				sampleRate: 48000,
 				outputExtension: 'mp4',
 			}),
-		).toEqual(['-itsoffset', '-42667us']);
+		).toEqual(['-itsoffset', '-21333us']);
 	});
 	test('Scales with the sample rate', () => {
 		expect(
@@ -18,7 +18,7 @@ describe('AAC priming compensation', () => {
 				sampleRate: 44100,
 				outputExtension: 'mov',
 			}),
-		).toEqual(['-itsoffset', '-46440us']);
+		).toEqual(['-itsoffset', '-23220us']);
 	});
 	test('Leaves other audio codecs untouched', () => {
 		expect(

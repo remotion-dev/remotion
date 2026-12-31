@@ -128,6 +128,7 @@ export const internalCombineChunks = async ({
 		framesPerChunk,
 	);
 
+	const durationInFrames = realFrameRange[1] - realFrameRange[0] + 1;
 	const numberOfFrames = getFramesToRender(
 		realFrameRange,
 		everyNthFrame,
@@ -195,7 +196,13 @@ export const internalCombineChunks = async ({
 							resolvedAudioCodec,
 							seamless: seamlessAudio,
 							chunkDurationsInFrames:
-								chunkDurationsInFrames ?? audioFiles.map(() => framesPerChunk),
+								chunkDurationsInFrames ??
+								audioFiles.map((_, i) =>
+									Math.min(
+										framesPerChunk,
+										durationInFrames - i * framesPerChunk,
+									),
+								),
 							addRemotionMetadata: !shouldCreateVideo,
 							binariesDirectory,
 							fps,

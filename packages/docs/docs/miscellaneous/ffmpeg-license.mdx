@@ -9,17 +9,27 @@ Remotion distributes a compiled FFmpeg binary under the [GPLv2+ license](https:/
 
 ## x264 and x265
 
-x264 and x265 are licensed under the GPL, not the LGPL. Therefore, Remotion's FFmpeg binary cannot be distributed under the LGPL.
+Remotion's [FFmpeg build](https://github.com/remotion-dev/remotion/blob/main/packages/compositor/ffmpeg/build/compile-ffmpeg.mjs) includes x264 and x265. Both are licensed under the GPL, so the [GPL applies to the bundled FFmpeg binary](https://github.com/FFmpeg/FFmpeg/blob/n7.1/LICENSE.md#compatible-libraries).
 
-## fdk-aac
+## AAC {#fdk-aac}
 
-Remotion does not use the official fdk-aac distribution. The [build script](https://github.com/remotion-dev/remotion/blob/main/packages/compositor/ffmpeg/build/compile-fdkaac.mjs) shows that Remotion's FFmpeg binary uses the free `fdk-aac-free` variant, which has no licensing concerns.
+Starting with Remotion v4.0.554, we're switching to [FFmpeg's built-in AAC encoder](/docs/encoding#aac-encoding) and removing FDK-AAC from the bundled binaries. You can continue to use `audioCodec: 'aac'` without changing your code.
 
-## Other components
+Earlier releases, including v4.0.553, used [`fdk-aac-free`](https://github.com/remotion-dev/remotion/blob/v4.0.553/packages/compositor/ffmpeg/build/compile-fdkaac.mjs), a free variant of FDK-AAC with fewer features. It retained the [Fraunhofer license](https://github.com/mstorsjo/fdk-aac/blob/v2.0.0/NOTICE). This led to confusion about [whether it could be distributed with a GPL build of FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/n7.1/LICENSE.md#incompatible-libraries). We're making the switch to remove that ambiguity.
 
-No other components in Remotion's FFmpeg binary should raise licensing concerns.
+## Check your installed build
 
-Remotion has carefully verified the licensing information on this page. Concerns can be sent to [hi@remotion.dev](mailto:hi@remotion.dev).
+In your Remotion project, use the [CLI](/docs/cli/ffmpeg) to list the encoders in the bundled FFmpeg binary.
+
+```bash
+npx remotion ffmpeg -hide_banner -encoders
+```
+
+The `aac` entry identifies FFmpeg's native encoder. If you also see `libfdk_aac`, your build includes FDK-AAC.
+
+Choose the Git tag matching your installed Remotion version. For example, in [`assets.json` for v4.0.553](https://github.com/remotion-dev/remotion/blob/v4.0.553/packages/compositor/ffmpeg/assets.json), `binarySource.commit` identifies the [build scripts and patches](https://github.com/remotion-dev/remotion/tree/9b57e00844b32d8ac85e77f68f602f19a5702303/packages/compositor/ffmpeg/build) used for that release. The SHA-256 checksums under `archives` are for the compressed archives. Individual executables and shared libraries have their own checksums.
+
+For questions about a specific build, send your Remotion version, operating system and CPU architecture to [hi@remotion.dev](mailto:hi@remotion.dev).
 
 ## Patents
 

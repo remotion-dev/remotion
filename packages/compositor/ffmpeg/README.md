@@ -33,6 +33,14 @@ Archives, codec build inputs and test videos are downloaded on demand and checke
 
 `sys/build.rs` extracts the selected archive into Cargo's output directory and uses the checked-in binding for the same target. Bindings are named after their canonical Rust target triples.
 
+## Native AAC
+
+The native build enables FFmpeg's `aac` encoder and omits FDK-AAC. The renderer selects `-c:a aac -aac_coder fast -aac_is 0 -cutoff 18000` at encode time in [the shared audio options](../../renderer/src/options/audio-codec.tsx). Disabling intensity stereo reduces distortion on stereo mixes with the fast coder. Running FFmpeg directly without `-aac_coder fast` uses FFmpeg 7.1's default `twoloop` coder.
+
+Native AAC-LC adds 1024 samples of delay. The renderer preserves that first packet when joining raw ADTS chunks and compensates for it when muxing into MP4, MOV or M4A. Each subsequent chunk includes up to 32 packets of preroll for rate control and two packets after the cut. Keep the [timing constants](../../renderer/src/aac-priming.ts), capture and concatenation code in sync. Do not mix FDK-AAC chunks with native AAC chunks.
+
+Run `node test-ffmpeg.mjs` in the build directory to check the encoder selection. Run the renderer's AAC priming and extra-frame tests, then the integration tests in `packages/it-tests/src/ssr/seamless-aac.test.ts` and `render-media-sample-rate.test.ts` with the rebuilt compositor. A recipe change takes effect in distributed binaries only after rebuilding the platform archives and compositor packages.
+
 ## Windows releases
 
 Local builds leave the unsigned files in `packages/compositor-win32-x64-msvc`.
