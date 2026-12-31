@@ -32,13 +32,12 @@ export const useDismissMenuOnOutsidePointerDown = ({
 			return;
 		}
 
-		const dismissWithoutClickThrough = (event: PointerEvent) => {
-			if (event.button !== 0 || getActiveStudioDialog() !== dialog) {
-				return;
-			}
+		const shouldDismiss = (target: Node) =>
+			getActiveStudioDialog() === dialog &&
+			!isNodeInMenuTree(target, menuTreeId);
 
-			const target = event.target as Node;
-			if (isNodeInMenuTree(target, menuTreeId)) {
+		const dismissWithoutClickThrough = (event: PointerEvent) => {
+			if (event.button !== 0 || !shouldDismiss(event.target as Node)) {
 				return;
 			}
 
@@ -48,9 +47,22 @@ export const useDismissMenuOnOutsidePointerDown = ({
 			onHide();
 		};
 
+		// Iframe pointer events don't bubble to the parent window.
+		const onWindowBlur = () => {
+			const {activeElement} = document;
+			if (
+				activeElement instanceof HTMLIFrameElement &&
+				shouldDismiss(activeElement)
+			) {
+				onHide();
+			}
+		};
+
 		window.addEventListener('pointerdown', dismissWithoutClickThrough, true);
+		window.addEventListener('blur', onWindowBlur);
 
 		return () => {
+			window.removeEventListener('blur', onWindowBlur);
 			window.removeEventListener(
 				'pointerdown',
 				dismissWithoutClickThrough,
