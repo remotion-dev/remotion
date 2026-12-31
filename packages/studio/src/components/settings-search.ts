@@ -31,6 +31,20 @@ export type SettingsSearchTarget = {
 	readonly focusControl: boolean;
 };
 
+const tabDescriptions: Record<SettingsTab, string> = {
+	studio:
+		'Configure the Studio interface, timeline, playback, and development tools.',
+	rendering:
+		'Configure default output, encoding, audio, and rendering performance.',
+	shortcuts: 'View and configure keyboard shortcuts.',
+	packages: 'Install and manage Remotion packages.',
+	skills: 'Install and manage Remotion Agent Skills.',
+	models: 'Manage transcription and video matting models.',
+	apps: 'Choose your default editor and coding agent.',
+	license: 'Configure your Remotion license and license key.',
+	updates: 'Check for Remotion updates and read release notes.',
+};
+
 export const getSettingsSearchEntries = ({
 	availableTabs,
 	isBrowserStudio,
@@ -44,23 +58,6 @@ export const getSettingsSearchEntries = ({
 	readonly shortcutsEnabled: boolean;
 	readonly askAIEnabled: boolean;
 }): SettingsSearchResult[] => {
-	const tabDescriptions: Record<SettingsTab, string> = {
-		studio: isBrowserStudio
-			? 'Configure the Studio interface, timeline, and playback.'
-			: 'Configure the Studio interface, timeline, playback, and development tools.',
-		rendering: isBrowserStudio
-			? 'Configure the default scale and still image format.'
-			: 'Configure default output, encoding, audio, and rendering performance.',
-		shortcuts: availableTabs.includes('studio')
-			? 'View and configure keyboard shortcuts.'
-			: 'View keyboard shortcuts.',
-		packages: 'Install and manage Remotion packages.',
-		skills: 'Install and manage Remotion Agent Skills.',
-		models: 'Manage transcription and video matting models.',
-		apps: 'Choose your default editor and coding agent.',
-		license: 'Configure your Remotion license and license key.',
-		updates: 'Check for Remotion updates and read release notes.',
-	};
 	const codec = renderingState.codec ?? 'h264';
 	const {qualityMode} = renderingState;
 	const settings = Object.entries(settingsCatalog)
