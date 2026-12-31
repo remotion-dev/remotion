@@ -248,10 +248,10 @@ export const BuiltWithRemotionShowcase: React.FC = () => {
 					{showTrailsVideo ? (
 						<video
 							className="block aspect-square h-auto w-full self-center"
-							aria-label="Trails demo of a step-by-step guide to logging a call in HubSpot"
+							aria-label="A Trails guide step changes from “Click Actions” to “Click More” and Remotion renders the updated video"
 							width={1080}
 							height={1080}
-							src="https://remotion.media/automate/trails-showcase-867ddf49.mp4"
+							src="/img/trails-showcase-253aa731.mp4"
 							autoPlay
 							controls
 							playsInline
@@ -267,7 +267,7 @@ export const BuiltWithRemotionShowcase: React.FC = () => {
 						>
 							<img
 								className="block h-auto w-full"
-								src="https://remotion.media/automate/trails-showcase-9c6b5d5c.png"
+								src="/img/trails-showcase-30559380.png"
 								alt=""
 								width={1080}
 								height={1080}
