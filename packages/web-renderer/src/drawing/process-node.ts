@@ -1113,8 +1113,17 @@ export const processNode = async ({
 			);
 		}
 
+		// The last device pixel can extend past the CSS cutout at a fractional scale.
+		const destination = new DOMRect(
+			rasterParent.x,
+			rasterParent.y,
+			context.canvas.width / scale,
+			context.canvas.height / scale,
+		);
+
 		// Crop before choosing the raster scale. Leave unfiltered planes with
 		// backdrop readers intact since blur can sample outside the viewport.
+		let unfilteredCrop: ReturnType<typeof getVisibleLayerGeometry> = null;
 		const maskedOrFiltered = Boolean(filter || precompositing.needsMaskImage);
 		if (
 			is3DPrecomposition &&
@@ -1137,9 +1146,18 @@ export const processNode = async ({
 				},
 				filter,
 				totalMatrix,
-				parentRect: rasterParent,
+				parentRect: maskedOrFiltered ? rasterParent : destination,
 			});
-			if (crop) precomposeRect = crop.rect;
+			if (crop) {
+				precomposeRect = crop.rect;
+				// createLayer rounds up. Don't add a texel when converting
+				// an integer crop to CSS pixels and back at fractional scale.
+				if (!Number.isInteger(crop.scale)) {
+					unfilteredCrop = crop;
+					precomposeRect.width *= 1 - Number.EPSILON;
+					precomposeRect.height *= 1 - Number.EPSILON;
+				}
+			}
 		}
 
 		// A rounded backdrop needs the original border box for its mask.
@@ -1416,13 +1434,6 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		// The last device pixel can extend past the CSS cutout at a fractional scale.
-		const destination = new DOMRect(
-			rasterParent.x,
-			rasterParent.y,
-			context.canvas.width / scale,
-			context.canvas.height / scale,
-		);
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
@@ -2018,9 +2029,15 @@ export const processNode = async ({
 						canvas: groupCanvas,
 					})
 				: null;
+			// Preserve the mapping of the original rounded texture when
+			// the capture still uses the export grid.
+			const sourceRect =
+				unfilteredCrop?.rect === layerRect && layerScale === scale
+					? unfilteredCrop.drawRect
+					: layerRect;
 			const projection = {
 				matrix: totalMatrix,
-				sourceRect: shadow?.rect ?? layerRect,
+				sourceRect: shadow?.rect ?? sourceRect,
 				rectAfterTransforms,
 				internalState,
 				scale,
