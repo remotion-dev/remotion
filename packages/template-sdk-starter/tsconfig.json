@@ -25,5 +25,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "remotion.config.ts", "scripts", "out"]
+  "exclude": ["node_modules", "scripts", "out"]
 }
