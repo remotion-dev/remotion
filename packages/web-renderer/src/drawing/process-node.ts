@@ -1113,25 +1113,27 @@ export const processNode = async ({
 			);
 		}
 
-		// Crop before choosing the raster scale. Even without a mask or filter,
-		// a projected layer can exceed the texture limit outside the viewport.
+		// Crop before choosing the raster scale. Leave unfiltered planes with
+		// backdrop readers intact since blur can sample outside the viewport.
+		const maskedOrFiltered = Boolean(filter || precompositing.needsMaskImage);
 		if (
 			is3DPrecomposition &&
-			(filter ||
-				precompositing.needsMaskImage ||
-				Math.max(precomposeRect.width, precomposeRect.height) * scale >
-					MAX_LAYER_SIZE) &&
-			!filter?.includes('url(')
+			!filter?.includes('url(') &&
+			(maskedOrFiltered ||
+				(!hasBackdrop &&
+					!command?.effects.readers &&
+					Math.max(precomposeRect.width, precomposeRect.height) * scale >
+						MAX_LAYER_SIZE))
 		) {
 			const crop = getVisibleLayerGeometry({
 				readers: command?.effects.readers ?? null,
-				// Work in local CSS pixels until the projected density is known.
 				layer: {
 					rect: precomposeRect,
 					drawRect: precomposeRect,
 					pixelWidth: null,
 					pixelHeight: null,
-					scale: 1,
+					// Align the unfiltered crop to the export pixel grid.
+					scale: maskedOrFiltered ? 1 : scale,
 				},
 				filter,
 				totalMatrix,
