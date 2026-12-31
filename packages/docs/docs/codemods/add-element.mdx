@@ -37,7 +37,7 @@ console.log(result.changes);
 console.log(result.insertedNode);
 ```
 
-To place the element on the timeline, wrap it in a [`<Sequence>`](/docs/sequence):
+Use [timing props](/docs/timing) to place a [`<Video>`](/docs/media/video) on the timeline.
 
 ```ts twoslash title="add-timed-element.ts"
 import {addElement, createElement, type CodemodProject} from '@remotion/codemods';
@@ -47,17 +47,12 @@ declare const project: CodemodProject;
 const video = createElement({
   component: 'Video',
   importPath: '@remotion/media',
-  props: {src: 'https://example.com/video.mp4'},
+  props: {src: 'https://example.com/video.mp4', from: 30, durationInFrames: 90},
 });
 
 const result = addElement({
   project,
-  element: createElement({
-    component: 'Sequence',
-    importPath: 'remotion',
-    props: {from: 30, durationInFrames: 90},
-    children: [video],
-  }),
+  element: video,
   target: {
     type: 'composition',
     compositionFile: 'src/Root.tsx',
@@ -213,7 +208,8 @@ Obtain a `node` from [`getNodes()`](/docs/codemods/get-nodes) or a previous resu
 
 #### `{type: 'track', node, from, durationInFrames}`
 
-Inserts the element into a Track, wrapped in a Sequence with the specified start and duration. `node` must refer to a Track. `from` must be finite and nonnegative; `durationInFrames` must be finite and positive.
+Inserts the element into the [`<Track>`](/docs/track) identified by `node`.
+`from` is relative to the track and must be finite and nonnegative. `durationInFrames` must be finite and positive.
 
 ### environment?
 
@@ -221,11 +217,11 @@ A [file-backed source environment](/docs/codemods#file-backed-sources) to use in
 
 ### from?
 
-Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props. A marker descriptor uses it as its `from`, or `0` if `null`.
+Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A marker descriptor uses it as its `from`, or `0` if `null`.
 
 ### wrapInSequence?
 
-Wraps an element descriptor in a Sequence. Defaults to `null`. Accepts `from`, `durationInFrames`, `name`, `dimensions`, and `position`, each nullable. Track targets provide their own wrapper.
+Wraps an element descriptor in a [`<Sequence>`](/docs/sequence). Defaults to `null`. Accepts `from`, `durationInFrames`, `name`, `dimensions`, and `position`, each nullable. Ignored for `track` targets.
 
 ### svgMarkupToJsx?
 

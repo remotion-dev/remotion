@@ -1021,18 +1021,8 @@ test('drops assets onto canvas and Tracks and moves clips with undo and redo', a
 		studio.getByRole('group', {name: 'framer.webm', exact: true}),
 	).toBeVisible();
 	await expect
-		.poll(() =>
-			page.evaluate(() =>
-				window.__browserStudioProject.files[
-					'/project/src/Composition.tsx'
-				].includes('staticFile("framer.webm")'),
-			),
-		)
-		.toBe(true);
-	const finalSource = await readComposition();
-	expect(finalSource.indexOf('staticFile("framer.webm")')).toBeLessThan(
-		finalSource.lastIndexOf('</Track>'),
-	);
+		.poll(readComposition)
+		.toMatch(/<Track\b[^>]*>\s*<Video\b[^>]*staticFile\("framer\.webm"\)/);
 	await page.screenshot({path: test.info().outputPath('track-drop.png')});
 
 	await addTrack();

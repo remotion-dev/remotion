@@ -388,25 +388,36 @@ export const addElement = <Project extends CodemodProject>(
 		);
 		if (track?.componentIdentity !== 'dev.remotion.remotion.Track')
 			throw new Error('The destination is no longer a Track');
-		const name =
-			suppliedElement instanceof CodemodElement
-				? suppliedElement.component
-				: suppliedElement.type === 'asset'
-					? (suppliedElement.src.split('/').pop() ?? suppliedElement.src)
-					: suppliedElement.type === 'solid'
+		const timing = {
+			from: target.from,
+			durationInFrames: target.durationInFrames,
+		};
+		if (
+			!(suppliedElement instanceof CodemodElement) &&
+			(suppliedElement.type === 'asset' || suppliedElement.type === 'solid')
+		) {
+			element = element.withProps({
+				...timing,
+				name:
+					suppliedElement.type === 'solid'
 						? 'Solid'
-						: null;
-		element = createElement({
-			component: 'Sequence',
-			importPath: 'remotion',
-			props: {
-				from: target.from,
-				durationInFrames: target.durationInFrames,
-				...(name === null ? {} : {name}),
-				style: {position: 'absolute'},
-			},
-			children: [element],
-		});
+						: (suppliedElement.src.split('/').pop() ?? suppliedElement.src),
+			});
+		} else {
+			element = createElement({
+				component: 'Sequence',
+				importPath: 'remotion',
+				props: {
+					...timing,
+					...(suppliedElement instanceof CodemodElement
+						? {name: suppliedElement.component}
+						: {}),
+					style: {position: 'absolute'},
+				},
+				children: [element],
+			});
+		}
+
 		target = {type: 'inside', node: target.node};
 	}
 
