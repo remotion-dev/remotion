@@ -11,11 +11,6 @@ export type CameraMotionBlurProps = {
 	readonly samples?: number;
 };
 
-/**
- * If the current frame is 0, then it is rendered with low opacity,
- * and the trailing elements have frame numbers -1, -2, -3, -4, etc.
- * To fix this, we instead reduce the number of samples to not go into negative territory.
- */
 const getNumberOfSamples = ({
 	shutterFraction,
 	samples,
@@ -112,7 +107,8 @@ export const CameraMotionBlur: React.FC<CameraMotionBlurProps> = ({
 			{new Array(actualSamples > 1 ? actualSamples : 0)
 				.fill(true)
 				.map((_, i) => {
-					const sampleFrameOffset = shutterFraction * ((i + 1) / actualSamples);
+					const sampleFrameOffset =
+						((i + 0.5) / actualSamples - 0.5) * shutterFraction;
 
 					return (
 						<AbsoluteFill
@@ -122,7 +118,7 @@ export const CameraMotionBlur: React.FC<CameraMotionBlurProps> = ({
 								filter: `opacity(${1 / actualSamples})`,
 							}}
 						>
-							<Freeze frame={currentFrame - sampleFrameOffset + 1}>
+							<Freeze frame={currentFrame + sampleFrameOffset}>
 								<MotionBlurSampleProvider
 									sampleIndex={i + 1}
 									registry={registry}

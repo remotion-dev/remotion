@@ -64,6 +64,12 @@ Read more here: [Rotary disc shutter on Wikipedia](https://en.wikipedia.org/wiki
 The final image is an average of the samples. Default: `10`. For a value of `10` the component will render ten
 frames with different time offsets and combine them into a final image.
 
+From v4.0.554, `<CameraMotionBlur>` centers the samples around the current frame.
+At a shutter angle of 180°, the exposure spans a quarter of a frame on either side.
+
+If `<CameraMotionBlur>` wraps two consecutive [`<Sequence>`](/docs/sequence) components, the first frame after the cut can blend both scenes.
+For a clean cut, place `<CameraMotionBlur>` inside each sequence.
+
 :::caution
 A high number will produce a higher quality blur at the cost of rendering time. See example below.
 
