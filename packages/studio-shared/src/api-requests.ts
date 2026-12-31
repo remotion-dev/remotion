@@ -614,33 +614,25 @@ export type SaveSequencePropEdit = {
 	sourceEdit: SaveSequencePropSourceEdit | null;
 };
 
+type InlineCaption = {
+	text: string;
+	startMs: number;
+	endMs: number;
+	timestampMs: number | null;
+	confidence: number | null;
+	pageBreakAfter: boolean | null;
+};
+
 export type CaptionPatch = {
 	index: number;
-	before: {
-		text: string;
-		startMs: number;
-		endMs: number;
-		timestampMs: number | null;
-		confidence: number | null;
-		pageBreakAfter: boolean | null;
-	};
-	insertAfter: {
-		text: string;
-		startMs: number;
-		endMs: number;
-		timestampMs: number | null;
-		confidence: number | null;
-		pageBreakAfter: boolean | null;
-	} | null;
-	changes: Partial<{
-		text: string;
-		startMs: number;
-		endMs: number;
-		timestampMs: number | null;
-		confidence: number | null;
-		pageBreakAfter: boolean;
-	}>;
-};
+	before: InlineCaption;
+} & (
+	| {changes: 'delete'; insertAfter: null}
+	| {
+			changes: Partial<InlineCaption & {pageBreakAfter: boolean}>;
+			insertAfter: InlineCaption | null;
+	  }
+);
 
 export type SaveInlineCaptionPatchesRequest = {
 	fileName: string;

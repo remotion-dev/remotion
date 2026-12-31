@@ -28,10 +28,28 @@ const serializeCaptions = (captions: Caption[]): string => {
 const getCaptionPatches = ({
 	previous,
 	next,
+	deletedIndex,
 }: {
 	previous: Caption[];
 	next: Caption[];
+	deletedIndex: number | null;
 }): CaptionPatch[] | null => {
+	if (deletedIndex !== null) {
+		const before = previous[deletedIndex];
+		if (!before || previous.length !== next.length + 1) {
+			return null;
+		}
+
+		return [
+			{
+				index: deletedIndex,
+				before: {...before, pageBreakAfter: before.pageBreakAfter ?? null},
+				changes: 'delete',
+				insertAfter: null,
+			},
+		];
+	}
+
 	if (previous.length !== next.length && previous.length + 1 !== next.length) {
 		return null;
 	}
@@ -208,10 +226,11 @@ export const InlineCaptionInspector: React.FC<{
 	}, [clearDragOverrides, nodePath]);
 
 	const saveCaptions = useCallback(
-		(nextCaptions: Caption[]) => {
+		(nextCaptions: Caption[], deletedIndex: number | null) => {
 			const patches = getCaptionPatches({
 				previous: savedCaptions.current,
 				next: nextCaptions,
+				deletedIndex,
 			});
 			setDraftCaptions(nextCaptions);
 
@@ -234,7 +253,7 @@ export const InlineCaptionInspector: React.FC<{
 				nextCaptions,
 				setPropStatuses,
 				clientId,
-				actionLabel: 'Caption Edit',
+				actionLabel: deletedIndex === null ? 'Caption Edit' : 'Delete Caption',
 			});
 			clearDragOverrides(nodePath);
 		},

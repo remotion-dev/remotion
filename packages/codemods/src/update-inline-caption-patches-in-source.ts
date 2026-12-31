@@ -1,8 +1,14 @@
-import type {Expression, ObjectExpression, ObjectProperty} from '@babel/types';
+import type {
+	Expression,
+	ObjectExpression,
+	ObjectProperty,
+	SpreadElement,
+} from '@babel/types';
 import type {CaptionPatch} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
 import {findJsxElementNodeAtNodePath} from './sequence-props';
-import {parseAst} from './sequence-props/parse-ast';
+import {parseAstForReadOnly} from './sequence-props/parse-ast';
+import {applySourceEdits} from './source-edits';
 
 const captionKeys = [
 	'text',
@@ -295,15 +301,8 @@ const updateCaption = ({
 }: {
 	input: string;
 	caption: ObjectExpression;
-	patch: CaptionPatch;
+	patch: Exclude<CaptionPatch, {changes: 'delete'}>;
 }): {changedFields: string[]; replacements: SourceReplacement[]} => {
-	const current = getStaticCaption(caption);
-	if (!captionKeys.every((key) => current[key] === patch.before[key])) {
-		throw new Error(
-			`Caption ${patch.index} changed in the source file before this edit could be saved`,
-		);
-	}
-
 	const changedKeys = Object.keys(patch.changes);
 	if (
 		(changedKeys.length === 0 && patch.insertAfter === null) ||
@@ -370,6 +369,15 @@ type SourceReplacement = {
 	value: string;
 };
 
+const getCaptionStart = (caption: Expression | SpreadElement) => {
+	return (
+		caption.leadingComments?.[0]?.start ??
+		(typeof caption.extra?.parenStart === 'number'
+			? caption.extra.parenStart
+			: caption.start!)
+	);
+};
+
 export const updateInlineCaptionPatches = ({
 	input,
 	nodePath,
@@ -383,7 +391,7 @@ export const updateInlineCaptionPatches = ({
 		throw new Error('Expected at least one caption patch');
 	}
 
-	const ast = parseAst(input);
+	const ast = parseAstForReadOnly(input);
 	const jsxElement = findJsxElementNodeAtNodePath(ast, nodePath);
 	if (!jsxElement) {
 		throw new Error(
@@ -406,7 +414,9 @@ export const updateInlineCaptionPatches = ({
 		throw new Error('Captions must be an inline JSX array to edit them');
 	}
 
-	const captions = captionsAttribute.value.expression.elements;
+	const array = captionsAttribute.value.expression;
+	const captions = array.elements;
+	const deleted = new Set<number>();
 	const changedFields: string[][] = [];
 	const replacements: SourceReplacement[] = [];
 	for (const patch of patches) {
@@ -419,12 +429,28 @@ export const updateInlineCaptionPatches = ({
 			throw new Error(`Could not find inline caption ${patch.index}`);
 		}
 
+		const current = getStaticCaption(caption);
+		if (!captionKeys.every((key) => current[key] === patch.before[key])) {
+			throw new Error(
+				`Caption ${patch.index} changed in the source file before this edit could be saved`,
+			);
+		}
+
+		if (patch.changes === 'delete') {
+			if (patch.insertAfter !== null) {
+				throw new Error('Cannot insert after a deleted caption');
+			}
+
+			deleted.add(patch.index);
+			changedFields.push([]);
+			continue;
+		}
+
 		const result = updateCaption({input, caption, patch});
 		changedFields.push(result.changedFields);
 		replacements.push(...result.replacements);
 
 		if (patch.insertAfter !== null) {
-			const current = getStaticCaption(caption);
 			if (
 				current.pageBreakAfter !== null &&
 				patch.insertAfter.pageBreakAfter === null
@@ -457,7 +483,7 @@ export const updateInlineCaptionPatches = ({
 				input,
 				caption,
 			});
-			const arrayLocation = captionsAttribute.value.expression.loc;
+			const arrayLocation = array.loc;
 			if (!arrayLocation) {
 				throw new Error('Could not locate the inline caption to insert after');
 			}
@@ -490,15 +516,58 @@ export const updateInlineCaptionPatches = ({
 		}
 	}
 
-	const output = replacements
-		.sort((a, b) => b.start - a.start)
-		.reduce(
-			(current, replacement) =>
-				current.slice(0, replacement.start) +
-				replacement.value +
-				current.slice(replacement.end),
-			input,
-		);
+	for (const first of deleted) {
+		if (deleted.has(first - 1)) {
+			continue;
+		}
+
+		let last = first;
+		while (deleted.has(last + 1)) {
+			last++;
+		}
+
+		const previous = captions[first - 1];
+		const next = captions[last + 1];
+		if (next === null || previous === null) {
+			throw new Error('Cannot delete captions from a sparse array');
+		}
+
+		let start: number;
+		let end: number;
+		if (next) {
+			start = getCaptionStart(captions[first]!);
+			end = getCaptionStart(next);
+		} else if (previous) {
+			const comma = ast.tokens?.find(
+				(token) => token.start >= previous.end! && token.type.label === ',',
+			);
+			if (!comma) {
+				throw new Error(
+					'Could not locate the comma before the deleted caption',
+				);
+			}
+
+			start = comma.start;
+			end =
+				typeof array.extra?.trailingComma === 'number'
+					? array.extra.trailingComma
+					: input.slice(0, array.end! - 1).trimEnd().length;
+		} else {
+			start = array.start! + 1;
+			end = array.end! - 1;
+		}
+
+		replacements.push({start, end, value: ''});
+	}
+
+	const output = applySourceEdits({
+		input,
+		edits: replacements.map(({start, end, value}) => ({
+			start,
+			end,
+			replacement: value,
+		})),
+	});
 
 	return {
 		output,

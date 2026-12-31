@@ -479,22 +479,29 @@ export const saveSequencePropsHandler: ApiHandler<
 						throw new Error('Could not determine changed caption fields');
 					}
 
+					const {changes} = patch;
 					captionPatchLogs.push({
 						fileRelativeToRoot: group.fileRelativeToRoot,
 						line: result.editDetails[0].logLine,
 						index: patch.index,
-						oldValueString: changedFields
-							.map(
-								(field) =>
-									`${field}: ${patch.before[field as keyof typeof patch.before]}`,
-							)
-							.join(', '),
-						newValueString: changedFields
-							.map(
-								(field) =>
-									`${field}: ${patch.changes[field as keyof typeof patch.changes]}`,
-							)
-							.join(', '),
+						oldValueString:
+							changes === 'delete'
+								? patch.before.text
+								: changedFields
+										.map(
+											(field) =>
+												`${field}: ${patch.before[field as keyof typeof patch.before]}`,
+										)
+										.join(', '),
+						newValueString:
+							changes === 'delete'
+								? 'deleted'
+								: changedFields
+										.map(
+											(field) =>
+												`${field}: ${changes[field as keyof typeof changes]}`,
+										)
+										.join(', '),
 					});
 				}
 			}

@@ -6,7 +6,7 @@ crumb: '@remotion/codemods'
 
 # updateInlineCaptionPatches()
 
-Changes selected fields in an inline captions array, or splits a caption, while preserving surrounding source formatting.
+Edits, splits or deletes captions in an inline array while preserving surrounding source formatting.
 
 :::warning
 
@@ -59,6 +59,8 @@ The expected caption before editing. Contains `text`, `startMs`, `endMs`, `times
 
 The caption fields to change. Unspecified fields keep their values.
 
+To delete a caption, set `changes` to `'delete'` and `insertAfter` to `null`. The other captions keep their original timings.
+
 #### insertAfter
 
 A complete caption to insert after the edited caption, or `null`.
@@ -81,7 +83,7 @@ The caption node's reference after the edit.
 
 ### changedFields
 
-The changed field names for each patch, in input order.
+The changed field names for each patch, in input order. A deletion returns an empty array for that patch.
 
 ### editDetails
 
