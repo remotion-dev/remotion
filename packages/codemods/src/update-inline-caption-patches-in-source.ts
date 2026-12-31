@@ -2,7 +2,7 @@ import type {Expression, ObjectExpression, ObjectProperty} from '@babel/types';
 import type {CaptionPatch} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
 import {findJsxElementNodeAtNodePath} from './sequence-props';
-import {parseAst} from './sequence-props/parse-ast';
+import {parseAstForReadOnly} from './sequence-props/parse-ast';
 
 const captionKeys = [
 	'text',
@@ -297,13 +297,6 @@ const updateCaption = ({
 	caption: ObjectExpression;
 	patch: CaptionPatch;
 }): {changedFields: string[]; replacements: SourceReplacement[]} => {
-	const current = getStaticCaption(caption);
-	if (!captionKeys.every((key) => current[key] === patch.before[key])) {
-		throw new Error(
-			`Caption ${patch.index} changed in the source file before this edit could be saved`,
-		);
-	}
-
 	const changedKeys = Object.keys(patch.changes);
 	if (
 		(changedKeys.length === 0 && patch.insertAfter === null) ||
@@ -370,6 +363,47 @@ type SourceReplacement = {
 	value: string;
 };
 
+const getCaptionDeletionReplacements = ({
+	input,
+	caption,
+	tokens,
+}: {
+	input: string;
+	caption: ObjectExpression;
+	tokens: {start: number; end: number; type: string | {label: string}}[];
+}): SourceReplacement[] => {
+	const syntax = tokens.filter((token) => typeof token.type !== 'string');
+	let first = syntax.findIndex((token) => token.start === caption.start);
+	let last = syntax.findIndex((token) => token.end === caption.end);
+	if (first < 1 || last < first) {
+		throw new Error('Could not locate the inline caption to delete');
+	}
+
+	while (
+		input[syntax[first - 1].start] === '(' &&
+		input[syntax[last + 1].start] === ')'
+	) {
+		first--;
+		last++;
+	}
+
+	const previous = syntax[first - 1];
+	const next = syntax[last + 1];
+	const {start} = syntax[first];
+	const replacements = [
+		{
+			start: input.slice(previous.end, start).trim() ? start : previous.end,
+			end: syntax[last].end,
+			value: '',
+		},
+	];
+	if (input[next.start] === ',') {
+		replacements.push({start: next.start, end: next.end, value: ''});
+	}
+
+	return replacements;
+};
+
 export const updateInlineCaptionPatches = ({
 	input,
 	nodePath,
@@ -383,7 +417,7 @@ export const updateInlineCaptionPatches = ({
 		throw new Error('Expected at least one caption patch');
 	}
 
-	const ast = parseAst(input);
+	const ast = parseAstForReadOnly(input);
 	const jsxElement = findJsxElementNodeAtNodePath(ast, nodePath);
 	if (!jsxElement) {
 		throw new Error(
@@ -419,12 +453,40 @@ export const updateInlineCaptionPatches = ({
 			throw new Error(`Could not find inline caption ${patch.index}`);
 		}
 
+		const current = getStaticCaption(caption);
+		if (!captionKeys.every((key) => current[key] === patch.before[key])) {
+			throw new Error(
+				`Caption ${patch.index} changed in the source file before this edit could be saved`,
+			);
+		}
+
+		if (patch.delete === true) {
+			if (
+				Object.keys(patch.changes).length > 0 ||
+				patch.insertAfter !== null ||
+				patches.filter((other) => other.index === patch.index).length > 1
+			) {
+				throw new Error(
+					'Cannot combine a caption deletion with another change to the same caption',
+				);
+			}
+
+			replacements.push(
+				...getCaptionDeletionReplacements({
+					input,
+					caption,
+					tokens: ast.tokens ?? [],
+				}),
+			);
+			changedFields.push([]);
+			continue;
+		}
+
 		const result = updateCaption({input, caption, patch});
 		changedFields.push(result.changedFields);
 		replacements.push(...result.replacements);
 
 		if (patch.insertAfter !== null) {
-			const current = getStaticCaption(caption);
 			if (
 				current.pageBreakAfter !== null &&
 				patch.insertAfter.pageBreakAfter === null
@@ -491,7 +553,7 @@ export const updateInlineCaptionPatches = ({
 	}
 
 	const output = replacements
-		.sort((a, b) => b.start - a.start)
+		.sort((a, b) => b.start - a.start || b.end - a.end)
 		.reduce(
 			(current, replacement) =>
 				current.slice(0, replacement.start) +

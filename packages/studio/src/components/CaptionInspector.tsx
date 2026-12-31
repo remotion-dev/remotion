@@ -35,7 +35,9 @@ export const CaptionInspector: React.FC<{
 	readonly captions: Caption[];
 	readonly expanded: boolean;
 	readonly onTextChange: (captions: Caption[]) => void;
-	readonly onTextSave: ((captions: Caption[]) => void) | null;
+	readonly onTextSave:
+		| ((captions: Caption[], deletedIndex: number | null) => void)
+		| null;
 	readonly onTextCancel: (() => void) | null;
 	readonly onReplaceCaptions: ((captions: Caption[]) => void) | null;
 	readonly onToggle: () => void;

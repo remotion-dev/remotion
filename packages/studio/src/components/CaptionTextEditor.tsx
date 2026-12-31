@@ -65,14 +65,19 @@ const formatMilliseconds = (milliseconds: number): number => {
 export const CaptionTextEditor: React.FC<{
 	readonly captions: Caption[];
 	readonly onChange: (captions: Caption[]) => void;
-	readonly onSave: ((captions: Caption[]) => void) | null;
+	readonly onSave:
+		| ((captions: Caption[], deletedIndex: number | null) => void)
+		| null;
 	readonly onCancel: (() => void) | null;
 	readonly readOnly: boolean;
 }> = React.memo(({captions, onChange, onSave, onCancel, readOnly}) => {
 	const listRef = useRef<HTMLDivElement>(null);
 	const cancelledBlurIndexes = useRef(new Set<number>());
 	const dirtyRef = useRef(false);
-	const pendingFocusIndex = useRef<number | null>(null);
+	const deletedWithBackspace = useRef(false);
+	const pendingFocus = useRef<{index: number | null; position: number} | null>(
+		null,
+	);
 	const latestRef = useRef({captions, onSave});
 	latestRef.current = {captions, onSave};
 	const captionRows = useMemo(() => {
@@ -96,7 +101,7 @@ export const CaptionTextEditor: React.FC<{
 		}
 
 		dirtyRef.current = false;
-		latestRef.current.onSave?.(latestRef.current.captions);
+		latestRef.current.onSave?.(latestRef.current.captions, null);
 	}, []);
 
 	useEffect(() => {
@@ -159,18 +164,23 @@ export const CaptionTextEditor: React.FC<{
 	}, []);
 
 	useEffect(() => {
-		const index = pendingFocusIndex.current;
-		if (index === null) {
+		const focus = pendingFocus.current;
+		if (focus === null) {
 			return;
 		}
 
-		pendingFocusIndex.current = null;
-		const input = listRef.current?.querySelector<HTMLInputElement>(
-			`[data-caption-index="${index}"]`,
-		);
-		input?.focus();
-		input?.setSelectionRange(1, 1);
-		input?.scrollIntoView({block: 'nearest'});
+		pendingFocus.current = null;
+		const selector =
+			focus.index === null
+				? '[data-caption-empty]'
+				: `[data-caption-index="${focus.index}"]`;
+		const target = listRef.current?.querySelector<HTMLElement>(selector);
+		target?.focus();
+		if (target instanceof HTMLInputElement) {
+			target.setSelectionRange(focus.position, focus.position);
+		}
+
+		target?.scrollIntoView({block: 'nearest'});
 	}, [captions]);
 
 	const splitCaption = useCallback(
@@ -219,7 +229,7 @@ export const CaptionTextEditor: React.FC<{
 
 			latestRef.current.captions = nextCaptions;
 			dirtyRef.current = true;
-			pendingFocusIndex.current = index + 1;
+			pendingFocus.current = {index: index + 1, position: 1};
 			onChange(nextCaptions);
 			commitPending();
 		},
@@ -229,7 +239,21 @@ export const CaptionTextEditor: React.FC<{
 	return (
 		<div style={container}>
 			<div ref={listRef} style={list}>
-				{captions.length === 0 ? <div style={empty}>No captions</div> : null}
+				{captions.length === 0 ? (
+					<div
+						data-caption-empty
+						style={empty}
+						tabIndex={-1}
+						onKeyDown={(event) => {
+							if (event.key === 'Backspace' || event.key === 'Delete') {
+								event.preventDefault();
+								event.stopPropagation();
+							}
+						}}
+					>
+						No captions
+					</div>
+				) : null}
 				{captionRows.map(({caption, key}, index) => {
 					const hasPageBreakAfter = Boolean(caption.pageBreakAfter);
 					const pageBreakTitle = hasPageBreakAfter
@@ -256,6 +280,46 @@ export const CaptionTextEditor: React.FC<{
 								}}
 								onChange={(event) => updateText(index, event.target.value)}
 								onKeyDown={(event) => {
+									if (
+										event.key === 'Backspace' &&
+										!readOnly &&
+										!event.nativeEvent.isComposing
+									) {
+										if (!event.repeat) {
+											deletedWithBackspace.current = false;
+										}
+
+										if (
+											event.currentTarget.value !== '' &&
+											!deletedWithBackspace.current
+										) {
+											return;
+										}
+
+										event.preventDefault();
+										event.stopPropagation();
+										if (event.repeat) {
+											return;
+										}
+
+										deletedWithBackspace.current = true;
+										const nextCaptions = latestRef.current.captions.filter(
+											(_, captionIndex) => captionIndex !== index,
+										);
+										pendingFocus.current = {
+											index:
+												nextCaptions.length === 0
+													? null
+													: Math.max(0, index - 1),
+											position: nextCaptions[index - 1]?.text.length ?? 0,
+										};
+										latestRef.current.captions = nextCaptions;
+										dirtyRef.current = false;
+										onChange(nextCaptions);
+										onSave?.(nextCaptions, index);
+										return;
+									}
+
 									if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 										event.preventDefault();
 										splitCaption(

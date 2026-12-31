@@ -616,6 +616,7 @@ export type SaveSequencePropEdit = {
 
 export type CaptionPatch = {
 	index: number;
+	delete?: true;
 	before: {
 		text: string;
 		startMs: number;
