@@ -99,6 +99,7 @@ import {
 	getKeyframeContextName,
 	getSelectionCallbackRange,
 } from './Timeline/get-keyframe-context-name';
+import {getMarkerCommentState} from './Timeline/marker-comment-state';
 import {parseKeyframeFieldFromNodePath} from './Timeline/parse-keyframe-field-from-node-path';
 import {getMarkerId, getOptimisticMarkers} from './Timeline/pending-markers';
 import {
@@ -449,6 +450,9 @@ const useWebMcpPanelState = () => {
 						nodePathInfo,
 						marker: {
 							...marker,
+							...getMarkerCommentState(
+								nodePathInfo?.sequenceSubscriptionKey ?? null,
+							),
 							stack: track?.sequence.getStack() ?? null,
 							selectable: nodePathInfo !== null,
 							selected:
@@ -466,6 +470,12 @@ const useWebMcpPanelState = () => {
 	const removeMarkers = async (
 		markers: ReturnType<typeof getCurrentMarkers>,
 	) => {
+		if (markers.some(({marker}) => marker.editing || marker.saving)) {
+			throw new Error(
+				'A marker comment is being edited or saved. Refresh get_markers and try again when it is ready.',
+			);
+		}
+
 		const nodePathInfos = new Map(
 			markers.flatMap(({nodePathInfo}) =>
 				nodePathInfo === null
@@ -490,18 +500,6 @@ const useWebMcpPanelState = () => {
 		});
 		if (!result.success) {
 			throw new Error(result.reason);
-		}
-
-		const {selectedItems, selectItems} = timelineSelectionRef.current;
-		const remainingItems = selectedItems.filter(
-			(item) =>
-				!EditorInternals.isMarkerSelection(item) ||
-				!nodePathInfos.has(
-					getTimelineSelectionKey(EditorInternals.getOwningMarker(item)),
-				),
-		);
-		if (remainingItems.length !== selectedItems.length) {
-			selectItems(remainingItems);
 		}
 
 		return markers.flatMap(({marker, nodePathInfo}) =>
@@ -2649,7 +2647,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'get_markers',
 		title: 'Get Studio markers',
 		description:
-			'Read the current composition’s markers in frame order. The list reflects additions and removals immediately and includes markers outside the composition duration.',
+			'Read the current composition’s markers in frame order. The list reflects additions and removals immediately and includes markers outside the composition duration. Skip comments while editing or saving is true. Re-read the list before removal because IDs can change after edits.',
 		inputSchema: {
 			type: 'object',
 			properties: {},
@@ -2873,7 +2871,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'remove_marker',
 		title: 'Remove Studio marker',
 		description:
-			'Delete the <Marker> element of a marker from the source using the same action as the Studio interface. Requires source editing to be available. A marker element that is rendered multiple times, for example in a loop, is removed with all of its instances. Success means the deletion was saved.',
+			'Delete the <Marker> element of a marker from the source using the same action as the Studio interface. Requires source editing to be available. A marker element that is rendered multiple times, for example in a loop, is removed with all of its instances. Rejects removal while a comment is being edited or saved. Success means the deletion was saved.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2956,7 +2954,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'clear_markers',
 		title: 'Clear Studio markers',
 		description:
-			'Delete every <Marker> element mounted in the current Remotion Studio composition from the source in one undoable edit. Requires source editing to be available. Success means the deletions were saved.',
+			'Delete every <Marker> element mounted in the current Remotion Studio composition from the source in one undoable edit. Requires source editing to be available. Rejects the whole request if any targeted comment is being edited or saved. Success means the deletions were saved.',
 		inputSchema: {
 			type: 'object',
 			properties: {

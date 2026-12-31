@@ -543,6 +543,10 @@ type TimelineSelectionContextValue = {
 	) => () => void;
 	readonly getMarqueeSelectionCandidates: () => readonly TimelineMarqueeSelectionCandidate[];
 	readonly containsSelection: (nodePathInfo: SequenceNodePathInfo) => boolean;
+	readonly remapMarkerComment: (
+		selection: Extract<TimelineSelection, {type: 'marker-prop'}>,
+		nodePathInfo: SequenceNodePathInfo,
+	) => void;
 	readonly remapSelectionNodePaths: (
 		mutations: readonly SequenceNodePathMutation[],
 	) => void;
@@ -565,6 +569,7 @@ const defaultTimelineSelectionContextValue: TimelineSelectionContextValue = {
 	registerMarqueeSelectableItem: () => () => undefined,
 	getMarqueeSelectionCandidates: () => [],
 	containsSelection: () => false,
+	remapMarkerComment: () => undefined,
 	remapSelectionNodePaths: () => undefined,
 	clearSelection: () => undefined,
 	stepBackSelection: () => undefined,
@@ -1771,6 +1776,17 @@ export const TimelineSelectionProvider: React.FC<{
 		[availableSelectedItems],
 	);
 
+	const remapMarkerComment = useCallback<
+		TimelineSelectionContextValue['remapMarkerComment']
+	>(
+		(selection, nodePathInfo) => {
+			if (selectionController.getSnapshot().selectedItems[0] === selection) {
+				selectionController.setSelectedItems([{...selection, nodePathInfo}]);
+			}
+		},
+		[selectionController],
+	);
+
 	const remapSelectionNodePaths = useCallback(
 		(mutations: readonly SequenceNodePathMutation[]) => {
 			const selection = selectionController.getSnapshot();
@@ -1809,6 +1825,7 @@ export const TimelineSelectionProvider: React.FC<{
 			registerMarqueeSelectableItem,
 			getMarqueeSelectionCandidates,
 			containsSelection,
+			remapMarkerComment,
 			remapSelectionNodePaths,
 			clearSelection,
 			stepBackSelection,
@@ -1828,6 +1845,7 @@ export const TimelineSelectionProvider: React.FC<{
 			registerMarqueeSelectableItem,
 			getMarqueeSelectionCandidates,
 			containsSelection,
+			remapMarkerComment,
 			remapSelectionNodePaths,
 			clearSelection,
 			stepBackSelection,

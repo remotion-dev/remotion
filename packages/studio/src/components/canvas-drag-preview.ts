@@ -435,7 +435,10 @@ export const createCanvasDragPreview = ({
 		);
 		if (matching.length === 0) return;
 		write(nodePath, (previous) => {
-			if (!matching.some(([field, layer]) => field.layers.includes(layer)))
+			if (
+				!previous ||
+				!matching.some(([field, layer]) => field.layers.includes(layer))
+			)
 				return previous;
 			const next = apply(previous);
 			if (next.canUpdate) {

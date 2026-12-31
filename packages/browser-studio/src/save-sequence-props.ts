@@ -52,6 +52,16 @@ export const saveSequencePropsInProject = ({
 		throw new Error('No sequence prop edits to save');
 	}
 
+	for (const {fileName, nodePath, sourceEdit} of request.edits) {
+		if (sourceEdit?.type !== 'marker-comment') continue;
+		const filePath = findProjectFile({project, filePath: fileName});
+		CodemodsInternals.validateMarkerComment({
+			fileContents: project.files[filePath],
+			nodePath,
+			expected: sourceEdit,
+		});
+	}
+
 	const updateResult =
 		request.edits.length > 0
 			? updateMultipleNodeProps({

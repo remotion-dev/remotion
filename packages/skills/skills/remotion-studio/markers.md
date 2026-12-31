@@ -21,18 +21,22 @@ export const MyVideo = () => (
 );
 ```
 
-To leave a note at the Studio playhead with WebMCP, call `add_marker` with `{from: null, name: null, color: null, children: "Fix the typo in the title"}`.
+To leave a note at the Studio playhead with WebMCP, get the target panel's `activeTabId` from `get_workspace`. Call `add_marker` with `{tabId: activeTabId, from: null, name: null, color: null, children: "Fix the typo in the title"}`.
 
 ## Find markers
 
 With [Studio WebMCP](https://www.remotion.dev/docs/agents/webmcp#get_markers), wait for the composition to load and call `get_markers`. Check that `currentContent` identifies the intended composition.
 
-Markers are sorted by frame. Read the comment from `children`.
+Markers are sorted by frame. Read the comment from `children` without calling `select_marker` or moving the playhead.
+When working through comments, skip blank notes and markers where `selectable` is false, `editing` is true or `saving` is true. Check again on the next pass.
 
 Without the `get_markers` tool, look for `<Marker>` elements in the code.
 
 ## Remove a marker
 
-Delete the entire `<Marker>` element, including its comment, from the code.
+Prefer [`remove_marker`](https://www.remotion.dev/docs/agents/webmcp#remove_marker) when WebMCP is available.
+After resolving a comment, call `get_markers` again. Source edits can change which marker an ID refers to.
+Check the composition, frame, comment and edit state. If the match is unambiguous and the comment is unchanged, pass the current `tabId`, `currentContent.compositionId` as `compositionId`, and `markerId` to `remove_marker`.
+If the comment is being edited or saved, leave it for the next pass.
 
-With WebMCP, pass the `markerId` of a selectable marker from `get_markers` to [`remove_marker`](https://www.remotion.dev/docs/agents/webmcp#remove_marker).
+Without WebMCP, re-read the source and delete only the `<Marker>` element whose frame and comment still match the resolved note.

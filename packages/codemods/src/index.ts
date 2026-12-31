@@ -42,6 +42,7 @@ import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyfra
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
 import {getKeyframeUpdatesForAddRequest} from './update-keyframes';
 import {validateKeyframePasteTiming} from './validate-keyframe-paste-timing';
+import {validateMarkerComment} from './validate-marker-comment';
 
 export {
 	CodemodElement,
@@ -268,6 +269,7 @@ export const CodemodsInternals = {
 	resolveNodePathsFromLocations,
 	resolveOpenTimelineMedia,
 	validateKeyframePasteTiming,
+	validateMarkerComment,
 	getKeyframeUpdatesForAddRequest,
 };
 

@@ -200,7 +200,8 @@ export const shouldSuppressHmrForSequencePropEdits = (
 			edit.key !== 'showInTimeline' &&
 			(edit.sourceEdit === null ||
 				edit.sourceEdit === undefined ||
-				edit.sourceEdit.type === 'playback-rate'),
+				edit.sourceEdit.type === 'playback-rate' ||
+				edit.sourceEdit.type === 'marker-comment'),
 	);
 };
 
@@ -411,6 +412,15 @@ export const saveSequencePropsHandler: ApiHandler<
 			};
 
 			if (group.edits.length > 0) {
+				for (const {nodePath, sourceEdit} of group.edits) {
+					if (sourceEdit?.type !== 'marker-comment') continue;
+					CodemodsInternals.validateMarkerComment({
+						fileContents,
+						nodePath,
+						expected: sourceEdit,
+					});
+				}
+
 				const {
 					output: sequencePropsOutput,
 					formatted,

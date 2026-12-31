@@ -589,6 +589,14 @@ export type GoogleFontSourceEdit = {
 export type SaveSequencePropSourceEdit =
 	| {type: 'playback-rate'}
 	| {
+			type: 'marker-comment';
+			from: number;
+			durationInFrames: number;
+			name: string | null;
+			color: string;
+			children: string | null;
+	  }
+	| {
 			type: 'google-font';
 			font: GoogleFontSourceEdit;
 	  }

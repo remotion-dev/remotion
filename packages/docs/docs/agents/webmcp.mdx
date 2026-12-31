@@ -1776,6 +1776,8 @@ Returns the current composition’s [markers](/docs/marker), ordered by start fr
     stack: string | null;
     selectable: boolean;
     selected: boolean;
+    editing: boolean;
+    saving: boolean;
   }>;
 }
 ```
@@ -1786,7 +1788,7 @@ Includes markers whose entire range falls outside the composition. The ruler sho
 
 ##### `markerId`
 
-The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. Use the ID returned by `get_markers` in the target panel. A new marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. Use the ID returned by `get_markers` in the target panel. A new marker keeps its ID when it first appears on the ruler. After a source change, an ID can refer to a different marker. Call `get_markers` again and check the frame and comment before removing a marker.
 
 ##### `from`
 
@@ -1802,7 +1804,7 @@ The label of the marker, or `null` if it has none.
 
 ##### `children`
 
-The text note shown in the marker tooltip, or `null` if it has none.
+The text note shown in the marker tooltip, or `null` if it has none. From v4.0.554, `children` keeps its previous value while someone types and updates when the save starts.
 
 ##### `color`
 
@@ -1819,6 +1821,14 @@ Whether the source of the marker is known. Only selectable markers can be select
 ##### `selected`
 
 Whether the marker or its comment is selected. Use [`get_selection`](#get_selection) to distinguish `marker` from `marker-prop`.
+
+##### `editing`<AvailableFrom v="4.0.554" />
+
+Whether the comment is open for editing in any panel of this Studio workspace. All instances of the same `<Marker>` element share this value.
+
+##### `saving`<AvailableFrom v="4.0.554" />
+
+Whether a comment save is pending for this `<Marker>` element in any panel. Wait for both `editing` and `saving` to be `false` before acting on the comment.
 
 ### `select_marker`
 
@@ -1919,6 +1929,7 @@ Invalid inputs cause an error before anything changes. If the marker cannot be a
 Deletes the `<Marker>` element of a marker from the source using the same action as the Studio interface. The marker disappears immediately. A failed deletion restores it and returns its reason as an error. A removed marker also leaves the selection.
 
 A `<Marker>` element that is rendered multiple times, for example in a loop, is removed with all of its instances.
+From v4.0.554, the tool returns an error without removing the marker if `editing` or `saving` is `true`.
 
 Requires a composition to be open and source editing in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only.
 
@@ -1958,6 +1969,7 @@ The IDs of the removed markers. The output means that the deletion was saved to 
 ### `clear_markers`
 
 Deletes every `<Marker>` element mounted in the current composition from the source in one edit. Undoing it restores all markers at once. Has the same requirements as `remove_marker`. Markers that are not `selectable` are kept.
+From v4.0.554, if any targeted marker has `editing` or `saving` set to `true`, the tool returns an error and keeps all markers.
 
 ```ts title="Input"
 {

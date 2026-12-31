@@ -15,6 +15,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_50,
 } from '../../helpers/colors';
+import {getExternalSourceRevision} from '../../helpers/external-source-changes';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVER_GROUP_CLASS_NAME,
@@ -58,7 +59,6 @@ import {
 	useTimelineSelection,
 	useTimelineSelectionCanSelect,
 } from '../Timeline/TimelineSelection';
-import type {InlineTextSession} from '../Timeline/TimelineTextContentField';
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {
@@ -75,6 +75,7 @@ import {
 } from './common';
 import {
 	InlineMarkerEditor,
+	type MarkerCommentSession,
 	MARKER_COMMENT_PLACEHOLDER,
 	markerCommentTextStyle,
 } from './InlineMarkerEditor';
@@ -202,9 +203,20 @@ const useInspectorMarkers = () => {
 	]);
 };
 
+type InspectorMarker = ReturnType<typeof useInspectorMarkers>[number];
+
+const matchesMarker = (marker: InspectorMarker, original: InspectorMarker) =>
+	marker.selection?.nodePathInfo.sequenceSubscriptionKey.absolutePath ===
+		original.selection?.nodePathInfo.sequenceSubscriptionKey.absolutePath &&
+	marker.track?.localStart === original.track?.localStart &&
+	marker.durationInFrames === original.durationInFrames &&
+	marker.name === original.name &&
+	marker.children === original.children &&
+	marker.color === original.color;
+
 const MarkerRow: React.FC<{
-	readonly marker: ReturnType<typeof useInspectorMarkers>[number];
-	readonly session: InlineTextSession | null;
+	readonly marker: InspectorMarker;
+	readonly session: MarkerCommentSession | null;
 	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
 	readonly canEdit: boolean;
 }> = React.memo(({marker, getMarkerMenuItems, canEdit, session}) => {
@@ -234,8 +246,7 @@ const MarkerRow: React.FC<{
 			propStatuses,
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)?.children?.status === 'static';
-	const editing =
-		canEditMarker && commentSelection !== null && session !== null;
+	const editing = session !== null;
 	const content = comment ?? name;
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 	const rowStyle = selected && !commentSelection ? selectedRow : row;
@@ -401,13 +412,7 @@ const MarkerRow: React.FC<{
 					</ClippedTextTooltip>
 				)}
 			</ContextMenu>
-			{editing && track ? (
-				<InlineMarkerEditor
-					track={track}
-					session={session}
-					selection={commentSelection}
-				/>
-			) : null}
+			{session ? <InlineMarkerEditor track={track} session={session} /> : null}
 		</div>
 	);
 });
@@ -422,7 +427,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		previewServerState.type === 'connected' && isStudioInteractivityEnabled();
 	const {
 		selectedItems,
-		getSnapshot,
+		remapMarkerComment,
 		getPanelSelectionRevision,
 		selectItems,
 		isSelected,
@@ -436,22 +441,82 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
 	const editRevision =
 		selection?.type === 'marker-prop' ? getPanelSelectionRevision() : null;
-	const session = useMemo((): InlineTextSession | null => {
-		if (editRevision === null) return null;
-		return {
-			draft: null,
-			isRemapping: (path) => {
-				const current = getSnapshot().selectedItems[0];
-				return (
-					current?.type === 'marker-prop' &&
-					editRevision === getPanelSelectionRevision() &&
-					Internals.makeSequencePropsSubscriptionKey(
-						current.nodePathInfo.sequenceSubscriptionKey,
-					) !== Internals.makeSequencePropsSubscriptionKey(path)
-				);
-			},
-		};
-	}, [getSnapshot, getPanelSelectionRevision, editRevision]);
+	const [edit, setEdit] = React.useState<{
+		readonly revision: number;
+		readonly marker: InspectorMarker;
+		readonly unique: boolean;
+		readonly file: string;
+		readonly sourceRevision: number;
+		readonly session: MarkerCommentSession;
+	} | null>(null);
+	if ((edit?.revision ?? null) !== editRevision) {
+		const marker = markers.find(
+			(item) => item.selection && isSelected(item.selection),
+		);
+		if (
+			editRevision !== null &&
+			canEdit &&
+			marker?.track?.sequence.controls &&
+			marker.selection
+		) {
+			const {name, children, color, durationInFrames} = marker;
+			const {absolutePath} =
+				marker.selection.nodePathInfo.sequenceSubscriptionKey;
+			setEdit({
+				revision: editRevision,
+				marker,
+				unique:
+					markers.filter((item) => matchesMarker(item, marker)).length === 1,
+				file: absolutePath,
+				sourceRevision: getExternalSourceRevision(absolutePath),
+				session: {
+					original: {
+						type: 'marker-comment',
+						from: marker.track.localStart,
+						name,
+						children,
+						color,
+						durationInFrames,
+					},
+					value: children ?? '',
+					start: 0,
+					end: children?.length ?? 0,
+				},
+			});
+		} else if (edit) {
+			setEdit(null);
+		}
+	}
+
+	let editingRow: InspectorMarker | null = null;
+	let rows = markers;
+	if (edit) {
+		const matches = markers.filter((item) => matchesMarker(item, edit.marker));
+		if (edit.unique && matches.length === 1) {
+			editingRow = matches[0];
+		} else if (getExternalSourceRevision(edit.file) === edit.sourceRevision) {
+			editingRow =
+				matches.find((item) => item.selection && isSelected(item.selection)) ??
+				null;
+		}
+
+		if (!editingRow) {
+			editingRow = {...edit.marker, track: null, selection: null};
+			rows = markers.slice();
+			rows.splice(edit.marker.index, 0, editingRow);
+		}
+	}
+
+	useLayoutEffect(() => {
+		if (
+			editingRow?.selection &&
+			!isSelected(editingRow.selection) &&
+			selection?.type === 'marker-prop'
+		) {
+			remapMarkerComment(selection, editingRow.selection.nodePathInfo);
+		}
+	}, [remapMarkerComment, editingRow, isSelected, selection]);
+
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const canNavigate =
 		expanded && selectedItems.length === 1 && selection?.type === 'marker';
@@ -534,7 +599,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		};
 	}, [canNavigate, isSelected, keybindings, markers, selectItems]);
 
-	if (!canShowAddMarker && markers.length === 0) return null;
+	if (!canShowAddMarker && rows.length === 0) return null;
 
 	return (
 		<InspectorSection
@@ -555,15 +620,15 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 				<TimelineSelectionOrderProvider
 					items={markers.flatMap((marker) => marker.selection ?? [])}
 				>
-					{markers.map((marker) => (
+					{rows.map((marker) => (
 						<MarkerRow
-							key={marker.markerId}
-							marker={marker}
-							session={
-								session && marker.selection && isSelected(marker.selection)
-									? session
-									: null
+							key={
+								marker === editingRow
+									? `editing-${edit?.revision}`
+									: marker.markerId
 							}
+							marker={marker}
+							session={marker === editingRow && edit ? edit.session : null}
 							getMarkerMenuItems={getMarkerMenuItems}
 							canEdit={canEdit}
 						/>
