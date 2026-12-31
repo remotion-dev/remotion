@@ -487,8 +487,8 @@ const internalRenderMediaRaw = async ({
 			indent,
 			logLevel,
 		});
-	const actualWidth = widthEvenDimensions * scale;
-	const actualHeight = heightEvenDimensions * scale;
+	const actualWidth = Math.round(widthEvenDimensions * scale);
+	const actualHeight = Math.round(heightEvenDimensions * scale);
 	if (disableSharedMemoryCapture) {
 		Log.verbose(
 			{indent, logLevel, tag: 'renderMedia()'},
@@ -505,8 +505,8 @@ const internalRenderMediaRaw = async ({
 			: null;
 	const remotionSharedMemory = remotionSharedMemorySupport?.sharedMemory
 		? new RemotionSharedMemoryCapture({
-				width: Math.round(actualWidth),
-				height: Math.round(actualHeight),
+				width: actualWidth,
+				height: actualHeight,
 				indent,
 				logLevel,
 				backingDirectory: remotionSharedMemoryPoolDirectory,
@@ -884,8 +884,8 @@ const internalRenderMediaRaw = async ({
 
 				const stitchStart = Date.now();
 				const buffer = await internalStitchFramesToVideo({
-					width: Math.round(actualWidth),
-					height: Math.round(actualHeight),
+					width: actualWidth,
+					height: actualHeight,
 					fps,
 					outputLocation: absoluteOutputLocation,
 					preEncodedFileLocation,
