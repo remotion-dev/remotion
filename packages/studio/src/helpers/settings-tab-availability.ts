@@ -1,3 +1,5 @@
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
+
 export type SettingsTab =
 	| 'apps'
 	| 'rendering'
@@ -10,38 +12,53 @@ export type SettingsTab =
 	| 'updates';
 
 type StudioMode = {
-	readonly isBrowserStudio: boolean;
+	readonly browserStudioOperations: BrowserStudioOperations | null;
 	readonly previewServerConnected: boolean;
 	readonly readOnlyStudio: boolean;
 };
 
-export const canEditStudioConfig = ({
-	isBrowserStudio,
+export const canUseLocalStudioServer = ({
+	browserStudioOperations,
 	previewServerConnected,
 	readOnlyStudio,
 }: StudioMode) => {
-	return previewServerConnected && !readOnlyStudio && !isBrowserStudio;
+	return (
+		previewServerConnected &&
+		!readOnlyStudio &&
+		browserStudioOperations === null
+	);
+};
+
+export const canEditStudioConfig = ({
+	browserStudioOperations,
+	previewServerConnected,
+	readOnlyStudio,
+}: StudioMode) => {
+	return (
+		previewServerConnected &&
+		!readOnlyStudio &&
+		(browserStudioOperations === null ||
+			typeof browserStudioOperations.updateConfig === 'function')
+	);
 };
 
 export const canInstallPackagesInStudio = (studioMode: StudioMode) => {
-	return studioMode.isBrowserStudio || canEditStudioConfig(studioMode);
+	return (
+		studioMode.browserStudioOperations !== null ||
+		canUseLocalStudioServer(studioMode)
+	);
 };
 
 export const getAvailableSettingsTabs = ({
-	isBrowserStudio,
 	packageManagerAvailable,
-	previewServerConnected,
-	readOnlyStudio,
 	showUpdates,
+	...studioMode
 }: StudioMode & {
 	readonly packageManagerAvailable: boolean;
 	readonly showUpdates: boolean;
 }): SettingsTab[] => {
-	const studioMode = {
-		isBrowserStudio,
-		previewServerConnected,
-		readOnlyStudio,
-	};
+	const isBrowserStudio = studioMode.browserStudioOperations !== null;
+	const canUseServer = canUseLocalStudioServer(studioMode);
 	const canEditConfig = canEditStudioConfig(studioMode);
 	const canInstallPackages =
 		canInstallPackagesInStudio(studioMode) &&
@@ -51,9 +68,11 @@ export const getAvailableSettingsTabs = ({
 		...(canEditConfig ? (['studio', 'rendering'] as const) : []),
 		'shortcuts',
 		...(canInstallPackages ? (['packages'] as const) : []),
-		...(canEditConfig ? (['skills'] as const) : []),
-		...(isBrowserStudio || !readOnlyStudio ? (['models'] as const) : []),
-		...(canEditConfig ? (['apps', 'license'] as const) : []),
+		...(canUseServer ? (['skills'] as const) : []),
+		...(isBrowserStudio || !studioMode.readOnlyStudio
+			? (['models'] as const)
+			: []),
+		...(canUseServer ? (['apps', 'license'] as const) : []),
 		...(showUpdates ? (['updates'] as const) : []),
 	];
 };

@@ -1,6 +1,11 @@
+import {
+	browserStudioConfigSetters,
+	type configMethodLifecycles,
+} from '@remotion/studio-shared';
 import type {SettingsTab} from '../helpers/settings-tab-availability';
 
 export type SettingDefinition = {
+	readonly setter: keyof typeof configMethodLifecycles | null;
 	readonly tab: SettingsTab;
 	readonly section: string;
 	readonly name: string;
@@ -9,8 +14,12 @@ export type SettingDefinition = {
 	readonly documentation: string | null;
 };
 
+export const isBrowserStudioSetting = (setting: SettingDefinition) =>
+	browserStudioConfigSetters.some((setter) => setter === setting.setter);
+
 export const settingsCatalog = {
 	interactivityEnabled: {
+		setter: 'setInteractivityEnabled',
 		tab: 'studio',
 		section: 'Interface',
 		name: 'Interactivity enabled',
@@ -20,6 +29,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	highContrast: {
+		setter: 'setHighContrast',
 		tab: 'studio',
 		section: 'Accessibility',
 		name: 'High contrast',
@@ -28,6 +38,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	showLayerFrameNumbers: {
+		setter: 'setShowLayerFrameNumbers',
 		tab: 'studio',
 		section: 'Timeline',
 		name: 'Layer Frame Counters',
@@ -36,6 +47,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	showPremounting: {
+		setter: 'setShowPremounting',
 		tab: 'studio',
 		section: 'Timeline',
 		name: 'Indicate Premounting',
@@ -44,6 +56,7 @@ export const settingsCatalog = {
 		documentation: 'https://www.remotion.dev/docs/player/premounting',
 	},
 	sequenceActivityLimit: {
+		setter: 'setSequenceActivityLimit',
 		tab: 'studio',
 		section: 'Timeline',
 		name: 'Visualize unmounted components',
@@ -52,6 +65,7 @@ export const settingsCatalog = {
 		documentation: 'https://www.remotion.dev/docs/studio/timeline-performance',
 	},
 	preservePitchOnPlayback: {
+		setter: 'setPreservePitchOnPlayback',
 		tab: 'studio',
 		section: 'Playback',
 		name: 'Preserve pitch',
@@ -61,6 +75,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	defaultPremountInSeconds: {
+		setter: 'setDefaultPremountInSeconds',
 		tab: 'studio',
 		section: 'Playback',
 		name: 'Default Premount',
@@ -69,6 +84,7 @@ export const settingsCatalog = {
 		documentation: 'https://www.remotion.dev/docs/player/premounting',
 	},
 	audioLatencyHint: {
+		setter: 'setAudioLatencyHint',
 		tab: 'studio',
 		section: 'Playback',
 		name: 'Audio latency hint',
@@ -78,6 +94,7 @@ export const settingsCatalog = {
 			'https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/AudioContext#latencyhint',
 	},
 	numberOfSharedAudioTags: {
+		setter: 'setNumberOfSharedAudioTags',
 		tab: 'studio',
 		section: 'Playback',
 		name: 'Number of shared audio tags',
@@ -87,6 +104,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	rspack: {
+		setter: 'setRspack',
 		tab: 'studio',
 		section: 'Development',
 		name: 'Bundler',
@@ -95,6 +113,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	enableCrossSiteIsolation: {
+		setter: 'setEnableCrossSiteIsolation',
 		tab: 'studio',
 		section: 'Development',
 		name: 'Cross-site isolation',
@@ -105,6 +124,7 @@ export const settingsCatalog = {
 			'https://www.remotion.dev/docs/miscellaneous/cross-origin-isolation',
 	},
 	logLevel: {
+		setter: 'setLogLevel',
 		tab: 'studio',
 		section: 'Development',
 		name: 'Log level',
@@ -113,6 +133,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	showDiagnostics: {
+		setter: 'setShowDiagnostics',
 		tab: 'studio',
 		section: 'Debug',
 		name: 'Show diagnostics',
@@ -121,6 +142,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	codec: {
+		setter: 'setCodec',
 		tab: 'rendering',
 		section: 'Output',
 		name: 'Default codec',
@@ -129,6 +151,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	scale: {
+		setter: 'setScale',
 		tab: 'rendering',
 		section: 'Output',
 		name: 'Default scale',
@@ -137,6 +160,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	stillImageFormat: {
+		setter: 'setStillImageFormat',
 		tab: 'rendering',
 		section: 'Output',
 		name: 'Default still image format',
@@ -145,6 +169,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	videoImageFormat: {
+		setter: 'setVideoImageFormat',
 		tab: 'rendering',
 		section: 'Output',
 		name: 'Default video frame format',
@@ -154,6 +179,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	qualityControl: {
+		setter: null,
 		tab: 'rendering',
 		section: 'Encoding',
 		name: 'Default quality control',
@@ -163,6 +189,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	crf: {
+		setter: 'setCrf',
 		tab: 'rendering',
 		section: 'Encoding',
 		name: 'Default CRF',
@@ -171,6 +198,7 @@ export const settingsCatalog = {
 		documentation: 'https://www.remotion.dev/docs/renderer/render-media#crf',
 	},
 	videoBitrate: {
+		setter: 'setVideoBitrate',
 		tab: 'rendering',
 		section: 'Encoding',
 		name: 'Default video bitrate',
@@ -180,6 +208,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	proResProfile: {
+		setter: 'setProResProfile',
 		tab: 'rendering',
 		section: 'Encoding',
 		name: 'Default ProRes profile',
@@ -188,6 +217,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	x264Preset: {
+		setter: 'setX264Preset',
 		tab: 'rendering',
 		section: 'Encoding',
 		name: 'Default x264 preset',
@@ -197,6 +227,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	audioCodec: {
+		setter: 'setAudioCodec',
 		tab: 'rendering',
 		section: 'Audio',
 		name: 'Default audio codec',
@@ -205,6 +236,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	concurrency: {
+		setter: 'setConcurrency',
 		tab: 'rendering',
 		section: 'Performance',
 		name: 'Default concurrency',
@@ -213,6 +245,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	beepOnFinish: {
+		setter: 'setBeepOnFinish',
 		tab: 'rendering',
 		section: 'Notifications',
 		name: 'Beep when render finishes',
@@ -221,6 +254,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	doubleClickAction: {
+		setter: 'setDoubleClickAction',
 		tab: 'apps',
 		section: '',
 		name: 'Double-click action',
@@ -229,6 +263,7 @@ export const settingsCatalog = {
 		documentation: 'https://www.remotion.dev/docs/options/double-click-action',
 	},
 	defaultEditor: {
+		setter: 'setDefaultEditor',
 		tab: 'apps',
 		section: '',
 		name: 'Default editor',
@@ -237,6 +272,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	defaultCodingAgent: {
+		setter: 'setDefaultCodingAgent',
 		tab: 'apps',
 		section: '',
 		name: 'Default coding agent',
@@ -245,6 +281,7 @@ export const settingsCatalog = {
 		documentation: null,
 	},
 	keyboardShortcutsEnabled: {
+		setter: 'setKeyboardShortcutsEnabled',
 		tab: 'shortcuts',
 		section: 'General',
 		name: 'Keyboard shortcuts',

@@ -51,8 +51,10 @@ const externalLinkIndicator: React.CSSProperties = {
 };
 
 export const SettingsFooter: React.FC<{
+	readonly browserConfigFileName: string | null;
 	readonly showLicenseFaq: boolean;
-}> = ({showLicenseFaq}) => {
+}> = ({browserConfigFileName, showLicenseFaq}) => {
+	const isBrowserStudio = browserConfigFileName !== null;
 	const {restartRequired} = useContext(StudioServerConnectionCtx);
 	const {studioRuntimeConfig} = useSettings();
 	const [restarting, setRestarting] = useState(false);
@@ -82,7 +84,13 @@ export const SettingsFooter: React.FC<{
 		<ModalFooterContainer style={footer}>
 			<div style={footerRow}>
 				<div style={configFileHint}>
-					{restartRequired ? (
+					{isBrowserStudio ? (
+						<span>
+							Changes save to{' '}
+							<strong style={configFileName}>{browserConfigFileName}</strong> in
+							your downloaded project.
+						</span>
+					) : restartRequired ? (
 						'Restart the server to apply changes'
 					) : studioRuntimeConfig?.configFileStudioSettings === null ? (
 						<span>
@@ -115,7 +123,7 @@ export const SettingsFooter: React.FC<{
 						</>
 					)}
 				</div>
-				{restartRequired ? (
+				{!isBrowserStudio && restartRequired ? (
 					<ModalButton
 						disabled={restarting}
 						onClick={restart}

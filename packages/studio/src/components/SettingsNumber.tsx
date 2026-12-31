@@ -1,4 +1,5 @@
-import React from 'react';
+import React, {useState} from 'react';
+import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {InputDragger} from './NewComposition/InputDragger';
 import type {SettingId} from './settings-catalog';
 import {settingsCatalog} from './settings-catalog';
@@ -12,11 +13,15 @@ export const SettingsNumber: React.FC<{
 	readonly max: number | null;
 	readonly step: number;
 }> = ({settingId, value, onValueChanged, min, max, step}) => {
+	const isBrowserStudio = getBrowserStudioOperations() !== null;
+	const [preview, setPreview] = useState<number | null>(null);
+	const displayValue = preview ?? value;
+	const onChange = isBrowserStudio ? setPreview : onValueChanged;
 	return (
 		<SettingsRow settingId={settingId}>
 			<InputDragger
-				aria-label={`${settingsCatalog[settingId].name}: ${value}`}
-				value={value}
+				aria-label={`${settingsCatalog[settingId].name}: ${displayValue}`}
+				value={displayValue}
 				min={min}
 				max={max ?? undefined}
 				step={step}
@@ -24,12 +29,20 @@ export const SettingsNumber: React.FC<{
 				rightAlign
 				placeholder=""
 				buttonStyle={{width: 180, textAlign: 'right'}}
-				onValueChangeCancel={null}
-				onValueChange={onValueChanged}
+				onValueChangeCancel={isBrowserStudio ? () => setPreview(null) : null}
+				onValueChange={onChange}
+				onValueChangeEnd={
+					isBrowserStudio
+						? (next) => {
+								setPreview(null);
+								if (next !== value) onValueChanged(next);
+							}
+						: undefined
+				}
 				onTextChange={(text) => {
 					const parsed = step < 1 ? parseFloat(text) : parseInt(text, 10);
 					if (!Number.isNaN(parsed)) {
-						onValueChanged(Math.min(max ?? Infinity, Math.max(min, parsed)));
+						onChange(Math.min(max ?? Infinity, Math.max(min, parsed)));
 					}
 				}}
 			/>

@@ -5,7 +5,11 @@ import {
 	askAIKeyboardShortcutGroup,
 	keyboardShortcutGroups,
 } from './keyboard-shortcuts';
-import {settingsCatalog, settingsTabLabels} from './settings-catalog';
+import {
+	isBrowserStudioSetting,
+	settingsCatalog,
+	settingsTabLabels,
+} from './settings-catalog';
 
 export type RenderingSettingsDisplayState = {
 	readonly codec: Codec | null;
@@ -43,11 +47,13 @@ const tabDescriptions: Record<SettingsTab, string> = {
 
 export const getSettingsSearchEntries = ({
 	availableTabs,
+	isBrowserStudio,
 	renderingState,
 	shortcutsEnabled,
 	askAIEnabled,
 }: {
 	readonly availableTabs: readonly SettingsTab[];
+	readonly isBrowserStudio: boolean;
 	readonly renderingState: RenderingSettingsDisplayState;
 	readonly shortcutsEnabled: boolean;
 	readonly askAIEnabled: boolean;
@@ -57,6 +63,7 @@ export const getSettingsSearchEntries = ({
 	const settings = Object.entries(settingsCatalog)
 		.filter(([id, entry]) => {
 			if (!availableTabs.includes(entry.tab)) return false;
+			if (isBrowserStudio && !isBrowserStudioSetting(entry)) return false;
 			if (id === 'keyboardShortcutsEnabled')
 				return availableTabs.includes('studio');
 			if (id === 'proResProfile') return codec === 'prores';

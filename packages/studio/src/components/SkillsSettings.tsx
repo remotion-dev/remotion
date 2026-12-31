@@ -5,7 +5,7 @@ import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BLACK_ALPHA_22, LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
+import {canUseLocalStudioServer} from '../helpers/settings-tab-availability';
 import {useCopyFeedback} from '../helpers/use-copy-feedback';
 import {BookIcon} from '../icons/book';
 import {CaretDown} from '../icons/caret';
@@ -154,8 +154,8 @@ export const SkillSettingsRow: React.FC<{
 		[remotionSkillsInfo, skill.name],
 	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canManageSkills = canEditStudioConfig({
-		isBrowserStudio: getBrowserStudioOperations() !== null,
+	const canManageSkills = canUseLocalStudioServer({
+		browserStudioOperations: getBrowserStudioOperations(),
 		previewServerConnected: previewServerState.type === 'connected',
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});
@@ -373,8 +373,8 @@ export const SkillSettingsRow: React.FC<{
 export const SkillsSettings: React.FC = () => {
 	const {error, remotionSkillsInfo, skillActionError} = useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canInstall = canEditStudioConfig({
-		isBrowserStudio: getBrowserStudioOperations() !== null,
+	const canInstall = canUseLocalStudioServer({
+		browserStudioOperations: getBrowserStudioOperations(),
 		previewServerConnected: previewServerState.type === 'connected',
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});

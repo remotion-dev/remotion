@@ -4,7 +4,7 @@ import * as recast from 'recast';
 
 // Match Recast's babel-ts options without importing its optional babylon fallback,
 // which causes module resolution warnings when consumers bundle with Webpack.
-const tsParser = {
+const makeTsParser = (jsx: boolean) => ({
 	parse: (source: string) =>
 		parse(source, {
 			sourceType: 'module',
@@ -40,11 +40,14 @@ const tsParser = {
 				'throwExpressions',
 				'topLevelAwait',
 				'v8intrinsic',
-				'jsx',
+				...(jsx ? ['jsx' as const] : []),
 				'typescript',
 			],
 		}),
-};
+});
+
+const tsParser = makeTsParser(true);
+const configParser = makeTsParser(false);
 
 const normalizeImportSpacing = (input: string) =>
 	input.replace(/(import[^\n]*\n)\n+(?=import\b)/g, '$1');
@@ -53,6 +56,10 @@ export const parseAst = (input: string) => {
 	return recast.parse(input, {
 		parser: tsParser,
 	}) as File;
+};
+
+export const parseConfigAst = (input: string) => {
+	return recast.parse(input, {parser: configParser}) as File;
 };
 
 export const parseAstForReadOnly = (input: string) => {

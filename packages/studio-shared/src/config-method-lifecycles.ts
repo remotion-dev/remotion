@@ -113,3 +113,24 @@ export const configMethodLifecycles = {
 	setWebpackPollingInMilliseconds: 'restart',
 	setX264Preset: 'runtime',
 } as const satisfies Record<string, ConfigFileChangeType>;
+
+export const browserStudioConfigSetters = [
+	'addElementLibrary',
+	'setAllowHtmlInCanvasEnabled',
+	'setBufferStateDelayInMilliseconds',
+	'setDefaultPremountInSeconds',
+	'setDelayRenderTimeoutInMilliseconds',
+	'setHighContrast',
+	'setInteractivityEnabled',
+	'setKeyboardShortcuts',
+	'setKeyboardShortcutsEnabled',
+	'setMaxTimelineTracks',
+	'setPreservePitchOnPlayback',
+	'setScale',
+	'setSequenceActivityLimit',
+	'setShowDiagnostics',
+	'setShowLayerFrameNumbers',
+	'setShowPremounting',
+	'setStillImageFormat',
+	'setTimeoutInMilliseconds',
+] as const satisfies readonly (keyof typeof configMethodLifecycles)[];

@@ -255,7 +255,10 @@ export {
 	getConfigFileChangeMessage,
 	type ConfigFileChangeType,
 } from './config-file-change';
-export {configMethodLifecycles} from './config-method-lifecycles';
+export {
+	browserStudioConfigSetters,
+	configMethodLifecycles,
+} from './config-method-lifecycles';
 export {
 	studioKeyboardShortcutActions,
 	type StudioKeyboardShortcut,

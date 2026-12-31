@@ -164,7 +164,7 @@ const OptionalModelPackage: React.FC<{
 export const ModelsSettings: React.FC = () => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canInstall = canInstallPackagesInStudio({
-		isBrowserStudio: getBrowserStudioOperations() !== null,
+		browserStudioOperations: getBrowserStudioOperations(),
 		previewServerConnected: previewServerState.type === 'connected',
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});

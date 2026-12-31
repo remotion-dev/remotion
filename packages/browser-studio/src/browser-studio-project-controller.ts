@@ -108,6 +108,14 @@ export const getCanonicalPublicFiles = (project: VirtualProject) => {
 	return canonicalFiles;
 };
 
+export const getProjectConfigPath = (project: VirtualProject) => {
+	const base = `${project.rootDir.replace(/\/$/, '')}/remotion.config`;
+	return Object.hasOwn(project.files, `${base}.ts`) ||
+		!Object.hasOwn(project.files, `${base}.js`)
+		? `${base}.ts`
+		: `${base}.js`;
+};
+
 export const getProjectPackageJsonPath = (project: VirtualProject) => {
 	const root = project.rootDir.replaceAll('\\', '/').replace(/\/$/, '');
 	const path = `${root}/package.json`;
@@ -405,7 +413,7 @@ export type BrowserStudioProjectController = {
 		mutation: ProjectMutation,
 		historyId: string | null,
 	) => SequenceNodePathMutation | null;
-	applyPackageInstallation: (project: VirtualProject) => void;
+	applyNonUndoableChange: (project: VirtualProject) => void;
 	clearPendingHmrEvent: () => void;
 	deleteStaticFile: HistoryMutation<'deleteStaticFile'>;
 	emitEvent: (event: EventSourceEvent) => void;
@@ -680,11 +688,15 @@ export const createBrowserStudioProjectController = ({
 	) => {
 		const current = getProject();
 		const files = {...snapshot.files};
-		const packageJsonPath = getProjectPackageJsonPath(current);
-		if (Object.hasOwn(current.files, packageJsonPath)) {
-			files[packageJsonPath] = current.files[packageJsonPath];
-		} else {
-			delete files[packageJsonPath];
+		for (const path of [
+			getProjectPackageJsonPath(current),
+			getProjectConfigPath(current),
+		]) {
+			if (Object.hasOwn(current.files, path)) {
+				files[path] = current.files[path];
+			} else {
+				delete files[path];
+			}
 		}
 
 		const publicFiles = getCanonicalPublicFiles(current);
@@ -795,7 +807,7 @@ export const createBrowserStudioProjectController = ({
 		// Source mutations retain assets, just like source-file undo in desktop Studio.
 		applyMutation: (mutation, historyId) =>
 			applyProjectMutation(mutation, false, historyId),
-		applyPackageInstallation: (project) => {
+		applyNonUndoableChange: (project) => {
 			if (project !== getProject()) {
 				onProjectChange(project, {
 					sourceMutationId: null,

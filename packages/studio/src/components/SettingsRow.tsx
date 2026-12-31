@@ -1,8 +1,13 @@
 import React from 'react';
+import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import type {SettingId} from './settings-catalog';
-import {getSettingDomId, settingsCatalog} from './settings-catalog';
+import {
+	getSettingDomId,
+	isBrowserStudioSetting,
+	settingsCatalog,
+} from './settings-catalog';
 
 const row: React.CSSProperties = {
 	display: 'flex',
@@ -37,6 +42,13 @@ export const SettingsRow: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({settingId, children}) => {
 	const setting = settingsCatalog[settingId];
+	if (
+		getBrowserStudioOperations() !== null &&
+		!isBrowserStudioSetting(setting)
+	) {
+		return null;
+	}
+
 	const id = getSettingDomId(settingId);
 	return (
 		<div

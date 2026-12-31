@@ -87,6 +87,8 @@ import type {
 	UpdateDefaultPropsRequest,
 	UpdateDefaultPropsResponse,
 	UpdateCompositionMetadataRequest,
+	UpdateConfigRequest,
+	UpdateConfigResponse,
 	UnwrapFolderRequest,
 } from './api-requests';
 import type {
@@ -152,6 +154,10 @@ export type BrowserStudioPackageInstallationOperations = {
 };
 
 export type BrowserStudioOperations = {
+	readonly configFileName: string;
+	updateConfig:
+		| ((input: UpdateConfigRequest) => Promise<UpdateConfigResponse>)
+		| null;
 	supportsOpenTimelineImport: boolean;
 	consumeInitialElement: () => {
 		element: InstallableElement;

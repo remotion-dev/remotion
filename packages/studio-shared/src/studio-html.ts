@@ -196,10 +196,10 @@ export const studioHtml = ({
 		<script>window.remotion_videoEnabled ??= true;</script>
 		<script>window.remotion_studioConfig = ${JSON.stringify(
 			studioRuntimeConfig ?? null,
-		)};</script>
+		).replaceAll('<', '\\u003c')};</script>
 		<script>window.remotion_renderDefaults = ${JSON.stringify(
 			renderDefaults,
-		)};</script>
+		)?.replaceAll('<', '\\u003c')};</script>
 		<script>window.remotion_cwd = ${JSON.stringify(remotionRoot)};</script>
 		<script>window.remotion_fileSystemPlatform = ${JSON.stringify(fileSystemPlatform)};</script>
 		<script>window.remotion_supportsNativeFilePicker = ${JSON.stringify(supportsNativeFilePicker)};</script>
