@@ -6,7 +6,7 @@ import React, {
 	useMemo,
 	useRef,
 } from 'react';
-import {Internals} from 'remotion';
+import {Internals, type CanUpdateSequencePropsResponse} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {
 	LIGHT_TEXT,
@@ -412,12 +412,51 @@ const MarkerRow: React.FC<{
 	);
 });
 
+type InspectorMarker = ReturnType<typeof useInspectorMarkers>[number];
+
+type EditedMarkerSnapshot = {
+	readonly editRevision: number;
+	readonly nodePathKey: string;
+	readonly markerId: string;
+	readonly signature: string;
+	readonly propStatus: CanUpdateSequencePropsResponse | null;
+};
+
+const getMarkerNodePathKey = (marker: InspectorMarker): string | null => {
+	const key = marker.selection?.nodePathInfo.sequenceSubscriptionKey;
+	return key ? Internals.makeSequencePropsSubscriptionKey(key) : null;
+};
+
+const getMarkerSignature = (marker: InspectorMarker): string | null => {
+	const key = marker.selection?.nodePathInfo.sequenceSubscriptionKey;
+	if (!key || !marker.track) return null;
+	const runtime = marker.track.sequence.controls?.runtimeValues.getSnapshot();
+	const sourceComment =
+		runtime && 'children' in runtime
+			? typeof runtime.children === 'string'
+				? runtime.children
+				: null
+			: marker.children;
+	return JSON.stringify([
+		key.absolutePath,
+		marker.from,
+		marker.durationInFrames,
+		marker.name,
+		sourceComment,
+		marker.color,
+	]);
+};
+
 export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {getCurrentFrame} = useTimelineRefs();
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
 	const markers = useInspectorMarkers();
 	const getMarkerMenuItems = useMarkerContextMenu();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const propStatusesRef = useContext(
+		Internals.VisualModePropStatusesRefContext,
+	);
+	const visualModeSetters = useContext(Internals.VisualModeSettersContext);
 	const canEdit =
 		previewServerState.type === 'connected' && isStudioInteractivityEnabled();
 	const {
@@ -426,6 +465,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		getPanelSelectionRevision,
 		selectItems,
 		isSelected,
+		remapSelectionNodePaths,
 		inspectorRevealRequest,
 		consumeInspectorRevealRequest,
 	} = useTimelineSelection();
@@ -436,22 +476,201 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
 	const editRevision =
 		selection?.type === 'marker-prop' ? getPanelSelectionRevision() : null;
+	const selectedCommentNodePath =
+		selection?.type === 'marker-prop'
+			? selection.nodePathInfo.sequenceSubscriptionKey
+			: null;
+	const selectedCommentNodePathKey = selectedCommentNodePath
+		? Internals.makeSequencePropsSubscriptionKey(selectedCommentNodePath)
+		: null;
+	const editedMarkerRef = useRef<EditedMarkerSnapshot | null>(null);
+	const previousMarkersRef = useRef<ReadonlySet<string>>(new Set());
+	const pendingRemapRef = useRef<{
+		readonly editRevision: number;
+		readonly fromKey: string;
+	} | null>(null);
+
+	let remappedMarker: InspectorMarker | null = null;
+	const editedMarker = editedMarkerRef.current;
+	if (
+		editRevision !== null &&
+		selectedCommentNodePathKey !== null &&
+		editedMarker !== null &&
+		editedMarker.editRevision === editRevision &&
+		editedMarker.nodePathKey === selectedCommentNodePathKey
+	) {
+		const markerAtSelectedPath =
+			markers.find(
+				(marker) => getMarkerNodePathKey(marker) === selectedCommentNodePathKey,
+			) ?? null;
+		const stayedAtSamePath =
+			markerAtSelectedPath !== null &&
+			getMarkerSignature(markerAtSelectedPath) === editedMarker.signature;
+		if (!stayedAtSamePath) {
+			const sameInstance =
+				markers.find((marker) => {
+					const key = getMarkerNodePathKey(marker);
+					return (
+						key !== null &&
+						key !== selectedCommentNodePathKey &&
+						marker.markerId === editedMarker.markerId
+					);
+				}) ?? null;
+			if (sameInstance !== null) {
+				remappedMarker = sameInstance;
+			} else {
+				const candidates = markers.filter((marker) => {
+					const key = getMarkerNodePathKey(marker);
+					if (key === null || key === selectedCommentNodePathKey) return false;
+					const signature = getMarkerSignature(marker);
+					return (
+						signature === editedMarker.signature &&
+						!previousMarkersRef.current.has(`${key}\0${signature}`)
+					);
+				});
+				if (candidates.length === 1) {
+					remappedMarker = candidates[0];
+				}
+			}
+		}
+	}
+
+	pendingRemapRef.current =
+		remappedMarker !== null &&
+		editRevision !== null &&
+		selectedCommentNodePathKey !== null
+			? {editRevision, fromKey: selectedCommentNodePathKey}
+			: null;
+
 	const session = useMemo((): InlineTextSession | null => {
 		if (editRevision === null) return null;
 		return {
 			draft: null,
 			isRemapping: (path) => {
+				const pathKey = Internals.makeSequencePropsSubscriptionKey(path);
+				if (
+					pendingRemapRef.current?.editRevision === editRevision &&
+					pendingRemapRef.current.fromKey === pathKey
+				) {
+					return true;
+				}
+
 				const current = getSnapshot().selectedItems[0];
 				return (
 					current?.type === 'marker-prop' &&
 					editRevision === getPanelSelectionRevision() &&
 					Internals.makeSequencePropsSubscriptionKey(
 						current.nodePathInfo.sequenceSubscriptionKey,
-					) !== Internals.makeSequencePropsSubscriptionKey(path)
+					) !== pathKey
 				);
 			},
 		};
 	}, [getSnapshot, getPanelSelectionRevision, editRevision]);
+
+	useLayoutEffect(() => {
+		const currentMarkerKeys = new Set<string>();
+		for (const marker of markers) {
+			const key = getMarkerNodePathKey(marker);
+			const signature = getMarkerSignature(marker);
+			if (key !== null && signature !== null) {
+				currentMarkerKeys.add(`${key}\0${signature}`);
+			}
+		}
+
+		if (
+			remappedMarker !== null &&
+			remappedMarker.selection !== null &&
+			selectedCommentNodePath !== null &&
+			selectedCommentNodePathKey !== null &&
+			editRevision !== null
+		) {
+			const newKey =
+				remappedMarker.selection.nodePathInfo.sequenceSubscriptionKey;
+			const newKeyStr = Internals.makeSequencePropsSubscriptionKey(newKey);
+			const newSignature = getMarkerSignature(remappedMarker);
+			const previousPropStatus = editedMarkerRef.current?.propStatus ?? null;
+			const current = getSnapshot().selectedItems[0];
+			if (
+				current?.type === 'marker-prop' &&
+				Internals.makeSequencePropsSubscriptionKey(
+					current.nodePathInfo.sequenceSubscriptionKey,
+				) === selectedCommentNodePathKey
+			) {
+				if (previousPropStatus !== null) {
+					visualModeSetters.setPropStatuses(newKey, () => previousPropStatus);
+				}
+
+				visualModeSetters.clearDragOverrides(selectedCommentNodePath);
+				remapSelectionNodePaths([
+					{
+						mutationId: `marker-comment-remap-${editRevision}`,
+						timelineSelection: null,
+						files: [
+							{
+								absolutePath: selectedCommentNodePath.absolutePath,
+								remappings: [
+									{
+										oldNodePath: selectedCommentNodePath.nodePath,
+										newNodePath: newKey.nodePath,
+									},
+								],
+							},
+						],
+					},
+				]);
+			}
+
+			editedMarkerRef.current =
+				newSignature !== null
+					? {
+							editRevision,
+							nodePathKey: newKeyStr,
+							markerId: remappedMarker.markerId,
+							signature: newSignature,
+							propStatus: previousPropStatus,
+						}
+					: null;
+			previousMarkersRef.current = currentMarkerKeys;
+			pendingRemapRef.current = null;
+			return;
+		}
+
+		if (editRevision === null || selectedCommentNodePathKey === null) {
+			editedMarkerRef.current = null;
+		} else {
+			const selectedMarker =
+				markers.find(
+					(marker) =>
+						getMarkerNodePathKey(marker) === selectedCommentNodePathKey,
+				) ?? null;
+			const signature = selectedMarker
+				? getMarkerSignature(selectedMarker)
+				: null;
+			editedMarkerRef.current =
+				selectedMarker !== null && signature !== null
+					? {
+							editRevision,
+							nodePathKey: selectedCommentNodePathKey,
+							markerId: selectedMarker.markerId,
+							signature,
+							propStatus:
+								propStatusesRef.current[selectedCommentNodePathKey] ?? null,
+						}
+					: null;
+		}
+
+		previousMarkersRef.current = currentMarkerKeys;
+	}, [
+		editRevision,
+		getSnapshot,
+		markers,
+		propStatusesRef,
+		remapSelectionNodePaths,
+		remappedMarker,
+		selectedCommentNodePath,
+		selectedCommentNodePathKey,
+		visualModeSetters,
+	]);
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const canNavigate =
 		expanded && selectedItems.length === 1 && selection?.type === 'marker';
@@ -560,7 +779,10 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 							key={marker.markerId}
 							marker={marker}
 							session={
-								session && marker.selection && isSelected(marker.selection)
+								remappedMarker === null &&
+								session &&
+								marker.selection &&
+								isSelected(marker.selection)
 									? session
 									: null
 							}
