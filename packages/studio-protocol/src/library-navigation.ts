@@ -1,23 +1,21 @@
+import * as z from 'zod/mini';
 import {elementLibraryFrameName} from './drag-transport';
 import {isAllowedStudioProtocolPageOrigin} from './install-in-studio';
 
-const isLibraryFrame = () =>
-	typeof window !== 'undefined' &&
-	window.parent !== window &&
-	window.name === elementLibraryFrameName &&
-	isAllowedStudioProtocolPageOrigin(window.location.origin);
+const messageSchema = z.object({
+	protocol: z.literal('remotion-studio-protocol'),
+	protocolVersion: z.literal(1),
+	operation: z.literal('report-library-url'),
+	navigationType: z.enum(['initial', 'push', 'replace', 'traverse']),
+	key: z.nullable(z.string()),
+	url: z.string(),
+});
 
-const parseLibraryUrl = (
-	value: unknown,
-	origin: string,
-	base: string | null,
-): URL | null => {
-	if (typeof value !== 'string') {
-		return null;
-	}
+type LibraryNavigationMessage = z.infer<typeof messageSchema>;
 
+const parseLibraryUrl = (value: string, origin: string): URL | null => {
 	try {
-		const url = new URL(value, base ?? undefined);
+		const url = new URL(value);
 		if (
 			url.origin !== origin ||
 			(url.protocol !== 'https:' && url.protocol !== 'http:') ||
@@ -33,95 +31,144 @@ const parseLibraryUrl = (
 	}
 };
 
-const protocol = {
-	protocol: 'remotion-studio-protocol',
-	protocolVersion: 1,
-} as const;
+let subscription: {users: number; controller: AbortController} | null = null;
 
-export const reportLibraryUrl = (url?: string): void => {
-	if (!isLibraryFrame()) {
-		return;
-	}
-
-	const {href, origin} = window.location;
-	const parsed = parseLibraryUrl(url ?? href, origin, href);
-	if (parsed) {
-		window.parent.postMessage(
-			{...protocol, operation: 'report-library-url', url: parsed.href},
-			'*',
-		);
-	}
-};
-
-export const registerBackHandler = (
-	handler: (url: string) => void,
-): (() => void) => {
-	if (!isLibraryFrame() || typeof MessageChannel === 'undefined') {
+export const enableLibraryNavigation = (): (() => void) => {
+	if (
+		typeof window === 'undefined' ||
+		window.parent === window ||
+		window.name !== elementLibraryFrameName ||
+		!isAllowedStudioProtocolPageOrigin(window.location.origin)
+	) {
 		return () => {};
 	}
 
-	let port: MessagePort | null = null;
-	const connect = () => {
-		const {port1, port2} = new MessageChannel();
-		port = port1;
-		port1.onmessage = (event) => {
-			const url = parseLibraryUrl(event.data, window.location.origin, null);
-			if (url) {
-				handler(url.href);
+	if (subscription === null) {
+		const controller = new AbortController();
+		const {signal} = controller;
+		subscription = {users: 0, controller};
+		let lastUrl: string | null = null;
+
+		const report = (
+			navigationType: LibraryNavigationMessage['navigationType'],
+		) => {
+			if (signal.aborted || document.readyState !== 'complete') {
+				return;
 			}
+
+			const {href, origin} = window.location;
+			if (!parseLibraryUrl(href, origin)) {
+				return;
+			}
+
+			lastUrl = href;
+			window.parent.postMessage(
+				{
+					protocol: 'remotion-studio-protocol',
+					protocolVersion: 1,
+					operation: 'report-library-url',
+					navigationType,
+					key: window.navigation?.currentEntry?.key ?? null,
+					url: href,
+				} satisfies LibraryNavigationMessage,
+				'*',
+			);
 		};
 
-		window.parent.postMessage(
-			{...protocol, operation: 'register-back-handler'},
-			'*',
-			[port2],
+		if (window.navigation) {
+			window.navigation.addEventListener(
+				'currententrychange',
+				({navigationType}) => {
+					if (
+						navigationType === 'push' ||
+						navigationType === 'replace' ||
+						navigationType === 'traverse'
+					) {
+						report(navigationType);
+					}
+				},
+				{signal},
+			);
+		} else {
+			const {history} = window;
+			for (const method of ['pushState', 'replaceState'] as const) {
+				const original = history[method];
+				const observe: History[typeof method] = function (
+					this: History,
+					...args
+				) {
+					original.apply(this, args);
+					report(method === 'pushState' ? 'push' : 'replace');
+				};
+
+				history[method] = observe;
+				signal.addEventListener('abort', () => {
+					if (history[method] === observe) {
+						history[method] = original;
+					}
+				});
+			}
+
+			window.addEventListener('popstate', () => report('traverse'), {signal});
+			window.addEventListener(
+				'hashchange',
+				() => {
+					if (window.location.href !== lastUrl) {
+						report('push');
+					}
+				},
+				{signal},
+			);
+		}
+
+		window.addEventListener(
+			'pageshow',
+			({persisted}) => {
+				if (persisted) {
+					report('traverse');
+				}
+			},
+			{signal},
 		);
-	};
 
-	const disconnect = () => {
-		if (port) {
-			port.onmessage = null;
-			port.postMessage(null);
-			port.close();
-			port = null;
+		if (document.readyState === 'complete') {
+			report('initial');
+		} else {
+			window.addEventListener('load', () => report('initial'), {
+				once: true,
+				signal,
+			});
 		}
-	};
+	}
 
-	const onPageShow = (event: PageTransitionEvent) => {
-		if (event.persisted && !port) {
-			connect();
-		}
-	};
-
-	connect();
-	window.addEventListener('pagehide', disconnect);
-	window.addEventListener('pageshow', onPageShow);
+	const current = subscription;
+	current.users++;
+	let active = true;
 	return () => {
-		window.removeEventListener('pagehide', disconnect);
-		window.removeEventListener('pageshow', onPageShow);
-		disconnect();
+		if (!active) {
+			return;
+		}
+
+		active = false;
+		current.users--;
+		if (current.users === 0) {
+			current.controller.abort();
+			subscription = null;
+		}
 	};
 };
 
 export const parseLibraryNavigationMessage = (event: MessageEvent) => {
-	const {data, origin, ports} = event;
-	if (
-		data?.protocol !== protocol.protocol ||
-		data.protocolVersion !== protocol.protocolVersion
-	) {
+	const message = z.safeParse(messageSchema, event.data);
+	if (!message.success || !isAllowedStudioProtocolPageOrigin(event.origin)) {
 		return null;
 	}
 
-	if (data.operation === 'register-back-handler' && ports[0]) {
-		return {type: 'register-back-handler', port: ports[0]} as const;
+	const {navigationType, key} = message.data;
+	const url = parseLibraryUrl(message.data.url, event.origin);
+	if (!url) {
+		return null;
 	}
 
-	if (data.operation === 'report-library-url') {
-		const url = parseLibraryUrl(data.url, origin, null);
-		if (url) {
-			return {type: 'report-library-url', url} as const;
-		}
-	}
-
-	return null;
+	return {type: 'report-library-url', url, navigationType, key} as const;
 };

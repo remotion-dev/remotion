@@ -157,7 +157,7 @@ The script must be in the HTML that your server sends. Render the page on the se
 
 #### Navigate between pages in Studio
 
-To let users return from an Element's page to the gallery, call [`reportLibraryUrl()`](/docs/studio-protocol/report-library-url) on page load and after each route change. Use [`registerBackHandler()`](/docs/studio-protocol/register-back-handler#example) to handle **Back** and **Forward** in the library tab.
+Call [`enableLibraryNavigation()`](/docs/studio-protocol/enable-library-navigation) when your library loads. Users can then go **Back** from an Element's page to the gallery and **Forward** to the Element.
 
 ### 5. Test the integration
 

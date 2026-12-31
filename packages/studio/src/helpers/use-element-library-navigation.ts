@@ -2,8 +2,13 @@ import {useContext, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {ElementLibraryNavigation} from '../components/ElementLibraryFrame';
 import {EditorPanelContext, type EditorTab} from '../state/editor-panels';
 
+type LibraryEntry = {
+	readonly url: string;
+	readonly key: string | null;
+};
+
 type LibraryHistory = {
-	readonly entries: string[];
+	readonly entries: LibraryEntry[];
 	readonly index: number;
 };
 
@@ -12,21 +17,28 @@ type LibraryHistory = {
 const histories = new WeakMap<EditorTab, LibraryHistory>();
 
 const recordUrl = (
-	previous: LibraryHistory | null,
-	next: string,
-	requestedIndex: number | null,
+	{entries, index}: LibraryHistory,
+	next: LibraryEntry,
+	navigationType: 'initial' | 'push' | 'replace' | 'traverse',
 ): LibraryHistory => {
-	if (previous === null) {
-		return {entries: [next], index: 0};
+	let target = navigationType === 'replace' ? index : -1;
+	if (navigationType === 'initial' || navigationType === 'traverse') {
+		if (next.key !== null) {
+			target = entries.findIndex((entry) => entry.key === next.key);
+		} else if (navigationType === 'traverse') {
+			target =
+				[index - 1, index + 1].find((i) => entries[i]?.url === next.url) ?? -1;
+		}
+
+		if (target === -1 && entries[index]?.url === next.url) {
+			target = index;
+		}
 	}
 
-	const {entries, index} = previous;
-	if (requestedIndex !== null && entries[requestedIndex] === next) {
-		return {entries, index: requestedIndex};
-	}
-
-	if (next === entries[index]) {
-		return previous;
+	if (target >= 0) {
+		const updated = entries.slice();
+		updated[target] = next;
+		return {entries: updated, index: target};
 	}
 
 	return {entries: [...entries.slice(0, index + 1), next], index: index + 1};
@@ -34,97 +46,94 @@ const recordUrl = (
 
 export const useElementLibraryNavigation = (libraryUrl: string) => {
 	const {selected} = useContext(EditorPanelContext)!;
-	const [history, setHistory] = useState(() =>
-		selected ? (histories.get(selected) ?? null) : null,
+	const [history, setHistory] = useState<LibraryHistory>(
+		() => (selected && histories.get(selected)) ?? {entries: [], index: -1},
 	);
-	const currentUrl = history?.entries[history.index] ?? libraryUrl;
-	const [frame, setFrame] = useState({url: currentUrl, key: 0});
+	const {entries, index} = history;
+	const [frame, setFrame] = useState({
+		url: entries[index]?.url ?? libraryUrl,
+		key: 0,
+	});
 	const iframeRef = useRef<HTMLIFrameElement>(null);
-	const [port, setPort] = useState<MessagePort | null>(null);
-	const requestedIndex = useRef<number | null>(null);
+	const restoring = useRef(true);
+	const [status, setStatus] = useState<'loading' | 'reported' | 'unreported'>(
+		'loading',
+	);
+	const currentUrl =
+		status === 'unreported' ? libraryUrl : (entries[index]?.url ?? libraryUrl);
 
 	useLayoutEffect(() => {
-		if (selected && history) {
+		if (selected) {
 			histories.set(selected, history);
 		}
 	}, [history, selected]);
 
-	useLayoutEffect(() => {
-		if (!port) {
-			return;
-		}
-
-		port.onmessage = (event) => {
-			if (event.data === null) {
-				setPort((current) => (current === port ? null : current));
-			}
-		};
-
-		return () => port.close();
-	}, [port]);
-
 	const connection = useMemo<ElementLibraryNavigation>(
 		() => ({
 			iframeRef,
-			onMessage: (message) => {
-				if (message.type === 'register-back-handler') {
-					setPort(message.port);
-					return;
-				}
-
-				const {url} = message;
+			onLoad: () => setStatus('unreported'),
+			onMessage: ({url, key, navigationType}) => {
 				if (url.searchParams.has('remotion-studio')) {
 					url.searchParams.delete('remotion-studio');
 					url.searchParams.delete('docusaurus-theme');
 				}
 
-				const requested = requestedIndex.current;
-				requestedIndex.current = null;
-				setHistory((previous) => recordUrl(previous, url.href, requested));
+				const restore = restoring.current;
+				restoring.current = false;
+				setStatus('reported');
+				setHistory((previous) =>
+					recordUrl(
+						previous,
+						{url: url.href, key},
+						restore ? 'replace' : navigationType,
+					),
+				);
 			},
 		}),
 		[],
 	);
 
-	const go = (offset: -1 | 1) => {
-		if (!history || !port) {
-			return;
-		}
-
-		const index = history.index + offset;
-		requestedIndex.current = index;
-		port.postMessage(history.entries[index]);
+	const load = (next: LibraryHistory) => {
+		restoring.current = true;
+		setStatus('loading');
+		setHistory(next);
+		setFrame((current) => ({
+			url: next.entries[next.index]?.url ?? libraryUrl,
+			key: current.key + 1,
+		}));
 	};
 
-	const load = (url: string) => {
-		requestedIndex.current = null;
-		setPort(null);
-		setHistory((previous) =>
-			previous ? recordUrl(previous, url, null) : null,
+	const home = () =>
+		load(
+			index < 0
+				? history
+				: recordUrl(history, {url: libraryUrl, key: null}, 'initial'),
 		);
-		setFrame((current) => ({url, key: current.key + 1}));
-	};
-
+	const backIndex = status === 'unreported' ? index : index - 1;
 	return {
 		frame,
 		connection,
 		currentUrl,
+		reported: status === 'reported',
 		canReloadCurrentPage:
-			history !== null || new URL(libraryUrl).origin === window.location.origin,
-		home: () => load(libraryUrl),
+			status === 'reported' ||
+			new URL(libraryUrl).origin === window.location.origin,
+		home,
 		reload: () => {
 			const doc = iframeRef.current?.contentDocument;
 			if (doc && doc.URL !== 'about:blank') {
 				doc.location.reload();
+			} else if (status === 'unreported') {
+				home();
 			} else {
-				load(currentUrl);
+				load(history);
 			}
 		},
-		hasHandler: port !== null,
-		back: history && history.index > 0 ? () => go(-1) : null,
+		hasHistory: entries.length > 0,
+		back: backIndex >= 0 ? () => load({entries, index: backIndex}) : null,
 		forward:
-			history && history.index < history.entries.length - 1
-				? () => go(1)
+			status !== 'unreported' && index < entries.length - 1
+				? () => load({entries, index: index + 1})
 				: null,
 	};
 };

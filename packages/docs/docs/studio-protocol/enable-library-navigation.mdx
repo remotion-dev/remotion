@@ -1,0 +1,62 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-protocol-enable-library-navigation.png
+title: 'enableLibraryNavigation()'
+crumb: '@remotion/studio-protocol'
+---
+
+# enableLibraryNavigation()<AvailableFrom v="4.0.553" />
+
+Call this in your [Element Library](/docs/elements/libraries) to enable **Back** and **Forward** in [Remotion Studio](/docs/studio/browse-elements#navigate-a-library).
+
+Studio shows the current URL in the toolbar and uses it for **Reload** and **Open in new tab**. **Home** returns to the library's starting page.
+
+<img
+  src="https://remotion.media/docs/studio-protocol/enable-library-navigation-96a273c61dda.png"
+  alt="The Remotion Elements toolbar in Studio with Back, Forward, Home, Reload, the Oscilloscope URL, and Open in new tab highlighted."
+  width={1704}
+  height={282}
+  style={{display: 'block', width: '100%', height: 'auto', borderRadius: 'var(--ifm-global-radius)'}}
+/>
+
+## Example
+
+Call `enableLibraryNavigation()` once when your library loads. It tracks client-side route changes automatically.
+
+```ts twoslash title="library.ts"
+import {enableLibraryNavigation} from '@remotion/studio-protocol';
+
+enableLibraryNavigation();
+```
+
+In React, return the cleanup function from an effect in your library's layout.
+
+```tsx twoslash title="LibraryLayout.tsx"
+import {enableLibraryNavigation} from '@remotion/studio-protocol';
+import {useEffect, type ReactNode} from 'react';
+
+export const LibraryLayout = ({children}: {children: ReactNode}) => {
+  useEffect(() => {
+    return enableLibraryNavigation();
+  }, []);
+
+  return <>{children}</>;
+};
+```
+
+Each tab keeps its own history. Studio reopens pages by URL, so make sure each page works when loaded directly.
+
+The library shares the page URL with the embedding site, including the query string and hash. Only enable navigation on pages with public URLs.
+
+## Return value
+
+Returns a function that stops tracking navigation.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering={false} player={false} studio={false} hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/studio-protocol/src/library-navigation.ts)
+- [Building Element Libraries](/docs/elements/libraries)
+- [Browse Elements in Studio](/docs/studio/browse-elements)

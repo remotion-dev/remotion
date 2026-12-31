@@ -128,7 +128,7 @@ export {
 
 export {isInsideStudio} from './is-inside-studio';
 
-export {registerBackHandler, reportLibraryUrl} from './library-navigation';
+export {enableLibraryNavigation} from './library-navigation';
 
 export {subscribeToCaptionStyleSelection} from './subscribe-to-caption-style-selection';
 

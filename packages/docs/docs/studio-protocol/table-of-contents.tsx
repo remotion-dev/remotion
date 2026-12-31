@@ -33,13 +33,9 @@ export const TableOfContents: React.FC = () => {
 				<strong>addElementLibraryToStudio()</strong>
 				<div>Add an Element Library to a Studio project</div>
 			</TOCItem>
-			<TOCItem link="/docs/studio-protocol/report-library-url">
-				<strong>reportLibraryUrl()</strong>
-				<div>Show the current library URL in Studio</div>
-			</TOCItem>
-			<TOCItem link="/docs/studio-protocol/register-back-handler">
-				<strong>registerBackHandler()</strong>
-				<div>Handle Back and Forward in a library tab</div>
+			<TOCItem link="/docs/studio-protocol/enable-library-navigation">
+				<strong>enableLibraryNavigation()</strong>
+				<div>Enable Back and Forward in a library tab</div>
 			</TOCItem>
 			<TOCItem link="/docs/studio-protocol/subscribe-to-caption-style-selection">
 				<strong>subscribeToCaptionStyleSelection()</strong>

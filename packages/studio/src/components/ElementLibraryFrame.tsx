@@ -67,6 +67,7 @@ const errorDescriptionStyle: React.CSSProperties = {
 
 export type ElementLibraryNavigation = {
 	readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
+	readonly onLoad: () => void;
 	readonly onMessage: (
 		message: NonNullable<
 			ReturnType<typeof StudioProtocolInternals.parseLibraryNavigationMessage>
@@ -126,6 +127,7 @@ export const ElementLibraryFrame: React.FC<{
 		// arrive afterward and must still be allowed to show the error screen.
 		const onLoad = () => {
 			endDrag?.();
+			navigation?.onLoad();
 			if (blocked) {
 				return;
 			}

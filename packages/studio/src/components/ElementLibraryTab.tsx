@@ -126,7 +126,7 @@ export const ElementLibraryTab: React.FC<{
 	return (
 		<div style={content} className="css-reset">
 			<div style={toolbar} role="group" aria-label="Library navigation">
-				{navigation.hasHandler ? (
+				{navigation.hasHistory ? (
 					<>
 						<LibraryAction
 							label="Back"
@@ -163,6 +163,11 @@ export const ElementLibraryTab: React.FC<{
 						aria-label="Element library URL"
 						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
 						readOnly
+						title={
+							navigation.reported
+								? 'URL reported by the library'
+								: 'Library starting URL'
+						}
 						style={urlText}
 						type="text"
 						value={navigation.currentUrl}
