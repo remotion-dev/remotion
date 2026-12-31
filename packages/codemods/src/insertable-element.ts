@@ -108,7 +108,7 @@ export const createMarkerElement = ({
 export const createElementFromInsertable = ({
 	element,
 	from,
-	wrapInSequence,
+	wrapInSequence: sequence,
 }: {
 	element: InsertableCompositionElement;
 	from: number | null;
@@ -130,18 +130,6 @@ export const createElementFromInsertable = ({
 		throw new Error('Position must be finite');
 	}
 
-	// A timed solid gets its own Sequence; other elements carry `from` themselves
-	// unless the caller asks for a wrapper.
-	const sequence =
-		element.type === 'solid' && from !== null
-			? {
-					dimensions: null,
-					durationInFrames: null,
-					from,
-					name: null,
-					position: element.position,
-				}
-			: wrapInSequence;
 	const positioned = sequence === null;
 
 	let inner: CodemodElement;
@@ -167,6 +155,7 @@ export const createElementFromInsertable = ({
 				width: element.width,
 				height: element.height,
 				color: 'gray',
+				...(from === null ? {} : {from}),
 				...(positioned ? {style: getPositionStyle(element.position)} : {}),
 			},
 		});

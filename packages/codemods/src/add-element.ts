@@ -52,6 +52,7 @@ import {
 	indentContinuationLines,
 } from './source-style';
 import {stripParenthesizedExtra} from './strip-parenthesized-extra';
+import {supportsTrackTiming} from './supports-track-timing';
 
 export type AddElementTarget =
 	| ({type: 'composition'} & CompositionTarget)
@@ -393,16 +394,24 @@ export const addElement = <Project extends CodemodProject>(
 			durationInFrames: target.durationInFrames,
 		};
 		if (
-			!(suppliedElement instanceof CodemodElement) &&
-			(suppliedElement.type === 'asset' || suppliedElement.type === 'solid')
+			supportsTrackTiming({
+				element,
+				environment,
+				track,
+				input: files[track.filePath],
+			})
 		) {
-			element = element.withProps({
-				...timing,
-				name:
-					suppliedElement.type === 'solid'
-						? 'Solid'
-						: (suppliedElement.src.split('/').pop() ?? suppliedElement.src),
-			});
+			element = element.withProps(timing);
+			if (!(suppliedElement instanceof CodemodElement)) {
+				if (suppliedElement.type === 'asset') {
+					element = element.withProp(
+						'name',
+						suppliedElement.src.split('/').pop() ?? suppliedElement.src,
+					);
+				} else if (suppliedElement.type === 'solid') {
+					element = element.withProp('name', 'Solid');
+				}
+			}
 		} else {
 			element = createElement({
 				component: 'Sequence',

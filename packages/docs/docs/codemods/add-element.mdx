@@ -37,26 +37,35 @@ console.log(result.changes);
 console.log(result.insertedNode);
 ```
 
-Use [timing props](/docs/timing) to place a [`<Video>`](/docs/media/video) on the timeline.
+To place a [`<Video>`](/docs/media/video) on a [`<Track>`](/docs/track), specify the start frame and duration on the target.
+This example starts the video 30 frames into the track and plays it for 90 frames.
 
 ```ts twoslash title="add-timed-element.ts"
-import {addElement, createElement, type CodemodProject} from '@remotion/codemods';
+import {addElement, createElement, getNodes, type CodemodProject} from '@remotion/codemods';
 
 declare const project: CodemodProject;
+
+const track = getNodes({project, filePath: 'src/MyComposition.tsx'}).find(
+  (node) => node.componentIdentity === 'dev.remotion.remotion.Track',
+);
+if (!track) {
+  throw new Error('Could not find a Track');
+}
 
 const video = createElement({
   component: 'Video',
   importPath: '@remotion/media',
-  props: {src: 'https://example.com/video.mp4', from: 30, durationInFrames: 90},
+  props: {src: 'https://example.com/video.mp4'},
 });
 
 const result = addElement({
   project,
   element: video,
   target: {
-    type: 'composition',
-    compositionFile: 'src/Root.tsx',
-    compositionId: 'MyComposition',
+    type: 'track',
+    node: track,
+    from: 30,
+    durationInFrames: 90,
   },
 });
 ```

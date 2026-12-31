@@ -1,12 +1,12 @@
 import type {File, Node} from '@babel/types';
 
-export const getInteractiveComponent = ({
+const getInteractiveOptions = ({
 	ast,
 	declaration,
 }: {
 	ast: File;
 	declaration: Node;
-}): Node | null => {
+}) => {
 	let expression =
 		declaration.type === 'VariableDeclarator' ? declaration.init : declaration;
 	while (
@@ -43,6 +43,7 @@ export const getInteractiveComponent = ({
 			if (object.type === 'Identifier') {
 				return (
 					specifier.type === 'ImportSpecifier' &&
+					specifier.importKind !== 'type' &&
 					specifier.imported.type === 'Identifier' &&
 					specifier.imported.name === 'Interactive' &&
 					specifier.local.name === object.name
@@ -65,7 +66,14 @@ export const getInteractiveComponent = ({
 		return null;
 	}
 
-	const component = options.properties.find(
+	return {method: expression.callee.property.name, options};
+};
+
+export const getInteractiveComponent = (input: {
+	ast: File;
+	declaration: Node;
+}): Node | null => {
+	const component = getInteractiveOptions(input)?.options.properties.find(
 		(property) =>
 			property.type === 'ObjectProperty' &&
 			!property.computed &&
@@ -76,4 +84,40 @@ export const getInteractiveComponent = ({
 	);
 
 	return component?.type === 'ObjectProperty' ? component.value : null;
+};
+
+export const getInteractiveTiming = (input: {ast: File; declaration: Node}) => {
+	const interactive = getInteractiveOptions(input);
+	if (!interactive) {
+		return null;
+	}
+
+	let wraps = false;
+	let absoluteFill = false;
+	for (const property of interactive.options.properties) {
+		if (property.type !== 'ObjectProperty' || property.computed) {
+			// A spread or computed key can override earlier options.
+			wraps = false;
+			absoluteFill = false;
+			continue;
+		}
+
+		const key =
+			property.key.type === 'Identifier'
+				? property.key.name
+				: property.key.type === 'StringLiteral'
+					? property.key.value
+					: null;
+		if (key === 'wrapInSequence') {
+			wraps = property.value.type === 'BooleanLiteral' && property.value.value;
+		}
+
+		if (key === 'layout') {
+			absoluteFill =
+				property.value.type === 'StringLiteral' &&
+				property.value.value === 'absolute-fill';
+		}
+	}
+
+	return interactive.method === 'create' || wraps ? {absoluteFill} : null;
 };

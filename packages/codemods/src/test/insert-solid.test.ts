@@ -97,15 +97,18 @@ export const Root = () => <Composition id="Main" component={Main} />;
 	},
 } as const;
 
-test('positions a timed Solid only on its Sequence', () => {
+test('positions a timed Solid directly', () => {
 	const result = addElement({...positionedSolid, from: 30});
 	const output = result.changes[0].nextContents;
 
-	expect(output).toContain('<Sequence');
+	expect(output).not.toContain('Sequence');
+	expect(output).toContain('<Solid');
+	expect(output).toContain('width={128}');
+	expect(output).toContain('height={72}');
+	expect(output).toContain('color="gray"');
 	expect(output).toContain('from={30}');
 	expect(output).toContain("translate: '10px 20px'");
 	expect(output?.match(/translate:/g)).toHaveLength(1);
-	expect(output).toContain('<Solid width={128} height={72} color="gray" />');
 });
 
 test('positions an untimed Solid directly unless given a Sequence wrapper', () => {

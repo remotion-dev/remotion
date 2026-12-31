@@ -21,7 +21,10 @@ import type {namedTypes} from 'ast-types';
 import * as recast from 'recast';
 import type {SequenceNodePath} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {getInteractiveComponent} from './get-interactive-component';
+import {
+	getInteractiveComponent,
+	getInteractiveTiming,
+} from './get-interactive-component';
 import {getLazyComponentImport} from './get-lazy-component-import';
 import {
 	captureJsxNodePaths,
@@ -906,7 +909,7 @@ const createPositionAbsoluteStyleAttribute = (
 	return createStyleAttribute(getPositionStyleProperties(position));
 };
 
-const createSequenceWrappedElement = ({
+const applySequenceProps = ({
 	child,
 	dimensions,
 	durationInFrames,
@@ -921,25 +924,31 @@ const createSequenceWrappedElement = ({
 	from: number | null;
 	name: string | null;
 	position: InsertableCompositionElementPosition | null;
-	sequenceLocalName: string;
+	sequenceLocalName: string | null;
 }): namedTypes.JSXElement => {
+	const attributes = [
+		...(from === null ? [] : [createNumberAttribute('from', from)]),
+		...(name === null ? [] : [createStringAttribute('name', name)]),
+		...(dimensions !== null
+			? [
+					createNumberAttribute('width', dimensions.width),
+					createNumberAttribute('height', dimensions.height),
+				]
+			: []),
+		...(durationInFrames === null
+			? []
+			: [createNumberAttribute('durationInFrames', durationInFrames)]),
+		createPositionAbsoluteStyleAttribute(position),
+	];
+	if (sequenceLocalName === null) {
+		child.openingElement.attributes?.push(...attributes);
+		return child;
+	}
+
 	return recast.types.builders.jsxElement(
 		recast.types.builders.jsxOpeningElement(
 			recast.types.builders.jsxIdentifier(sequenceLocalName),
-			[
-				...(from === null ? [] : [createNumberAttribute('from', from)]),
-				...(name === null ? [] : [createStringAttribute('name', name)]),
-				...(dimensions !== null
-					? [
-							createNumberAttribute('width', dimensions.width),
-							createNumberAttribute('height', dimensions.height),
-						]
-					: []),
-				...(durationInFrames === null
-					? []
-					: [createNumberAttribute('durationInFrames', durationInFrames)]),
-				createPositionAbsoluteStyleAttribute(position),
-			],
+			attributes,
 			false,
 		),
 		recast.types.builders.jsxClosingElement(
@@ -1406,6 +1415,55 @@ const getDefaultExportDeclaration = (
 	return declaration;
 };
 
+const getComponentTiming = ({
+	ast,
+	exportName,
+}: {
+	ast: File;
+	exportName: string;
+}) => {
+	if (exportName === 'default') {
+		const defaultExport = ast.program.body.find(
+			(node) => node.type === 'ExportDefaultDeclaration',
+		)?.declaration;
+		if (!defaultExport) return null;
+		if (defaultExport.type !== 'Identifier') {
+			return getInteractiveTiming({ast, declaration: defaultExport});
+		}
+
+		exportName = defaultExport.name;
+	}
+
+	const bindings = new recast.types.NodePath(ast.program).scope.getBindings();
+	const declaration = bindings[exportName]?.[0]?.parent?.node;
+	return declaration ? getInteractiveTiming({ast, declaration}) : null;
+};
+
+export const hasImportedInteractiveTiming = ({
+	environment,
+	exportName,
+	filePath,
+	importPath,
+}: {
+	environment: CodemodEnvironment;
+	exportName: string;
+	filePath: string;
+	importPath: string;
+}) => {
+	try {
+		const fileName = resolveImportPath({
+			environment,
+			importPath,
+			fromFile: environment.resolve(environment.rootDir, filePath),
+		});
+		const source = readSourceFile({environment, fileName});
+		const ast = parseAstForReadOnly(source);
+		return getComponentTiming({ast, exportName}) !== null;
+	} catch {
+		return false;
+	}
+};
+
 export const getDeclarationByExportName = ({
 	ast,
 	exportName,
@@ -1784,11 +1842,13 @@ const getComponentLocationRecursively = ({
 	environment,
 	fileName,
 	exportName,
+	purpose,
 	visited,
 }: {
 	environment: CodemodEnvironment;
 	fileName: string;
 	exportName: string | 'default';
+	purpose: 'edit' | 'import';
 	visited: Set<string>;
 }): ResolvedCompositionComponentWithFile => {
 	const key = `${fileName}:${exportName}`;
@@ -1807,10 +1867,13 @@ const getComponentLocationRecursively = ({
 			exportName,
 		});
 		if (localDeclaration) {
-			const component = getInteractiveComponent({
-				ast,
-				declaration: localDeclaration as never,
-			});
+			const component =
+				purpose === 'edit'
+					? getInteractiveComponent({
+							ast,
+							declaration: localDeclaration as never,
+						})
+					: null;
 			const imported =
 				component?.type === 'Identifier'
 					? findImportTarget({ast, componentName: component.name})
@@ -1824,6 +1887,7 @@ const getComponentLocationRecursively = ({
 						fromFile: fileName,
 					}),
 					exportName: imported.exportName,
+					purpose,
 					visited,
 				});
 			}
@@ -1852,6 +1916,7 @@ const getComponentLocationRecursively = ({
 					environment,
 					fileName: resolvedImportPath,
 					exportName: target.exportName,
+					purpose,
 					visited,
 				});
 			} catch {
@@ -1876,15 +1941,17 @@ const getComponentLocationRecursively = ({
 	}
 };
 
-export function resolveCompositionComponentWithFile({
+const resolveCompositionComponentLocation = ({
 	environment,
 	compositionFile,
 	compositionId,
+	purpose,
 }: {
 	environment: CodemodEnvironment;
 	compositionFile: string;
 	compositionId: string;
-}): ResolvedCompositionComponentWithFile {
+	purpose: 'edit' | 'import';
+}): ResolvedCompositionComponentWithFile => {
 	const compositionFileName = environment.resolve(
 		environment.rootDir,
 		compositionFile,
@@ -1910,6 +1977,7 @@ export function resolveCompositionComponentWithFile({
 			environment,
 			fileName: lazyComponentFile,
 			exportName: lazyImport.exportName,
+			purpose,
 			visited: new Set(),
 		});
 	}
@@ -1927,6 +1995,7 @@ export function resolveCompositionComponentWithFile({
 			environment,
 			fileName: compositionFileName,
 			exportName: componentName,
+			purpose,
 			visited: new Set(),
 		});
 	}
@@ -1941,9 +2010,16 @@ export function resolveCompositionComponentWithFile({
 		environment,
 		fileName: importedComponentFile,
 		exportName: importTarget.exportName,
+		purpose,
 		visited: new Set(),
 	});
-}
+};
+
+export const resolveCompositionComponentWithFile = (input: {
+	environment: CodemodEnvironment;
+	compositionFile: string;
+	compositionId: string;
+}) => resolveCompositionComponentLocation({...input, purpose: 'edit'});
 
 const ensureCompositionComponentImport = ({
 	ast,
@@ -1958,11 +2034,22 @@ const ensureCompositionComponentImport = ({
 	destinationFileName: string;
 	environment: CodemodEnvironment;
 }) => {
-	const sourceLocation = resolveCompositionComponentWithFile({
+	const sourceLocation = resolveCompositionComponentLocation({
 		environment,
 		compositionFile,
 		compositionId,
+		purpose: 'import',
 	});
+
+	const sourceAst =
+		sourceLocation.fileName === destinationFileName
+			? ast
+			: parseAstForReadOnly(
+					readSourceFile({environment, fileName: sourceLocation.fileName}),
+				);
+	const absoluteFill =
+		getComponentTiming({ast: sourceAst, exportName: sourceLocation.exportName})
+			?.absoluteFill ?? false;
 
 	if (sourceLocation.fileName === destinationFileName) {
 		if (sourceLocation.exportName === 'default') {
@@ -1977,15 +2064,9 @@ const ensureCompositionComponentImport = ({
 			);
 		}
 
-		return sourceLocation.exportName;
+		return {localName: sourceLocation.exportName, absoluteFill};
 	}
 
-	const sourceAst = parseAstForReadOnly(
-		readSourceFile({
-			environment,
-			fileName: sourceLocation.fileName,
-		}),
-	);
 	if (sourceLocation.exportName === 'default') {
 		const hasDefaultExport = sourceAst.program.body.some((node) => {
 			if (node.type === 'ExportDefaultDeclaration') {
@@ -2052,7 +2133,7 @@ const ensureCompositionComponentImport = ({
 	});
 
 	if (sourceLocation.exportName === 'default') {
-		return ensureDefaultImport({
+		const defaultName = ensureDefaultImport({
 			ast,
 			localName: getAvailableLocalName({
 				ast,
@@ -2060,9 +2141,10 @@ const ensureCompositionComponentImport = ({
 			}),
 			sourcePath,
 		});
+		return {localName: defaultName, absoluteFill};
 	}
 
-	return ensureNamedImport({
+	const localName = ensureNamedImport({
 		ast,
 		importedName: sourceLocation.exportName,
 		sourcePath,
@@ -2071,6 +2153,7 @@ const ensureCompositionComponentImport = ({
 			baseName: sourceLocation.exportName,
 		}),
 	});
+	return {localName, absoluteFill};
 };
 
 // Elements that cannot be described with `createElement()`: SVG markup needs
@@ -2093,18 +2176,19 @@ const createInsertableJsxElement = ({
 	element: PipelineInsertableElement;
 	environment: CodemodEnvironment;
 	from: number | null;
-}): namedTypes.JSXElement => {
+}) => {
 	if (element.type === 'svg') {
-		return createSvgElement({
+		const svg = createSvgElement({
 			environment,
 			from,
 			interactiveLocalName: ensureInteractiveImport(ast),
 			markup: element.markup,
 			position: element.position,
 		});
+		return {jsx: svg, applyDirectly: false};
 	}
 
-	const localName = ensureCompositionComponentImport({
+	const {localName, absoluteFill} = ensureCompositionComponentImport({
 		ast,
 		compositionFile: element.compositionFile,
 		compositionId: element.compositionId,
@@ -2115,7 +2199,22 @@ const createInsertableJsxElement = ({
 		element.serializedResolvedPropsWithCustomSchema,
 	);
 	if (containsFileToken(props)) ensureStaticFileBinding(ast);
-	return createCompositionComponentElement({localName, props});
+	const jsx = createCompositionComponentElement({localName, props});
+	const applyDirectly =
+		absoluteFill &&
+		![
+			'from',
+			'durationInFrames',
+			'name',
+			'width',
+			'height',
+			'style',
+			'loop',
+			'playbackRate',
+			'trimBefore',
+			'freeze',
+		].some((key) => Object.hasOwn(props, key));
+	return {jsx, applyDirectly};
 };
 
 export const insertJsxElementIntoComposition = ({
@@ -2213,7 +2312,7 @@ export const insertJsxElementIntoComposition = ({
 					from,
 				}
 			: wrapInSequence;
-	const elementToInsert = createInsertableJsxElement({
+	const {jsx, applyDirectly} = createInsertableJsxElement({
 		ast,
 		destinationFileName: location.fileName,
 		element,
@@ -2221,16 +2320,15 @@ export const insertJsxElementIntoComposition = ({
 		from,
 	});
 	const finalElementToInsert = sequenceWrapper
-		? createSequenceWrappedElement({
-				child: elementToInsert,
-				dimensions: sequenceWrapper.dimensions,
-				durationInFrames: sequenceWrapper.durationInFrames ?? null,
-				from: sequenceWrapper.from,
-				name: sequenceWrapper.name,
-				position: sequenceWrapper.position,
-				sequenceLocalName: ensureSequenceImport(ast),
+		? applySequenceProps({
+				child: jsx,
+				...sequenceWrapper,
+				sequenceLocalName:
+					applyDirectly && wrapInSequence === null
+						? null
+						: ensureSequenceImport(ast),
 			})
-		: elementToInsert;
+		: jsx;
 	const logLine = addElementToComponentRoot({
 		ast,
 		exportName: location.exportName,
