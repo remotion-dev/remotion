@@ -10,6 +10,7 @@ import {PlayerSeekBar} from './PlayerSeekBar.js';
 import {PlayerTimeLabel} from './PlayerTimeLabel.js';
 import type {RenderVolumeSlider} from './render-volume-slider.js';
 import {useControlsActivity} from './use-hover-state.js';
+import {useKeyboardFocusWithin} from './use-keyboard-focus-within.js';
 import {
 	X_PADDING,
 	useVideoControlsResize,
@@ -153,12 +154,16 @@ export const Controls: React.FC<{
 	renderCustomControls,
 }) => {
 	const playButtonRef = useRef<HTMLButtonElement | null>(null);
+	const ref = useRef<HTMLDivElement | null>(null);
+	const flexRef = useRef<HTMLDivElement | null>(null);
+	const programmaticFocusRef = useRef(false);
 	const [supportsFullscreen, setSupportsFullscreen] = useState(false);
 	const active = useControlsActivity(
 		containerRef,
 		hideControlsWhenPointerDoesntMove,
 		isFullscreen,
 	);
+	const keyboardFocused = useKeyboardFocusWithin(ref, programmaticFocusRef);
 
 	const {maxTimeLabelWidth, displayVerticalVolumeSlider} =
 		useVideoControlsResize({
@@ -199,19 +204,34 @@ export const Controls: React.FC<{
 
 	const containerCss: React.CSSProperties = useMemo(() => {
 		const shouldShow =
-			active || !playing || shouldShowInitially || alwaysShowControls;
+			active ||
+			keyboardFocused ||
+			!playing ||
+			shouldShowInitially ||
+			alwaysShowControls;
 		return {
 			...containerStyle,
 			opacity: Number(shouldShow),
 		};
-	}, [active, shouldShowInitially, playing, alwaysShowControls]);
+	}, [
+		active,
+		keyboardFocused,
+		shouldShowInitially,
+		playing,
+		alwaysShowControls,
+	]);
 
 	useEffect(() => {
 		if (playButtonRef.current && spaceKeyToPlayOrPause) {
 			// This switches focus to play button when player.playing flag changes
-			playButtonRef.current.focus({
-				preventScroll: true,
-			});
+			programmaticFocusRef.current = true;
+			try {
+				playButtonRef.current.focus({
+					preventScroll: true,
+				});
+			} finally {
+				programmaticFocusRef.current = false;
+			}
 		}
 	}, [playing, spaceKeyToPlayOrPause]);
 
@@ -270,9 +290,6 @@ export const Controls: React.FC<{
 	const customControlsElement = renderCustomControls
 		? renderCustomControls()
 		: null;
-
-	const ref = useRef<HTMLDivElement | null>(null);
-	const flexRef = useRef<HTMLDivElement | null>(null);
 
 	const onPointerDownIfContainer: React.PointerEventHandler<HTMLDivElement> =
 		useCallback(
