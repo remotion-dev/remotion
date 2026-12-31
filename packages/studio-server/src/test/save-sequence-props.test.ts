@@ -283,6 +283,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 						schema: captionsSchema,
 						patches: [
 							{
+								type: 'update',
 								index: 0,
 								before: {
 									text: 'First',
@@ -292,7 +293,6 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 									confidence: null,
 									pageBreakAfter: null,
 								},
-								insertAfter: null,
 								changes: {text: 'Updated', pageBreakAfter: true},
 							},
 						],

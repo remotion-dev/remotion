@@ -483,18 +483,18 @@ export const saveSequencePropsHandler: ApiHandler<
 						fileRelativeToRoot: group.fileRelativeToRoot,
 						line: result.editDetails[0].logLine,
 						index: patch.index,
-						oldValueString: changedFields
-							.map(
-								(field) =>
-									`${field}: ${patch.before[field as keyof typeof patch.before]}`,
-							)
-							.join(', '),
-						newValueString: changedFields
-							.map(
-								(field) =>
-									`${field}: ${patch.changes[field as keyof typeof patch.changes]}`,
-							)
-							.join(', '),
+						oldValueString:
+							patch.type === 'delete'
+								? patch.before.text
+								: changedFields
+										.map((field) => `${field}: ${patch.before[field]}`)
+										.join(', '),
+						newValueString:
+							patch.type === 'delete'
+								? 'deleted'
+								: changedFields
+										.map((field) => `${field}: ${patch.changes[field]}`)
+										.join(', '),
 					});
 				}
 			}

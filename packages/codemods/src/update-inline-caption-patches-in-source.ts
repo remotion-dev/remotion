@@ -1,8 +1,15 @@
-import type {Expression, ObjectExpression, ObjectProperty} from '@babel/types';
-import type {CaptionPatch} from '@remotion/studio-shared';
+import type {
+	Expression,
+	ObjectExpression,
+	ObjectProperty,
+	SpreadElement,
+} from '@babel/types';
+import type {CaptionChanges, CaptionPatch} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
 import {findJsxElementNodeAtNodePath} from './sequence-props';
-import {parseAst} from './sequence-props/parse-ast';
+import {parseAstForReadOnly} from './sequence-props/parse-ast';
+import {applySourceEdits, type SourceEdit} from './source-edits';
+import {getEndOfLine, getLineIndent} from './source-style';
 
 const captionKeys = [
 	'text',
@@ -119,107 +126,7 @@ const getReplacementValue = ({
 	return JSON.stringify(value);
 };
 
-const getSourceValueRange = ({
-	input,
-	property,
-	key,
-}: {
-	input: string;
-	property: ObjectProperty;
-	key: string;
-}): {start: number; end: number} => {
-	const line = property.loc?.start.line;
-	if (line === null || line === undefined) {
-		throw new Error(`Could not locate caption ${key} in the source file`);
-	}
-
-	const lines = input.split('\n');
-	const lineStart = lines
-		.slice(0, line - 1)
-		.reduce((length, current) => length + current.length + 1, 0);
-	const sourceLine = lines[line - 1];
-	if (sourceLine === undefined) {
-		throw new Error(`Could not locate caption ${key} in the source file`);
-	}
-
-	const keyStart = sourceLine.indexOf(key);
-	const valueStart = sourceLine.indexOf(':', keyStart) + 1;
-	const rawValue: string =
-		property.value.type === 'StringLiteral' &&
-		typeof property.value.extra?.raw === 'string'
-			? property.value.extra.raw
-			: property.value.type === 'StringLiteral'
-				? JSON.stringify(property.value.value)
-				: String(getStaticValue(property.value as Expression));
-	const valueOffset = sourceLine.indexOf(rawValue, valueStart);
-	if (keyStart === -1 || valueOffset === -1) {
-		throw new Error(`Could not locate caption ${key} in the source file`);
-	}
-
-	return {
-		start: lineStart + valueOffset,
-		end: lineStart + valueOffset + rawValue.length,
-	};
-};
-
-const getObjectSourceRange = ({
-	input,
-	caption,
-}: {
-	input: string;
-	caption: ObjectExpression;
-}): {
-	start: number;
-	end: number;
-	lastPropertyKey: string;
-	lastPropertyValue: {start: number; end: number};
-} => {
-	const firstProperty = caption.properties.find(
-		(property): property is ObjectProperty =>
-			property.type === 'ObjectProperty',
-	);
-	const lastProperty = caption.properties
-		.slice()
-		.reverse()
-		.find(
-			(property): property is ObjectProperty =>
-				property.type === 'ObjectProperty',
-		);
-	if (!firstProperty || !lastProperty) {
-		throw new Error('Captions must have static object properties to be edited');
-	}
-
-	const firstPropertyKey = getPropertyKey(firstProperty);
-	const lastPropertyKey = getPropertyKey(lastProperty);
-	if (firstPropertyKey === null || lastPropertyKey === null) {
-		throw new Error('Captions must have static object properties to be edited');
-	}
-
-	const firstPropertyValue = getSourceValueRange({
-		input,
-		property: firstProperty,
-		key: firstPropertyKey,
-	});
-	const lastPropertyValue = getSourceValueRange({
-		input,
-		property: lastProperty,
-		key: lastPropertyKey,
-	});
-	const start = input.lastIndexOf('{', firstPropertyValue.start);
-	const closingBrace = input.indexOf('}', lastPropertyValue.end);
-	if (start === -1 || closingBrace === -1) {
-		throw new Error('Could not locate a caption in the source file');
-	}
-
-	return {
-		start,
-		end: closingBrace + 1,
-		lastPropertyKey,
-		lastPropertyValue,
-	};
-};
-
-const getPropertyInsertionReplacements = ({
+const getPropertyInsertionEdits = ({
 	input,
 	caption,
 	key,
@@ -229,92 +136,60 @@ const getPropertyInsertionReplacements = ({
 	caption: ObjectExpression;
 	key: CaptionKey;
 	value: string | number | boolean | null;
-}): SourceReplacement[] => {
-	const {
-		start: openingBrace,
-		end,
-		lastPropertyKey,
-		lastPropertyValue,
-	} = getObjectSourceRange({input, caption});
-	const closingBrace = end - 1;
-
-	const objectSource = input.slice(openingBrace, closingBrace + 1);
-	if (!objectSource.includes('\n')) {
-		const currentProperties = input.slice(openingBrace + 1, closingBrace);
-		const separator =
-			currentProperties.trim() === ''
-				? ''
-				: currentProperties.trimEnd().endsWith(',')
-					? ' '
-					: ', ';
+}): SourceEdit[] => {
+	const closingBrace = caption.end! - 1;
+	const lastProperty = caption.properties[caption.properties.length - 1];
+	const closingLineStart = input.lastIndexOf('\n', closingBrace - 1) + 1;
+	const hasTrailingComma = typeof caption.extra?.trailingComma === 'number';
+	if (lastProperty.end! > closingLineStart) {
 		return [
 			{
 				start: closingBrace,
 				end: closingBrace,
-				value: `${separator}${key}: ${String(value)}`,
+				replacement: `${hasTrailingComma ? ' ' : ', '}${key}: ${String(value)}`,
 			},
 		];
 	}
 
-	const propertyLineStart =
-		input.lastIndexOf('\n', lastPropertyValue.start - 1) + 1;
-	const propertyLine = input.slice(
-		propertyLineStart,
-		input.indexOf('\n', propertyLineStart),
-	);
-	const keyOffset = propertyLine.indexOf(lastPropertyKey);
-	if (keyOffset === -1) {
-		throw new Error(`Could not locate caption ${key} in the source file`);
-	}
-
-	const propertyIndent = propertyLine.slice(0, keyOffset);
-	const closingLineStart = input.lastIndexOf('\n', closingBrace - 1) + 1;
-	const replacements: SourceReplacement[] = [
+	const propertyIndent = getLineIndent({input, offset: lastProperty.start!});
+	const edits: SourceEdit[] = [
 		{
 			start: closingLineStart,
 			end: closingLineStart,
-			value: `${propertyIndent}${key}: ${String(value)},\n`,
+			replacement: `${propertyIndent}${key}: ${String(value)},${getEndOfLine(input)}`,
 		},
 	];
 
-	if (!input.slice(lastPropertyValue.end, closingBrace).includes(',')) {
-		replacements.push({
-			start: lastPropertyValue.end,
-			end: lastPropertyValue.end,
-			value: ',',
+	if (!hasTrailingComma) {
+		edits.push({
+			start: lastProperty.end!,
+			end: lastProperty.end!,
+			replacement: ',',
 		});
 	}
 
-	return replacements;
+	return edits;
 };
 
 const updateCaption = ({
 	input,
 	caption,
-	patch,
+	index,
+	changes,
 }: {
 	input: string;
 	caption: ObjectExpression;
-	patch: CaptionPatch;
-}): {changedFields: string[]; replacements: SourceReplacement[]} => {
-	const current = getStaticCaption(caption);
-	if (!captionKeys.every((key) => current[key] === patch.before[key])) {
-		throw new Error(
-			`Caption ${patch.index} changed in the source file before this edit could be saved`,
-		);
+	index: number;
+	changes: CaptionChanges;
+}): {changedFields: CaptionKey[]; edits: SourceEdit[]} => {
+	const changedKeys = Object.keys(changes);
+	if (!changedKeys.every(isCaptionKey)) {
+		throw new Error('Unknown caption field');
 	}
 
-	const changedKeys = Object.keys(patch.changes);
-	if (
-		(changedKeys.length === 0 && patch.insertAfter === null) ||
-		!changedKeys.every(isCaptionKey)
-	) {
-		throw new Error('Caption patches must change at least one caption field');
-	}
-
-	const replacements: SourceReplacement[] = [];
+	const edits: SourceEdit[] = [];
 	for (const key of changedKeys) {
-		const value = patch.changes[key];
+		const value = changes[key];
 		if (
 			(key === 'text' && typeof value !== 'string') ||
 			((key === 'startMs' || key === 'endMs') &&
@@ -336,8 +211,8 @@ const updateCaption = ({
 		});
 		if (!property || property.type !== 'ObjectProperty') {
 			if (key === 'pageBreakAfter' && typeof value === 'boolean') {
-				replacements.push(
-					...getPropertyInsertionReplacements({
+				edits.push(
+					...getPropertyInsertionEdits({
 						input,
 						caption,
 						key,
@@ -347,27 +222,29 @@ const updateCaption = ({
 				continue;
 			}
 
-			throw new Error(`Caption ${patch.index} is missing ${key}`);
+			throw new Error(`Caption ${index} is missing ${key}`);
 		}
 
-		const {start, end} = getSourceValueRange({input, property, key});
-		replacements.push({
-			start,
-			end,
-			value: getReplacementValue({
+		edits.push({
+			start: property.value.start!,
+			end: property.value.end!,
+			replacement: getReplacementValue({
 				value: value as string | number | boolean | null,
 				previous: property.value as Expression,
 			}),
 		});
 	}
 
-	return {changedFields: changedKeys, replacements};
+	return {changedFields: changedKeys, edits};
 };
 
-type SourceReplacement = {
-	start: number;
-	end: number;
-	value: string;
+const getCaptionStart = (caption: Expression | SpreadElement) => {
+	return (
+		caption.leadingComments?.[0]?.start ??
+		(typeof caption.extra?.parenStart === 'number'
+			? caption.extra.parenStart
+			: caption.start!)
+	);
 };
 
 export const updateInlineCaptionPatches = ({
@@ -378,12 +255,12 @@ export const updateInlineCaptionPatches = ({
 	input: string;
 	nodePath: SequenceNodePath;
 	patches: CaptionPatch[];
-}): {output: string; logLine: number; changedFields: string[][]} => {
+}): {output: string; logLine: number; changedFields: CaptionKey[][]} => {
 	if (patches.length === 0) {
 		throw new Error('Expected at least one caption patch');
 	}
 
-	const ast = parseAst(input);
+	const ast = parseAstForReadOnly(input);
 	const jsxElement = findJsxElementNodeAtNodePath(ast, nodePath);
 	if (!jsxElement) {
 		throw new Error(
@@ -406,9 +283,11 @@ export const updateInlineCaptionPatches = ({
 		throw new Error('Captions must be an inline JSX array to edit them');
 	}
 
-	const captions = captionsAttribute.value.expression.elements;
-	const changedFields: string[][] = [];
-	const replacements: SourceReplacement[] = [];
+	const array = captionsAttribute.value.expression;
+	const captions = array.elements;
+	const deleted = new Set<number>();
+	const changedFields: CaptionKey[][] = [];
+	const edits: SourceEdit[] = [];
 	for (const patch of patches) {
 		if (!Number.isInteger(patch.index) || patch.index < 0) {
 			throw new Error('Caption patch index must be a non-negative integer');
@@ -419,12 +298,37 @@ export const updateInlineCaptionPatches = ({
 			throw new Error(`Could not find inline caption ${patch.index}`);
 		}
 
-		const result = updateCaption({input, caption, patch});
-		changedFields.push(result.changedFields);
-		replacements.push(...result.replacements);
+		const current = getStaticCaption(caption);
+		if (!captionKeys.every((key) => current[key] === patch.before[key])) {
+			throw new Error(
+				`Caption ${patch.index} changed in the source file before this edit could be saved`,
+			);
+		}
 
-		if (patch.insertAfter !== null) {
-			const current = getStaticCaption(caption);
+		if (patch.type === 'delete') {
+			deleted.add(patch.index);
+			changedFields.push([]);
+			continue;
+		}
+
+		if (patch.type !== 'update' && patch.type !== 'split') {
+			throw new Error('Unknown caption patch type');
+		}
+
+		const result = updateCaption({
+			input,
+			caption,
+			index: patch.index,
+			changes: patch.changes,
+		});
+		if (patch.type === 'update' && result.changedFields.length === 0) {
+			throw new Error('Caption updates must change at least one caption field');
+		}
+
+		changedFields.push(result.changedFields);
+		edits.push(...result.edits);
+
+		if (patch.type === 'split') {
 			if (
 				current.pageBreakAfter !== null &&
 				patch.insertAfter.pageBreakAfter === null
@@ -437,68 +341,85 @@ export const updateInlineCaptionPatches = ({
 			const insertedCaption = updateCaption({
 				input,
 				caption,
-				patch: {
-					index: patch.index + 1,
-					before: patch.before,
-					changes: {
-						text: patch.insertAfter.text,
-						startMs: patch.insertAfter.startMs,
-						endMs: patch.insertAfter.endMs,
-						timestampMs: patch.insertAfter.timestampMs,
-						confidence: patch.insertAfter.confidence,
-						...(patch.insertAfter.pageBreakAfter === null
-							? {}
-							: {pageBreakAfter: patch.insertAfter.pageBreakAfter}),
-					},
-					insertAfter: null,
+				index: patch.index + 1,
+				changes: {
+					text: patch.insertAfter.text,
+					startMs: patch.insertAfter.startMs,
+					endMs: patch.insertAfter.endMs,
+					timestampMs: patch.insertAfter.timestampMs,
+					confidence: patch.insertAfter.confidence,
+					...(patch.insertAfter.pageBreakAfter === null
+						? {}
+						: {pageBreakAfter: patch.insertAfter.pageBreakAfter}),
 				},
 			});
-			const {start: captionStart, end: captionEnd} = getObjectSourceRange({
-				input,
-				caption,
+			const captionStart = caption.start!;
+			const captionEnd = caption.end!;
+			const insertedSource = applySourceEdits({
+				input: input.slice(captionStart, captionEnd),
+				edits: insertedCaption.edits.map(({start, end, replacement}) => ({
+					start: start - captionStart,
+					end: end - captionStart,
+					replacement,
+				})),
 			});
-			const arrayLocation = captionsAttribute.value.expression.loc;
-			if (!arrayLocation) {
-				throw new Error('Could not locate the inline caption to insert after');
-			}
-
-			const captionSource = input.slice(captionStart, captionEnd);
-			const insertedSource = insertedCaption.replacements
-				.sort((a, b) => b.start - a.start)
-				.reduce((currentSource, replacement) => {
-					const start = replacement.start - captionStart;
-					const end = replacement.end - captionStart;
-					return (
-						currentSource.slice(0, start) +
-						replacement.value +
-						currentSource.slice(end)
-					);
-				}, captionSource);
-			const closingLineStart = input.lastIndexOf('\n', captionEnd - 1) + 1;
-			const indentation =
-				input.slice(closingLineStart, captionEnd - 1).match(/^\s*/)?.[0] ?? '';
-			const arrayIsMultiline =
-				arrayLocation.start.line !== arrayLocation.end.line;
-			const hasTrailingComma = input[captionEnd] === ',';
-			replacements.push({
-				start: captionEnd + (hasTrailingComma ? 1 : 0),
-				end: captionEnd + (hasTrailingComma ? 1 : 0),
-				value: arrayIsMultiline
-					? `${hasTrailingComma ? '' : ','}\n${indentation}${insertedSource},`
-					: `${hasTrailingComma ? '' : ','} ${insertedSource},`,
+			const separator =
+				array.loc!.start.line === array.loc!.end.line
+					? ', '
+					: `,${getEndOfLine(input)}${getLineIndent({input, offset: captionStart})}`;
+			edits.push({
+				start: captionEnd,
+				end: captionEnd,
+				replacement: separator + insertedSource,
 			});
 		}
 	}
 
-	const output = replacements
-		.sort((a, b) => b.start - a.start)
-		.reduce(
-			(current, replacement) =>
-				current.slice(0, replacement.start) +
-				replacement.value +
-				current.slice(replacement.end),
-			input,
-		);
+	for (const first of deleted) {
+		if (deleted.has(first - 1)) {
+			continue;
+		}
+
+		let last = first;
+		while (deleted.has(last + 1)) {
+			last++;
+		}
+
+		const previous = captions[first - 1];
+		const next = captions[last + 1];
+		if (next === null || previous === null) {
+			throw new Error('Cannot delete captions from a sparse array');
+		}
+
+		let start: number;
+		let end: number;
+		if (next) {
+			start = getCaptionStart(captions[first]!);
+			end = getCaptionStart(next);
+		} else if (previous) {
+			const comma = ast.tokens?.find(
+				(token) => token.start >= previous.end! && token.type.label === ',',
+			);
+			if (!comma) {
+				throw new Error(
+					'Could not locate the comma before the deleted caption',
+				);
+			}
+
+			start = comma.start;
+			end =
+				typeof array.extra?.trailingComma === 'number'
+					? array.extra.trailingComma
+					: input.slice(0, array.end! - 1).trimEnd().length;
+		} else {
+			start = array.start! + 1;
+			end = array.end! - 1;
+		}
+
+		edits.unshift({start, end, replacement: ''});
+	}
+
+	const output = applySourceEdits({input, edits});
 
 	return {
 		output,

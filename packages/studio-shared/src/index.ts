@@ -39,6 +39,7 @@ export {
 	CanUpdateSequencePropsRequest,
 	CancelRenderRequest,
 	CancelRenderResponse,
+	CaptionChanges,
 	CaptionPatch,
 	CompositionComponentInfoRequest,
 	CompositionComponentInfoResponse,

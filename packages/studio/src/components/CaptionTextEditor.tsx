@@ -10,6 +10,10 @@ import {
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {EnterIcon} from '../icons/enter';
 import {ActionTooltip} from './ActionTooltip';
+import {
+	ContextMenuForTarget,
+	type ContextMenuItemsFactory,
+} from './ContextMenu';
 import {InlineAction} from './InlineAction';
 import {INSPECTOR_CONTROL_MARGIN} from './InspectorPanelLayout';
 import {RemotionInput} from './NewComposition/RemInput';
@@ -46,6 +50,7 @@ const timing: React.CSSProperties = {
 	fontVariantNumeric: 'tabular-nums',
 	lineHeight: '16px',
 	textAlign: 'right',
+	userSelect: 'none',
 	whiteSpace: 'nowrap',
 };
 
@@ -65,7 +70,9 @@ const formatMilliseconds = (milliseconds: number): number => {
 export const CaptionTextEditor: React.FC<{
 	readonly captions: Caption[];
 	readonly onChange: (captions: Caption[]) => void;
-	readonly onSave: ((captions: Caption[]) => void) | null;
+	readonly onSave:
+		| ((captions: Caption[], deletedIndex: number | null) => void)
+		| null;
 	readonly onCancel: (() => void) | null;
 	readonly readOnly: boolean;
 }> = React.memo(({captions, onChange, onSave, onCancel, readOnly}) => {
@@ -96,7 +103,7 @@ export const CaptionTextEditor: React.FC<{
 		}
 
 		dirtyRef.current = false;
-		latestRef.current.onSave?.(latestRef.current.captions);
+		latestRef.current.onSave?.(latestRef.current.captions, null);
 	}, []);
 
 	useEffect(() => {
@@ -148,6 +155,52 @@ export const CaptionTextEditor: React.FC<{
 			updateCaption(index, {pageBreakAfter});
 		},
 		[updateCaption],
+	);
+
+	const getContextMenuItems = useCallback<ContextMenuItemsFactory>(
+		(event) => {
+			if (!(event.target instanceof Element)) {
+				return false;
+			}
+
+			const captionRow = event.target.closest<HTMLElement>(
+				'[data-caption-row-index]',
+			);
+			if (!captionRow) {
+				return false;
+			}
+
+			listRef.current
+				?.querySelector<HTMLInputElement>('[data-caption-index]:focus')
+				?.blur();
+			const index = Number(captionRow.dataset.captionRowIndex);
+			const caption = latestRef.current.captions[index];
+
+			return [
+				{
+					type: 'item',
+					id: 'delete-caption',
+					label: 'Delete caption',
+					value: 'delete-caption',
+					keyHint: null,
+					leftItem: null,
+					quickSwitcherLabel: null,
+					subMenu: null,
+					onClick: () => {
+						const {current} = latestRef;
+						if (current.captions[index] !== caption) {
+							return;
+						}
+
+						const nextCaptions = current.captions.filter((_, i) => i !== index);
+						current.captions = nextCaptions;
+						onChange(nextCaptions);
+						current.onSave?.(nextCaptions, index);
+					},
+				},
+			];
+		},
+		[onChange],
 	);
 
 	const focusSibling = useCallback((index: number) => {
@@ -228,6 +281,12 @@ export const CaptionTextEditor: React.FC<{
 
 	return (
 		<div style={container}>
+			{readOnly ? null : (
+				<ContextMenuForTarget
+					triggerRef={listRef}
+					getItems={getContextMenuItems}
+				/>
+			)}
 			<div ref={listRef} style={list}>
 				{captions.length === 0 ? <div style={empty}>No captions</div> : null}
 				{captionRows.map(({caption, key}, index) => {

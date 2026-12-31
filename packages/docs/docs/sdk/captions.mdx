@@ -159,10 +159,10 @@ const result = updateInlineCaptionPatches({
   node,
   patches: [
     {
+      type: 'update',
       index: 3,
       before: {...caption, pageBreakAfter: caption.pageBreakAfter ?? null},
       changes: {text: ' world'},
-      insertAfter: null,
     },
   ],
 });
