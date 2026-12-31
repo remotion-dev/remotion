@@ -929,9 +929,9 @@ export const config = {
 	// Vercel extracts these commands before evaluating this file; keep them literal
 	// and the dashboard Install Command in sync. Avoid its preinstalled Bun.
 	installCommand:
-		'bash -eo pipefail -c \'export BUN_INSTALL="$HOME/.bun-remotion-1.4.3"; test -x "$BUN_INSTALL/bin/bun" || curl -fsSL https://bun.com/install | bash -s bun-v1.4.3; ln -sf bun "$BUN_INSTALL/bin/bunx"; export PATH="$BUN_INSTALL/bin:$PATH"; bun install\'',
+		'bash -eo pipefail -c \'export BUN_INSTALL="$HOME/.bun-remotion-1.5.0"; test -x "$BUN_INSTALL/bin/bun" || curl -fsSL https://bun.com/install | bash -s bun-v1.5.0; ln -sf bun "$BUN_INSTALL/bin/bunx"; export PATH="$BUN_INSTALL/bin:$PATH"; bun install\'',
 	buildCommand:
-		'cd .. && PATH="$HOME/.bun-remotion-1.4.3/bin:$PATH" timeout 20m "$HOME/.bun-remotion-1.4.3/bin/bunx" turbo run build-docs --filter=docs --no-update-notifier --concurrency=2',
+		'cd .. && PATH="$HOME/.bun-remotion-1.5.0/bin:$PATH" timeout 20m "$HOME/.bun-remotion-1.5.0/bin/bunx" turbo run build-docs --filter=docs --no-update-notifier --concurrency=2',
 	...deploymentConfig,
 	routes: transformed.routes?.map((route) =>
 		'dest' in route && route.dest?.startsWith(accountOrigin)

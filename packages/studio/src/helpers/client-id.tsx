@@ -133,11 +133,23 @@ export const PreviewServerConnection: React.FC<{
 			}
 
 			if (newEvent.type === 'new-public-folder') {
+				// Keep cached detection results for files that did not change.
+				const previous = new Map(
+					window.remotion_staticFiles.map((file) => [file.name, file]),
+				);
 				const payload: WatchRemotionStaticFilesPayload = {
-					files: newEvent.files,
+					files: newEvent.files.map((file) => {
+						const existing = previous.get(file.name);
+						return existing &&
+							existing.src === file.src &&
+							existing.lastModified === file.lastModified &&
+							existing.sizeInBytes === file.sizeInBytes
+							? existing
+							: file;
+					}),
 				};
 
-				window.remotion_staticFiles = newEvent.files;
+				window.remotion_staticFiles = payload.files;
 				window.remotion_publicFolderExists = newEvent.folderExists;
 
 				window.dispatchEvent(

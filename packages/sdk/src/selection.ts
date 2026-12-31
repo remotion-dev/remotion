@@ -16,6 +16,11 @@ export type EditorSelectionItem =
 			readonly nodePathInfo: SequenceNodePathInfo;
 	  }
 	| {
+			readonly type: 'marker-prop';
+			readonly nodePathInfo: SequenceNodePathInfo;
+			readonly key: 'children';
+	  }
+	| {
 			readonly type: 'sequence-prop';
 			readonly nodePathInfo: SequenceNodePathInfo;
 			readonly key: string;
@@ -83,6 +88,16 @@ export const getEditorSequenceSelectionKey = (
 	nodePathInfo: SequenceNodePathInfo,
 ): string => getEditorNodePathInfoKey({...nodePathInfo, auxiliaryKeys: []});
 
+export const isMarkerSelection = (item: EditorSelectionItem) =>
+	item.type === 'marker' || item.type === 'marker-prop';
+
+export const getOwningMarker = (
+	item: Extract<EditorSelectionItem, {type: 'marker' | 'marker-prop'}>,
+): Extract<EditorSelectionItem, {type: 'marker'}> =>
+	item.type === 'marker'
+		? item
+		: {type: 'marker', nodePathInfo: item.nodePathInfo};
+
 export const getEditorSelectionItemKey = (
 	item: EditorSelectionItem,
 ): string => {
@@ -93,6 +108,8 @@ export const getEditorSelectionItemKey = (
 			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.sequence`;
 		case 'marker':
 			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.marker`;
+		case 'marker-prop':
+			return `${getEditorSequenceSelectionKey(item.nodePathInfo)}.marker-prop.${item.key}`;
 		case 'sequence-prop':
 			return `${getEditorSequenceSelectionKey(
 				item.nodePathInfo,
@@ -210,13 +227,24 @@ export const getEditorSelectionAfterInteraction = ({
 	readonly allSelectableItems: readonly EditorSelectionItem[];
 }): EditorSelectionSnapshot => {
 	const {mode} = interaction;
-	const {selectedItems, anchor: previousAnchor} = currentState;
+	let {selectedItems, anchor: previousAnchor} = currentState;
 	const clickedType = getEditorSelectionType(clickedItem);
 	if (clickedType === 'guide') {
 		return {
 			selectedItems: [clickedItem],
 			anchor: clickedItem,
 		};
+	}
+
+	// Extending a marker selection acts on the marker that owns the comment.
+	if (clickedType === 'marker' && mode !== 'replace') {
+		if (previousAnchor?.type === 'marker-prop') {
+			previousAnchor = getOwningMarker(previousAnchor);
+		}
+
+		selectedItems = selectedItems.map((item) =>
+			item.type === 'marker-prop' ? getOwningMarker(item) : item,
+		);
 	}
 
 	const nextAnchor = getEditorSelectionAnchor(

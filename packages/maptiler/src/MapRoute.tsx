@@ -1,13 +1,4 @@
-import type {GeoJSONSource, Map as MapTilerMap} from '@maptiler/sdk';
-import {length as getLineLength, lineSliceAlong, lineString} from '@turf/turf';
-import {
-	useContext,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useState,
-	type FC,
-} from 'react';
+import {useContext, type FC} from 'react';
 import {
 	Interactive,
 	Freeze,
@@ -17,10 +8,9 @@ import {
 	type InteractivePremountProps,
 	type InteractivitySchema,
 	type SequenceControls,
-	useDelayRender,
 } from 'remotion';
+import {MapLineDrawing} from './MapLineDrawing';
 import {MapTilerContext} from './MapTilerContext';
-import {useMapPremounting} from './use-map-premounting';
 
 export type MapRouteFeature = {
 	type: 'Feature';
@@ -75,184 +65,6 @@ const mapRouteSchema = {
 		hiddenFromList: false,
 	},
 } as const satisfies InteractivitySchema;
-
-type MapRouteDrawingProps = Pick<
-	MapRouteProps,
-	'feature' | 'glow' | 'id' | 'progress' | 'strokeColor' | 'strokeWidth'
->;
-
-const MapRouteDrawing = ({
-	feature,
-	glow = 0.72,
-	id,
-	progress = 1,
-	strokeColor = '#006cff',
-	strokeWidth = 9,
-}: MapRouteDrawingProps) => {
-	const {map} = useContext(MapTilerContext);
-	const videoEnabled = Internals.useVideoEnabled();
-	const {continueRender, delayRender} = useDelayRender();
-	const [readyMap, setReadyMap] = useState<MapTilerMap | null>(null);
-	const isReady = map !== null && readyMap === map;
-	useLayoutEffect(() => {
-		if (isReady || !videoEnabled) {
-			return;
-		}
-
-		const handle = delayRender(`Loading ${feature.properties.name} route`);
-		return () => continueRender(handle);
-	}, [
-		continueRender,
-		delayRender,
-		feature.properties.name,
-		isReady,
-		videoEnabled,
-	]);
-	const route = useMemo(
-		() => lineString(feature.geometry.coordinates),
-		[feature],
-	);
-	const routeLength = useMemo(() => getLineLength(route), [route]);
-	const sourceId = `${id}-route`;
-	const glowLayerId = `${id}-route-glow`;
-	const applyPremountVisibility = useMapPremounting(() => [
-		sourceId,
-		glowLayerId,
-	]);
-
-	useLayoutEffect(() => {
-		if (!map || !map.style) {
-			return;
-		}
-
-		if (!map.getSource(sourceId)) {
-			map.addSource(sourceId, {
-				data: lineSliceAlong(route, 0, 0.001),
-				type: 'geojson',
-			});
-		}
-
-		if (!map.getLayer(glowLayerId)) {
-			map.addLayer({
-				id: glowLayerId,
-				layout: {'line-cap': 'round', 'line-join': 'round'},
-				paint: {
-					'line-blur': 8,
-					'line-color': '#ffffff',
-					'line-opacity': glow,
-					'line-opacity-transition': {delay: 0, duration: 0},
-					'line-width': 22,
-				},
-				source: sourceId,
-				type: 'line',
-			});
-		}
-
-		map.setPaintProperty(
-			glowLayerId,
-			'line-opacity',
-			Math.min(1, Math.max(0, glow)),
-		);
-
-		if (!map.getLayer(sourceId)) {
-			map.addLayer({
-				id: sourceId,
-				layout: {'line-cap': 'round', 'line-join': 'round'},
-				paint: {
-					'line-color': strokeColor,
-					'line-color-transition': {delay: 0, duration: 0},
-					'line-opacity': 1,
-					'line-width': strokeWidth,
-					'line-width-transition': {delay: 0, duration: 0},
-				},
-				source: sourceId,
-				type: 'line',
-			});
-		}
-
-		map.setPaintProperty(sourceId, 'line-color', strokeColor);
-		map.setPaintProperty(sourceId, 'line-width', strokeWidth);
-
-		applyPremountVisibility();
-		const onIdle = () => setReadyMap(map);
-		map.once('idle', onIdle);
-		map.triggerRepaint();
-		return () => {
-			map.off('idle', onIdle);
-		};
-	}, [
-		applyPremountVisibility,
-		continueRender,
-		glow,
-		glowLayerId,
-		map,
-		route,
-		sourceId,
-		strokeColor,
-		strokeWidth,
-	]);
-
-	useLayoutEffect(() => {
-		if (!isReady || !map || !map.style) {
-			return;
-		}
-
-		const frameHandle = delayRender(`Drawing ${feature.properties.name} route`);
-
-		(map.getSource(sourceId) as GeoJSONSource).setData(
-			lineSliceAlong(
-				route,
-				0,
-				Math.max(0.001, routeLength * Math.min(1, Math.max(0, progress))),
-			),
-		);
-		const onIdle = () => continueRender(frameHandle);
-		map.once('idle', onIdle);
-		map.triggerRepaint();
-		return () => {
-			map.off('idle', onIdle);
-			continueRender(frameHandle);
-		};
-	}, [
-		continueRender,
-		delayRender,
-		feature.properties.name,
-		isReady,
-		map,
-		progress,
-		route,
-		routeLength,
-		sourceId,
-	]);
-
-	useEffect(() => {
-		if (!map) {
-			return;
-		}
-
-		return () => {
-			if (!map.style) {
-				return;
-			}
-
-			if (map.getLayer(sourceId)) {
-				map.removeLayer(sourceId);
-			}
-
-			if (map.getLayer(glowLayerId)) {
-				map.removeLayer(glowLayerId);
-			}
-
-			if (map.getSource(sourceId)) {
-				map.removeSource(sourceId);
-			}
-
-			map.triggerRepaint();
-		};
-	}, [glowLayerId, map, sourceId]);
-
-	return null;
-};
 
 const MapRouteBounds: FC<{readonly feature: MapRouteFeature}> = ({feature}) => {
 	const {map} = useContext(MapTilerContext);
@@ -348,8 +160,10 @@ const MapRouteInner: FC<MapRouteProps> = ({
 				_remotionInternalIsPostmounting={postmountingActive}
 			>
 				<>
-					<MapRouteDrawing
+					<MapLineDrawing
 						feature={feature}
+						fill={null}
+						fillColor={null}
 						glow={glow}
 						id={id}
 						progress={progress}

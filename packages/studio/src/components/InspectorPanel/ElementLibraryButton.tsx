@@ -14,7 +14,7 @@ export const ElementLibraryButton: React.FC = () => {
 		<InspectorQuickAction
 			disabled={false}
 			iconContainerStyle={largeInspectorActionIconContainerStyle}
-			onClick={openElementsLibrary}
+			onClick={() => openElementsLibrary(null)}
 			renderIcon={(color) => (
 				<BrowseElementsIcon
 					color={color}

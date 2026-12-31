@@ -43,14 +43,14 @@ test('Should be able to track without host', async () => {
 	});
 });
 
-test('Should reject invalid API key', () => {
+test('Should reject invalid API key', async () => {
 	const result = registerUsageEvent({
 		apiKey: 'rm_pub_1dd719b',
 		host: 'http://localhost:50955',
 		succeeded: true,
 		event: 'web-render',
 	});
-	expect(result).rejects.toThrowError(/Invalid API key/);
+	await expect(result).rejects.toThrowError(/Invalid API key/);
 });
 
 test('Should reject invalid secret API key', async () => {
@@ -60,17 +60,17 @@ test('Should reject invalid secret API key', async () => {
 		succeeded: true,
 		event: 'web-render',
 	});
-	expect(result).rejects.toThrowError(
+	await expect(result).rejects.toThrowError(
 		/Secret API key passed - use public key instead/,
 	);
 });
 
-test('should require secret key for usage', () => {
+test('should require secret key for usage', async () => {
 	const result = getUsage({
 		apiKey: 'rm_pub_1dd7193534bbe72571b55bd43926654ddaaca3dd6f07772b',
 		since: null,
 	});
-	expect(result).rejects.toThrowError(/Public API key/);
+	await expect(result).rejects.toThrowError(/Public API key/);
 });
 
 test('should be able to get usage', async () => {
@@ -87,11 +87,13 @@ test('should be able to get usage', async () => {
 	expect(result.cloudRenders.failed).toBeGreaterThanOrEqual(0);
 });
 
-test('should not be able to get usage older than 90 says', () => {
+test('should not be able to get usage older than 90 says', async () => {
 	const result = getUsage({
 		apiKey: 'rm_sec_7cef7338672c2b474729ac081134a6ded7dc360baf0068fe',
 		since: new Date().getTime() - 1000 * 60 * 60 * 24 * 700,
 	});
 
-	expect(result).rejects.toThrowError(/Cannot query usage older than 90 days/);
+	await expect(result).rejects.toThrowError(
+		/Cannot query usage older than 90 days/,
+	);
 });

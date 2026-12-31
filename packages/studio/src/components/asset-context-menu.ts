@@ -1,10 +1,14 @@
+import type {AssetType} from '@remotion/sdk';
 import {useCallback, useContext} from 'react';
+import type {CanvasContent} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {getStaticFiles} from '../api/get-static-files';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {copyText} from '../helpers/copy-text';
+import {getStaticAsset} from '../helpers/detect-asset';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getAssetPreviewType} from '../helpers/get-preview-file-type';
 import {openInRemotionConvert} from '../helpers/open-in-remotion-convert';
 import {SetSelectedModalContext} from '../state/modals';
 import type {ComboboxValue} from './NewComposition/ComboBox';
@@ -38,6 +42,7 @@ export const getAssetActionAvailability = ({
 
 export const getAssetContextMenuItems = ({
 	relativePath,
+	assetType,
 	fileManagerName,
 	copyFileName,
 	copyStaticFilePath,
@@ -51,6 +56,7 @@ export const getAssetContextMenuItems = ({
 	mutationsDisabled,
 }: {
 	relativePath: string;
+	assetType: AssetType | null;
 	fileManagerName: string;
 	copyFileName: () => void;
 	copyStaticFilePath: () => void;
@@ -63,7 +69,7 @@ export const getAssetContextMenuItems = ({
 	fileExplorerDisabled: boolean;
 	mutationsDisabled: boolean;
 }): ComboboxValue[] => {
-	const previewFileType = getPreviewFileType(relativePath);
+	const previewFileType = getAssetPreviewType(relativePath, assetType);
 	const canOpenInConvert =
 		previewFileType === 'audio' || previewFileType === 'video';
 	const items: (ComboboxValue | null)[] = [
@@ -170,9 +176,11 @@ export const getAssetContextMenuItems = ({
 export const useAssetContextMenuItems = ({
 	relativePath,
 	readOnlyStudio,
+	openItem,
 }: {
 	relativePath: string | null;
 	readOnlyStudio: boolean;
+	openItem: ((content: CanvasContent) => ComboboxValue) | null;
 }) => {
 	const fileManagerName = getFileManagerName(
 		window.remotion_fileSystemPlatform,
@@ -268,13 +276,45 @@ export const useAssetContextMenuItems = ({
 		});
 	}, [relativePath, setSelectedModal]);
 
-	const getContextMenuItems = useCallback((): ComboboxValue[] => {
+	const getContextMenuItems = useCallback(async (): Promise<
+		ComboboxValue[]
+	> => {
 		if (relativePath === null) {
 			return [];
 		}
 
-		return getAssetContextMenuItems({
+		const file = getStaticFiles()?.find((entry) => entry.name === relativePath);
+		let assetType: AssetType | null = null;
+		if (file) {
+			// Keep copy and rename available even when probing a slow source.
+			let dismissed = false;
+			const dismiss = () => {
+				dismissed = true;
+			};
+
+			window.addEventListener('pointerdown', dismiss, true);
+			window.addEventListener('keydown', dismiss, true);
+			let timer: number | undefined;
+			const fallback = new Promise<null>((resolve) => {
+				timer = window.setTimeout(() => resolve(null), 250);
+			});
+			const asset = await Promise.race([
+				getStaticAsset(file).catch(() => null),
+				fallback,
+			]);
+			window.clearTimeout(timer);
+			window.removeEventListener('pointerdown', dismiss, true);
+			window.removeEventListener('keydown', dismiss, true);
+			if (dismissed) {
+				return [];
+			}
+
+			assetType = asset?.assetType ?? null;
+		}
+
+		const items = getAssetContextMenuItems({
 			relativePath,
+			assetType,
 			fileManagerName,
 			copyFileName,
 			copyStaticFilePath,
@@ -288,7 +328,11 @@ export const useAssetContextMenuItems = ({
 			fileExplorerDisabled,
 			mutationsDisabled,
 		});
+		return openItem
+			? [openItem({type: 'asset', asset: relativePath}), ...items]
+			: items;
 	}, [
+		openItem,
 		copyFileName,
 		copyStaticFilePath,
 		copyAbsolutePath,

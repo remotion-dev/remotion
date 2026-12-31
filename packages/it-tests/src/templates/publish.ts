@@ -79,6 +79,10 @@ const publish = async (template: MinimalTemplate) => {
 	}
 
 	if (template.templateInMonorepo === 'skills') {
+		copyFileSync(
+			path.join(folder, '..', '..', 'LICENSE.md'),
+			path.join(workingDir, 'LICENSE.md'),
+		);
 		const prepareEmbeddedSkillsScript = path.join(
 			__dirname,
 			'..',

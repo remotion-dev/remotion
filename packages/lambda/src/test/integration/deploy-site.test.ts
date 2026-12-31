@@ -120,8 +120,8 @@ test('Should throw on wrong prefix', async () => {
 	).rejects.toThrow(/The bucketName parameter must start /);
 });
 
-test('Should throw if invalid region was passed', () => {
-	expect(
+test('Should throw if invalid region was passed', async () => {
+	await expect(
 		internalDeploySite({
 			bucketName: 'remotionlambda-testing',
 			entryPoint: 'first',
@@ -139,8 +139,8 @@ test('Should throw if invalid region was passed', () => {
 	).rejects.toThrow(/ap-northeast-9 is not a supported AWS region/);
 });
 
-test("Should throw if bucket doesn't exist", () => {
-	expect(
+test("Should throw if bucket doesn't exist", async () => {
+	await expect(
 		internalDeploySite({
 			bucketName: 'remotionlambda-non-existed',
 			entryPoint: 'first',

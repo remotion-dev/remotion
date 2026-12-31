@@ -17,6 +17,7 @@ import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 export const createCssMask = async ({
+	transform,
 	fill,
 	maskImageInfo,
 	maskRect,
@@ -26,6 +27,7 @@ export const createCssMask = async ({
 	scale,
 	internalState,
 }: {
+	transform: DOMMatrix | null;
 	fill: string | null;
 	maskImageInfo: Extract<MaskImageInfo, {type: 'layers'}>;
 	maskRect: DOMRect;
@@ -71,6 +73,7 @@ export const createCssMask = async ({
 	// Scaling the finished mask keeps auto, percentages and lengths equivalent.
 	const gradient = scale !== 1 && isGradientMask(maskImageInfo);
 	const {svg, target, white} = createNativeMaskSvg({
+		transform,
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
 		// Extra paint changes software Chromium's sampling of fractional tiles.

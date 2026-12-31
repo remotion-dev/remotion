@@ -263,6 +263,11 @@ const CloseupPlaceholder = () => {
 	const externalLibraryRequests: string[] = [];
 	const studioProtocolRequests: string[] = [];
 	const context = await browser.newContext();
+	await context.route('http://localhost:*/api/studio-protocol', (route) =>
+		new URL(route.request().url()).origin === studioUrl
+			? route.continue()
+			: route.abort(),
+	);
 	context.on('request', (request) => {
 		if (new URL(request.url()).pathname.startsWith('/api/studio-protocol')) {
 			studioProtocolRequests.push(request.url());
@@ -335,11 +340,28 @@ const CloseupPlaceholder = () => {
 			await expandRightSidebar.click();
 		}
 
+		await studioPage.setViewportSize({width: 900, height: 720});
+		const closeTab = (label: string) =>
+			studioPage
+				.getByRole('button', {name: `Close ${label} tab`, exact: true})
+				.click();
 		const browseElements = studioPage.getByRole('button', {
 			name: 'Browse Elements',
 		});
 		await expect(browseElements).toBeVisible();
 		await browseElements.click();
+		await expect(studioPage).toHaveURL(`${studioUrl}/#elements`);
+		await expect(
+			studioPage
+				.getByRole('region', {name: 'Editor', exact: true})
+				.getByRole('button', {name: 'Elements', exact: true, pressed: true}),
+		).toBeVisible();
+		await expect(
+			studioPage.getByRole('heading', {name: 'Saved'}),
+		).toBeVisible();
+		await expect(
+			studioPage.getByRole('heading', {name: 'Explore'}),
+		).toBeVisible();
 		const officialLibraryItem = studioPage.getByRole('button', {
 			name: 'Remotion Elements',
 			exact: true,
@@ -351,6 +373,10 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(officialLibraryItem).toBeVisible();
 		await expect(externalLibraryItem).toBeVisible();
+		await expect(
+			studioPage.locator('iframe[data-remotion-element-library="elements"]'),
+		).toHaveCount(0);
+		expect(officialLibraryRequests).toEqual([]);
 		await officialLibraryItem.click();
 
 		const officialElementsIframe = studioPage.locator(
@@ -361,8 +387,25 @@ const CloseupPlaceholder = () => {
 			'https://www.remotion.dev/elements?remotion-studio=true&docusaurus-theme=dark',
 		]);
 		expect(context.pages()).toHaveLength(2);
-		await studioPage.keyboard.press('Escape');
-		await expect(officialElementsIframe).toHaveCount(0);
+		const officialFrame = officialElementsIframe.contentFrame();
+		await officialFrame
+			.getByRole('button', {name: 'Install in Studio'})
+			.click();
+		await expect(officialFrame.locator('#status')).toContainText(
+			'"compositionId":"MyComp"',
+		);
+		const dialog = studioPage.getByRole('dialog', {
+			name: 'Install Protocol Element',
+		});
+		await expect(
+			dialog.getByRole('button', {name: 'Current composition'}),
+		).toHaveAttribute('aria-pressed', 'true');
+		await dialog.getByRole('button', {name: 'Cancel'}).click();
+		await closeTab('Remotion Elements');
+		await expect(studioPage).toHaveURL(`${studioUrl}/#elements`);
+		await closeTab('Elements');
+		await expect(studioPage).toHaveURL(`${studioUrl}/MyComp`);
+		await studioPage.setViewportSize({width: 1440, height: 800});
 
 		fs.appendFileSync(
 			configFile,
@@ -370,12 +413,32 @@ const CloseupPlaceholder = () => {
 		);
 		await browseElements.click();
 		await expect(
+			studioPage
+				.getByRole('region', {name: 'Left panel'})
+				.getByRole('button', {name: 'MyComp', exact: true, pressed: true}),
+		).toBeVisible();
+		await expect(
+			studioPage
+				.getByRole('region', {name: 'Right panel'})
+				.getByRole('button', {name: 'Elements', exact: true, pressed: true}),
+		).toBeVisible();
+		await expect(
 			studioPage.getByRole('button', {
 				name: 'second-elements.example.com/components',
 				exact: true,
 			}),
 		).toBeVisible({timeout: 30_000});
+		expect(externalLibraryRequests).toEqual([]);
 		await externalLibraryItem.click();
+		await expect(
+			studioPage
+				.getByRole('region', {name: 'Right panel'})
+				.getByRole('button', {
+					name: externalLibraryLabel,
+					exact: true,
+					pressed: true,
+				}),
+		).toBeVisible();
 		const elementsIframe = studioPage.locator(
 			`iframe[aria-label="${externalLibraryLabel} library"]`,
 		);
@@ -400,14 +463,52 @@ const CloseupPlaceholder = () => {
 		});
 		await expect(installInStudio).toBeVisible();
 		studioProtocolRequests.length = 0;
-		await installInStudio.click();
-
-		const dialog = studioPage.getByRole('dialog', {
-			name: 'Install Protocol Element',
+		const compositionPanel = studioPage.getByRole('region', {
+			name: 'Left panel',
 		});
-		await expect(dialog).toBeVisible();
-		await dialog.getByRole('button', {name: 'Cancel'}).click();
-		await expect(dialog).toHaveCount(0);
+		const dragHandle = elementsFrame.getByText('Drag into Studio', {
+			exact: true,
+		});
+		for (const {target, preview} of [
+			{
+				target: compositionPanel.locator(
+					'.remotion-studio-composition-container',
+				),
+				preview: compositionPanel.getByTestId('composition-drop-preview'),
+			},
+			{
+				target: compositionPanel.locator('[data-timeline-scrollable="true"]'),
+				preview: compositionPanel.locator(
+					'[data-timeline-asset-drop-indicator]',
+				),
+			},
+		]) {
+			const start = await dragHandle.boundingBox();
+			const end = await target.boundingBox();
+			if (!start || !end) throw new Error('Expected visible drag endpoints');
+			await studioPage.mouse.move(
+				start.x + start.width / 2,
+				start.y + start.height / 2,
+			);
+			await studioPage.mouse.down();
+			await studioPage.mouse.move(
+				end.x + end.width / 2,
+				end.y + end.height / 2,
+				{steps: 20},
+			);
+			await expect(preview).toBeVisible();
+			await studioPage.mouse.up();
+			await expect(dialog).toBeVisible();
+			expect(await dialog.boundingBox()).toEqual(
+				await compositionPanel.boundingBox(),
+			);
+			await expect(
+				dialog.getByText('Unverified drag-and-drop payload'),
+			).toBeVisible();
+			await dialog.getByRole('button', {name: 'Cancel'}).click();
+			await expect(dialog).toHaveCount(0);
+		}
+
 		await expect(elementsIframe).toBeVisible();
 		expect(externalLibraryRequests).toHaveLength(1);
 		expect(fs.existsSync(installedAsset)).toBe(false);
@@ -459,7 +560,10 @@ const CloseupPlaceholder = () => {
 		await expect(elementsIframe).toBeVisible();
 		expect(studioProtocolRequests).toEqual([]);
 		await dialog.getByRole('button', {name: /Install/}).click();
-		await expect(elementsIframe).toHaveCount(0);
+		await expect(studioPage).toHaveURL(`${studioUrl}/MyComp`);
+		await expect(elementsIframe).toBeVisible();
+		await closeTab(externalLibraryLabel);
+		await closeTab('Elements');
 		await expect(
 			studioPage
 				.getByRole('group', {name: 'Inspector source location'})
@@ -483,8 +587,9 @@ const CloseupPlaceholder = () => {
 		);
 		expect(compositionSource).toContain('protocol-element.element');
 		expect(fs.readFileSync(installedAsset)).toEqual(Buffer.from([0, 1, 2]));
+		expect(compositionSource).toMatch(/translate:\s*['"]320px 300px['"]/);
 		expect(compositionSource).toMatch(
-			/<Sequence\b(?=[^>]*\bfrom=\{45\})(?=[^>]*\bdurationInFrames=\{30\})[^>]*>\s*<ProtocolElement\s+assetSrc=\{staticFile\(["']protocol-element\/data\.bin["']\)\}\s*\/>\s*<\/Sequence>/,
+			/<Sequence\b(?=[^>]*\bfrom=\{0\})(?=[^>]*\bdurationInFrames=\{30\})[^>]*>\s*<ProtocolElement\s+assetSrc=\{staticFile\(["']protocol-element\/data\.bin["']\)\}\s*\/>\s*<\/Sequence>/,
 		);
 
 		const suppliedSource = fs.readFileSync(elementFile, 'utf8');
@@ -940,7 +1045,7 @@ const CloseupPlaceholder = () => {
 		await expect(studioPage.getByLabel('Protocol Library library')).toBeVisible(
 			{timeout: 30_000},
 		);
-		await studioPage.keyboard.press('Escape');
+		await closeTab('Protocol Library');
 
 		await browseElements.click();
 		await expect(
@@ -949,7 +1054,7 @@ const CloseupPlaceholder = () => {
 				exact: true,
 			}),
 		).toBeVisible({timeout: 30_000});
-		await studioPage.keyboard.press('Escape');
+		await closeTab('Elements');
 
 		await studioPage.bringToFront();
 		await studioPage.mouse.click(500, 300);
@@ -976,7 +1081,7 @@ const CloseupPlaceholder = () => {
 		await expect(studioPage.getByLabel('Protocol Library library')).toBeVisible(
 			{timeout: 30_000},
 		);
-		await studioPage.keyboard.press('Escape');
+		await closeTab('Protocol Library');
 
 		await studioPage.bringToFront();
 		await studioPage.mouse.click(500, 300);

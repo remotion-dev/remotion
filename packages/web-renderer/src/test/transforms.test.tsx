@@ -1,5 +1,6 @@
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
+import {recordDisplayList} from '../display-list';
 import {
 	calculateTransforms,
 	type TransformStyleCache,
@@ -10,8 +11,9 @@ import {
 	supportsProjectedGroups,
 } from '../drawing/has-hard-image-edges';
 import {makeProjectedFill} from '../drawing/projected-fill';
+import {makeInternalState} from '../internal-state';
+import {planPlanes} from '../plan-planes';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
-import {createPaintOrderTraversal} from '../walk-tree';
 import {
 	expectNativePixels,
 	makeNativeGrid,
@@ -517,7 +519,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
 					layoutTranslation: null,
-					filterHandled: null,
+					paint: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: element,
@@ -593,7 +595,7 @@ test.for([null, ''])(
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
-					filterHandled: null,
+					paint: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -642,7 +644,7 @@ test('restores transform measurement style ownership including priorities', () =
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
-			filterHandled: null,
+			paint: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -698,7 +700,7 @@ for (const {name, transition, priority} of [
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
-					filterHandled: null,
+					paint: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -730,7 +732,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
-			filterHandled: null,
+			paint: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -825,7 +827,7 @@ for (const mixed of [false, true, 'important'])
 			{
 				using plan = calculateTransforms({
 					layoutTranslation: null,
-					filterHandled: null,
+					paint: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: parent,
@@ -883,7 +885,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	const read = () => {
 		using plan = calculateTransforms({
 			layoutTranslation: null,
-			filterHandled: null,
+			paint: null,
 			textMeasurement: null,
 			element: card,
 			rootElement: root,
@@ -918,7 +920,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 
 	using plan = calculateTransforms({
 		layoutTranslation: null,
-		filterHandled: null,
+		paint: null,
 		textMeasurement: null,
 		element: card,
 		rootElement: root,
@@ -953,34 +955,24 @@ test('intersecting solid and rounded cards split at the painted axis', (t) => {
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
 	const getPlanes = () => {
-		const treeWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-		const traversal = createPaintOrderTraversal({
+		using paint = makeInternalState();
+		const list = recordDisplayList(root, paint.visibility);
+		paint.displayList = list;
+		const {planes} = planPlanes({
+			group: list.boxes.get(group)!,
+			paint,
 			snapTextures: true,
 			projectedOrigin: null,
-			interleavedGroups: new WeakSet(),
-			visibility: Object.assign(new WeakMap<Element, string>(), {
-				backgrounds: new WeakMap(),
-				svgInstances: null,
-				visibleInstances: null,
-				useVariables: new WeakMap(),
-			}),
-			treeWalker,
 			parentRect: root.getBoundingClientRect(),
 			rootElement: root,
-			acceptNode: () => NodeFilter.FILTER_ACCEPT,
-			onlyBackgroundClipText: false,
 			transformStyleCache: new WeakMap(),
-			isolatedElements: new WeakSet(),
 		});
 		const splits: number[] = [];
-		let first: Node | null = null;
-		while (traversal.nextNode()) {
-			first ??= treeWalker.currentNode;
-			for (const line of traversal.takeEnteredPlane()?.clip ?? [])
-				splits.push(line.from[0], line.to[0]);
+		for (const {clip} of planes) {
+			for (const line of clip) splits.push(line.from[0], line.to[0]);
 		}
 
-		return {splits, first};
+		return {splits, first: planes[0].item.command.node};
 	};
 
 	const snapped = getPlanes().splits;
@@ -1043,7 +1035,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 		{
 			using plan = calculateTransforms({
 				layoutTranslation: null,
-				filterHandled: null,
+				paint: null,
 				textMeasurement: null,
 				element: child,
 				rootElement: parent,
@@ -1199,7 +1191,7 @@ test.for([
 		const native = card.getBoundingClientRect();
 		using plan = calculateTransforms({
 			layoutTranslation: null,
-			filterHandled: null,
+			paint: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
@@ -1413,7 +1405,7 @@ for (const priority of ['', '!important', 'sheet'])
 						element,
 						rootElement: host,
 						transformStyleCache: cache,
-						filterHandled: null,
+						paint: null,
 						isolated: false,
 						textMeasurement: null,
 					});
@@ -1548,7 +1540,7 @@ for (const scenario of [
 					layoutTranslation: null,
 					element: el,
 					rootElement: host,
-					filterHandled: null,
+					paint: null,
 					isolated: false,
 					textMeasurement: null,
 					transformStyleCache: cache,
@@ -1616,7 +1608,7 @@ test.for(['duration', 'delay'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
-				filterHandled: null,
+				paint: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1686,7 +1678,7 @@ test.for(['sample', 'priority', 'rotated'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
-				filterHandled: null,
+				paint: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1738,7 +1730,7 @@ test.for(['clip-path', 'inherit'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
-				filterHandled: null,
+				paint: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1788,7 +1780,7 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
-			filterHandled: null,
+			paint: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
@@ -1831,7 +1823,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
-			filterHandled: null,
+			paint: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),

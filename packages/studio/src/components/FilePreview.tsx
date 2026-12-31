@@ -5,7 +5,6 @@ import type {AssetMetadata} from '../helpers/get-asset-metadata';
 import {
 	type FileContent,
 	getCanvasFileName,
-	getPreviewFileType,
 } from '../helpers/get-preview-file-type';
 import {JSONViewer} from './JSONViewer';
 import {Spacing} from './layout';
@@ -113,8 +112,7 @@ export const FilePreview: React.FC<{
 }> = ({content, assetMetadata}) => {
 	const staticFiles = useStaticFiles();
 	const currentAsset = getCanvasFileName(content);
-	const fileType = getPreviewFileType(currentAsset);
-	const {src} = assetMetadata;
+	const {src, fileType} = assetMetadata;
 
 	if (
 		content.type === 'asset' &&

@@ -21,6 +21,21 @@ import {
 } from '../use-default-editor-info';
 import {useSequenceSourceLocation} from './use-sequence-source-location';
 
+export const openSequenceInCodingAgent = async (
+	codingAgentId: DefaultCodingAgent,
+	codingAgentName: string,
+	contextForAgents: string | null,
+) => {
+	try {
+		const response = await launchCodingAgent(codingAgentId, contextForAgents);
+		if (!response.success) {
+			showNotification(`Could not open ${codingAgentName}`, 2000);
+		}
+	} catch (err) {
+		showNotification((err as Error).message, 2000);
+	}
+};
+
 export const useOpenSequenceInApps = (
 	sequence: TSequence,
 	nodePath: SequencePropsSubscriptionKey | null,
@@ -91,33 +106,13 @@ export const useOpenSequenceInApps = (
 		originalLocation,
 		sequence,
 	]);
-	const openInCodingAgent = useCallback(
-		async (
-			codingAgentId: DefaultCodingAgent,
-			codingAgentName: string,
-			contextForAgents: string | null,
-		) => {
-			try {
-				const response = await launchCodingAgent(
-					codingAgentId,
-					contextForAgents,
-				);
-				if (!response.success) {
-					showNotification(`Could not open ${codingAgentName}`, 2000);
-				}
-			} catch (err) {
-				showNotification((err as Error).message, 2000);
-			}
-		},
-		[],
-	);
 
 	return {
 		getSequenceSourceDoubleClickHandler,
 		canOpenInEditor,
 		codingAgentInfo,
 		editorInfo,
-		openInCodingAgent,
+		openInCodingAgent: openSequenceInCodingAgent,
 		openInEditor,
 		originalLocation,
 	};

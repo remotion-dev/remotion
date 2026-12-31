@@ -1,3 +1,4 @@
+import type {LayoutBox} from '../display-list';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
@@ -10,25 +11,9 @@ import {
 } from './mask-image';
 import {isWebKit} from './opacity';
 import {getUrlImageResource, rasterSize} from './raster-image-loader';
+import type {DeviceMask} from './render-pass';
 import {svgBackground} from './svg-background';
 import {createSvgClipMask} from './svg-clip-mask';
-
-export const getPrecomposeRectForMask = (
-	element: HTMLElement | SVGElement,
-	projected: boolean,
-) => {
-	const boundingRect = getBiggestBoundingClientRect(
-		element,
-		{
-			includePaintOutsets: true,
-			filterRoot: null,
-			scope: projected ? 'projected-subtree' : 'subtree',
-		},
-		'zoomed',
-	);
-
-	return boundingRect;
-};
 
 // WebKit samples repeated gradients on its accelerated surface. Keep the
 // software surface for untiled gradients and groups with scaled images.
@@ -120,6 +105,7 @@ export const handleMask = async ({
 				? y
 				: 0;
 		const groupImage = await createCssMask({
+			transform: null,
 			fill,
 			maskImageInfo,
 			maskRect,
@@ -405,18 +391,21 @@ export const handleSvgClip = async ({
 	resource,
 	maskRect,
 	precomposeRect,
-	element,
+	element: source,
 	tempContext,
+	backdrop,
 	scale,
 }: {
 	filterRoot: Element | null;
 	resource: SVGClipPathElement | string;
-	element: HTMLElement | SVGElement;
+	element: HTMLElement | SVGElement | LayoutBox;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	tempContext: OffscreenCanvasRenderingContext2D;
+	backdrop: OffscreenCanvasRenderingContext2D | null;
 	scale: number;
 }) => {
+	const element = source instanceof Element ? source : source.node;
 	// Gecko resolves user units at the clip definition's zoom. A sibling
 	// SVG can have different zoom from the target. Basic CSS shapes always
 	// resolve against the target's box.
@@ -425,6 +414,7 @@ export const handleSvgClip = async ({
 			? resource
 			: element;
 	const image = await createSvgClipMask({
+		transform: null,
 		element,
 		zoom:
 			typeof resource === 'string' || element instanceof SVGSVGElement
@@ -437,7 +427,7 @@ export const handleSvgClip = async ({
 		// Descendant filters contribute to the native HTML clipping reference in
 		// Firefox. The clipped element's own filter and outline padding do not.
 		referenceRect: getBiggestBoundingClientRect(
-			element,
+			source,
 			{scope: 'subtree', filterRoot, includePaintOutsets: false},
 			true,
 		),
@@ -447,4 +437,64 @@ export const handleSvgClip = async ({
 	});
 	tempContext.globalCompositeOperation = 'destination-in';
 	tempContext.drawImage(image, 0, 0);
+	if (backdrop) {
+		backdrop.globalCompositeOperation = 'destination-in';
+		backdrop.drawImage(image, 0, 0);
+	}
+};
+
+export const applyDeviceMask = async ({
+	mask,
+	element,
+	internalState,
+	context,
+	target,
+	scale,
+}: {
+	mask: DeviceMask;
+	element: Element;
+	internalState: InternalState;
+	context: OffscreenCanvasRenderingContext2D;
+	target: DOMRect;
+	scale: number;
+}) => {
+	const {resource, rect, matrix} = mask;
+	// Rasterize coverage directly in the destination cutout. Rounding the
+	// size of a local bitmap and stretching it shifts the mask boundary.
+	const transform = new DOMMatrix()
+		.scale(scale)
+		.translate(-target.x, -target.y)
+		.multiply(matrix)
+		.translate(rect.x, rect.y);
+	const geometry = {
+		fill: null,
+		transform,
+		precomposeRect: rect,
+		maskRect: rect,
+		width: context.canvas.width,
+		height: context.canvas.height,
+		scale: 1,
+	};
+	const image =
+		typeof resource === 'string'
+			? await createSvgClipMask({
+					...geometry,
+					element,
+					resource,
+					referenceRect: rect,
+					zoom: element.currentCSSZoom ?? 1,
+				})
+			: await createCssMask({
+					...geometry,
+					internalState,
+					maskImageInfo: resource,
+				});
+	context.save();
+	try {
+		context.resetTransform();
+		context.globalCompositeOperation = 'destination-in';
+		context.drawImage(image, 0, 0);
+	} finally {
+		context.restore();
+	}
 };

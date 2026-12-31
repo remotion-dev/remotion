@@ -1,7 +1,5 @@
-import React, {useCallback, useContext, useEffect, useState} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {getElementLibraryFavicons} from '../helpers/element-library-favicons';
+import React, {useCallback, useState} from 'react';
+import {useElementLibraryImages} from '../helpers/element-library-images';
 import {BrowseElementsIcon} from '../icons/browse-elements';
 
 export const ElementLibraryIcon: React.FC<{
@@ -9,32 +7,25 @@ export const ElementLibraryIcon: React.FC<{
 	readonly color: string;
 	readonly size: number;
 }> = ({url, color, size}) => {
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canFetchHead =
-		previewServerState.type === 'connected' &&
-		getBrowserStudioOperations() === null;
-	const [favicons, setFavicons] = useState<{
-		url: string;
-		candidates: string[];
-	} | null>(null);
+	const images = useElementLibraryImages(url);
+	return (
+		<LibraryFavicon
+			key={url}
+			candidates={images?.favicons ?? []}
+			color={color}
+			size={size}
+		/>
+	);
+};
+
+export const LibraryFavicon: React.FC<{
+	readonly candidates: readonly string[];
+	readonly color: string;
+	readonly size: number;
+}> = ({candidates, color, size}) => {
 	const [failedUrls, setFailedUrls] = useState<string[]>([]);
-	useEffect(() => {
-		let cancelled = false;
-		getElementLibraryFavicons({url, canFetchHead}).then((candidates) => {
-			if (cancelled) return;
-			setFailedUrls([]);
-			setFavicons({url, candidates});
-		});
-		return () => {
-			cancelled = true;
-		};
-	}, [canFetchHead, url]);
 	const faviconUrl =
-		favicons?.url === url
-			? (favicons.candidates.find(
-					(candidate) => !failedUrls.includes(candidate),
-				) ?? null)
-			: null;
+		candidates.find((candidate) => !failedUrls.includes(candidate)) ?? null;
 	const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 	const loaded = faviconUrl !== null && loadedUrl === faviconUrl;
 	const onLoad = useCallback(() => {

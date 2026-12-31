@@ -1,15 +1,25 @@
 import type {LogLevel} from 'remotion';
-import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {
+	sortsChildrenIn3d,
+	recordDisplayList,
+	type PaintBox,
+	type PaintItem,
+} from './display-list';
+import {scalePixelLengths} from './drawing/background-image-rect';
+import {parseBorderRadius} from './drawing/border-radius';
+import {
+	calculateTransforms,
+	type TransformStyleCache,
+} from './drawing/calculate-transforms';
 import {drawProjectedGroup} from './drawing/draw-perspective-fill';
 import {hasHardImageEdges} from './drawing/has-hard-image-edges';
-import {getElementsNeedingIsolation} from './drawing/isolation';
+import {getOverflowRect, prepareOverflow} from './drawing/overflow';
 import type {ClipLine} from './drawing/sort-planes';
-import {withScaffoldVisible} from './drawing/with-scaffold-visible';
-import type {VisibilitySnapshot} from './internal-state';
+import {prepareTextMeasurements} from './drawing/text/handle-text-node';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
-import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
+import {planPlanes} from './plan-planes';
 import {walkOverNode} from './walk-over-node';
-import {createPaintOrderTraversal} from './walk-tree';
 
 // Straight splits use opposite tie rules for hard and blended edges.
 const snapSplit = (coordinate: number) => {
@@ -81,39 +91,12 @@ const clipPlane = (
 	context.clip();
 };
 
-const getFilterFunction = (node: Node) => {
-	if (!(node instanceof Element)) {
-		// Must be a text node!
-		return NodeFilter.FILTER_ACCEPT;
-	}
-
-	// SVG does have children, but we process SVG elements in its
-	// entirety
-	if (node.parentElement instanceof SVGSVGElement) {
-		return NodeFilter.FILTER_REJECT;
-	}
-
-	// Canvas children are fallback/layout content. The canvas bitmap already
-	// contains their rendered output, including any <HtmlInCanvas> effects.
-	if (node.parentElement instanceof HTMLCanvasElement) {
-		return NodeFilter.FILTER_REJECT;
-	}
-
-	const computedStyle = getComputedStyle(node);
-
-	if (computedStyle.display === 'none') {
-		return NodeFilter.FILTER_REJECT;
-	}
-
-	return NodeFilter.FILTER_ACCEPT;
-};
-
 export const compose = async ({
 	element,
 	context,
 	logLevel,
 	parentRect,
-	internalState,
+	internalState: state,
 	onlyBackgroundClipText,
 	scale,
 	waitForPageResponsiveness,
@@ -129,182 +112,244 @@ export const compose = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
-	const treeWalker = document.createTreeWalker(
-		element,
-		onlyBackgroundClipText
-			? NodeFilter.SHOW_TEXT
-			: NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-		getFilterFunction,
-	);
+	const displayList =
+		state.displayList ?? recordDisplayList(element, state.visibility);
+	const root = displayList.boxes.get(element);
+	if (!root) throw new Error('Missing display list for layer');
+	using _textStyle =
+		!state.displayList && displayList.text.length > 0
+			? prepareTextMeasurements(element)
+			: null;
+	const internalState: InternalState = {
+		...state,
+		displayList,
+		overflowClips: new Map(),
+	};
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	const precedingFloats = new WeakMap<Element, boolean>();
-	// Read authored visibility once per frame during the isolation walk.
-	// Restore the scaffold before any asynchronous drawing. Nested layers
-	// reuse the same snapshot, including visibility inherited outside them.
-	const interleavedGroups = new WeakSet<Element>();
-	const inspect = (visibility: VisibilitySnapshot | null) =>
-		getElementsNeedingIsolation({
-			interleavedGroups,
-			rootElement: element,
-			acceptNode: getFilterFunction,
-			visibility,
-		});
-	let isolatedElements: WeakSet<Element>;
-	if (onlyBackgroundClipText) {
-		isolatedElements = new WeakSet<Element>();
-	} else if (element.hasAttribute('data-remotion-scaffold')) {
-		// A skipped subtree (for example display:none) never enters isolation.
-		// Keep markers for nested layers, but never inherit a previous frame's paint.
-		internalState.visibility.visibleInstances = new WeakSet<Element>();
-		// A delayed transition can keep a visible child hidden during the
-		// synchronous read. Cancel only transitions caused by our own toggle.
-		const authored = new Set(element.getAnimations({subtree: true}));
-		const cancelVisibilityTransitions = () => {
-			for (const animation of element.getAnimations({subtree: true})) {
-				if (
-					animation instanceof CSSTransition &&
-					animation.transitionProperty === 'visibility' &&
-					!authored.has(animation)
-				)
-					animation.cancel();
-			}
-		};
+	const captured = new WeakSet<Node>();
 
-		try {
-			isolatedElements = withScaffoldVisible(element, () => {
-				cancelVisibilityTransitions();
-				return inspect(internalState.visibility);
+	const paint = async (
+		item: PaintItem,
+		parent: PaintBox | null,
+		plane: ReturnType<typeof planPlanes>['planes'][number] | null,
+		faces: ReturnType<typeof planPlanes>['faces'],
+	): Promise<boolean> => {
+		const {node} = item;
+		// A 3D sort can promote descendants alongside the root of this pass.
+		// A captured root already includes those descendants.
+		const boundary = parent?.node ?? element.parentNode;
+		for (
+			let ancestor = node.parentNode;
+			ancestor && ancestor !== boundary;
+			ancestor = ancestor.parentNode
+		) {
+			if (captured.has(ancestor)) return false;
+		}
+
+		if (
+			!plane &&
+			!onlyRoot &&
+			'children' in item &&
+			sortsChildrenIn3d(item, element)
+		) {
+			const group = planPlanes({
+				group: item,
+				paint: internalState,
+				snapTextures:
+					scale === 1 &&
+					!state.layoutTranslation.x &&
+					!state.layoutTranslation.y,
+				projectedOrigin:
+					state.projectedOrigin?.root === element
+						? state.projectedOrigin
+						: null,
+				parentRect,
+				rootElement: element,
+				transformStyleCache,
 			});
+			for (const fragment of group.planes) {
+				if (
+					await paint(
+						fragment.item.command,
+						parent,
+						fragment,
+						fragment === group.planes[0] ? group.faces : null,
+					)
+				)
+					break;
+			}
+
+			return false;
+		}
+
+		const restores: Array<() => void> = [];
+		try {
+			if (plane && plane.clip.length > 0) {
+				const transform = context.getTransform();
+				context.save();
+				restores.push(() => context.restore());
+				context.resetTransform();
+				for (const line of plane.clip)
+					clipPlane(context, line, parentRect, scale);
+				context.setTransform(transform);
+			}
+
+			// A layer can precede its clipping ancestor's own paint. Resolve
+			// those clips against the current render target, in layout space.
+			if (!onlyBackgroundClipText) {
+				for (let {clip} = item; clip; clip = clip.parent) {
+					const owner = clip.element;
+					if (!internalState.overflowClips.has(clip)) {
+						// An outer clip normally applies to the completed layer. When
+						// a descendant escapes it, clip each box inside the layer instead.
+						// The outer pass already accounts for the ancestor transforms.
+						const split = clip.split.has(element);
+						if (!split && (clip === root.clip || owner.contains(element)))
+							break;
+						using layout = calculateTransforms({
+							element: owner,
+							rootElement: split ? owner : element,
+							transformStyleCache,
+							layoutTranslation: state.layoutTranslation,
+							isolated: false,
+							paint: internalState,
+							textMeasurement: null,
+						});
+						const {dimensions, computedStyle} = layout;
+						const origin =
+							state.projectedOrigin?.root === element
+								? state.projectedOrigin
+								: null;
+						const rect = getOverflowRect({
+							hasCssTransform: layout.hasCssTransform,
+							scale,
+							computedStyle,
+							encloseCanvas: null,
+							snapGradientBox: (box) =>
+								layout.snapGradientBox(
+									box,
+									origin
+										? new DOMRect(
+												parentRect.x - origin.x,
+												parentRect.y - origin.y,
+												parentRect.width,
+												parentRect.height,
+											)
+										: parentRect,
+									state.layoutTranslation,
+									origin,
+								),
+							rect: new DOMRect(
+								dimensions.x - parentRect.x,
+								dimensions.y - parentRect.y,
+								dimensions.width,
+								dimensions.height,
+							),
+						});
+						const previous = context.getTransform();
+						try {
+							setTransform({
+								ctx: context,
+								transform: layout.totalMatrix,
+								parentRect,
+								scale,
+							});
+							prepareOverflow({
+								clip,
+								canvasClip: null,
+								fillClips: internalState.fillClips,
+								overflowClips: internalState.overflowClips,
+								element: owner,
+								ctx: context,
+								rect,
+								computedStyle,
+								borderRadius: parseBorderRadius({
+									borderRadius: scalePixelLengths(
+										computedStyle.borderRadius,
+										owner.currentCSSZoom ?? 1,
+									),
+									width: rect.width,
+									height: rect.height,
+								}),
+							});
+						} finally {
+							context.setTransform(previous);
+						}
+					}
+
+					const restore = internalState.overflowClips.get(clip)!(
+						node,
+						'subtree',
+					);
+					if (restore) restores.push(restore);
+				}
+			}
+
+			const result = await walkOverNode({
+				precedingFloats,
+				node,
+				splitAcrossPaint: Boolean(
+					plane?.item.paintedBackdrop && plane.clip.length > 0,
+				),
+				context,
+				logLevel,
+				parentRect,
+				internalState,
+				rootElement: element,
+				onlyBackgroundClipText,
+				scale,
+				waitForPageResponsiveness,
+				transformStyleCache,
+			});
+			if (result.type === 'captured-subtree') captured.add(node);
+			if (result.type !== 'continue') return false;
+			if (result.cleanupAfterChildren)
+				restores.push(result.cleanupAfterChildren);
+			if (
+				faces &&
+				!result.cleanupAfterChildren &&
+				(await drawProjectedGroup({
+					faces,
+					context,
+					parentRect,
+					scale,
+					projectedFill: state.projectedFill,
+				}))
+			)
+				return true;
+			if (!onlyRoot && !plane?.item.ownBoxOnly && 'children' in item) {
+				const {children} = item;
+				for (let i = 0; i < children.length; ) {
+					const child = children[i];
+					const {clip} = child;
+					const release =
+						clip && children[i + 1]?.clip === clip
+							? internalState.overflowClips.get(clip)?.(child.node, 'siblings')
+							: null;
+					try {
+						do {
+							await paint(children[i++], item, null, null);
+							if (!release) break;
+						} while (children[i]?.clip === clip);
+					} finally {
+						release?.();
+					}
+				}
+			}
+
+			return false;
 		} finally {
-			cancelVisibilityTransitions();
+			for (const restore of restores.reverse()) restore();
+			if (waitForPageResponsiveness) await waitForPageResponsiveness();
+		}
+	};
+
+	if (onlyBackgroundClipText) {
+		for (let i = root.textStart; i < root.textEnd; i++) {
+			await paint(displayList.text[i], null, null, null);
 		}
 	} else {
-		isolatedElements = inspect(null);
-	}
-
-	if (onlyRoot) {
-		await walkOverNode({
-			precedingFloats,
-			node: element,
-			splitAcrossPaint: false,
-			context,
-			logLevel,
-			parentRect,
-			internalState,
-			rootElement: element,
-			onlyBackgroundClipText,
-			scale,
-			waitForPageResponsiveness,
-			transformStyleCache,
-			isolatedElements,
-		});
-		return;
-	}
-
-	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
-		snapTextures:
-			scale === 1 &&
-			!internalState.layoutTranslation.x &&
-			!internalState.layoutTranslation.y,
-		projectedOrigin:
-			internalState.projectedOrigin?.root === element
-				? internalState.projectedOrigin
-				: null,
-		interleavedGroups,
-		visibility: internalState.visibility,
-		treeWalker,
-		parentRect,
-		rootElement: element,
-		acceptNode: getFilterFunction,
-		onlyBackgroundClipText,
-		transformStyleCache,
-		isolatedElements,
-	});
-
-	// Skip to the first text node
-	if (onlyBackgroundClipText) {
-		treeWalker.nextNode();
-		if (!treeWalker.currentNode) {
-			return;
-		}
-	}
-
-	using treeWalkerClean = createTreeWalkerCleanupAfterChildren(treeWalker);
-	const {checkCleanUpAtBeginningOfIteration, cleanUpWithin, addCleanup} =
-		treeWalkerClean;
-
-	while (true) {
-		const plane = takeEnteredPlane();
-		if (plane) cleanUpWithin(plane.root);
-		checkCleanUpAtBeginningOfIteration();
-		if (plane && plane.clip.length > 0) {
-			const transform = context.getTransform();
-			context.save();
-			context.resetTransform();
-			for (const line of plane.clip) {
-				clipPlane(context, line, parentRect, scale);
-			}
-
-			context.setTransform(transform);
-			addCleanup(treeWalker.currentNode, () => context.restore());
-		}
-
-		if (internalState.overflowClips.size) {
-			for (const clip of internalState.overflowClips) {
-				const restore = clip(context, treeWalker.currentNode, 'subtree');
-				if (restore) addCleanup(treeWalker.currentNode, restore);
-			}
-		}
-
-		const val = await walkOverNode({
-			precedingFloats,
-			node: treeWalker.currentNode,
-			splitAcrossPaint: Boolean(
-				plane?.paintedBackdrop && plane.clip.length > 0,
-			),
-			context,
-			logLevel,
-			parentRect,
-			internalState,
-			rootElement: element,
-			onlyBackgroundClipText,
-			scale,
-			waitForPageResponsiveness,
-			transformStyleCache,
-			isolatedElements,
-		});
-		if (
-			plane?.faces &&
-			val.type === 'continue' &&
-			!val.cleanupAfterChildren &&
-			(await drawProjectedGroup({
-				faces: plane.faces,
-				context,
-				parentRect,
-				scale,
-				projectedFill: internalState.projectedFill,
-			}))
-		) {
-			if (!skipChildren(true)) break;
-		} else if (
-			val.type === 'skip-children' ||
-			val.type === 'captured-subtree'
-		) {
-			if (!skipChildren(val.type === 'captured-subtree')) {
-				break;
-			}
-		} else {
-			if (val.cleanupAfterChildren) {
-				addCleanup(treeWalker.currentNode, val.cleanupAfterChildren);
-			}
-
-			if (!nextNode()) {
-				break;
-			}
-		}
-
-		if (waitForPageResponsiveness !== null) {
-			await waitForPageResponsiveness();
-		}
+		await paint(root, null, null, null);
 	}
 };

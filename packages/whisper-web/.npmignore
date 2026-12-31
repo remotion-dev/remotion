@@ -1,5 +1,5 @@
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 src
 eslint.config.mjs
 emscripten.cpp

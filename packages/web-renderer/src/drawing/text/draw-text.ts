@@ -6,7 +6,7 @@ import {
 	scrollMovesElement,
 	type TextMeasurement,
 } from '../calculate-transforms';
-import type {DrawFn} from '../drawn-fn';
+import {setTransform} from '../transform';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -70,26 +70,32 @@ const measureWrappedLines = (
 	return start === node.length ? tokens : null;
 };
 
-export const drawText = ({
-	gradient,
-	textMeasurement,
-	rootElement,
-	span,
-	logLevel,
-	onlyBackgroundClipText,
-	parentRect,
-	scale,
-}: {
+export type TextRun = {
 	gradient: TextGradient | null;
 	textMeasurement: TextMeasurement;
 	rootElement: Element;
 	span: HTMLSpanElement;
+	onlyBackgroundClipText: boolean;
+};
+
+export const drawText = ({
+	run: {gradient, textMeasurement, rootElement, span, onlyBackgroundClipText},
+	context,
+	computedStyle,
+	logLevel,
+	parentRect,
+	scale,
+	matrix,
+}: {
+	run: TextRun;
+	context: OffscreenCanvasRenderingContext2D;
+	computedStyle: CSSStyleDeclaration;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	scale: number;
-	onlyBackgroundClipText: boolean;
+	matrix: DOMMatrix;
 }) => {
-	const drawFn: DrawFn = ({computedStyle, contextToDraw}) => {
+	const draw = (contextToDraw: OffscreenCanvasRenderingContext2D) => {
 		const {
 			fontFamily,
 			fontSize,
@@ -495,5 +501,12 @@ export const drawText = ({
 		}
 	};
 
-	return gradient ? withTextGradient(drawFn, gradient) : drawFn;
+	const previous = context.getTransform();
+	try {
+		setTransform({ctx: context, transform: matrix, parentRect, scale});
+		if (gradient) withTextGradient(context, draw, gradient);
+		else draw(context);
+	} finally {
+		context.setTransform(previous);
+	}
 };

@@ -1,5 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import {
+	EditorInternals,
 	findEditorLayers,
 	getCanvasSelectableOutlines,
 	getEditorMarkers,
@@ -25,11 +26,12 @@ import {getCurrentErrors} from '../error-overlay/current-error';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {createFolderTree} from '../helpers/create-folder-tree';
+import {getStaticAsset} from '../helpers/detect-asset';
 import {
 	formatContextForAgents,
 	getRelativeFileLocation,
 } from '../helpers/format-file-location';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {getAssetPreviewType} from '../helpers/get-preview-file-type';
 import {
 	clampTimelineZoom,
 	getTimelineMinZoom,
@@ -84,6 +86,7 @@ import {
 } from './RenderQueue/context';
 import {useRenderJobRetry} from './RenderQueue/render-retry';
 import {measureOutlineTargets} from './selected-outline-measurement';
+import {useSettings} from './SettingsContext';
 import {SplitterImperativeContext} from './Splitter/SplitterImperativeContext';
 import {getPendingTimelineTimingEdits} from './Timeline/commit-timeline-timing-edit';
 import {deleteEffectsFromSource} from './Timeline/delete-effects-from-source';
@@ -102,9 +105,11 @@ import {
 	getPendingSequenceSplits,
 	isSequenceSplitPending,
 } from './Timeline/pending-sequence-splits';
+import {getLayerKeyframeTiming} from './Timeline/sequence-keyframe-timing';
 import {shouldShowTrackInTimeline} from './Timeline/should-show-track-in-timeline';
 import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
+	getTimelineSelectionIndex,
 	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
@@ -248,7 +253,10 @@ const WebMcpSelectionSync: FC<{
 				track.sequence.displayName ||
 				track.sequence.controls?.componentName ||
 				null;
-		} else if (selectedItem.type === 'sequence-prop') {
+		} else if (
+			selectedItem.type === 'sequence-prop' ||
+			selectedItem.type === 'marker-prop'
+		) {
 			name = `Property "${selectedItem.key}"`;
 		} else if (selectedItem.type === 'sequence-all-effects') {
 			name = 'Effects';
@@ -259,7 +267,11 @@ const WebMcpSelectionSync: FC<{
 		} else if (selectedItem.type === 'sequence-effect-prop') {
 			name = `Effect property "${selectedItem.key}"`;
 		} else {
-			name = getKeyframeContextName(selectedItem, track, propStatuses.current);
+			name = getKeyframeContextName(
+				selectedItem,
+				getLayerKeyframeTiming(track.sequence),
+				propStatuses.current,
+			);
 		}
 
 		return formatContextForAgents({
@@ -270,7 +282,8 @@ const WebMcpSelectionSync: FC<{
 	};
 
 	selectedSequenceRef.current =
-		track === null || selectedItem?.type === 'marker'
+		track === null ||
+		(selectedItem && EditorInternals.isMarkerSelection(selectedItem))
 			? null
 			: serializeSequence(track);
 
@@ -301,6 +314,7 @@ const useWebMcpPanelState = () => {
 	const renderQueueActions = useContext(RenderQueueActionsContext);
 	const renderJobRetry = useRenderJobRetry();
 	const staticFiles = useStaticFiles();
+	const {studioRuntimeConfig} = useSettings();
 	const {updateNotification} = useUpdateStatus();
 	const timelineSelectionRef = useCurrentTimelineSelectionStateAsRef();
 	const commitGuide = useCommitGuide();
@@ -403,8 +417,8 @@ const useWebMcpPanelState = () => {
 			return [];
 		}
 
-		const selectedKeys = new Set(
-			timelineSelectionRef.current.selectedItems.map(getTimelineSelectionKey),
+		const {keys: selectedKeys} = getTimelineSelectionIndex(
+			timelineSelectionRef.current.selectedItems,
 		);
 		const mounted =
 			resolvedComposition === null
@@ -480,7 +494,11 @@ const useWebMcpPanelState = () => {
 
 		const {selectedItems, selectItems} = timelineSelectionRef.current;
 		const remainingItems = selectedItems.filter(
-			(item) => !nodePathInfos.has(getTimelineSelectionKey(item)),
+			(item) =>
+				!EditorInternals.isMarkerSelection(item) ||
+				!nodePathInfos.has(
+					getTimelineSelectionKey(EditorInternals.getOwningMarker(item)),
+				),
 		);
 		if (remainingItems.length !== selectedItems.length) {
 			selectItems(remainingItems);
@@ -506,6 +524,7 @@ const useWebMcpPanelState = () => {
 		renderQueueActions,
 		renderJobRetry,
 		staticFiles,
+		elementLibraries: studioRuntimeConfig?.elementLibraries ?? [],
 		updateNotification,
 		timelineSelectionRef,
 		commitGuide,
@@ -738,7 +757,8 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		annotations: {readOnlyHint: false},
 		execute: async (input, {addCaptionJob, staticFiles}) => {
 			const assetPath = requireAssetPath(input.assetPath, staticFiles);
-			const fileType = getPreviewFileType(assetPath);
+			const asset = await getStaticAsset(assetPath);
+			const fileType = getAssetPreviewType(assetPath, asset?.assetType ?? null);
 			if (fileType !== 'audio' && fileType !== 'video') {
 				throw new Error('The transcription asset must be audio or video.');
 			}
@@ -992,7 +1012,10 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		annotations: {readOnlyHint: false},
 		execute: async (input, {addVideoMattingJob, staticFiles}) => {
 			const assetPath = requireAssetPath(input.assetPath, staticFiles);
-			if (getPreviewFileType(assetPath) !== 'video') {
+			const asset = await getStaticAsset(assetPath);
+			if (
+				getAssetPreviewType(assetPath, asset?.assetType ?? null) !== 'video'
+			) {
 				throw new Error('The input asset must be a video.');
 			}
 
@@ -2016,7 +2039,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'set_inspector_visible',
 		title: 'Set inspector visibility',
 		description:
-			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on the Settings and New tabs.',
+			'Show or hide the inspector in one panel without changing focus. Read inspectorVisible from get_workspace. Unavailable on Elements, library, Settings and New tabs.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2038,11 +2061,14 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 			}
 
 			if (
+				currentContent?.type === 'elements' ||
+				currentContent?.type === 'element-library' ||
 				currentContent?.type === 'settings' ||
 				currentContent?.type === 'new'
 			) {
+				const {type} = currentContent;
 				throw new Error(
-					`The ${currentContent.type === 'new' ? 'New' : 'Settings'} tab has no inspector.`,
+					`The ${type[0].toUpperCase()}${type.slice(1)} tab has no inspector.`,
 				);
 			}
 
@@ -2244,9 +2270,11 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 						case 'sequence-all-effects':
 							return {type: item.type, sequenceId};
 						case 'marker':
+						case 'marker-prop':
 							return {
 								type: item.type,
 								markerId: sequenceId === null ? null : getMarkerId(sequenceId),
+								...(item.type === 'marker-prop' ? {fieldKey: item.key} : {}),
 							};
 						case 'sequence-prop':
 							return {type: item.type, sequenceId, fieldKey: item.key};
@@ -2266,7 +2294,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 							const range = track
 								? getSelectionCallbackRange(
 										item,
-										track,
+										getLayerKeyframeTiming(track.sequence),
 										field,
 										propStatusesRef.current,
 									)
@@ -2640,7 +2668,7 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 		name: 'select_marker',
 		title: 'Select Studio marker',
 		description:
-			'Select one marker from the current composition and show it in the inspector. Replaces the selection; null clears it. Does not move the playhead. Available wherever Studio selection is enabled.',
+			'Select one marker or its editable comment in the composition inspector. A null markerId clears the selection. Does not move the playhead.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -2649,18 +2677,25 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 					minLength: 1,
 					description: 'The marker ID returned by get_markers.',
 				},
+				fieldKey: {
+					type: ['string', 'null'],
+					enum: ['children', null],
+					description:
+						'Use children to select the comment text in an editable Studio. Omit or pass null to select the whole marker.',
+				},
 			},
 			required: ['markerId'],
 			additionalProperties: false,
 		},
 		annotations: {readOnlyHint: false},
 		execute: (
-			{markerId},
+			{markerId, fieldKey = null},
 			{
 				timelineSelectionRef,
 				currentContent,
 				currentComposition,
 				getCurrentMarkers,
+				propStatusesRef,
 			},
 		) => {
 			if (
@@ -2690,9 +2725,35 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 				);
 			}
 
-			timelineSelectionRef.current.selectItems(
-				nodePathInfo === null ? [] : [{type: 'marker', nodePathInfo}],
-			);
+			if (fieldKey !== null) {
+				if (fieldKey !== 'children' || nodePathInfo === null) {
+					throw new Error(
+						'Selecting a marker comment requires a markerId and fieldKey "children".',
+					);
+				}
+
+				const status = Internals.getPropStatusesCtx(
+					propStatusesRef.current,
+					nodePathInfo.sequenceSubscriptionKey,
+				);
+				if (
+					!isStudioInteractivityEnabled() ||
+					status?.children?.status !== 'static'
+				) {
+					throw new Error('This marker comment is not editable in Studio.');
+				}
+
+				timelineSelectionRef.current.selectItem({
+					type: 'marker-prop',
+					key: fieldKey,
+					nodePathInfo,
+				});
+			} else {
+				timelineSelectionRef.current.selectItems(
+					nodePathInfo === null ? [] : [{type: 'marker', nodePathInfo}],
+				);
+			}
+
 			return Promise.resolve({
 				currentContent,
 				selectedMarkerId: markerId,
@@ -2724,11 +2785,12 @@ const studioTools: ScopedTool<WebMcpPanelState>[] = [
 				name: {
 					type: ['string', 'null'],
 					description:
-						'The marker name in the inspector. null adds an unnamed marker.',
+						'The label shown in the composition inspector when there is no comment. Pass null for an unnamed marker.',
 				},
 				children: {
 					type: ['string', 'null'],
-					description: 'The note shown in the marker tooltip.',
+					description:
+						'The comment shown in the timeline tooltip and the composition inspector.',
 				},
 				color: {
 					type: ['string', 'null'],

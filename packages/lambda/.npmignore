@@ -2,7 +2,7 @@ dist/test
 src
 .eslintrc
 eslint.config.mjs
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.tgz
 .turbo
 ensure-version-match.js

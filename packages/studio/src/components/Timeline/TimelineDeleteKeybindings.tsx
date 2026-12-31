@@ -40,7 +40,12 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 		const deleteKey = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'deleteSelection',
-			callback: () => deleteTimelineItems(null),
+			callback: (event) => {
+				const [item] = currentSelection.current.getSnapshot().selectedItems;
+				if (event.repeat && item?.type === 'marker') return;
+
+				deleteTimelineItems(null);
+			},
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,

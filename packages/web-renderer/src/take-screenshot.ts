@@ -10,6 +10,40 @@ export type HtmlInCanvasLayerOutcome =
 	| {native: true}
 	| {native: false; reason: string; shouldWarn: boolean; paintTimedOut?: true};
 
+export const createPaintSurface = ({
+	cutout,
+	scale,
+	transparent,
+	cssFilterSurface,
+}: {
+	cutout: DOMRect;
+	scale: number;
+	transparent: boolean;
+	cssFilterSurface: boolean;
+}) => {
+	const scaledWidth = Math.ceil(cutout.width * scale);
+	const scaledHeight = Math.ceil(cutout.height * scale);
+
+	const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
+	const context = canvas.getContext('2d', {
+		alpha: transparent,
+		// WebKit rounds accelerated SVG filter colors differently from CSS paint.
+		willReadFrequently: cssFilterSurface,
+	});
+
+	if (!context) {
+		throw new Error('Could not get context');
+	}
+
+	// WebKit may retain alpha despite the context option. Initialize the opaque
+	// backdrop explicitly; intermediate layers explicitly retain alpha.
+	if (!transparent) {
+		context.fillRect(0, 0, scaledWidth, scaledHeight);
+	}
+
+	return context;
+};
+
 export const createLayer = async ({
 	cssFilterSurface,
 	element,
@@ -37,26 +71,13 @@ export const createLayer = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
-	const scaledWidth = Math.ceil(cutout.width * scale);
-	const scaledHeight = Math.ceil(cutout.height * scale);
 	const drawDom = async (state: InternalState) => {
-		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-		const context = canvas.getContext('2d', {
-			alpha: transparent,
-			// WebKit rounds accelerated SVG filter colors differently from CSS paint.
-			willReadFrequently: cssFilterSurface,
+		const context = createPaintSurface({
+			cutout,
+			scale,
+			transparent,
+			cssFilterSurface,
 		});
-
-		if (!context) {
-			throw new Error('Could not get context');
-		}
-
-		// WebKit may retain alpha despite the context option. Initialize the opaque
-		// backdrop explicitly; intermediate layers explicitly retain alpha.
-		if (!transparent) {
-			context.fillRect(0, 0, scaledWidth, scaledHeight);
-		}
-
 		using _composition = htmlInCanvasContext?.beginDomComposition?.();
 		await compose({
 			element,

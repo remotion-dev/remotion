@@ -9,44 +9,35 @@ Browse and install Elements from [Element Libraries](/elements/libraries) direct
 
 ## Open Browse Elements
 
-Select **Browse Elements** in the **Actions** section of the right inspector. Studio opens the first library of your project. If no library is added yet, Studio opens **Explore**, where you can discover libraries.
+Select **Browse Elements** on a new tab or under **Actions** in the right inspector.
 
-<video
-  src="https://remotion.media/elements/studio/browse-elements-demo-v2.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  controls
-  aria-label="Browsing Remotion Elements in Studio"
-  style={{width: '100%', borderRadius: 'var(--ifm-global-radius)'}}
-/>
+If there's enough space, Studio opens the **Elements** tab beside the current composition, creating a second panel if needed. On narrower screens or from a blank tab, it opens in the current panel.
+
+**Saved** lists the project's libraries. **Explore** shows the featured libraries that haven't been saved yet.
+
+Select a library in either section to open it in its own tab in the same panel. Switch back to **Elements** to open another library.
+
+**Home** returns to the library's starting page. **Open in new tab** opens that page in a separate browser tab.
+
+**Reload** refreshes the current page if the library shares Studio's origin. For external libraries, it reloads the starting page.
 
 ## Add a library {#add-libraries}
 
-<Step>1</Step> Select <strong>Browse Elements</strong> in the <strong>Actions</strong> section of the right inspector.<br />
-<Step>2</Step> Select <strong>Explore</strong> at the top of the sidebar to see the libraries that we feature.<br />
-<Step>3</Step> Select <strong>Add to Studio</strong> on a library. It appears in the sidebar below Explore.
+Select the outlined star next to a library in **Explore** to move it to **Saved**.
 
-<img src="https://remotion.media/elements/studio/explore-libraries.png" alt="The Explore view of Browse Elements in Remotion Studio, listing Element Libraries" style={{width: '100%', maxWidth: '100%', borderRadius: 'var(--ifm-global-radius)', border: '1px solid var(--ifm-color-emphasis-300)', marginTop: 12, marginBottom: 12}} />
-
-To add a library that is not listed, right-click empty space in the sidebar, choose <strong>Add library…</strong> and enter its URL.
-
-<img src="https://remotion.media/elements/studio/add-library-menu.png" alt="The Add library… context menu in the Elements sidebar" style={{width: '100%', maxWidth: 560, borderRadius: 'var(--ifm-global-radius)', border: '1px solid var(--ifm-color-emphasis-300)', marginTop: 12, marginBottom: 12}} />
+To add another library, select **Add library…** next to **Saved** and enter its URL.
 
 Studio saves the library to `remotion.config.ts`. See [Managing Element Libraries](/docs/elements/managing-libraries) for adding libraries from the command line or in the config file.
 
 ## Edit or remove a library
 
-Right-click a library and choose <strong>Edit…</strong> to change its name and URL, or <strong>Remove</strong> to remove it.
-
-<img src="https://remotion.media/elements/studio/library-context-menu.png" alt="The context menu of a library in the Elements sidebar, with Edit… and Remove" style={{width: '100%', maxWidth: 560, borderRadius: 'var(--ifm-global-radius)', border: '1px solid var(--ifm-color-emphasis-300)', marginTop: 12, marginBottom: 12}} />
+Under **Saved**, open a library's **…** menu or right-click the library. Choose **Edit…** to change its name or URL, or **Remove from Saved** to remove it from the project.
 
 Removing a library does not remove Elements that were already added to the project.
 
 ## Reorder libraries
 
-Drag libraries in the sidebar, or focus a library and press <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.
+Drag a library to a new position under **Saved**, or focus it and press <kbd>Alt</kbd>+<kbd>↑</kbd> or <kbd>Alt</kbd>+<kbd>↓</kbd>.
 
 ## See also
 

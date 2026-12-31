@@ -60,9 +60,9 @@ test(
 	{timeout: 30_000},
 );
 
-test('should be able to abort the download by throwing an error', () => {
+test('should be able to abort the download by throwing an error', async () => {
 	const controller = mediaParserController();
-	expect(
+	await expect(
 		downloadAndParseMedia({
 			src: 'https://www.w3schools.com/html/mov_bbb.mp4',
 			onContainer: (container) => {
@@ -77,8 +77,8 @@ test('should be able to abort the download by throwing an error', () => {
 	).rejects.toThrow('Unsupported format');
 });
 
-test('should be able to parse and download video with audio', () => {
-	expect(
+test('should be able to parse and download video with audio', async () => {
+	await expect(
 		downloadAndParseMedia({
 			src: 'https://www.w3schools.com/html/mov_bbb.mp4',
 			onContainer: async (container) => {
@@ -96,9 +96,9 @@ test('should be able to parse and download video with audio', () => {
 	expect(existsSync('output3.mp4')).toBe(false);
 });
 
-test('should be able to continue on error', () => {
+test('should be able to continue on error', async () => {
 	const controller = mediaParserController();
-	expect(
+	await expect(
 		downloadAndParseMedia({
 			src: 'https://pub-646d808d9cb240cea53bedc76dd3cd0c.r2.dev/jkl.gif',
 			controller,

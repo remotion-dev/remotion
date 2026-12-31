@@ -1,7 +1,7 @@
 ---
 name: remotion-upgrade
 description: Upgrade Remotion and skills
-version: 4.0.552
+version: 4.0.553
 ---
 
 # Upgrade Remotion

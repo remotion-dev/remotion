@@ -1,11 +1,10 @@
+import type {TransformNode} from '../display-list';
 import {selectorFor} from '../get-element-selector';
 import type {InternalState} from '../internal-state';
 import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
-import {getSvgClipForPrecompositing, usesCssClipMask} from './clip-path';
-import {isPointwiseFilter} from './draw-backdrop-filter';
 import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -13,142 +12,11 @@ import {
 	hasAnyTransformCssValue,
 	hasTransformCssValue,
 } from './has-transform';
-import {createsBackdropRoot, preserves3d} from './isolation';
-import {getLinearLayers} from './linear-layers';
+import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
-import {
-	getMaskImageValue,
-	type MaskImageInfo,
-	parseMaskImage,
-} from './mask-image';
-import {hasClippedOverflow} from './overflow-clip';
+import {resolveSourceEffects} from './paint-effects';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgInheritedEffects} from './svg-inherited-effects';
-import {needsCjkFilterGroup} from './text/cjk';
-
-// Clamping individual paints before alpha blending changes the color of
-// their overlap. Dimming and other range-preserving operations can stay on
-// the drawing context without an extra rounding step for translucent planes.
-const canClipColors = (filter: string) =>
-	splitAtTopLevel(filter, ' ').some((operation) => {
-		if (operation.startsWith('hue-rotate(') || operation.startsWith('sepia('))
-			return true;
-		const match = /^(?:brightness|contrast|saturate)\(([^)]+)\)$/.exec(
-			operation,
-		);
-		return match !== null && Number(match[1]) > 1;
-	});
-
-const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
-	if (!(element instanceof HTMLElement)) return false;
-	const {filter} = style;
-	if (!element.childElementCount) {
-		// Blur samples beyond the rounded clip. Paint the shape before filtering
-		// so the clip cannot cut off the halo on a childless card.
-		if (
-			filter.includes('blur(') &&
-			style.borderRadius !== '0px' &&
-			style.backgroundColor !== 'rgba(0, 0, 0, 0)'
-		)
-			return true;
-		// Even a transparent box can paint overlapping shadows. CSS applies
-		// the filter to the combined result, including their overlap.
-		if (
-			style.boxShadow !== 'none' &&
-			splitAtTopLevel(style.boxShadow, ',').length > 1
-		)
-			return true;
-		// Text, borders and inset shadows are separate paints even on a leaf.
-		// Apply the filter after they have blended with the background.
-		return (
-			(style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-				style.backgroundImage !== 'none') &&
-			(element.hasChildNodes() ||
-				style.borderWidth !== '0px' ||
-				style.boxShadow !== 'none' ||
-				element instanceof HTMLImageElement ||
-				element instanceof HTMLCanvasElement ||
-				element instanceof HTMLVideoElement)
-		);
-	}
-
-	if (
-		filter.includes('opacity(') ||
-		canClipColors(filter) ||
-		(filter.includes('blur(') && filter !== 'blur(0px)') ||
-		filter.includes('drop-shadow(')
-	)
-		return true;
-	const walker = element.ownerDocument.createTreeWalker(
-		element,
-		NodeFilter.SHOW_ELEMENT,
-	);
-	while (walker.nextNode()) {
-		const child = walker.currentNode as Element;
-		const childStyle = getComputedStyle(child);
-		if (
-			// Backdrop sampling needs the unfiltered pixels of this group.
-			(childStyle.backdropFilter && childStyle.backdropFilter !== 'none') ||
-			childStyle.filter !== 'none' ||
-			(filter === 'blur(0px)' && childStyle.mixBlendMode !== 'normal')
-		)
-			return true;
-	}
-
-	return false;
-};
-
-/**
- * CSS filters that affect children and require precompositing.
- * drop-shadow must be applied to the composite of parent + children,
- * not to individual draw operations.
- */
-const filterRequiresPrecompositing = (filter: string): string | null => {
-	if (!filter || filter === 'none' || filter === 'opacity(1)') {
-		return null;
-	}
-
-	// Without a canvas filter, replay CSS on the flattened group. The
-	// opacity(1) placeholder above keeps its containing block on the inner walk.
-	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype)) return filter;
-
-	// Check for drop-shadow filter - this requires precompositing
-	// because the shadow should be based on the composite alpha of parent + children
-	if (filter.includes('drop-shadow')) {
-		return filter;
-	}
-
-	return null;
-};
-
-// CSS mix-blend-mode keywords share their names with canvas composite
-// operations, except plus-lighter which is called lighter on canvas.
-export const getBlendMode = (
-	mixBlendMode: string,
-): GlobalCompositeOperation | null => {
-	switch (mixBlendMode) {
-		case 'multiply':
-		case 'screen':
-		case 'overlay':
-		case 'darken':
-		case 'lighten':
-		case 'color-dodge':
-		case 'color-burn':
-		case 'hard-light':
-		case 'soft-light':
-		case 'difference':
-		case 'exclusion':
-		case 'hue':
-		case 'saturation':
-		case 'color':
-		case 'luminosity':
-			return mixBlendMode;
-		case 'plus-lighter':
-			return 'lighter';
-		default:
-			return null;
-	}
-};
 
 const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 	if (style.transformBox !== 'content-box' && style.transformBox !== 'fill-box')
@@ -194,7 +62,6 @@ type TransformStyle = Pick<
 	| 'backgroundClip'
 	| 'position'
 	| 'display'
-	| 'filter'
 	| 'offsetPath'
 	| 'overflow'
 	| 'rotate'
@@ -209,7 +76,7 @@ type TransformStyle = Pick<
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
 	hasTransitions: boolean;
-	subtreeFilter: boolean | null;
+	filtered: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -360,7 +227,7 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	}
 };
 
-const snapshotTransformStyle = (
+export const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
 	hasTransitions: boolean,
@@ -368,10 +235,9 @@ const snapshotTransformStyle = (
 	return {
 		hasTransitions,
 		backgroundClip: computedStyle.backgroundClip,
-		subtreeFilter: null,
 		position: computedStyle.position,
 		display: computedStyle.display,
-		filter: computedStyle.filter,
+		filtered: computedStyle.filter !== 'none',
 		offsetPath: computedStyle.offsetPath,
 		overflow: computedStyle.overflow,
 		insets: contentInsets(computedStyle, element),
@@ -433,6 +299,35 @@ const suspendSamples = (element: Element, properties: string[]) => {
 	return () => {
 		for (const restore of suspended) restore();
 	};
+};
+
+// A stylesheet-only box must remain attribute-free during measurement.
+// In particular, adding style="" can change both its layout and its paint.
+const temporaryRule = (
+	element: Element,
+	declarations: string,
+	matches: (style: CSSStyleDeclaration) => boolean,
+) => {
+	const root = element.getRootNode();
+	if (!(root instanceof Document || root instanceof ShadowRoot)) return null;
+	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
+	sheet.replaceSync(selectorFor(element, root) + '{' + declarations + '}');
+	root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+	const remove = () => {
+		getComputedStyle(element).getPropertyValue('transform');
+		root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+			(entry) => entry !== sheet,
+		);
+	};
+
+	// An important declaration in a higher priority cascade layer can win.
+	let applied = false;
+	try {
+		applied = matches(getComputedStyle(element));
+		return applied ? remove : null;
+	} finally {
+		if (!applied) remove();
+	}
 };
 
 const resetTransforms = (
@@ -521,16 +416,39 @@ const resetTransforms = (
 		if (rotate !== 'none' && computed.rotate !== 'none')
 			overrides.set('rotate', 'none');
 		if (resetTranslate) overrides.set('translate', translation);
-		for (const [property, value] of overrides)
-			style.setProperty(property, value, 'important');
+		const removeRule =
+			overrides.size && !motionPath && !element.hasAttribute('style')
+				? temporaryRule(
+						element,
+						Array.from(
+							overrides,
+							([name, value]) => name + ':' + value + '!important',
+						).join(';'),
+						(probe) =>
+							makeDOMMatrix(probe.transform).isIdentity &&
+							probe.scale === 'none' &&
+							probe.rotate === 'none' &&
+							(!resetTranslate ||
+								(resetTranslation
+									? probe.translate === '0px'
+									: getIndividualTranslateZ(probe.translate) === 0)),
+					)
+				: null;
+		if (!removeRule) {
+			for (const [property, value] of overrides)
+				style.setProperty(property, value, 'important');
+		}
+
 		if (overrides.size) cancelProbeTransitions();
 
 		return () => {
 			// The motion path probe also writes inline transform and offset-path.
-			for (const {property, value, priority} of originals) {
-				if (overrides.has(property) || motionPath)
-					style.setProperty(property, value, priority);
-			}
+			if (removeRule) removeRule();
+			else
+				for (const {property, value, priority} of originals) {
+					if (overrides.has(property) || motionPath)
+						style.setProperty(property, value, priority);
+				}
 
 			if (overrides.size) cancelProbeTransitions();
 			animation.cancel();
@@ -725,6 +643,8 @@ const composeTransforms = ({
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let localLayout: DOMRect | null = null;
+	let width = 0;
+	let height = 0;
 	// A child scale snaps relative to the enclosing layer. Its measured
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
@@ -827,8 +747,17 @@ const composeTransforms = ({
 				);
 			}
 
-			left += snapX(bounds.left - parentX - pendingX) + pendingX;
-			top += snapY(bounds.top - parentY - pendingY) + pendingY;
+			const snappedX = snapX(bounds.left - parentX - pendingX);
+			const snappedY = snapY(bounds.top - parentY - pendingY);
+			// Snap both edges in the parent grid before applying the transform.
+			// A fractional start and size can cross a pixel boundary together.
+			if (i === 0 && !text) {
+				width = snapX(bounds.right - parentX - pendingX) - snappedX;
+				height = snapY(bounds.bottom - parentY - pendingY) - snappedY;
+			}
+
+			left += snappedX + pendingX;
+			top += snappedY + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -882,12 +811,7 @@ const composeTransforms = ({
 	}
 
 	const dimensions = snapLayers
-		? new DOMRect(
-				left,
-				top,
-				Math.round(sourceRect.width),
-				Math.round(sourceRect.height),
-			)
+		? new DOMRect(left, top, width, height)
 		: sourceRect;
 	return {matrix, dimensions, localLayout};
 };
@@ -1017,7 +941,10 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 	const property = parentStyle.getPropertyValue('transition-property');
 	const pendingProperty =
 		!property && Array.from(parentStyle).includes('transition-property');
-	if (pendingProperty && !parentStyle.getPropertyValue('transition')) {
+	if (
+		!parent.hasAttribute('style') ||
+		(pendingProperty && !parentStyle.getPropertyValue('transition'))
+	) {
 		if (
 			parentStyle.getPropertyPriority('transition-property') === 'important'
 		) {
@@ -1043,27 +970,11 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 			return null;
 		}
 
-		const root = parent.getRootNode();
-		if (root instanceof Document || root instanceof ShadowRoot) {
-			const sheet = new parent.ownerDocument.defaultView!.CSSStyleSheet();
-			sheet.replaceSync(
-				selectorFor(parent, root) + '{transition-property:none!important}',
-			);
-			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-			const removeSheet = () => {
-				getComputedStyle(parent).getPropertyValue('transform');
-				root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
-					(entry) => entry !== sheet,
-				);
-			};
-
-			// A more specific important rule can beat our temporary stylesheet.
-			if (getComputedStyle(parent).transitionProperty === 'none')
-				return removeSheet;
-			removeSheet();
-		}
-
-		return null;
+		return temporaryRule(
+			parent,
+			'transition-property:none!important',
+			(computed) => computed.transitionProperty === 'none',
+		);
 	}
 
 	const key = pendingProperty ? 'transition' : 'transition-property';
@@ -1072,7 +983,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 
 export const calculateTransforms = ({
 	layoutTranslation: inheritedTranslation,
-	filterHandled,
+	paint,
 	textMeasurement,
 	element,
 	rootElement,
@@ -1084,38 +995,57 @@ export const calculateTransforms = ({
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
 	layoutTranslation: InternalState['layoutTranslation'] | null;
-	filterHandled: boolean | null;
+	paint: Pick<InternalState, 'displayList' | 'layerEffects'> | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
-	// Compute the cumulative transform by traversing parent nodes
+	const applied =
+		paint?.layerEffects?.element === element ? paint.layerEffects : null;
+	// The root of a temporary surface has already contributed its transform
+	// to the outer pass. Resolve it locally, and reuse the authored path
+	// for every box below it. Measurement spans join at their first real box.
+	const command = paint?.displayList?.boxes.get(element);
+	let chain = command?.transform ?? null;
 	let parent: HTMLElement | SVGElement | null = element;
 	const transforms: Transform[] = [];
 	const toReset: (() => void)[] = [];
 	let pathMeasurements: MotionPathMeasurement[] | undefined;
 
-	let opacity = 1;
 	let hasCssTransform = false;
 	let filterRoot: Element | null = null;
 	let hasMotionPath = false;
 	let hasFilter = false;
 	let clipsText = false;
-	let elementComputedStyle: CSSStyleDeclaration | null = null;
-	let backdropRoot = false;
-	let maskImageInfo: MaskImageInfo | null = null;
-	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
-	let filterForPrecompositing: string | null = null;
-	let blendMode: GlobalCompositeOperation | null = null;
+	let elementComputedStyle = getComputedStyle(element);
+	const {
+		opacity,
+		maskImageValue,
+		maskImageInfo,
+		svgClip,
+		filterForPrecompositing,
+		blendMode,
+	} = resolveSourceEffects({
+		element,
+		style: elementComputedStyle,
+		effects: command?.effects ?? null,
+		applied,
+		isolated,
+		measureText: textMeasurement !== null,
+	});
 	// CSS applies perspective to the children, and further down only while 3D is preserved.
 	let inheritsPerspective = true;
 	while (parent) {
-		// Each node walks its ancestors, so reuse their immutable transform fields
-		// for the remainder of this composition.
-		const cachedTransformStyle = transformStyleCache.get(parent);
+		const link: TransformNode | null =
+			chain ?? paint?.displayList?.boxes.get(parent)?.transform ?? null;
+		const next: HTMLElement | SVGElement | null = link
+			? (link.parent?.node ?? null)
+			: parent.parentElement;
+		chain = link?.parent ?? null;
+		const recorded = parent === rootElement ? null : link;
+		const cachedTransformStyle = recorded ?? transformStyleCache.get(parent);
 		if (cachedTransformStyle?.backgroundClip.includes('text')) clipsText = true;
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
-		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
-			hasFilter = true;
+		if (cachedTransformStyle?.filtered) hasFilter = true;
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
 
@@ -1133,7 +1063,7 @@ export const calculateTransforms = ({
 			if (cachedTransformStyle.display !== 'contents')
 				inheritsPerspective &&= cachedTransformStyle.preserves3d;
 			if (parent === rootElement) break;
-			parent = parent.parentElement;
+			parent = next;
 			continue;
 		}
 
@@ -1142,9 +1072,12 @@ export const calculateTransforms = ({
 				? element.getAttribute('style')
 				: null;
 		const originallyAbsentStyle = !parent.hasAttribute('style');
-		const initialStyle = shouldReadComputedStyle
-			? getComputedStyle(parent)
-			: null;
+		const initialStyle =
+			parent === element
+				? elementComputedStyle
+				: shouldReadComputedStyle
+					? getComputedStyle(parent)
+					: null;
 		// A transition override can itself activate attribute selectors. Only
 		// neutralize transitions that can run while measuring this element.
 		const hasTransitions = initialStyle
@@ -1159,14 +1092,15 @@ export const calculateTransforms = ({
 				? getComputedStyle(parent)
 				: initialStyle;
 		const transformStyle =
-			computedStyle === null
+			recorded ??
+			(computedStyle === null
 				? cachedTransformStyle!
-				: snapshotTransformStyle(computedStyle, parent, hasTransitions);
+				: snapshotTransformStyle(computedStyle, parent, hasTransitions));
 
 		if (computedStyle !== null) {
-			if (transformStyle.filter !== 'none') hasFilter = true;
+			if (transformStyle.filtered) hasFilter = true;
 			if (transformStyle.backgroundClip.includes('text')) clipsText = true;
-			transformStyleCache.set(parent, transformStyle);
+			if (!recorded) transformStyleCache.set(parent, transformStyle);
 		}
 
 		if (parent === element) {
@@ -1175,127 +1109,27 @@ export const calculateTransforms = ({
 			}
 
 			elementComputedStyle = computedStyle;
-			opacity = parseFloat(computedStyle.opacity);
-			const maskImageValue = getMaskImageValue(computedStyle);
-			// Read the authored effects before the layer temporarily removes them.
-			backdropRoot = createsBackdropRoot(
-				computedStyle,
-				maskImageValue !== null,
-			);
-			maskImageInfo = maskImageValue
-				? parseMaskImage(maskImageValue, computedStyle, element)
-				: null;
-
-			svgClip = filterHandled
-				? null
-				: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
-			blendMode = getBlendMode(computedStyle.mixBlendMode);
-			if (
-				!filterHandled &&
-				transformStyle.filter !== 'none' &&
-				transformStyle.filter !== 'opacity(1)'
-			) {
-				// Plane collection and painting share the same per-composition snapshot.
-				transformStyle.subtreeFilter =
-					(cachedTransformStyle?.filter === transformStyle.filter
-						? cachedTransformStyle.subtreeFilter
-						: null) ?? needsSubtreeFilter(element, computedStyle);
-			}
-
-			const hasBackdrop =
-				!filterHandled &&
-				computedStyle.backdropFilter &&
-				computedStyle.backdropFilter !== 'none';
-			// In CSS, an element blends together with its descendants as one group,
-			// and its filter and opacity apply to that group as a whole.
-			const needsGroup =
-				blendMode !== null ||
-				isolated ||
-				svgClip !== null ||
-				computedStyle.filter.includes('url(') ||
-				(hasBackdrop && isPointwiseFilter(computedStyle.filter)) ||
-				// Filter the flattened subtree once. Applying opacity to each
-				// paint exposes covered pixels, and a child filter can replace
-				// its parent's canvas filter entirely.
-				(computedStyle.filter !== 'none' &&
-					computedStyle.filter !== 'opacity(1)' &&
-					(transformStyle.subtreeFilter ||
-						getLinearLayers(computedStyle) !== null)) ||
-				// Clip the children before filtering so the blur halo can extend
-				// beyond the overflow edge.
-				(computedStyle.filter.includes('blur(') &&
-					((element.currentCSSZoom ?? 1) !== 1 ||
-						hasClippedOverflow(element, computedStyle))) ||
-				needsCjkFilterGroup(element, computedStyle.filter);
-
-			filterForPrecompositing = filterHandled
-				? null
-				: needsGroup && computedStyle.filter !== 'none'
-					? computedStyle.filter
-					: filterRequiresPrecompositing(computedStyle.filter);
-
-			// A single URL shape normally clips the source during drawing. A
-			// precomposed SVG needs the shape on the filtered output instead.
-			if (
-				filterForPrecompositing &&
-				!svgClip &&
-				element instanceof SVGSVGElement &&
-				computedStyle.clipPath.startsWith('url(')
-			) {
-				svgClip = getSvgClipForPrecompositing(
-					computedStyle.clipPath,
-					element,
-					true,
-				);
-			}
-
-			// CSS clips the filtered result. Leave the source uncut so pixels
-			// outside the shape can still contribute to the blur.
-			if (
-				(filterForPrecompositing || hasBackdrop) &&
-				!svgClip &&
-				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
-				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
-			) {
-				svgClip = computedStyle.clipPath;
-			}
-
-			// An authored !important rule must also be neutralized while drawing the
-			// group, then restored with its original inline priority.
+			// A replay consumes group effects in the painter. Editing the HTML
+			// style attribute here would change selector matches and inherited
+			// values. Standalone SVG and raw DOM measurements still need actual
+			// overrides, including for authored !important declarations.
 			const overrides: [string, string][] = [];
-			if (maskImageValue)
-				overrides.push(['mask-image', 'none'], ['-webkit-mask-image', 'none']);
-			// The DOM walk suppresses a promoted HTML clip while painting.
-			// An inline override would change selectors such as :not([style])
-			// on a leaf and the value inherited by its children.
-			const deferHtmlClip =
-				filterHandled !== null &&
-				typeof svgClip === 'string' &&
-				(filterForPrecompositing || hasBackdrop || usesCssClipMask(svgClip)) &&
-				element instanceof HTMLElement;
-			if (svgClip && !deferHtmlClip) {
-				overrides.push(['clip-path', 'none']);
-				// Removing the clip must not reopen a 3D context for the
-				// children while capturing this flattened group.
-				if (computedStyle.transformStyle === 'preserve-3d') {
-					overrides.push(['transform-style', 'flat']);
+			if (!paint || !(element instanceof HTMLElement)) {
+				if (maskImageValue)
+					overrides.push(
+						['mask-image', 'none'],
+						['-webkit-mask-image', 'none'],
+					);
+				if (svgClip) {
+					overrides.push(['clip-path', 'none']);
+					if (computedStyle.transformStyle === 'preserve-3d')
+						overrides.push(['transform-style', 'flat']);
 				}
+
+				if (blendMode !== null) overrides.push(['mix-blend-mode', 'normal']);
+				if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
 			}
 
-			if (needsGroup && computedStyle.mixBlendMode !== 'normal') {
-				overrides.push(['mix-blend-mode', 'normal']);
-			}
-
-			// Only the DOM walk (non-null filterHandled) can suppress an HTML
-			// filter at paint time. Avoid inline overrides there so filter:inherit
-			// and selectors like :not([style]) still see the authored element.
-			if (
-				filterForPrecompositing &&
-				(filterHandled === null ||
-					!(element instanceof HTMLElement) ||
-					filterForPrecompositing.includes('url('))
-			)
-				overrides.push(['filter', 'opacity(1)']);
 			// The standalone SVG loses the root effects during capture. Only direct
 			// children can inherit them from the root, including via stylesheet rules.
 			const childEffects: {
@@ -1305,7 +1139,7 @@ export const calculateTransforms = ({
 				value: string;
 			}[] = [];
 			if (filterForPrecompositing && element instanceof SVGSVGElement) {
-				const effects = overrides
+				const inheritedEffects = overrides
 					.filter(([name]) => name === 'clip-path' || name === 'filter')
 					.map(([property]) => ({
 						property,
@@ -1314,7 +1148,7 @@ export const calculateTransforms = ({
 				for (const [index, child] of Array.from(element.children).entries()) {
 					if (!(child instanceof SVGElement)) continue;
 					const childStyle = getComputedStyle(child);
-					for (const effect of effects) {
+					for (const effect of inheritedEffects) {
 						if (childStyle.getPropertyValue(effect.property) === effect.value)
 							childEffects.push({index, child, ...effect});
 					}
@@ -1581,7 +1415,9 @@ export const calculateTransforms = ({
 						{
 							resetTranslation,
 							hasTransitions,
-							useAnimation: hasTransitions && !restoreTransition,
+							useAnimation:
+								(hasTransitions && !restoreTransition) ||
+								(Boolean(paint) && originallyAbsentStyle && !motionPath),
 						},
 					),
 				);
@@ -1617,7 +1453,7 @@ export const calculateTransforms = ({
 			break;
 		}
 
-		parent = parent.parentElement;
+		parent = next;
 	}
 
 	let translatedTextPath = false;
@@ -1727,9 +1563,6 @@ export const calculateTransforms = ({
 		transforms.length > 1 &&
 		transforms[0].matrices.every((m) => m.isIdentity);
 	const textLayers = layerCandidate && canSnapText() ? textMeasurement : null;
-	if (!elementComputedStyle) {
-		throw new Error('Element computed style not found');
-	}
 
 	const needsEffectPrecomposition =
 		maskImageInfo !== null ||
@@ -2041,7 +1874,9 @@ export const calculateTransforms = ({
 		hasTransformedClip: ({includeSelf}: {includeSelf: boolean}) =>
 			transforms.some((layer) => {
 				if (!includeSelf && layer.element === element) return false;
-				const overflow = transformStyleCache.get(layer.element)?.overflow;
+				const overflow =
+					paint?.displayList?.boxes.get(layer.element)?.transform.overflow ??
+					transformStyleCache.get(layer.element)?.overflow;
 				return (
 					(overflow === 'hidden' || overflow === 'clip') &&
 					layer.matrices.some((m) => !m.isIdentity)
@@ -2117,6 +1952,7 @@ export const calculateTransforms = ({
 			let child: Element = element;
 			while (child !== scrollRoot) {
 				const position =
+					paint?.displayList?.boxes.get(child)?.transform.position ??
 					transformStyleCache.get(child)?.position ??
 					getComputedStyle(child).position;
 				if (position === 'sticky') {
@@ -2161,11 +1997,14 @@ export const calculateTransforms = ({
 		},
 		[Symbol.dispose]: restore,
 		nativeTransformOrigin,
+		command: command ?? null,
+		applied,
+		element,
 		computedStyle: elementComputedStyle,
+		in3DGroup: Boolean(command?.transform.context3d),
 		opacity,
 		maskImageInfo,
 		precompositing: {
-			backdropRoot,
 			needs3DTransformViaWebGL,
 			needsMaskImage: maskImageInfo,
 			needsSvgClip: svgClip,

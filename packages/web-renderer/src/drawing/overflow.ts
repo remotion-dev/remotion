@@ -1,3 +1,4 @@
+import type {OverflowClip} from '../display-list';
 import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
@@ -5,9 +6,7 @@ import {getPaddingBox} from './get-padding-box';
 import {isSingleBackgroundFill} from './opacity';
 import {
 	hasScrollableOverflow,
-	needsOverflowClip,
 	getBoxContainment,
-	clipsSubtree,
 	parseOverflowClipMargin,
 } from './overflow-clip';
 
@@ -27,7 +26,39 @@ const extent = (
 	};
 };
 
-const applyOverflow = ({
+// Promoted layers can paint before the clipping box. Both paths must
+// resolve its border, background and overflow to the same layout edges.
+export const getOverflowRect = ({
+	rect,
+	computedStyle,
+	hasCssTransform,
+	scale,
+	encloseCanvas,
+	snapGradientBox,
+}: {
+	rect: DOMRect;
+	computedStyle: CSSStyleDeclaration;
+	hasCssTransform: boolean;
+	scale: number;
+	encloseCanvas: Set<HTMLCanvasElement> | null;
+	snapGradientBox: (box: DOMRect) => DOMRect;
+}) => {
+	if (
+		computedStyle.overflow === 'hidden' &&
+		computedStyle.borderRadius !== '0px' &&
+		!hasCssTransform &&
+		scale === 1 &&
+		!encloseCanvas &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		![rect.left, rect.top, rect.right, rect.bottom].every(Number.isInteger)
+	) {
+		return snapGradientBox(rect);
+	}
+
+	return rect;
+};
+
+export const applyOverflow = ({
 	element,
 	ctx,
 	rect,
@@ -111,20 +142,37 @@ const applyOverflow = ({
 	});
 };
 
-export const setOverflow = ({
+// Store the resolved geometry for this target. A positioned descendant
+// can use it again after a sibling has painted, without measuring a second
+// (potentially differently snapped) box.
+export const prepareOverflow = ({
+	clip,
 	canvasClip,
 	fillClips,
 	overflowClips,
 	...options
 }: Parameters<typeof applyOverflow>[0] & {
+	clip: OverflowClip;
 	canvasClip: {elements: Set<HTMLCanvasElement>; rect: DOMRect} | null;
 	overflowClips: InternalState['overflowClips'];
 	fillClips: InternalState['fillClips'];
 }) => {
 	const {ctx, computedStyle, element} = options;
 	const hidden = computedStyle.overflow === 'hidden';
-	if (!hidden && !needsOverflowClip(element, computedStyle)) return () => {};
+	const transform = ctx.getTransform();
+	const fractional =
+		transform.a > 0 &&
+		transform.a === transform.d &&
+		transform.b === 0 &&
+		transform.c === 0 &&
+		![
+			options.rect.left * transform.a + transform.e,
+			options.rect.right * transform.a + transform.e,
+			options.rect.top * transform.d + transform.f,
+			options.rect.bottom * transform.d + transform.f,
+		].every(Number.isInteger);
 	const mayClipFills =
+		fractional &&
 		(hidden || computedStyle.overflow === 'clip') &&
 		computedStyle.transform !== 'none' &&
 		computedStyle.borderWidth === '0px' &&
@@ -134,64 +182,32 @@ export const setOverflow = ({
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	if (hidden && !mayClipFills && !canvasClip) return applyOverflow(options);
-
-	const branches = new Map<Node, 'mixed' | 'outside'>();
-	const whole = hidden || clipsSubtree(element, computedStyle, branches);
-	if (whole && !mayClipFills && !canvasClip) return applyOverflow(options);
-	if (!whole && !branches.size) return () => {};
-
-	const transform = ctx.getTransform();
-	if (whole) {
-		// A rectangular canvas clip discards fractional coverage. Defer it
-		// to each branch so solid fills can intersect the box before painting.
-		if (
-			transform.a <= 0 ||
-			transform.a !== transform.d ||
-			transform.b !== 0 ||
-			transform.c !== 0 ||
-			[
-				options.rect.left * transform.a + transform.e,
-				options.rect.right * transform.a + transform.e,
-				options.rect.top * transform.d + transform.f,
-				options.rect.bottom * transform.d + transform.f,
-			].every(Number.isInteger) ||
-			(!canvasClip && !element.querySelector(':scope > div:empty'))
-		)
-			return applyOverflow(options);
-		branches.set(element, 'mixed');
-		// Keep the per-canvas clip deferred across layout-only ancestors.
-		if (canvasClip) {
-			for (const child of canvasClip.elements) {
-				for (
-					let wrapper = child.parentElement;
-					wrapper && wrapper !== element;
-					wrapper = wrapper.parentElement
-				)
-					branches.set(wrapper, 'mixed');
-			}
+	let {split} = clip;
+	if (fractional && canvasClip) {
+		split = new Set(split);
+		for (const child of canvasClip.elements) {
+			for (
+				let wrapper = child.parentElement;
+				wrapper && wrapper !== element;
+				wrapper = wrapper.parentElement
+			)
+				split.add(wrapper);
 		}
 	}
 
 	let active = false;
-	const clip = (
-		context: OffscreenCanvasRenderingContext2D,
-		node: Node,
-		scope: 'box' | 'subtree',
-	) => {
+	overflowClips.set(clip, (node, scope) => {
+		if (active || split.has(node) !== (scope === 'box')) return null;
+		// A single clip can cover consecutive items unless the clip shape
+		// or a containing-block escape depends on the individual descendant.
 		if (
-			context !== ctx ||
-			active ||
-			(scope === 'box' ? branches.get(node) !== 'mixed' : branches.has(node))
+			scope === 'siblings' &&
+			(clip.escapes || mayClipFills || (fractional && canvasClip))
 		)
 			return null;
-		// A positioned descendant can paint after its wrapper's clip was
-		// restored. Reapply it unless the descendant belongs to an escaping branch.
-		let ancestor = node.parentNode;
-		while (ancestor && !branches.has(ancestor)) ancestor = ancestor.parentNode;
-		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
+		// Fractional rectangular clips would discard the edge coverage of
+		// a solid fill. Intersect its geometry before rasterization.
 		if (
-			whole &&
 			mayClipFills &&
 			scope === 'subtree' &&
 			node.parentNode === element &&
@@ -222,7 +238,8 @@ export const setOverflow = ({
 		const previous = ctx.getTransform();
 		ctx.setTransform(transform);
 		const restore = applyOverflow(
-			canvasClip &&
+			fractional &&
+				canvasClip &&
 				node instanceof HTMLCanvasElement &&
 				canvasClip.elements.has(node)
 				? {...options, rect: canvasClip.rect}
@@ -235,10 +252,27 @@ export const setOverflow = ({
 			restore();
 			ctx.setTransform(previous);
 		};
-	};
+	});
+};
 
-	overflowClips.add(clip);
+export const clipBox = (
+	element: HTMLElement | SVGElement,
+	{displayList, overflowClips}: InternalState,
+) => {
+	const restores: Array<() => void> = [];
+	for (
+		let clip = displayList?.boxes.get(element)?.clip;
+		clip;
+		clip = clip.parent
+	) {
+		const apply = overflowClips.get(clip);
+		if (!apply) break;
+		const restore = apply(element, 'box');
+		if (restore) restores.push(restore);
+	}
+
+	if (restores.length === 0) return null;
 	return () => {
-		overflowClips.delete(clip);
+		for (const restore of restores.reverse()) restore();
 	};
 };

@@ -37,7 +37,7 @@ Never force push, unless users asks for it.
 
 Use the `gh` CLI to create a pull request and use the same format as above for the title.
 
-Enable GitHub's **Allow edits by maintainers** setting for the PR. `gh pr create` enables it by default. When updating an existing PR, check `gh pr view <pr> --json maintainerCanModify` and enable it if needed with `gh api --method PATCH repos/<owner>/<repo>/pulls/<number> -F maintainer_can_modify=true`.
+If you have write access to `remotion-dev/remotion`, skip the **Allow edits by maintainers** check. Otherwise, make sure it's enabled on PRs from your fork.
 
 When creating the PR, do not pass the PR body inline through a shell command (for example, avoid `--body "..."` or heredocs in `bash`). Instead:
 

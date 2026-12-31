@@ -2,6 +2,6 @@ dist/test
 src
 .turbo
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 bundle.ts
 eslint.config.mjs

@@ -1,19 +1,53 @@
 import {useCallback, useContext} from 'react';
-import {useSettings} from '../components/SettingsContext';
-import {SetSelectedModalContext} from '../state/modals';
-import {ELEMENT_LIBRARIES_URL} from './element-libraries';
-import {getElementLibraryLabel} from './get-element-library-label';
+import type {CanvasContent} from 'remotion';
+import {
+	EditorPanelContext,
+	EditorPanelsContext,
+	type EditorPanel,
+} from '../state/editor-panels';
+
+const minimumWidthForSplit = 1000;
 
 export const useBrowseElements = () => {
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {studioRuntimeConfig} = useSettings();
+	const {panels, dispatch, scroller} = useContext(EditorPanelsContext);
+	const panel = useContext(EditorPanelContext)!;
 
-	return useCallback(() => {
-		const library = studioRuntimeConfig?.elementLibraries[0];
-		setSelectedModal({
-			type: 'element-library',
-			name: library ? getElementLibraryLabel(library) : 'Explore',
-			url: library ? library.url : ELEMENT_LIBRARIES_URL,
-		});
-	}, [setSelectedModal, studioRuntimeConfig]);
+	return useCallback(
+		(libraryUrl: string | null) => {
+			const hasTab = (candidate: EditorPanel) =>
+				candidate.tabs.some(
+					(tab) =>
+						tab.type === 'elements' ||
+						(tab.type === 'element-library' && tab.libraryUrl === libraryUrl),
+				);
+			const existing = hasTab(panel) ? panel : panels.find(hasTab);
+			const {selected} = panel;
+			const split =
+				!existing &&
+				selected?.type === 'composition' &&
+				(scroller.current?.clientWidth ?? 0) >= minimumWidthForSplit;
+			const content: CanvasContent =
+				libraryUrl === null
+					? {type: 'elements'}
+					: {type: 'element-library', libraryUrl};
+			if (split) {
+				dispatch({
+					type: 'beside',
+					panelId: panel.id,
+					content,
+					move: false,
+					index: null,
+				});
+				return;
+			}
+
+			dispatch({
+				type: 'open',
+				panelId: (existing ?? panel).id,
+				content,
+				index: null,
+			});
+		},
+		[dispatch, panel, panels, scroller],
+	);
 };

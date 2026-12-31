@@ -14,9 +14,8 @@ export const MAX_SIDEBAR_WIDTH = 350;
 
 export const ExplorerSplitter: React.FC<{
 	readonly readOnlyStudio: boolean;
-	readonly hideSidebar: boolean;
 	readonly children: React.ReactNode;
-}> = ({readOnlyStudio, hideSidebar, children}) => {
+}> = ({readOnlyStudio, children}) => {
 	const {
 		leftSidebarOverlayOpen,
 		setSidebarCollapsedState,
@@ -24,7 +23,7 @@ export const ExplorerSplitter: React.FC<{
 	} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
 	const showSidebar =
-		!hideSidebar && leftSidebarStatus === 'expanded' && !leftSidebarOverlayOpen;
+		leftSidebarStatus === 'expanded' && !leftSidebarOverlayOpen;
 	const onCollapse = useCallback(() => {
 		setSidebarCollapsedState({left: 'collapsed', right: null});
 	}, [setSidebarCollapsedState]);

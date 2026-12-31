@@ -1,7 +1,7 @@
 src
 dist/test
 bundle.ts
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .turbo
 tsconfig.json
 vitest.config.ts

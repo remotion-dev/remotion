@@ -6,7 +6,7 @@ dist/gcpInstaller
 container
 eslint.config.mjs
 .prettierrc.js
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .turbo
 build.ts
 dist/api/test

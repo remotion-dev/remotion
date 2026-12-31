@@ -5,6 +5,9 @@ let nextBlobTabId = 0;
 
 export const getTabKey = (content: CanvasContent): string => {
 	switch (content.type) {
+		case 'element-library':
+			return `element-library:${content.libraryUrl}`;
+		case 'elements':
 		case 'settings':
 		case 'new':
 			return content.type;

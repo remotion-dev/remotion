@@ -7,6 +7,7 @@ import type {
 import type {EditorHover} from './hover';
 import {
 	getEditorSequenceSelectionKey,
+	isMarkerSelection,
 	type EditorSelectionItem,
 } from './selection';
 import type {EditorSequenceNodePathResolver} from './sequence-node-path';
@@ -112,7 +113,7 @@ export const getEditorSequenceKeysContainingSelection = (
 ): Set<string> => {
 	return new Set(
 		selectedItems
-			.filter((item) => item.type !== 'guide' && item.type !== 'marker')
+			.filter((item) => item.type !== 'guide' && !isMarkerSelection(item))
 			.map((item) => getEditorSequenceSelectionKey(item.nodePathInfo)),
 	);
 };

@@ -33,6 +33,7 @@ import {
 } from '../helpers/get-effective-translation';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {isSpecialTab} from '../helpers/is-special-tab';
+import {observeDragCleanup} from '../helpers/observe-drag-cleanup';
 import {
 	preloadCompositionComponentInfo,
 	useCachedCompositionComponentInfo,
@@ -1026,14 +1027,8 @@ export const Canvas: React.FC<{
 		[canvasRef],
 	);
 
-	const onDragEnd = useCallback(() => {
-		setCompositionDropPreview(null);
-	}, []);
-
 	const onDrop = useCallback(
 		async (event: DragEvent) => {
-			setCompositionDropPreview(null);
-
 			if (!shouldHandleCanvasDrop(event, canvasRef.current)) {
 				return;
 			}
@@ -1308,17 +1303,19 @@ export const Canvas: React.FC<{
 		document.addEventListener('dragenter', onDragOver, {capture: true});
 		document.addEventListener('dragover', onDragOver, {capture: true});
 		document.addEventListener('dragleave', onDragLeave, {capture: true});
-		document.addEventListener('dragend', onDragEnd, {capture: true});
+		const stopObserving = observeDragCleanup(() =>
+			setCompositionDropPreview(null),
+		);
 		document.addEventListener('drop', onDrop, {capture: true});
 
 		return () => {
 			document.removeEventListener('dragenter', onDragOver, {capture: true});
 			document.removeEventListener('dragover', onDragOver, {capture: true});
 			document.removeEventListener('dragleave', onDragLeave, {capture: true});
-			document.removeEventListener('dragend', onDragEnd, {capture: true});
+			stopObserving();
 			document.removeEventListener('drop', onDrop, {capture: true});
 		};
-	}, [onDragEnd, onDragLeave, onDragOver, onDrop]);
+	}, [onDragLeave, onDragOver, onDrop]);
 
 	useEffect(() => {
 		if (
@@ -1419,7 +1416,11 @@ export const Canvas: React.FC<{
 
 	return (
 		<>
-			<div ref={canvasRef} style={getContainerStyle(editorZoomGestures)}>
+			<div
+				ref={canvasRef}
+				className="__remotion-element-drop-target"
+				style={getContainerStyle(editorZoomGestures)}
+			>
 				{size ? (
 					<VideoPreview
 						canvasContent={canvasContent}

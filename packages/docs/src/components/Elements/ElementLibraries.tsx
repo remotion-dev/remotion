@@ -3,12 +3,12 @@ import {
 	isInsideStudio,
 	type AddElementLibraryToStudioErrorCode,
 } from '@remotion/studio-protocol';
-import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
-import {BlueButton} from '../../../components/layout/Button';
 import {
 	elementLibraries,
 	type ElementLibraryEntry,
-} from './element-libraries-data';
+} from '@remotion/studio-shared';
+import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {BlueButton} from '../../../components/layout/Button';
 import {ElementLibraryInstallFallbackModal} from './ElementLibraryInstallFallbackModal';
 import {useStudioInstallFallback} from './use-studio-install-fallback';
 import styles from './ElementLibraries.module.css';

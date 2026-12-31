@@ -1,29 +1,13 @@
+import type {DisplayList, OverflowClip} from './display-list';
 import type {ProjectedOrigin} from './drawing/calculate-transforms';
-import type {BackdropFilter} from './drawing/draw-backdrop-filter';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {BackdropInput} from './drawing/render-pass';
 import type {TextGradient} from './drawing/text/transformed-gradient';
+import type {PlaneOrientation} from './drawing/transform';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
-
-export type BackdropLayer = {
-	// A root samples its parent for its own filter only. Otherwise descendants
-	// can read through this layer, including everything painted here so far.
-	root: {element: Element; filter: BackdropFilter} | null;
-	outer: BackdropLayer | null;
-	// A foreground filter or blend needs the sampled image separately
-	// until its own transparent group has finished painting.
-	underlay: {canvas: OffscreenCanvas | null} | null;
-	canvas: OffscreenCanvas;
-	parent: DOMRect;
-	parentScale: number;
-	rect: DOMRect;
-	scale: number;
-	matrix: DOMMatrix;
-	origin: {x: number; y: number} | null;
-	masked: boolean;
-};
 
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
@@ -92,6 +76,8 @@ export const makeInternalState = ({
 			};
 			return shadowViewport;
 		},
+		displayList: null as DisplayList | null,
+		faceTransform: null as PlaneOrientation | null,
 		textAncestorY: 0,
 		rotatedTextLayer: false,
 		textPivotOffsetX: 0,
@@ -106,8 +92,13 @@ export const makeInternalState = ({
 		} | null,
 		// Layer boundaries affect paint, not CSS inheritance or float layout.
 		layoutRoot: null as Element | null,
-		filteredLayer: null as Element | null,
-		promotedClip: null as Element | null,
+		// A surface always composites its own mask and blend mode. Simple
+		// filters and clips can instead be applied directly to the source.
+		layerEffects: null as {
+			element: Element;
+			filter: boolean;
+			clip: boolean;
+		} | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
@@ -118,12 +109,9 @@ export const makeInternalState = ({
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		uniformCellBorders: new WeakMap<HTMLTableElement, boolean>(),
 		fillClips: new WeakMap<Element, DOMRect>(),
-		overflowClips: new Set<
-			(
-				context: OffscreenCanvasRenderingContext2D,
-				node: Node,
-				scope: 'box' | 'subtree',
-			) => (() => void) | null
+		overflowClips: new Map<
+			OverflowClip,
+			(node: Node, scope: 'box' | 'subtree' | 'siblings') => (() => void) | null
 		>(),
 		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
@@ -135,8 +123,8 @@ export const makeInternalState = ({
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 			visibleInstances: new WeakSet<Element>(),
 		}),
-		projectedBackdrop: null as BackdropLayer | null,
-		backdropRoot: null as {
+		backdropInput: null as BackdropInput | null,
+		backdropForeground: null as {
 			element: Element;
 			tinted: boolean;
 			snapClip: (box: DOMRect) => DOMRect;

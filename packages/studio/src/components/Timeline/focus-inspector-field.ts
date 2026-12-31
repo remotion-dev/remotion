@@ -39,9 +39,11 @@ export const registerFocusInspectorFieldElement = ({
 export const requestFocusInspectorField = ({
 	fieldKey,
 	nodePath,
+	block,
 }: {
 	readonly fieldKey: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly block: ScrollLogicalPosition;
 }) => {
 	const element = registeredFields.get(
 		serializeRegistryKey({fieldKey, nodePath}),
@@ -52,7 +54,7 @@ export const requestFocusInspectorField = ({
 	}
 
 	// Called after the Inspector has mounted the requested field.
-	element.scrollIntoView({block: 'center'});
+	element.scrollIntoView({block});
 	element.focus();
 	element.select();
 	return true;

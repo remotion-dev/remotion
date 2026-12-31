@@ -229,7 +229,7 @@ export const WelcomeActions: React.FC = () => {
 							<InspectorQuickAction
 								disabled={false}
 								iconContainerStyle={largeInspectorActionIconContainerStyle}
-								onClick={browseElements}
+								onClick={() => browseElements(null)}
 								renderIcon={(color) => (
 									<BrowseElementsIcon
 										color={color}

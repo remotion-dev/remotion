@@ -1,7 +1,7 @@
 ---
 name: remotion-render
 description: Export as video, audio or still
-version: 4.0.552
+version: 4.0.553
 ---
 
 ## General rendering strategy

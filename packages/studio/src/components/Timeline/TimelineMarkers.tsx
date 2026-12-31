@@ -16,7 +16,6 @@ import {seek} from '../../api/seek';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {
-	BLACK,
 	TIMELINE_BACKGROUND_COLOR,
 	TRANSPARENT,
 	WHITE,
@@ -24,27 +23,18 @@ import {
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
-import {noop} from '../../helpers/noop';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
-import {Checkmark} from '../../icons/Checkmark';
+import {MARKER_SIZE, MarkerIcon, markerShapes} from '../../icons/marker';
 import {renderFrame} from '../../state/render-frame';
 import {ActionTooltip} from '../ActionTooltip';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {ContextMenuForTarget} from '../ContextMenu';
-import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
-import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {getSequencesContextForAgents} from './get-sequences-context-for-agents';
 import {usePendingMarkers} from './pending-markers';
-import {
-	saveSequencePropsWithResult,
-	type SaveSequencePropChange,
-} from './save-sequence-prop';
 import {useTimelineRefs} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
@@ -55,49 +45,12 @@ import {
 } from './TimelineSelection';
 import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
 import {TimelineWidthContext} from './TimelineWidthProvider';
-import {useDeleteTimelineItems} from './use-delete-timeline-items';
+import {useMarkerContextMenu} from './use-marker-context-menu';
 import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
 
 const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
 
-const FLAG_WIDTH = 15;
-const FLAG_HEIGHT = 15;
 const DRAG_THRESHOLD_PX = 3;
-const markerColors = {
-	Red: '#ff453a',
-	Orange: '#ff9f0a',
-	Yellow: '#ffd60a',
-	Green: '#32d74b',
-	Cyan: '#64d2ff',
-	Blue: Internals.DEFAULT_MARKER_COLOR,
-	Purple: '#bf5af2',
-	Pink: '#ff375f',
-};
-const swatch: React.CSSProperties = {
-	display: 'inline-flex',
-	alignItems: 'center',
-	justifyContent: 'center',
-	width: 11.2,
-	height: 11.2,
-	borderRadius: '50%',
-	color: BLACK,
-};
-const FLAG_PATH =
-	'M1.5 0.5h12a1 1 0 0 1 1 1v6.2q0 1.4-1.15 2.25L7.5 14.3 1.65 9.95Q0.5 9.1 0.5 7.7V1.5a1 1 0 0 1 1-1Z';
-
-const flagShapes = {
-	point: {path: FLAG_PATH, width: FLAG_WIDTH, offset: FLAG_WIDTH / 2},
-	start: {
-		path: 'M7.5 0.5v13.8L1.65 9.95Q0.5 9.1 0.5 7.7V1.5a1 1 0 0 1 1-1Z',
-		width: 8,
-		offset: 7.5,
-	},
-	end: {
-		path: 'M0.5 0.5h6a1 1 0 0 1 1 1v6.2q0 1.4-1.15 2.25L0.5 14.3Z',
-		width: 8,
-		offset: 0.5,
-	},
-};
 
 type MarkerFlag =
 	| {edge: 'start'; frame: number; endFrame: number}
@@ -132,7 +85,7 @@ const container: React.CSSProperties = {
 const layer: React.CSSProperties = {
 	position: 'absolute',
 	isolation: 'isolate',
-	top: TIMELINE_TIME_INDICATOR_HEIGHT - 1 - FLAG_HEIGHT,
+	top: TIMELINE_TIME_INDICATOR_HEIGHT - 1 - MARKER_SIZE,
 	left: 0,
 };
 
@@ -153,7 +106,7 @@ const MarkerGlyph: React.FC<{
 	readonly selected: boolean;
 	readonly rangeWidth: number;
 }> = ({edge, color, selected, rangeWidth}) => {
-	const shape = flagShapes[edge];
+	const shape = markerShapes[edge];
 	return (
 		<>
 			{rangeWidth > 0 ? (
@@ -165,26 +118,18 @@ const MarkerGlyph: React.FC<{
 						zIndex: -1,
 						left: shape.offset,
 						top: 2,
-						height: FLAG_HEIGHT - 4,
+						height: MARKER_SIZE - 4,
 						width: rangeWidth,
 						backgroundColor: color,
 						opacity: 0.16,
 					}}
 				/>
 			) : null}
-			<svg
-				width={shape.width}
-				height={FLAG_HEIGHT}
-				viewBox={`0 0 ${shape.width} ${FLAG_HEIGHT}`}
-			>
-				<path
-					d={shape.path}
-					fill={color}
-					stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
-					strokeLinejoin="round"
-					strokeWidth={1}
-				/>
-			</svg>
+			<MarkerIcon
+				edge={edge}
+				fill={color}
+				stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
+			/>
 		</>
 	);
 };
@@ -201,6 +146,7 @@ const TimelineMarkerFlag = React.memo<{
 	readonly durationInFrames: number;
 	readonly timelineWidth: number;
 	readonly layerRef: React.RefObject<HTMLDivElement | null>;
+	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
 	readonly shouldOpenMenu: (event: MouseEvent) => boolean | Promise<boolean>;
 	readonly drawn: boolean;
 }>(
@@ -217,15 +163,21 @@ const TimelineMarkerFlag = React.memo<{
 		timelineWidth,
 		layerRef,
 		shouldOpenMenu,
+		getMarkerMenuItems,
 		drawn,
 	}) => {
 		const {scrollableRef} = useTimelineRefs();
 
 		const ref = useRef<HTMLButtonElement>(null);
 		const [wasDrawn] = useState(drawn);
-		const {onSelect, selectable, selected, selectedItems, selectionItem} =
-			useTimelineMarkerSelection(track.nodePathInfo);
-		const deleteTimelineItems = useDeleteTimelineItems();
+		const {
+			onSelect,
+			selectable,
+			selected,
+			selectedMarkers,
+			selectionItem,
+			commentSelection,
+		} = useTimelineMarkerSelection(track.nodePathInfo);
 		const calculateTimeline = useTimelineCalculator();
 		const {previewServerState} = useContext(StudioServerConnectionCtx);
 		const sequencesRef = useContext(Internals.SequenceManagerRefContext);
@@ -252,8 +204,9 @@ const TimelineMarkerFlag = React.memo<{
 
 				e.stopPropagation();
 				e.preventDefault();
+
 				const hasModifier = e.shiftKey || e.metaKey || e.ctrlKey;
-				if (selectable && (hasModifier || !selected)) {
+				if (selectable && (hasModifier || !selected || commentSelection)) {
 					onSelect(getTimelineSelectionInteraction(e));
 				}
 
@@ -270,7 +223,7 @@ const TimelineMarkerFlag = React.memo<{
 					(timelineWidth - TIMELINE_PADDING * 2) / durationInFrames;
 				const draggedKeys = new Set(
 					(mode === 'move' && selected
-						? selectedItems
+						? selectedMarkers
 						: selectionItem
 							? [selectionItem]
 							: []
@@ -450,7 +403,7 @@ const TimelineMarkerFlag = React.memo<{
 
 								onMove(endEvent);
 								if (!didMove) {
-									if (selectable && selected && selectedItems.length > 1) {
+									if (selectable && selected && selectedMarkers.length > 1) {
 										onSelect({mode: 'replace'});
 									}
 
@@ -487,6 +440,7 @@ const TimelineMarkerFlag = React.memo<{
 			[
 				calculateTimeline,
 				canEditSource,
+				commentSelection,
 				durationInFrames,
 				edge,
 				layerRef,
@@ -496,7 +450,7 @@ const TimelineMarkerFlag = React.memo<{
 				propStatusesRef,
 				selectable,
 				selected,
-				selectedItems,
+				selectedMarkers,
 				selectionItem,
 				sequencesRef,
 				setPropStatuses,
@@ -508,210 +462,25 @@ const TimelineMarkerFlag = React.memo<{
 		);
 
 		const getContextMenuItems = useCallback((): ComboboxValue[] | false => {
-			if (selectionItem?.type !== 'marker' || !selectable) {
+			if (!selectionItem || !selectable) {
 				return false;
 			}
 
-			const items = selected
-				? selectedItems.filter((item) => item.type === 'marker')
-				: [selectionItem];
-			if (!selected) {
+			const items = selected ? selectedMarkers : [selectionItem];
+			if (!selected || commentSelection) {
 				onSelect({mode: 'replace'});
 			}
 
-			const paths = new Map(
-				items.map(({nodePathInfo}) => {
-					const path = nodePathInfo.sequenceSubscriptionKey;
-					return [Internals.makeSequencePropsSubscriptionKey(path), path];
-				}),
-			);
-			const getColorTargets = () => {
-				const targets = [];
-				for (const [key, nodePath] of paths) {
-					const status = propStatusesRef.current[key];
-					const colorProp = status?.canUpdate ? status.props.color : null;
-					if (colorProp?.status !== 'static') return [];
-					targets.push({
-						nodePath,
-						color: colorProp.codeValue ?? Internals.DEFAULT_MARKER_COLOR,
-					});
-				}
-
-				return targets;
-			};
-
-			const colorTargets = getColorTargets();
-			const {controls} = track.sequence;
-			const saveChanges = async (
-				changes: SaveSequencePropChange[],
-				actionLabel: string,
-				errorLabel: string,
-			) => {
-				if (!canEditSource || previewServerState.type !== 'connected') return;
-				try {
-					const response = await saveSequencePropsWithResult({
-						changes,
-						effectChanges: null,
-						addedKeyframes: null,
-						movedKeyframes: null,
-						setPropStatuses,
-						clientId: previewServerState.clientId,
-						actionLabel,
-					});
-					if (response && !response.canUpdate) {
-						showNotification(`${errorLabel}.`, 3000);
-					}
-				} catch (error) {
-					showNotification(
-						`${errorLabel}: ${error instanceof Error ? error.message : String(error)}`,
-						3000,
-					);
-				}
-			};
-
-			const getRangeConversionChange = (): SaveSequencePropChange | null => {
-				if (!controls) return null;
-				const nodePath =
-					overrideIdToNodePathMappingsRef.current[controls.overrideId];
-				if (!nodePath) return null;
-				const status =
-					propStatusesRef.current[
-						Internals.makeSequencePropsSubscriptionKey(nodePath)
-					];
-				const duration = status?.canUpdate
-					? status.props.durationInFrames
-					: null;
-				if (duration?.status !== 'static' || (duration.codeValue ?? 1) !== 1)
-					return null;
-				return {
-					fileName: nodePath.absolutePath,
-					nodePath,
-					fieldKey: 'durationInFrames',
-					value: 2,
-					defaultValue: '1',
-					schema: controls.schema,
-				};
-			};
-
-			return [
-				getCopyContextForAgentsMenuItem({
-					contextForAgents: () =>
-						getSequencesContextForAgents({
-							nodePathInfos: items.map((item) => item.nodePathInfo),
-							tracks: calculateTimeline({
-								sequences: sequencesRef.current,
-								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-							}).tracks,
-						}),
-				}),
-				{
-					type: 'divider',
-					id: 'copy-context-for-agents-divider',
-				},
-				{
-					type: 'item',
-					id: 'marker-colors',
-					value: 'marker-colors',
-					label: 'Color',
-					keyHint: null,
-					quickSwitcherLabel: null,
-					disabled: !canEditSource || !controls || colorTargets.length === 0,
-					leftItem: null,
-					onClick: noop,
-					subMenu: {
-						leaveLeftSpace: true,
-						preselectIndex: 0,
-						items: Object.entries(markerColors).map(([label, value]) => ({
-							type: 'item',
-							id: value,
-							value,
-							label,
-							keyHint: null,
-							quickSwitcherLabel: null,
-							subMenu: null,
-							leftItem: (
-								<span style={{...swatch, backgroundColor: value}}>
-									{colorTargets.length > 0 &&
-									colorTargets.every((target) => target.color === value) ? (
-										<Checkmark size={8} />
-									) : null}
-								</span>
-							),
-							onClick: () => {
-								if (!controls) return;
-								return saveChanges(
-									getColorTargets()
-										.filter((target) => target.color !== value)
-										.map(({nodePath}) => ({
-											fileName: nodePath.absolutePath,
-											nodePath,
-											fieldKey: 'color',
-											value,
-											defaultValue: JSON.stringify(
-												Internals.DEFAULT_MARKER_COLOR,
-											),
-											schema: controls.schema,
-										})),
-									'Marker Color Change',
-									'Could not change marker color',
-								);
-							},
-						})),
-					},
-				},
-				...(edge === 'point'
-					? [
-							{
-								type: 'item' as const,
-								id: 'convert-marker-to-range',
-								value: 'convert-marker-to-range',
-								label: 'Convert to range',
-								keyHint: null,
-								leftItem: null,
-								quickSwitcherLabel: null,
-								subMenu: null,
-								disabled: !canEditSource || getRangeConversionChange() === null,
-								onClick: () => {
-									const change = getRangeConversionChange();
-									if (change)
-										return saveChanges(
-											[change],
-											'Marker-to-Range Conversion',
-											'Could not convert marker to range',
-										);
-								},
-							},
-						]
-					: []),
-				{
-					type: 'item',
-					id: 'delete-marker',
-					value: 'delete-marker',
-					label: items.length > 1 ? `Delete ${items.length} markers` : 'Delete',
-					keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
-					leftItem: null,
-					subMenu: null,
-					quickSwitcherLabel: null,
-					disabled: !canEditSource,
-					onClick: () => deleteTimelineItems(items),
-				},
-			];
+			return getMarkerMenuItems({track, items, menuType: 'timeline'});
 		}, [
-			calculateTimeline,
-			canEditSource,
-			deleteTimelineItems,
-			edge,
+			commentSelection,
+			getMarkerMenuItems,
 			onSelect,
-			overrideIdToNodePathMappingsRef,
-			previewServerState,
-			propStatusesRef,
 			selectable,
 			selected,
-			selectedItems,
+			selectedMarkers,
 			selectionItem,
-			sequencesRef,
-			setPropStatuses,
-			track.sequence,
+			track,
 		]);
 
 		const onKeyboardClick = useCallback(
@@ -722,9 +491,9 @@ const TimelineMarkerFlag = React.memo<{
 
 				if (selectable) {
 					onSelect(getTimelineSelectionInteraction(e));
+				} else {
+					seek(Math.round(frame));
 				}
-
-				seek(Math.round(frame));
 			},
 			[frame, onSelect, selectable],
 		);
@@ -739,7 +508,7 @@ const TimelineMarkerFlag = React.memo<{
 		);
 
 		const time = renderFrame(frame, fps);
-		const shape = flagShapes[edge];
+		const shape = markerShapes[edge];
 
 		return (
 			<>
@@ -758,6 +527,7 @@ const TimelineMarkerFlag = React.memo<{
 					<button
 						ref={ref}
 						type="button"
+						aria-pressed={selectable ? selected : undefined}
 						aria-label={`${selectable ? 'Select' : 'Go to'} marker${
 							note ? ` ${note}` : ''
 						}${edge === 'point' ? '' : ' ' + edge} at ${time}`}
@@ -792,6 +562,7 @@ export const TimelineMarkers: React.FC<{
 	const {scrollableRef} = useTimelineRefs();
 
 	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
+	const getMarkerMenuItems = useMarkerContextMenu();
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);
 	const layerRef = useRef<HTMLDivElement>(null);
@@ -871,7 +642,12 @@ export const TimelineMarkers: React.FC<{
 
 	return (
 		<div style={container}>
-			<div ref={layerRef} style={layer}>
+			<div
+				ref={layerRef}
+				role="group"
+				aria-label="Timeline markers"
+				style={layer}
+			>
 				<TimelineSelectionOrderProvider items={selectableItems}>
 					{visibleMarkers.flatMap(({marker, flags}) =>
 						flags.map((markerFlag) => (
@@ -889,6 +665,7 @@ export const TimelineMarkers: React.FC<{
 								timelineWidth={timelineWidth}
 								layerRef={layerRef}
 								shouldOpenMenu={shouldOpenMenu}
+								getMarkerMenuItems={getMarkerMenuItems}
 								drawn={drawing.has(marker.track.sequence.id)}
 							/>
 						)),
@@ -909,7 +686,7 @@ export const TimelineMarkers: React.FC<{
 								top: 0,
 								left:
 									getLeft(markerFlag.frame) -
-									flagShapes[markerFlag.edge].offset,
+									markerShapes[markerFlag.edge].offset,
 								display: 'flex',
 							}}
 						>

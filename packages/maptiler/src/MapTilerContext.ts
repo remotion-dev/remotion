@@ -7,6 +7,10 @@ export type MapTilerContextValue = {
 	readonly styleRevision: number;
 };
 
+export const isMapActive = (map: MapTilerMap | null): map is MapTilerMap => {
+	return Boolean(map?.style && !map._removed);
+};
+
 export const MapTilerContext = createContext<MapTilerContextValue>({
 	cameraRevision: 0,
 	map: null,

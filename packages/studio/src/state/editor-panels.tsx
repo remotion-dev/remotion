@@ -1,6 +1,10 @@
-import type {CompositionRename} from '@remotion/studio-shared';
+import {
+	normalizeHttpUrl,
+	type CompositionRename,
+} from '@remotion/studio-shared';
 import React, {
 	createContext,
+	createRef,
 	useCallback,
 	useContext,
 	useEffect,
@@ -11,11 +15,11 @@ import React, {
 } from 'react';
 import {type CanvasContent, Internals, type PreviewSize} from 'remotion';
 import {deriveCanvasContentFromUrl} from '../components/load-canvas-content-from-url';
+import {getNavigationWindow} from '../helpers/get-navigation-window';
 import {getTabKey} from '../helpers/get-tab-key';
 import {moveRecordKey} from '../helpers/move-record-key';
 import {
 	closedAllCanvasTabsStorageKey,
-	getNavigationWindow,
 	getRoute,
 	getTabRoute,
 	pushUrl,
@@ -36,6 +40,7 @@ const createInstanceId = () => Math.random().toString(36).slice(2);
 
 export type EditorPanel = {
 	readonly instanceId: string;
+	readonly container: React.RefObject<HTMLDivElement | null>;
 	readonly views: React.RefObject<Record<string, TabView>>;
 	readonly id: number;
 	readonly inspector: SidebarCollapsedState;
@@ -94,7 +99,16 @@ const parseTabs = (stored: unknown): EditorTab[] => {
 			content = {type: 'composition', compositionId: item.compositionId};
 		} else if (item.type === 'asset' && typeof item.asset === 'string') {
 			content = {type: 'asset', asset: item.asset};
-		} else if (item.type === 'settings' || item.type === 'new') {
+		} else if (item.type === 'element-library') {
+			const libraryUrl = normalizeHttpUrl(item.libraryUrl);
+			if (libraryUrl) {
+				content = {type: 'element-library', libraryUrl};
+			}
+		} else if (
+			item.type === 'elements' ||
+			item.type === 'settings' ||
+			item.type === 'new'
+		) {
 			content = {type: item.type};
 		} else if (item.type === 'output' && typeof item.path === 'string') {
 			content = {
@@ -168,6 +182,7 @@ const initialWorkspace = (): Workspace => {
 
 					return {
 						instanceId: createInstanceId(),
+						container: createRef<HTMLDivElement>(),
 						id: item.id ?? index,
 						inspector:
 							item.inspector === 'expanded' || item.inspector === 'collapsed'
@@ -215,6 +230,7 @@ const initialWorkspace = (): Workspace => {
 		panels: [
 			{
 				instanceId: createInstanceId(),
+				container: createRef<HTMLDivElement>(),
 				id: 0,
 				tabs,
 				selected: null,
@@ -376,6 +392,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				tab.type === 'composition' && tab.compositionId === from
 					? {...tab, compositionId: to}
 					: tab;
+
 			const oldKey = getTabKey({type: 'composition', compositionId: from});
 			const newKey = getTabKey({type: 'composition', compositionId: to});
 			const views = moveRecordKey(panel.views.current, oldKey, newKey);
@@ -436,16 +453,16 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				action.index === null &&
 				panel.selected?.type === 'new' &&
 				(action.content.type === 'composition' ||
-					action.content.type === 'asset')
+					action.content.type === 'asset' ||
+					action.content.type === 'elements' ||
+					action.content.type === 'element-library')
 			) {
 				const key = getTabKey(action.content);
 				const existing = panel.tabs.find((tab) => getTabKey(tab) === key);
 				const index = panel.tabs.indexOf(panel.selected);
 				const next = removeTab(panel, panel.selected, true);
 				return update(
-					existing
-						? {...next, selected: existing}
-						: insertTab(next, action.content, index, null),
+					insertTab(next, action.content, existing ? null : index, null),
 					panel.id,
 				);
 			}
@@ -514,6 +531,7 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 				{
 					...(other ?? {
 						instanceId: createInstanceId(),
+						container: createRef<HTMLDivElement>(),
 						id: newId,
 						inspector: 'responsive',
 						pendingRenames: panel.pendingRenames,
@@ -558,11 +576,13 @@ const updateWorkspace = (state: Workspace, action: Action): Workspace => {
 };
 
 type PanelWorkspace = Workspace & {
+	scroller: React.RefObject<HTMLDivElement | null>;
 	dispatch: (action: Action) => void;
 	draggedTab: React.RefObject<{panelId: number; content: CanvasContent} | null>;
 };
 
 export const EditorPanelsContext = createContext<PanelWorkspace>({
+	scroller: {current: null},
 	panels: [],
 	activeId: 0,
 	dispatch: () => undefined,
@@ -593,6 +613,7 @@ export const EditorPanelsProvider: React.FC<{
 }> = ({children}) => {
 	const [workspace, setWorkspace] = useState(initialWorkspace);
 	const current = useRef(workspace);
+	const scroller = useRef<HTMLDivElement>(null);
 	const draggedTab = useRef<{panelId: number; content: CanvasContent} | null>(
 		null,
 	);
@@ -702,7 +723,7 @@ export const EditorPanelsProvider: React.FC<{
 	}, [active, workspace]);
 
 	const value = useMemo(
-		() => ({...workspace, dispatch, draggedTab}),
+		() => ({...workspace, dispatch, draggedTab, scroller}),
 		[workspace, dispatch],
 	);
 	return (

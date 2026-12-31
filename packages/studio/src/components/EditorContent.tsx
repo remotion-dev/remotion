@@ -6,6 +6,8 @@ import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
 import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {Diagnostics} from './Diagnostics';
+import {ElementLibraryTab} from './ElementLibraryTab';
+import {ElementsTab} from './ElementsTab';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
 import {PanelToolbar} from './PanelToolbar';
@@ -19,6 +21,7 @@ import {useTimelineRefs} from './Timeline/timeline-refs';
 import {TimelineEmptyState} from './Timeline/TimelineEmptyState';
 import {TimelineKeyframeDragStateProvider} from './Timeline/TimelineKeyframeDragState';
 import {
+	deselectOnBackgroundClick,
 	TimelineSelectionProvider,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
@@ -46,7 +49,7 @@ const StudioClearSelectionArea: React.FC<{
 				return;
 			}
 
-			currentSelection.current.clearSelection();
+			deselectOnBackgroundClick(currentSelection.current);
 		},
 		[currentSelection],
 	);
@@ -134,7 +137,14 @@ export const EditorContent: React.FC<{
 					) : null}
 					<PanelToolbar />
 					<div style={{...container, position: 'relative'}}>
-						{canvasContent?.type === 'settings' ? (
+						{canvasContent?.type === 'elements' ? (
+							<ElementsTab />
+						) : canvasContent?.type === 'element-library' ? (
+							<ElementLibraryTab
+								key={canvasContent.libraryUrl}
+								libraryUrl={canvasContent.libraryUrl}
+							/>
+						) : canvasContent?.type === 'settings' ? (
 							<SettingsCanvas />
 						) : canvasContent?.type === 'new' ? (
 							<WelcomeActions />

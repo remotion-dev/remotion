@@ -1,6 +1,7 @@
 import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {isReplacedElement} from '../has-transform';
 import {hasStackingHintOrAnimation} from '../isolation';
 import {getBoxContainment} from '../overflow-clip';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
@@ -30,6 +31,7 @@ const textProperties = [
 	'line-height',
 	'overflow-wrap',
 	'paint-order',
+	'quotes',
 	'ruby-align',
 	'ruby-overhang',
 	'ruby-position',
@@ -87,21 +89,40 @@ const copyText = (target: HTMLElement, text: string) => {
 	target.append(text.slice(start));
 };
 
-const inlineRuns = new Set([
-	'span',
-	'strong',
-	'em',
-	'b',
-	'i',
-	's',
-	'u',
-	'small',
-	'sub',
-	'sup',
-	'mark',
-]);
-// Ruby bases and annotations must retain their roles in the inline layout.
-const semanticRuns = new Set(['br', 'ruby', 'rt', 'rp']);
+// A clipped fill is part of the inline formatting context. Keep the
+// original box and its fragments together so the browser lays out glyphs,
+// ellipses and the background against exactly the same line boxes.
+const copyTextBackground = (
+	target: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.backgroundClip !== 'text') return false;
+	if (
+		style.backgroundImage !== 'none' &&
+		(!/^(?:repeating-)?(?:linear|radial|conic)-gradient\(/.test(
+			style.backgroundImage,
+		) ||
+			style.backgroundImage.includes('url('))
+	)
+		return false;
+	for (const property of [
+		'background-color',
+		'background-image',
+		'background-size',
+		'background-position',
+		'background-repeat',
+		'background-origin',
+		'background-clip',
+		'background-blend-mode',
+	]) {
+		target.style.setProperty(property, style.getPropertyValue(property));
+	}
+
+	return true;
+};
+
+// Line breaks, quotations and ruby annotations affect the layout of adjacent runs.
+const semanticRuns = new Set(['br', 'wbr', 'q', 'ruby', 'rt', 'rp']);
 
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
@@ -143,17 +164,7 @@ const copyRuns = (
 				style.scale !== 'none')
 		)
 			return false;
-		if (
-			!(child instanceof HTMLElement) ||
-			(!item &&
-				!inlineRuns.has(child.localName) &&
-				!semanticRuns.has(child.localName) &&
-				!(
-					horizontal &&
-					child.localName === 'a' &&
-					getComputedStyle(source).textOverflow === 'ellipsis'
-				))
-		)
+		if (!(child instanceof HTMLElement) || isReplacedElement(child))
 			return false;
 		if (
 			(!item &&
@@ -161,7 +172,7 @@ const copyRuns = (
 				!(child.localName === 'ruby' && style.display === 'ruby') &&
 				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
-			style.backgroundImage !== 'none' ||
+			(style.backgroundImage !== 'none' && style.backgroundClip !== 'text') ||
 			style.filter !== 'none' ||
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
@@ -177,10 +188,19 @@ const copyRuns = (
 			style.boxShadow !== 'none'
 		)
 			return false;
-		const run = target.ownerDocument.createElement(
-			item || semanticRuns.has(child.localName) ? child.localName : 'span',
-		);
+		let tag =
+			item || semanticRuns.has(child.localName) ? child.localName : 'span';
+		if (tag === 'q') {
+			const before = getComputedStyle(child, '::before').content;
+			const after = getComputedStyle(child, '::after').content;
+			if (before === 'none' && after === 'none') tag = 'span';
+			else if (before !== 'open-quote' || after !== 'close-quote') return false;
+		}
+
+		const run = target.ownerDocument.createElement(tag);
 		copyTypography(run, style);
+		if (style.backgroundClip === 'text' && !copyTextBackground(run, style))
+			return false;
 		if (item && run instanceof HTMLLIElement) {
 			run.style.alignContent = style.alignContent;
 			run.style.listStyleType = style.listStyleType;
@@ -371,12 +391,12 @@ export const hasTextAnnotations = (
 			getComputedStyle(child).display !== 'none'
 		)
 			return true;
-		if (!(child instanceof HTMLElement) || !inlineRuns.has(child.localName))
-			continue;
+		if (!(child instanceof HTMLElement) || isReplacedElement(child)) continue;
 		const childStyle = getComputedStyle(child);
 		if (
 			childStyle.display === 'inline' &&
-			hasTextAnnotations(child, childStyle)
+			(childStyle.backgroundClip === 'text' ||
+				hasTextAnnotations(child, childStyle))
 		)
 			return true;
 	}
@@ -477,7 +497,15 @@ export const drawTextWithSvg = async ({
 			style.counterIncrement !== 'none')
 	)
 		return false;
-	const textBlock = doc.createElement(list ? block.localName : 'div');
+	// Buttons center their anonymous content box even when align-content
+	// is normal. Preserve that layout, leaving the button paint to the caller.
+	const button = block instanceof HTMLButtonElement;
+	const textBlock = doc.createElement(list || button ? block.localName : 'div');
+	if (button) {
+		textBlock.style.appearance = 'none';
+		textBlock.style.background = 'none';
+	}
+
 	if (list) {
 		// Keep native numbering (including reversed lists and value resets).
 		// The caller already placed the list at its measured margin offset.
@@ -497,6 +525,11 @@ export const drawTextWithSvg = async ({
 	const lang = block.closest('[lang]')?.getAttribute('lang');
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
+	if (
+		style.backgroundClip.includes('text') &&
+		!copyTextBackground(textBlock, style)
+	)
+		return false;
 	textBlock.style.alignContent = style.alignContent;
 	if (hasClampedLines(block, style)) {
 		textBlock.style.display = '-webkit-box';

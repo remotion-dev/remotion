@@ -1,8 +1,15 @@
+import type {BackdropReaders} from '../display-list';
 import {parseFilterOutsets} from './filter-outsets';
 import {visibleSource} from './get-pretransform-rect';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const MAX_LAYER_SIZE = 4096;
+
+export type RasterAlignment =
+	| 'backdrop'
+	| 'device'
+	| {left: number; top: number}
+	| null;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
@@ -11,7 +18,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
-	alignBackdrop,
+	alignment,
 	gradientDepth,
 	preserveGradientDensity,
 	perspectiveShadow,
@@ -22,12 +29,15 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
-	alignBackdrop: boolean;
+	alignment: RasterAlignment;
 	perspectiveShadow: boolean;
 	gradientDepth: number | null;
 	preserveGradientDensity: boolean | null;
 }) => {
+	const alignBackdrop = alignment === 'backdrop';
 	if (is3DPrecomposition) {
+		const alignDevice = alignBackdrop || alignment === 'device';
+		const textOrigin = typeof alignment === 'object' ? alignment : null;
 		// Browsers rasterize a plane at the size it is projected to.
 		const {left, top, right, bottom, width, height} = precomposeRect;
 		const corners = [
@@ -37,14 +47,14 @@ export const getPrecomposedLayerGeometry = ({
 			[left, bottom],
 		].map(([x, y]) => totalMatrix.transformPoint({x, y}));
 		if (
-			perspectiveShadow &&
-			(totalMatrix.m14 || totalMatrix.m24) &&
+			(textOrigin ||
+				(perspectiveShadow && (totalMatrix.m14 || totalMatrix.m24))) &&
 			corners.every((c) => c.w > 0)
 		) {
 			const {a, b, c, d, e, f, m14, m24, m44} = totalMatrix;
 			// The local area scale of a homography is |det(H) / w³|. Skia
 			// samples filters at an isotropic scale around the content center.
-			// The shadow extent affects allocation but must not move that center.
+			// Ink extending beyond the box must not move its raster origin.
 			const det =
 				a * (d * m44 - f * m24) -
 				c * (b * m44 - f * m14) +
@@ -56,12 +66,11 @@ export const getPrecomposedLayerGeometry = ({
 			const density = scale * Math.sqrt(Math.abs(det) / (w * w * w));
 			// Align the source to texels and leave a transparent border for
 			// bilinear sampling on both sides of the projected shadow.
-			const x = Math.floor((left - dimensions.left) * density) - 1;
-			const y = Math.floor((top - dimensions.top) * density) - 1;
-			const textureWidth =
-				Math.ceil((right - dimensions.left) * density) - x + 1;
-			const textureHeight =
-				Math.ceil((bottom - dimensions.top) * density) - y + 1;
+			const anchor = textOrigin ?? dimensions;
+			const x = Math.floor((left - anchor.left) * density) - 1;
+			const y = Math.floor((top - anchor.top) * density) - 1;
+			const textureWidth = Math.ceil((right - anchor.left) * density) - x + 1;
+			const textureHeight = Math.ceil((bottom - anchor.top) * density) - y + 1;
 			// Keep the original geometry when even the extra sampling border
 			// would cross the camera plane.
 			const minW = Math.min(...corners.map((corner) => corner.w));
@@ -74,8 +83,8 @@ export const getPrecomposedLayerGeometry = ({
 				// createLayer rounds up. Avoid an extra texel if dividing by
 				// density and multiplying back crosses the integer boundary.
 				const capture = new DOMRect(
-					dimensions.left + x / density,
-					dimensions.top + y / density,
+					anchor.left + x / density,
+					anchor.top + y / density,
 					(textureWidth * (1 - Number.EPSILON)) / density,
 					(textureHeight * (1 - Number.EPSILON)) / density,
 				);
@@ -83,6 +92,7 @@ export const getPrecomposedLayerGeometry = ({
 					rect: capture,
 					drawRect: capture,
 					scale: density,
+					alignText: textOrigin !== null,
 					pixelWidth: null,
 					pixelHeight: null,
 				};
@@ -135,7 +145,7 @@ export const getPrecomposedLayerGeometry = ({
 			const planeX = offsetX + dimensions.left * density;
 			const planeY = offsetY + dimensions.top * density;
 			if (
-				!alignBackdrop &&
+				!alignDevice &&
 				(!Number.isInteger(dimensions.width * density) ||
 					!Number.isInteger(dimensions.height * density)) &&
 				planeX <= -1 &&
@@ -189,7 +199,7 @@ export const getPrecomposedLayerGeometry = ({
 			// zoom, a fractional origin would interpolate the parent pixels twice.
 			if (
 				Math.max(w, h) <= MAX_LAYER_SIZE &&
-				(alignBackdrop ||
+				(alignDevice ||
 					(!Number.isInteger(zoom) &&
 						Number.isInteger(dimensions.width * density) &&
 						Number.isInteger(dimensions.height * density) &&
@@ -315,13 +325,13 @@ export const getPrecomposedLayerGeometry = ({
 
 // Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
-	element,
+	readers,
 	layer,
 	filter,
 	totalMatrix,
 	parentRect,
 }: {
-	element: Element;
+	readers: BackdropReaders | null;
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
 	filter: string | null;
 	totalMatrix: DOMMatrix;
@@ -382,13 +392,10 @@ export const getVisibleLayerGeometry = ({
 	// Panel dependencies follow paint order, which can differ from DOM
 	// order. Measure once, then expand until no more panels intersect.
 	const panels = new Set<DOMRect>();
-	const children = element.getElementsByTagName('*');
-	for (let i = children.length - 1; i >= 0; i--) {
-		const child = children[i];
-		const backdrop = getComputedStyle(child).backdropFilter;
-		if (!backdrop || backdrop === 'none') continue;
+	if (readers) {
 		if (Math.max(width, height) <= MAX_LAYER_SIZE) return layer;
-		panels.add(child.getBoundingClientRect());
+		for (let i = readers.end - 1; i >= readers.start; i--)
+			panels.add(readers.nodes[i].getBoundingClientRect());
 	}
 
 	let expanded = panels.size > 0;

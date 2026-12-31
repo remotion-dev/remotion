@@ -24,6 +24,7 @@ import {
 	TIMELINE_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
 } from '../helpers/colors';
+import {getRelativeFileLocation} from '../helpers/format-file-location';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -370,9 +371,12 @@ export const CompositionSelectorItem: React.FC<{
 		() =>
 			item.sourceFileRemaps.reduce<string | null>(
 				(file, remap) => (file === remap.from ? remap.to : file),
-				resolvedLocation?.source ?? null,
+				getRelativeFileLocation({
+					location: resolvedLocation,
+					root: window.remotion_cwd,
+				})?.filename ?? null,
 			),
-		[item.sourceFileRemaps, resolvedLocation?.source],
+		[item.sourceFileRemaps, resolvedLocation],
 	);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
@@ -411,36 +415,39 @@ export const CompositionSelectorItem: React.FC<{
 		openItem,
 	]);
 
+	const canOrganize =
+		!window.remotion_isReadOnlyStudio && connectionStatus === 'connected';
 	const onItemDragStart = useCallback(
 		(event: DragEvent<HTMLElement>) => {
-			if (window.remotion_isReadOnlyStudio) {
-				event.preventDefault();
-				return;
+			setIsDragging(true);
+			event.dataTransfer.effectAllowed = canOrganize ? 'copyMove' : 'copy';
+			let dragSourceFile = sourceFile;
+			if (canOrganize) {
+				if (item.type === 'composition' && dragSourceFile === null) {
+					dragSourceFile =
+						getBrowserStudioOperations()?.getCompositionFile(
+							item.composition.id,
+						) ?? null;
+				}
+
+				const itemDescriptor = itemToDescriptor(item);
+				activeDragRef.current = {
+					item: itemDescriptor,
+					parentFolderPath,
+				};
+				const selectorDragData = makeCompositionSelectorDragData({
+					item: itemDescriptor,
+					sourceFile: dragSourceFile,
+				});
+				event.dataTransfer.setData(
+					selectorDragData.mimeType,
+					selectorDragData.payload,
+				);
 			}
 
-			const itemDescriptor = itemToDescriptor(item);
-			activeDragRef.current = {
-				item: itemDescriptor,
-				parentFolderPath,
-			};
-			setIsDragging(true);
-			event.dataTransfer.effectAllowed = 'copyMove';
-			const selectorDragData = makeCompositionSelectorDragData({
-				item: itemDescriptor,
-				sourceFile,
-			});
-			event.dataTransfer.setData(
-				selectorDragData.mimeType,
-				selectorDragData.payload,
-			);
-
 			if (item.type === 'composition') {
-				const browserStudioOperations = getBrowserStudioOperations();
 				const compositionDragData = makeCompositionDragData({
-					compositionFile:
-						browserStudioOperations === null
-							? sourceFile
-							: browserStudioOperations.getCompositionFile(item.composition.id),
+					compositionFile: canOrganize ? dragSourceFile : null,
 					compositionId: item.composition.id,
 					width: item.composition.width ?? null,
 					height: item.composition.height ?? null,
@@ -452,7 +459,7 @@ export const CompositionSelectorItem: React.FC<{
 				);
 			}
 		},
-		[activeDragRef, item, parentFolderPath, sourceFile],
+		[activeDragRef, canOrganize, item, parentFolderPath, sourceFile],
 	);
 	const onItemDragEnd = useCallback(() => {
 		activeDragRef.current = null;
@@ -848,7 +855,7 @@ export const CompositionSelectorItem: React.FC<{
 							<div
 								style={style}
 								className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
-								draggable={!window.remotion_isReadOnlyStudio}
+								draggable={canOrganize}
 								onDragStart={onItemDragStart}
 								onDragEnd={onItemDragEnd}
 							>
@@ -932,7 +939,7 @@ export const CompositionSelectorItem: React.FC<{
 					<div
 						style={style}
 						className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
-						draggable={!window.remotion_isReadOnlyStudio}
+						draggable
 						onDragStart={onItemDragStart}
 						onDragEnd={onItemDragEnd}
 					>

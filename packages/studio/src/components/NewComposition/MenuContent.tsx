@@ -32,18 +32,17 @@ import {MenuSubItem} from '../Menu/MenuSubItem';
 import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
-	MENU_VERTICAL_PADDING,
+	MENU_BORDER_WIDTH,
+	MENU_PADDING,
+	menuItemStyle,
 } from '../Menu/styles';
 import type {ComboboxValue} from './ComboBox';
 import {findTypeaheadMenuItem} from './menu-typeahead';
 
-const BORDER_SIZE = 1;
-
 const container: React.CSSProperties = {
-	paddingTop: MENU_VERTICAL_PADDING,
-	paddingBottom: MENU_VERTICAL_PADDING,
-	border: `${BORDER_SIZE}px solid ${BLACK_ALPHA_60}`,
-	marginLeft: 0 - BORDER_SIZE,
+	paddingBlock: MENU_PADDING,
+	border: `${MENU_BORDER_WIDTH}px solid ${BLACK_ALPHA_60}`,
+	borderRadius: 'inherit',
 	overflowY: 'auto',
 	overflowX: 'hidden',
 	scrollbarGutter: 'auto',
@@ -516,6 +515,7 @@ export const MenuContent: React.FC<{
 							<div
 								key={item.id}
 								style={{
+									...menuItemStyle,
 									backgroundColor:
 										item.id === selectedItem ? WHITE_ALPHA_06 : TRANSPARENT,
 								}}

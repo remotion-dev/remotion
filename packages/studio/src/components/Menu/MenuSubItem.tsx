@@ -2,7 +2,13 @@ import {PlayerInternals} from '@remotion/player';
 import type {PointerEvent} from 'react';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
-import {LIGHT_TEXT, TRANSPARENT, WHITE_ALPHA_06} from '../../helpers/colors';
+import {
+	LIGHT_TEXT,
+	TRANSPARENT,
+	WHITE,
+	WHITE_ALPHA_06,
+} from '../../helpers/colors';
+import {HOVERABLE_CLASS_NAME, hoverableStyle} from '../../helpers/hoverable';
 import {useMobileLayout} from '../../helpers/mobile-layout';
 import {observeHover} from '../../helpers/observe-hover';
 import {areKeyboardShortcutsDisabled} from '../../helpers/use-keybinding';
@@ -15,20 +21,13 @@ import {MENU_ITEM_CLASSNAME} from './is-menu-item';
 import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
-	MENU_VERTICAL_PADDING,
+	MENU_ITEM_INSET,
 	SUBMENU_LEFT_INSET,
 	menuContainerTowardsBottom,
 	menuItemLeftSpace,
+	menuItemStyle,
 } from './styles';
 import {SubMenuComponent} from './SubMenu';
-
-const container: React.CSSProperties = {
-	paddingTop: 4,
-	paddingBottom: 4,
-	paddingLeft: 8,
-	paddingRight: 8,
-	cursor: 'default',
-};
 
 const labelStyle: React.CSSProperties = {
 	fontSize: 13,
@@ -41,6 +40,7 @@ const labelStyle: React.CSSProperties = {
 const keyHintCss: React.CSSProperties = {
 	flexDirection: 'row',
 	color: LIGHT_TEXT,
+	opacity: 0.8,
 	fontSize: 13,
 };
 
@@ -94,9 +94,17 @@ export const MenuSubItem: React.FC<{
 	const {getPortal} = useZIndex();
 
 	const style = useMemo((): React.CSSProperties => {
+		const highlighted = selected && !disabled;
+		const background = highlighted ? WHITE_ALPHA_06 : TRANSPARENT;
+		const color = highlighted ? WHITE : LIGHT_TEXT;
 		return {
-			...container,
-			backgroundColor: selected && !disabled ? WHITE_ALPHA_06 : TRANSPARENT,
+			...menuItemStyle,
+			...hoverableStyle({
+				idleBackground: background,
+				hoverBackground: background,
+				idleColor: color,
+				hoverColor: color,
+			}),
 			opacity: disabled ? 0.5 : 1,
 			cursor: 'default',
 		};
@@ -176,7 +184,7 @@ export const MenuSubItem: React.FC<{
 				: {
 						right: size.windowSize.width - size.left + SUBMENU_LEFT_INSET,
 					}),
-			top: size.top - MENU_VERTICAL_PADDING,
+			top: size.top - MENU_ITEM_INSET,
 		};
 	}, [mobileLayout, selected, size, subMenu, subMenuActivated]);
 
@@ -213,12 +221,11 @@ export const MenuSubItem: React.FC<{
 			ref={ref}
 			aria-label={typeof label === 'string' ? label : undefined}
 			aria-disabled={disabled || undefined}
-			style={style}
 			onPointerUp={onPointerUp}
 			role="button"
 			className={MENU_ITEM_CLASSNAME}
 		>
-			<Row align="center">
+			<Row align="center" className={HOVERABLE_CLASS_NAME} style={style}>
 				{leaveLeftSpace ? (
 					<>
 						<div style={menuItemLeftSpace}>{leftItem}</div>

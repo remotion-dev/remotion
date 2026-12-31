@@ -1356,6 +1356,7 @@ test('reserves the full text shadow fade on a filtered caption', (t) => {
 	t.onTestFinished(() => element.remove());
 	const box = element.getBoundingClientRect();
 	const {output: capture} = getFilterRects({
+		ink: null,
 		projected: false,
 		element,
 		filter,

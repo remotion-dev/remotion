@@ -15,7 +15,9 @@ import {
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
+import {isElementLibraryMessage} from '../helpers/element-libraries';
 import {getMissingPackages} from '../helpers/install-required-package';
+import {useElementInstallTarget} from '../helpers/use-element-install-target';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {callApi} from './call-api';
 import {prepareElementInstall} from './element-install-api';
@@ -25,16 +27,11 @@ import {
 } from './element-install-request';
 import {getElementPositionForDrop} from './import-assets';
 import {showNotification} from './Notifications/NotificationCenter';
-import {useTimelineRefs} from './Timeline/timeline-refs';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 
 export const ElementInstallRequestHandler: FC = () => {
-	const {getCurrentFrame} = useTimelineRefs();
-
-	const {canvasContent, compositions} = useContext(
-		Internals.CompositionManager,
-	);
-	const config = Internals.useUnsafeVideoConfig();
+	const {compositions} = useContext(Internals.CompositionManager);
+	const {compositionId: currentCompositionId} = useElementInstallTarget(null);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const selectedModal = useContext(SelectedModalContext);
 	const selectedModalRef = useRef(selectedModal);
@@ -57,8 +54,6 @@ export const ElementInstallRequestHandler: FC = () => {
 		typeof document === 'undefined' || document.hasFocus() ? Date.now() : null,
 	);
 
-	const currentCompositionId =
-		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
 	const currentComposition = useMemo(() => {
 		if (currentCompositionId === null) {
 			return null;
@@ -148,12 +143,14 @@ export const ElementInstallRequestHandler: FC = () => {
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
-			const elementLibrary = document.querySelector<HTMLIFrameElement>(
-				'iframe[data-remotion-element-library]',
-			);
+			const modal = selectedModalRef.current;
+			const selectsCaptionStyle =
+				modal?.type === 'transcribe' && modal.target !== null;
 			if (
-				event.source !== elementLibrary?.contentWindow ||
-				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
+				!isElementLibraryMessage(
+					event,
+					selectsCaptionStyle ? 'captions' : 'elements',
+				)
 			) {
 				return;
 			}
@@ -167,9 +164,6 @@ export const ElementInstallRequestHandler: FC = () => {
 				return;
 			}
 
-			const modal = selectedModalRef.current;
-			const selectsCaptionStyle =
-				modal?.type === 'transcribe' && modal.target !== null;
 			if (
 				selectsCaptionStyle &&
 				(payload.element.isCaptionStyle !== true ||
@@ -256,31 +250,9 @@ export const ElementInstallRequestHandler: FC = () => {
 
 	useEffect(() => {
 		return subscribeToElementInstallRequests((request) => {
-			const shouldAddCompositionDefaults =
-				request.source.type !== 'drag-and-drop' &&
-				request.compositionFile !== null &&
-				request.compositionId !== null;
-			const requestWithDefaults = shouldAddCompositionDefaults
-				? {
-						...request,
-						from: request.from ?? getCurrentFrame(),
-						position:
-							request.position ??
-							getElementPositionForDrop({
-								dimensions: request.element.dimensions,
-								dropPosition:
-									config === null
-										? null
-										: {
-												centerX: config.width / 2,
-												centerY: config.height / 2,
-											},
-							}),
-					}
-				: request;
-			setPendingRequests((requests) => [...requests, requestWithDefaults]);
+			setPendingRequests((requests) => [...requests, request]);
 		});
-	}, [config, getCurrentFrame]);
+	}, []);
 
 	useEffect(() => {
 		if (!canInstallElement || showingExperimentalNotice) {
@@ -339,13 +311,6 @@ export const ElementInstallRequestHandler: FC = () => {
 		setActiveRequest(null);
 	}, [setSelectedModal]);
 
-	const cancelElementInstallDialog = useCallback(() => {
-		setSelectedModal((modal) =>
-			modal?.type === 'element-install' ? modal.library : modal,
-		);
-		setActiveRequest(null);
-	}, [setSelectedModal]);
-
 	useEffect(() => {
 		if (activeRequest === null) {
 			return;
@@ -362,7 +327,10 @@ export const ElementInstallRequestHandler: FC = () => {
 								compositionFile: activeRequest.compositionFile,
 								compositionId: activeRequest.compositionId,
 							};
-				const [newPreflight, currentPreflight] = await Promise.all([
+				const placeAtStart =
+					currentDestination !== null &&
+					activeRequest.source.type !== 'drag-and-drop';
+				const [newPreflight, currentPreflight, config] = await Promise.all([
 					prepareElementInstall({
 						installationName: null,
 						destination: {
@@ -382,6 +350,11 @@ export const ElementInstallRequestHandler: FC = () => {
 								},
 								element: activeRequest.element,
 							}),
+					placeAtStart
+						? Internals.resolveCompositionsRef.current?.resolveComposition(
+								currentDestination.compositionId,
+							)
+						: null,
 				]);
 				if (canceled) {
 					return;
@@ -422,22 +395,27 @@ export const ElementInstallRequestHandler: FC = () => {
 					(source.type === 'browser-studio-link' && source.origin === null);
 				const currentPlan =
 					currentPreflight?.success === true ? currentPreflight.plan : null;
-				setSelectedModal((modal) => ({
+				setSelectedModal({
 					type: 'element-install',
 					currentPlan,
-					library:
-						activeRequest.source.type === 'studio-protocol' &&
-						modal?.type === 'element-library'
-							? modal
-							: null,
 					missingPackages,
 					newPlan: newPreflight.plan,
-					onCancel: cancelElementInstallDialog,
 					onClose: closeElementInstallDialog,
-					request: activeRequest,
+					request: placeAtStart
+						? {
+								...activeRequest,
+								from: 0,
+								position: getElementPositionForDrop({
+									dimensions: activeRequest.element.dimensions,
+									dropPosition: config
+										? {centerX: config.width / 2, centerY: config.height / 2}
+										: null,
+								}),
+							}
+						: activeRequest,
 					sourceIsUnverified,
 					sourceLabel,
-				}));
+				});
 			} catch (error) {
 				if (canceled) {
 					return;
@@ -457,12 +435,7 @@ export const ElementInstallRequestHandler: FC = () => {
 		return () => {
 			canceled = true;
 		};
-	}, [
-		activeRequest,
-		cancelElementInstallDialog,
-		closeElementInstallDialog,
-		setSelectedModal,
-	]);
+	}, [activeRequest, closeElementInstallDialog, setSelectedModal]);
 
 	return null;
 };

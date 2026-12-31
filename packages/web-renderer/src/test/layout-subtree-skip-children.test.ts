@@ -33,7 +33,7 @@ test('processNode skips children of a canvas with layoutSubtree enabled', async 
 
 	try {
 		const result = await processNode({
-			textMeasurement: null,
+			textRun: null,
 			splitAcrossPaint: false,
 			element: layoutCanvas,
 			context,
@@ -46,7 +46,6 @@ test('processNode skips children of a canvas with layoutSubtree enabled', async 
 			scale: 1,
 			waitForPageResponsiveness: null,
 			transformStyleCache: new WeakMap(),
-			isolatedElements: new WeakSet(),
 		});
 
 		expect(result).toEqual({type: 'skip-children'});

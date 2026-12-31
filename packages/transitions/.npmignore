@@ -1,7 +1,7 @@
 dist/test/**
 src
 eslint.config.mjs
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .prettierrc
 jest.config.js
 *.tgz

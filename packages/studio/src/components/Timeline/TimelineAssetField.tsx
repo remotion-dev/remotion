@@ -205,20 +205,12 @@ export const TimelineAssetField: React.FC<TimelineAssetFieldProps> = ({
 		[assetLinkInfo, staticFiles],
 	);
 	const {openItem} = usePanelActions();
-	const {getContextMenuItems: getAssetItems} = useAssetContextMenuItems({
-		relativePath: localAssetPath,
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
-	const getLocalAssetContextMenuItems = useCallback(
-		() =>
-			localAssetPath === null
-				? []
-				: [
-						openItem({type: 'asset', asset: localAssetPath}),
-						...getAssetItems(),
-					],
-		[localAssetPath, openItem, getAssetItems],
-	);
+	const {getContextMenuItems: getLocalAssetContextMenuItems} =
+		useAssetContextMenuItems({
+			relativePath: localAssetPath,
+			readOnlyStudio: window.remotion_isReadOnlyStudio,
+			openItem,
+		});
 	const inlineSourceAction = useMemo(() => {
 		if (typeof effectiveValue === 'string') {
 			return getSourceAction(effectiveValue);

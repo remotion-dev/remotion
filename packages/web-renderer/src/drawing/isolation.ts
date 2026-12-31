@@ -1,9 +1,12 @@
-import type {VisibilitySnapshot} from '../internal-state';
+import {hasApplicableAnimation} from './has-applicable-animation';
 import {canApplyCssTransforms} from './has-transform';
 import {getMaskImageValue} from './mask-image';
-import {getBoxContainment} from './overflow-clip';
-import {instanceInput} from './svg-instance-input';
-import {captureSvgVisibility, svgShapeSelector} from './turn-svg-into-drawable';
+import {
+	getBoxContainment,
+	hasFixedContainingBlockStyle,
+	isContainingBlockKeyframe,
+	willChangeContainingBlock,
+} from './overflow-clip';
 
 const willChangeBackdropRootProperties = new Set([
 	'opacity',
@@ -17,15 +20,10 @@ const willChangeBackdropRootProperties = new Set([
 
 const willChangeStackingContextProperties = new Set([
 	...willChangeBackdropRootProperties,
-	'transform',
-	'translate',
-	'scale',
-	'rotate',
-	'perspective',
+	...willChangeContainingBlock,
 	'view-transition-name',
 	'isolation',
 	'position',
-	'contain',
 ]);
 
 // A transform isolates blending but does not stop backdrop sampling.
@@ -59,56 +57,6 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 	return false;
 };
 
-// Chromium keeps a fade in its own layer during the initial delay
-// and fully opaque stretches of the active interval. A CSS fade past its end can paint in flow,
-// while a paused script effect with forwards fill still contributes.
-export const hasApplicableAnimation = (
-	element: Element,
-	matches: (keyframe: ComputedKeyframe) => boolean,
-) => {
-	return element.getAnimations().some((animation) => {
-		const {effect} = animation;
-		if (
-			!(effect instanceof KeyframeEffect) ||
-			effect.target !== element ||
-			effect.pseudoElement
-		)
-			return false;
-		const {
-			localTime,
-			delay = 0,
-			activeDuration,
-			progress,
-			endTime,
-		} = effect.getComputedTiming();
-		// Scroll and view timelines report percentages instead of milliseconds.
-		// Use the browser's resolved progress when the timing units differ.
-		const applies =
-			animation instanceof CSSAnimation &&
-			typeof localTime === 'number' &&
-			typeof activeDuration === 'number' &&
-			typeof endTime === 'number'
-				? localTime < Math.min(endTime, delay + activeDuration)
-				: progress !== null;
-		return applies && effect.getKeyframes().some(matches);
-	});
-};
-
-const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) =>
-	hasApplicableAnimation(
-		element,
-		(keyframe) =>
-			'opacity' in keyframe ||
-			'filter' in keyframe ||
-			'backdropFilter' in keyframe ||
-			(canApplyCssTransforms({element, computedStyle: style}) &&
-				('transform' in keyframe ||
-					'scale' in keyframe ||
-					'rotate' in keyframe ||
-					'translate' in keyframe ||
-					'offsetPath' in keyframe)),
-	);
-
 const zIndexApplies = (element: Element, style: CSSStyleDeclaration) =>
 	style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
 
@@ -116,7 +64,12 @@ export const hasStackingHintOrAnimation = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) =>
-	hasStackingAnimation(element, style) ||
+	hasApplicableAnimation(
+		element,
+		(keyframe) =>
+			'opacity' in keyframe ||
+			isContainingBlockKeyframe(element, style, keyframe),
+	) ||
 	style.willChange.split(',').some((value) => {
 		const property = value.trim();
 		if (property === 'z-index') return zIndexApplies(element, style);
@@ -125,9 +78,10 @@ export const hasStackingHintOrAnimation = (
 
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
-export const createsStackingContext = (element: Element) => {
-	const style = getComputedStyle(element);
-
+export const createsStackingContext = (
+	element: Element,
+	style = getComputedStyle(element),
+) => {
 	// display: contents has no box, so its children participate directly in
 	// the ancestor's stacking context even if these properties are specified.
 	if (style.display === 'contents') return false;
@@ -137,22 +91,12 @@ export const createsStackingContext = (element: Element) => {
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
 		parseFloat(style.opacity) < 1 ||
-		(canApplyCssTransforms({element, computedStyle: style}) &&
-			(style.transform !== 'none' ||
-				style.translate !== 'none' ||
-				style.scale !== 'none' ||
-				style.rotate !== 'none' ||
-				style.perspective !== 'none' ||
-				(Boolean(style.offsetPath) && style.offsetPath !== 'none') ||
-				style.transformStyle === 'preserve-3d')) ||
-		style.filter !== 'none' ||
-		style.backdropFilter !== 'none' ||
+		hasFixedContainingBlockStyle(element, style) ||
 		style.clipPath !== 'none' ||
 		getMaskImageValue(style) !== null ||
 		style.isolation === 'isolate' ||
 		(Boolean(style.viewTransitionName) &&
 			style.viewTransitionName !== 'none') ||
-		getBoxContainment(element, style) !== null ||
 		style.mixBlendMode !== 'normal' ||
 		hasStackingHintOrAnimation(element, style)
 	);
@@ -181,168 +125,9 @@ export const preserves3d = (
 	getBoxContainment(element, style) !== 'paint' &&
 	parseFloat(style.opacity) === 1 &&
 	style.filter === 'none' &&
+	// A backdrop filter composites the children into the panel before projection.
+	(!style.backdropFilter || style.backdropFilter === 'none') &&
 	style.clipPath === 'none' &&
 	getMaskImageValue(style) === null &&
 	style.mixBlendMode === 'normal' &&
 	style.isolation === 'auto';
-
-// Each layer already isolates its root. Isolate partial opacity groups, the
-// nearest stacking context for blending and the nearest backdrop root for filtering.
-export const getElementsNeedingIsolation = ({
-	interleavedGroups,
-	visibility,
-	rootElement,
-	acceptNode,
-}: {
-	rootElement: HTMLElement | SVGElement;
-	interleavedGroups: WeakSet<Element>;
-	visibility: VisibilitySnapshot | null;
-	acceptNode: (node: Node) => number;
-}) => {
-	const isolatedElements = new WeakSet<Element>();
-	const treeWalker = document.createTreeWalker(
-		rootElement,
-		NodeFilter.SHOW_ELEMENT,
-		acceptNode,
-	);
-
-	while (treeWalker.nextNode()) {
-		const element = treeWalker.currentNode as Element;
-		const style = getComputedStyle(element);
-		visibility?.set(element, style.visibility);
-		// A negative descendant can precede its wrapper's background. A
-		// positive one can follow its wrapper's later siblings. In either
-		// case, the direct children can already look sorted.
-		const level = getStackLevel(element, style);
-		if (level) {
-			let group = element.parentElement;
-			let nested = false;
-			while (group) {
-				// collectBoxChildren promotes descendants through display: contents.
-				// Only a real box between the layer and this group needs splitting.
-				if (
-					group !== rootElement &&
-					getComputedStyle(group).display === 'contents'
-				) {
-					group = group.parentElement;
-					continue;
-				}
-
-				const boundary = group === rootElement || createsStackingContext(group);
-				if (nested && (level < 0 ? boundary : group.childElementCount > 1)) {
-					interleavedGroups.add(group);
-				}
-
-				if (boundary) break;
-				nested = true;
-				group = group.parentElement;
-			}
-		}
-
-		// SVG descendants are serialized as one image and skipped by the walker.
-		if (visibility && element instanceof SVGSVGElement) {
-			for (const child of element.querySelectorAll('*')) {
-				const computed = getComputedStyle(child);
-				visibility.set(child, computed.visibility);
-				// Layout overrides can also activate svg[style] > foreignObject rules.
-				if (child.parentNode === element && style.visibility !== 'visible') {
-					visibility.backgrounds.set(
-						child,
-						computed.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-							computed.backgroundImage !== 'none'
-							? computed.background
-							: '',
-					);
-				}
-
-				// Layout overrides can activate selectors such as svg[style] use.
-				if (child.localName === 'use') {
-					const variables = new Map<string, string>();
-					const root = child.getRootNode();
-					for (const name of computed) {
-						if (!name.startsWith('--')) continue;
-						// A visibility alias can reference a paint variable in an
-						// unused fallback. Capture its value before layout overrides.
-						// Serialization only copies inputs used by the template.
-						const value =
-							root instanceof Document || root instanceof ShadowRoot
-								? instanceInput(child, root, computed, name)
-								: computed.getPropertyValue(name);
-						if (value) variables.set(name, value);
-					}
-
-					visibility.useVariables.set(child, variables);
-				}
-			}
-
-			// Resolve shape paint and nested aliases while selectors still see authored attributes.
-			// Transform measurement can add a temporary style to the root SVG.
-			if (element.querySelector(svgShapeSelector))
-				visibility.svgInstances?.set(
-					element,
-					captureSvgVisibility(element, visibility),
-				);
-			else visibility.svgInstances?.delete(element);
-		}
-
-		const opacity = parseFloat(style.opacity);
-		if (opacity > 0 && opacity < 1 && style.display !== 'contents') {
-			isolatedElements.add(element);
-		}
-
-		if (
-			style.display !== 'contents' &&
-			style.backdropFilter &&
-			style.backdropFilter !== 'none'
-		) {
-			let parent = element.parentElement;
-			while (parent && parent !== rootElement) {
-				const parentStyle = getComputedStyle(parent);
-				const hasMask = getMaskImageValue(parentStyle) !== null;
-				if (createsBackdropRoot(parentStyle, hasMask)) {
-					// A backdrop filter already separates its foreground in drawElement().
-					if (parentStyle.backdropFilter === 'none') {
-						isolatedElements.add(parent);
-					}
-
-					break;
-				}
-
-				parent = parent.parentElement;
-			}
-		}
-
-		if (style.mixBlendMode === 'normal') {
-			continue;
-		}
-
-		let ancestor = element.parentElement;
-		while (ancestor && ancestor !== rootElement) {
-			if (isolatedElements.has(ancestor)) {
-				break;
-			}
-
-			if (createsStackingContext(ancestor)) {
-				isolatedElements.add(ancestor);
-				break;
-			}
-
-			ancestor = ancestor.parentElement;
-		}
-	}
-
-	return isolatedElements;
-};
-
-export const hasPreserve3dParent = (element: Element) => {
-	for (
-		let parent = element.parentElement;
-		parent;
-		parent = parent.parentElement
-	) {
-		const style = getComputedStyle(parent);
-		if (style.display !== 'contents') return preserves3d(parent, style);
-	}
-
-	return false;
-};

@@ -19,14 +19,14 @@ export const delayMapRender = ({
 		}
 
 		hasFinished = true;
+		map.off('idle', finish);
+		map.off('remove', finish);
 		continueRender(handle);
 	};
 
 	map.once('idle', finish);
+	map.once('remove', finish);
 	map.triggerRepaint();
 
-	return () => {
-		map.off('idle', finish);
-		finish();
-	};
+	return finish;
 };

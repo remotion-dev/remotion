@@ -473,12 +473,9 @@ const SequenceSourceQuickActions: React.FC<{
 const SequenceExpandedInspector: React.FC<{
 	readonly track: EditorLayer;
 	readonly readOnlyStudio: boolean;
-	readonly selection:
-		| SequenceSectionSelection
-		| Extract<TimelineSelection, {type: 'marker'}>;
+	readonly selection: SequenceSectionSelection;
 }> = ({track, readOnlyStudio, selection}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const deleteTimelineItems = useDeleteTimelineItems();
 	const sourceLocation = useSequenceInspectorSourceLocation(track);
 	const {validatedLocation} = sourceLocation;
 	const sequenceSelection = useMemo((): Extract<
@@ -510,15 +507,9 @@ const SequenceExpandedInspector: React.FC<{
 		return <InspectorMessage>Sequence inspector unavailable</InspectorMessage>;
 	}
 
-	const {nodePathInfo} = track;
-	const isMarker = Boolean(track.sequence.marker);
-
 	return (
 		<>
-			<SequenceInspectorSections
-				track={track}
-				selection={selection.type === 'marker' ? null : selection}
-			/>
+			<SequenceInspectorSections track={track} selection={selection} />
 			{readOnlyStudio ? (
 				<InspectorMessage>
 					This Studio is read-only. To edit, run{' '}
@@ -541,47 +532,21 @@ const SequenceExpandedInspector: React.FC<{
 						bodyPaddingBottom={8}
 						collapsible
 						label="Actions"
-						sectionId={isMarker ? 'marker-actions' : 'sequence-actions'}
+						sectionId="sequence-actions"
 					>
 						<InspectorQuickActionsSection>
-							{isMarker ? (
-								<InspectorQuickAction
-									disabled={
-										previewServerState.type !== 'connected' ||
-										!isStudioInteractivityEnabled()
-									}
-									iconContainerStyle={largeInspectorActionIconContainerStyle}
-									onClick={() =>
-										deleteTimelineItems([{type: 'marker', nodePathInfo}])
-									}
-									renderIcon={(color) => (
-										<TrashIcon
-											style={largeInspectorActionIconStyle}
-											color={color}
-											viewBox="-120 -96 688 688"
-										/>
-									)}
-								>
-									Delete
-								</InspectorQuickAction>
-							) : (
-								<>
-									<SplitSequenceQuickAction
-										selection={sequenceSelection}
-										track={track}
-									/>
-									<SequenceSourceQuickActions
-										selection={sequenceSelection}
-										track={track}
-										validatedLocation={validatedLocation}
-									/>
-								</>
-							)}
+							<SplitSequenceQuickAction
+								selection={sequenceSelection}
+								track={track}
+							/>
+							<SequenceSourceQuickActions
+								selection={sequenceSelection}
+								track={track}
+								validatedLocation={validatedLocation}
+							/>
 						</InspectorQuickActionsSection>
 					</CollapsibleInspectorSection>
 				</>
-			) : isMarker ? (
-				<InspectorMessage>Source controls unavailable</InspectorMessage>
 			) : (
 				<>
 					<InspectorMessage>Source controls unavailable</InspectorMessage>
@@ -618,9 +583,7 @@ const SequenceExpandedInspector: React.FC<{
 };
 
 export const SequenceSelectionInspector: React.FC<{
-	readonly selection:
-		| SequenceSectionSelection
-		| Extract<TimelineSelection, {type: 'marker'}>;
+	readonly selection: SequenceSectionSelection;
 	readonly readOnlyStudio: boolean;
 }> = ({selection, readOnlyStudio}) => {
 	const track = useTrackForSelection(selection);

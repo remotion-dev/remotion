@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises';
+﻿import {readFile, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {
 	expect,
@@ -935,11 +935,20 @@ test('keeps sequential imports and reports errors while checking remaining files
 		(window as typeof window & {testFileReads: string[]}).testFileReads = reads;
 		File.prototype.arrayBuffer = function () {
 			reads.push(this.name);
-			if (this.name === 'broken.png' || this.name === 'unreadable.txt') {
+			if (this.name === 'broken.png') {
 				return Promise.reject(new Error(`read failed: ${this.name}`));
 			}
 
 			return original.call(this);
+		};
+
+		const {createObjectURL} = URL;
+		URL.createObjectURL = (object) => {
+			if (object instanceof File && object.name === 'unreadable.txt') {
+				throw new Error('read failed: unreadable.txt');
+			}
+
+			return createObjectURL.call(URL, object);
 		};
 
 		const transfer = new DataTransfer();
@@ -990,5 +999,5 @@ test('keeps sequential imports and reports errors while checking remaining files
 				() =>
 					(window as typeof window & {testFileReads: string[]}).testFileReads,
 			),
-	).toEqual(['good.png', 'broken.png', 'unreadable.txt', 'example.txt']);
+	).toEqual(['good.png', 'broken.png']);
 });

@@ -4,7 +4,31 @@ import type {TransformStyleCache} from '../calculate-transforms';
 import {isFlexOrGridContainer} from '../isolation';
 import type {ProcessNodeReturnValue} from '../process-node';
 import {processNode} from '../process-node';
-import {drawText} from './draw-text';
+
+// Anonymous text inherits its formatting from the layout parent. A
+// measurement wrapper must not acquire layout or paint from span rules.
+// Install one rule for the frame without adding inline styles to the DOM.
+export const prepareTextMeasurements = (element: Element) => {
+	const tree = element.getRootNode();
+	if (!(tree instanceof Document || tree instanceof ShadowRoot)) return null;
+	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
+	sheet.replaceSync(`
+		span[data-remotion-text-measurement] {
+			all: unset !important;
+			direction: inherit !important;
+			unicode-bidi: normal !important;
+		}
+		span[data-remotion-text-measurement]::before,
+		span[data-remotion-text-measurement]::after {content: none !important}
+	`);
+	tree.adoptedStyleSheets.push(sheet);
+	return {
+		[Symbol.dispose]() {
+			const index = tree.adoptedStyleSheets.indexOf(sheet);
+			if (index !== -1) tree.adoptedStyleSheets.splice(index, 1);
+		},
+	};
+};
 
 export const handleTextNode = async ({
 	node,
@@ -17,7 +41,6 @@ export const handleTextNode = async ({
 	scale,
 	waitForPageResponsiveness,
 	transformStyleCache,
-	isolatedElements,
 }: {
 	node: Text;
 	context: OffscreenCanvasRenderingContext2D;
@@ -29,9 +52,9 @@ export const handleTextNode = async ({
 	scale: number;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
-	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
-	const span = document.createElement('span');
+	const span = node.ownerDocument.createElement('span');
+	span.setAttribute('data-remotion-text-measurement', '');
 
 	const parent = node.parentNode;
 	if (!parent) {
@@ -96,30 +119,24 @@ export const handleTextNode = async ({
 		if (gradient) internalState.textGradients.delete(node);
 		return await processNode({
 			splitAcrossPaint: false,
-			textMeasurement,
+			textRun: {
+				textMeasurement,
+				rootElement: scrollRoot,
+				span,
+				onlyBackgroundClipText,
+				gradient,
+			},
 			context,
 			element: span,
-			draw: drawText({
-				rootElement: scrollRoot,
-				textMeasurement,
-				span,
-				logLevel,
-				onlyBackgroundClipText,
-				parentRect,
-				scale,
-				gradient,
-			}),
+			draw: null,
 			logLevel,
 			drawContent: null,
 			parentRect,
-			// Ignore filters targeting the measurement span without changing
-			// its attributes or the selectors that match it.
-			internalState: {...internalState, filteredLayer: span},
+			internalState,
 			rootElement,
 			scale,
 			waitForPageResponsiveness,
 			transformStyleCache,
-			isolatedElements,
 		});
 	} finally {
 		// Undo the layout manipulation

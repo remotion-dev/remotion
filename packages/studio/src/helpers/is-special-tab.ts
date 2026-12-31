@@ -1,4 +1,7 @@
 import type {CanvasContent} from 'remotion';
 
 export const isSpecialTab = (content: CanvasContent | null) =>
-	content?.type === 'settings' || content?.type === 'new';
+	content?.type === 'elements' ||
+	content?.type === 'element-library' ||
+	content?.type === 'settings' ||
+	content?.type === 'new';
