@@ -1,4 +1,8 @@
-import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorMarkers,
+	getEditorSequenceSourceLocation,
+} from '@remotion/sdk';
 import React, {
 	useContext,
 	useEffect,
@@ -417,9 +421,16 @@ type InspectorMarker = ReturnType<typeof useInspectorMarkers>[number];
 type EditedMarkerSnapshot = {
 	readonly editRevision: number;
 	readonly nodePathKey: string;
+	readonly absolutePath: string;
 	readonly markerId: string;
 	readonly signature: string;
 	readonly propStatus: CanUpdateSequencePropsResponse | null;
+};
+
+type PreviousMarkerEntry = {
+	readonly nodePathKey: string;
+	readonly absolutePath: string;
+	readonly signature: string;
 };
 
 const getMarkerNodePathKey = (marker: InspectorMarker): string | null => {
@@ -427,24 +438,39 @@ const getMarkerNodePathKey = (marker: InspectorMarker): string | null => {
 	return key ? Internals.makeSequencePropsSubscriptionKey(key) : null;
 };
 
-const getMarkerSignature = (marker: InspectorMarker): string | null => {
+const getMarkerAbsolutePath = (marker: InspectorMarker): string | null => {
 	const key = marker.selection?.nodePathInfo.sequenceSubscriptionKey;
-	if (!key || !marker.track) return null;
+	if (key) return key.absolutePath;
+	if (!marker.track) return null;
+	return getEditorSequenceSourceLocation(marker.track)?.fileName ?? null;
+};
+
+// Build identity strictly from raw JSX runtime values so status-first commits
+// and live drag overrides never corrupt marker matching.
+const getMarkerRuntimeSignature = (marker: InspectorMarker): string | null => {
+	if (!marker.track) return null;
 	const runtime = marker.track.sequence.controls?.runtimeValues.getSnapshot();
+	const from =
+		runtime && typeof runtime.from === 'number' ? runtime.from : marker.from;
+	const durationInFrames =
+		runtime && typeof runtime.durationInFrames === 'number'
+			? runtime.durationInFrames
+			: marker.durationInFrames;
+	const name =
+		runtime && 'name' in runtime
+			? typeof runtime.name === 'string'
+				? runtime.name
+				: null
+			: marker.name;
 	const sourceComment =
 		runtime && 'children' in runtime
 			? typeof runtime.children === 'string'
 				? runtime.children
 				: null
 			: marker.children;
-	return JSON.stringify([
-		key.absolutePath,
-		marker.from,
-		marker.durationInFrames,
-		marker.name,
-		sourceComment,
-		marker.color,
-	]);
+	const color =
+		runtime && typeof runtime.color === 'string' ? runtime.color : marker.color;
+	return JSON.stringify([from, durationInFrames, name, sourceComment, color]);
 };
 
 export const CompositionMarkersSection: React.FC = React.memo(() => {
@@ -466,6 +492,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		selectItems,
 		isSelected,
 		remapSelectionNodePaths,
+		clearSelection,
 		inspectorRevealRequest,
 		consumeInspectorRevealRequest,
 	} = useTimelineSelection();
@@ -484,13 +511,15 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		? Internals.makeSequencePropsSubscriptionKey(selectedCommentNodePath)
 		: null;
 	const editedMarkerRef = useRef<EditedMarkerSnapshot | null>(null);
-	const previousMarkersRef = useRef<ReadonlySet<string>>(new Set());
+	const previousMarkersRef = useRef<readonly PreviousMarkerEntry[]>([]);
 	const pendingRemapRef = useRef<{
 		readonly editRevision: number;
 		readonly fromKey: string;
 	} | null>(null);
 
 	let remappedMarker: InspectorMarker | null = null;
+	let waitingForNodePath = false;
+	let editedMarkerRemoved = false;
 	const editedMarker = editedMarkerRef.current;
 	if (
 		editRevision !== null &&
@@ -503,16 +532,25 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 			markers.find(
 				(marker) => getMarkerNodePathKey(marker) === selectedCommentNodePathKey,
 			) ?? null;
+		const selectedPathSignature = markerAtSelectedPath
+			? getMarkerRuntimeSignature(markerAtSelectedPath)
+			: null;
 		const stayedAtSamePath =
 			markerAtSelectedPath !== null &&
-			getMarkerSignature(markerAtSelectedPath) === editedMarker.signature;
+			selectedPathSignature === editedMarker.signature;
 		if (!stayedAtSamePath) {
+			const previousMarkerKeys = new Set(
+				previousMarkersRef.current.map(
+					(entry) => `${entry.nodePathKey}\0${entry.signature}`,
+				),
+			);
 			const sameInstance =
 				markers.find((marker) => {
 					const key = getMarkerNodePathKey(marker);
 					return (
 						key !== null &&
 						key !== selectedCommentNodePathKey &&
+						getMarkerAbsolutePath(marker) === editedMarker.absolutePath &&
 						marker.markerId === editedMarker.markerId
 					);
 				}) ?? null;
@@ -522,21 +560,55 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 				const candidates = markers.filter((marker) => {
 					const key = getMarkerNodePathKey(marker);
 					if (key === null || key === selectedCommentNodePathKey) return false;
-					const signature = getMarkerSignature(marker);
+					if (getMarkerAbsolutePath(marker) !== editedMarker.absolutePath) {
+						return false;
+					}
+
+					const signature = getMarkerRuntimeSignature(marker);
 					return (
 						signature === editedMarker.signature &&
-						!previousMarkersRef.current.has(`${key}\0${signature}`)
+						!previousMarkerKeys.has(`${key}\0${signature}`)
 					);
 				});
 				if (candidates.length === 1) {
 					remappedMarker = candidates[0];
+				} else if (candidates.length === 0) {
+					const pendingCandidates = markers.filter((marker) => {
+						if (getMarkerNodePathKey(marker) !== null) return false;
+						const absPath = getMarkerAbsolutePath(marker);
+						if (absPath !== null && absPath !== editedMarker.absolutePath) {
+							return false;
+						}
+
+						return (
+							marker.markerId === editedMarker.markerId ||
+							getMarkerRuntimeSignature(marker) === editedMarker.signature
+						);
+					});
+					if (pendingCandidates.length === 1) {
+						waitingForNodePath = true;
+					} else if (
+						markerAtSelectedPath === null ||
+						(selectedPathSignature !== null &&
+							previousMarkersRef.current.some(
+								(entry) =>
+									entry.absolutePath === editedMarker.absolutePath &&
+									entry.nodePathKey !== selectedCommentNodePathKey &&
+									entry.signature === selectedPathSignature,
+							))
+					) {
+						editedMarkerRemoved = true;
+					}
 				}
 			}
 		}
 	}
 
+	const suspendInlineEditor =
+		remappedMarker !== null || waitingForNodePath || editedMarkerRemoved;
+
 	pendingRemapRef.current =
-		remappedMarker !== null &&
+		suspendInlineEditor &&
 		editRevision !== null &&
 		selectedCommentNodePathKey !== null
 			? {editRevision, fromKey: selectedCommentNodePathKey}
@@ -568,13 +640,29 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 	}, [getSnapshot, getPanelSelectionRevision, editRevision]);
 
 	useLayoutEffect(() => {
-		const currentMarkerKeys = new Set<string>();
+		const currentMarkerEntries: PreviousMarkerEntry[] = [];
 		for (const marker of markers) {
-			const key = getMarkerNodePathKey(marker);
-			const signature = getMarkerSignature(marker);
-			if (key !== null && signature !== null) {
-				currentMarkerKeys.add(`${key}\0${signature}`);
+			const nodePathKey = getMarkerNodePathKey(marker);
+			const absolutePath = getMarkerAbsolutePath(marker);
+			const signature = getMarkerRuntimeSignature(marker);
+			if (nodePathKey !== null && absolutePath !== null && signature !== null) {
+				currentMarkerEntries.push({nodePathKey, absolutePath, signature});
 			}
+		}
+
+		if (waitingForNodePath && selectedCommentNodePath !== null) {
+			visualModeSetters.clearDragOverrides(selectedCommentNodePath);
+			pendingRemapRef.current = null;
+			return;
+		}
+
+		if (editedMarkerRemoved && selectedCommentNodePath !== null) {
+			visualModeSetters.clearDragOverrides(selectedCommentNodePath);
+			editedMarkerRef.current = null;
+			previousMarkersRef.current = currentMarkerEntries;
+			pendingRemapRef.current = null;
+			clearSelection();
+			return;
 		}
 
 		if (
@@ -587,7 +675,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 			const newKey =
 				remappedMarker.selection.nodePathInfo.sequenceSubscriptionKey;
 			const newKeyStr = Internals.makeSequencePropsSubscriptionKey(newKey);
-			const newSignature = getMarkerSignature(remappedMarker);
+			const newSignature = getMarkerRuntimeSignature(remappedMarker);
 			const previousPropStatus = editedMarkerRef.current?.propStatus ?? null;
 			const current = getSnapshot().selectedItems[0];
 			if (
@@ -625,17 +713,22 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 					? {
 							editRevision,
 							nodePathKey: newKeyStr,
+							absolutePath: newKey.absolutePath,
 							markerId: remappedMarker.markerId,
 							signature: newSignature,
 							propStatus: previousPropStatus,
 						}
 					: null;
-			previousMarkersRef.current = currentMarkerKeys;
+			previousMarkersRef.current = currentMarkerEntries;
 			pendingRemapRef.current = null;
 			return;
 		}
 
-		if (editRevision === null || selectedCommentNodePathKey === null) {
+		if (
+			editRevision === null ||
+			selectedCommentNodePath === null ||
+			selectedCommentNodePathKey === null
+		) {
 			editedMarkerRef.current = null;
 		} else {
 			const selectedMarker =
@@ -644,24 +737,35 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 						getMarkerNodePathKey(marker) === selectedCommentNodePathKey,
 				) ?? null;
 			const signature = selectedMarker
-				? getMarkerSignature(selectedMarker)
+				? getMarkerRuntimeSignature(selectedMarker)
 				: null;
+			const existing = editedMarkerRef.current;
+			const preserveExistingPropStatus =
+				existing !== null &&
+				existing.editRevision === editRevision &&
+				existing.nodePathKey === selectedCommentNodePathKey &&
+				existing.signature === signature &&
+				existing.propStatus !== null;
 			editedMarkerRef.current =
 				selectedMarker !== null && signature !== null
 					? {
 							editRevision,
 							nodePathKey: selectedCommentNodePathKey,
+							absolutePath: selectedCommentNodePath.absolutePath,
 							markerId: selectedMarker.markerId,
 							signature,
-							propStatus:
-								propStatusesRef.current[selectedCommentNodePathKey] ?? null,
+							propStatus: preserveExistingPropStatus
+								? existing.propStatus
+								: (propStatusesRef.current[selectedCommentNodePathKey] ?? null),
 						}
 					: null;
 		}
 
-		previousMarkersRef.current = currentMarkerKeys;
+		previousMarkersRef.current = currentMarkerEntries;
 	}, [
+		clearSelection,
 		editRevision,
+		editedMarkerRemoved,
 		getSnapshot,
 		markers,
 		propStatusesRef,
@@ -670,6 +774,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		selectedCommentNodePath,
 		selectedCommentNodePathKey,
 		visualModeSetters,
+		waitingForNodePath,
 	]);
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const canNavigate =
@@ -779,7 +884,7 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 							key={marker.markerId}
 							marker={marker}
 							session={
-								remappedMarker === null &&
+								!suspendInlineEditor &&
 								session &&
 								marker.selection &&
 								isSelected(marker.selection)

@@ -49,10 +49,30 @@ type TestMarkerSpec = {
 	readonly id: string;
 	readonly overrideId: string;
 	readonly from: number;
+	/** Post-merge `from` (simulating status-first updates before Fast Refresh). */
+	readonly renderedFrom: number | null;
 	readonly children: string | null;
-	readonly nodePath: number[];
-	readonly commentStatus?: 'static' | 'dynamic';
+	readonly nodePath: number[] | null;
+	readonly commentStatus: 'static' | 'dynamic';
 };
+
+const makeSpec = (
+	spec: Pick<
+		TestMarkerSpec,
+		'id' | 'overrideId' | 'from' | 'children' | 'nodePath'
+	> & {
+		readonly commentStatus: 'static' | 'dynamic' | null;
+		readonly renderedFrom: number | null;
+	},
+): TestMarkerSpec => ({
+	id: spec.id,
+	overrideId: spec.overrideId,
+	from: spec.from,
+	renderedFrom: spec.renderedFrom,
+	children: spec.children,
+	nodePath: spec.nodePath,
+	commentStatus: spec.commentStatus ?? 'static',
+});
 
 const makeNodePathKey = (nodePath: number[]): SequencePropsSubscriptionKey => ({
 	absolutePath: ABSOLUTE_PATH,
@@ -70,7 +90,7 @@ const makeMarkerSequence = (spec: TestMarkerSpec): TSequence => ({
 		children: spec.children,
 	},
 	id: spec.id,
-	from: spec.from,
+	from: spec.renderedFrom ?? spec.from,
 	duration: 1,
 	sequencePlaybackRate: 1,
 	playbackRateCurve: null,
@@ -138,13 +158,27 @@ const connectedServer: React.ContextType<typeof StudioServerConnectionCtx> = {
 
 const Harness: React.FC<{
 	readonly specs: readonly TestMarkerSpec[];
-	readonly onSelectionRef?: (
-		value: ReturnType<typeof useTimelineSelection>,
-	) => void;
-	readonly onClearDragOverrides?: (
-		nodePath: SequencePropsSubscriptionKey,
-	) => void;
-}> = ({specs, onSelectionRef, onClearDragOverrides}) => {
+	readonly externalPropStatuses: Readonly<
+		Record<string, CanUpdateSequencePropsResponse>
+	> | null;
+	readonly onSelectionRef:
+		| ((value: ReturnType<typeof useTimelineSelection>) => void)
+		| null;
+	readonly onPropStatusesRef:
+		| ((
+				value: Readonly<Record<string, CanUpdateSequencePropsResponse>>,
+		  ) => void)
+		| null;
+	readonly onClearDragOverrides:
+		| ((nodePath: SequencePropsSubscriptionKey) => void)
+		| null;
+}> = ({
+	specs,
+	externalPropStatuses,
+	onSelectionRef,
+	onPropStatusesRef,
+	onClearDragOverrides,
+}) => {
 	const sequences = useMemo(() => specs.map(makeMarkerSequence), [specs]);
 	const registry = useMemo(
 		() => ({
@@ -157,7 +191,11 @@ const Harness: React.FC<{
 	const overrideIdToNodePathMappings = useMemo(
 		() =>
 			Object.fromEntries(
-				specs.map((spec) => [spec.overrideId, makeNodePathKey(spec.nodePath)]),
+				specs.flatMap((spec) =>
+					spec.nodePath === null
+						? []
+						: [[spec.overrideId, makeNodePathKey(spec.nodePath)]],
+				),
 			),
 		[specs],
 	);
@@ -165,16 +203,32 @@ const Harness: React.FC<{
 		Record<string, CanUpdateSequencePropsResponse>
 	>(() =>
 		Object.fromEntries(
-			specs.map((spec) => [
-				Internals.makeSequencePropsSubscriptionKey(
-					makeNodePathKey(spec.nodePath),
-				),
-				makePropStatus(spec.children, spec.commentStatus ?? 'static'),
-			]),
+			specs.flatMap((spec) =>
+				spec.nodePath === null
+					? []
+					: [
+							[
+								Internals.makeSequencePropsSubscriptionKey(
+									makeNodePathKey(spec.nodePath),
+								),
+								makePropStatus(spec.children, spec.commentStatus),
+							],
+						],
+			),
 		),
 	);
+	const prevExternalPropStatusesRef = React.useRef(externalPropStatuses);
+	if (
+		externalPropStatuses !== null &&
+		externalPropStatuses !== prevExternalPropStatusesRef.current
+	) {
+		prevExternalPropStatusesRef.current = externalPropStatuses;
+		setPropStatusesState((prev) => ({...prev, ...externalPropStatuses}));
+	}
+
 	const propStatusesRef = React.useRef(propStatuses);
 	propStatusesRef.current = propStatuses;
+	onPropStatusesRef?.(propStatuses);
 	const onClearDragOverridesRef = React.useRef(onClearDragOverrides);
 	onClearDragOverridesRef.current = onClearDragOverrides;
 	const visualModeSetters = useMemo(
@@ -335,24 +389,31 @@ test('keeps focus, draft text, and caret when an external edit removes an earlie
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'First',
 					nodePath: [0, 0],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 30,
 					children: 'Second',
 					nodePath: [0, 1],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
 			onSelectionRef={(sel) => {
 				selectionRef.current = sel;
 			}}
+			onPropStatusesRef={null}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -362,23 +423,26 @@ test('keeps focus, draft text, and caret when an external edit removes an earlie
 	fireEvent.change(textarea, {target: {value: 'Second in progress'}});
 	textarea.setSelectionRange(6, 6);
 
-	// Agent removes the first <Marker> from JSX and saves: React reuses s1/ov1
-	// for the second marker at [0, 0] and unmounts s2/ov2.
 	act(() => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 30,
 						children: 'Second',
 						nodePath: [0, 0],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -392,39 +456,53 @@ test('keeps focus, draft text, and caret when an external edit removes an earlie
 	expect(getSelectedMarkerNodePath(selectionRef.current)).toEqual([0, 0]);
 });
 
-test('keeps focus on middle marker instead of jumping to third marker when first is removed (#15095)', () => {
+test('keeps focus on middle marker when statuses update before Fast Refresh on three-marker removal (#15095)', () => {
 	window.remotion_isReadOnlyStudio = false;
 	const selectionRef: {
 		current: ReturnType<typeof useTimelineSelection> | null;
 	} = {current: null};
+	const propStatusesSnapshotRef: {
+		current: Readonly<Record<string, CanUpdateSequencePropsResponse>> | null;
+	} = {current: null};
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'First',
 					nodePath: [0, 0],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 30,
 					children: 'Second',
 					nodePath: [0, 1],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's3',
 					overrideId: 'ov3',
 					from: 50,
 					children: 'Third',
 					nodePath: [0, 2],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
 			onSelectionRef={(sel) => {
 				selectionRef.current = sel;
 			}}
+			onPropStatusesRef={(statuses) => {
+				propStatusesSnapshotRef.current = statuses;
+			}}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -432,28 +510,91 @@ test('keeps focus on middle marker instead of jumping to third marker when first
 	fireEvent.change(textarea, {target: {value: 'Second draft'}});
 	textarea.setSelectionRange(9, 9);
 
+	// Commit 1: file watcher updates propStatuses before Fast Refresh runs, so
+	// [0, 1] momentarily renders Third's status-derived `from` (50) and status
+	// while runtimeValues still holds Second's JSX props (from: 30, "Second").
+	const statusFirstUpdate = {
+		[Internals.makeSequencePropsSubscriptionKey(makeNodePathKey([0, 0]))]:
+			makePropStatus('Second', 'static'),
+		[Internals.makeSequencePropsSubscriptionKey(makeNodePathKey([0, 1]))]:
+			makePropStatus('Third', 'static'),
+	};
 	act(() => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
+						id: 's1',
+						overrideId: 'ov1',
+						from: 10,
+						children: 'First',
+						nodePath: [0, 0],
+						commentStatus: 'static',
+						renderedFrom: 30,
+					}),
+					makeSpec({
+						id: 's2',
+						overrideId: 'ov2',
+						from: 30,
+						children: 'Second',
+						nodePath: [0, 1],
+						commentStatus: 'static',
+						renderedFrom: 50,
+					}),
+					makeSpec({
+						id: 's3',
+						overrideId: 'ov3',
+						from: 50,
+						children: 'Third',
+						nodePath: [0, 2],
+						commentStatus: 'static',
+						renderedFrom: 50,
+					}),
+				]}
+				externalPropStatuses={statusFirstUpdate}
+				onSelectionRef={(sel) => {
+					selectionRef.current = sel;
+				}}
+				onPropStatusesRef={(statuses) => {
+					propStatusesSnapshotRef.current = statuses;
+				}}
+				onClearDragOverrides={null}
+			/>,
+		);
+	});
+
+	// Commit 2: Fast Refresh commits the shifted markers.
+	act(() => {
+		rendered.rerender(
+			<Harness
+				specs={[
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 30,
 						children: 'Second',
 						nodePath: [0, 0],
-					},
-					{
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+					makeSpec({
 						id: 's2',
 						overrideId: 'ov2',
 						from: 50,
 						children: 'Third',
 						nodePath: [0, 1],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={statusFirstUpdate}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={(statuses) => {
+					propStatusesSnapshotRef.current = statuses;
+				}}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -465,6 +606,16 @@ test('keeps focus on middle marker instead of jumping to third marker when first
 	expect(after?.selectionStart).toBe(9);
 	expect(after?.selectionEnd).toBe(9);
 	expect(getSelectedMarkerNodePath(selectionRef.current)).toEqual([0, 0]);
+	const carriedStatus =
+		propStatusesSnapshotRef.current?.[
+			Internals.makeSequencePropsSubscriptionKey(makeNodePathKey([0, 0]))
+		];
+	expect(
+		carriedStatus?.canUpdate &&
+			carriedStatus.props.children?.status === 'static'
+			? carriedStatus.props.children.codeValue
+			: null,
+	).toBe('Second');
 });
 
 test('keeps focus when deleted earlier marker had non-static children (#15095)', () => {
@@ -472,23 +623,29 @@ test('keeps focus when deleted earlier marker had non-static children (#15095)',
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'Dynamic',
 					nodePath: [0, 0],
 					commentStatus: 'dynamic',
-				},
-				{
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 30,
 					children: 'Second',
 					nodePath: [0, 1],
 					commentStatus: 'static',
-				},
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
+			onSelectionRef={null}
+			onPropStatusesRef={null}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -500,15 +657,20 @@ test('keeps focus when deleted earlier marker had non-static children (#15095)',
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 30,
 						children: 'Second',
 						nodePath: [0, 0],
 						commentStatus: 'dynamic',
-					},
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
+				onSelectionRef={null}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -521,26 +683,34 @@ test('keeps focus when deleted earlier marker had non-static children (#15095)',
 	expect(after?.selectionEnd).toBe(5);
 });
 
-test('closes editor instead of hijacking another marker when the edited marker itself is removed', () => {
+test('closes editor when the edited last marker itself is removed', () => {
 	window.remotion_isReadOnlyStudio = false;
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'First',
 					nodePath: [0, 0],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 30,
 					children: 'Second',
 					nodePath: [0, 1],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
+			onSelectionRef={null}
+			onPropStatusesRef={null}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -550,14 +720,20 @@ test('closes editor instead of hijacking another marker when the edited marker i
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 10,
 						children: 'First',
 						nodePath: [0, 0],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
+				onSelectionRef={null}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -565,7 +741,7 @@ test('closes editor instead of hijacking another marker when the edited marker i
 	expect(document.querySelector('textarea')).toBeNull();
 });
 
-test('keeps focus, draft text, and caret when an external edit inserts a marker before the edited one (#15095)', () => {
+test('closes editor without hijacking following marker when edited marker is removed (#15095)', () => {
 	window.remotion_isReadOnlyStudio = false;
 	const selectionRef: {
 		current: ReturnType<typeof useTimelineSelection> | null;
@@ -574,17 +750,95 @@ test('keeps focus, draft text, and caret when an external edit inserts a marker 
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
+					id: 's1',
+					overrideId: 'ov1',
+					from: 30,
+					children: 'Second',
+					nodePath: [0, 0],
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
+					id: 's2',
+					overrideId: 'ov2',
+					from: 50,
+					children: 'Third',
+					nodePath: [0, 1],
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+			]}
+			externalPropStatuses={null}
+			onSelectionRef={(sel) => {
+				selectionRef.current = sel;
+			}}
+			onPropStatusesRef={null}
+			onClearDragOverrides={(nodePath) => {
+				clearedPaths.push(nodePath.nodePath as number[]);
+			}}
+		/>,
+	);
+
+	const textarea = startEditingComment('Second');
+	fireEvent.change(textarea, {target: {value: 'Draft for deleted marker'}});
+
+	// Second is deleted on disk; Third shifts into [0, 0].
+	act(() => {
+		rendered.rerender(
+			<Harness
+				specs={[
+					makeSpec({
+						id: 's1',
+						overrideId: 'ov1',
+						from: 50,
+						children: 'Third',
+						nodePath: [0, 0],
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+				]}
+				externalPropStatuses={null}
+				onSelectionRef={(sel) => {
+					selectionRef.current = sel;
+				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={(nodePath) => {
+					clearedPaths.push(nodePath.nodePath as number[]);
+				}}
+			/>,
+		);
+	});
+
+	expect(document.querySelector('textarea')).toBeNull();
+	expect(selectionRef.current?.selectedItems).toEqual([]);
+	expect(clearedPaths).toEqual([[0, 0]]);
+});
+
+test('keeps focus, draft text, and caret when an external edit inserts a marker before the edited one and the new nodePath arrives later (#15095)', () => {
+	window.remotion_isReadOnlyStudio = false;
+	const selectionRef: {
+		current: ReturnType<typeof useTimelineSelection> | null;
+	} = {current: null};
+	const clearedPaths: number[][] = [];
+	const rendered = render(
+		<Harness
+			specs={[
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 30,
 					children: 'Existing',
 					nodePath: [0, 0],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
 			onSelectionRef={(sel) => {
 				selectionRef.current = sel;
 			}}
+			onPropStatusesRef={null}
 			onClearDragOverrides={(nodePath) => {
 				clearedPaths.push(nodePath.nodePath as number[]);
 			}}
@@ -595,28 +849,75 @@ test('keeps focus, draft text, and caret when an external edit inserts a marker 
 	fireEvent.change(textarea, {target: {value: 'Existing draft'}});
 	textarea.setSelectionRange(8, 8);
 
+	// Commit 1: Fast Refresh reuses s1 at [0, 0] for Inserted and mounts new s2
+	// for Existing before the server resolves s2's nodePath.
 	act(() => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 10,
 						children: 'Inserted',
 						nodePath: [0, 0],
-					},
-					{
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+					makeSpec({
+						id: 's2',
+						overrideId: 'ov2',
+						from: 30,
+						children: 'Existing',
+						nodePath: null,
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+				]}
+				externalPropStatuses={null}
+				onSelectionRef={(sel) => {
+					selectionRef.current = sel;
+				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={(nodePath) => {
+					clearedPaths.push(nodePath.nodePath as number[]);
+				}}
+			/>,
+		);
+	});
+
+	// While s2 waits for its nodePath, Inserted must not receive the draft.
+	expect(document.querySelector('textarea')).toBeNull();
+
+	// Commit 2: Server resolves s2's nodePath to [0, 1].
+	act(() => {
+		rendered.rerender(
+			<Harness
+				specs={[
+					makeSpec({
+						id: 's1',
+						overrideId: 'ov1',
+						from: 10,
+						children: 'Inserted',
+						nodePath: [0, 0],
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+					makeSpec({
 						id: 's2',
 						overrideId: 'ov2',
 						from: 30,
 						children: 'Existing',
 						nodePath: [0, 1],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={null}
 				onClearDragOverrides={(nodePath) => {
 					clearedPaths.push(nodePath.nodePath as number[]);
 				}}
@@ -630,7 +931,7 @@ test('keeps focus, draft text, and caret when an external edit inserts a marker 
 	expect(after?.value).toBe('Existing draft');
 	expect(after?.selectionStart).toBe(8);
 	expect(after?.selectionEnd).toBe(8);
-	expect(clearedPaths).toEqual([[0, 0]]);
+	expect(clearedPaths).toContainEqual([0, 0]);
 	expect(getSelectedMarkerNodePath(selectionRef.current)).toEqual([0, 1]);
 });
 
@@ -642,31 +943,40 @@ test('keeps focus across consecutive external marker removals (#15095)', () => {
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'One',
 					nodePath: [0, 0],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 20,
 					children: 'Two',
 					nodePath: [0, 1],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's3',
 					overrideId: 'ov3',
 					from: 30,
 					children: 'Three',
 					nodePath: [0, 2],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
 			onSelectionRef={(sel) => {
 				selectionRef.current = sel;
 			}}
+			onPropStatusesRef={null}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -678,24 +988,31 @@ test('keeps focus across consecutive external marker removals (#15095)', () => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 20,
 						children: 'Two',
 						nodePath: [0, 0],
-					},
-					{
+						commentStatus: null,
+						renderedFrom: null,
+					}),
+					makeSpec({
 						id: 's2',
 						overrideId: 'ov2',
 						from: 30,
 						children: 'Three',
 						nodePath: [0, 1],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -709,17 +1026,22 @@ test('keeps focus across consecutive external marker removals (#15095)', () => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's1',
 						overrideId: 'ov1',
 						from: 30,
 						children: 'Three',
 						nodePath: [0, 0],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
@@ -741,24 +1063,31 @@ test('follows a keyed marker whose nodePath shifts during an external edit (#150
 	const rendered = render(
 		<Harness
 			specs={[
-				{
+				makeSpec({
 					id: 's1',
 					overrideId: 'ov1',
 					from: 10,
 					children: 'First',
 					nodePath: [0, 0],
-				},
-				{
+					commentStatus: null,
+					renderedFrom: null,
+				}),
+				makeSpec({
 					id: 's2',
 					overrideId: 'ov2',
 					from: 30,
 					children: 'Second',
 					nodePath: [0, 1],
-				},
+					commentStatus: null,
+					renderedFrom: null,
+				}),
 			]}
+			externalPropStatuses={null}
 			onSelectionRef={(sel) => {
 				selectionRef.current = sel;
 			}}
+			onPropStatusesRef={null}
+			onClearDragOverrides={null}
 		/>,
 	);
 
@@ -766,23 +1095,26 @@ test('follows a keyed marker whose nodePath shifts during an external edit (#150
 	fireEvent.change(textarea, {target: {value: 'Keyed draft'}});
 	textarea.setSelectionRange(5, 5);
 
-	// Keyed <Marker key="second"> keeps its React instance id ('s2') while its
-	// nodePath shifts from [0, 1] to [0, 0].
 	act(() => {
 		rendered.rerender(
 			<Harness
 				specs={[
-					{
+					makeSpec({
 						id: 's2',
 						overrideId: 'ov2',
 						from: 30,
 						children: 'Second',
 						nodePath: [0, 0],
-					},
+						commentStatus: null,
+						renderedFrom: null,
+					}),
 				]}
+				externalPropStatuses={null}
 				onSelectionRef={(sel) => {
 					selectionRef.current = sel;
 				}}
+				onPropStatusesRef={null}
+				onClearDragOverrides={null}
 			/>,
 		);
 	});
