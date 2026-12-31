@@ -967,6 +967,10 @@ test('external source edits supersede queued effects and late save responses', a
 	await startStudio();
 	const original = fs.readFileSync(effectKeyframeE2eFile, 'utf8');
 	let releaseRequest = () => {};
+	let releaseSave = () => {};
+	const saveGate = new Promise<void>((resolve) => {
+		releaseSave = resolve;
+	});
 	let releaseResponse = () => {};
 	const requestGate = new Promise<void>((resolve) => {
 		releaseRequest = resolve;
@@ -1093,6 +1097,13 @@ test('external source edits supersede queued effects and late save responses', a
 		expect(fs.readFileSync(effectKeyframeE2eFile, 'utf8')).toBe(newest);
 		expect(propertyRequests).toBe(0);
 
+		// Undo while the new value is on disk but its save is still pending.
+		await page.route('**/api/save-effect-props', async (route) => {
+			const response = await route.fetch();
+			await saveGate;
+			await route.fulfill({response});
+		});
+
 		await effects
 			.getByRole('button', {name: 'Factor', exact: true})
 			.filter({hasText: /^0\.4$/})
@@ -1108,6 +1119,7 @@ test('external source edits supersede queued effects and late save responses', a
 			.toContain('scale: 0.7');
 		await expect.poll(opaqueWidth).toBe(896);
 		await page.keyboard.press('ControlOrMeta+z');
+		releaseSave();
 		await expect
 			.poll(() => fs.readFileSync(effectKeyframeE2eFile, 'utf8'))
 			.toBe(newest);
@@ -1124,6 +1136,7 @@ test('external source edits supersede queued effects and late save responses', a
 				.filter({hasText: /^0\.4$/}),
 		).toBeVisible();
 	} finally {
+		releaseSave();
 		releaseRequest();
 		releaseResponse();
 		await page.unrouteAll({behavior: 'wait'});

@@ -3,7 +3,13 @@ import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from '@remotion/studio-shared';
-import React, {useCallback, useContext, useMemo, useRef} from 'react';
+import React, {
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusFalse,
@@ -15,7 +21,10 @@ import {Internals} from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {getPointerSessionCancellationVersion} from '../../helpers/escape-cancelable-pointer-session';
+import {
+	getPointerSessionCancellationVersion,
+	onPointerSessionCancellation,
+} from '../../helpers/escape-cancelable-pointer-session';
 import {formatFileLocation} from '../../helpers/format-file-location';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
@@ -182,6 +191,15 @@ export const TimelineEffectPropValue: React.FC<{
 		const overrides = getEffectDragOverrides(nodePath, field.effectIndex);
 		return overrides[field.key];
 	}, [getEffectDragOverrides, nodePath, field.effectIndex, field.key]);
+
+	const hasPreview = dragOverrideValue !== undefined;
+	// The preview can outlive the pointer session while a save is pending.
+	useLayoutEffect(() => {
+		if (!hasPreview) return;
+		return onPointerSessionCancellation(() => {
+			clearEffectDragOverrides(nodePath, field.effectIndex);
+		});
+	}, [clearEffectDragOverrides, hasPreview, field.effectIndex, nodePath]);
 
 	const onSave = useCallback(
 		(value: unknown) => {
