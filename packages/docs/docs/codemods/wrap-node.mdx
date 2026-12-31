@@ -37,6 +37,8 @@ if (node) {
 
 The wrapped element keeps its source formatting.
 
+[`<Series>`](/docs/series) and [`<TransitionSeries>`](/docs/transitions/transitionseries) only accept their own components as children. When the node is a `<Series.Sequence>` or `<TransitionSeries.Sequence>`, its only JSX child is wrapped instead, so the series keeps its structure. A canvas wrapper placed there gets no `from`, `durationInFrames` or `trimBefore` props and spans the whole sequence. If the canvas size comes from [`measuredSize`](#measuredsize), the child keeps its positioning styles. Wrapping a sequence without exactly one JSX child, a `<TransitionSeries.Transition>` or a `<TransitionSeries.Overlay>` throws an error.
+
 ## Options
 
 ### project
