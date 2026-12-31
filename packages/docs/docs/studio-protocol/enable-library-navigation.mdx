@@ -43,10 +43,6 @@ export const LibraryLayout = ({children}: {children: ReactNode}) => {
 };
 ```
 
-Each tab keeps its own history. Studio reopens pages by URL, so make sure each page works when loaded directly.
-
-The library shares the page URL with the embedding site, including the query string and hash. Only enable navigation on pages with public URLs.
-
 ## Return value
 
 Returns a function that stops tracking navigation.
