@@ -530,18 +530,18 @@ self.addEventListener(
 	) => {
 		messages = messages.then(async () => {
 			if (event.data.type === 'compile-config') {
-				const {port, contents} = event.data;
+				const {port, path, contents} = event.data;
 				try {
 					if (!compilerSession) {
 						throw new Error('Browser Studio is not initialized.');
 					}
 
-					const {resolvedUrls, resolvedVersions, remotionPackageSource, input} =
+					const {resolvedUrls, resolvedVersions, remotionPackageSource} =
 						compilerSession;
 					port.postMessage(
 						await compileBrowserStudioConfig({
 							contents,
-							rootDir: input.project.rootDir,
+							path,
 							resolvedUrls,
 							resolvedVersions,
 							remotionPackageSource,
@@ -550,6 +550,7 @@ self.addEventListener(
 				} catch (err) {
 					port.postMessage({
 						error: err instanceof Error ? err.message : String(err),
+						dependencies: [],
 					});
 				} finally {
 					port.close();

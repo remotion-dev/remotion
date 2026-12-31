@@ -139,10 +139,11 @@ export type BrowserStudioWorkerCompileResponse =
 
 export type BrowserStudioConfigRequest = {
 	type: 'compile-config';
+	path: string;
 	contents: string;
 	port: MessagePort;
 };
 
 export type BrowserStudioConfigResult =
 	| {bundle: string; dependencies: string[]}
-	| {error: string};
+	| {error: string; dependencies: string[]};

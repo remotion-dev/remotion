@@ -15,21 +15,24 @@ import {
 
 export const compileBrowserStudioConfig = async ({
 	contents,
-	rootDir,
+	path,
 	resolvedUrls,
 	resolvedVersions,
 	remotionPackageSource,
 }: {
 	contents: string;
-	rootDir: string;
+	path: string;
 	resolvedUrls: Record<string, string>;
 	resolvedVersions: Record<string, string>;
 	remotionPackageSource: BrowserStudioRemotionPackageSource | null;
 }): Promise<BrowserStudioConfigResult> => {
 	const rspack = await import('@rspack/browser');
 	const {volume} = rspack.builtinMemFs;
-	const context = normalizeVirtualPath(rootDir).replace(/\/$/, '') || '/';
-	const entry = `${context}/.remotion-config-${crypto.randomUUID()}.ts`;
+	const configPath = normalizeVirtualPath(path);
+	const root = configPath.slice(0, configPath.lastIndexOf('/'));
+	const filename = configPath.slice(root.length + 1);
+	const entryName = `.remotion-config-${crypto.randomUUID()}.ts`;
+	const entry = `${root}/${entryName}`;
 	const output = '/__remotion_browser_studio_config__';
 	const packages = getBrowserStudioWorkspacePackageExports();
 	const signal = AbortSignal.timeout(25000);
@@ -41,12 +44,21 @@ export const compileBrowserStudioConfig = async ({
 		const stats = await new Promise<Stats>((resolve, reject) => {
 			rspack.rspack(
 				{
-					context,
+					context: root || '/',
 					entry: {config: {asyncChunks: false, import: [entry]}},
 					mode: 'development',
 					target: 'webworker',
 					devtool: false,
-					externals: {'@remotion/cli/config': 'var globalThis.remotionConfig'},
+					// Bundler overrides are ignored in the browser. Resolving their
+					// Node-only dependencies can crash the shared Rspack worker.
+					externals: {
+						'@remotion/cli/config': 'var globalThis.remotionConfig',
+						'@remotion/bundler': 'var ({})',
+						'@remotion/skia/enable': 'var ({enableSkia: config => config})',
+						'@remotion/tailwind': 'var ({enableTailwind: config => config})',
+						'@remotion/tailwind-v4': 'var ({enableTailwind: config => config})',
+						'@tailwindcss/webpack': 'var ({})',
+					},
 					experiments: {
 						buildHttp: {
 							allowedUris: [
@@ -119,8 +131,17 @@ export const compileBrowserStudioConfig = async ({
 				},
 			);
 		});
+		const dependencies = [
+			...stats.compilation.fileDependencies,
+			...stats.compilation.missingDependencies,
+		].filter((file) => file !== entry && file.startsWith(`${root}/`));
 		if (stats.hasErrors()) {
-			return {error: stats.toString({all: false, errors: true})};
+			return {
+				error: stats
+					.toString({all: false, errors: true})
+					.replaceAll(entryName, filename),
+				dependencies,
+			};
 		}
 
 		const asset = stats.compilation.getAsset('config.js');
@@ -130,9 +151,7 @@ export const compileBrowserStudioConfig = async ({
 
 		return {
 			bundle: String(asset.source.source()),
-			dependencies: [...stats.compilation.fileDependencies].filter(
-				(path) => path !== entry && path.startsWith(`${context}/`),
-			),
+			dependencies,
 		};
 	} finally {
 		volume.unlinkSync(entry);

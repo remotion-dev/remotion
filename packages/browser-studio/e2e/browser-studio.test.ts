@@ -613,7 +613,10 @@ test('stores, reclaims, ranges, and downloads imported OPFS files and project co
 			'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>',
 		'library.ts': "export const team: string = 'Design';",
 		'remotion.config.ts': `import {Config} from '@remotion/cli/config';
+import {enableSkia} from '@remotion/skia/enable';
+import {enableTailwind} from '@remotion/tailwind-v4';
 import {team} from './library';
+Config.overrideBundlerConfig((config, context) => enableSkia(enableTailwind(config), context));
 Config.addElementLibrary({url: 'https://example.com/design', displayName: <string>team + ' Elements'});
 `,
 		'src/index.ts':

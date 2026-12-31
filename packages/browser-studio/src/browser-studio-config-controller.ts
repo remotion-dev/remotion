@@ -10,7 +10,7 @@ import {getProjectConfigPath} from './browser-studio-project-controller';
 import {evaluateBrowserStudioConfig} from './evaluate-browser-studio-config';
 import type {VirtualProject} from './types';
 
-type LoadedConfig = Awaited<ReturnType<typeof evaluateBrowserStudioConfig>>;
+type ConfigResult = Awaited<ReturnType<typeof evaluateBrowserStudioConfig>>;
 
 export const createBrowserStudioConfigController = ({
 	getProject,
@@ -24,14 +24,15 @@ export const createBrowserStudioConfigController = ({
 	let current: {
 		path: string;
 		files: VirtualProject['files'];
-		config: LoadedConfig | null;
+		dependencies: string[];
+		config: ConfigResult['config'];
 		worker: Worker;
 		readOnly: boolean;
 	} | null = null;
 	let generation = 0;
 
 	const publish = (
-		config: LoadedConfig,
+		config: NonNullable<ConfigResult['config']>,
 		originatorClientId: string | null,
 		sourceVersion: SourceFileVersion | null,
 	) => {
@@ -103,18 +104,21 @@ export const createBrowserStudioConfigController = ({
 				return {success: true, sourceVersion: null};
 			}
 
-			const config = await evaluateBrowserStudioConfig(
-				previous.worker,
-				contents,
-			);
+			const {
+				config,
+				dependencies,
+				error: configError,
+			} = await evaluateBrowserStudioConfig(previous.worker, path, contents);
+			if (!config) {
+				return {success: false, reason: configError};
+			}
+
 			const latest = getProject();
 			if (
 				current !== previous ||
 				getProjectConfigPath(latest) !== path ||
 				latest.files[path] !== project.files[path] ||
-				config.dependencies.some(
-					(file) => latest.files[file] !== project.files[file],
-				)
+				dependencies.some((file) => latest.files[file] !== project.files[file])
 			) {
 				return {
 					success: false,
@@ -123,7 +127,13 @@ export const createBrowserStudioConfigController = ({
 			}
 
 			const sourceVersion = writeConfig(path, contents);
-			current = {...previous, config, path, files: getProject().files};
+			current = {
+				...previous,
+				config,
+				dependencies,
+				path,
+				files: getProject().files,
+			};
 			publish(config, input.clientId, sourceVersion);
 			return {success: true, sourceVersion};
 		} catch (err) {
@@ -138,26 +148,29 @@ export const createBrowserStudioConfigController = ({
 		load: async (worker: Worker, readOnly: boolean) => {
 			const project = getProject();
 			const path = getProjectConfigPath(project);
-			const session = {path, files: project.files, worker, readOnly};
 			const id = ++generation;
 			current = null;
-			try {
-				const config = await evaluateBrowserStudioConfig(
+			const {config, dependencies, error} = await evaluateBrowserStudioConfig(
+				worker,
+				path,
+				project.files[path],
+			);
+			if (generation === id) {
+				current = {
+					path,
+					files: project.files,
 					worker,
-					project.files[path],
-				);
-				if (generation === id) current = {...session, config};
-				return {...config, error: null};
-			} catch (err) {
-				if (generation === id) current = {...session, config: null};
-				const defaults = createBrowserStudioConfig({
-					maxConcurrency: navigator.hardwareConcurrency || 1,
-				}).getConfig();
-				return {
-					...defaults,
-					error: `Could not load ${path}: ${err instanceof Error ? err.message : String(err)}`,
+					readOnly,
+					config,
+					dependencies,
 				};
 			}
+
+			if (config) return {...config, error: null};
+			const defaults = createBrowserStudioConfig({
+				maxConcurrency: navigator.hardwareConcurrency || 1,
+			}).getConfig();
+			return {...defaults, error: `Could not load ${path}: ${error}`};
 		},
 		dispose: () => {
 			generation++;
@@ -175,30 +188,39 @@ export const createBrowserStudioConfigController = ({
 			const id = ++generation;
 			if (
 				path === previous.path &&
-				(previous.config
-					? [path, ...previous.config.dependencies].every(
-							(file) => files[file] === previous.files[file],
-						)
-					: files === previous.files)
+				[path, ...previous.dependencies].every(
+					(file) => files[file] === previous.files[file],
+				)
 			) {
 				return false;
 			}
 
-			try {
-				const config = await evaluateBrowserStudioConfig(worker, files[path]);
-				if (current !== previous || generation !== id) return false;
-				current = {...previous, path, files, config};
-				publish(config, null, null);
-				return true;
-			} catch (err) {
-				if (current !== previous || generation !== id) return false;
+			const {config, dependencies, error} = await evaluateBrowserStudioConfig(
+				worker,
+				path,
+				files[path],
+			);
+			if (current !== previous || generation !== id) return false;
+
+			// Track the latest attempt even if it failed, keeping the last valid settings.
+			current = {
+				...previous,
+				path,
+				files,
+				dependencies,
+				config: config ?? previous.config,
+			};
+			if (!config) {
 				emitEvent({
 					type: 'config-file-reload-failed',
-					errorMessage: err instanceof Error ? err.message : String(err),
+					errorMessage: error,
 					sourceVersion: null,
 				});
 				return false;
 			}
+
+			publish(config, null, null);
+			return true;
 		},
 	};
 };
