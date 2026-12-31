@@ -591,9 +591,15 @@ const VideoForPreviewAssertedShowing: React.FC<
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackRef.current,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
+					if (action === 'handled') {
+						mediaPlayerRef.current?.dispose();
+						return;
+					}
+
 					dispatchStatus(
 						action === 'fallback'
 							? {type: 'fallback-requested'}
@@ -659,9 +665,15 @@ const VideoForPreviewAssertedShowing: React.FC<
 							onError: onErrorRef.current,
 							error,
 							disallowFallback: disallowFallbackToOffthreadVideo,
+							isRendering: false,
 							isClientSideRendering: false,
 							clientSideError: error,
 						});
+						if (action === 'handled') {
+							player.dispose();
+							return;
+						}
+
 						if (action === 'fail') {
 							dispatchStatus({type: 'failed', error: errorToUse});
 							return;
@@ -726,9 +738,15 @@ const VideoForPreviewAssertedShowing: React.FC<
 						onError: onErrorRef.current,
 						error,
 						disallowFallback: disallowFallbackToOffthreadVideo,
+						isRendering: false,
 						isClientSideRendering: false,
 						clientSideError: error,
 					});
+					if (action === 'handled') {
+						player.dispose();
+						return;
+					}
+
 					if (action === 'fail') {
 						dispatchStatus({type: 'failed', error: errorToUse});
 						return;
@@ -747,10 +765,13 @@ const VideoForPreviewAssertedShowing: React.FC<
 				error: error as Error,
 				onError: onErrorRef.current,
 				disallowFallback: disallowFallbackToOffthreadVideo,
+				isRendering: false,
 				isClientSideRendering: false,
 				clientSideError: error as Error,
 			});
-			if (action === 'fail') {
+			if (action === 'handled') {
+				mediaPlayerRef.current?.dispose();
+			} else if (action === 'fail') {
 				dispatchStatus({type: 'failed', error: errorToUse});
 			} else {
 				Internals.Log.error(
