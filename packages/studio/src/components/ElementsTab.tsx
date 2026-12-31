@@ -1,7 +1,5 @@
 import type {StudioElementLibrary} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useRef, useState} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BACKGROUND,
 	INPUT_BACKGROUND,
@@ -19,7 +17,6 @@ import {
 	HOVERABLE_CLASS_NAME,
 	hoverableStyle,
 } from '../helpers/hoverable';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {EllipsisIcon} from '../icons/ellipsis';
 import {Plus} from '../icons/plus';
 import {StarIcon} from '../icons/star';
@@ -202,16 +199,11 @@ export const ElementsTab: React.FC = () => {
 	} | null>(null);
 	const {
 		studioRuntimeConfig,
+		canEditConfig: canManageLibraries,
 		addElementLibrary,
 		removeElementLibrary,
 		reorderElementLibraries,
 	} = useSettings();
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canManageLibraries = canEditStudioConfig({
-		isBrowserStudio: getBrowserStudioOperations() !== null,
-		previewServerConnected: previewServerState.type === 'connected',
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
 	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
 	const explore = curatedElementLibraries.filter(
 		(entry) => !libraries.some((library) => library.url === entry.url),

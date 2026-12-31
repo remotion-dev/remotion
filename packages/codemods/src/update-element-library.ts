@@ -1,20 +1,20 @@
-import {
-	identifier,
-	objectProperty,
-	stringLiteral,
-	type ObjectExpression,
-} from '@babel/types';
+import type {File, ObjectExpression, ObjectProperty} from '@babel/types';
 import * as recast from 'recast';
-import {parseAst} from './parse-ast';
+
+const {identifier, objectProperty, stringLiteral} = recast.types.builders;
 
 export const updateElementLibrary = ({
-	configContents,
+	ast,
+	configBinding,
+	lineTerminator,
 	previousUrl,
 	url,
 	displayName,
 	existingUrls,
 }: {
-	configContents: string;
+	ast: File;
+	configBinding: string;
+	lineTerminator: string;
 	previousUrl: string;
 	url: string;
 	displayName: string | null;
@@ -22,7 +22,6 @@ export const updateElementLibrary = ({
 }): string => {
 	const previous = new URL(previousUrl).href;
 	const next = new URL(url).href;
-	const ast = parseAst(configContents);
 	let target: ObjectExpression | null = null;
 	const urls = new Set(existingUrls.map((existing) => new URL(existing).href));
 	for (const statement of ast.program.body) {
@@ -36,7 +35,7 @@ export const updateElementLibrary = ({
 			call.callee.type !== 'MemberExpression' ||
 			call.callee.computed ||
 			call.callee.object.type !== 'Identifier' ||
-			call.callee.object.name !== 'Config' ||
+			call.callee.object.name !== configBinding ||
 			call.callee.property.type !== 'Identifier' ||
 			call.callee.property.name !== 'addElementLibrary'
 		)
@@ -88,12 +87,12 @@ export const updateElementLibrary = ({
 				: property.key.type === 'StringLiteral'
 					? property.key.value
 					: null;
-		if (key === 'url') property.value = stringLiteral(next);
+		if (key === 'url') property.value = {type: 'StringLiteral', value: next};
 		if (key !== 'displayName') return true;
 		hasName = true;
 		if (displayName === null) return false;
 		property.shorthand = false;
-		property.value = stringLiteral(displayName.trim());
+		property.value = {type: 'StringLiteral', value: displayName.trim()};
 		return true;
 	});
 	if (!hasName && displayName !== null)
@@ -101,7 +100,7 @@ export const updateElementLibrary = ({
 			objectProperty(
 				identifier('displayName'),
 				stringLiteral(displayName.trim()),
-			),
+			) as ObjectProperty,
 		);
-	return recast.print(ast, {lineTerminator: '\n'}).code;
+	return recast.print(ast, {lineTerminator}).code;
 };

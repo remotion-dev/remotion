@@ -89,9 +89,11 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {createBrowserStudioConfigController} from './browser-studio-config-controller';
 import {
 	createBrowserStudioProjectController,
 	getCanonicalPublicFiles,
+	getProjectConfigPath,
 	getProjectPackageJsonPath,
 } from './browser-studio-project-controller';
 import {makeBrowserStudioProjectArchive} from './download-project';
@@ -220,7 +222,12 @@ const runBrowserCompositionEdit = (
 	}
 };
 
-export type BrowserStudioOperationsController = BrowserStudioOperations & {
+export type BrowserStudioOperationsController = Omit<
+	BrowserStudioOperations,
+	'withHistoryId'
+> & {
+	withHistoryId: (id: string) => BrowserStudioOperationsController;
+	config: ReturnType<typeof createBrowserStudioConfigController>;
 	clearPendingHmrEvent: () => void;
 	emitEvent: (event: EventSourceEvent) => void;
 	resetHistory: () => void;
@@ -703,6 +710,18 @@ const createBrowserStudioSession = ({
 			);
 		},
 	});
+	const config = createBrowserStudioConfigController({
+		getProject,
+		emitEvent: controller.emitEvent,
+		writeConfig: (path, contents) => {
+			const project = getProject();
+			controller.applyNonUndoableChange({
+				...project,
+				files: {...project.files, [path]: contents},
+			});
+			return sourceFileStates.get(path)?.version ?? null;
+		},
+	});
 	const getDefaultPropsStatus = (compositionId: string) =>
 		getCanUpdateDefaultPropsForProject({
 			compositionId,
@@ -795,6 +814,7 @@ const createBrowserStudioSession = ({
 	};
 
 	return {
+		config,
 		controller,
 		captureSourceVersions,
 		defaultPropsSubscriptions,
@@ -854,7 +874,7 @@ const createBrowserStudioSession = ({
 const createBoundBrowserStudioOperations = (
 	session: ReturnType<typeof createBrowserStudioSession>,
 	historyId: string | null,
-	withHistoryId: BrowserStudioOperations['withHistoryId'],
+	withHistoryId: BrowserStudioOperationsController['withHistoryId'],
 ): BrowserStudioOperationsController => {
 	const {
 		controller,
@@ -1649,7 +1669,7 @@ const createBoundBrowserStudioOperations = (
 					mode: request.type === 'effects-replacing' ? 'replace' : 'append',
 				});
 				if (result.changes.length === 0) {
-					controller.applyPackageInstallation(project);
+					controller.applyNonUndoableChange(project);
 					return {success: true, nodePathMutation: null};
 				}
 
@@ -1726,7 +1746,7 @@ const createBoundBrowserStudioOperations = (
 
 				const installedDependencies =
 					await resolveElementDependencies(dependencies);
-				controller.applyPackageInstallation(
+				controller.applyNonUndoableChange(
 					addDependenciesToProject({
 						dependencies: installedDependencies,
 						project: getProject(),
@@ -2847,6 +2867,13 @@ const createBoundBrowserStudioOperations = (
 
 	return {
 		supportsOpenTimelineImport: true,
+		config: session.config,
+		get configFileName() {
+			return getProjectConfigPath(getProject()).split('/').pop()!;
+		},
+		get updateConfig() {
+			return session.config.updateConfig;
+		},
 		addComposition,
 		addFolder: addFolderOperation,
 		consumeInitialElement: session.consumeInitialElement,

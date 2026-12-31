@@ -64,10 +64,11 @@ type QualityMode = RenderingSettingsDisplayState['qualityMode'];
 
 export const RenderingSettings: React.FC<{
 	readonly displayState: RenderingSettingsDisplayState;
+	readonly isBrowserStudio: boolean;
 	readonly setDisplayState: React.Dispatch<
 		React.SetStateAction<RenderingSettingsDisplayState>
 	>;
-}> = ({displayState, setDisplayState}) => {
+}> = ({displayState, isBrowserStudio, setDisplayState}) => {
 	const {error: settingsError, renderDefaults, revision} = useSettings();
 	const {codec, qualityMode} = displayState;
 	const [scale, setScale] = useState(1);
@@ -269,13 +270,15 @@ export const RenderingSettings: React.FC<{
 				selected: stillImageFormat === null,
 			}),
 			...makeValues({
-				options: BrowserSafeApis.validStillImageFormats,
+				options: BrowserSafeApis.validStillImageFormats.filter(
+					(format) => !isBrowserStudio || format !== 'pdf',
+				),
 				selected: stillImageFormat,
 				setSelected: selectStillImageFormat,
 				labelValue: (value) => value.toUpperCase(),
 			}),
 		],
-		[selectStillImageFormat, stillImageFormat],
+		[isBrowserStudio, selectStillImageFormat, stillImageFormat],
 	);
 	const videoFormatValues = useMemo(
 		() => [
@@ -463,7 +466,7 @@ export const RenderingSettings: React.FC<{
 			</SettingsRow>
 			<SettingsNumber
 				settingId="scale"
-				max={null}
+				max={isBrowserStudio ? 16 : null}
 				value={scale}
 				onValueChanged={changeScale}
 				min={0.1}
@@ -487,7 +490,7 @@ export const RenderingSettings: React.FC<{
 					/>
 				</div>
 			</SettingsRow>
-			<p style={sectionTitle}>Encoding</p>
+			{isBrowserStudio ? null : <p style={sectionTitle}>Encoding</p>}
 			{BrowserSafeApis.codecSupportsCrf(resolvedCodec) &&
 			BrowserSafeApis.codecSupportsVideoBitrate(resolvedCodec) ? (
 				<SettingsRow settingId="qualityControl">
@@ -547,7 +550,7 @@ export const RenderingSettings: React.FC<{
 				</SettingsRow>
 			) : null}
 
-			<p style={sectionTitle}>Audio</p>
+			{isBrowserStudio ? null : <p style={sectionTitle}>Audio</p>}
 			<SettingsRow settingId="audioCodec">
 				<div style={rightRow}>
 					<Combobox
@@ -557,7 +560,7 @@ export const RenderingSettings: React.FC<{
 					/>
 				</div>
 			</SettingsRow>
-			<p style={sectionTitle}>Performance</p>
+			{isBrowserStudio ? null : <p style={sectionTitle}>Performance</p>}
 			<SettingsNumber
 				settingId="concurrency"
 				value={concurrency}
@@ -566,7 +569,7 @@ export const RenderingSettings: React.FC<{
 				max={renderDefaults.maxConcurrency}
 				step={1}
 			/>
-			<p style={sectionTitle}>Notifications</p>
+			{isBrowserStudio ? null : <p style={sectionTitle}>Notifications</p>}
 			<SettingsRow settingId="beepOnFinish">
 				<div style={rightRow}>
 					<Checkbox

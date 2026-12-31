@@ -8,6 +8,7 @@ import type {
 	SourceFileVersion,
 	StudioElementLibrary,
 	StudioRuntimeConfig,
+	UpdateConfigResponse,
 } from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -54,6 +55,10 @@ type SettingsContextValue = {
 	readonly showDiagnostics: boolean;
 	readonly setShowDiagnostics: (visible: boolean) => void;
 	readonly setPublicLicenseKey: (publicLicenseKey: string | null) => void;
+	readonly canEditConfig: boolean;
+	readonly saveConfigUpdates: (
+		updates: ConfigUpdate[],
+	) => Promise<UpdateConfigResponse>;
 	readonly addElementLibrary: (
 		library: StudioElementLibrary,
 	) => Promise<boolean>;
@@ -89,6 +94,8 @@ export const SettingsProvider: React.FC<{
 			| 'doubleClickAction'
 			| 'setDoubleClickAction'
 			| 'setShowDiagnostics'
+			| 'canEditConfig'
+			| 'saveConfigUpdates'
 			| 'addElementLibrary'
 			| 'updateElementLibrary'
 			| 'removeElementLibrary'
@@ -110,7 +117,6 @@ export const SettingsProvider: React.FC<{
 	const [showDiagnosticsPreview, setShowDiagnosticsPreview] = useState<
 		boolean | null
 	>(null);
-	const diagnosticsSaveQueue = useRef<Promise<void>>(Promise.resolve());
 	const studioRuntimeConfigRef = useRef(settings.studioRuntimeConfig);
 	studioRuntimeConfigRef.current = settings.studioRuntimeConfig;
 	const elementLibraryRemovals = useRef(new Map<string, {saved: boolean}>());
@@ -132,6 +138,12 @@ export const SettingsProvider: React.FC<{
 	const [orderedElementLibraryUrls, setOrderedElementLibraryUrls] = useState<
 		string[] | null
 	>(null);
+	const browserStudioOperations = getBrowserStudioOperations();
+	const canEditConfig = canEditStudioConfig({
+		browserStudioOperations,
+		previewServerConnected: previewServerState.type === 'connected',
+		readOnlyStudio: window.remotion_isReadOnlyStudio,
+	});
 	const configSaveQueue = useRef<Promise<unknown>>(Promise.resolve());
 	const saveConfigUpdates = useCallback(
 		(updates: ConfigUpdate[]) => {
@@ -139,16 +151,24 @@ export const SettingsProvider: React.FC<{
 				return Promise.reject(new Error('Studio is disconnected.'));
 			}
 
-			const save = configSaveQueue.current.then(() =>
-				callApi('/api/update-config', {
-					clientId: previewServerState.clientId,
-					updates,
-				}),
-			);
+			const save = configSaveQueue.current.then(() => {
+				const request = {clientId: previewServerState.clientId, updates};
+				if (browserStudioOperations === null) {
+					return callApi('/api/update-config', request);
+				}
+
+				if (!browserStudioOperations.updateConfig) {
+					throw new Error(
+						'This remotion.new instance cannot edit the config file.',
+					);
+				}
+
+				return browserStudioOperations.updateConfig(request);
+			});
 			configSaveQueue.current = save.catch(() => {});
 			return save;
 		},
-		[previewServerState],
+		[browserStudioOperations, previewServerState],
 	);
 	const [reloadedConfigVersion, setReloadedConfigVersion] =
 		useState<SourceFileVersion | null>(null);
@@ -168,14 +188,7 @@ export const SettingsProvider: React.FC<{
 	>([]);
 	const addElementLibrary = useCallback(
 		async (library: StudioElementLibrary) => {
-			if (
-				!canEditStudioConfig({
-					isBrowserStudio: getBrowserStudioOperations() !== null,
-					previewServerConnected: previewServerState.type === 'connected',
-					readOnlyStudio: window.remotion_isReadOnlyStudio,
-				})
-			)
-				return false;
+			if (!canEditConfig) return false;
 
 			if (
 				!elementLibraryRemovals.current.has(library.url) &&
@@ -245,18 +258,11 @@ export const SettingsProvider: React.FC<{
 				return false;
 			}
 		},
-		[previewServerState.type, saveConfigUpdates],
+		[canEditConfig, saveConfigUpdates],
 	);
 	const updateElementLibrary = useCallback(
 		async (previousUrl: string, library: StudioElementLibrary) => {
-			if (
-				!canEditStudioConfig({
-					isBrowserStudio: getBrowserStudioOperations() !== null,
-					previewServerConnected: previewServerState.type === 'connected',
-					readOnlyStudio: window.remotion_isReadOnlyStudio,
-				})
-			)
-				return false;
+			if (!canEditConfig) return false;
 			const previousEdit = [...elementLibraryEdits.current].find(
 				([, edit]) => edit.library.url === previousUrl,
 			);
@@ -316,17 +322,12 @@ export const SettingsProvider: React.FC<{
 				return false;
 			}
 		},
-		[previewServerState.type, saveConfigUpdates],
+		[canEditConfig, saveConfigUpdates],
 	);
 	const removeElementLibrary = useCallback(
 		async (url: string) => {
 			if (
-				!canEditStudioConfig({
-					isBrowserStudio: getBrowserStudioOperations() !== null,
-					previewServerConnected: previewServerState.type === 'connected',
-					readOnlyStudio: window.remotion_isReadOnlyStudio,
-				}) ||
-				previewServerState.type !== 'connected' ||
+				!canEditConfig ||
 				elementLibraryRemovals.current.has(url) ||
 				(![...elementLibraryEdits.current.values()].some(
 					(edit) => edit.library.url === url,
@@ -371,18 +372,11 @@ export const SettingsProvider: React.FC<{
 				);
 			}
 		},
-		[previewServerState, saveConfigUpdates],
+		[canEditConfig, saveConfigUpdates],
 	);
 	const reorderElementLibraries = useCallback(
 		async (urls: readonly string[]) => {
-			if (
-				!canEditStudioConfig({
-					isBrowserStudio: getBrowserStudioOperations() !== null,
-					previewServerConnected: previewServerState.type === 'connected',
-					readOnlyStudio: window.remotion_isReadOnlyStudio,
-				})
-			)
-				return;
+			if (!canEditConfig) return;
 
 			const currentUrls = [
 				...new Set(
@@ -439,7 +433,7 @@ export const SettingsProvider: React.FC<{
 				);
 			}
 		},
-		[previewServerState.type, saveConfigUpdates],
+		[canEditConfig, saveConfigUpdates],
 	);
 	const diagnosticsSave = useRef<{
 		value: boolean;
@@ -449,7 +443,7 @@ export const SettingsProvider: React.FC<{
 	const setShowDiagnostics = useCallback(
 		(visible: boolean) => {
 			if (
-				previewServerState.type !== 'connected' ||
+				!canEditConfig ||
 				studioRuntimeConfigRef.current?.showDiagnostics.source === 'cli'
 			) {
 				return;
@@ -463,15 +457,9 @@ export const SettingsProvider: React.FC<{
 			diagnosticsSave.current = request;
 			setShowDiagnosticsPreview(visible);
 			setSettings((current) => ({...current, error: null}));
-			diagnosticsSaveQueue.current = diagnosticsSaveQueue.current
-				.then(() =>
-					callApi('/api/update-config', {
-						clientId: previewServerState.clientId,
-						updates: [
-							{setter: 'setShowDiagnostics', type: 'set', value: visible},
-						],
-					}),
-				)
+			saveConfigUpdates([
+				{setter: 'setShowDiagnostics', type: 'set', value: visible},
+			])
 				.then((response) => {
 					if (!response.success) throw new Error(response.reason);
 					if (diagnosticsSave.current !== request) return;
@@ -496,7 +484,7 @@ export const SettingsProvider: React.FC<{
 					);
 				});
 		},
-		[previewServerState],
+		[canEditConfig, saveConfigUpdates],
 	);
 
 	useEffect(() => {
@@ -890,6 +878,8 @@ export const SettingsProvider: React.FC<{
 			studioRuntimeConfig,
 			doubleClickAction,
 			setDoubleClickAction,
+			canEditConfig,
+			saveConfigUpdates,
 			addElementLibrary,
 			updateElementLibrary,
 			removeElementLibrary,
@@ -914,6 +904,8 @@ export const SettingsProvider: React.FC<{
 		upgradeSkill,
 		showDiagnosticsPreview,
 		setShowDiagnostics,
+		canEditConfig,
+		saveConfigUpdates,
 		addElementLibrary,
 		addedElementLibraries,
 		updateElementLibrary,

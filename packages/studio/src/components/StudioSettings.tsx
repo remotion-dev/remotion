@@ -144,7 +144,9 @@ const ConfigNumber = ({
 	);
 };
 
-export const StudioSettings: React.FC = () => {
+export const StudioSettings: React.FC<{
+	readonly isBrowserStudio: boolean;
+}> = ({isBrowserStudio}) => {
 	const {
 		error: settingsError,
 		revision,
@@ -542,7 +544,7 @@ export const StudioSettings: React.FC = () => {
 				value={settings.numberOfSharedAudioTags}
 			/>
 
-			<p style={sectionTitle}>Development</p>
+			{isBrowserStudio ? null : <p style={sectionTitle}>Development</p>}
 			<ConfigSelect
 				defaultLabel="Webpack"
 				cliFlag={null}

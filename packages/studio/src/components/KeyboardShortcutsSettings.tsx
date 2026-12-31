@@ -5,15 +5,7 @@ import type {
 	StudioKeyboardShortcutAction,
 	StudioKeyboardShortcuts,
 } from '@remotion/studio-shared';
-import React, {
-	useCallback,
-	useContext,
-	useEffect,
-	useMemo,
-	useState,
-} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
 	BLACK_ALPHA_60,
 	DIVIDER_BORDER,
@@ -22,7 +14,6 @@ import {
 	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
 import {CaretDown} from '../icons/caret';
 import {Checkbox} from './Checkbox';
@@ -193,14 +184,12 @@ export const KeyboardShortcutsSettings: React.FC<{
 	readonly enabled: boolean;
 	readonly setEnabled: (enabled: boolean) => void;
 }> = ({enabled, setEnabled}) => {
-	const {error: settingsError, revision, studioRuntimeConfig} = useSettings();
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canEdit = canEditStudioConfig({
-		isBrowserStudio,
-		previewServerConnected: previewServerState.type === 'connected',
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
+	const {
+		error: settingsError,
+		revision,
+		studioRuntimeConfig,
+		canEditConfig: canEdit,
+	} = useSettings();
 	const [configuredShortcuts, setConfiguredShortcuts] =
 		useState<StudioKeyboardShortcuts>({});
 	const [enabledEdited, setEnabledEdited] = useState(false);

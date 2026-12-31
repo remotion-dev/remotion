@@ -40,6 +40,7 @@ import {JsxElementIdentityMismatchError} from './sequence-props/jsx-component-id
 import {JsxElementNotFoundAtLocationError} from './sequence-props/jsx-element-not-found-at-location-error';
 import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyframe-interpolation-function';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
+import {updateConfigFile, validateConfigUpdates} from './update-config';
 import {getKeyframeUpdatesForAddRequest} from './update-keyframes';
 import {validateKeyframePasteTiming} from './validate-keyframe-paste-timing';
 
@@ -267,6 +268,8 @@ export const CodemodsInternals = {
 	getStaticNumericValue,
 	resolveNodePathsFromLocations,
 	resolveOpenTimelineMedia,
+	updateConfigFile,
+	validateConfigUpdates,
 	validateKeyframePasteTiming,
 	getKeyframeUpdatesForAddRequest,
 };

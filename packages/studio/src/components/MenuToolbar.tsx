@@ -9,7 +9,7 @@ import {
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
+import {canUseLocalStudioServer} from '../helpers/settings-tab-availability';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
 import {DeclareLicenseIcon} from '../icons/declare-license';
@@ -136,9 +136,9 @@ export const MenuToolbar: React.FC<{
 		(!readOnlyStudio || browserStudioOperations !== null);
 	const showDeclareLicenseButton =
 		ENABLE_DECLARE_LICENSE_BUTTON &&
-		canEditStudioConfig({
+		canUseLocalStudioServer({
 			previewServerConnected: previewServerState.type === 'connected',
-			isBrowserStudio: browserStudioOperations !== null,
+			browserStudioOperations,
 			readOnlyStudio,
 		});
 

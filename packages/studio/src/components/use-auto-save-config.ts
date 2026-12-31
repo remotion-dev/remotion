@@ -1,7 +1,7 @@
 import type {ConfigUpdate} from '@remotion/studio-shared';
-import {useContext, useEffect, useMemo, useRef} from 'react';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {callApi} from './call-api';
+import {useEffect, useMemo, useRef} from 'react';
+import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
+import {useSettings} from './SettingsContext';
 
 export const useAutoSaveConfig = ({
 	enabled,
@@ -16,7 +16,7 @@ export const useAutoSaveConfig = ({
 	readonly syncRevision: number;
 	readonly updates: ConfigUpdate[];
 }) => {
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {canEditConfig, saveConfigUpdates} = useSettings();
 	const serializedUpdates = useMemo(() => JSON.stringify(updates), [updates]);
 	const initialUpdates = useRef<string | null>(null);
 	const lastQueuedUpdates = useRef<string | null>(null);
@@ -50,7 +50,7 @@ export const useAutoSaveConfig = ({
 
 		if (
 			!enabled ||
-			previewServerState.type !== 'connected' ||
+			!canEditConfig ||
 			lastQueuedUpdates.current === serializedUpdates
 		) {
 			return;
@@ -60,15 +60,15 @@ export const useAutoSaveConfig = ({
 		onError(null);
 		const generation = syncGeneration.current;
 		saveQueue.current = saveQueue.current.then(async () => {
-			if (generation !== syncGeneration.current) {
+			if (
+				generation !== syncGeneration.current &&
+				getBrowserStudioOperations() === null
+			) {
 				return;
 			}
 
 			try {
-				const response = await callApi('/api/update-config', {
-					clientId: previewServerState.clientId,
-					updates,
-				});
+				const response = await saveConfigUpdates(updates);
 				if (
 					!response.success &&
 					mounted.current &&
@@ -90,8 +90,9 @@ export const useAutoSaveConfig = ({
 	}, [
 		enabled,
 		onError,
-		previewServerState,
+		canEditConfig,
 		ready,
+		saveConfigUpdates,
 		serializedUpdates,
 		syncRevision,
 		updates,

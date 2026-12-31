@@ -1,7 +1,4 @@
-import type {
-	BrowserStudioOperations,
-	RenderDefaults,
-} from '@remotion/studio-shared';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 import {studioHtml} from '@remotion/studio-shared/studio-html';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -12,7 +9,10 @@ import {
 	BROWSER_STUDIO_TRANSFORMERS_PACKAGE,
 	getBrowserStudioTransformersUrl,
 } from './browser-studio-import-map';
-import {createBrowserStudioOperations} from './browser-studio-operations';
+import {
+	createBrowserStudioOperations,
+	type BrowserStudioOperationsController,
+} from './browser-studio-operations';
 import {
 	areBrowserStudioProjectsEqual,
 	createBrowserStudioPublicFileManager,
@@ -104,62 +104,6 @@ const errorStyle: React.CSSProperties = {
 	whiteSpace: 'pre-wrap',
 };
 
-const getBrowserRenderDefaults = (): RenderDefaults => {
-	const maxConcurrency = navigator.hardwareConcurrency || 1;
-
-	return {
-		allowHtmlInCanvas: false,
-		audioBitrate: null,
-		audioCodec: null,
-		beepOnFinish: false,
-		chromeMode: 'headless-shell',
-		codec: 'h264',
-		colorSpace: 'default',
-		configFileRenderDefaults: null,
-		chromiumOptions: {flags: {}, features: {}, blinkFeatures: {}},
-		concurrency: Math.round(Math.min(8, Math.max(1, maxConcurrency / 2))),
-		crf: null,
-		darkMode: false,
-		delayRenderTimeout: 30_000,
-		disableWebSecurity: false,
-		encodingBufferSize: null,
-		encodingMaxRate: null,
-		enforceAudioTrack: false,
-		everyNthFrame: 1,
-		forSeamlessAacConcatenation: false,
-		gopSize: null,
-		hardwareAcceleration: 'disable',
-		headless: true,
-		ignoreCertificateErrors: false,
-		jpegQuality: 80,
-		logLevel: 'info',
-		maxConcurrency,
-		mediaCacheSizeInBytes: null,
-		preferredEffectBackend: 'auto',
-		metadata: null,
-		minConcurrency: 1,
-		multiProcessOnLinux: true,
-		muted: false,
-		numberOfGifLoops: null,
-		offthreadVideoCacheSizeInBytes: null,
-		offthreadVideoThreads: null,
-		openGlRenderer: null,
-		outputLocation: null,
-		pixelFormat: 'yuv420p',
-		proResProfile: null,
-		publicLicenseKey: null,
-		repro: false,
-		sampleRate: 48_000,
-		scale: 1,
-		sharedMemoryCapture: null,
-		stillImageFormat: 'png',
-		userAgent: null,
-		videoBitrate: null,
-		videoImageFormat: 'jpeg',
-		x264Preset: 'medium',
-	};
-};
-
 export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 	project,
 	readOnly,
@@ -172,6 +116,7 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 	showExperimentalNotice = false,
 }) => {
 	const [state, setState] = useState<CompileState>(makeInitialState);
+	const [configError, setConfigError] = useState<string | null>(null);
 	const [iframeHtml, setIframeHtml] = useState<string | null>(null);
 	const [iframeLoaded, setIframeLoaded] = useState(false);
 	const [loadingProgress, setLoadingProgress] = useState<number | null>(null);
@@ -616,6 +561,8 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 					type: 'hmr',
 				});
 				if (response.assets !== null) {
+					const reloaded = await browserStudioOperations.config.refresh(worker);
+					if (reloaded && !didCancel) setConfigError(null);
 					setCompileState({status: 'compiled', warnings: response.warnings});
 				}
 
@@ -664,6 +611,10 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 				? `${vendorBundleUrl}#projectBundleUrl=${encodeURIComponent(bundleUrlRef.current)}`
 				: bundleUrlRef.current;
 
+			const {studioRuntimeConfig, renderDefaults, error} =
+				await browserStudioOperations.config.load(worker, readOnly);
+			if (didCancel) return;
+			setConfigError(error);
 			const html = studioHtml({
 				importMap: {
 					[BROWSER_STUDIO_TRANSFORMERS_PACKAGE]: transformersUrl,
@@ -692,32 +643,11 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 				publicPath: '',
 				readOnlyStudio: readOnly,
 				remotionRoot: currentProject.rootDir,
-				renderDefaults: getBrowserRenderDefaults(),
+				renderDefaults,
 				renderQueue: [],
 				sampleRate: null,
 				staticHash: '',
-				studioRuntimeConfig: {
-					doubleClickAction: null,
-					highContrast: null,
-					preferredEffectBackend: null,
-					preservePitchOnPlayback: true,
-					showDiagnostics: {value: false, source: 'config' as const},
-					showLayerFrameNumbers: false,
-					showPremounting: null,
-					defaultPremountInSeconds: null,
-					sequenceActivityLimit: null,
-					askAIEnabled: false,
-					elementLibraries: [],
-					bufferStateDelayInMilliseconds: null,
-					defaultCodingAgent: null,
-					defaultEditor: null,
-					interactivityEnabled: true,
-					keyboardShortcutsEnabled: true,
-					keyboardShortcuts: null,
-					maxTimelineTracks: null,
-					publicLicenseKey: null,
-					configFileStudioSettings: null,
-				},
+				studioRuntimeConfig,
 				studioServerCommand: null,
 				title: 'Remotion Studio',
 			});
@@ -751,6 +681,7 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			}
 
 			iframeEventUnsubscribers.clear();
+			browserStudioOperations.config.dispose();
 			browserStudioOperations.clearPendingHmrEvent();
 			hmrAssetManager.dispose();
 			vendorBundleAbortController.abort();
@@ -905,16 +836,19 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			};
 		};
 
-		const withHistoryId = (id: string): BrowserStudioOperations => ({
-			...browserStudioOperations.withHistoryId(id),
-			subscribeToEvent,
+		const toIframeOperations = ({
+			config,
 			withHistoryId,
+			...operations
+		}: BrowserStudioOperationsController): BrowserStudioOperations => ({
+			...operations,
+			get updateConfig() {
+				return config.updateConfig;
+			},
+			subscribeToEvent,
+			withHistoryId: (id) => toIframeOperations(withHistoryId(id)),
 		});
-		const iframeOperations = {
-			...browserStudioOperations,
-			subscribeToEvent,
-			withHistoryId,
-		};
+		const iframeOperations = toIframeOperations(browserStudioOperations);
 
 		contentDocument.open();
 		(contentWindow as BrowserStudioContentWindow).remotion_browserStudioHmr =
@@ -967,6 +901,33 @@ export const BrowserStudio: React.FC<BrowserStudioProps> = ({
 			{state.status === 'compiling' && iframeHtml === null ? (
 				<div style={overlayStyle}>
 					<LoadingProgress progress={loadingProgress} />
+				</div>
+			) : null}
+			{configError ? (
+				<div
+					role="alert"
+					style={{
+						position: 'absolute',
+						bottom: 12,
+						left: 12,
+						right: 12,
+						padding: 12,
+						background: '#242424',
+						color: 'white',
+						fontFamily: 'sans-serif',
+						fontSize: 14,
+						maxHeight: '25%',
+						overflow: 'auto',
+					}}
+				>
+					<button
+						type="button"
+						onClick={() => setConfigError(null)}
+						style={{float: 'right'}}
+					>
+						Dismiss
+					</button>
+					{configError} Using default settings.
 				</div>
 			) : null}
 			{state.status === 'error' ? (

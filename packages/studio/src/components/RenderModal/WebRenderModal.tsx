@@ -16,7 +16,7 @@ import {ShortcutHint} from '../../error-overlay/remotion-overlay/ShortcutHint';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {getDownloadFilename} from '../../helpers/download-blob';
-import {canEditStudioConfig} from '../../helpers/settings-tab-availability';
+import {canUseLocalStudioServer} from '../../helpers/settings-tab-availability';
 import {AudioIcon} from '../../icons/audio';
 import {CertificateIcon} from '../../icons/certificate';
 import {FileIcon} from '../../icons/file';
@@ -217,13 +217,13 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 				: (initialRenderType ?? (isVideo ? 'video' : 'still')),
 	);
 	const [tab, setTab] = useState<TabType>('general');
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
+	const browserStudioOperations = getBrowserStudioOperations();
 	const downloadOutput =
 		window.remotion_isReadOnlyStudio ||
-		isBrowserStudio ||
+		browserStudioOperations !== null ||
 		previewServerState.type !== 'connected';
-	const canEditConfig = canEditStudioConfig({
-		isBrowserStudio,
+	const canEditLicense = canUseLocalStudioServer({
+		browserStudioOperations,
 		previewServerConnected: previewServerState.type === 'connected',
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});
@@ -697,7 +697,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 					>
 						Other
 					</VerticalTab>
-					{canEditConfig ? (
+					{canEditLicense ? (
 						<VerticalTab
 							draggable={false}
 							style={horizontalTab}

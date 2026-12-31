@@ -5,10 +5,11 @@ import {
 	getAvailableSettingsTabs,
 	getSafeSettingsTab,
 } from '../helpers/settings-tab-availability';
+import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 
 test('shows every applicable setting in connected interactive Studio', () => {
 	const studioMode = {
-		isBrowserStudio: false,
+		browserStudioOperations: null,
 		previewServerConnected: true,
 		readOnlyStudio: false,
 	};
@@ -36,7 +37,7 @@ test('shows every applicable setting in connected interactive Studio', () => {
 
 test('keeps only read-only controls when the preview server is detached', () => {
 	const studioMode = {
-		isBrowserStudio: false,
+		browserStudioOperations: null,
 		previewServerConnected: false,
 		readOnlyStudio: false,
 	};
@@ -54,7 +55,7 @@ test('keeps only read-only controls when the preview server is detached', () => 
 
 test('hides model and server-backed settings in deployed read-only Studio', () => {
 	const studioMode = {
-		isBrowserStudio: false,
+		browserStudioOperations: null,
 		previewServerConnected: false,
 		readOnlyStudio: true,
 	};
@@ -72,18 +73,33 @@ test('hides model and server-backed settings in deployed read-only Studio', () =
 
 test('keeps virtual filesystem actions in remotion.new', () => {
 	const studioMode = {
-		isBrowserStudio: true,
+		browserStudioOperations: makeBrowserStudioOperations({
+			updateConfig: () => Promise.resolve({success: true, sourceVersion: null}),
+		}),
 		previewServerConnected: true,
-		readOnlyStudio: true,
+		readOnlyStudio: false,
+		packageManagerAvailable: false,
+		showUpdates: false,
 	};
 
-	expect(canEditStudioConfig(studioMode)).toBe(false);
+	expect(canEditStudioConfig(studioMode)).toBe(true);
 	expect(canInstallPackagesInStudio(studioMode)).toBe(true);
+	expect(getAvailableSettingsTabs(studioMode)).toEqual([
+		'studio',
+		'rendering',
+		'shortcuts',
+		'packages',
+		'models',
+	]);
+	expect(
+		getAvailableSettingsTabs({...studioMode, readOnlyStudio: true}),
+	).toEqual(['shortcuts', 'packages', 'models']);
 	expect(
 		getAvailableSettingsTabs({
 			...studioMode,
-			packageManagerAvailable: false,
-			showUpdates: false,
+			browserStudioOperations: makeBrowserStudioOperations({
+				updateConfig: null,
+			}),
 		}),
 	).toEqual(['shortcuts', 'packages', 'models']);
 });

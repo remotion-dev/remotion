@@ -59,7 +59,7 @@ export const Modals: React.FC<{
 	const canRender = previewServerState.type === 'connected';
 	const isBrowserStudio = getBrowserStudioOperations() !== null;
 	const confirm = useConfirmationDialog();
-	const {addElementLibrary} = useSettings();
+	const {addElementLibrary, canEditConfig} = useSettings();
 	const requestElementLibraryAddition = useCallback(
 		async ({
 			captionStylesUrl,
@@ -113,7 +113,7 @@ export const Modals: React.FC<{
 	}, [isBrowserStudio, openSettings, subscribeToEvent]);
 
 	useEffect(() => {
-		if (isBrowserStudio) {
+		if (!canEditConfig) {
 			return;
 		}
 
@@ -124,7 +124,7 @@ export const Modals: React.FC<{
 
 			requestElementLibraryAddition(event);
 		});
-	}, [isBrowserStudio, requestElementLibraryAddition, subscribeToEvent]);
+	}, [canEditConfig, requestElementLibraryAddition, subscribeToEvent]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -159,10 +159,6 @@ export const Modals: React.FC<{
 				request.captionStylesUrl !== null && captionStylesUrl === null;
 
 			const displayName = request.displayName?.trim() ?? null;
-			const canAddLibrary =
-				!isBrowserStudio &&
-				!readOnlyStudio &&
-				previewServerState.type === 'connected';
 			const result: AddElementLibraryToStudioResult =
 				normalizedUrl === null || invalidCaptionStylesUrl
 					? {
@@ -178,7 +174,7 @@ export const Modals: React.FC<{
 								code: 'invalid-display-name',
 								message: 'The Element Library display name must not be empty.',
 							}
-						: !canAddLibrary
+						: !canEditConfig
 							? {
 									success: false,
 									code: 'no-configurable-target',
@@ -213,12 +209,7 @@ export const Modals: React.FC<{
 
 		window.addEventListener('message', onMessage);
 		return () => window.removeEventListener('message', onMessage);
-	}, [
-		isBrowserStudio,
-		previewServerState.type,
-		readOnlyStudio,
-		requestElementLibraryAddition,
-	]);
+	}, [canEditConfig, requestElementLibraryAddition]);
 
 	return (
 		<>

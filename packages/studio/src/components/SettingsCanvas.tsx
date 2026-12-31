@@ -17,7 +17,6 @@ import {
 	TRANSPARENT,
 } from '../helpers/colors';
 import {
-	canEditStudioConfig,
 	getAvailableSettingsTabs,
 	getSafeSettingsTab,
 	type SettingsTab,
@@ -154,9 +153,11 @@ const keyboardIcon: React.CSSProperties = {
 export const SettingsCanvas: React.FC = () => {
 	const [requestedTab, setTab] = useContext(SettingsSectionContext);
 	const isCompact = useBreakpoint(compactTabBreakpoint);
-	const {renderDefaults, studioRuntimeConfig, revision} = useSettings();
+	const {canEditConfig, renderDefaults, studioRuntimeConfig, revision} =
+		useSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
+	const browserStudioOperations = getBrowserStudioOperations();
+	const isBrowserStudio = browserStudioOperations !== null;
 	const {upgradeState} = useUpdateStatus();
 	const showUpdates =
 		upgradeState !== 'idle' ||
@@ -170,22 +171,13 @@ export const SettingsCanvas: React.FC = () => {
 			? null
 			: window.remotion_packageManager;
 	const previewServerConnected = previewServerState.type === 'connected';
-	const canEditConfig = canEditStudioConfig({
-		isBrowserStudio,
+	const availableTabs = getAvailableSettingsTabs({
+		browserStudioOperations,
+		packageManagerAvailable: packageManager !== null,
 		previewServerConnected,
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
+		showUpdates,
 	});
-	const availableTabs = useMemo(
-		() =>
-			getAvailableSettingsTabs({
-				isBrowserStudio,
-				packageManagerAvailable: packageManager !== null,
-				previewServerConnected,
-				readOnlyStudio: window.remotion_isReadOnlyStudio,
-				showUpdates,
-			}),
-		[isBrowserStudio, packageManager, previewServerConnected, showUpdates],
-	);
 	const [renderingState, setRenderingState] =
 		useState<RenderingSettingsDisplayState>(() => ({
 			codec: renderDefaults?.configFileRenderDefaults?.codec ?? null,
@@ -218,11 +210,18 @@ export const SettingsCanvas: React.FC = () => {
 		() =>
 			getSettingsSearchEntries({
 				availableTabs,
+				isBrowserStudio,
 				renderingState,
 				shortcutsEnabled,
 				askAIEnabled,
 			}),
-		[availableTabs, renderingState, shortcutsEnabled, askAIEnabled],
+		[
+			availableTabs,
+			isBrowserStudio,
+			renderingState,
+			shortcutsEnabled,
+			askAIEnabled,
+		],
 	);
 	const tab = getSafeSettingsTab(requestedTab, availableTabs);
 	const panels = useRef<HTMLDivElement>(null);
@@ -420,6 +419,7 @@ export const SettingsCanvas: React.FC = () => {
 				>
 					<RenderingSettings
 						displayState={renderingState}
+						isBrowserStudio={isBrowserStudio}
 						setDisplayState={setRenderingState}
 					/>
 				</div>
@@ -431,7 +431,7 @@ export const SettingsCanvas: React.FC = () => {
 					tabIndex={-1}
 					className={VERTICAL_SCROLLBAR_CLASSNAME}
 				>
-					<StudioSettings />
+					<StudioSettings isBrowserStudio={isBrowserStudio} />
 				</div>
 			) : null}
 			{availableTabs.includes('updates') && openedTabs.includes('updates') ? (
@@ -453,7 +453,10 @@ export const SettingsCanvas: React.FC = () => {
 		  tab === 'models' ||
 		  tab === 'updates' ||
 		  tab === 'skills' ? null : (
-			<SettingsFooter showLicenseFaq={tab === 'license'} />
+			<SettingsFooter
+				browserConfigFileName={browserStudioOperations?.configFileName ?? null}
+				showLicenseFaq={tab === 'license'}
+			/>
 		);
 
 	const licenseClass = tab === 'license' ? '__remotion-license-settings' : null;

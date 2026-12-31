@@ -282,34 +282,57 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			).toBeVisible();
 			await quickSwitcher.getByText('Settings...', {exact: true}).click();
 			const settings = studio.getByRole('region', {name: 'Settings'});
-			await expect(
-				settings.getByRole('button', {name: 'Shortcuts', exact: true}),
-			).toBeVisible();
+			const configSource = () =>
+				page.evaluate(
+					() =>
+						window.__browserStudioProject.files['/project/remotion.config.ts'],
+				);
+			await settings.getByRole('button', {name: 'Studio', exact: true}).click();
+			await settings.getByRole('checkbox', {name: 'High contrast'}).check();
+			await expect.poll(configSource).toContain('Config.setHighContrast(true)');
+			await settings
+				.getByRole('button', {name: 'Defaults', exact: true})
+				.click();
+			await settings
+				.getByRole('button', {name: 'Default still image format'})
+				.click();
+			await studio.getByText('WEBP', {exact: true}).click();
+			await expect
+				.poll(configSource)
+				.toMatch(/Config\.setStillImageFormat\(['"]webp['"]\)/);
+			await settings
+				.getByRole('button', {name: 'Shortcuts', exact: true})
+				.click();
 			await expect(
 				settings.getByRole('button', {name: 'Packages', exact: true}),
 			).toBeVisible();
-			for (const hiddenTab of [
-				'Defaults',
-				'Studio',
-				'Skills',
-				'Apps',
-				'License',
-			]) {
+			for (const hiddenTab of ['Skills', 'Apps', 'License', 'Updates']) {
 				await expect(
 					settings.getByRole('button', {name: hiddenTab, exact: true}),
 				).toHaveCount(0);
 			}
 
-			await expect(
-				settings.getByText('Keyboard shortcuts', {exact: true}),
-			).toHaveCount(0);
+			const shortcuts = settings.getByRole('checkbox', {
+				name: 'Keyboard shortcuts',
+			});
+			await shortcuts.uncheck();
+			await expect
+				.poll(configSource)
+				.toContain('Config.setKeyboardShortcutsEnabled(false)');
+			await shortcuts.check();
+			await expect
+				.poll(configSource)
+				.not.toContain('Config.setKeyboardShortcutsEnabled(');
 			await expect(
 				settings.getByRole('list', {name: 'Playback', exact: true}),
 			).toBeVisible();
 			await expect(
-				settings.getByText('Changes save to', {exact: true}),
-			).toHaveCount(0);
+				settings.getByText('remotion.config.ts', {exact: true}),
+			).toBeVisible();
 			await studio.getByRole('button', {name: 'Close Settings tab'}).click();
+			await expect(studio.locator('html')).toHaveAttribute(
+				'data-remotion-high-contrast',
+			);
 
 			await quickSwitcherButton.click();
 			const secondQuickSwitcher = studio.getByRole('dialog');
@@ -334,7 +357,7 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			const downloadPromise = page.waitForEvent('download');
 			await studio.getByRole('button', {name: 'Render still'}).click();
 			const download = await downloadPromise;
-			expect(download.suggestedFilename()).toBe('MyComp.png');
+			expect(download.suggestedFilename()).toBe('MyComp.webp');
 			await expect(
 				studio.getByRole('button', {name: 'Download', exact: true}),
 			).toBeVisible();
@@ -575,7 +598,7 @@ test('loads remotion.new from one immutable release artifact set', async ({
 	expect(remoteRemotionRequests).toEqual([]);
 });
 
-test('stores, reclaims, ranges, and downloads imported OPFS files', async ({
+test('stores, reclaims, ranges, and downloads imported OPFS files and project config', async ({
 	page,
 }) => {
 	const rawFiles: Record<string, string> = {
@@ -588,6 +611,11 @@ test('stores, reclaims, ranges, and downloads imported OPFS files', async ({
 		}),
 		'public/pixel.svg':
 			'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>',
+		'library.ts': "export const team: string = 'Design';",
+		'remotion.config.ts': `import {Config} from '@remotion/cli/config';
+import {team} from './library';
+Config.addElementLibrary({url: 'https://example.com/design', displayName: <string>team + ' Elements'});
+`,
 		'src/index.ts':
 			"import {registerRoot} from 'remotion'; import {Root} from './Root'; registerRoot(Root);",
 		'src/Root.tsx': `import {AbsoluteFill, Composition, Img, staticFile} from 'remotion';
@@ -778,11 +806,28 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 		.toEqual(retainedKeys.toSorted());
 	expect(retainedKeys).not.toContain(temporaryKey);
 
+	await studio.getByRole('button', {name: 'Browse Elements'}).click();
+	await expect(
+		studio.getByRole('button', {name: 'Design Elements', exact: true}),
+	).toBeVisible();
+	await studio.getByRole('button', {name: 'Add library…'}).click();
+	const dialog = studio.getByRole('dialog', {name: 'Add Element Library'});
+	await dialog.getByLabel('Name').fill('Motion Elements');
+	await dialog.getByLabel('URL').fill('https://example.com/motion');
+	await dialog.getByRole('button', {name: 'Add library'}).click();
+	await expect(dialog).toBeHidden();
+	await expect(
+		studio.getByRole('button', {name: 'Motion Elements', exact: true}),
+	).toBeVisible();
+
 	const archiveBytes = await studioFrame.evaluate(async () => {
 		const {data} = await window.remotion_browserStudio.downloadProject();
 		return Array.from(data);
 	});
 	const archive = unzipSync(new Uint8Array(archiveBytes));
+	const config = strFromU8(archive['remotion.config.ts']);
+	expect(config).toContain(rawFiles['remotion.config.ts'].trim());
+	expect(config).toContain('https://example.com/motion');
 	expect(strFromU8(archive['public/pixel.svg'])).toBe(
 		rawFiles['public/pixel.svg'],
 	);

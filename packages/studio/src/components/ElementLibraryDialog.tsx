@@ -2,12 +2,9 @@ import {
 	normalizeHttpUrl,
 	type StudioElementLibrary,
 } from '@remotion/studio-shared';
-import React, {useCallback, useContext, useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT} from '../helpers/colors';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {useZIndex} from '../state/z-index';
 import {Button} from './Button';
 import {Row, Spacing} from './layout';
@@ -50,9 +47,12 @@ export const ElementLibraryDialog: React.FC<{
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const {getPortal} = useZIndex();
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {studioRuntimeConfig, addElementLibrary, updateElementLibrary} =
-		useSettings();
+	const {
+		studioRuntimeConfig,
+		canEditConfig,
+		addElementLibrary,
+		updateElementLibrary,
+	} = useSettings();
 	const normalizedUrl = normalizeHttpUrl(url.trim());
 	const normalizedName = displayName.trim() || null;
 	const duplicate =
@@ -71,15 +71,7 @@ export const ElementLibraryDialog: React.FC<{
 		normalizedUrl !== library.url ||
 		normalizedName !== library.displayName;
 	const canSave =
-		!busy &&
-		normalizedUrl !== null &&
-		!duplicate &&
-		changed &&
-		canEditStudioConfig({
-			isBrowserStudio: getBrowserStudioOperations() !== null,
-			previewServerConnected: previewServerState.type === 'connected',
-			readOnlyStudio: window.remotion_isReadOnlyStudio,
-		});
+		!busy && normalizedUrl !== null && !duplicate && changed && canEditConfig;
 	const close = useCallback(() => {
 		if (!busy) onClose();
 	}, [busy, onClose]);

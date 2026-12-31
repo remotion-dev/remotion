@@ -8,6 +8,7 @@ export const makeBrowserStudioOperations = (
 	overrides: Partial<BrowserStudioOperations>,
 ): BrowserStudioOperations => {
 	return {
+		configFileName: 'remotion.config.ts',
 		supportsOpenTimelineImport: false,
 		addComposition: () => unusedOperation('addComposition'),
 		addFolder: () => unusedOperation('addFolder'),
@@ -82,6 +83,7 @@ export const makeBrowserStudioOperations = (
 			unusedOperation('unsubscribeFromDefaultProps'),
 		unsubscribeFromSequenceProps: () =>
 			unusedOperation('unsubscribeFromSequenceProps'),
+		updateConfig: null,
 		updateDefaultProps: () => unusedOperation('updateDefaultProps'),
 		updateCompositionMetadata: () =>
 			unusedOperation('updateCompositionMetadata'),

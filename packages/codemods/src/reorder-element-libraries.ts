@@ -1,17 +1,24 @@
-import type {Statement} from '@babel/types';
+import type {File, Statement} from '@babel/types';
 import * as recast from 'recast';
-import {parseAst} from './parse-ast';
 
-export const reorderElementLibraries = (
-	configContents: string,
-	urls: readonly string[],
-): string => {
+export const reorderElementLibraries = ({
+	ast,
+	configBinding,
+	configContents,
+	lineTerminator,
+	urls,
+}: {
+	ast: File;
+	configBinding: string;
+	configContents: string;
+	lineTerminator: string;
+	urls: readonly string[];
+}): string => {
 	const order = urls.map((url) => new URL(url).href);
 	if (new Set(order).size !== order.length) {
 		throw new Error('Element Library URLs must be unique.');
 	}
 
-	const ast = parseAst(configContents);
 	const statements = new Map<string, Statement>();
 	const indices = new Set<number>();
 	for (const [index, statement] of ast.program.body.entries()) {
@@ -27,7 +34,7 @@ export const reorderElementLibraries = (
 			call.callee.type !== 'MemberExpression' ||
 			call.callee.computed ||
 			call.callee.object.type !== 'Identifier' ||
-			call.callee.object.name !== 'Config' ||
+			call.callee.object.name !== configBinding ||
 			call.callee.property.type !== 'Identifier' ||
 			call.callee.property.name !== 'addElementLibrary'
 		) {
@@ -95,5 +102,5 @@ export const reorderElementLibraries = (
 		return statements.get(order[nextIndex++]) as Statement;
 	});
 
-	return recast.print(ast, {lineTerminator: '\n'}).code;
+	return recast.print(ast, {lineTerminator}).code;
 };

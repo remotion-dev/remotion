@@ -50,7 +50,7 @@ import {getNativeFilePickerPosition} from './get-native-file-picker-position';
 import {isStudioInteractivityEnabled} from './interactivity-enabled';
 import {openInEditor, preloadCompositionComponentInfo} from './open-in-editor';
 import {pickColor} from './pick-color';
-import {canEditStudioConfig} from './settings-tab-availability';
+import {canUseLocalStudioServer} from './settings-tab-availability';
 import {getStudioAskAIEnabled} from './studio-runtime-config';
 import {areKeyboardShortcutsDisabled} from './use-keybinding';
 import {useKeyboardShortcutLabel} from './use-keyboard-shortcut-label';
@@ -475,8 +475,8 @@ const useMenuStructureBase = ({
 
 	const {remotion_packageManager} = window;
 	const browserStudioOperations = getBrowserStudioOperations();
-	const studioConfigEditable = canEditStudioConfig({
-		isBrowserStudio: browserStudioOperations !== null,
+	const canRestartStudio = canUseLocalStudioServer({
+		browserStudioOperations,
 		previewServerConnected: type === 'connected',
 		readOnlyStudio,
 	});
@@ -580,13 +580,13 @@ const useMenuStructureBase = ({
 						subMenu: null,
 						quickSwitcherLabel: 'Help: Acknowledgements',
 					},
-					studioConfigEditable
+					canRestartStudio
 						? {
 								type: 'divider' as const,
 								id: 'timeline-divider-1',
 							}
 						: null,
-					studioConfigEditable
+					canRestartStudio
 						? {
 								id: 'restart-studio',
 								value: 'restart-studio',
@@ -1270,7 +1270,7 @@ const useMenuStructureBase = ({
 		showKeyboardShortcutsShortcut,
 		toggleSnappingShortcut,
 		browserStudioOperations,
-		studioConfigEditable,
+		canRestartStudio,
 		size.size,
 		setSize,
 		setEditorZoomGestures,
