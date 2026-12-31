@@ -12,7 +12,7 @@ import {updateSequencePropsSubscription} from '../sequence-props-api';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {useTimelineSelection} from '../Timeline/TimelineSelection';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
-import {keepMarkerComment} from './UnsavedMarkerComment';
+import {keepMarkerComment, type MarkerToRecreate} from './UnsavedMarkerComment';
 
 export const markerCommentTextStyle: React.CSSProperties = {
 	fontFamily: 'sans-serif',
@@ -37,11 +37,17 @@ const commentStyle: React.CSSProperties = {
 
 export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
 
+export type DetachedMarkerEdit = {
+	readonly finish: () => void;
+	readonly marker: MarkerToRecreate | null;
+};
+
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'] | null;
 	readonly comment: string | null;
 	readonly compositionId: string;
-}> = ({track, comment, compositionId}) => {
+	readonly detached: DetachedMarkerEdit | null;
+}> = ({track, comment, compositionId, detached}) => {
 	const [originalCompositionId] = React.useState(compositionId);
 	const {selectItems, stepBackSelection, getSnapshot} = useTimelineSelection();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
@@ -50,16 +56,20 @@ export const InlineMarkerEditor: React.FC<{
 	const {takePreview} = useSequencePropPreview();
 	const input = useRef<HTMLTextAreaElement>(null);
 	const clearOnFailure = useRef<() => void>(noop);
-	const latest = useRef({track, previewServerState, takePreview});
+	const latest = useRef({track, previewServerState, takePreview, detached});
 	useLayoutEffect(() => {
-		latest.current = {track, previewServerState, takePreview};
-	}, [track, previewServerState, takePreview]);
+		latest.current = {track, previewServerState, takePreview, detached};
+	}, [track, previewServerState, takePreview, detached]);
 
 	const wasActive = useRef(active);
 	useLayoutEffect(() => {
 		const lostFocus = wasActive.current && !active;
 		wasActive.current = active;
-		if (lostFocus) stepBackSelection(false);
+		if (lostFocus) {
+			if (latest.current.detached) latest.current.detached.finish();
+			else stepBackSelection(false);
+		}
+
 		if (active) {
 			input.current?.scrollIntoView({block: 'nearest'});
 			input.current?.focus();
@@ -170,10 +180,12 @@ export const InlineMarkerEditor: React.FC<{
 			if (!element || element.value === (comment ?? '')) return;
 			const {value} = element;
 			const clearSelection = clearOnFailure.current;
+			const marker = latest.current.detached?.marker ?? null;
 			save(value).catch((error) => {
 				clearSelection();
 				keepMarkerComment({
 					compositionId: originalCompositionId,
+					marker,
 					value,
 					reason: error instanceof Error ? error.message : String(error),
 				});
@@ -201,7 +213,8 @@ export const InlineMarkerEditor: React.FC<{
 				defaultValue={comment ?? ''}
 				onDoubleClick={(event) => event.stopPropagation()}
 				onBlur={() => {
-					if (getSnapshot().selectedItems[0]?.type === 'marker-prop')
+					if (detached) detached.finish();
+					else if (getSnapshot().selectedItems[0]?.type === 'marker-prop')
 						stepBackSelection(false);
 				}}
 				onKeyDownCapture={(event) => {
@@ -219,6 +232,11 @@ export const InlineMarkerEditor: React.FC<{
 					if (event.key === 'Enter' && (event.shiftKey || event.altKey)) return;
 					event.preventDefault();
 					if (event.key === 'Escape') event.currentTarget.value = comment ?? '';
+					if (detached) {
+						detached.finish();
+						return;
+					}
+
 					const marker = track?.nodePathInfo
 						? {type: 'marker' as const, nodePathInfo: track.nodePathInfo}
 						: null;

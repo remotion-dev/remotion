@@ -1,3 +1,4 @@
+import type {EditorMarker} from '@remotion/sdk';
 import React from 'react';
 import {Internals} from 'remotion';
 import {BLACK_ALPHA_30, LIGHT_TEXT, WHITE_ALPHA_05} from '../../helpers/colors';
@@ -14,7 +15,14 @@ import {
 	INSPECTOR_CONTROL_PADDING,
 } from '../InspectorPanelLayout';
 
+export type MarkerToRecreate = Pick<
+	EditorMarker,
+	'from' | 'durationInFrames' | 'name' | 'color'
+>;
+
 type Draft = {
+	readonly marker: MarkerToRecreate | null;
+	readonly recreating: boolean;
 	readonly id: number;
 	readonly compositionId: string;
 	readonly value: string;
@@ -26,9 +34,12 @@ const {store, setSnapshot} = Internals.createRuntimeValueStore<{
 	readonly drafts: readonly Draft[];
 }>({drafts: []});
 
-export const keepMarkerComment = (draft: Omit<Draft, 'id'>) => {
+export const keepMarkerComment = (draft: Omit<Draft, 'id' | 'recreating'>) => {
 	setSnapshot({
-		drafts: [{...draft, id: nextId++}, ...store.getSnapshot().drafts],
+		drafts: [
+			{...draft, id: nextId++, recreating: false},
+			...store.getSnapshot().drafts,
+		],
 	});
 };
 
@@ -86,10 +97,23 @@ const draftText: React.CSSProperties = {
 
 export const UnsavedMarkerComment: React.FC<{
 	readonly draft: Draft;
-}> = ({draft}) => {
+	readonly onRecreate: (() => Promise<{success: boolean}>) | null;
+}> = ({draft, onRecreate}) => {
 	const {copied, markCopied} = useCopyFeedback();
 	const [copyFailed, setCopyFailed] = React.useState(false);
 	const showCheckmark = copied && !copyFailed;
+	const dismiss = () =>
+		setSnapshot({
+			drafts: store.getSnapshot().drafts.filter((item) => item.id !== draft.id),
+		});
+	const setRecreating = (recreating: boolean) =>
+		setSnapshot({
+			drafts: store
+				.getSnapshot()
+				.drafts.map((item) =>
+					item.id === draft.id ? {...item, recreating} : item,
+				),
+		});
 
 	return (
 		<div role="alert" style={container}>
@@ -99,7 +123,9 @@ export const UnsavedMarkerComment: React.FC<{
 			</div>
 			{copyFailed
 				? 'Could not copy automatically. Select the draft and copy it manually.'
-				: 'Copy the text and try again:'}
+				: onRecreate || draft.recreating
+					? 'Recreate the marker or copy the text and try again:'
+					: 'Copy the text and try again:'}
 			<div style={copyField}>
 				<pre style={draftText}>{draft.value}</pre>
 				<ActionTooltip
@@ -130,11 +156,19 @@ export const UnsavedMarkerComment: React.FC<{
 					/>
 				</ActionTooltip>
 			</div>
-			<div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
+			<div
+				style={{
+					display: 'flex',
+					alignItems: 'baseline',
+					flexWrap: 'wrap',
+					gap: 4,
+				}}
+			>
 				<details
 					style={{
 						...textStyle,
-						flex: 1,
+						flex: '1 0 auto',
+						maxWidth: '100%',
 						overflowWrap: 'anywhere',
 						maxHeight: 120,
 						overflowY: 'auto',
@@ -145,16 +179,23 @@ export const UnsavedMarkerComment: React.FC<{
 					</summary>
 					{draft.reason}
 				</details>
-				<Button
-					size="compact"
-					onClick={() =>
-						setSnapshot({
-							drafts: store
-								.getSnapshot()
-								.drafts.filter((item) => item !== draft),
-						})
-					}
-				>
+				{onRecreate || draft.recreating ? (
+					<Button
+						size="compact"
+						disabled={draft.recreating}
+						onClick={async () => {
+							if (!onRecreate || !store.getSnapshot().drafts.includes(draft))
+								return;
+							setRecreating(true);
+							const result = await onRecreate();
+							if (result.success) dismiss();
+							else setRecreating(false);
+						}}
+					>
+						{draft.recreating ? 'Recreating…' : 'Recreate marker'}
+					</Button>
+				) : null}
+				<Button size="compact" disabled={draft.recreating} onClick={dismiss}>
 					Dismiss
 				</Button>
 			</div>
