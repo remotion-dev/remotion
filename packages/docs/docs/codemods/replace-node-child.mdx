@@ -22,7 +22,12 @@ declare const node: NodeReference;
 
 const result = replaceNodeChild({
   project, node,
-  element: createElement({component: 'Video', importPath: '@remotion/media', props: {src: 'https://example.com/scene.mp4'}}),
+  element: createElement({
+    component: 'Video',
+    supportsTiming: true,
+    importPath: '@remotion/media',
+    props: {src: 'https://example.com/scene.mp4'},
+  }),
 });
 
 console.log(result.changes);

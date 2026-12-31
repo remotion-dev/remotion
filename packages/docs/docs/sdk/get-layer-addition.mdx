@@ -70,7 +70,9 @@ An object with the following properties.
 
 ### element
 
-A [descriptor for `addElement()`](/docs/codemods/add-element#element) of the type `'asset'`, `'svg'`, `'component'` or `'composition'`, without `position`. It has the same fields, except for the following.
+A [descriptor for `addElement()`](/docs/codemods/add-element#element) of the type `'asset'`, `'svg'`, `'component'` or `'composition'`, without `position`. Component and composition descriptors require [`supportsTiming`](/docs/codemods/add-element#supportstiming). Composition descriptors also require [`supportsLayout`](/docs/codemods/add-element#supportslayout).
+
+The following fields differ from the descriptor passed to [`addElement()`](/docs/codemods/add-element).
 
 #### dimensions
 

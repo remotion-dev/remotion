@@ -3,7 +3,7 @@ import type {InsertableCompositionElement} from '@remotion/studio-shared';
 import type {namedTypes} from 'ast-types';
 import * as recast from 'recast';
 import {buildJsxElement} from './build-jsx-element';
-import {CodemodElement, createElement} from './codemod-element';
+import {CodemodElement} from './codemod-element';
 import type {CodemodProject, CodemodSource} from './codemod-project';
 import type {CompositionTarget} from './composition-editing';
 import {findJsxElementPathForDeletion} from './delete-jsx-nodes-internal';
@@ -361,14 +361,6 @@ export const addElement = <Project extends CodemodProject>(
 		}
 	}
 
-	let element =
-		suppliedElement instanceof CodemodElement
-			? suppliedElement
-			: createElementFromInsertable({
-					element: suppliedElement,
-					from: target.type === 'track' ? null : from,
-					wrapInSequence: target.type === 'track' ? null : wrapInSequence,
-				});
 	if (target.type === 'track') {
 		if (
 			!Number.isFinite(target.from) ||
@@ -388,25 +380,19 @@ export const addElement = <Project extends CodemodProject>(
 		);
 		if (track?.componentIdentity !== 'dev.remotion.remotion.Track')
 			throw new Error('The destination is no longer a Track');
-		const name =
-			suppliedElement instanceof CodemodElement
-				? suppliedElement.component
-				: suppliedElement.type === 'asset'
-					? (suppliedElement.src.split('/').pop() ?? suppliedElement.src)
-					: suppliedElement.type === 'solid'
-						? 'Solid'
-						: null;
-		element = createElement({
-			component: 'Sequence',
-			importPath: 'remotion',
-			props: {
-				from: target.from,
-				durationInFrames: target.durationInFrames,
-				...(name === null ? {} : {name}),
-				style: {position: 'absolute'},
-			},
-			children: [element],
-		});
+	}
+
+	const element = createElementFromInsertable({
+		element: suppliedElement,
+		from: target.type === 'track' ? null : from,
+		wrapInSequence: target.type === 'track' ? null : wrapInSequence,
+		trackTiming:
+			target.type === 'track'
+				? {from: target.from, durationInFrames: target.durationInFrames}
+				: null,
+	});
+
+	if (target.type === 'track') {
 		target = {type: 'inside', node: target.node};
 	}
 

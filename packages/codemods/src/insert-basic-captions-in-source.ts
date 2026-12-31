@@ -273,6 +273,7 @@ export const insertBasicCaptions = ({
 			element: createElementFromInsertable({
 				element: {
 					type: 'component',
+					supportsTiming: true,
 					componentName: element.componentName,
 					importName: element.componentName,
 					importPath,
@@ -297,6 +298,7 @@ export const insertBasicCaptions = ({
 					],
 				},
 				from: null,
+				trackTiming: null,
 				wrapInSequence: null,
 			}),
 		});

@@ -112,7 +112,7 @@ The component of a composition does not always accept new content. If it returns
 
 ## Other elements
 
-[`createElement()`](/docs/codemods/create-element) describes any JSX element. To start it at the playhead, wrap it in a [`<Sequence>`](/docs/sequence):
+[`createElement()`](/docs/codemods/create-element) describes any JSX element. This example starts a [`<Solid>`](/docs/solid) at the playhead by passing `from` to [`addElement()`](/docs/codemods/add-element).
 
 ```ts twoslash title="add-solid.ts"
 // @moduleResolution: bundler
@@ -125,17 +125,12 @@ import {addElement, createElement} from '@remotion/codemods';
 const result = addElement({
   project,
   element: createElement({
-    component: 'Sequence',
+    component: 'Solid',
+    supportsTiming: true,
     importPath: 'remotion',
-    props: {from: frame},
-    children: [
-      createElement({
-        component: 'Solid',
-        importPath: 'remotion',
-        props: {width: 1920, height: 1080, color: 'gray'},
-      }),
-    ],
+    props: {width: 1920, height: 1080, color: 'gray'},
   }),
+  from: frame,
   target: {
     type: 'composition',
     compositionFile: 'src/Root.tsx',

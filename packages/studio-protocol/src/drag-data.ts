@@ -57,6 +57,7 @@ export type MakeComponentDragDataInput = {
 	readonly dimensions?: ComponentDimensions | null;
 	readonly importName: string;
 	readonly importPath: string;
+	readonly supportsTiming: boolean;
 	readonly props: ComponentProp[];
 };
 
@@ -216,6 +217,7 @@ export const makeDragData = ((
 					dimensions: input.dimensions,
 					importName: input.importName,
 					importPath: input.importPath,
+					supportsTiming: input.supportsTiming,
 					props: input.props,
 				}),
 				{

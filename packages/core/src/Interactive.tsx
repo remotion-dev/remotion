@@ -1,5 +1,8 @@
 import React, {forwardRef, useCallback, useContext} from 'react';
-import {resolveComponentIdentity} from './component-identity.js';
+import {
+	interactiveComponentLayouts,
+	resolveComponentIdentity,
+} from './component-identity.js';
 import type {
 	JsxComponentIdentity,
 	SequenceControls,
@@ -536,6 +539,7 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 		},
 		ComponentForRendering ? wrapInSequence(ComponentForRendering) : null,
 	);
+	interactiveComponentLayouts.set(Wrapped, () => layout);
 	addSequenceStackTraces(Wrapped);
 
 	return Wrapped as React.FC<

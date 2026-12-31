@@ -687,6 +687,7 @@ ${style('40px -40px', [1920, 1080])}
 			{x: 700, y: 300},
 			StudioProtocolInternals.makeDragData({
 				type: 'component',
+				supportsTiming: true,
 				componentName: 'Rect',
 				importName: 'Rect',
 				importPath: '@remotion/shapes',

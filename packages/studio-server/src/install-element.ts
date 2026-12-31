@@ -423,6 +423,7 @@ export const installElement = async ({
 				compositionId,
 				element: {
 					type: 'component' as const,
+					supportsTiming: componentOwnsSequence,
 					componentName: plan.componentName,
 					importName: plan.componentName,
 					importPath: plan.importPath,

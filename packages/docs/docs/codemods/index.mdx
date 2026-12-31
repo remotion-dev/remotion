@@ -103,7 +103,7 @@ A synchronous function that converts SVG markup to a parsed JSX element. Used on
 
 ## Creating elements
 
-Describe elements with [`createElement()`](/docs/codemods/create-element) and insert it with [`addElement()`](/docs/codemods/add-element). Elements are immutable descriptions: methods such as `withProp()` and `withChild()` return new elements. Imports and local names are resolved when the element is inserted.
+Describe an element with [`createElement()`](/docs/codemods/create-element) and insert it with [`addElement()`](/docs/codemods/add-element). Elements are immutable. Methods such as `withProp()` and `withChild()` return new elements. Imports and local names are resolved when the element is inserted.
 
 ```ts twoslash title="insert.ts"
 import {addElement, applyCodemodChanges, createElement, type CodemodProject} from '@remotion/codemods';
@@ -112,18 +112,14 @@ declare const project: CodemodProject;
 
 const solid = createElement({
   component: 'Solid',
+  supportsTiming: true,
   importPath: 'remotion',
   props: {width: 1920, height: 1080, color: 'gray'},
 });
-const sequence = createElement({
-  component: 'Sequence',
-  importPath: 'remotion',
-  props: {from: 30},
-}).withChild(solid);
 
 const result = addElement({
   project,
-  element: sequence,
+  element: solid.withProp('from', 30),
   target: {type: 'composition', compositionFile: 'src/Root.tsx', compositionId: 'Demo'},
 });
 const nextProject = applyCodemodChanges(project, result.changes);

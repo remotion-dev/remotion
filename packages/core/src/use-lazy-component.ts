@@ -4,6 +4,7 @@ import type {
 	ExoticComponent,
 } from 'react';
 import React, {useEffect, useLayoutEffect, useMemo} from 'react';
+import {interactiveComponentLayouts} from './component-identity.js';
 import type {CompProps} from './Composition.js';
 import {createRegistryStore, type RegistryStore} from './registry-store.js';
 import {useSyncExternalStore} from './use-sync-external-store.js';
@@ -29,6 +30,12 @@ const createComponentWrapper = <Props>(
 		return React.createElement(Comp as React.ComponentType<{}>, props as {});
 	};
 
+	interactiveComponentLayouts.set(Wrapper, () => {
+		const component = componentStore.getSnapshot();
+		return (
+			component && (interactiveComponentLayouts.get(component)?.() ?? null)
+		);
+	});
 	return Wrapper;
 };
 

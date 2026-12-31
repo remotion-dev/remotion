@@ -15,6 +15,7 @@ const inputs: MakeDragDataInput[] = [
 		dimensions: {width: 200, height: 200},
 		importName: 'Circle',
 		importPath: '@remotion/shapes',
+		supportsTiming: true,
 		props: [{name: 'radius', value: 100}],
 	},
 	{
@@ -69,6 +70,7 @@ test('puts preview metadata in the same MIME type as the payload', () => {
 		dimensions: {width: 200, height: 200},
 		importName: 'Circle',
 		importPath: '@remotion/shapes',
+		supportsTiming: true,
 		props: [],
 	});
 
@@ -194,6 +196,7 @@ test('rejects malformed and mismatched drag data', () => {
 					dimensions: {width: 20, height: 20},
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [],
 				},
 			}),

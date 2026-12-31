@@ -160,6 +160,13 @@ const validateElement = (
 		return;
 	}
 
+	if (
+		(element.type === 'component' || element.type === 'composition') &&
+		typeof element.supportsTiming !== 'boolean'
+	) {
+		throw new Error('supportsTiming must be a boolean');
+	}
+
 	if (element.type === 'component') {
 		if (!StudioProtocolInternals.isComponentIdentifier(element.componentName)) {
 			throw new Error('Unsupported component name');
@@ -181,6 +188,10 @@ const validateElement = (
 	}
 
 	if (element.type === 'composition') {
+		if (typeof element.supportsLayout !== 'boolean') {
+			throw new Error('supportsLayout must be a boolean');
+		}
+
 		if (typeof element.compositionId !== 'string' || !element.compositionId) {
 			throw new Error('Unsupported composition ID');
 		}

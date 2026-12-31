@@ -45,6 +45,7 @@ export const addEffect = <Project extends CodemodProject>({
 					measuredSize: wrapInHtmlInCanvas.measuredSize,
 					wrapper: createElement({
 						component: 'HtmlInCanvas',
+						supportsTiming: true,
 						importPath: 'remotion',
 						props: {
 							from: wrapInHtmlInCanvas.from,

@@ -1,6 +1,19 @@
 import React from 'react';
 import {IsNotInsideSeriesProvider} from './series/is-inside-series.js';
 
+export const interactiveComponentLayouts = new WeakMap<
+	object,
+	() => 'none' | 'absolute-fill' | null
+>();
+
+export const getCompositionCapabilities = (component: object) => {
+	const layout = interactiveComponentLayouts.get(component)?.() ?? null;
+	return {
+		supportsTiming: layout !== null,
+		supportsLayout: layout === 'absolute-fill',
+	};
+};
+
 type ComponentIdentityResolver = (component: unknown) => unknown;
 // Studio installs a resolver that maps refreshed component implementations to
 // the stable family object maintained by React Refresh.

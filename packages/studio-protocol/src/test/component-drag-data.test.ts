@@ -36,6 +36,7 @@ const parseComponentDragData = (payload: string) => {
 		dimensions,
 		importName: 'Test',
 		importPath: 'test',
+		supportsTiming: false,
 		props: [],
 	});
 
@@ -53,6 +54,7 @@ test('parses component drag data', () => {
 					dimensions: {width: 200, height: 200},
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [
 						{name: 'radius', value: 100},
 						{name: 'fill', value: '#0b84ff'},
@@ -68,6 +70,7 @@ test('parses component drag data', () => {
 			dimensions: {width: 200, height: 200},
 			importName: 'Circle',
 			importPath: '@remotion/shapes',
+			supportsTiming: true,
 			props: [
 				{name: 'radius', value: 100},
 				{name: 'fill', value: '#0b84ff'},
@@ -84,6 +87,7 @@ test('parses component drag data without dimensions', () => {
 					componentName: 'Circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [{name: 'radius', value: 100}],
 				}),
 			),
@@ -95,6 +99,7 @@ test('parses component drag data without dimensions', () => {
 			componentName: 'Circle',
 			importName: 'Circle',
 			importPath: '@remotion/shapes',
+			supportsTiming: true,
 			props: [{name: 'radius', value: 100}],
 		},
 	});
@@ -112,6 +117,7 @@ test('rejects invalid component drag data', () => {
 					componentName: 'Circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [],
 				},
 			}),
@@ -126,6 +132,7 @@ test('rejects invalid component drag data', () => {
 					componentName: 'Circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [],
 				},
 			}),
@@ -140,6 +147,7 @@ test('rejects invalid component drag data', () => {
 					componentName: 'circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [],
 				},
 			}),
@@ -154,6 +162,7 @@ test('rejects invalid component drag data', () => {
 					componentName: 'Circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [{name: 'style', value: 'position: absolute'}],
 				},
 			}),
@@ -168,6 +177,7 @@ test('rejects invalid component drag data', () => {
 					componentName: 'Circle',
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [
 						{name: 'radius', value: 100},
 						{name: 'radius', value: 200},
@@ -186,6 +196,7 @@ test('rejects invalid component drag data', () => {
 					dimensions: {width: -100, height: 200},
 					importName: 'Circle',
 					importPath: '@remotion/shapes',
+					supportsTiming: true,
 					props: [],
 				},
 			}),

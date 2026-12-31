@@ -119,11 +119,10 @@ export const handleDrop = async ({
 	if (
 		insert !== null &&
 		(isCompositionDragEvent(event) ||
-			getElementDragData(event.dataTransfer) !== null ||
-			getComponentDragData(event) !== null)
+			getElementDragData(event.dataTransfer) !== null)
 	) {
 		throw new Error(
-			'Drop an asset or an existing timeline item into this Track',
+			'Drop an asset, a component, or an existing timeline item into this Track',
 		);
 	}
 
@@ -174,6 +173,7 @@ export const handleDrop = async ({
 	const component = getComponentDragData(event);
 	if (component !== null) {
 		await insertComponent({
+			insert,
 			component: component.component,
 			compositionFile,
 			compositionId,

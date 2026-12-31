@@ -332,23 +332,17 @@ export const insertElementIntoTimelineTrack = async ({
 	compositionId: string;
 }) => {
 	if (
-		(element.type !== 'asset' && element.type !== 'solid') ||
+		(element.type !== 'asset' &&
+			element.type !== 'solid' &&
+			element.type !== 'component') ||
 		!target.track.nodePathInfo
 	)
 		throw new Error('Unsupported element for a Track');
 	const rate = target.track.sequence.sequencePlaybackRate;
-	const duration =
-		element.type === 'solid' || element.durationInFrames === null
-			? Math.min(
-					fps * 5,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				)
-			: Math.min(
-					element.durationInFrames,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				);
+	const duration = Math.min(
+		(element.type === 'asset' ? element.durationInFrames : null) ?? fps * 5,
+		(target.track.sequence.from + target.track.sequence.duration - from) * rate,
+	);
 	if (
 		!isTrackDropValid({
 			target,

@@ -26,6 +26,7 @@ const component = (
 	dimensions: {width: number; height: number} | null,
 ): Options['element'] => ({
 	type: 'component',
+	supportsTiming: true,
 	componentName: 'Star',
 	importName: 'Star',
 	importPath: '@remotion/shapes',
@@ -43,6 +44,8 @@ const composition = ({
 	durationInFrames: number;
 }): Options['element'] => ({
 	type: 'composition',
+	supportsTiming: false,
+	supportsLayout: false,
 	compositionId: 'Intro',
 	compositionFile: 'src/Root.tsx',
 	serializedResolvedPropsWithCustomSchema: '{}',
@@ -92,6 +95,7 @@ test('returns descriptors that addElement() accepts', () => {
 	expect(add(component({width: 100, height: 50}), {dropPosition})).toEqual({
 		element: {
 			type: 'component',
+			supportsTiming: true,
 			componentName: 'Star',
 			importName: 'Star',
 			importPath: '@remotion/shapes',
@@ -107,6 +111,8 @@ test('returns descriptors that addElement() accepts', () => {
 	).toEqual({
 		element: {
 			type: 'composition',
+			supportsTiming: false,
+			supportsLayout: false,
 			compositionId: 'Intro',
 			compositionFile: 'src/Root.tsx',
 			serializedResolvedPropsWithCustomSchema: '{}',

@@ -19,6 +19,7 @@ import {createElement, staticFileValue} from '@remotion/codemods';
 
 const image = createElement({
   component: 'Img',
+  supportsTiming: true,
   importPath: 'remotion',
   props: {src: staticFileValue('photo.png')},
 });

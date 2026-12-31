@@ -22,6 +22,7 @@ const {basicCaptionsElementSource} = CodemodsInternals;
 
 const solid = createElement({
 	component: 'Solid',
+	supportsTiming: true,
 	importPath: 'remotion',
 	props: {
 		width: 1280,
@@ -109,6 +110,7 @@ test('adds a Solid at a timeline frame', () => {
 			project,
 			element: createElement({
 				component: 'Sequence',
+				supportsTiming: true,
 				importPath: 'remotion',
 				props: {
 					from: 42,
