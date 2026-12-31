@@ -1,22 +1,18 @@
-import {EditorInternals, type EditorMarker} from '@remotion/sdk';
+import type {EditorMarker} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
-import {TRANSPARENT, WHITE} from '../../helpers/colors';
+import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {TRANSPARENT} from '../../helpers/colors';
+import {getExternalSourceRevision} from '../../helpers/external-source-changes';
+import {noop} from '../../helpers/noop';
 import {ActivePanelContext} from '../../state/editor-panels';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
-import {
-	useTimelineSelection,
-	type TimelineSelection,
-} from '../Timeline/TimelineSelection';
-import {
-	useStaticSequencePropValue,
-	type StaticSequencePropValueProps,
-} from '../Timeline/TimelineSequencePropItem';
-import {
-	TimelineTextContentField,
-	type InlineTextSession,
-} from '../Timeline/TimelineTextContentField';
-import {useTimelineExpandedTree} from '../Timeline/use-timeline-expanded-tree';
+import {RemTextarea} from '../NewComposition/RemTextarea';
+import {updateSequencePropsSubscription} from '../sequence-props-api';
+import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
+import {useTimelineSelection} from '../Timeline/TimelineSelection';
+import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
+import {keepMarkerComment, type MarkerToRecreate} from './UnsavedMarkerComment';
 
 export const markerCommentTextStyle: React.CSSProperties = {
 	fontFamily: 'sans-serif',
@@ -33,70 +29,169 @@ const commentStyle: React.CSSProperties = {
 	cursor: 'text',
 	padding: 0,
 	minHeight: 18,
+	maxHeight: 160,
+	minWidth: 0,
+	overflowY: 'auto',
+	fieldSizing: 'content',
 };
 
 export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
-const MarkerComment: React.FC<
-	StaticSequencePropValueProps & {readonly session: InlineTextSession}
-> = (props) => {
-	const value = useStaticSequencePropValue(props);
-	return (
-		<TimelineTextContentField
-			{...value}
-			nodePath={props.nodePath}
-			inlineEditor={{
-				style: commentStyle,
-				placeholder: MARKER_COMMENT_PLACEHOLDER,
-				session: props.session,
-			}}
-		/>
-	);
+
+export type DetachedMarkerEdit = {
+	readonly finish: () => void;
+	readonly marker: MarkerToRecreate | null;
 };
 
 export const InlineMarkerEditor: React.FC<{
-	readonly track: EditorMarker['track'];
-	readonly selection: Extract<TimelineSelection, {type: 'marker-prop'}>;
-	readonly session: InlineTextSession;
-}> = ({track, selection, session}) => {
-	const {sequence} = track;
-	const {nodePathInfo} = selection;
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const {tree, propStatuses} = useTimelineExpandedTree({
-		sequence,
-		nodePathInfo,
-		includeTextContent: true,
-		includeSourceControls: true,
-		includeInspectorOnlyFields: true,
-	});
-	const commentStatus = Internals.getPropStatusesCtx(
-		propStatuses,
-		nodePath,
-	)?.children;
-	const {stepBackSelection, selectItems} = useTimelineSelection();
-	const status = commentStatus?.status;
+	readonly track: EditorMarker['track'] | null;
+	readonly comment: string | null;
+	readonly compositionId: string;
+	readonly detached: DetachedMarkerEdit | null;
+}> = ({track, comment, compositionId, detached}) => {
+	const [originalCompositionId] = React.useState(compositionId);
+	const {selectItems, stepBackSelection, getSnapshot} = useTimelineSelection();
+	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
 	const active = useContext(ActivePanelContext);
-	const wasActive = useRef(active);
+	const {takePreview} = useSequencePropPreview();
+	const input = useRef<HTMLTextAreaElement>(null);
+	const clearOnFailure = useRef<() => void>(noop);
+	const latest = useRef({track, previewServerState, takePreview, detached});
+	useLayoutEffect(() => {
+		latest.current = {track, previewServerState, takePreview, detached};
+	}, [track, previewServerState, takePreview, detached]);
 
+	const wasActive = useRef(active);
 	useLayoutEffect(() => {
 		const lostFocus = wasActive.current && !active;
 		wasActive.current = active;
-		if (lostFocus || (status && status !== 'static')) {
-			stepBackSelection(false);
+		if (lostFocus) {
+			if (latest.current.detached) latest.current.detached.finish();
+			else stepBackSelection(false);
 		}
-	}, [active, status, stepBackSelection]);
 
-	const {controls: markerControls} = sequence;
-	if (!markerControls) return null;
+		if (active) {
+			input.current?.scrollIntoView({block: 'nearest'});
+			input.current?.focus();
+			input.current?.select();
+		}
+	}, [active, stepBackSelection]);
 
-	const comment = tree.find(
-		(node) => node.kind === 'field' && node.field?.key === 'children',
-	);
+	useLayoutEffect(() => {
+		const element = input.current;
+		const file =
+			latest.current.track?.nodePathInfo?.sequenceSubscriptionKey.absolutePath;
+		const initialRevision = file ? getExternalSourceRevision(file) : null;
+		const save = async (value: string) => {
+			const {track: target, previewServerState: connection} = latest.current;
+			const nodePath = target?.nodePathInfo?.sequenceSubscriptionKey;
+			const controls = target?.sequence.controls;
+			const marker = target?.sequence.marker;
+			if (
+				!nodePath ||
+				!controls ||
+				!marker ||
+				connection.type !== 'connected'
+			) {
+				throw new Error('The original marker is unavailable.');
+			}
 
-	const returnToMarker = () => {
-		selectItems([EditorInternals.getOwningMarker(selection)], {
-			revealInInspector: true,
-		});
-	};
+			const {absolutePath, sequenceKeys, effectKeys} = nodePath;
+			const {clientId} = connection;
+			const revision = getExternalSourceRevision(absolutePath);
+			if (revision !== initialRevision) {
+				const result = await updateSequencePropsSubscription({
+					subscription: {
+						clientId,
+						fileName: absolutePath,
+						nodePath,
+						sequenceKeys,
+						assetKeys: [],
+						effectKeys,
+					},
+					effects: effectKeys,
+				});
+				const props = result.success
+					? Internals.evaluateSourcePropStatuses(
+							result.status.props,
+							nodePath.videoConfigValues,
+						)
+					: null;
+				if (
+					!result.success ||
+					getExternalSourceRevision(absolutePath) !== revision ||
+					Internals.makeSequencePropsSubscriptionKey(result.nodePath) !==
+						Internals.makeSequencePropsSubscriptionKey(nodePath) ||
+					props?.children?.status !== 'static' ||
+					(props.children.codeValue ?? '') !== (comment ?? '') ||
+					(props.from?.status === 'static' &&
+						props.from.codeValue !== target.localStart) ||
+					(props.durationInFrames?.status === 'static' &&
+						(props.durationInFrames.codeValue ?? 1) !==
+							marker.durationInFrames) ||
+					(props.name?.status === 'static' &&
+						(props.name.codeValue ?? '') !== target.sequence.displayName) ||
+					(props.color?.status === 'static' &&
+						(props.color.codeValue ?? Internals.DEFAULT_MARKER_COLOR) !==
+							marker.color)
+				)
+					throw new Error('The marker changed while you were editing.');
+			}
+
+			const preview = latest.current.takePreview();
+			preview.setDragOverrides(
+				nodePath,
+				'children',
+				Internals.makeStaticDragOverride(value),
+			);
+			try {
+				const response = await saveSequencePropsWithResult({
+					changes: [
+						{
+							fileName: absolutePath,
+							nodePath,
+							fieldKey: 'children',
+							value,
+							defaultValue: null,
+							schema: controls.schema,
+						},
+					],
+					effectChanges: null,
+					addedKeyframes: null,
+					movedKeyframes: null,
+					setPropStatuses: propStatuses.current[
+						Internals.makeSequencePropsSubscriptionKey(nodePath)
+					]
+						? preview.setPropStatuses
+						: noop,
+					clientId,
+					actionLabel: 'Comment Change',
+				});
+				if (!response?.canUpdate)
+					throw new Error('The marker is no longer editable.');
+				preview.acknowledge(response);
+			} catch (error) {
+				preview.fail();
+				throw error;
+			}
+		};
+
+		return () => {
+			if (!element || element.value === (comment ?? '')) return;
+			const {value} = element;
+			const clearSelection = clearOnFailure.current;
+			const marker = latest.current.detached?.marker ?? null;
+			save(value).catch((error) => {
+				clearSelection();
+				keepMarkerComment({
+					compositionId: originalCompositionId,
+					marker,
+					value,
+					reason: error instanceof Error ? error.message : String(error),
+				});
+			});
+		};
+	}, [comment, originalCompositionId, propStatuses]);
 
 	return (
 		<div
@@ -106,57 +201,53 @@ export const InlineMarkerEditor: React.FC<{
 				paddingInline: INSPECTOR_CONTROL_PADDING,
 				paddingBottom: INSPECTOR_CONTROL_PADDING,
 			}}
-			onKeyDownCapture={(event) => {
-				if (!(event.target instanceof HTMLTextAreaElement)) return;
-				if (
-					event.nativeEvent.isComposing ||
-					event.nativeEvent.keyCode === 229
-				) {
-					event.stopPropagation();
-					return;
-				}
-
-				if (event.key !== 'Enter') return;
-				event.stopPropagation();
-				if (event.shiftKey || event.altKey) return;
-
-				event.preventDefault();
-				returnToMarker();
-			}}
-			onKeyDown={(event) => {
-				if (
-					event.target instanceof HTMLTextAreaElement &&
-					event.key === 'Escape'
-				) {
-					event.preventDefault();
-					event.stopPropagation();
-					returnToMarker();
-				}
-			}}
 		>
-			{comment?.kind === 'field' &&
-			comment.field &&
-			commentStatus?.status === 'static' ? (
-				<MarkerComment
-					session={session}
-					field={{...comment.field, description: 'Comment'}}
-					fileName={nodePath.absolutePath}
-					nodePath={nodePath}
-					schema={markerControls.schema}
-					propStatus={commentStatus}
-				/>
-			) : (
-				<div
-					style={{
-						...markerCommentTextStyle,
-						color: WHITE,
-						whiteSpace: 'pre-wrap',
-						overflowWrap: 'anywhere',
-					}}
-				>
-					{sequence.marker?.children ?? sequence.displayName}
-				</div>
-			)}
+			<RemTextarea
+				ref={input}
+				aria-label="Comment"
+				indentWithTab={false}
+				small
+				status="ok"
+				placeholder={MARKER_COMMENT_PLACEHOLDER}
+				style={commentStyle}
+				defaultValue={comment ?? ''}
+				onDoubleClick={(event) => event.stopPropagation()}
+				onBlur={() => {
+					if (detached) detached.finish();
+					else if (getSnapshot().selectedItems[0]?.type === 'marker-prop')
+						stepBackSelection(false);
+				}}
+				onKeyDownCapture={(event) => {
+					if (
+						event.nativeEvent.isComposing ||
+						event.nativeEvent.keyCode === 229
+					) {
+						event.stopPropagation();
+
+						return;
+					}
+
+					if (event.key !== 'Enter' && event.key !== 'Escape') return;
+					event.stopPropagation();
+					if (event.key === 'Enter' && (event.shiftKey || event.altKey)) return;
+					event.preventDefault();
+					if (event.key === 'Escape') event.currentTarget.value = comment ?? '';
+					if (detached) {
+						detached.finish();
+						return;
+					}
+
+					const marker = track?.nodePathInfo
+						? {type: 'marker' as const, nodePathInfo: track.nodePathInfo}
+						: null;
+					clearOnFailure.current = () => {
+						if (marker && getSnapshot().selectedItems[0] === marker)
+							selectItems([]);
+					};
+
+					selectItems(marker ? [marker] : [], {revealInInspector: true});
+				}}
+			/>
 		</div>
 	);
 };

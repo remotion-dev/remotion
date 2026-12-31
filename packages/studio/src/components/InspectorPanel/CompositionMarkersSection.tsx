@@ -15,6 +15,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_50,
 } from '../../helpers/colors';
+import {getExternalSourceRevision} from '../../helpers/external-source-changes';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVER_GROUP_CLASS_NAME,
@@ -58,7 +59,6 @@ import {
 	useTimelineSelection,
 	useTimelineSelectionCanSelect,
 } from '../Timeline/TimelineSelection';
-import type {InlineTextSession} from '../Timeline/TimelineTextContentField';
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useAddMarker} from '../Timeline/use-add-marker';
 import {
@@ -74,11 +74,16 @@ import {
 	inspectorActionIconContainerStyle,
 } from './common';
 import {
+	type DetachedMarkerEdit,
 	InlineMarkerEditor,
 	MARKER_COMMENT_PLACEHOLDER,
 	markerCommentTextStyle,
 } from './InlineMarkerEditor';
 import {sectionHeaderActionIcon, sectionHeaderActionStyle} from './styles';
+import {
+	UnsavedMarkerComment,
+	useUnsavedMarkerComments,
+} from './UnsavedMarkerComment';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const row: React.CSSProperties = {
@@ -158,11 +163,12 @@ const timecode: React.CSSProperties = {
 const useInspectorMarkers = () => {
 	const {calculation, videoConfig} = useTimelineModel();
 	const insertions = usePendingMarkerInsertions();
+	const drafts = useUnsavedMarkerComments(videoConfig?.id ?? null);
 	const timelineRefs = useTimelineRefs();
 	const canSelect = useTimelineSelectionCanSelect();
 	const {showFrames} = useContext(TimelineTickFormatContext);
 
-	return useMemo(() => {
+	const markers = useMemo(() => {
 		if (!videoConfig || isCompositionStill(videoConfig)) return [];
 		const {durationInFrames, fps} = videoConfig;
 		return getMarkersWithPending(
@@ -176,15 +182,18 @@ const useInspectorMarkers = () => {
 				canSelect && nodePathInfo
 					? {type: 'marker' as const, nodePathInfo}
 					: null;
-			const times = getMarkerNavigation(
+			const timedMarker =
 				marker.track === null
 					? {...marker, endFrame: from + marker.durationInFrames - 1}
-					: marker,
+					: marker;
+			const times = getMarkerNavigation(
+				timedMarker,
 				durationInFrames,
 				timelineRefs,
 			);
 			return {
-				...marker,
+				...timedMarker,
+				compositionId: videoConfig.id,
 				index,
 				selection,
 				buttonRef: React.createRef<HTMLButtonElement>(),
@@ -200,14 +209,33 @@ const useInspectorMarkers = () => {
 		timelineRefs,
 		videoConfig,
 	]);
+
+	return {markers, drafts, compositionId: videoConfig?.id};
 };
 
+type InspectorMarker = ReturnType<
+	typeof useInspectorMarkers
+>['markers'][number];
+
+const matchesMarker = (marker: InspectorMarker, original: InspectorMarker) =>
+	marker.selection?.nodePathInfo.sequenceSubscriptionKey.absolutePath ===
+		original.selection?.nodePathInfo.sequenceSubscriptionKey.absolutePath &&
+	marker.track?.localStart === original.track?.localStart &&
+	marker.durationInFrames === original.durationInFrames &&
+	marker.name === original.name &&
+	marker.children === original.children &&
+	marker.color === original.color;
+
 const MarkerRow: React.FC<{
-	readonly marker: ReturnType<typeof useInspectorMarkers>[number];
-	readonly session: InlineTextSession | null;
+	readonly marker: InspectorMarker;
+	readonly rowIndex: number;
+	readonly editing: boolean;
+	readonly detached: DetachedMarkerEdit | null;
 	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
 	readonly canEdit: boolean;
-}> = React.memo(({marker, getMarkerMenuItems, canEdit, session}) => {
+}> = React.memo((props) => {
+	const {marker, rowIndex, getMarkerMenuItems, canEdit, editing, detached} =
+		props;
 	const {
 		buttonRef,
 		track,
@@ -234,8 +262,6 @@ const MarkerRow: React.FC<{
 			propStatuses,
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)?.children?.status === 'static';
-	const editing =
-		canEditMarker && commentSelection !== null && session !== null;
 	const content = comment ?? name;
 	const text = content ?? MARKER_COMMENT_PLACEHOLDER;
 	const rowStyle = selected && !commentSelection ? selectedRow : row;
@@ -244,7 +270,7 @@ const MarkerRow: React.FC<{
 		if (single) {
 			rowRef.current?.scrollIntoView({block: 'nearest'});
 		}
-	}, [single, editing, marker.index]);
+	}, [single, editing, rowIndex]);
 
 	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
@@ -401,11 +427,12 @@ const MarkerRow: React.FC<{
 					</ClippedTextTooltip>
 				)}
 			</ContextMenu>
-			{editing && track ? (
+			{editing ? (
 				<InlineMarkerEditor
 					track={track}
-					session={session}
-					selection={commentSelection}
+					comment={comment}
+					compositionId={marker.compositionId}
+					detached={detached}
 				/>
 			) : null}
 		</div>
@@ -415,7 +442,7 @@ const MarkerRow: React.FC<{
 export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {getCurrentFrame} = useTimelineRefs();
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
-	const markers = useInspectorMarkers();
+	const {markers, drafts, compositionId} = useInspectorMarkers();
 	const getMarkerMenuItems = useMarkerContextMenu();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canEdit =
@@ -434,24 +461,147 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		'composition-markers',
 	);
 	const selection = selectedItems.find(EditorInternals.isMarkerSelection);
-	const editRevision =
-		selection?.type === 'marker-prop' ? getPanelSelectionRevision() : null;
-	const session = useMemo((): InlineTextSession | null => {
-		if (editRevision === null) return null;
-		return {
-			draft: null,
-			isRemapping: (path) => {
-				const current = getSnapshot().selectedItems[0];
-				return (
-					current?.type === 'marker-prop' &&
-					editRevision === getPanelSelectionRevision() &&
-					Internals.makeSequencePropsSubscriptionKey(
-						current.nodePathInfo.sequenceSubscriptionKey,
-					) !== Internals.makeSequencePropsSubscriptionKey(path)
-				);
-			},
-		};
-	}, [getSnapshot, getPanelSelectionRevision, editRevision]);
+	const revision = getPanelSelectionRevision();
+	const [remappedRow, setRemappedRow] = React.useState<{
+		readonly markerId: string;
+		readonly key: string;
+	} | null>(null);
+	const [edit, setEdit] = React.useState<{
+		readonly key: string;
+		readonly waitingForMatch: boolean;
+		readonly revision: number;
+		readonly markerCount: number;
+		readonly marker: InspectorMarker;
+		readonly unique: boolean;
+		readonly sourceRevision: number;
+	} | null>(null);
+	if (
+		edit?.revision !== revision ||
+		edit.marker.compositionId !== compositionId
+	) {
+		const marker =
+			selection?.type === 'marker-prop'
+				? markers.find((item) => item.selection && isSelected(item.selection))
+				: null;
+		if (canEdit && marker?.track?.sequence.controls && marker.selection) {
+			setEdit({
+				revision,
+				key:
+					remappedRow?.markerId === marker.markerId
+						? remappedRow.key
+						: marker.markerId,
+				waitingForMatch: false,
+				markerCount: markers.length,
+				marker,
+				unique:
+					markers.filter((item) => matchesMarker(item, marker)).length === 1,
+				sourceRevision: getExternalSourceRevision(
+					marker.selection.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+				),
+			});
+		} else if (edit) {
+			setEdit(null);
+		}
+	}
+
+	let rows = markers;
+	let detached: DetachedMarkerEdit | null = null;
+	let editingRow: InspectorMarker | null = null;
+	if (edit && edit.marker.selection) {
+		const matches =
+			selection?.type === 'marker-prop' || edit.waitingForMatch
+				? markers.filter((item) => matchesMarker(item, edit.marker))
+				: [];
+		if (edit.unique && matches.length === 1) {
+			editingRow = matches[0];
+		} else if (
+			getExternalSourceRevision(
+				edit.marker.selection.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+			) === edit.sourceRevision
+		) {
+			editingRow =
+				matches.find((item) => item.selection && isSelected(item.selection)) ??
+				null;
+		}
+
+		if (!editingRow) {
+			editingRow = {...edit.marker, selection: null, track: null};
+			rows = markers.slice();
+			rows.splice(edit.marker.index, 0, editingRow);
+			const {from, endFrame, name, color} = edit.marker;
+			const durationInFrames = endFrame - from + 1;
+			detached = {
+				finish: () => setEdit(null),
+				marker:
+					edit.unique &&
+					markers.length < edit.markerCount &&
+					Number.isInteger(from) &&
+					from >= 0 &&
+					Number.isInteger(durationInFrames) &&
+					durationInFrames > 0
+						? {from, durationInFrames, name, color}
+						: null,
+			};
+		}
+	}
+
+	useLayoutEffect(() => {
+		if (
+			!edit ||
+			!editingRow ||
+			getPanelSelectionRevision() !== edit.revision ||
+			getSnapshot().selectedItems[0] !== selection
+		)
+			return;
+		if (editingRow.selection) {
+			if (isSelected(editingRow.selection)) return;
+			selectItems([
+				{
+					type: 'marker-prop',
+					key: 'children',
+					nodePathInfo: editingRow.selection.nodePathInfo,
+				},
+			]);
+		} else {
+			if (!selection) return;
+			selectItems([]);
+		}
+
+		setEdit({
+			...edit,
+			revision: getPanelSelectionRevision(),
+			waitingForMatch: !editingRow.selection,
+		});
+	}, [
+		edit,
+		editingRow,
+		selection,
+		isSelected,
+		selectItems,
+		getSnapshot,
+		getPanelSelectionRevision,
+	]);
+
+	if (edit && editingRow && !detached) {
+		if (edit.key === editingRow.markerId) {
+			if (remappedRow) setRemappedRow(null);
+		} else if (
+			remappedRow?.markerId !== editingRow.markerId ||
+			remappedRow.key !== edit.key
+		) {
+			setRemappedRow({
+				markerId: editingRow.markerId,
+				key: edit.key,
+			});
+		}
+	}
+
+	const preservedRow =
+		editingRow ??
+		(remappedRow &&
+			markers.find((item) => item.markerId === remappedRow.markerId));
+	const preservedKey = edit?.key ?? remappedRow?.key;
+
 	const selectedKey = selection ? getTimelineSelectionKey(selection) : null;
 	const canNavigate =
 		expanded && selectedItems.length === 1 && selection?.type === 'marker';
@@ -463,6 +613,16 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 
 		lastSelection.current = selectedKey;
 	}, [selectedKey, expanded, setExpanded]);
+
+	const headerRef = useRef<HTMLDivElement>(null);
+	const lastDraftCount = useRef(drafts.length);
+	useLayoutEffect(() => {
+		if (drafts.length > lastDraftCount.current && !selection) {
+			headerRef.current?.scrollIntoView({block: 'nearest'});
+		}
+
+		lastDraftCount.current = drafts.length;
+	}, [drafts.length, selection]);
 
 	const focusedMarker = useRef<HTMLButtonElement | null>(null);
 	useLayoutEffect(() => {
@@ -534,16 +694,21 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		};
 	}, [canNavigate, isSelected, keybindings, markers, selectItems]);
 
-	if (!canShowAddMarker && markers.length === 0) return null;
+	if (!canShowAddMarker && rows.length === 0 && drafts.length === 0)
+		return null;
 
 	return (
 		<InspectorSection
 			expanded={expanded}
-			headerRef={null}
+			headerRef={headerRef}
 			header={
 				<ContextMenu getItems={getMarkerSectionMenuItems}>
 					<CollapsibleInspectorSectionHeader
-						action={null}
+						action={
+							!expanded && drafts.length > 0 ? (
+								<span style={timecode}>{drafts.length} unsaved</span>
+							) : null
+						}
 						expanded={expanded}
 						label="Markers"
 						onToggle={() => setExpanded(!expanded)}
@@ -552,18 +717,43 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 			}
 		>
 			<InspectorQuickActionsSection>
+				{drafts.map((draft) => {
+					const {marker} = draft;
+					return (
+						<UnsavedMarkerComment
+							key={draft.id}
+							draft={draft}
+							onRecreate={
+								marker &&
+								canAddMarker &&
+								!markers.some((item) => item.from === marker.from)
+									? () =>
+											addMarker({
+												...marker,
+												children: draft.value,
+												rulerPreviewId: null,
+											})
+									: null
+							}
+						/>
+					);
+				})}
 				<TimelineSelectionOrderProvider
 					items={markers.flatMap((marker) => marker.selection ?? [])}
 				>
-					{markers.map((marker) => (
+					{rows.map((marker, index) => (
 						<MarkerRow
-							key={marker.markerId}
-							marker={marker}
-							session={
-								session && marker.selection && isSelected(marker.selection)
-									? session
-									: null
+							key={
+								marker === preservedRow
+									? preservedKey
+									: marker.markerId === preservedKey
+										? `replaced-${marker.markerId}`
+										: marker.markerId
 							}
+							marker={marker}
+							rowIndex={drafts.length + index}
+							editing={marker === editingRow}
+							detached={marker === editingRow ? detached : null}
 							getMarkerMenuItems={getMarkerMenuItems}
 							canEdit={canEdit}
 						/>
