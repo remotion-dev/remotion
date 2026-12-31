@@ -2,18 +2,17 @@ import type {EditorMarker} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {TRANSPARENT, WHITE} from '../../helpers/colors';
+import {TRANSPARENT} from '../../helpers/colors';
 import {getExternalSourceRevision} from '../../helpers/external-source-changes';
 import {noop} from '../../helpers/noop';
 import {ActivePanelContext} from '../../state/editor-panels';
-import {Button} from '../Button';
 import {INSPECTOR_CONTROL_PADDING} from '../InspectorPanelLayout';
 import {RemTextarea} from '../NewComposition/RemTextarea';
-import {showNotification} from '../Notifications/NotificationCenter';
 import {updateSequencePropsSubscription} from '../sequence-props-api';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {useTimelineSelection} from '../Timeline/TimelineSelection';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
+import {keepMarkerComment} from './UnsavedMarkerComment';
 
 export const markerCommentTextStyle: React.CSSProperties = {
 	fontFamily: 'sans-serif',
@@ -38,66 +37,13 @@ const commentStyle: React.CSSProperties = {
 
 export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
 
-const recoverDraft = (value: string, reason: string) => {
-	const textStyle = {...markerCommentTextStyle, color: WHITE};
-	const notification = showNotification(
-		<div
-			style={{
-				...textStyle,
-				pointerEvents: 'auto',
-				width: 340,
-				display: 'flex',
-				flexDirection: 'column',
-				gap: 6,
-			}}
-		>
-			<div style={{...textStyle, fontWeight: 600}}>Could not save comment</div>
-			<div style={textStyle}>
-				This can happen if the marker changes or is deleted, the server
-				disconnects, or the file is read-only.
-			</div>
-			Copy your draft, then reopen or recreate the marker and paste it in.
-			<RemTextarea
-				aria-label="Unsaved comment"
-				indentWithTab={false}
-				readOnly
-				small
-				status="ok"
-				defaultValue={value}
-				onFocus={(event) => event.currentTarget.select()}
-			/>
-			<div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
-				<details
-					style={{
-						...textStyle,
-						flex: 1,
-						overflowWrap: 'anywhere',
-						maxHeight: 120,
-						overflowY: 'auto',
-					}}
-				>
-					<summary style={{...textStyle, cursor: 'default'}}>
-						Error details
-					</summary>
-					{reason}
-				</details>
-				<Button
-					size="compact"
-					style={{color: WHITE}}
-					onClick={() => notification.dismiss()}
-				>
-					Dismiss
-				</Button>
-			</div>
-		</div>,
-		null,
-	);
-};
-
 export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'] | null;
 	readonly comment: string | null;
-}> = ({track, comment}) => {
+	readonly compositionId: string;
+	readonly time: string;
+}> = ({track, comment, compositionId, time}) => {
+	const [original] = React.useState({compositionId, time});
 	const {selectItems, stepBackSelection, getSnapshot} = useTimelineSelection();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
@@ -227,13 +173,14 @@ export const InlineMarkerEditor: React.FC<{
 			const clearSelection = clearOnFailure.current;
 			save(value).catch((error) => {
 				clearSelection();
-				recoverDraft(
+				keepMarkerComment({
+					...original,
 					value,
-					error instanceof Error ? error.message : String(error),
-				);
+					reason: error instanceof Error ? error.message : String(error),
+				});
 			});
 		};
-	}, [comment, propStatuses]);
+	}, [comment, original, propStatuses]);
 
 	return (
 		<div

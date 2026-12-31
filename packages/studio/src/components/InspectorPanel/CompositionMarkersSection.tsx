@@ -79,6 +79,10 @@ import {
 	markerCommentTextStyle,
 } from './InlineMarkerEditor';
 import {sectionHeaderActionIcon, sectionHeaderActionStyle} from './styles';
+import {
+	UnsavedMarkerComment,
+	useUnsavedMarkerComments,
+} from './UnsavedMarkerComment';
 import {useInspectorSectionExpanded} from './use-inspector-section-expanded';
 
 const row: React.CSSProperties = {
@@ -158,11 +162,12 @@ const timecode: React.CSSProperties = {
 const useInspectorMarkers = () => {
 	const {calculation, videoConfig} = useTimelineModel();
 	const insertions = usePendingMarkerInsertions();
+	const drafts = useUnsavedMarkerComments(videoConfig?.id ?? null);
 	const timelineRefs = useTimelineRefs();
 	const canSelect = useTimelineSelectionCanSelect();
 	const {showFrames} = useContext(TimelineTickFormatContext);
 
-	return useMemo(() => {
+	const markers = useMemo(() => {
 		if (!videoConfig || isCompositionStill(videoConfig)) return [];
 		const {durationInFrames, fps} = videoConfig;
 		return getMarkersWithPending(
@@ -185,6 +190,7 @@ const useInspectorMarkers = () => {
 			);
 			return {
 				...marker,
+				compositionId: videoConfig.id,
 				index,
 				selection,
 				buttonRef: React.createRef<HTMLButtonElement>(),
@@ -200,9 +206,13 @@ const useInspectorMarkers = () => {
 		timelineRefs,
 		videoConfig,
 	]);
+
+	return {markers, drafts};
 };
 
-type InspectorMarker = ReturnType<typeof useInspectorMarkers>[number];
+type InspectorMarker = ReturnType<
+	typeof useInspectorMarkers
+>['markers'][number];
 
 const matchesMarker = (marker: InspectorMarker, original: InspectorMarker) =>
 	marker.selection?.nodePathInfo.sequenceSubscriptionKey.absolutePath ===
@@ -215,10 +225,11 @@ const matchesMarker = (marker: InspectorMarker, original: InspectorMarker) =>
 
 const MarkerRow: React.FC<{
 	readonly marker: InspectorMarker;
+	readonly rowIndex: number;
 	readonly editing: boolean;
 	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
 	readonly canEdit: boolean;
-}> = React.memo(({marker, getMarkerMenuItems, canEdit, editing}) => {
+}> = React.memo(({marker, rowIndex, getMarkerMenuItems, canEdit, editing}) => {
 	const {
 		buttonRef,
 		track,
@@ -253,7 +264,7 @@ const MarkerRow: React.FC<{
 		if (single) {
 			rowRef.current?.scrollIntoView({block: 'nearest'});
 		}
-	}, [single, editing, marker.index]);
+	}, [single, editing, rowIndex]);
 
 	const getMenu = (menuType: 'inspector' | 'color'): ComboboxValue[] => {
 		if (!track) return [];
@@ -410,7 +421,14 @@ const MarkerRow: React.FC<{
 					</ClippedTextTooltip>
 				)}
 			</ContextMenu>
-			{editing ? <InlineMarkerEditor track={track} comment={comment} /> : null}
+			{editing ? (
+				<InlineMarkerEditor
+					track={track}
+					comment={comment}
+					compositionId={marker.compositionId}
+					time={time}
+				/>
+			) : null}
 		</div>
 	);
 });
@@ -418,7 +436,7 @@ const MarkerRow: React.FC<{
 export const CompositionMarkersSection: React.FC = React.memo(() => {
 	const {getCurrentFrame} = useTimelineRefs();
 	const {canShowAddMarker, canAddMarker, addMarker} = useAddMarker();
-	const markers = useInspectorMarkers();
+	const {markers, drafts} = useInspectorMarkers();
 	const getMarkerMenuItems = useMarkerContextMenu();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canEdit =
@@ -529,6 +547,16 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		lastSelection.current = selectedKey;
 	}, [selectedKey, expanded, setExpanded]);
 
+	const headerRef = useRef<HTMLDivElement>(null);
+	const lastDraftCount = useRef(drafts.length);
+	useLayoutEffect(() => {
+		if (drafts.length > lastDraftCount.current && !selection) {
+			headerRef.current?.scrollIntoView({block: 'nearest'});
+		}
+
+		lastDraftCount.current = drafts.length;
+	}, [drafts.length, selection]);
+
 	const focusedMarker = useRef<HTMLButtonElement | null>(null);
 	useLayoutEffect(() => {
 		const previous = focusedMarker.current;
@@ -599,16 +627,21 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 		};
 	}, [canNavigate, isSelected, keybindings, markers, selectItems]);
 
-	if (!canShowAddMarker && rows.length === 0) return null;
+	if (!canShowAddMarker && rows.length === 0 && drafts.length === 0)
+		return null;
 
 	return (
 		<InspectorSection
 			expanded={expanded}
-			headerRef={null}
+			headerRef={headerRef}
 			header={
 				<ContextMenu getItems={getMarkerSectionMenuItems}>
 					<CollapsibleInspectorSectionHeader
-						action={null}
+						action={
+							!expanded && drafts.length > 0 ? (
+								<span style={timecode}>{drafts.length} unsaved</span>
+							) : null
+						}
 						expanded={expanded}
 						label="Markers"
 						onToggle={() => setExpanded(!expanded)}
@@ -617,15 +650,19 @@ export const CompositionMarkersSection: React.FC = React.memo(() => {
 			}
 		>
 			<InspectorQuickActionsSection>
+				{drafts.map((draft) => (
+					<UnsavedMarkerComment key={draft.id} draft={draft} />
+				))}
 				<TimelineSelectionOrderProvider
 					items={markers.flatMap((marker) => marker.selection ?? [])}
 				>
-					{rows.map((marker) => (
+					{rows.map((marker, index) => (
 						<MarkerRow
 							key={
 								marker === editingRow ? `editing-${edit?.key}` : marker.markerId
 							}
 							marker={marker}
+							rowIndex={drafts.length + index}
 							editing={marker === editingRow}
 							getMarkerMenuItems={getMarkerMenuItems}
 							canEdit={canEdit}
