@@ -1,6 +1,6 @@
 import React from 'react';
 import {Internals} from 'remotion';
-import {WHITE, WHITE_ALPHA_05} from '../../helpers/colors';
+import {LIGHT_TEXT, WHITE_ALPHA_05} from '../../helpers/colors';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
 import {Button} from '../Button';
 import {
@@ -41,7 +41,7 @@ const textStyle: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	fontSize: 13,
 	lineHeight: '18px',
-	color: WHITE,
+	color: LIGHT_TEXT,
 };
 
 const container: React.CSSProperties = {
@@ -96,7 +96,6 @@ export const UnsavedMarkerComment: React.FC<{
 				</details>
 				<Button
 					size="compact"
-					style={{color: WHITE}}
 					onClick={() =>
 						setSnapshot({
 							drafts: store
