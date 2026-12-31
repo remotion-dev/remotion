@@ -5,10 +5,9 @@ import {importNodeModule} from './import-node-module';
 import {
 	getHostedModelId,
 	getModelInfo,
-	getWhisperWebGpuDtype,
+	getWhisperModelOptions,
 	type WhisperWebGpuModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type WhisperModelDownloadProgress = {
 	file: string | null;
@@ -35,7 +34,9 @@ export const downloadWhisperModel = async ({
 	signal?.throwIfAborted();
 	const totalBytes = getModelInfo(model).webGpuDownloadSize;
 	const hostedModelId = getHostedModelId(model);
-	const result = await withRemotionModelHost(async ({env, ModelRegistry}) => {
+	try {
+		const {AutoTokenizer, env, ModelRegistry} =
+			await import('@huggingface/transformers');
 		signal?.throwIfAborted();
 		const cache = env.useCustomCache
 			? env.customCache
@@ -49,10 +50,7 @@ export const downloadWhisperModel = async ({
 			);
 		}
 
-		const registryOptions = {
-			device: 'webgpu' as const,
-			dtype: getWhisperWebGpuDtype(model),
-		};
+		const registryOptions = getWhisperModelOptions(model);
 		const cacheStatus = await ModelRegistry.is_pipeline_cached_files(
 			'automatic-speech-recognition',
 			hostedModelId,
@@ -66,6 +64,7 @@ export const downloadWhisperModel = async ({
 				loadedBytes: totalBytes,
 				totalBytes,
 			});
+			signal?.throwIfAborted();
 			return {alreadyDownloaded: true};
 		}
 
@@ -81,14 +80,37 @@ export const downloadWhisperModel = async ({
 
 		emitProgress(null);
 
+		const {remoteHost, remotePathTemplate} = registryOptions.env;
+		const modelUrl = `${remoteHost}${remotePathTemplate.replace('{model}', hostedModelId)}`;
 		for (const {file, cached} of cacheStatus.files) {
 			signal?.throwIfAborted();
 			if (cached) {
 				continue;
 			}
 
-			const url = `${env.remoteHost}${env.remotePathTemplate.replace('{model}', hostedModelId)}${file}`;
-			// Transformers.js 4.2.0 keys browser caches by URL and its FileCache by model/file.
+			// Transformers.js versions the tokenizer config differently in browser
+			// and filesystem caches. Let it refresh this file without loading ONNX.
+			if (file === 'tokenizer_config.json') {
+				const previousBytes = loadedBytes;
+				await AutoTokenizer.from_pretrained(hostedModelId, {
+					env: signal
+						? {
+								...registryOptions.env,
+								fetch: (input, init) => env.fetch(input, {...init, signal}),
+							}
+						: registryOptions.env,
+					progress_callback: (event) => {
+						if (event.status === 'progress' && event.file === file) {
+							loadedBytes = previousBytes + event.loaded;
+							emitProgress(file);
+						}
+					},
+				});
+				continue;
+			}
+
+			const url = `${modelUrl}${file}`;
+			// Transformers.js keys browser caches by URL and its FileCache by model/file.
 			const cacheKey = cache === null ? `${hostedModelId}/${file}` : url;
 			const response = await env.fetch(url, {signal});
 			if (!response.ok || response.body === null) {
@@ -186,11 +208,10 @@ export const downloadWhisperModel = async ({
 			loadedBytes: totalBytes,
 			totalBytes,
 		});
+		signal?.throwIfAborted();
 		return {alreadyDownloaded: false};
-	}).catch((error) => {
+	} catch (error) {
 		signal?.throwIfAborted();
 		throw error;
-	});
-	signal?.throwIfAborted();
-	return result;
+	}
 };

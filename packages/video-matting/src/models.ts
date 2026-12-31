@@ -70,3 +70,16 @@ export const getHostedVideoMattingModelId = (
 ): string => {
 	return HOSTED_MODEL_IDS[model];
 };
+
+export const getVideoMattingModelOptions = (
+	modelInfo: InternalVideoMattingModelInfo,
+) => {
+	return {
+		device: 'webgpu' as const,
+		dtype: modelInfo.dtype,
+		env: {
+			remoteHost: 'https://remotion.media/',
+			remotePathTemplate: 'models/{model}/',
+		},
+	};
+};

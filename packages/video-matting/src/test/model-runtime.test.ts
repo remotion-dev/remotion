@@ -8,9 +8,6 @@ let initializationCount = 0;
 let initializationStarted: ((count: number) => void) | null = null;
 let initializationGate: Promise<void> | null = null;
 let initializationOptions: Record<string, unknown> | null = null;
-let initializationEnvironment:
-	| {remoteHost: string; remotePathTemplate: string}
-	| undefined;
 const initializedModelIds: string[] = [];
 const initializedProcessorModelIds: string[] = [];
 let pipelineRunCount = 0;
@@ -21,9 +18,6 @@ let cacheCheck:
 	| undefined;
 let cacheClear:
 	| {task: string; modelId: string; options: Record<string, unknown>}
-	| undefined;
-let cacheCheckEnvironment:
-	| {remoteHost: string; remotePathTemplate: string}
 	| undefined;
 const downloadedFiles = new Map<string, Response>();
 const requestedFiles: string[] = [];
@@ -50,17 +44,10 @@ const originalTransformersEnvironment = {
 	},
 };
 const transformersEnvironment = {...originalTransformersEnvironment};
-const preexistingWhisperModelHostState = {
-	activeOperations: 0,
-	previousRemoteConfiguration: null as
-		| typeof originalTransformersEnvironment
-		| null,
+const expectedModelHost = {
+	remoteHost: 'https://remotion.media/',
+	remotePathTemplate: 'models/{model}/',
 };
-Object.defineProperty(
-	transformersEnvironment,
-	Symbol.for('@remotion/whisper-webgpu/model-host-state'),
-	{value: preexistingWhisperModelHostState},
-);
 
 function BackgroundRemovalPipeline() {
 	livePipelineCount++;
@@ -94,10 +81,6 @@ mock.module('@huggingface/transformers', () => ({
 			initializationCount++;
 			initializedModelIds.push(modelId);
 			initializationOptions = options;
-			initializationEnvironment = {
-				remoteHost: transformersEnvironment.remoteHost,
-				remotePathTemplate: transformersEnvironment.remotePathTemplate,
-			};
 			initializationStarted?.(initializationCount);
 			await initializationGate;
 			const onProgress = options.progress_callback as
@@ -112,14 +95,20 @@ mock.module('@huggingface/transformers', () => ({
 		},
 	},
 	AutoProcessor: {
-		from_pretrained: (modelId: string) => {
+		from_pretrained: (modelId: string, options: Record<string, unknown>) => {
+			expect(options.env).toEqual(expectedModelHost);
 			initializedProcessorModelIds.push(modelId);
 			return Promise.resolve({});
 		},
 	},
 	BackgroundRemovalPipeline,
 	ModelRegistry: {
-		is_pipeline_cached_files: () => {
+		is_pipeline_cached_files: (
+			_task: string,
+			_modelId: string,
+			options: Record<string, unknown>,
+		) => {
+			expect(options.env).toEqual(expectedModelHost);
 			const files = ['config.json', 'onnx/model.onnx'].map((file) => ({
 				file,
 				cached: transformersEnvironment.useFSCache
@@ -149,10 +138,6 @@ mock.module('@huggingface/transformers', () => ({
 			options: Record<string, unknown>,
 		) => {
 			cacheCheck = {task, modelId, options};
-			cacheCheckEnvironment = {
-				remoteHost: transformersEnvironment.remoteHost,
-				remotePathTemplate: transformersEnvironment.remotePathTemplate,
-			};
 			return Promise.resolve(
 				transformersEnvironment.useFSCache
 					? ['config.json', 'onnx/model.onnx'].every((file) =>
@@ -177,7 +162,6 @@ beforeEach(async () => {
 	initializationStarted = null;
 	initializationGate = null;
 	initializationOptions = null;
-	initializationEnvironment = undefined;
 	initializedModelIds.length = 0;
 	initializedProcessorModelIds.length = 0;
 	pipelineRunCount = 0;
@@ -185,12 +169,9 @@ beforeEach(async () => {
 	disposeCalls = 0;
 	cacheCheck = undefined;
 	cacheClear = undefined;
-	cacheCheckEnvironment = undefined;
 	downloadedFiles.clear();
 	requestedFiles.length = 0;
 	checkDownloadedFiles = false;
-	preexistingWhisperModelHostState.activeOperations = 0;
-	preexistingWhisperModelHostState.previousRemoteConfiguration = null;
 	Object.assign(transformersEnvironment, originalTransformersEnvironment);
 });
 
@@ -274,17 +255,13 @@ test('shares loading, reports progress, and defers disposal while in use', async
 
 	await started;
 	expect(initializationCount).toBe(1);
-	expect(initializationEnvironment).toEqual({
-		remoteHost: 'https://remotion.media/',
-		remotePathTemplate: 'models/{model}/',
-	});
+	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 	expect(await isVideoMattingModelCached({model: 'modnet'})).toBe(true);
 	expect(cacheCheck).toEqual({
 		task: 'background-removal',
 		modelId: 'modnet-v1',
-		options: {device: 'webgpu', dtype: 'fp32'},
+		options: {device: 'webgpu', dtype: 'fp32', env: expectedModelHost},
 	});
-	expect(cacheCheckEnvironment).toEqual(initializationEnvironment);
 	releaseInitialization();
 	expect(
 		(await Promise.all([first, second])).map(
@@ -294,6 +271,7 @@ test('shares loading, reports progress, and defers disposal while in use', async
 	expect(initializationOptions).toMatchObject({
 		device: 'webgpu',
 		dtype: 'fp32',
+		env: expectedModelHost,
 	});
 	expect(initializationOptions).not.toHaveProperty('revision');
 	expect(progress.at(-1)).toBe(1);
@@ -402,11 +380,11 @@ test('removes a model from memory and the persistent cache', async () => {
 	expect(cacheClear).toEqual({
 		task: 'background-removal',
 		modelId: 'modnet-v1',
-		options: {device: 'webgpu', dtype: 'fp32'},
+		options: {device: 'webgpu', dtype: 'fp32', env: expectedModelHost},
 	});
 });
 
-test('coordinates the shared Transformers environment across model loads', async () => {
+test('leaves the global Transformers environment untouched during concurrent loads', async () => {
 	const {disposeVideoMattingModel, loadVideoMattingModel} = await getRuntime();
 	let releaseInitialization: () => void = () => undefined;
 	initializationGate = new Promise<void>((resolve) => {
@@ -425,17 +403,7 @@ test('coordinates the shared Transformers environment across model loads', async
 	];
 
 	await bothStarted;
-	const environmentWithState =
-		transformersEnvironment as typeof transformersEnvironment &
-			Record<symbol, unknown>;
-	const sharedState =
-		environmentWithState[
-			Symbol.for('@remotion/whisper-webgpu/model-host-state')
-		];
-	expect(sharedState).toMatchObject({activeOperations: 2});
-	expect(
-		environmentWithState[Symbol.for('@remotion/transformers/model-host-state')],
-	).toBe(sharedState);
+	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 	releaseInitialization();
 	expect(
 		(await Promise.all(loads)).map(({alreadyLoaded}) => alreadyLoaded),

@@ -1,25 +1,20 @@
 import {
 	getHostedModelId,
-	getWhisperWebGpuDtype,
+	getWhisperModelOptions,
 	type WhisperWebGpuModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type IsWhisperModelCachedOptions = {
 	model: WhisperWebGpuModel;
 };
 
-export const isWhisperModelCached = ({
+export const isWhisperModelCached = async ({
 	model,
 }: IsWhisperModelCachedOptions): Promise<boolean> => {
-	return withRemotionModelHost(({ModelRegistry}) => {
-		return ModelRegistry.is_pipeline_cached(
-			'automatic-speech-recognition',
-			getHostedModelId(model),
-			{
-				device: 'webgpu',
-				dtype: getWhisperWebGpuDtype(model),
-			},
-		);
-	});
+	const {ModelRegistry} = await import('@huggingface/transformers');
+	return ModelRegistry.is_pipeline_cached(
+		'automatic-speech-recognition',
+		getHostedModelId(model),
+		getWhisperModelOptions(model),
+	);
 };

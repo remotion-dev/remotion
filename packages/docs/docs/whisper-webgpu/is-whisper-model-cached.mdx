@@ -26,6 +26,8 @@ One of the names returned by [`getAvailableModels()`](/docs/whisper-webgpu/get-a
 
 A `Promise<boolean>` resolving to `true` if every required model file is cached.
 
+After upgrading from Transformers.js 4.2 to 4.4, this check can return `false` for a previously downloaded model. Call [`downloadWhisperModel()`](/docs/whisper-webgpu/download-whisper-model) to refresh `tokenizer_config.json`. It reuses the model weights in the same cache.
+
 Models cached from Hugging Face by versions before 4.0.522 do not satisfy this check. Use [`downloadWhisperModel()`](/docs/whisper-webgpu/download-whisper-model) to download and cache a copy from `remotion.media`.
 
 ## Compatibility
