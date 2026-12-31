@@ -36,7 +36,9 @@ import {getProjectInfo} from './preview-server/project-info';
 import {checkIfTypeScriptFile} from './preview-server/routes/can-update-default-props';
 import {downloadRemoteAssetBytes} from './preview-server/routes/download-remote-asset';
 import {
-	getElementInstallPlan,
+	getValidatedElementInstallPlan,
+	type ValidatedElement,
+	validateElementForInstallation,
 	validateElementInstallPosition,
 } from './preview-server/routes/element-install-plan';
 import {installPackageDependencies} from './preview-server/routes/install-dependency';
@@ -108,7 +110,7 @@ export const installElement = async ({
 	compositionFile,
 	compositionId,
 	captionTarget,
-	element,
+	element: inputElement,
 	installationName,
 	expectedFileState,
 	from,
@@ -146,8 +148,10 @@ export const installElement = async ({
 		}
 	};
 
+	let element: ValidatedElement;
 	let resolvedAssets: Array<{contents: Uint8Array; path: string}>;
 	try {
+		element = validateElementForInstallation(inputElement);
 		if (
 			captionTarget !== null &&
 			(element.isCaptionStyle !== true ||
@@ -348,7 +352,7 @@ export const installElement = async ({
 								type: 'new-composition' as const,
 								compositionFile,
 							};
-			const plan = await getElementInstallPlan({
+			const plan = await getValidatedElementInstallPlan({
 				installationName,
 				destination: installDestination,
 				element,
@@ -547,7 +551,7 @@ export const installElement = async ({
 				);
 			}
 
-			const finalPlan = await getElementInstallPlan({
+			const finalPlan = await getValidatedElementInstallPlan({
 				installationName,
 				destination: installDestination,
 				element,

@@ -19,6 +19,7 @@ import {
 	getResolveConfig,
 	getSharedModuleRules,
 } from './shared-bundler-config';
+import {ValidateElementImportsPlugin} from './validate-element-imports';
 import esbuild = require('esbuild');
 export type {WebpackConfiguration, WebpackOverrideFn} from './override-types';
 
@@ -87,6 +88,7 @@ export const webpackConfig = async ({
 						new ReactFreshWebpackPlugin(),
 						new CaseSensitivePathsPlugin(),
 						new webpack.HotModuleReplacementPlugin(),
+						new ValidateElementImportsPlugin(),
 						new AllowOptionalDependenciesPlugin(),
 						new AllowDependencyExpressionPlugin(),
 						new IgnorePackFileCacheWarningsPlugin(),
@@ -101,6 +103,7 @@ export const webpackConfig = async ({
 								}
 							}
 						}),
+						new ValidateElementImportsPlugin(),
 						new AllowOptionalDependenciesPlugin(),
 						new AllowDependencyExpressionPlugin(),
 						new IgnorePackFileCacheWarningsPlugin(),

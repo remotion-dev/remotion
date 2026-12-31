@@ -1,12 +1,20 @@
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
+import {
+	isIdentifier,
+	matchesPattern,
+	traverseFast,
+	type Node,
+} from '@babel/types';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import type {
 	ElementInstallExpectedFileState,
 	InsertElementRequest,
+	InstallableElement,
 	PrepareElementInstallRequest,
 } from '@remotion/studio-shared';
+import {parseAstForReadOnly} from '../../codemods/parse-ast';
 import {resolveCompositionComponentWithFile} from '../../helpers/resolve-composition-component';
 import {getProjectInfo} from '../project-info';
 import {getSafeElementInstallPaths} from './safe-element-install-path';
@@ -44,9 +52,55 @@ const validateDimensions = (
 	}
 };
 
+const validateElementImports = (sourceCode: string) => {
+	const checkRequest = (source: Node | undefined) => {
+		const request =
+			source?.type === 'StringLiteral'
+				? source.value
+				: source?.type === 'TemplateLiteral' && source.expressions.length === 0
+					? source.quasis[0].value.cooked
+					: null;
+
+		if (typeof request !== 'string') {
+			throw new Error('Element imports must use literal module paths');
+		}
+
+		if (request.includes('!')) {
+			throw new Error('Element imports must not use inline loaders');
+		}
+	};
+
+	traverseFast(parseAstForReadOnly(sourceCode), (node) => {
+		if (
+			node.type === 'ImportDeclaration' ||
+			node.type === 'ImportExpression' ||
+			node.type === 'ExportAllDeclaration' ||
+			node.type === 'ExportNamedDeclaration'
+		) {
+			if (node.source) {
+				checkRequest(node.source);
+			}
+		} else if (node.type === 'TSExternalModuleReference') {
+			checkRequest(node.expression);
+		} else if (
+			node.type === 'CallExpression' &&
+			(node.callee.type === 'Import' ||
+				isIdentifier(node.callee, {name: 'require'}) ||
+				matchesPattern(node.callee, 'require.resolve') ||
+				matchesPattern(node.callee, 'require.resolveWeak') ||
+				matchesPattern(node.callee, 'require.context') ||
+				matchesPattern(node.callee, 'module.require'))
+		) {
+			checkRequest(node.arguments[0]);
+		}
+	});
+};
+
+export type ValidatedElement = InstallableElement & {componentName: string};
+
 export const validateElementForInstallation = (
-	element: InsertElementRequest['element'],
-) => {
+	element: InstallableElement,
+): ValidatedElement => {
 	if (
 		StudioProtocolInternals.makeElementFileNameFromSlug(element.slug) === null
 	) {
@@ -63,15 +117,18 @@ export const validateElementForInstallation = (
 		throw new Error('Unsupported Element source code');
 	}
 
-	if (
+	const componentName =
 		StudioProtocolInternals.getElementComponentNameFromSourceCode(
 			element.sourceCode,
-		) === null
-	) {
+		);
+	if (componentName === null) {
 		throw new Error('Element source must export exactly one named component');
 	}
 
 	validateDimensions(element.dimensions);
+	validateElementImports(element.sourceCode);
+
+	return {...element, componentName};
 };
 
 export const makeRelativeElementImportPath = ({
@@ -107,31 +164,37 @@ const getExpectedFileState = (
 	};
 };
 
-export const getElementInstallPlan = async ({
+type ElementInstallPlanOptions = PrepareElementInstallRequest & {
+	entryPoint: string;
+	remotionRoot: string;
+};
+
+export const getElementInstallPlan = async (
+	options: ElementInstallPlanOptions,
+) => {
+	const plan = await getValidatedElementInstallPlan({
+		...options,
+		element: validateElementForInstallation(options.element),
+	});
+
+	return plan;
+};
+
+export const getValidatedElementInstallPlan = async ({
 	destination,
 	element,
 	installationName,
 	entryPoint,
 	remotionRoot,
-}: PrepareElementInstallRequest & {
-	entryPoint: string;
-	remotionRoot: string;
+}: ElementInstallPlanOptions & {
+	element: ValidatedElement;
 }) => {
-	validateElementForInstallation(element);
 	if (
 		destination.type === 'selected-media' &&
 		(element.isCaptionStyle !== true ||
 			element.installationMode !== 'component-owned-sequence')
 	) {
 		throw new Error('The Element must be a component-owned caption style');
-	}
-
-	const componentName =
-		StudioProtocolInternals.getElementComponentNameFromSourceCode(
-			element.sourceCode,
-		);
-	if (componentName === null) {
-		throw new Error('Element source must export exactly one named component');
 	}
 
 	const location =
@@ -186,7 +249,7 @@ export const getElementInstallPlan = async ({
 		: null;
 
 	return {
-		componentName,
+		componentName: element.componentName,
 		destinationCompositionFileName,
 		elementFileExists,
 		elementFileName: safePaths.elementFileName,
