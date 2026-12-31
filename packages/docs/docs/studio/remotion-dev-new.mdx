@@ -20,18 +20,6 @@ Under [remotion.new](https://remotion.new), you can:
 - undo and redo
 - download a project to your disk
 
-## Project settings
-
-Open [Browse Elements](/docs/studio/browse-elements) to add or manage [Element Libraries](/docs/elements/managing-libraries).
-
-Open the [Quick Switcher](/docs/studio/quick-switcher) and select **Settings** to customize the Studio, keyboard shortcuts, default render scale and still image format.
-
-Changes apply immediately and are included in the [config file](/docs/config) when you download the project. Download the project before reloading the page to keep your changes.
-
-When opening an existing project, remotion.new runs `remotion.config.ts` or `remotion.config.js` in the browser. It supports computed values and imports that work in a Web Worker. Node.js APIs are unavailable. Settings for the local server and server-side rendering only take effect when running the project locally.
-
-Libraries with computed URLs appear in **Browse Elements**. To edit or remove a library from Studio, write its URL as a string literal in `Config.addElementLibrary()`. To reorder libraries, declare each one in a top-level call with literal string values.
-
 ## What you cannot do
 
 The page is limited. Some major limitations are:
