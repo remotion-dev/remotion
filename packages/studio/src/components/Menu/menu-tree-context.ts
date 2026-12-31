@@ -47,27 +47,21 @@ export const useDismissMenuOnOutsidePointerDown = ({
 			onHide();
 		};
 
-		// Iframe pointer events don't bubble to the parent window. Firefox
-		// updates activeElement after the window blur event.
-		let focusTimeout: number | undefined;
+		// Iframe pointer events don't bubble to the parent window.
 		const onWindowBlur = () => {
-			window.clearTimeout(focusTimeout);
-			focusTimeout = window.setTimeout(() => {
-				const {activeElement} = document;
-				if (
-					activeElement instanceof HTMLIFrameElement &&
-					shouldDismiss(activeElement)
-				) {
-					onHide();
-				}
-			}, 0);
+			const {activeElement} = document;
+			if (
+				activeElement instanceof HTMLIFrameElement &&
+				shouldDismiss(activeElement)
+			) {
+				onHide();
+			}
 		};
 
 		window.addEventListener('pointerdown', dismissWithoutClickThrough, true);
 		window.addEventListener('blur', onWindowBlur);
 
 		return () => {
-			window.clearTimeout(focusTimeout);
 			window.removeEventListener('blur', onWindowBlur);
 			window.removeEventListener(
 				'pointerdown',
