@@ -9,8 +9,11 @@ import {
 } from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {EnterIcon} from '../icons/enter';
-import {TrashIcon} from '../icons/trash';
 import {ActionTooltip} from './ActionTooltip';
+import {
+	ContextMenuForTarget,
+	type ContextMenuItemsFactory,
+} from './ContextMenu';
 import {InlineAction} from './InlineAction';
 import {INSPECTOR_CONTROL_MARGIN} from './InspectorPanelLayout';
 import {RemotionInput} from './NewComposition/RemInput';
@@ -34,7 +37,7 @@ const row: React.CSSProperties = {
 	borderBottom: DIVIDER_BORDER,
 	display: 'grid',
 	gap: 8,
-	gridTemplateColumns: '100px minmax(0, 1fr) auto',
+	gridTemplateColumns: '100px minmax(0, 1fr) 24px',
 	paddingBlock: 5,
 	paddingLeft: 12,
 	paddingRight: INSPECTOR_CONTROL_MARGIN,
@@ -62,74 +65,6 @@ const empty: React.CSSProperties = {
 const formatMilliseconds = (milliseconds: number): number => {
 	return Math.round(milliseconds);
 };
-
-const CaptionActions: React.FC<{
-	readonly index: number;
-	readonly hasPageBreakAfter: boolean;
-	readonly readOnly: boolean;
-	readonly onPageBreakChange: (index: number, pageBreakAfter: boolean) => void;
-	readonly onDelete: (index: number) => void;
-}> = React.memo(
-	({index, hasPageBreakAfter, readOnly, onPageBreakChange, onDelete}) => {
-		return (
-			<div style={{display: 'flex'}}>
-				<ActionTooltip
-					label={
-						hasPageBreakAfter ? 'Remove break after this' : 'Break after this'
-					}
-					shortcut={null}
-					delay={800}
-					dismissOnClick
-				>
-					<InlineAction
-						aria-pressed={hasPageBreakAfter}
-						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-						disabled={readOnly}
-						onClick={() => onPageBreakChange(index, !hasPageBreakAfter)}
-						renderAction={(color) => (
-							<EnterIcon
-								aria-hidden="true"
-								color={hasPageBreakAfter ? BLUE : color}
-								focusable="false"
-								style={{height: 16, width: 16}}
-							/>
-						)}
-						aria-label={
-							hasPageBreakAfter
-								? `Remove page break after caption ${index + 1}`
-								: `Add page break after caption ${index + 1}`
-						}
-						variant={null}
-					/>
-				</ActionTooltip>
-				<ActionTooltip
-					label="Delete caption"
-					shortcut={null}
-					delay={800}
-					dismissOnClick
-				>
-					<InlineAction
-						aria-label={`Delete caption ${index + 1}`}
-						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
-						disabled={readOnly}
-						onClick={() => onDelete(index)}
-						renderAction={(color) => (
-							<TrashIcon
-								aria-hidden="true"
-								color={color}
-								focusable="false"
-								style={{height: 14, width: 14}}
-							/>
-						)}
-						variant={null}
-					/>
-				</ActionTooltip>
-			</div>
-		);
-	},
-);
-
-CaptionActions.displayName = 'CaptionActions';
 
 export const CaptionTextEditor: React.FC<{
 	readonly captions: Caption[];
@@ -217,22 +152,54 @@ export const CaptionTextEditor: React.FC<{
 			}
 
 			updateCaption(index, {pageBreakAfter});
-			commitPending();
 		},
-		[commitPending, updateCaption],
+		[updateCaption],
 	);
 
-	const deleteCaption = useCallback(
-		(index: number) => {
-			commitPending();
-			const nextCaptions = latestRef.current.captions.filter(
-				(_, i) => i !== index,
+	const getContextMenuItems = useCallback<ContextMenuItemsFactory>(
+		(event) => {
+			if (!(event.target instanceof Element)) {
+				return false;
+			}
+
+			const captionRow = event.target.closest<HTMLElement>(
+				'[data-caption-row-index]',
 			);
-			latestRef.current.captions = nextCaptions;
-			onChange(nextCaptions);
-			latestRef.current.onSave?.(nextCaptions, index);
+			if (!captionRow) {
+				return false;
+			}
+
+			listRef.current
+				?.querySelector<HTMLInputElement>('[data-caption-index]:focus')
+				?.blur();
+			const index = Number(captionRow.dataset.captionRowIndex);
+			const caption = latestRef.current.captions[index];
+
+			return [
+				{
+					type: 'item',
+					id: 'delete-caption',
+					label: 'Delete',
+					value: 'delete-caption',
+					keyHint: null,
+					leftItem: null,
+					quickSwitcherLabel: null,
+					subMenu: null,
+					onClick: () => {
+						const {current} = latestRef;
+						if (current.captions[index] !== caption) {
+							return;
+						}
+
+						const nextCaptions = current.captions.filter((_, i) => i !== index);
+						current.captions = nextCaptions;
+						onChange(nextCaptions);
+						current.onSave?.(nextCaptions, index);
+					},
+				},
+			];
 		},
-		[commitPending, onChange],
+		[onChange],
 	);
 
 	const focusSibling = useCallback((index: number) => {
@@ -313,9 +280,20 @@ export const CaptionTextEditor: React.FC<{
 
 	return (
 		<div style={container}>
+			{readOnly ? null : (
+				<ContextMenuForTarget
+					triggerRef={listRef}
+					getItems={getContextMenuItems}
+				/>
+			)}
 			<div ref={listRef} style={list}>
 				{captions.length === 0 ? <div style={empty}>No captions</div> : null}
 				{captionRows.map(({caption, key}, index) => {
+					const hasPageBreakAfter = Boolean(caption.pageBreakAfter);
+					const pageBreakTitle = hasPageBreakAfter
+						? `Remove page break after caption ${index + 1}`
+						: `Add page break after caption ${index + 1}`;
+
 					return (
 						<div key={key} data-caption-row-index={index} style={row}>
 							<div style={timing}>
@@ -377,13 +355,36 @@ export const CaptionTextEditor: React.FC<{
 								}}
 								value={caption.text}
 							/>
-							<CaptionActions
-								index={index}
-								hasPageBreakAfter={Boolean(caption.pageBreakAfter)}
-								readOnly={readOnly}
-								onPageBreakChange={updatePageBreakAfter}
-								onDelete={deleteCaption}
-							/>
+							<ActionTooltip
+								label={
+									hasPageBreakAfter
+										? 'Remove break after this'
+										: 'Break after this'
+								}
+								shortcut={null}
+								delay={800}
+								dismissOnClick
+							>
+								<InlineAction
+									aria-pressed={hasPageBreakAfter}
+									className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+									disabled={readOnly}
+									onClick={() => {
+										updatePageBreakAfter(index, !hasPageBreakAfter);
+										commitPending();
+									}}
+									renderAction={(color) => (
+										<EnterIcon
+											aria-hidden="true"
+											color={hasPageBreakAfter ? BLUE : color}
+											focusable="false"
+											style={{height: 16, width: 16}}
+										/>
+									)}
+									aria-label={pageBreakTitle}
+									variant={null}
+								/>
+							</ActionTooltip>
 						</div>
 					);
 				})}
