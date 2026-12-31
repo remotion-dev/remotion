@@ -29,37 +29,27 @@ if (_satisfies) {
 	// Just for type checking
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const audioCodecNames = [
-	'pcm_s16le',
-	'libfdk_aac',
-	'libmp3lame',
-	'libopus',
-] as const;
-
-type FfmpegAudioCodecName = (typeof audioCodecNames)[number];
-
-export const mapAudioCodecToFfmpegAudioCodecName = (
-	audioCodec: AudioCodec,
-): FfmpegAudioCodecName => {
-	if (audioCodec === 'aac') {
-		return 'libfdk_aac';
-	}
-
-	if (audioCodec === 'mp3') {
-		return 'libmp3lame';
-	}
-
-	if (audioCodec === 'opus') {
-		return 'libopus';
-	}
-
-	if (audioCodec === 'pcm-16') {
-		return 'pcm_s16le';
-	}
-
-	throw new Error('unknown audio codec: ' + audioCodec);
+const ffmpegAudioCodecNames: Record<AudioCodec, string> = {
+	'pcm-16': 'pcm_s16le',
+	aac: 'aac',
+	mp3: 'libmp3lame',
+	opus: 'libopus',
 };
+
+export const getAudioEncoderArgs = (
+	audioCodec: AudioCodec,
+	audioBitrate: string | null,
+) => [
+	'-c:a',
+	ffmpegAudioCodecNames[audioCodec],
+	'-b:a',
+	audioBitrate || '320k',
+	// FFmpeg 7.1's fast coder can introduce large stereo errors with
+	// intensity stereo enabled, especially on mixed speech and music.
+	...(audioCodec === 'aac'
+		? ['-aac_coder', 'fast', '-aac_is', '0', '-cutoff', '18000']
+		: []),
+];
 
 const cliFlag = 'audio-codec' as const;
 const ssrName = 'audioCodec' as const;

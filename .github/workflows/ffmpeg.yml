@@ -1,201 +1,188 @@
+name: Validate native AAC in rebuilt compositor packages
 on: workflow_dispatch
-name: Build FFmpeg
-
 permissions:
   contents: read
-
-defaults:
-  run:
-    working-directory: packages/compositor/ffmpeg/build
-
-env:
-  FORCE_COLOR: 1
-  MAKEFLAGS: -j3
-  V: "1"
 jobs:
-  build:
-    name: Build on macOS ARM64
-    runs-on: macos-15
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Install deps
-        run: HOMEBREW_INSTALL_FROM_API=1 brew install yasm nasm pkg-config cmake make meson ninja libtool autoconf automake
-      - run: curl https://sh.rustup.rs -sSf | sh -s -- -y
-      - run: rm -f /opt/homebrew/opt/libx11/lib/libX11.6.dylib
-      - run: node clean.mjs
-      - run: node compile-ffmpeg.mjs
-      - run: echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | shasum -a 256 -c -
-      - run: node generate-bindings.mjs
-      - run: node zip.mjs
-      - run: node test-ffmpeg.mjs
-      - name: Archive code coverage results
-        uses: actions/upload-artifact@v4
-        with:
-          name: aarch64-apple-darwin.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-  build-macos-x64:
-    name: Build on macOS x64
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Install deps
-        env:
-          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+          sparse-checkout: |
+            packages/compositor/ffmpeg/windows-x64-signed.zip
+            packages/compositor-win32-x64-msvc/
+            packages/renderer/src/
+            scripts/windows-signing.json
+          sparse-checkout-cone-mode: false
+      - name: Stage the unsigned build with the six pinned release runtimes
         run: |
-          brew install yasm nasm pkg-config cmake make ninja libtool autoconf automake
-          # Homebrew's Meson pulls in a second Python that conflicts with the Intel runner's installation.
-          python3 -m venv "$RUNNER_TEMP/meson"
-          "$RUNNER_TEMP/meson/bin/python" -m pip install meson==1.12.1
-          echo "$RUNNER_TEMP/meson/bin" >> "$GITHUB_PATH"
-      - run: curl https://sh.rustup.rs -sSf | sh -s -- -y
-      - run: node clean.mjs
-      - run: node compile-ffmpeg.mjs
-      - run: echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | shasum -a 256 -c -
-      - run: node generate-bindings.mjs
-      - run: node zip.mjs
-      - run: node test-ffmpeg.mjs
-      - name: Archive code coverage results
-        uses: actions/upload-artifact@v4
-        with:
-          name: x86_64-apple-darwin.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-  build-linux-arm-gnu:
-    runs-on: ubuntu-24.04-arm
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -Path packages/compositor/ffmpeg/windows-x64-signed.zip -DestinationPath previous
+          $manifest = Get-Content previous/unsigned.json -Raw | ConvertFrom-Json
+          $pins = Get-Content scripts/windows-signing.json -Raw | ConvertFrom-Json
+          New-Item -ItemType Directory -Path candidate | Out-Null
+          foreach ($property in $pins.runtime.PSObject.Properties) {
+            $file = $property.Name
+            if ($manifest.$file.sha256 -ne $property.Value) { throw "Wrong runtime source $file" }
+            $signature = Get-AuthenticodeSignature "previous/$file"
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Remotion AG' -or !$signature.TimeStamperCertificate) { throw "Runtime signature failed on $file" }
+            Copy-Item "previous/$file" -Destination candidate
+          }
+          foreach ($property in $pins.ffmpeg.PSObject.Properties) {
+            $file = "packages/compositor-win32-x64-msvc/$($property.Name)"
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $property.Value) { throw "Wrong FFmpeg file $file" }
+            Copy-Item $file -Destination candidate
+          }
+          Copy-Item packages/compositor-win32-x64-msvc/remotion.exe -Destination candidate
+          if ((Get-ChildItem candidate -File).Count -ne 16) { throw 'Unexpected directory size' }
+      - name: Exercise native AAC Main, FFprobe, compositor, VP8 and VP9
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://remotion.media/ffmpeg/buildInputs/50b6a0c0e7e3076e33044254b560f466b67cd245/sample-5s.webm -o candidate/input.webm
+          echo '475c15a79379c070faa977e5ed61eb25d4ff198f0249a105f3190da6b69fdfa6  candidate/input.webm' | sha256sum -c -
+          python - candidate <<'PYTEST'
+          from pathlib import Path
+          import subprocess as sp,os,sys,json,tempfile
+          folder=Path(sys.argv[1]).resolve()
+          os.chdir(folder)
+          os.environ['DYLD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH']=str(folder)
+          def run(binary,*args,stdin=None):
+              cmd=[str(folder/(binary+('.exe' if os.name=='nt' else ''))),*args]
+              return sp.check_output(cmd,input=stdin,timeout=50)
+          def ff(*args):
+              return run('ffmpeg','-xerror','-v','error',*args)
+          def request(name,**params):
+              return json.dumps(dict(nonce='test',payload=dict(type=name,params=params)))
+          enc=run('ffmpeg','-hide_banner','-encoders')
+          assert b'libfdk_aac' not in enc and any(line.split()[1:2]==[b'aac'] for line in enc.splitlines())
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/'smoke.mp4'
+              ff('-i','input.webm','-map','0:v:0','-map','0:a:0','-vf','scale=160:120','-ar','48000','-t','1','-c:v','libx264','-c:a','aac','-aac_coder','fast','-aac_is','0','-profile:a','aac_main','-aac_tns','1',out)
+              streams=json.loads(run('ffprobe','-v','error','-show_entries','stream=codec_name,profile,sample_rate','-of','json',out))['streams']
+              print(streams,flush=True)
+              assert [s['codec_name'] for s in streams]==['h264','aac'] and str(streams[1]['profile']) in ('Main','0') and int(streams[1]['sample_rate'])==48000
+              audio=ff('-i',out,'-vn','-c:a','pcm_s16le','-f','wav','pipe:1')
+              assert len(audio)>=96000 and audio.count(0)<len(audio)*0.95
+              result=run('remotion',request('StartLongRunningProcess',concurrency=1,verbose=False,maximum_frame_cache_size_in_bytes=None),stdin=(request('GetVideoMetadata',src=str(out))+'\nEOF\n').encode())
+              print(result,flush=True)
+              meta=json.loads(result.split(b':',4)[4])
+              assert meta['audioCodec']=='aac' and meta['width']==160 and meta['height']==120 and meta['codec']=='h264'
+              for codec in ('libvpx','libvpx-vp9'):
+                  webm=Path(tmp)/(codec+'.webm')
+                  ff('-i',out,'-an','-c:v',codec,webm)
+                  ff('-c:v',codec,'-i',webm,'-c:v','rawvideo','-f','null','-')
+                  print('Encoded and decoded',codec,flush=True)
+              print('Smoke test passed',folder)
+          PYTEST
+      - name: Render and join two H.264 chunks with the changed renderer
+        shell: bash
+        run: |
+          mkdir test
+          cd test
+          npm init -y
+          npm install --no-audit --no-fund --ignore-scripts remotion@4.0.553 @remotion/renderer@4.0.553 @remotion/bundler@4.0.553 react@19 react-dom@19 typescript@5.9.3
+          node <<'JS'
+          const ts = require('typescript'), fs = require('fs'), path = require('path');
+          const dist = path.dirname(require.resolve('@remotion/renderer'));
+          for(const name of ['aac-priming.ts','combine-audio.ts','combine-chunks.ts','compress-audio.ts','get-extra-frames-to-capture.ts','options/audio-codec.tsx','render-media.ts']){
+            const src = fs.readFileSync('../packages/renderer/src/'+name,'utf8');
+            const {outputText} = ts.transpileModule(src,{fileName:name,compilerOptions:{target:ts.ScriptTarget.ES2018,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}});
+            const out = path.join(dist,name.replace(/\.tsx?$/,'.js'));
+            if(!fs.existsSync(out)) throw new Error(out);
+            fs.writeFileSync(out,outputText);
+          }
+          JS
+          mkdir public
+          ../candidate/ffmpeg.exe -v error -i ../candidate/input.webm -vn -t 3 -ar 48000 -ac 2 -c:a pcm_s16le public/input.wav
+          cat > index.jsx <<'JS'
+          import React from 'react';
+          import {Composition,registerRoot,AbsoluteFill,useCurrentFrame,Html5Audio,staticFile} from 'remotion';
+          const Test=()=> <AbsoluteFill style={{backgroundColor:'rgb(0,0,'+(40+useCurrentFrame()*8)+')'}}><Html5Audio src={staticFile('input.wav')}/></AbsoluteFill>;
+          registerRoot(()=> <Composition id="Test" component={Test} width={320} height={180} fps={12} durationInFrames={24}/>);
+          JS
+          cat > render.cjs <<'JS'
+          const {bundle}=require('@remotion/bundler');
+          const {selectComposition,renderMedia,combineChunks}=require('@remotion/renderer');
+          const path=require('node:path');
+          (async()=>{
+            const serveUrl=await bundle({entryPoint:path.resolve('index.jsx'),publicDir:path.resolve('public')});
+            const binariesDirectory=path.resolve('../candidate');
+            const opts={serveUrl,binariesDirectory,browserExecutable:path.join(process.env.ProgramFiles,'Google','Chrome','Application','chrome.exe')};
+            const composition=await selectComposition({...opts,id:'Test'});
+            const audioFiles=[],videoFiles=[];
+            for (let start of [0,12]){
+              const video=path.resolve('video-'+start+'.ts'),audio=path.resolve('audio-'+start+'.aac');
+              await renderMedia({...opts,composition,codec:'h264-ts',audioCodec:'aac',sampleRate:48000,frameRange:[start,start+11],compositionStart:0,forSeamlessAacConcatenation:true,outputLocation:video,separateAudioTo:audio,concurrency:1});
+              audioFiles.push(audio);
+              videoFiles.push(video);
+            }
+            await combineChunks({videoFiles,audioFiles,binariesDirectory,outputLocation:path.resolve('joined.mp4'),fps:12,framesPerChunk:12,compositionDurationInFrames:24,frameRange:[0,23],preferLossless:false,codec:'h264',audioCodec:'aac',sampleRate:48000});
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node render.cjs
+          ../candidate/ffprobe.exe -v error -show_entries stream=codec_name,nb_frames,sample_rate,duration,start_time -of json joined.mp4 > streams.json
+          cat streams.json
+          node <<'JS'
+          const streams=require('./streams.json').streams;
+          const v=streams.find(s=>s.codec_name==='h264'), a=streams.find(s=>s.codec_name==='aac');
+          if(Number(v.nb_frames)!==24||Number(a.sample_rate)!==48000||Math.abs(Number(a.duration)-2)>0.022||Number(a.start_time)!==0)throw Error('Render mismatch');
+          JS
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pkg: linux-arm64-gnu, runner: ubuntu-24.04-arm}
+          - {pkg: linux-x64-gnu, runner: ubuntu-24.04}
+          - {pkg: linux-arm64-musl, runner: ubuntu-24.04-arm}
+          - {pkg: linux-x64-musl, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Compile and package aarch64-unknown-linux-gnu.gz
+          sparse-checkout: packages/compositor-${{ matrix.pkg }}
+      - name: Exercise native AAC Main, FFprobe, compositor, VP8 and VP9
         run: |
-          sed -e '1a ENV MAKEFLAGS=-j3 V=1' -e '/node compile-ffmpeg.mjs/a RUN cd app && echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -' Dockerfile-aws > "$RUNNER_TEMP/Dockerfile"
-          docker build --progress=plain -t ffmpeg-build -f "$RUNNER_TEMP/Dockerfile" .
-          id=$(docker create ffmpeg-build /bin/true)
-          docker cp "$id:/var/task/app/ffmpeg.tar.gz" ffmpeg.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aarch64-unknown-linux-gnu.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-          if-no-files-found: error
-  build-linux-arm-musl:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Compile and package aarch64-unknown-linux-musl.gz
-        run: |
-          sed -e '1a ENV MAKEFLAGS=-j3 V=1' -e '/node compile-ffmpeg.mjs/a RUN cd app && echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -' Dockerfile > "$RUNNER_TEMP/Dockerfile"
-          docker build --progress=plain -t ffmpeg-build -f "$RUNNER_TEMP/Dockerfile" .
-          id=$(docker create ffmpeg-build /bin/true)
-          docker cp "$id:/app/ffmpeg.tar.gz" ffmpeg.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aarch64-unknown-linux-musl.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-          if-no-files-found: error
-  build-linux-x64-gnu:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Compile and package x86_64-unknown-linux-gnu.gz
-        run: |
-          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --volume "$(which node):/usr/local/bin/node:ro" --entrypoint /bin/sh cimg/base:current-20.04 -es <<'BUILD'
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y yasm nasm clang make zlib1g-dev meson ninja-build autoconf automake libtool patchelf pkg-config cmake unzip git curl build-essential libclang-dev
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
-          . "$HOME/.cargo/env"
-          node clean.mjs
-          node compile-ffmpeg.mjs
-          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
-          node generate-bindings.mjs
-          node zip.mjs
-          node test-ffmpeg.mjs
-          BUILD
-      - uses: actions/upload-artifact@v4
-        with:
-          name: x86_64-unknown-linux-gnu.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-          if-no-files-found: error
-  build-linux-x64-musl:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Compile and package x86_64-unknown-linux-musl.gz
-        run: |
-          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --entrypoint /bin/sh node:lts-alpine@sha256:b64ced2e7cd0a4816699fe308ce6e8a08ccba463c757c00c14cd372e3d2c763e -es <<'BUILD'
-          apk add yasm nasm curl git cargo make ca-certificates pkgconfig bash cmake make cmake build-base llvm-static llvm-dev clang-static clang-dev perl zlib meson ninja-build autoconf automake libtool patchelf unzip zlib-dev
-          node clean.mjs
-          CFLAGS="$CFLAGS -static-libgcc" CXXFLAGS="$CXXFLAGS -static-libgcc -static-libstdc++" LDFLAGS="$LDFLAGS -static-libgcc -static-libstdc++" node compile-ffmpeg.mjs musl
-          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
-          node generate-bindings.mjs musl
-          node zip.mjs
-          node test-ffmpeg.mjs
-          BUILD
-      - uses: actions/upload-artifact@v4
-        with:
-          name: x86_64-unknown-linux-musl.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-          if-no-files-found: error
-  build-windows:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 20
-      - run: node ../download.mjs buildInputs
-      - name: Compile and package x86_64-pc-windows-gnu.gz
-        run: |
-          docker run --rm -i --user root --env MAKEFLAGS --env V --volume "$PWD:/build" --workdir /build --volume "$(which node):/usr/local/bin/node:ro" --entrypoint /bin/sh cimg/base:current-22.04 -es <<'BUILD'
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y yasm nasm mingw-w64 mingw-w64-tools libz-mingw-w64-dev clang build-essential zlib1g zlib1g-dev meson ninja-build autoconf automake libtool pkg-config cmake unzip git curl build-essential libclang-dev
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
-          . "$HOME/.cargo/env"
-          rustup target add x86_64-pc-windows-gnu
-          node clean.mjs
-          node compile-ffmpeg.mjs windows
-          echo "29374cb94ad449a40b0888af317917a286c6e54556fa973504a3cf308a19fcd4  ffmpeg/libavcodec/aacenc_tns.c" | sha256sum -c -
-          node generate-bindings.mjs windows
-          node zip.mjs windows
-          BUILD
-      - uses: actions/upload-artifact@v4
-        with:
-          name: x86_64-pc-windows-gnu.gz
-          path: packages/compositor/ffmpeg/build/ffmpeg.tar.gz
-          if-no-files-found: error
+          cat > smoke.py <<'PYTEST'
+          from pathlib import Path
+          import subprocess as sp,os,sys,json,tempfile
+          folder=Path(sys.argv[1]).resolve()
+          os.chdir(folder)
+          os.environ['DYLD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH']=str(folder)
+          def run(binary,*args,stdin=None):
+              cmd=[str(folder/(binary+('.exe' if os.name=='nt' else ''))),*args]
+              return sp.check_output(cmd,input=stdin,timeout=50)
+          def ff(*args):
+              return run('ffmpeg','-xerror','-v','error',*args)
+          def request(name,**params):
+              return json.dumps(dict(nonce='test',payload=dict(type=name,params=params)))
+          enc=run('ffmpeg','-hide_banner','-encoders')
+          assert b'libfdk_aac' not in enc and any(line.split()[1:2]==[b'aac'] for line in enc.splitlines())
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/'smoke.mp4'
+              ff('-f','lavfi','-i','nullsrc=size=160x120:rate=24','-f','lavfi','-i','sine=frequency=1000:sample_rate=48000','-t','1','-c:v','libx264','-c:a','aac','-aac_coder','fast','-aac_is','0','-profile:a','aac_main','-aac_tns','1',out)
+              streams=json.loads(run('ffprobe','-v','error','-show_entries','stream=codec_name,profile,sample_rate','-of','json',out))['streams']
+              print(streams,flush=True)
+              assert [s['codec_name'] for s in streams]==['h264','aac'] and str(streams[1]['profile']) in ('Main','0') and int(streams[1]['sample_rate'])==48000
+              audio=ff('-i',out,'-vn','-c:a','pcm_s16le','-f','wav','pipe:1')
+              assert len(audio)>=96000 and audio[-49000:-48000].count(0)<900
+              result=run('remotion',request('StartLongRunningProcess',concurrency=1,verbose=False,maximum_frame_cache_size_in_bytes=None),stdin=(request('GetVideoMetadata',src=str(out))+'\nEOF\n').encode())
+              print(result,flush=True)
+              meta=json.loads(result.split(b':',4)[4])
+              assert meta['audioCodec']=='aac' and meta['width']==160 and meta['height']==120 and meta['codec']=='h264'
+              for codec in ('libvpx','libvpx-vp9'):
+                  webm=Path(tmp)/(codec+'.webm')
+                  ff('-i',out,'-an','-c:v',codec,webm)
+                  ff('-c:v',codec,'-i',webm,'-c:v','rawvideo','-f','null','-')
+                  print('Encoded and decoded',codec,flush=True)
+              print('Smoke test passed',folder)
+          PYTEST
+          folder="packages/compositor-${{ matrix.pkg }}"
+          if [[ "$folder" == *musl ]]; then
+            docker run --rm -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec 'apk add --no-cache libstdc++ && python smoke.py "$1"' sh "$folder"
+          else
+            python3 smoke.py "$folder"
+          fi

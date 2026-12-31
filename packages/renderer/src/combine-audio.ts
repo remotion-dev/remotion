@@ -1,40 +1,20 @@
 import {rmSync, writeFileSync} from 'fs';
 import {join} from 'path';
 import {VERSION} from 'remotion/version';
+import {
+	AAC_PACKET_SAMPLES,
+	AAC_PREROLL_PACKETS,
+	getClosestAacPacket,
+	AAC_ENCODER_DELAY_IN_PACKETS,
+} from './aac-priming';
 import {callFf} from './call-ffmpeg';
 import type {LogLevel} from './log-level';
 import {Log} from './logger';
 import type {CancelSignal} from './make-cancel-signal';
 import type {AudioCodec} from './options/audio-codec';
-import {mapAudioCodecToFfmpegAudioCodecName} from './options/audio-codec';
+import {getAudioEncoderArgs} from './options/audio-codec';
 import {parseFfmpegProgress} from './parse-ffmpeg-progress';
 import {truthy} from './truthy';
-
-export const durationOf1Frame = (sampleRate: number) =>
-	(1024 / sampleRate) * 1_000_000;
-
-const roundWithFix = (targetTime: number) => {
-	// Round values where the fractional part is > 0.4999999 up to the next integer,
-	// otherwise round down. This addresses floating-point precision issues that can
-	// lead to audio imperfections, such as demonstrated in https://github.com/remotion-dev/remotion/issues/6010
-	if (targetTime % 1 > 0.4999999) {
-		return Math.ceil(targetTime);
-	}
-
-	return Math.floor(targetTime);
-};
-
-export const getClosestAlignedTime = (
-	targetTime: number,
-	sampleRate: number,
-) => {
-	const dur = durationOf1Frame(sampleRate);
-	const decimalFramesToTargetTime = (targetTime * 1_000_000) / dur;
-	const nearestFrameIndexForTargetTime = roundWithFix(
-		decimalFramesToTargetTime,
-	);
-	return (nearestFrameIndexForTargetTime * dur) / 1_000_000;
-};
 
 const encodeAudio = async ({
 	files,
@@ -76,12 +56,7 @@ const encodeAudio = async ({
 		'0',
 		'-i',
 		fileListTxt,
-		'-c:a',
-		mapAudioCodecToFfmpegAudioCodecName(resolvedAudioCodec),
-		resolvedAudioCodec === 'aac' ? '-cutoff' : null,
-		resolvedAudioCodec === 'aac' ? '18000' : null,
-		'-b:a',
-		audioBitrate ? audioBitrate : '320k',
+		...getAudioEncoderArgs(resolvedAudioCodec, audioBitrate),
 		'-vn',
 		addRemotionMetadata ? `-metadata` : null,
 		addRemotionMetadata ? `comment=Made with Remotion ${VERSION}` : null,
@@ -158,41 +133,40 @@ const combineAudioSeamlessly = async ({
 	}
 
 	const startConcatenating = Date.now();
+	const packetToMicroseconds = (packets: number) =>
+		(packets * AAC_PACKET_SAMPLES * 1_000_000) / sampleRate;
 	let framesBefore = 0;
 	const fileList = files
 		.map((p, i) => {
 			const isLast = i === files.length - 1;
-			const targetStart = framesBefore / fps;
+			const start = getClosestAacPacket(framesBefore / fps, sampleRate);
 			framesBefore += chunkDurationsInFrames[i];
-			const endStart = framesBefore / fps;
+			const endTime = framesBefore / fps;
+			// Keep a partial final packet. All interior cuts share a packet boundary.
+			const end = isLast
+				? Math.ceil(Math.round(endTime * sampleRate) / AAC_PACKET_SAMPLES)
+				: getClosestAacPacket(endTime, sampleRate);
 
-			const startTime =
-				getClosestAlignedTime(targetStart, sampleRate) * 1_000_000;
-			const endTime = getClosestAlignedTime(endStart, sampleRate) * 1_000_000;
-
-			const realDuration = endTime - startTime;
-
-			let inpoint = 0;
-			if (i > 0) {
-				// Although we only asked for two frames of padding, ffmpeg will add an
-				// additional 2 frames of silence at the start of the segment. When we slice out
-				// our real data with inpoint and outpoint, we'll want remove both the silence
-				// and the extra frames we asked for.
-				inpoint = durationOf1Frame(sampleRate) * 4;
+			// Only the first chunk keeps encoder priming. Later chunks also
+			// include preroll, limited by the start of the composition.
+			const skip =
+				AAC_ENCODER_DELAY_IN_PACKETS + Math.min(start, AAC_PREROLL_PACKETS);
+			// The concat demuxer seeks backwards and excludes the outpoint.
+			// Round inward so a fractional microsecond never adds a packet.
+			const inpoint = i === 0 ? 0 : Math.ceil(packetToMicroseconds(skip));
+			const outpoint = Math.floor(packetToMicroseconds(skip + end - start));
+			// A very short chunk can start and end at the same packet.
+			if (inpoint >= outpoint) {
+				return null;
 			}
 
-			// inpoint is inclusive and outpoint is exclusive. To avoid overlap, we subtract
-			// the duration of one frame from the outpoint.
-			// we don't have to subtract a frame if this is the last segment.
-			const outpoint: number =
-				(i === 0 ? durationOf1Frame(sampleRate) * 2 : inpoint) +
-				realDuration -
-				(isLast ? 0 : durationOf1Frame(sampleRate));
-
-			return [`file '${p}'`, `inpoint ${inpoint}us`, `outpoint ${outpoint}us`]
-				.filter(truthy)
-				.join('\n');
+			return [
+				`file '${p}'`,
+				`inpoint ${inpoint}us`,
+				`outpoint ${outpoint}us`,
+			].join('\n');
 		})
+		.filter(truthy)
 		.join('\n');
 
 	const fileListTxt = join(filelistDir, 'audio-files.txt');
