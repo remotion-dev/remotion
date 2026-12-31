@@ -16,6 +16,7 @@ import {
 	getSharedModuleRules,
 	transformersImportMetaWarning,
 } from './shared-bundler-config';
+import {ValidateElementImportsPlugin} from './validate-element-imports';
 
 export type {RspackConfiguration, RspackOverrideFn} from './override-types';
 
@@ -137,6 +138,7 @@ export const rspackConfig = async ({
 			? [
 					new ReactRefreshRspackPlugin(),
 					new rspack.HotModuleReplacementPlugin(),
+					new ValidateElementImportsPlugin(),
 					new AllowOptionalDependenciesPlugin(),
 					...extraPlugins,
 				]
@@ -149,6 +151,7 @@ export const rspackConfig = async ({
 							}
 						}
 					}),
+					new ValidateElementImportsPlugin(),
 					new AllowOptionalDependenciesPlugin(),
 				],
 		output: getOutputConfig(environment),
