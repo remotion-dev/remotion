@@ -2,7 +2,7 @@ import type {EditorMarker} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect, useRef} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {TRANSPARENT} from '../../helpers/colors';
+import {LIGHT_TEXT, TRANSPARENT} from '../../helpers/colors';
 import {getExternalSourceRevision} from '../../helpers/external-source-changes';
 import {noop} from '../../helpers/noop';
 import {ActivePanelContext} from '../../state/editor-panels';
@@ -40,20 +40,53 @@ export const MARKER_COMMENT_PLACEHOLDER = 'Add a comment';
 
 const recoverDraft = (value: string, reason: string) => {
 	const notification = showNotification(
-		<div style={{pointerEvents: 'auto', width: 320, ...markerCommentTextStyle}}>
-			Could not save comment. {reason}
+		<div
+			style={{
+				...markerCommentTextStyle,
+				pointerEvents: 'auto',
+				width: 340,
+				display: 'flex',
+				flexDirection: 'column',
+				gap: 6,
+			}}
+		>
+			<div style={{...markerCommentTextStyle, fontWeight: 600}}>
+				Could not save comment
+			</div>
+			<div style={{...markerCommentTextStyle, color: LIGHT_TEXT}}>
+				This can happen if the marker changes or is deleted, the server
+				disconnects, or the file is read-only.
+			</div>
+			Copy your draft, then reopen or recreate the marker and paste it in.
 			<RemTextarea
 				aria-label="Unsaved comment"
 				indentWithTab={false}
 				readOnly
 				small
-				status="error"
+				status="ok"
 				defaultValue={value}
 				onFocus={(event) => event.currentTarget.select()}
 			/>
-			<Button size="compact" onClick={() => notification.dismiss()}>
-				Dismiss
-			</Button>
+			<div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
+				<details
+					style={{
+						...markerCommentTextStyle,
+						flex: 1,
+						color: LIGHT_TEXT,
+						overflowWrap: 'anywhere',
+						maxHeight: 120,
+						overflowY: 'auto',
+					}}
+				>
+					<summary style={{...markerCommentTextStyle, cursor: 'default'}}>
+						Error details
+					</summary>
+					{reason}
+				</details>
+				<Button size="compact" onClick={() => notification.dismiss()}>
+					Dismiss
+				</Button>
+			</div>
 		</div>,
 		null,
 	);
