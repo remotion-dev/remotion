@@ -304,7 +304,7 @@ const runEffectChainWithoutResize = async (
 			let canvasIndex: 0 | 1 = 0;
 			let previousTexture: unknown = null;
 
-			for (const eff of run.effects) {
+			for (const [index, eff] of run.effects.entries()) {
 				if (isCancelled()) return false;
 				const canvasPool =
 					run.backend === 'webgl2' ? state.webglPool! : state.pool;
@@ -325,6 +325,8 @@ const runEffectChainWithoutResize = async (
 					final:
 						runIndex === runs.length - 1 &&
 						eff === run.effects[run.effects.length - 1],
+					needsPreciseOutput:
+						run.effects[index + 1]?.implementation.readsCanvasOnly !== true,
 					precise: null,
 					check: null,
 				};
