@@ -426,7 +426,6 @@ const MarkerRow: React.FC<{
 					track={track}
 					comment={comment}
 					compositionId={marker.compositionId}
-					time={time}
 				/>
 			) : null}
 		</div>

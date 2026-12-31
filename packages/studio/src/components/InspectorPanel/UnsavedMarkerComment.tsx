@@ -17,7 +17,6 @@ import {
 type Draft = {
 	readonly id: number;
 	readonly compositionId: string;
-	readonly time: string;
 	readonly value: string;
 	readonly reason: string;
 };
@@ -94,9 +93,7 @@ export const UnsavedMarkerComment: React.FC<{
 
 	return (
 		<div role="alert" style={container}>
-			<div style={{...textStyle, fontWeight: 600}}>
-				Unsaved comment at {draft.time}
-			</div>
+			<div style={{...textStyle, fontWeight: 600}}>Could not save marker</div>
 			<div style={textStyle}>
 				The marker may have changed or been deleted in the meanwhile.
 			</div>

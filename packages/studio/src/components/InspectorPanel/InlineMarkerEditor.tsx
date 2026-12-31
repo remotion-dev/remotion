@@ -41,9 +41,8 @@ export const InlineMarkerEditor: React.FC<{
 	readonly track: EditorMarker['track'] | null;
 	readonly comment: string | null;
 	readonly compositionId: string;
-	readonly time: string;
-}> = ({track, comment, compositionId, time}) => {
-	const [original] = React.useState({compositionId, time});
+}> = ({track, comment, compositionId}) => {
+	const [originalCompositionId] = React.useState(compositionId);
 	const {selectItems, stepBackSelection, getSnapshot} = useTimelineSelection();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
@@ -174,13 +173,13 @@ export const InlineMarkerEditor: React.FC<{
 			save(value).catch((error) => {
 				clearSelection();
 				keepMarkerComment({
-					...original,
+					compositionId: originalCompositionId,
 					value,
 					reason: error instanceof Error ? error.message : String(error),
 				});
 			});
 		};
-	}, [comment, original, propStatuses]);
+	}, [comment, originalCompositionId, propStatuses]);
 
 	return (
 		<div
