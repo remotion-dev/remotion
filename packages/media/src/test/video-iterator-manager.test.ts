@@ -429,8 +429,9 @@ test('redrawCurrentFrame should not create a new video iterator', async () => {
 	await startPausedAtZero(manager, nonceManager);
 	expect(manager.getVideoIteratorsCreated()).toBe(1);
 
-	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0});
-	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0});
+	const nonce = nonceManager.getCurrentNonce();
+	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0}, nonce);
+	await manager.redrawCurrentFrame({localFrame: 0, mediaTime: 0}, nonce);
 
 	expect(manager.getVideoIteratorsCreated()).toBe(1);
 });

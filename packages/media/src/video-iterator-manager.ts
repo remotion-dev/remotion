@@ -112,7 +112,7 @@ export const videoIteratorManager = async ({
 	let lastDrawnFrame: DrawnFrame | null = null;
 	let lastPlainFrameTime: number | null | undefined;
 	let currentSeek: number | null = null;
-	let lastPaintedEffects: EffectDefinitionAndStack<unknown>[] = [];
+	let lastPaintedEffects: EffectDefinitionAndStack<unknown>[] | null = [];
 	let lastPaintedEffectChainState: EffectChainState | null = null;
 	let lastCompletedEffectPaint: {
 		frame: WrappedCanvas;
@@ -317,6 +317,7 @@ export const videoIteratorManager = async ({
 
 	const redrawCurrentFrame = async (
 		target: VideoFrameMetadata,
+		nonce: Nonce | null,
 	): Promise<void> => {
 		if (!lastDrawnFrame) {
 			return;
@@ -346,8 +347,12 @@ export const videoIteratorManager = async ({
 		}
 
 		const picture = lastDrawnFrame;
-		const painted = await paintFrame(frame, picture.mediaTime, null);
-		if (!painted || destroyed) {
+		const painted = await paintFrame(frame, picture.mediaTime, nonce);
+		if (!painted || destroyed || nonce?.isStale()) {
+			if (context && canvas) {
+				lastPaintedEffects = null;
+			}
+
 			return;
 		}
 
@@ -496,11 +501,12 @@ export const videoIteratorManager = async ({
 			const effects = getEffects();
 			const chainState = canvas ? getFrameEffectState(frame) : null;
 			if (
-				(effects !== lastPaintedEffects ||
+				lastPaintedEffects === null ||
+				((effects !== lastPaintedEffects ||
 					chainState !== lastPaintedEffectChainState) &&
-				(effects.length > 0 || lastPaintedEffects.length > 0)
+					(effects.length > 0 || lastPaintedEffects.length > 0))
 			) {
-				await redrawCurrentFrame(target);
+				await redrawCurrentFrame(target, null);
 			} else if (lastDrawnFrame.localFrame !== localFrame) {
 				lastDrawnFrame = {frame, ...target};
 				getOnVideoFrameCallback()?.(frame.canvas, target);
