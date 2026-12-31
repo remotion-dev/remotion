@@ -42,6 +42,7 @@ test('destroy stops started nodes and unschedules pending nodes after an audio a
 		startFromSecond: 0,
 		iterator: makeEmptySource(),
 		unscheduleAudioNode: unschedule,
+		keepPlayedSeconds: 0,
 		scheduleChunk: (chunk) => (chunk.timestamp === 0 ? started : pending),
 	});
 	iterator.scheduleAudio(makeChunk(context, 0, 0.1));
@@ -68,6 +69,7 @@ test('ended audio buffers are collectible while the iterator keeps its schedulin
 			startFromSecond: 0,
 			iterator: makeEmptySource(),
 			unscheduleAudioNode: () => {},
+			keepPlayedSeconds: 0,
 			scheduleChunk: (chunk) => {
 				const node = context.createBufferSource();
 				node.buffer = chunk.buffer;
@@ -121,6 +123,7 @@ test('destroy removes the ended listener even when a pending node never starts',
 			startFromSecond: 0,
 			iterator: source,
 			unscheduleAudioNode: () => true,
+			keepPlayedSeconds: 0,
 			scheduleChunk: () => node,
 		});
 		iterator.scheduleAudio(makeChunk(context, 0, 0.1));
@@ -150,6 +153,7 @@ test('re-anchoring preserves audio samples and offsets without double playback',
 		startFromSecond: 0.5,
 		iterator: makeEmptySource(),
 		unscheduleAudioNode: () => false,
+		keepPlayedSeconds: 0,
 		scheduleChunk: (chunk) => {
 			const node = context.createBufferSource();
 			node.buffer = chunk.buffer;
@@ -215,6 +219,7 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 		startFromSecond: 0,
 		iterator: source(),
 		unscheduleAudioNode: () => false,
+		keepPlayedSeconds: 0,
 		scheduleChunk: (chunk) => {
 			const node = context.createBufferSource();
 			node.buffer = chunk.buffer;
@@ -243,4 +248,67 @@ test('re-anchoring keeps a pending read and disposal returns its generator', asy
 		release();
 		iterator.destroy();
 	}
+});
+
+test('a resync reuses ended and late chunks within the retention window', async () => {
+	const context = new OfflineAudioContext(1, 96000, 48000);
+	const replay = new OfflineAudioContext(1, 96000, 48000);
+	let ended = 0;
+	let resuming = false;
+	const source = {
+		controller: new AbortController(),
+		iterator: makeEmptySource(),
+	};
+	const scheduled: number[] = [];
+
+	let late = false;
+	const iterator = makeAudioIterator({
+		...source,
+		startFromSecond: 0,
+		unscheduleAudioNode: () => false,
+		keepPlayedSeconds: 1.5,
+		scheduleChunk: (chunk) => {
+			if (late) return null;
+			scheduled.push(chunk.timestamp);
+			const output = resuming ? replay : context;
+			const node = output.createBufferSource();
+			node.buffer = chunk.buffer;
+			node.connect(output.destination);
+			node.addEventListener('ended', () => ended++, {once: true});
+			const when = chunk.timestamp - (resuming ? 1.1 : 0);
+			node.start(Math.max(0, when), Math.max(0, -when));
+			return node;
+		},
+	});
+	try {
+		for (const time of [0, 1]) {
+			const chunk = makeChunk(context, time, 0.5);
+			chunk.buffer.getChannelData(0).fill(time === 0 ? 0.25 : 0.5);
+			iterator.scheduleAudio(chunk);
+		}
+
+		await context.startRendering();
+		await expect.poll(() => ended).toBe(2);
+
+		// These chunks arrived after their start times during a keep-alive wait.
+		late = true;
+		iterator.scheduleAudio(makeChunk(context, 2, 0.5));
+		iterator.scheduleAudio(makeChunk(context, 2.5, 0.5));
+		late = false;
+		scheduled.length = 0;
+		resuming = true;
+		// The first chunk ended before the window. The second one is still usable.
+		expect(iterator.rescheduleAudio(0.1)).toBe(false);
+		expect(scheduled).toEqual([]);
+		expect(iterator.rescheduleAudio(1.1)).toBe(true);
+		expect(scheduled).toEqual([1, 2, 2.5]);
+		const samples = (await replay.startRendering()).getChannelData(0);
+		expect(samples[0]).toBe(0.5);
+		expect(samples[19199]).toBe(0.5);
+		expect(samples[19200]).toBe(0);
+	} finally {
+		iterator.destroy();
+	}
+
+	expect(iterator.rescheduleAudio(1.1)).toBe(false);
 });
