@@ -492,18 +492,6 @@ const useWebMcpPanelState = () => {
 			throw new Error(result.reason);
 		}
 
-		const {selectedItems, selectItems} = timelineSelectionRef.current;
-		const remainingItems = selectedItems.filter(
-			(item) =>
-				!EditorInternals.isMarkerSelection(item) ||
-				!nodePathInfos.has(
-					getTimelineSelectionKey(EditorInternals.getOwningMarker(item)),
-				),
-		);
-		if (remainingItems.length !== selectedItems.length) {
-			selectItems(remainingItems);
-		}
-
 		return markers.flatMap(({marker, nodePathInfo}) =>
 			nodePathInfo === null ? [] : [marker.markerId],
 		);
