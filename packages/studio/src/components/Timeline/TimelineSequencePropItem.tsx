@@ -97,7 +97,7 @@ const isKeyframedStatus = (
 	return status.status === 'keyframed';
 };
 
-export type StaticSequencePropValueProps = {
+type StaticSequencePropValueProps = {
 	readonly field: SchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly fileName: string;
@@ -105,7 +105,7 @@ export type StaticSequencePropValueProps = {
 	readonly propStatus: CanUpdateSequencePropStatusStatic;
 };
 
-export const useStaticSequencePropValue = ({
+const useStaticSequencePropValue = ({
 	field,
 	nodePath,
 	fileName,

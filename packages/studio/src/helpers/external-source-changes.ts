@@ -20,6 +20,9 @@ export const setExternalSourceSession = (next: string | null) => {
 	revisions.clear();
 };
 
+export const getExternalSourceRevision = (file: string) =>
+	revisions.get(normalizeSourceFileName(file, '')) ?? 0;
+
 export const captureExternalSourceRevision = (
 	files: readonly string[],
 ): SourceMutationGuard | null =>
@@ -28,10 +31,7 @@ export const captureExternalSourceRevision = (
 		: {
 				sessionId,
 				files: Object.fromEntries(
-					files.map((file) => [
-						file,
-						revisions.get(normalizeSourceFileName(file, '')) ?? 0,
-					]),
+					files.map((file) => [file, getExternalSourceRevision(file)]),
 				),
 			};
 
@@ -40,7 +40,7 @@ export const isCurrentExternalSourceVersion = (
 	version: SourceFileVersion,
 ) =>
 	version.sessionId === sessionId &&
-	version.revision >= (revisions.get(normalizeSourceFileName(file, '')) ?? 0);
+	version.revision >= getExternalSourceRevision(file);
 
 export const subscribeToExternalSourceChanges = (
 	listener: (file: string) => void,
