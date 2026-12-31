@@ -180,7 +180,7 @@ export const CaptionTextEditor: React.FC<{
 				{
 					type: 'item',
 					id: 'delete-caption',
-					label: 'Delete',
+					label: 'Delete caption',
 					value: 'delete-caption',
 					keyHint: null,
 					leftItem: null,
