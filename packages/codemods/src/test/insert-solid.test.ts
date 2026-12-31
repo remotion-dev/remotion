@@ -3,6 +3,7 @@ import {addElement, applyCodemodChanges, createElement} from '../index';
 
 const solid = createElement({
 	component: 'Solid',
+	supportsTiming: true,
 	importPath: 'remotion',
 	props: {width: 1280, height: 720, color: 'gray'},
 });
@@ -50,6 +51,7 @@ export const Root = () => <Composition id="MyComp" component={MyComposition} />;
 	};
 	const sequence = createElement({
 		component: 'Sequence',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {from: 42, style: {position: 'absolute', translate: '120.3px 80px'}},
 	}).withChild(solid);
@@ -97,15 +99,18 @@ export const Root = () => <Composition id="Main" component={Main} />;
 	},
 } as const;
 
-test('positions a timed Solid only on its Sequence', () => {
+test('positions a timed Solid directly', () => {
 	const result = addElement({...positionedSolid, from: 30});
 	const output = result.changes[0].nextContents;
 
-	expect(output).toContain('<Sequence');
+	expect(output).not.toContain('Sequence');
+	expect(output).toContain('<Solid');
+	expect(output).toContain('width={128}');
+	expect(output).toContain('height={72}');
+	expect(output).toContain('color="gray"');
 	expect(output).toContain('from={30}');
 	expect(output).toContain("translate: '10px 20px'");
 	expect(output?.match(/translate:/g)).toHaveLength(1);
-	expect(output).toContain('<Solid width={128} height={72} color="gray" />');
 });
 
 test('positions an untimed Solid directly unless given a Sequence wrapper', () => {
@@ -267,6 +272,7 @@ export const Root = () => <Composition id="MyComp" component={MyComposition}/>;
 				{name: 'style', value: {position: 'relative', opacity: 0.5} as never},
 			],
 			type: 'component',
+			supportsTiming: false,
 		},
 		from: 12,
 		wrapInSequence: {
@@ -300,6 +306,6 @@ export const Root = () => <Composition id="MyComp" component={MyComposition}/>;
 		`<Sequence\n    from={12}\n    name="Chart"\n    width={400}\n    height={300}\n    durationInFrames={60}\n    style={{position: 'absolute', translate: '1px 2px'}}\n  >`,
 	);
 	expect(componentOutput).toContain(
-		`<RevenueChart\n      title="Revenue"\n      style={{position: 'relative', opacity: 0.5}}\n      from={12}\n    />`,
+		`<RevenueChart title="Revenue" style={{position: 'relative', opacity: 0.5}} />`,
 	);
 });

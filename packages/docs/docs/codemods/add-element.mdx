@@ -23,6 +23,7 @@ const result = addElement({
   project,
   element: createElement({
     component: 'Solid',
+    supportsTiming: true,
     importPath: 'remotion',
     props: {width: 1920, height: 1080, color: 'gray'},
   }),
@@ -37,31 +38,36 @@ console.log(result.changes);
 console.log(result.insertedNode);
 ```
 
-To place the element on the timeline, wrap it in a [`<Sequence>`](/docs/sequence):
+To place a [`<Video>`](/docs/media/video) on a [`<Track>`](/docs/track), specify the start frame and duration on the target.
+This example starts the video 30 frames into the track and plays it for 90 frames.
 
 ```ts twoslash title="add-timed-element.ts"
-import {addElement, createElement, type CodemodProject} from '@remotion/codemods';
+import {addElement, createElement, getNodes, type CodemodProject} from '@remotion/codemods';
 
 declare const project: CodemodProject;
 
+const track = getNodes({project, filePath: 'src/MyComposition.tsx'}).find(
+  (node) => node.componentIdentity === 'dev.remotion.remotion.Track',
+);
+if (!track) {
+  throw new Error('Could not find a Track');
+}
+
 const video = createElement({
   component: 'Video',
+  supportsTiming: true,
   importPath: '@remotion/media',
   props: {src: 'https://example.com/video.mp4'},
 });
 
 const result = addElement({
   project,
-  element: createElement({
-    component: 'Sequence',
-    importPath: 'remotion',
-    props: {from: 30, durationInFrames: 90},
-    children: [video],
-  }),
+  element: video,
   target: {
-    type: 'composition',
-    compositionFile: 'src/Root.tsx',
-    compositionId: 'MyComposition',
+    type: 'track',
+    node: track,
+    from: 30,
+    durationInFrames: 90,
   },
 });
 ```
@@ -157,6 +163,15 @@ The text note of a marker descriptor. Omit it or use `null` for an empty marker.
 
 The JSX name for a component descriptor.
 
+#### supportsTiming
+
+Required for component and composition descriptors. Set to `true` if the component handles the [timing props](/docs/timing) `from` and `durationInFrames`, as components created with [`Interactive.create()`](/docs/interactive-create) do. Use `false` if support is unknown.
+
+#### supportsLayout
+
+Required for composition descriptors. Set to `true` if the component can apply `width`, `height` and `style` to size and position the [connected composition](/docs/composing#connected-compositions).
+For a component created with [`Interactive.create()`](/docs/interactive-create), set `supportsLayout` to `true` only for `layout: 'absolute-fill'`.
+
 #### importName
 
 The exported component name.
@@ -213,7 +228,8 @@ Obtain a `node` from [`getNodes()`](/docs/codemods/get-nodes) or a previous resu
 
 #### `{type: 'track', node, from, durationInFrames}`
 
-Inserts the element into a Track, wrapped in a Sequence with the specified start and duration. `node` must refer to a Track. `from` must be finite and nonnegative; `durationInFrames` must be finite and positive.
+Inserts the element into the [`<Track>`](/docs/track) identified by `node`.
+`from` is relative to the track and must be finite and nonnegative. `durationInFrames` must be finite and positive.
 
 ### environment?
 
@@ -221,11 +237,11 @@ A [file-backed source environment](/docs/codemods#file-backed-sources) to use in
 
 ### from?
 
-Start frame for an element descriptor. Must be a nonnegative integer. Defaults to `null`. A Solid gets a Sequence wrapper; other descriptors receive their timing through their supported props. A marker descriptor uses it as its `from`, or `0` if `null`.
+Start frame for the element. Must be a nonnegative integer. Defaults to `null`. A marker descriptor uses it as its `from`, or `0` if `null`.
 
 ### wrapInSequence?
 
-Wraps an element descriptor in a Sequence. Defaults to `null`. Accepts `from`, `durationInFrames`, `name`, `dimensions`, and `position`, each nullable. Track targets provide their own wrapper.
+Wraps the element in a [`<Sequence>`](/docs/sequence). Defaults to `null`. Accepts `from`, `durationInFrames`, `name`, `dimensions`, and `position`, each nullable. Ignored for `track` targets.
 
 ### svgMarkupToJsx?
 

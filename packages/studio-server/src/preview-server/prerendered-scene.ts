@@ -105,6 +105,7 @@ export const replaceWithPrerenderedVideo = async ({
 				node,
 				element: createElement({
 					component: 'Video',
+					supportsTiming: true,
 					importPath: '@remotion/media',
 					props: {src: staticFileValue(src)},
 				}),

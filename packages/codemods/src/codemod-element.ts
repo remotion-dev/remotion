@@ -5,6 +5,7 @@ export type CodemodElementChild = CodemodElement | string;
 
 export type CodemodElementOptions = {
 	component: string;
+	supportsTiming: boolean;
 	importPath?: string | null;
 	importName?: string | null;
 	props?: Record<string, CodemodValue>;
@@ -45,6 +46,7 @@ const isCodemodValue = (value: unknown): value is CodemodValue => {
  */
 export class CodemodElement {
 	readonly component: string;
+	readonly supportsTiming: boolean;
 	readonly importPath: string | null;
 	readonly importName: string | null;
 	readonly props: Readonly<Record<string, CodemodValue>>;
@@ -52,6 +54,7 @@ export class CodemodElement {
 
 	constructor({
 		component,
+		supportsTiming,
 		importPath = null,
 		importName = null,
 		props = {},
@@ -61,6 +64,10 @@ export class CodemodElement {
 			throw new Error(
 				`${JSON.stringify(component)} is not a valid JSX tag name. Use a component such as "Solid", a member expression such as "Interactive.Div" or an HTML tag such as "div"`,
 			);
+		}
+
+		if (typeof supportsTiming !== 'boolean') {
+			throw new Error('supportsTiming must be a boolean');
 		}
 
 		if (importPath !== null) {
@@ -103,6 +110,7 @@ export class CodemodElement {
 		}
 
 		this.component = component;
+		this.supportsTiming = supportsTiming;
 		this.importPath = importPath;
 		this.importName = importName;
 		this.props = {...props};
@@ -129,24 +137,18 @@ export class CodemodElement {
 	/** Returns a copy with the props merged into the existing props. */
 	withProps(props: Record<string, CodemodValue>): CodemodElement {
 		return new CodemodElement({
-			component: this.component,
-			importPath: this.importPath,
-			importName: this.importName,
+			...this,
 			props: {...this.props, ...props},
-			children: this.children,
 		});
 	}
 
 	/** Returns a copy without the prop. */
 	withoutProp(name: string): CodemodElement {
 		return new CodemodElement({
-			component: this.component,
-			importPath: this.importPath,
-			importName: this.importName,
+			...this,
 			props: Object.fromEntries(
 				Object.entries(this.props).filter(([key]) => key !== name),
 			),
-			children: this.children,
 		});
 	}
 
@@ -159,13 +161,7 @@ export class CodemodElement {
 	withChildren(
 		children: readonly (CodemodElement | CodemodElementOptions | string)[],
 	): CodemodElement {
-		return new CodemodElement({
-			component: this.component,
-			importPath: this.importPath,
-			importName: this.importName,
-			props: this.props,
-			children,
-		});
+		return new CodemodElement({...this, children});
 	}
 }
 

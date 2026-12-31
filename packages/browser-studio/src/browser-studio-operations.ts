@@ -1880,6 +1880,7 @@ const createBoundBrowserStudioOperations = (
 				measuredSize,
 				wrapper: createElement({
 					component: wrapper,
+					supportsTiming: true,
 					importPath:
 						wrapper === 'HtmlInCanvasMotionBlur'
 							? '@remotion/motion-blur'
@@ -3103,6 +3104,7 @@ const createBoundBrowserStudioOperations = (
 										: []),
 								],
 								type: 'component',
+								supportsTiming: componentOwnsSequence,
 							},
 							from: componentOwnsSequence ? request.from : null,
 						},

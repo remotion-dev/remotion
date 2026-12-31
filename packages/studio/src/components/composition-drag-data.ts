@@ -12,6 +12,8 @@ export type CompositionDragData = {
 	readonly version: 1;
 	readonly compositionId: string;
 	readonly compositionFile: string | null;
+	readonly supportsTiming: boolean;
+	readonly supportsLayout: boolean;
 };
 
 export type CompositionDragPreviewMetadata = {
@@ -22,9 +24,10 @@ export type CompositionDragPreviewMetadata = {
 	readonly mimeType: string;
 };
 
-type MakeCompositionDragDataInput = {
-	readonly compositionFile: string | null;
-	readonly compositionId: string;
+type MakeCompositionDragDataInput = Omit<
+	CompositionDragData,
+	'type' | 'version'
+> & {
 	readonly width: number | null;
 	readonly height: number | null;
 	readonly durationInFrames: number | null;
@@ -70,6 +73,8 @@ const compositionDragDataSchema = z.object({
 	version: z.literal(1),
 	compositionId: compositionIdSchema,
 	compositionFile: compositionFileSchema,
+	supportsTiming: z.boolean(),
+	supportsLayout: z.boolean(),
 });
 
 const parsePositiveNumber = (value: string, max: number): number | null => {
@@ -175,12 +180,21 @@ const parseCompositionDragMimeType = (
 export const makeCompositionDragData = ({
 	compositionFile,
 	compositionId,
+	supportsTiming,
+	supportsLayout,
 	width,
 	height,
 	durationInFrames,
 }: MakeCompositionDragDataInput): SerializedCompositionDragData & {
 	readonly data: CompositionDragData;
 } => {
+	if (
+		typeof supportsTiming !== 'boolean' ||
+		typeof supportsLayout !== 'boolean'
+	) {
+		throw new TypeError('supportsTiming and supportsLayout must be booleans');
+	}
+
 	if ((width === null) !== (height === null)) {
 		throw new TypeError(
 			'width and height must either both be numbers or both be null',
@@ -221,6 +235,8 @@ export const makeCompositionDragData = ({
 		version: 1,
 		compositionFile,
 		compositionId,
+		supportsTiming,
+		supportsLayout,
 	};
 	const segments = [
 		REMOTION_DRAG_MIME_TYPE,
@@ -282,14 +298,7 @@ export const parseCompositionDragData = (
 			compositionDragDataSchema,
 			JSON.parse(serialized.payload),
 		);
-		return parsed.success
-			? {
-					type: 'remotion-composition',
-					version: 1,
-					compositionFile: parsed.data.compositionFile,
-					compositionId: parsed.data.compositionId,
-				}
-			: null;
+		return parsed.success ? parsed.data : null;
 	} catch {
 		return null;
 	}

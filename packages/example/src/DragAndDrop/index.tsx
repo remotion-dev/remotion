@@ -15,6 +15,7 @@ const payloads = [
 		componentName: 'Circle',
 		importName: 'Circle',
 		importPath: '@remotion/shapes',
+		supportsTiming: true,
 		props: [{name: 'radius', value: 100}],
 	}),
 	StudioProtocolInternals.makeDragData({

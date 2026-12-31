@@ -19,12 +19,14 @@ import {createElement} from '@remotion/codemods';
 
 const solid = createElement({
   component: 'Solid',
+  supportsTiming: true,
   importPath: 'remotion',
   props: {width: 1920, height: 1080, color: 'gray'},
 });
 
 const htmlInCanvas = createElement({
   component: 'HtmlInCanvas',
+  supportsTiming: true,
   importPath: 'remotion',
   props: {width: 1920, height: 1080, from: 30, durationInFrames: 60},
 }).withChild(solid);
@@ -48,13 +50,18 @@ Pass an object with the following properties.
 
 The tag name. Use a component name such as `Solid`, a member expression such as `Interactive.Div`, or an HTML tag such as `div`.
 
+### supportsTiming
+
+Set to `true` if the component handles the [timing props](/docs/timing) `from` and `durationInFrames`. Use `false` for HTML tags and components whose timing support is unknown.
+[`addElement()`](/docs/codemods/add-element) uses this flag to decide where to apply timing when you specify `from` or insert into a [`<Track>`](/docs/track). The flag itself is omitted from the generated JSX.
+
 ### importPath?
 
 The module to import `component` from, such as `remotion`, `@remotion/media`, or a relative path such as `./Title`. The first identifier of `component` is imported as a named export. Relative paths are resolved from the file that receives the element. Omit it for HTML tags and identifiers that are already in scope.
 
 ### importName?
 
-The named export to import when it differs from `component`. For example, `{component: 'Title', importName: 'AnimatedTitle', importPath: './Title'}` adds `import {AnimatedTitle as Title} from './Title'` and renders `<Title />`. Requires `importPath`. By default, the first identifier of `component` is imported.
+The named export to import when it differs from `component`. For example, `{component: 'Title', supportsTiming: false, importName: 'AnimatedTitle', importPath: './Title'}` adds `import {AnimatedTitle as Title} from './Title'` and renders `<Title />`. Requires `importPath`. By default, the first identifier of `component` is imported.
 
 ### props?
 
@@ -68,7 +75,7 @@ An array of children. Each child is a string, an element created with `createEle
 
 A `CodemodElement`. It is immutable: the following methods return a new element and leave the original unchanged, so an element can be reused as a template.
 
-### component, importPath, importName, props, children
+### component, supportsTiming, importPath, importName, props, children
 
 The values passed to `createElement()`, with `importPath` and `importName` defaulting to `null`. `JSON.stringify()` serializes an element to a plain description that `createElement()` accepts again.
 
@@ -94,7 +101,7 @@ Returns a copy whose children are replaced.
 
 ## Errors
 
-Throws when the tag name, a prop name, or a prop value is invalid, or when `importPath` is set for a tag that does not start with an uppercase letter, `_`, or `$`.
+Throws when `supportsTiming` is missing or is not a boolean, when the tag name, a prop name, or a prop value is invalid, or when `importPath` is set for a tag that does not start with an uppercase letter, `_`, or `$`.
 
 ## Compatibility
 

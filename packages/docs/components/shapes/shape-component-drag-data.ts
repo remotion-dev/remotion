@@ -160,6 +160,7 @@ const makeShapeComponentDragData = ({
 		componentName: shape,
 		importName: shape,
 		importPath: '@remotion/shapes',
+		supportsTiming: true,
 		props,
 	} satisfies ComponentDragData['component'];
 	const shapeInfo = getShapeDragInfo(component);

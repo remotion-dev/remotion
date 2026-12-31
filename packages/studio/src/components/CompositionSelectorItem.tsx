@@ -447,6 +447,7 @@ export const CompositionSelectorItem: React.FC<{
 
 			if (item.type === 'composition') {
 				const compositionDragData = makeCompositionDragData({
+					...Internals.getCompositionCapabilities(item.composition.component),
 					compositionFile: canOrganize ? dragSourceFile : null,
 					compositionId: item.composition.id,
 					width: item.composition.width ?? null,

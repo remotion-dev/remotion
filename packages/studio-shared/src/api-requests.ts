@@ -1310,6 +1310,7 @@ export type InsertableCompositionElement =
 	  }
 	| {
 			type: 'component';
+			supportsTiming: boolean;
 			componentName: string;
 			importName: string;
 			importPath: string;
@@ -1335,6 +1336,8 @@ export type InsertableCompositionElement =
 	  }
 	| {
 			type: 'composition';
+			supportsTiming: boolean;
+			supportsLayout: boolean;
 			compositionId: string;
 			compositionFile: string;
 			durationInFrames: number;

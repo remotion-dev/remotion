@@ -43,6 +43,7 @@ const nonEffectInputs: MakeDragDataInput[] = [
 	},
 	{
 		type: 'component',
+		supportsTiming: true,
 		componentName: 'Circle',
 		importName: 'Circle',
 		importPath: '@remotion/shapes',
@@ -73,6 +74,8 @@ for (const input of nonEffectInputs) {
 test('does not treat composition drags as effect drags', () => {
 	const composition = makeCompositionDragData({
 		compositionFile: null,
+		supportsTiming: false,
+		supportsLayout: false,
 		compositionId: 'Comp',
 		width: null,
 		height: null,

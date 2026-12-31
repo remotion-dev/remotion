@@ -32,6 +32,7 @@ import {
 	withCommittedMetadata,
 } from './committed-metadata.js';
 import {
+	getCompositionCapabilities,
 	getSingleChildComponent,
 	setComponentIdentityResolver,
 } from './component-identity.js';
@@ -590,6 +591,7 @@ export const Internals = {
 	BufferingProvider,
 	BufferingContextReact,
 	getComponentsToAddStacksTo,
+	getCompositionCapabilities,
 	getSingleChildComponent,
 	getStackForControls,
 	makeOriginalSourceStack,

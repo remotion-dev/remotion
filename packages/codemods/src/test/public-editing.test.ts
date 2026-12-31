@@ -199,6 +199,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 	const project = makeProject();
 	const image = createElement({
 		component: 'Img',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {
 			src: staticFileValue('photo.png'),
@@ -209,6 +210,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 		project,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 10, durationInFrames: 30},
 		}).withChild(image),
@@ -236,6 +238,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 		project: afterMedia,
 		element: createElement({
 			component: 'Title',
+			supportsTiming: false,
 			importPath: './Title',
 			props: {text: 'A title'},
 		}),
@@ -709,6 +712,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	const project = makeProject();
 	const solid = createElement({
 		component: 'Solid',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {width: 100, height: 100, color: 'gray'},
 	});
@@ -716,6 +720,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		project,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 15},
 			children: [solid],
@@ -744,8 +749,12 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	const div = nodes.find((node) => node.tagName === 'div')!;
 	const caption = createElement({
 		component: 'p',
+		supportsTiming: false,
 		props: {className: 'caption', 'data-testid': 'caption'},
-		children: ['Hello {world} & friends', {component: 'br'}],
+		children: [
+			'Hello {world} & friends',
+			{component: 'br', supportsTiming: false},
+		],
 	});
 	const inside = addElement({
 		project: afterInsert,
@@ -770,7 +779,11 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	).toEqual(['br']);
 	const before = addElement({
 		project: afterInside,
-		element: createElement({component: 'span', children: ['first']}),
+		element: createElement({
+			component: 'span',
+			supportsTiming: false,
+			children: ['first'],
+		}),
 		target: {
 			type: 'before',
 			node: getNodes({project: afterInside, filePath}).find(
@@ -790,6 +803,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		)!,
 		wrapper: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 5, name: 'Wrapped'},
 		}),
@@ -801,7 +815,11 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		wrapNode({
 			project: afterBefore,
 			node: div,
-			wrapper: createElement({component: 'div', children: ['x']}),
+			wrapper: createElement({
+				component: 'div',
+				supportsTiming: false,
+				children: ['x'],
+			}),
 		}),
 	).toThrow('cannot have children');
 	// Canvas wrappers are validated even when they reuse an existing import.
@@ -811,6 +829,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 			node: div,
 			wrapper: createElement({
 				component: 'HtmlInCanvas',
+				supportsTiming: true,
 				props: {width: 0, height: 0},
 			}),
 		}),
@@ -825,6 +844,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		project: conflicting,
 		element: createElement({
 			component: 'use',
+			supportsTiming: false,
 			props: {'xlink:href': 'a"b&amp;<c>', href: staticFileValue('x.png')},
 		}),
 		target: {
@@ -846,17 +866,28 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		}),
 	).toThrow('already bound');
 	expect(() =>
-		createElement({component: 'div', importPath: 'remotion'}),
+		createElement({
+			component: 'div',
+			supportsTiming: false,
+			importPath: 'remotion',
+		}),
 	).toThrow('uppercase');
-	expect(() => createElement({component: '1Bad'})).toThrow('tag name');
 	expect(() =>
-		createElement({component: 'div', props: {'bad name': 1}}),
+		createElement({component: '1Bad', supportsTiming: false}),
+	).toThrow('tag name');
+	expect(() =>
+		createElement({
+			component: 'div',
+			supportsTiming: false,
+			props: {'bad name': 1},
+		}),
 	).toThrow('prop name');
 	expect(solid.withProp('width', 200).props.width).toBe(200);
 	expect(solid.props.width).toBe(100);
 	expect(solid.withoutProp('color').props).toEqual({width: 100, height: 100});
 	expect(JSON.parse(JSON.stringify(caption))).toEqual({
 		component: 'p',
+		supportsTiming: false,
 		importPath: null,
 		importName: null,
 		props: {className: 'caption', 'data-testid': 'caption'},
@@ -864,6 +895,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 			'Hello {world} & friends',
 			{
 				component: 'br',
+				supportsTiming: false,
 				importPath: null,
 				importName: null,
 				props: {},
@@ -879,11 +911,13 @@ test('nested copies return root references and insertion preserves relative keys
 		project: original,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 0, durationInFrames: 60},
 			children: [
 				{
 					component: 'Video',
+					supportsTiming: true,
 					importPath: '@remotion/media',
 					props: {src: 'https://example.com/video.mp4'},
 				},

@@ -27,6 +27,7 @@ if (node) {
     node,
     wrapper: createElement({
       component: 'Sequence',
+      supportsTiming: true,
       importPath: 'remotion',
       props: {from: 30, durationInFrames: 60},
     }),

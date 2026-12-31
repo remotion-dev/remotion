@@ -79,6 +79,7 @@ test('gets required package for insertable elements', () => {
 	expect(
 		getRequiredPackageForInsertableElement({
 			type: 'component',
+			supportsTiming: true,
 			componentName: 'Circle',
 			importName: 'Circle',
 			importPath: '@remotion/shapes',
@@ -89,6 +90,7 @@ test('gets required package for insertable elements', () => {
 	expect(
 		getRequiredPackageForInsertableElement({
 			type: 'component',
+			supportsTiming: true,
 			componentName: 'Sequence',
 			importName: 'Sequence',
 			importPath: 'remotion',

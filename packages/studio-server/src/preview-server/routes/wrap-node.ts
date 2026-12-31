@@ -47,6 +47,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 				measuredSize,
 				wrapper: createElement({
 					component: wrapper,
+					supportsTiming: true,
 					importPath:
 						wrapper === 'HtmlInCanvasMotionBlur'
 							? '@remotion/motion-blur'

@@ -401,6 +401,7 @@ export const useCompositionActions = () => {
 					browserStudioOperations?.getCompositionFile(composition.id) ??
 					null;
 				const compositionDragData: CompositionDragData = {
+					...Internals.getCompositionCapabilities(composition.component),
 					type: 'remotion-composition',
 					version: 1,
 					compositionFile: selectedCompositionFile,

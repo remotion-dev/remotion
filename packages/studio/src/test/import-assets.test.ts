@@ -19,6 +19,7 @@ test('uses explicit component dimensions from drag data', () => {
 	expect(
 		getComponentDimensions({
 			componentName: 'Heart',
+			supportsTiming: true,
 			dimensions: {width: 110, height: 100},
 			importName: 'Heart',
 			importPath: '@remotion/shapes',
@@ -34,6 +35,7 @@ test('falls back to generic component dimensions', () => {
 	expect(
 		getComponentDimensions({
 			componentName: 'CustomBox',
+			supportsTiming: false,
 			importName: 'CustomBox',
 			importPath: './CustomBox',
 			props: [

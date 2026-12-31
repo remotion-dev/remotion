@@ -729,6 +729,7 @@ export const insertExistingAssets = async ({
 };
 
 export const insertComponent = async ({
+	insert,
 	component,
 	compositionFile,
 	compositionId,
@@ -738,6 +739,7 @@ export const insertComponent = async ({
 	from,
 	preferCompositionStart,
 }: {
+	insert: AssetInsertion | null;
 	component: ComponentDragData['component'];
 	compositionFile: string;
 	compositionId: string;
@@ -748,13 +750,14 @@ export const insertComponent = async ({
 	preferCompositionStart: boolean | null;
 }) => {
 	try {
-		await insertCompositionElement({
+		await (insert ?? insertCompositionElement)({
 			track: null,
 			compositionFile,
 			compositionId,
 			...getLayerAddition({
 				element: {
 					type: 'component',
+					supportsTiming: component.supportsTiming,
 					componentName: component.componentName,
 					importName: component.importName,
 					importPath: component.importPath,
@@ -833,6 +836,8 @@ export const insertComposition = async ({
 			...getLayerAddition({
 				element: {
 					type: 'composition',
+					supportsTiming: composition.supportsTiming,
+					supportsLayout: composition.supportsLayout,
 					compositionId: composition.compositionId,
 					compositionFile: composition.compositionFile,
 					durationInFrames: calculated.durationInFrames,

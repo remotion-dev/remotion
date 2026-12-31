@@ -107,16 +107,11 @@ export const createLayerActions = (core: ActionCore) => {
   const addElementAtPlayhead = (getElement: () => CodemodElement) => {
     try {
       const { activeComposition, compositionFile } = requireComposition();
-      const sequence = createElement({
-        component: "Sequence",
-        importPath: "remotion",
-        props: { from: currentFrame() },
-        children: [getElement()],
-      });
       return applyCodemod((project) =>
         addElement({
           project,
-          element: sequence,
+          element: getElement(),
+          from: currentFrame(),
           target: {
             type: "composition",
             compositionFile,
@@ -286,6 +281,7 @@ export const createLayerActions = (core: ActionCore) => {
           node: resolveNode(node),
           wrapper: createElement({
             component: wrapper,
+            supportsTiming: true,
             importPath: "remotion",
           }),
         }),
@@ -555,6 +551,7 @@ export const createLayerActions = (core: ActionCore) => {
       addElementAtPlayhead(() =>
         createElement({
           component: "Solid",
+          supportsTiming: true,
           importPath: "remotion",
           props: {
             width: ref.current.compositionWidth,
@@ -639,7 +636,11 @@ export const createLayerActions = (core: ActionCore) => {
     },
     addComponent: (importName: string, importPath: string) =>
       addElementAtPlayhead(() =>
-        createElement({ component: importName, importPath }),
+        createElement({
+          component: importName,
+          supportsTiming: false,
+          importPath,
+        }),
       ),
     selectLayer: (
       layer: ResolvedLayer,

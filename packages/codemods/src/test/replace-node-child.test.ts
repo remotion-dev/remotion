@@ -6,6 +6,7 @@ import {lineContainingToNodePath} from './node-path-test-utils';
 
 const video = createElement({
 	component: 'Video',
+	supportsTiming: true,
 	importPath: '@remotion/media',
 	props: {src: staticFileValue('prerendered/Catalog.mp4')},
 });
