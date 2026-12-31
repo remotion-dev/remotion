@@ -155,7 +155,7 @@ export const rspackConfig = async ({
 		resolve: getResolveConfig(),
 		module: {
 			rules: [
-				...getSharedModuleRules(),
+				...getSharedModuleRules(environment),
 				...(environment === 'development'
 					? [
 							{

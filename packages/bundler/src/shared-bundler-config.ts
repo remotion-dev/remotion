@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {readFileSync, realpathSync} from 'node:fs';
 import path from 'node:path';
 import ReactDOM from 'react-dom';
 import {NoReactInternals} from 'remotion/no-react';
@@ -135,7 +136,51 @@ export const getBaseConfig = (
 	};
 };
 
-export const getSharedModuleRules = () => [
+const getStudioLocaleRules = (environment: 'development' | 'production') => {
+	if (environment !== 'development') {
+		return [];
+	}
+
+	const loader = require.resolve('../studio-locale/translate.cjs');
+	const catalog = require.resolve('../studio-locale/zh-CN.json');
+	return [
+		{
+			test: /\.mjs$/,
+			include: [
+				path.join(
+					path.dirname(realpathSync(require.resolve('@remotion/studio'))),
+					'esm',
+				) + path.sep,
+				path.resolve(
+					realpathSync(require.resolve('remotion')),
+					'..',
+					'..',
+					'esm',
+				) + path.sep,
+				path.join(
+					path.dirname(
+						realpathSync(require.resolve('@remotion/studio-shared')),
+					),
+					'esm',
+					'index.mjs',
+				),
+			],
+			enforce: 'pre' as const,
+			loader,
+			options: {
+				version: createHash('sha256')
+					.update(readFileSync(loader, 'utf8'))
+					.update(readFileSync(catalog, 'utf8'))
+					.digest('hex'),
+			},
+		},
+	];
+};
+
+export const getSharedModuleRules = (
+	environment: 'development' | 'production',
+) => [
+	...getStudioLocaleRules(environment),
 	{
 		test: /\.css$/i,
 		use: [

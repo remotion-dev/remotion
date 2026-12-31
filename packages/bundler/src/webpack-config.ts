@@ -111,7 +111,7 @@ export const webpackConfig = async ({
 		resolve: getResolveConfig(),
 		module: {
 			rules: [
-				...getSharedModuleRules(),
+				...getSharedModuleRules(environment),
 				{
 					test: /\.tsx?$/,
 					use: [

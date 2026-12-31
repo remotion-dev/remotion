@@ -1,0 +1,3405 @@
+{
+	"assetSelector": {
+		"types": {"image": "图片", "audio": "音频", "video": "视频"},
+		"replace": "替换{0}",
+		"url": "{0}网址"
+	},
+	"schemaOptionLabels": {
+		"style.borderStyle": {
+			"none": "无",
+			"hidden": "隐藏",
+			"solid": "实线",
+			"dashed": "虚线",
+			"dotted": "点线",
+			"double": "双线",
+			"groove": "凹槽",
+			"ridge": "凸脊",
+			"inset": "内凹",
+			"outset": "外凸"
+		},
+		"style.fontStyle": {
+			"normal": "常规",
+			"italic": "斜体",
+			"oblique": "倾斜体"
+		},
+		"style.fontWeight": {
+			"normal": "常规",
+			"bold": "粗体"
+		},
+		"style.textAlign": {
+			"left": "左对齐",
+			"center": "居中",
+			"right": "右对齐",
+			"justify": "两端对齐",
+			"start": "起始侧对齐",
+			"end": "末尾侧对齐"
+		},
+		"layout": {
+			"absolute-fill": "绝对定位填满",
+			"none": "无布局"
+		},
+		"fit": {
+			"fill": "拉伸填满",
+			"contain": "完整适配",
+			"cover": "裁切填满",
+			"fit-height": "适应高度",
+			"fit-width": "适应宽度",
+			"none": "不缩放",
+			"scale-down": "仅缩小"
+		},
+		"alignment": {
+			"center": "居中",
+			"bottom-center": "底部居中",
+			"bottom-left": "左下",
+			"bottom-right": "右下",
+			"center-left": "左侧居中",
+			"center-right": "右侧居中",
+			"top-center": "顶部居中",
+			"top-left": "左上",
+			"top-right": "右上"
+		},
+		"box": {
+			"inside": "内部",
+			"around": "外侧"
+		},
+		"channel": {
+			"rgb": "RGB",
+			"red": "红色",
+			"green": "绿色",
+			"blue": "蓝色"
+		},
+		"interpolation": {
+			"smooth": "平滑",
+			"linear": "线性"
+		}
+	},
+	"timelineDisplayNames": {
+		"<Sequence>": "序列",
+		"<Series>": "串联序列",
+		"<Series.Sequence>": "串联片段",
+		"<TransitionSeries>": "转场序列",
+		"<TransitionSeries.Sequence>": "转场片段",
+		"<TransitionSeries.Transition>": "转场",
+		"<TransitionSeries.Overlay>": "叠加层",
+		"<Video>": "视频",
+		"<Track>": "轨道",
+		"<Marker>": "标记",
+		"<CanvasImage>": "画布图像",
+		"<HtmlInCanvas>": "画布内 HTML",
+		"2D transform": "二维变换",
+		"3D transform": "三维变换",
+		"Tiny transform": "微小变换",
+		"Variable font weight": "可变字体字重",
+		"Opening title": "开场标题",
+		"Closing title": "片尾标题",
+		"Feature card": "功能介绍卡片",
+		"Sped-up video and audio · 2×": "音视频加速 · 2×",
+		"Video inherits 2×": "视频继承 2 倍速",
+		"Audio inherits 2×": "音频继承 2 倍速",
+		"Trimmed video parent · 2×": "裁剪视频的父序列 · 2×",
+		"Trim 60 · duration 240 · rate 0.75×": "裁去前 60 帧 · 时长 240 帧 · 0.75×",
+		"Level 1 · 2×": "第 1 层 · 2×",
+		"Level 2 · 0.5×": "第 2 层 · 0.5×",
+		"Level 3 · 1.5×": "第 3 层 · 1.5×",
+		"Animated image parent · 0.5×": "动图父序列 · 0.5×",
+		"GIF inherits half speed": "GIF 继承半速",
+		"Child clock parent · 2×": "子级时间轴的父序列 · 2×",
+		"Child clock · keys 0 to 60": "子级时间轴 · 关键帧 0 至 60",
+		"Clipped animation · last keyframe outside duration": "截短动画 · 末个关键帧超出时长",
+		"Nested trimmed animation · keys 10, 30, 60": "嵌套裁剪动画 · 关键帧 10、30、60",
+		"Half-frame peak · source key 15 at timeline 37.5": "半帧峰值 · 源帧 15 对应时间轴第 37.5 帧",
+		"Decimal-rate peak · source key 15": "小数倍速峰值 · 源关键帧 15",
+		"Parent clock · own 2× does not retime its style": "父级时间轴 · 自身倍速不影响样式动画",
+		"Slow sequence · ends at 120 before its last keyframe": "慢速序列 · 第 120 帧结束，未到末个关键帧",
+		"Nested keyframes parent · from 30 · 2×": "嵌套关键帧父序列 · 起点 30 · 2×",
+		"Nested keyframes child · from 20 · trim 10 · 0.5×": "嵌套关键帧子序列 · 起点 20 · 裁去前 10 帧 · 0.5×",
+		"Half-frame keyframe parent · from 30 · 2×": "半帧关键帧父序列 · 起点 30 · 2×",
+		"Decimal keyframe parent · from 30 · 3.1×": "小数倍速父序列 · 起点 30 · 3.1×",
+		"Outer · from 12 · trim 7 · 2×": "外层 · 起点 12 · 裁去前 7 帧 · 2×",
+		"Middle · from 11 · trim 5 · 0.5×": "中层 · 起点 11 · 裁去前 5 帧 · 0.5×",
+		"Inner · from 9 · trim 13 · 3.1×": "内层 · 起点 9 · 裁去前 13 帧 · 3.1×",
+		"Loop · source [197, 268) · 0.75×": "循环 · 源帧 [197, 268) · 0.75×",
+		"Native loop · source [197, 268) · 0.75×": "原生循环 · 源帧 [197, 268) · 0.75×",
+		"Direct source-frame reference": "源帧对照",
+		"Skip into loop · trim 75 · 2×": "从循环中途开始 · 裁去前 75 帧 · 2×",
+		"Partial first loop · source [197, 224)": "首轮部分播放 · 源帧 [197, 224)",
+		"Partial loop reference": "部分循环对照",
+		"No durationInFrames": "未指定时长",
+		"durationInFrames set to media duration": "与媒体等长",
+		"No durationInFrames, trimBefore 30": "未指定时长 · 裁去前 30 帧",
+		"No durationInFrames, playbackRate 2": "未指定时长 · 2×",
+		"Media duration, playbackRate 2": "媒体时长 · 2×",
+		"No durationInFrames, trimBefore 30, playbackRate 2": "未指定时长 · 裁去前 30 帧 · 2×",
+		"<AbsoluteFill>": "全屏容器",
+		"AbsoluteFill": "全屏容器",
+		"<AnimatedImage>": "动态图像",
+		"<Audio>": "音频",
+		"<Box>": "方框标注",
+		"<Bracket>": "括号标注",
+		"<Circle>": "圆圈标注",
+		"<CrossedOff>": "交叉划除",
+		"<Gif>": "GIF 动图",
+		"<Highlight>": "高亮标注",
+		"<Img>": "图像",
+		"<LightLeak>": "漏光效果",
+		"<Lottie>": "Lottie 动画",
+		"<MapViewport>": "地图视口",
+		"<MapRegion>": "地图区域",
+		"<MapRoute>": "地图路线",
+		"<RemotionRiveCanvas>": "Rive 画布",
+		"<Solid>": "纯色图层",
+		"<Starburst>": "星芒效果",
+		"<StrikeThrough>": "删除线标注",
+		"<ThreeCanvas>": "Three.js 画布",
+		"<ThreeWebGPUCanvas>": "Three.js WebGPU 画布",
+		"<Underline>": "下划线标注",
+		"Rotating Starburst": "旋转星芒"
+	},
+	"schemaDescriptions": {
+		"fit": {
+			"Fit": "适配方式"
+		},
+		"alignment": {
+			"Alignment": "对齐方式"
+		},
+		"color": {
+			"Color": "颜色",
+			"Current color": "当前颜色"
+		},
+		"strokeWidth": {
+			"Stroke Width": "描边宽度",
+			"Stroke width": "描边宽度"
+		},
+		"iterations": {
+			"Iterations": "绘制次数"
+		},
+		"rtl": {
+			"Right-to-left": "从右向左"
+		},
+		"roughness": {
+			"Roughness": "粗糙度"
+		},
+		"maxRandomnessOffset": {
+			"Max Randomness Offset": "最大随机偏移"
+		},
+		"bowing": {
+			"Bowing": "弯曲程度"
+		},
+		"disableMultiStroke": {
+			"Disable Multi Stroke": "禁用多重描边"
+		},
+		"preserveVertices": {
+			"Preserve Vertices": "保留顶点"
+		},
+		"curveFitting": {
+			"Curve Fitting": "曲线拟合"
+		},
+		"curveTightness": {
+			"Curve Tightness": "曲线张力"
+		},
+		"curveStepCount": {
+			"Curve Step Count": "曲线步数"
+		},
+		"padding.left": {
+			"Left Padding": "左内边距"
+		},
+		"padding.right": {
+			"Right Padding": "右内边距"
+		},
+		"padding.top": {
+			"Top Padding": "上内边距"
+		},
+		"padding.bottom": {
+			"Bottom Padding": "下内边距"
+		},
+		"progress": {
+			"Progress": "进度"
+		},
+		"disabled": {
+			"Disabled": "禁用"
+		},
+		"seed": {
+			"Seed": "随机种子"
+		},
+		"bracketLeft": {
+			"Left Bracket": "左括号"
+		},
+		"bracketRight": {
+			"Right Bracket": "右括号"
+		},
+		"bracketTop": {
+			"Top Bracket": "上括号"
+		},
+		"bracketBottom": {
+			"Bottom Bracket": "下括号"
+		},
+		"style.color": {
+			"Color": "颜色"
+		},
+		"style.fontFamily": {
+			"Font family": "字体"
+		},
+		"style.fontSize": {
+			"Font size": "字号"
+		},
+		"style.lineHeight": {
+			"Line height": "行高"
+		},
+		"style.fontWeight": {
+			"Font weight": "字重"
+		},
+		"style.fontStyle": {
+			"Font style": "字体样式"
+		},
+		"style.textAlign": {
+			"Text align": "文字对齐"
+		},
+		"style.letterSpacing": {
+			"Letter spacing": "字间距"
+		},
+		"style.borderTopLeftRadius": {
+			"Top left radius": "左上圆角"
+		},
+		"style.borderTopRightRadius": {
+			"Top right radius": "右上圆角"
+		},
+		"style.borderBottomRightRadius": {
+			"Bottom right radius": "右下圆角"
+		},
+		"style.borderBottomLeftRadius": {
+			"Bottom left radius": "左下圆角"
+		},
+		"stroke": {
+			"Stroke": "描边"
+		},
+		"fill": {
+			"Fill": "填充"
+		},
+		"captions": {
+			"Captions": "字幕"
+		},
+		"children": {
+			"Text": "文本"
+		},
+		"premountFor": {
+			"Premount For": "预挂载帧数"
+		},
+		"from": {
+			"From": "起始帧"
+		},
+		"durationInFrames": {
+			"Duration": "时长"
+		},
+		"trimBefore": {
+			"Trim before": "裁去开头"
+		},
+		"layout": {
+			"Layout": "布局"
+		},
+		"hidden": {
+			"Hidden": "隐藏"
+		},
+		"loop": {
+			"Loop": "循环"
+		},
+		"src": {
+			"Source": "来源"
+		},
+		"box": {
+			"Box": "标注范围"
+		},
+		"channel": {
+			"Channel": "通道"
+		},
+		"interpolation": {
+			"Interpolation": "插值方式"
+		},
+		"points": {
+			"Points": "控制点"
+		}
+	},
+	"components/InspectorPanel.tsx": {
+		"children": {
+			" items selected": [" 项已选中"]
+		}
+	},
+	"components/InspectorPanel/AlignmentControls.tsx": {
+		"aria-label": {
+			"Align bottom": ["底部对齐"],
+			"Align center horizontally": ["水平居中"],
+			"Align center vertically": ["垂直居中"],
+			"Align left": ["左对齐"],
+			"Align right": ["右对齐"],
+			"Align top": ["顶部对齐"]
+		}
+	},
+	"components/InspectorPanel/EasingInspector.tsx": {
+		"aria-label": {
+			"Back to property": ["返回属性"]
+		},
+		"children": {
+			"Add keyframe at {0}": ["在 {0} 添加关键帧"],
+			"Easing unavailable": ["缓动不可用"]
+		}
+	},
+	"components/InspectorPanel/KeyframeInspector.tsx": {
+		"aria-label": {
+			"Back to property": ["返回属性"]
+		},
+		"children": {
+			"Keyframe unavailable": ["关键帧不可用"],
+			"Remove keyframe": ["移除关键帧"]
+		},
+		"label": {
+			"Frame": ["帧"]
+		}
+	},
+	"components/InspectorPanel/LevelsControl.tsx": {
+		"children": {
+			"Input levels": ["输入色阶"],
+			"Output levels": ["输出色阶"]
+		}
+	},
+	"components/InspectorPanel/PrerenderedVideoActions.tsx": {
+		"children": {
+			"Restore unrendered (out of date)": ["恢复未渲染状态（渲染结果已过期）"],
+			"Restore unrendered": ["恢复未渲染状态"]
+		}
+	},
+	"components/RenderModal/EnforceAudioTrackSetting.tsx": {
+		"aria-label": {
+			"Enforce Audio Track": ["强制包含音轨"]
+		},
+		"children": {
+			"Enforce Audio Track": ["强制包含音轨"]
+		}
+	},
+	"components/RenderModal/NumberOfLoopsSetting.tsx": {
+		"children": {
+			"Number of loops": ["循环次数"]
+		}
+	},
+	"components/RenderModal/EnvInput.tsx": {
+		"aria-label": {
+			"Environment variable {0} key": ["环境变量 {0} 的名称"],
+			"Environment variable {0} value": ["环境变量 {0} 的值"]
+		},
+		"placeholder": {
+			"Key": ["名称"],
+			"Value": ["值"]
+		}
+	},
+	"components/AssetSelector.tsx": {
+		"children": {
+			"To add assets, create a folder called": [
+				"要添加素材，请在项目根目录创建名为"
+			],
+			" in the root of your project and place a file in it.": [
+				" 的文件夹，并将文件放入其中。"
+			],
+			"To add assets, place a file in the": ["要添加素材，请将文件放入项目的"],
+			" folder of your project or drag and drop a file here.": [
+				" 文件夹，也可以将文件拖到这里。"
+			]
+		}
+	},
+	"components/PrecomposeNameModal.tsx": {
+		"genericSubmitLabel": {
+			"Pre-compose": ["预合成"]
+		},
+		"submitLabel": {
+			"Pre-compose": ["预合成"]
+		},
+		"title": {
+			"Pre-compose": ["预合成"]
+		}
+	},
+	"components/RunningCalculateMetadata.tsx": {
+		"children": {
+			"Running ": ["正在计算元数据 "]
+		}
+	},
+	"components/RenderModal/ResolveCompositionBeforeModal.tsx": {
+		"children": {
+			"Running ": ["执行 "],
+			"yielded an error:": ["时出错："],
+			"Unknown error": ["未知错误"]
+		}
+	},
+	"components/Timeline/TimelineLayerChildren.tsx": {
+		"interpolation": {
+			"Collapse": ["折叠"],
+			"Expand": ["展开"]
+		},
+		"variable:label": {
+			"{0} children of {1}": ["{0}{1}子图层"]
+		}
+	},
+	"components/Timeline/TimelineSequenceItem.tsx": {
+		"label": {
+			"Add effect": ["添加效果"],
+			"Crop all": ["裁剪全部"],
+			"Crop": ["裁剪"],
+			"Rename": ["重命名"],
+			"Rotate all": ["旋转全部"],
+			"Rotate": ["旋转"],
+			"track properties": ["轨道属性"]
+		}
+	},
+	"components/Timeline/TimelineSequenceName.tsx": {
+		"aria-label": {
+			"Sequence name": ["图层名称"]
+		}
+	},
+	"helpers/use-create-composition.ts": {
+		"validationMessage": {
+			"Enter an ID containing letters or numbers.": [
+				"请输入包含字母、数字或汉字的 ID。"
+			]
+		}
+	},
+	"components/ElementLibraryDialog.tsx": {
+		"ariaLabel": {
+			"Add Element Library": ["添加元素库"],
+			"Edit Element Library": ["编辑元素库"]
+		},
+		"title": {
+			"Add Element Library": ["添加元素库"],
+			"Edit Element Library": ["编辑元素库"]
+		},
+		"children": {
+			"Add library": ["添加元素库"],
+			"Cancel": ["取消"],
+			"Name": ["名称"],
+			"Save changes": ["保存更改"],
+			"Saving…": ["正在保存…"],
+			"URL": ["网址"]
+		},
+		"placeholder": {
+			"Name (optional)": ["名称（可选）"]
+		}
+	},
+	"components/ElementsTab.tsx": {
+		"aria-label": {
+			"Elements": ["元素"],
+			"Manage {0}": ["管理 {0}"],
+			"Save {0}": ["收藏 {0}"]
+		},
+		"children": {
+			"Add library…": ["添加元素库…"],
+			"Explore": ["探索"],
+			"No saved libraries yet.": ["暂无收藏的元素库。"],
+			"Saved": ["已收藏"]
+		},
+		"label": {
+			"Edit…": ["编辑…"],
+			"Remove from Saved": ["取消收藏"],
+			"Save library": ["收藏元素库"]
+		}
+	},
+	"components/AgentPrompt.tsx": {
+		"aria-label": {
+			"Copy command": ["复制命令"],
+			"Copy prompt": ["复制提示词"],
+			"Remotion Agent Skills": ["Remotion 编码助手技能"]
+		},
+		"children": {
+			"Download project": ["下载项目"],
+			"Download the project to edit the code locally or use an agent.": [
+				"下载项目后，即可在本地编辑代码或使用编码助手。"
+			],
+			"Install the Agent Skill for Remotion-specific guidance:": [
+				"安装编码助手技能，获取 Remotion 专项指导："
+			],
+			"Open the project in a connected local Studio to edit the code or launch an agent.": [
+				"在已连接的本地 Studio 中打开项目，即可编辑代码或启动编码助手。"
+			],
+			"Send to ChatGPT": ["发送到 ChatGPT"],
+			"Use this prompt with an agent:": ["将以下提示词发送给编码助手："]
+		},
+		"label": {
+			"Open in": ["在"]
+		}
+	},
+	"error-overlay/remotion-overlay/ErrorDisplay.tsx": {
+		"label": {
+			"Fix with": ["使用"]
+		}
+	},
+	"components/CodingAgentButton.tsx": {
+		"children": {
+			"{0} {1}": ["在 {0} 中打开", 1, "使用 {0} 修复"]
+		},
+		"ariaLabel": {
+			"{0} {1}": ["在 {0} 中打开", 1, "使用 {0} 修复"]
+		},
+		"menuAriaLabel": {
+			"{0} another coding agent": [
+				"在其他编码助手中打开",
+				1,
+				"使用其他编码助手修复"
+			]
+		}
+	},
+	"components/ModalHeader.tsx": {
+		"aria-label": {
+			"Close dialog": ["关闭对话框"]
+		}
+	},
+	"components/ProjectBar.tsx": {
+		"label": {
+			"Open {0} in...": ["选择打开「{0}」的应用…"]
+		}
+	},
+	"components/TimeValue.tsx": {
+		"aria-label": {
+			"Show timeline ticks as frames": ["以帧数显示时间轴刻度"]
+		},
+		"label": {
+			"Toggle time format": ["切换时间显示格式"]
+		}
+	},
+	"components/Timeline/TimelineLayerEye.tsx": {
+		"interpolation": {
+			"Enable effect": ["启用效果"],
+			"Show audio": ["显示音频"],
+			"Show": ["显示"]
+		}
+	},
+	"components/Timeline/TimelineSequenceRightEdgeDragHandle.tsx": {
+		"aria-label": {
+			"Drag to adjust source start": ["拖动以调整素材起点", 2],
+			"Drag to change duration": ["拖动以调整时长"],
+			"Drag to roll edit": ["拖动以滚动编辑"],
+			"Drag to trim source start": ["拖动以修剪素材起点"],
+			"Drag to trim start without ripple": ["拖动以修剪起点，后续片段位置不变"],
+			"Drag to trim start": ["拖动以修剪起点"]
+		}
+	},
+	"components/ExplorerSplitter.tsx": {
+		"label": {
+			"Left sidebar width": ["左侧栏宽度"]
+		}
+	},
+	"components/TopPanel.tsx": {
+		"label": {
+			"Preview area width": ["预览区宽度"]
+		}
+	},
+	"components/EditorContent.tsx": {
+		"aria-label": {
+			"Timeline": ["时间轴"]
+		},
+		"label": {
+			"Preview height": ["预览区高度"]
+		}
+	},
+	"components/MenuBuildIndicator.tsx": {
+		"aria-label": {
+			"Building project": ["正在构建项目"]
+		}
+	},
+	"components/Modals.tsx": {
+		"title": {
+			"Add Element Library": ["添加元素库"],
+			"Export as OpenTimeline": ["导出为 OpenTimeline"]
+		},
+		"confirmLabel": {
+			"Add Element Library": ["添加元素库"]
+		},
+		"cancelLabel": {
+			"Cancel": ["取消"]
+		},
+		"description": {
+			"Export this composition as an OpenTimelineIO timeline, for use with DaVinci Resolve or Adobe Premiere. Unsupported elements are prerendered.": [
+				"将此合成导出为 OpenTimelineIO 时间轴，以便在 DaVinci Resolve 或 Adobe Premiere 中使用。系统会预先渲染不受支持的元素。"
+			]
+		}
+	},
+	"components/panel-menu-items.ts": {
+		"label": {
+			"New Tab": ["新标签页"],
+			"Close panel": ["关闭面板"],
+			"Close other panel": ["关闭另一侧面板"],
+			"Split right": ["向右拆分视图"],
+			"Move to {0} panel": ["移至{0}面板"],
+			"Move tab to {0} panel": ["将标签页移至{0}面板"],
+			"Open in {0} panel": ["在{0}面板中打开"]
+		},
+		"quickSwitcherLabel": {
+			"New tab": ["新标签页"]
+		},
+		"variable:destination": {
+			"new": ["新"],
+			"left": ["左侧"],
+			"right": ["右侧"]
+		}
+	},
+	"components/open-in-new-window.ts": {
+		"label": {
+			"Open in new window": ["在新窗口中打开"]
+		}
+	},
+	"components/composition-menu-items.ts": {
+		"notification": {
+			"Copied composition ID": ["已复制合成 ID"],
+			"Copied file location to clipboard": ["已将文件位置复制到剪贴板"],
+			"Could not copy to clipboard: {0}": ["无法复制到剪贴板：{0}", 3],
+			"Could not open file: {0}": ["无法打开文件：{0}", 2],
+			"Could not open {0}": ["无法打开 {0}"]
+		},
+		"label": {
+			"Open composition in...": ["在…中打开合成"],
+			"Open composition in {0}": ["在 {0} 中打开合成"],
+			"Open component in...": ["在…中打开组件"],
+			"Open component in {0}": ["在 {0} 中打开组件"],
+			"Copy context for agents": ["复制代理上下文"],
+			"Copy file location": ["复制文件位置"],
+			"Copy ID": ["复制 ID"],
+			"Rename...": ["重命名…"],
+			"Duplicate...": ["复制…"],
+			"Delete...": ["删除…"]
+		},
+		"quickSwitcherLabel": {
+			"Component": ["组件"],
+			"Component: Open in {0}": ["组件：在 {0} 中打开"],
+			"Composition": ["合成"],
+			"Composition: Open in {0}": ["合成：在 {0} 中打开"],
+			"Copy composition ID": ["复制合成 ID"],
+			"Copy composition file location": ["复制合成文件位置"],
+			"Delete composition...": ["删除合成…"],
+			"Duplicate composition...": ["复制合成…"],
+			"Rename composition...": ["重命名合成…"]
+		}
+	},
+	"components/InspectorLocationCopy.tsx": {
+		"label": {
+			"Copy context for agents": ["复制代理上下文"]
+		},
+		"aria-label": {
+			"Inspector source location": ["检查器源码位置", 2]
+		}
+	},
+	"components/Timeline/get-copy-context-for-agents-menu-item.ts": {
+		"label": {
+			"Copy context for agents": ["复制代理上下文"]
+		}
+	},
+	"components/asset-context-menu.ts": {
+		"label": {
+			"Rename...": ["重命名…"],
+			"Delete...": ["删除…"]
+		},
+		"quickSwitcherLabel": {
+			"Rename asset...": ["重命名素材…"],
+			"Delete asset...": ["删除素材…"]
+		}
+	},
+	"components/CurrentCompositionSideEffects.tsx": {
+		"title": {
+			"New tab": ["新标签页"],
+			"Element Library": ["元素库"],
+			"Elements": ["元素"],
+			"Settings": ["设置"]
+		}
+	},
+	"components/folder-menu-items.ts": {
+		"label": {
+			"Copy ID": ["复制 ID"],
+			"Copy context for agents": ["复制代理上下文"],
+			"Copy file location": ["复制文件位置"],
+			"Delete...": ["删除…"],
+			"New composition...": ["新建合成…"],
+			"New folder...": ["新建文件夹…"],
+			"Rename...": ["重命名…"],
+			"Show folder in {0}": ["在 {0} 中显示文件夹"]
+		},
+		"quickSwitcherLabel": {
+			"Copy folder ID": ["复制文件夹 ID"],
+			"Copy folder file location": ["复制文件夹位置"],
+			"Delete folder...": ["删除文件夹…"],
+			"New composition in folder...": ["在文件夹中新建合成…"],
+			"New folder in folder...": ["在文件夹中新建子文件夹…"],
+			"Rename folder...": ["重命名文件夹…"],
+			"Show folder in {0}": ["在 {0} 中显示文件夹"]
+		}
+	},
+	"core/interactivity-schema.ts": {
+		"description": {
+			"Playback rate": ["播放速度"],
+			"Origin": ["变换原点"],
+			"Offset": ["偏移"],
+			"Scale": ["缩放"],
+			"Rotation": ["旋转"],
+			"Opacity": ["不透明度"],
+			"Color": ["颜色"],
+			"Border width": ["边框宽度"],
+			"Border style": ["边框样式"],
+			"Border color": ["边框颜色"],
+			"Border radius": ["圆角半径"],
+			"Crop left": ["左侧裁剪"],
+			"Crop right": ["右侧裁剪"],
+			"Crop top": ["顶部裁剪"],
+			"Crop bottom": ["底部裁剪"]
+		}
+	},
+	"core/effects/Solid.tsx": {
+		"description": {
+			"Width": ["宽度"],
+			"Height": ["高度"],
+			"Pixel density": ["像素密度"]
+		}
+	},
+	"components/Timeline/timeline-field-display-utils.ts": {
+		"return": {
+			"unset": ["未设置"]
+		}
+	},
+	"components/AudioLevels.tsx": {
+		"aria-label": {
+			"Audio levels": ["音量电平"],
+			"{0} audio level": ["{0} 声道电平"]
+		}
+	},
+	"components/use-audio-levels-menu-item.tsx": {
+		"label": {"Audio Levels": ["音量电平"]},
+		"quickSwitcherLabel": {
+			"Hide Audio Levels": ["隐藏音量电平"],
+			"Show Audio Levels": ["显示音量电平"]
+		}
+	},
+	"components/WelcomeActions.tsx": {
+		"children": {
+			"Select a composition to get started.": ["请选择一个合成开始编辑。"],
+			"Open composition": ["打开合成"],
+			"New composition": ["新建合成"],
+			"Import asset": ["导入素材"],
+			"Browse Elements": ["浏览元素"]
+		}
+	},
+	"components/ElementLibraryTab.tsx": {
+		"children": {
+			"Browse Elements": ["浏览元素"],
+			"This library is no longer available.": ["此元素库已不可用。"]
+		},
+		"aria-label": {
+			"Element library URL": ["元素库网址"],
+			"Library navigation": ["元素库导航"]
+		},
+		"label": {
+			"Home": ["首页"],
+			"Reload": ["重新加载"],
+			"Open in new tab": ["在新标签页中打开"]
+		},
+		"tooltip": {
+			"Library home": ["元素库首页"],
+			"Reload": ["重新加载"],
+			"Reload from the library’s starting page": ["从元素库首页重新加载"],
+			"Open library in new tab": ["在新标签页中打开元素库"]
+		}
+	},
+	"components/RenderModal/ScaleSetting.tsx": {
+		"name": {"Scale": ["缩放"]},
+		"children": {"Output resolution: ": ["输出分辨率："]}
+	},
+	"components/CanvasTabs.tsx": {
+		"aria-label": {
+			"Close {0} tab": ["关闭「{0}」标签页"],
+			"Close {0}": ["关闭「{0}」"]
+		},
+		"label": {
+			"Close Others": ["关闭其他标签页"],
+			"Close": ["关闭"],
+			"Reopen Closed Tab": ["重新打开已关闭的标签页"]
+		},
+		"return": {
+			"Element Library": ["元素库"],
+			"Elements": ["元素"],
+			"New tab": ["新标签页"],
+			"Settings": ["设置"]
+		}
+	},
+	"components/ConfigureLicenseModal.tsx": {
+		"aria-label": {
+			"License type": ["许可证类型"],
+			"Public license key": ["公开许可证密钥"]
+		},
+		"children": {
+			" skill to find the correct license for you.": [
+				" 技能查找适合你的许可证。"
+			],
+			"Cancel": ["取消"],
+			"Change": ["更改"],
+			"Enjoy Remotion! ": ["祝你使用 Remotion 愉快！"],
+			"I am eligible for the Free License": ["我符合免费许可证的使用条件"],
+			"I need a Company License": ["我需要企业许可证"],
+			"Please be aware": ["请注意"],
+			"Replace": ["替换"],
+			"Saving…": ["正在保存…"],
+			"This is your current license key.": ["这是你当前的许可证密钥。"],
+			"This will not cancel any license - click 'Manage' to manage your license.": [
+				"此操作不会取消任何许可证。如需管理许可证，请点击「管理」。"
+			],
+			"This will replace the license key in your config file.": [
+				"此操作将替换配置文件中的许可证密钥。"
+			],
+			"Tip: Use the ": ["提示：使用 "],
+			"Use a different Company License key": ["使用其他企业许可证密钥"],
+			"Visit": ["访问"],
+			"You can also buy, manage and cancel a Company License with your agent.": [
+				"你也可以通过编码助手购买、管理或取消企业许可证。"
+			],
+			"You have self-declared yourself eligible for the Free License.": [
+				"你已声明自己符合免费许可证的使用条件。"
+			],
+			"Your License": ["你的许可证"],
+			"Your current license key is still saved.": [
+				"当前许可证密钥仍保存在配置文件中。"
+			],
+			"to obtain a license key. Then enter it here.": [
+				"获取许可证密钥，然后在此输入。"
+			]
+		},
+		"placeholder": {
+			"Public License Key starting with rm_pub": [
+				"以 rm_pub 开头的公开许可证密钥"
+			]
+		}
+	},
+	"components/LicenseExplanation.tsx": {
+		"children": {
+			"Company License": ["企业许可证"],
+			"If used in an organization with 4+ people, you need a": [
+				"在人数达到 4 人的组织中使用 Remotion 需要"
+			],
+			"Non-profits, not-for-profits and publicly funded schools are also eligible.": [
+				"各类非营利组织和接受公共资助的学校也可免费使用。"
+			],
+			"Remotion is free to use if you are an individual or organization of 3 or less.": [
+				"个人或不超过 3 人的组织可以免费使用 Remotion。"
+			],
+			"The total headcount matters, not the amount of people using Remotion.": [
+				"人数按组织总人数计算，与实际使用 Remotion 的人数无关。"
+			]
+		}
+	},
+	"components/LicenseKeyValidation.tsx": {
+		"aria-label": {
+			"Loading license key details": ["正在加载许可证密钥详情"],
+			"Manage Company License": ["管理企业许可证"]
+		},
+		"children": {
+			"Manage": ["管理"],
+			"has an active Company License.": ["拥有有效的企业许可证。"],
+			"has no active Company License.": ["没有有效的企业许可证。"]
+		}
+	},
+	"components/SettingsCanvas.tsx": {
+		"aria-label": {
+			"Settings sections": ["设置分类"],
+			"Settings": ["设置"]
+		},
+		"children": {
+			"Apps": ["应用"],
+			"Could not save the language preference.": ["无法保存语言偏好。"],
+			"Defaults": ["默认设置"],
+			"License": ["许可证"],
+			"Models": ["模型"],
+			"Packages": ["软件包"],
+			"Shortcuts": ["快捷键"],
+			"Skills": ["技能"],
+			"Updates": ["更新"]
+		}
+	},
+	"components/SettingsFooter.tsx": {
+		"aria-label": {
+			"Open the Remotion License FAQ in a new tab": [
+				"在新标签页中打开 Remotion 许可证常见问题"
+			],
+			"Restart Studio to apply config file changes": [
+				"重启 Studio 以应用配置文件的更改"
+			]
+		},
+		"children": {
+			"Add a": ["添加"],
+			"Changes save to": ["更改保存到"],
+			"License FAQ": ["许可证常见问题"],
+			"Remotion config file": ["Remotion 配置文件"],
+			"Restart Studio": ["重启 Studio"],
+			"Restart the server to apply changes": ["重启服务器以应用更改"],
+			"Restarting...": ["正在重启…"],
+			"and restart Studio to save project settings.": [
+				"并重启 Studio，即可保存项目设置。"
+			]
+		}
+	},
+	"components/SettingsRow.tsx": {
+		"children": {
+			"Learn more": ["了解详情"]
+		}
+	},
+	"components/SkillsSettings.tsx": {
+		"variable:installedLocation": {
+			"Project": ["项目"],
+			"Global": ["全局"],
+			"Project and global": ["项目和全局"]
+		},
+		"aria-label": {
+			"Copy install command": ["复制安装命令"],
+			"Remotion Agent Skills": ["Remotion 编码助手技能"]
+		},
+		"ariaLabel": {
+			"More actions for {0}": ["「{0}」的更多操作"]
+		},
+		"children": {
+			" · Out of date": [" · 版本过旧"],
+			"Checking installed skills...": ["正在检查已安装的技能…"],
+			"Install skills in this project to use them with your coding agent.": [
+				"在此项目中安装技能，即可在编码助手中使用。"
+			],
+			"Installed": ["已安装"],
+			"Installing…": ["正在安装…"],
+			"Not all skills are installed. Run this command in the project directory, then reload Studio and restart your coding agent.": [
+				"部分技能尚未安装。请在项目目录运行此命令，然后重新加载 Studio 并重启编码助手。"
+			],
+			"Removing…": ["正在移除…"],
+			"Upgrading…": ["正在升级…"]
+		},
+		"label": {
+			"Delete": ["删除"],
+			"Read docs": ["阅读文档"],
+			"View docs": ["查看文档"]
+		},
+		"tooltipLabel": {
+			"More actions": ["更多操作"]
+		},
+		"variable:actionLabel": {
+			"Delete": ["删除"],
+			"Install skill": ["安装技能"],
+			"Install": ["安装"],
+			"Upgrade": ["升级"]
+		},
+		"variable:label": {
+			"Open in {0}": ["在 {0} 中打开"],
+			"Open {0} skill in {1}": ["将技能 {0} 用 {1} 打开"]
+		}
+	},
+	"components/AssetSelectorItem.tsx": {
+		"aria-label": {
+			"More actions": ["更多操作", 2],
+			"Show in {0}": ["在 {0} 中显示"]
+		},
+		"label": {
+			"More actions": ["更多操作", 2],
+			"Copy absolute path": ["复制绝对路径"],
+			"Copy folder path": ["复制文件夹路径"],
+			"Show in {0}": ["在 {0} 中显示", 2],
+			"Upload...": ["上传…"]
+		},
+		"quickSwitcherLabel": {
+			"Copy asset folder absolute path": ["复制素材文件夹的绝对路径"],
+			"Copy asset folder path": ["复制素材文件夹路径"],
+			"Show asset folder in {0}": ["在 {0} 中显示素材文件夹"],
+			"Upload assets to {0}...": ["上传素材到 {0}…"]
+		}
+	},
+	"components/CompositionContextButton.tsx": {
+		"aria-label": {
+			"More actions": ["更多操作"]
+		},
+		"label": {
+			"More actions": ["更多操作"]
+		}
+	},
+	"components/InspectorPanel/CompositionInspector.tsx": {
+		"children": {
+			"Add Solid": ["添加纯色"],
+			"Add asset...": ["添加素材…"],
+			"Add composition...": ["添加合成…"],
+			"Add text": ["添加文本"],
+			"Download project": ["下载项目"],
+			"Editing here is disabled": ["此处无法编辑"],
+			"Fix": ["修复"],
+			"Generate with agent...": ["使用代理生成…"]
+		},
+		"label": {
+			"Actions": ["操作"],
+			"Config": ["配置"],
+			"Default Props": ["默认属性"],
+			"Props": ["属性"],
+			"Schema": ["结构定义"]
+		}
+	},
+	"components/InspectorPanel/CompositionInspectorHeader.tsx": {
+		"label": {
+			"Component": ["组件"],
+			"Composition": ["合成"]
+		}
+	},
+	"components/InspectorPanel/CompositionMarkersSection.tsx": {
+		"aria-label": {
+			"Change marker color": ["更改标记颜色"],
+			"Marker actions": ["标记操作"],
+			"Marker at {0}": ["位于 {0} 的标记"],
+			"Select marker at {0}, {1}": ["选择位于 {0} 的标记，{1}"]
+		},
+		"children": {
+			"Add marker": ["添加标记"]
+		},
+		"label": {
+			"Change marker color": ["更改标记颜色"],
+			"Markers": ["标记"]
+		}
+	},
+	"components/InspectorPanel/CompositionMetadata.tsx": {
+		"aria-label": {
+			"Width": ["宽度"],
+			"Height": ["高度"],
+			"Duration": ["时长"],
+			"Frame Rate": ["帧率"],
+			"Choose duration preset": ["选择时长预设"],
+			"Choose frame rate preset": ["选择帧率预设"],
+			"Choose height preset": ["选择高度预设"],
+			"Choose width preset": ["选择宽度预设"]
+		},
+		"children": {
+			"Duration": ["时长"],
+			"Frame Rate": ["帧率"],
+			"Height": ["高度"],
+			"Width": ["宽度"]
+		},
+		"label": {
+			"Duration": ["时长"],
+			"Frame Rate": ["帧率"],
+			"Frames": ["帧"],
+			"Height": ["高度"],
+			"Match current time ({0})": ["匹配当前时间（{0}）"],
+			"Match timeline ({0})": ["匹配时间轴（{0}）"],
+			"Match timeline": ["匹配时间轴"],
+			"Square": ["正方形"],
+			"Timecode": ["时间码"],
+			"Width": ["宽度"],
+			"{0} fps": ["{0} 帧/秒"]
+		}
+	},
+	"components/InspectorPanel/ElementLibraryButton.tsx": {
+		"children": {
+			"Browse Elements": ["浏览元素"]
+		}
+	},
+	"components/OptionsPanel.tsx": {
+		"aria-label": {
+			"Back to inspector": ["返回检查器"]
+		},
+		"label": {
+			"Back to inspector": ["返回检查器"]
+		},
+		"return": {
+			"Add effect": ["添加效果"],
+			"Asset": ["素材"],
+			"Composition": ["合成"],
+			"Easing": ["缓动"],
+			"Keyframe": ["关键帧"],
+			"Render output": ["渲染输出"],
+			"Selection": ["选中项", 2],
+			"Sequences": ["序列"]
+		}
+	},
+	"components/SizeSelector.tsx": {
+		"return": {
+			"Fit": ["适应窗口"]
+		},
+		"variable:accessibilityLabel": {
+			"Zoom": ["缩放"]
+		}
+	},
+	"components/Timeline/Timeline.tsx": {
+		"label": {
+			"Add Solid": ["添加纯色"],
+			"Add Track": ["添加轨道"],
+			"Add asset": ["添加素材"],
+			"Add marker": ["添加标记"],
+			"Timeline labels width": ["时间轴标签宽度"]
+		}
+	},
+	"components/PreviewToolbarOverflowButton.tsx": {
+		"aria-label": {
+			"More actions": ["更多操作"]
+		},
+		"label": {
+			"Preview Size": ["预览大小"],
+			"Playback Rate": ["播放速度"],
+			"Loop": ["循环播放"],
+			"Transparency as checkerboard": ["用棋盘格显示透明区域"],
+			"Outlines": ["轮廓"],
+			"Rulers": ["标尺"],
+			"Guides": ["参考线"],
+			"Pixel Grid": ["像素网格"],
+			"Fullscreen": ["全屏"],
+			"View options": ["视图选项"]
+		}
+	},
+	"components/CheckboardToggle.tsx": {
+		"label": {"Checkerboard": ["棋盘格"]},
+		"variable:accessibilityLabel": {
+			"Show transparency as checkerboard": ["用棋盘格显示透明区域"]
+		}
+	},
+	"components/FullscreenToggle.tsx": {
+		"label": {"Fullscreen": ["全屏"]},
+		"variable:accessibilityLabel": {
+			"Enter fullscreen preview": ["进入全屏预览"]
+		}
+	},
+	"components/InspectorPanel/SequenceInspectorHeader.tsx": {
+		"label": {
+			"Component": ["组件"],
+			"Open docs for {0}": ["打开 {0} 的文档"]
+		},
+		"children": {" instances": [" 个实例"]}
+	},
+	"components/BufferingEvents.tsx": {
+		"children": {
+			"Buffering events": ["缓冲事件"],
+			"Play or scrub to trace buffering handles.": [
+				"播放或拖动播放头以跟踪缓冲句柄。"
+			],
+			" handles were not captured.": [" 个句柄未被捕获。"],
+			" handles": [" 个句柄"],
+			" ms": [" 毫秒"],
+			" older events discarded.": [" 个较早的事件已丢弃。"],
+			" · Active": [" · 活跃"],
+			" · Frame ": [" · 帧 "],
+			"At start": ["开始时"],
+			"Buffering": ["正在缓冲"],
+			"Clear": ["清除"],
+			"Creation stack": ["创建时的调用栈"],
+			"Handle #": ["句柄 #"],
+			"Joined later": ["稍后加入"],
+			"Reveal": ["定位"],
+			"Unknown composition": ["未知合成"],
+			"Unknown layer": ["未知图层"],
+			"{0} ms": ["{0} 毫秒"]
+		},
+		"aria-label": {
+			"Clear completed buffering events": ["清除已完成的缓冲事件"],
+			"Reveal buffering handle {0}": ["定位缓冲句柄 {0}"]
+		}
+	},
+	"components/ColorPicker/ColorPicker.tsx": {
+		"aria-label": {"Pick color from screen": ["从屏幕取色"]}
+	},
+	"components/ColorPicker/ColorPickerPopup.tsx": {
+		"aria-label": {"Pick color from screen": ["从屏幕取色"]}
+	},
+	"components/QuickSwitcher/QuickSwitcherButton.tsx": {
+		"aria-label": {
+			"Quick Switcher": ["快速切换"]
+		},
+		"label": {
+			"Quick Switcher": ["快速切换"]
+		}
+	},
+	"components/QuickSwitcher/NoResults.tsx": {
+		"label": {
+			"assets": ["素材"],
+			"commands": ["操作"],
+			"compositions": ["合成"],
+			"documentation": ["文档"]
+		},
+		"children": {
+			"No ": ["未找到"],
+			" matching ": ["，搜索词为"]
+		}
+	},
+	"components/QuickSwitcher/QuickSwitcherContent.tsx": {
+		"variable:placeholder": {
+			"Search actions...": ["搜索操作…"],
+			"Search assets...": ["搜索素材…"],
+			"Search compositions...": ["搜索合成…"],
+			"Search documentation...": ["搜索文档…"],
+			"Search transcripts...": ["搜索转录文本…"]
+		},
+		"children": {
+			"Actions": ["操作"],
+			"Assets": ["素材"],
+			"Compositions": ["合成"],
+			"Documentation": ["文档"]
+		},
+		"title": {
+			"Import file...": ["导入文件…"]
+		}
+	},
+	"components/SettingsButton.tsx": {
+		"aria-label": {
+			"Settings": ["设置"]
+		},
+		"label": {
+			"Hide until tomorrow": ["隐藏到明天"]
+		},
+		"variable:label": {
+			"Bugfixes available": ["有可用的修复"],
+			"Settings": ["设置"],
+			"Update available": ["有可用更新"]
+		}
+	},
+	"components/MenuToolbar.tsx": {
+		"aria-label": {
+			"Declare License": ["声明许可证"],
+			"Studio navigation": ["工作室导航"]
+		},
+		"label": {
+			"Declare License": ["声明许可证"]
+		}
+	},
+	"components/KeyboardShortcutsSettings.tsx": {
+		"aria-label": {
+			"Actions for {0}": ["「{0}」的快捷键选项"],
+			"Change shortcut for {0}": ["更改「{0}」的快捷键"]
+		},
+		"children": {
+			"General": ["常规"],
+			"Press shortcut…": ["请按下快捷键…"],
+			"Unassigned": ["未分配"],
+			"or": ["或"]
+		},
+		"label": {
+			"Disable shortcut": ["禁用快捷键"],
+			"Remap shortcut": ["重新设置快捷键"],
+			"Reset to default": ["恢复默认设置"]
+		}
+	},
+	"components/keyboard-shortcuts.ts": {
+		"name": {
+			"Interactivity": ["交互"],
+			"Markers": ["标记"],
+			"Navigation": ["导航"],
+			"Playback": ["播放"],
+			"Playback range": ["播放范围"],
+			"Props Editor": ["属性编辑器"],
+			"Sidebar": ["侧栏"],
+			"Tools": ["工具"],
+			"View": ["视图"],
+			"Zoom": ["缩放"]
+		},
+		"shortcut:action": {
+			"1 second back": ["后退 1 秒"],
+			"1 second forward": ["前进 1 秒"],
+			"Add marker at playhead": ["在播放头处添加标记"],
+			"Ask AI": ["询问 AI"],
+			"Checkerboard, unless a sequence or prop is selected": [
+				"切换棋盘格背景（选中序列或属性时除外）"
+			],
+			"Clear In/Out Points": ["清除入点和出点"],
+			"Color Picker": ["取色器"],
+			"Copy effects / values": ["复制效果或数值"],
+			"Cut effects": ["剪切效果"],
+			"Decrease playback rate": ["降低播放速度"],
+			"Delete / reset selection": ["删除或重置选中项"],
+			"Duplicate sequences": ["复制序列"],
+			"Enable snapping": ["启用吸附"],
+			"Enter fullscreen": ["进入全屏"],
+			"Exit fullscreen": ["退出全屏"],
+			"Go to frame": ["跳转到指定帧"],
+			"Increase playback rate": ["提高播放速度"],
+			"Jump to beginning": ["跳到开头"],
+			"Jump to end, unless selecting effects": ["跳到末尾（选择效果时除外）"],
+			"Loop": ["循环播放"],
+			"Mute / Unmute": ["静音 / 取消静音"],
+			"New composition": ["新建合成"],
+			"Next composition": ["下一个合成"],
+			"Next frame": ["下一帧"],
+			"Outlines": ["轮廓"],
+			"Paste effects / values": ["粘贴效果或数值"],
+			"Pause": ["暂停"],
+			"Pause & return to playback start": ["暂停并返回播放起点"],
+			"Pixel grid": ["像素网格"],
+			"Play / Pause": ["播放 / 暂停"],
+			"Play / Speed up": ["播放 / 加速"],
+			"Previous composition": ["上一个合成"],
+			"Previous frame": ["上一帧"],
+			"Quick Switcher": ["快速切换"],
+			"Redo": ["重做"],
+			"Render, unless a sequence or prop is selected": [
+				"渲染（选中序列或属性时除外）"
+			],
+			"Reset zoom": ["重置缩放"],
+			"Reverse playback": ["倒放"],
+			"Rulers and guides": ["标尺和参考线"],
+			"Select effects": ["选择效果"],
+			"Select opacity prop": ["选择不透明度属性"],
+			"Select range / axis lock drag": ["选择范围 / 沿单轴拖动"],
+			"Select rotate prop": ["选择旋转属性"],
+			"Select scale prop": ["选择缩放属性"],
+			"Select sequence rows": ["选择序列行"],
+			"Select translate prop": ["选择位移属性"],
+			"Select volume prop": ["选择音量属性"],
+			"Set In Point": ["设置入点"],
+			"Set Out Point": ["设置出点"],
+			"Show keyboard shortcuts": ["显示快捷键"],
+			"Split right": ["向右拆分视图"],
+			"Split sequences at playhead": ["在播放头处拆分序列"],
+			"Toggle both sidebars": ["切换两侧侧栏"],
+			"Toggle left sidebar": ["切换左侧栏"],
+			"Toggle right sidebar": ["切换右侧栏"],
+			"Toggle selection": ["切换选中状态"],
+			"Undo": ["撤销"],
+			"Zoom in": ["放大"],
+			"Zoom out": ["缩小"]
+		}
+	},
+	"components/NewComposition/CompositionIdField.tsx": {
+		"placeholder": {
+			"Composition ID": ["合成 ID"]
+		}
+	},
+	"components/NewComposition/DeleteComposition.tsx": {
+		"title": {
+			"Delete composition": ["删除合成"]
+		},
+		"errorNotification": {
+			"Could not delete composition": ["无法删除合成"]
+		},
+		"genericSubmitLabel": {
+			"Delete": ["删除"]
+		},
+		"submitLabel": {
+			"Delete from {0}": ["从 {0} 中删除"]
+		}
+	},
+	"components/NewComposition/DeleteFolder.tsx": {
+		"title": {
+			"Delete folder": ["删除文件夹"]
+		},
+		"errorNotification": {
+			"Could not delete folder": ["无法删除文件夹"]
+		},
+		"genericSubmitLabel": {
+			"Delete": ["删除"]
+		},
+		"loadingNotification": {
+			"Deleting folder": ["正在删除文件夹…"]
+		},
+		"submitLabel": {
+			"Delete from {0}": ["从 {0} 中删除"]
+		}
+	},
+	"components/NewComposition/DuplicateComposition.tsx": {
+		"aria-label": {
+			"Type of composition": ["合成类型"]
+		},
+		"children": {
+			"Height": ["高度"],
+			"Type": ["类型"],
+			"Width": ["宽度"]
+		},
+		"placeholder": {
+			"Composition ID": ["合成 ID"],
+			"Frame rate (fps)": ["帧率（fps）"],
+			"Height": ["高度"],
+			"Width": ["宽度"]
+		},
+		"title": {
+			"Duplicate {0}": ["复制 {0}"]
+		},
+		"errorNotification": {
+			"Could not duplicate composition": ["无法复制合成"]
+		},
+		"genericSubmitLabel": {
+			"Duplicate": ["复制"]
+		},
+		"loadingNotification": {
+			"Duplicating...": ["正在复制…"]
+		},
+		"submitLabel": {
+			"Add to {0}": ["添加到 {0}"]
+		}
+	},
+	"components/NewComposition/NewCompDuration.tsx": {
+		"aria-label": {
+			"Duration in frames": ["时长（帧）"]
+		},
+		"children": {
+			"Duration in frames": ["时长（帧）"]
+		},
+		"placeholder": {
+			"Duration (frames)": ["时长（帧）"]
+		}
+	},
+	"components/NewComposition/NewComposition.tsx": {
+		"aria-label": {
+			"Folder": ["文件夹"],
+			"Height": ["高度"],
+			"Media folder": ["媒体文件夹"],
+			"Width": ["宽度"]
+		},
+		"children": {
+			"Checking media...": ["正在检查媒体…"],
+			"Folder": ["文件夹"],
+			"Height": ["高度"],
+			"Loading timeline importer...": ["正在加载时间轴导入工具…"],
+			"Locate media...": ["定位媒体…"],
+			"Locating media...": ["正在定位媒体…"],
+			"Media folder": ["媒体文件夹"],
+			"None": ["无"],
+			"Referenced media is already available.": ["引用的媒体已可用。"],
+			"Width": ["宽度"]
+		},
+		"placeholder": {
+			"Frame rate (fps)": ["帧率（fps）"],
+			"Height": ["高度"],
+			"Project folder": ["项目文件夹"],
+			"Width": ["宽度"]
+		},
+		"title": {
+			"Import Canvas Capture": ["导入画布录制"],
+			"Import OpenTimeline": ["导入 OpenTimeline"],
+			"New composition": ["新建合成"]
+		},
+		"errorNotification": {
+			"Could not create composition": ["无法创建合成"]
+		},
+		"genericSubmitLabel": {
+			"Add to root file": ["添加到根文件"]
+		},
+		"loadingNotification": {
+			"Importing timeline...": ["正在导入时间轴…"]
+		},
+		"submitLabel": {
+			"Add to {0}": ["添加到 {0}"]
+		}
+	},
+	"components/NewComposition/NewFolder.tsx": {
+		"children": {
+			"Name": ["名称"],
+			"Parent": ["上级文件夹"]
+		},
+		"placeholder": {
+			"Folder name": ["文件夹名称"]
+		},
+		"title": {
+			"New folder": ["新建文件夹"]
+		},
+		"errorNotification": {
+			"Could not create folder": ["无法创建文件夹"]
+		},
+		"genericSubmitLabel": {
+			"Add to root file": ["添加到根文件"]
+		},
+		"loadingNotification": {
+			"Creating folder...": ["正在创建文件夹…"]
+		},
+		"submitLabel": {
+			"Add to {0}": ["添加到 {0}"]
+		}
+	},
+	"components/NewComposition/RenameComposition.tsx": {
+		"placeholder": {
+			"Composition ID": ["合成 ID"]
+		},
+		"title": {
+			"Rename {0}": ["重命名 {0}"]
+		},
+		"errorNotification": {
+			"Could not rename composition": ["无法重命名合成"]
+		},
+		"genericSubmitLabel": {
+			"Rename": ["重命名"]
+		},
+		"loadingNotification": {
+			"Renaming...": ["正在重命名…"]
+		},
+		"submitLabel": {
+			"Modify {0}": ["修改 {0}"]
+		}
+	},
+	"components/NewComposition/RenameFolder.tsx": {
+		"children": {
+			"Name": ["名称"]
+		},
+		"placeholder": {
+			"Folder name": ["文件夹名称"]
+		},
+		"title": {
+			"Rename {0}": ["重命名 {0}"]
+		},
+		"errorNotification": {
+			"Could not rename folder": ["无法重命名文件夹"]
+		},
+		"genericSubmitLabel": {
+			"Rename": ["重命名"]
+		},
+		"loadingNotification": {
+			"Renaming folder...": ["正在重命名文件夹…"]
+		},
+		"submitLabel": {
+			"Modify {0}": ["修改 {0}"]
+		}
+	},
+	"components/NewComposition/RenameStaticFile.tsx": {
+		"children": {
+			"Cancel": ["取消"],
+			"Name": ["名称"],
+			"Rename": ["重命名"]
+		},
+		"placeholder": {
+			"Asset name": ["素材名称"]
+		},
+		"title": {
+			"Rename {0}": ["重命名 {0}"]
+		}
+	},
+	"components/Notifications/ServerDisconnected.tsx": {
+		"children": {
+			"Fast refresh will not work.": ["快速刷新已暂停。"],
+			"Run": ["运行"],
+			"Send to ChatGPT": ["发送给 ChatGPT"],
+			"The studio server has disconnected. ": ["Studio 与服务器的连接已断开。"],
+			"to run it again.": ["以重新启动 Studio。"]
+		}
+	},
+	"components/PlayPause.tsx": {
+		"aria-label": {
+			"Go back 1 frame": ["后退一帧"],
+			"Go forward 1 frame": ["前进一帧"],
+			"Go to beginning": ["跳到开头"],
+			"Pause": ["暂停"],
+			"Play": ["播放"]
+		},
+		"label": {
+			"Go to beginning": ["跳到开头"],
+			"Next frame": ["下一帧"],
+			"Pause": ["暂停"],
+			"Play": ["播放"],
+			"Previous frame": ["上一帧"]
+		}
+	},
+	"components/RenderButton.tsx": {
+		"ariaLabel": {
+			"Select render type": ["选择渲染方式"]
+		},
+		"label": {
+			"Client-side render": ["客户端渲染"],
+			"Export as OpenTimeline...": ["导出为 OpenTimeline…"],
+			"Render in browser": ["在浏览器中渲染"],
+			"Render via CLI": ["通过命令行渲染"],
+			"Server-side render": ["服务端渲染"],
+			"Server-side render...": ["服务端渲染…"]
+		},
+		"title": {
+			"Server-side render": ["服务端渲染"]
+		},
+		"variable:renderLabel": {
+			"Render in browser": ["在浏览器中渲染"],
+			"Render via CLI": ["通过命令行渲染"],
+			"Render": ["渲染"]
+		},
+		"variable:tooltip": {
+			"Copy a CLI command to render this composition ": [
+				"复制渲染此合成的命令 "
+			],
+			"Export the current composition ": ["导出当前合成 "]
+		}
+	},
+	"components/RenderModal/FrameRangeSetting.tsx": {
+		"children": {
+			"Frame range": ["帧范围"]
+		},
+		"name": {
+			"End frame": ["结束帧"],
+			"Start frame": ["起始帧"]
+		}
+	},
+	"components/RenderModal/RenderModalAdvanced.tsx": {
+		"aria-label": {
+			"Beep when finished": ["完成后播放提示音"],
+			"Chrome mode": ["Chrome 模式"],
+			"Create a reproduction": ["生成复现项目"],
+			"Custom OffthreadVideo cache": ["自定义 OffthreadVideo 缓存"],
+			"Custom User Agent": ["自定义 User-Agent"],
+			"Dark Mode": ["深色模式"],
+			"Disable web security": ["禁用 Web 安全限制"],
+			"Headless mode": ["无头模式"],
+			"Ignore certificate errors": ["忽略证书错误"],
+			"Multi-process Chrome on Linux": ["在 Linux 上以多进程运行 Chrome"],
+			"OffthreadVideo threads": ["OffthreadVideo 线程数"],
+			"OpenGl option": ["OpenGL 选项"],
+			"Preferred effect backend": ["首选效果后端"],
+			"User Agent": ["User-Agent"]
+		},
+		"children": {
+			"Beep when finished ": ["完成后播放提示音 "],
+			"Chrome Mode ": ["Chrome 模式 "],
+			"Create a reproduction ": ["生成复现项目 "],
+			"Custom @remotion/media cache size": ["自定义 @remotion/media 缓存大小"],
+			"Custom OffthreadVideo cache": ["自定义 OffthreadVideo 缓存"],
+			"Custom User Agent": ["自定义 User-Agent"],
+			"Dark Mode": ["深色模式"],
+			"Disable web security": ["禁用 Web 安全限制"],
+			"Headless mode": ["无头模式"],
+			"Ignore certificate errors": ["忽略证书错误"],
+			"Multi-process Chrome on Linux": ["在 Linux 上以多进程运行 Chrome"],
+			"OffthreadVideo threads ": ["OffthreadVideo 线程数 "],
+			"OpenGL render backend ": ["OpenGL 渲染后端 "],
+			"Preferred effect backend ": ["首选效果后端 "],
+			"User Agent": ["User-Agent"]
+		},
+		"label": {
+			"Default": ["默认"]
+		},
+		"name": {
+			"@remotion/media cache size": ["@remotion/media 缓存大小"],
+			"Concurrency": ["并发数"],
+			"OffthreadVideo cache size": ["OffthreadVideo 缓存大小"],
+			"OffthreadVideo threads": ["OffthreadVideo 线程数"],
+			"delayRender() timeout": ["delayRender() 超时"]
+		}
+	},
+	"components/RenderModal/RenderModalAudio.tsx": {
+		"aria-label": {
+			"AudioCodec": ["音频编码器"],
+			"Custom audio bitrate": ["自定义音频码率"],
+			"For seamless AAC concatenation": ["用于无缝拼接 AAC"],
+			"Sample Rate": ["采样率"],
+			"Target audio bitrate": ["目标音频码率"]
+		},
+		"children": {
+			"Audio Codec ": ["音频编码器 "],
+			"Custom audio bitrate": ["自定义音频码率"],
+			"For seamless AAC concatenation": ["用于无缝拼接 AAC"],
+			"Sample Rate ": ["采样率 "],
+			"Target audio bitrate": ["目标音频码率"]
+		},
+		"label": {
+			"{0} Hz (default)": ["{0} Hz（默认）"]
+		}
+	},
+	"components/RenderModal/RenderModalBasic.tsx": {
+		"aria-label": {
+			"Codec": ["编码器"],
+			"Log Level": ["日志级别"]
+		},
+		"children": {
+			"Codec": ["编码器"],
+			"Format": ["格式"],
+			"Frame": ["帧"],
+			"Log Level ": ["日志级别 "],
+			"ProRes profile": ["ProRes 配置"]
+		},
+		"label": {
+			"Folder name": ["文件夹名称"],
+			"Output name": ["输出名称"]
+		}
+	},
+	"components/RenderModal/RenderModalEncoding.tsx": {
+		"aria-label": {
+			"-bufsize value": ["-bufsize 值"],
+			"-maxrate value": ["-maxrate 值"],
+			"Color Space": ["色彩空间"],
+			"Custom FFmpeg -maxrate": ["自定义 FFmpeg -maxrate"],
+			"Custom GOP size": ["自定义 GOP 大小"],
+			"No parallel encoding": ["禁用并行编码"],
+			"Pixel Format": ["像素格式"],
+			"Target video bitrate": ["目标视频码率"]
+		},
+		"children": {
+			"-bufsize value": ["-bufsize 值"],
+			"-maxrate value": ["-maxrate 值"],
+			"Color space": ["色彩空间"],
+			"Custom FFmpeg -bufsize": ["自定义 FFmpeg -bufsize"],
+			"Custom FFmpeg -maxrate": ["自定义 FFmpeg -maxrate"],
+			"Custom GOP size": ["自定义 GOP 大小"],
+			"Hardware acceleration": ["硬件加速"],
+			"No parallel encoding": ["禁用并行编码"],
+			"Pixel format": ["像素格式"],
+			"Quality control": ["质量控制"],
+			"Target video bitrate": ["目标视频码率"],
+			"x264 Preset": ["x264 预设"]
+		},
+		"label": {
+			"Bitrate": ["码率"]
+		},
+		"name": {
+			"GOP size": ["GOP 大小"]
+		}
+	},
+	"components/RenderModal/RenderModalPicture.tsx": {
+		"children": {
+			"Image Format": ["图像格式"]
+		}
+	},
+	"components/RenderModal/RenderStatusModal.tsx": {
+		"children": {
+			"Cancel render": ["取消渲染"],
+			"Cancelling…": ["正在取消…"],
+			"Close": ["关闭"],
+			"Queued for rendering.": ["已加入渲染队列。"],
+			"Remove render": ["移除渲染任务"],
+			"Render cancelled.": ["渲染已取消。"],
+			"Retry": ["重试"],
+			"The render failed because of the following error:": [
+				"渲染失败，错误详情如下："
+			]
+		},
+		"label": {
+			"Reopen render settings": ["重新打开渲染设置"]
+		},
+		"title": {
+			"Render {0}": ["渲染 {0}"]
+		}
+	},
+	"components/RenderModal/ServerRenderModal.tsx": {
+		"children": {
+			"Adding to queue...": ["正在加入队列…"],
+			"Audio": ["音频"],
+			"Captions": ["字幕"],
+			"Copied command!": ["已复制命令"],
+			"Copy command": ["复制命令"],
+			"Encoding": ["编码"],
+			"Environment": ["环境"],
+			"General": ["常规"],
+			"Input Props": ["输入属性"],
+			"Other": ["其他"],
+			"Picture": ["图像"],
+			"Render {0}": ["渲染{0}"]
+		},
+		"interpolation": {
+			"on the server": ["服务端"],
+			"via CLI": ["命令行"]
+		},
+		"label": {
+			"Audio": ["音频"],
+			"Image sequence": ["图像序列"],
+			"Still": ["静态图像", 2],
+			"Video": ["视频"]
+		},
+		"title": {
+			"Render {0} {1}": ["渲染 {0}（{1}）"]
+		}
+	},
+	"components/RenderModal/WebRenderModal.tsx": {
+		"children": {
+			"Audio": ["音频"],
+			"General": ["常规"],
+			"Input Props": ["输入属性"],
+			"License": ["许可证"],
+			"Other": ["其他"],
+			"Picture": ["图像"],
+			"Render ": ["渲染 "]
+		},
+		"label": {
+			"Audio": ["音频"],
+			"Still": ["静态图像"],
+			"Video": ["视频"]
+		},
+		"title": {
+			"Render {0} in the browser": ["在浏览器中渲染 {0}"]
+		}
+	},
+	"components/RenderModal/WebRenderModalAdvanced.tsx": {
+		"aria-label": {
+			"Allow HTML-in-canvas": ["允许在画布中使用 HTML"],
+			"Hardware Acceleration": ["硬件加速"],
+			"Page Responsiveness": ["页面响应性"]
+		},
+		"children": {
+			"Allow HTML-in-canvas ": ["允许在画布中使用 HTML "],
+			"Custom @remotion/media cache size": ["自定义 @remotion/media 缓存大小"],
+			"Disabled": ["禁用"],
+			"Hardware Acceleration": ["硬件加速"],
+			"High": ["高"],
+			"Medium": ["中"],
+			"Page Responsiveness ": ["页面响应性 "],
+			"The Web Renderer runs in the same browser tab as the Studio. Rendering can block the tab while Remotion captures frames.": [
+				"Web 渲染器与 Studio 在同一浏览器标签页运行。Remotion 捕获帧时，标签页可能暂时无法响应。"
+			],
+			" to give the browser more chances to update.": [
+				"，让浏览器更频繁地更新页面。"
+			],
+			" to prioritize render speed, or": ["可优先保证渲染速度，或选择"],
+			"Choose ": ["选择"],
+			", which tries to free the event loop every 33ms of rendering work so progress updates and UI interactions can stay responsive.": [
+				"，它会尝试在每累计渲染 33 毫秒后让出事件循环，以便及时更新进度和响应界面操作。"
+			],
+			"The default is ": ["默认值为"]
+		},
+		"label": {
+			"Custom": ["自定义"],
+			"Disabled": ["禁用"],
+			"High (16ms)": ["高（16 毫秒）"],
+			"Low (100ms)": ["低（100 毫秒）"],
+			"Medium (33ms)": ["中（33 毫秒）"],
+			"No Preference": ["无偏好"],
+			"Prefer Hardware": ["优先硬件"],
+			"Prefer Software": ["优先软件"]
+		},
+		"name": {
+			"@remotion/media cache size": ["@remotion/media 缓存大小"],
+			"Delay Render Timeout": ["渲染等待超时"],
+			"Page responsiveness": ["页面响应性"],
+			"Responsiveness Interval": ["响应间隔"]
+		}
+	},
+	"components/RenderModal/WebRenderModalAudio.tsx": {
+		"aria-label": {
+			"Audio Codec": ["音频编码器"],
+			"Audio Quality": ["音频质量"]
+		},
+		"children": {
+			"Audio Codec": ["音频编码器"],
+			"Audio Quality": ["音频质量"]
+		}
+	},
+	"components/RenderModal/WebRenderModalBasic.tsx": {
+		"aria-label": {
+			"Codec": ["编码器"],
+			"Container": ["封装格式"],
+			"Log Level": ["日志级别"]
+		},
+		"children": {
+			"Codec": ["编码器"],
+			"Container": ["封装格式"],
+			"Format": ["格式"],
+			"Frame": ["帧"],
+			"Log Level ": ["日志级别 "]
+		}
+	},
+	"components/RenderModal/WebRenderModalPicture.tsx": {
+		"aria-label": {
+			"Quality": ["质量"],
+			"Transparent": ["透明"]
+		},
+		"children": {
+			"Quality": ["质量"],
+			"Transparent": ["透明"]
+		},
+		"name": {
+			"Keyframe Interval": ["关键帧间隔"]
+		}
+	},
+	"components/InspectorPanel/RenderOutputInspector.tsx": {
+		"title": {
+			"Open {0}": ["打开 {0}"]
+		},
+		"label": {
+			"Actions": ["操作"],
+			"Dimensions": ["尺寸"],
+			"Format": ["格式"],
+			"Size": ["大小"],
+			"Frame": ["帧"],
+			"Download": ["下载"],
+			"Show in {0}": ["在 {0} 中显示"],
+			"File": ["文件"],
+			"Video": ["视频"],
+			"Audio": ["音频"],
+			"Render": ["渲染"],
+			"Composition": ["合成"]
+		}
+	},
+	"components/CurrentAsset.tsx": {
+		"children": {
+			"Delete": ["删除"],
+			"Make composition": ["创建合成"],
+			"Remove background": ["移除背景"],
+			"Transcribe": ["转录"]
+		},
+		"label": {
+			"Dimensions": ["尺寸"],
+			"Container": ["封装格式"],
+			"Size": ["大小"],
+			"Average volume": ["平均音量"],
+			"Show in {0}": ["在 {0} 中显示"],
+			"File": ["文件"],
+			"Video": ["视频"],
+			"Audio": ["音频"],
+			"Actions": ["操作"]
+		}
+	},
+	"components/InspectorPanel/SequenceSelectionInspector.tsx": {
+		"children": {
+			"Delete": ["删除"],
+			"Duplicate": ["复制"],
+			"Duplicating...": ["正在复制…"],
+			"Generate captions": ["生成字幕"],
+			"Remove background": ["移除背景"],
+			"Separate audio": ["分离音频"],
+			"Sequence inspector unavailable": ["序列检查器不可用", 2],
+			"Source controls unavailable": ["来源控件不可用"],
+			"Split": ["拆分"],
+			"Splitting…": ["正在拆分…"],
+			"Studio server disconnected": ["Studio 服务器连接已断开"],
+			"This Studio is read-only. To edit, run": [
+				"当前 Studio 为只读模式。如需编辑，请运行"
+			]
+		},
+		"label": {
+			"Actions": ["操作", 2]
+		}
+	},
+	"components/InspectorSequenceSection.tsx": {
+		"aria-label": {
+			"Add effect": ["添加效果"],
+			"Effects": ["效果"]
+		},
+		"label": {
+			"Effects": ["效果"]
+		}
+	},
+	"studio-shared/schema-field-info.ts": {
+		"label": {
+			"Source": ["来源"],
+			"Timing": ["时间"],
+			"Controls": ["控件"],
+			"Transform": ["变换"],
+			"Text": ["文本"],
+			"Background": ["背景"],
+			"Border": ["边框"],
+			"Border radius": ["圆角"],
+			"Crop": ["裁剪"],
+			"Layout": ["布局"]
+		}
+	},
+	"components/RenderQueue/index.tsx": {
+		"children": {
+			"Renders, transcriptions and background removal jobs will show up here.": [
+				"渲染、转录和背景移除任务会显示在这里。"
+			]
+		}
+	},
+	"components/RenderQueue/QueueJobErrorModal.tsx": {
+		"children": {
+			"Close": ["关闭"]
+		}
+	},
+	"components/RenderQueue/RenderQueueItem.tsx": {
+		"children": {
+			"Cancelling…": ["正在取消…"]
+		}
+	},
+	"components/RenderQueue/RenderQueueItemCancelButton.tsx": {
+		"aria-label": {
+			"Cancel render": ["取消渲染"]
+		},
+		"label": {
+			"Cancel": ["取消"],
+			"Cancelling…": ["正在取消…"]
+		}
+	},
+	"components/RenderQueue/RenderQueueRepeat.tsx": {
+		"aria-label": {
+			"Retry": ["重试"]
+		},
+		"label": {
+			"Retry": ["重试"]
+		}
+	},
+	"components/settings-catalog.ts": {
+		"description": {
+			"Affects how many items you see in the timeline at once.": [
+				"影响时间轴上同时显示的项目数量。"
+			],
+			"Affects latency for after you press play.": ["影响点击播放后的延迟。"],
+			"Allow interactive Studio actions that edit your project code.": [
+				"允许在 Studio 中通过交互操作编辑项目代码。"
+			],
+			"By default gets matched to the container.": [
+				"默认根据容器格式选择音频编码器。"
+			],
+			"Changing this setting restarts Studio.": ["更改此设置会重启 Studio。"],
+			"Choose the balance between H.264 encoding speed and compression efficiency.": [
+				"设置 H.264 编码速度与压缩效率的平衡。"
+			],
+			"Choose the coding agent used to work on your project.": [
+				"选择用于处理项目的编码助手。"
+			],
+			"Choose the default codec for video renders.": [
+				"选择视频渲染的默认编码器。"
+			],
+			"Choose the default format for still image renders.": [
+				"选择静态图像渲染的默认格式。"
+			],
+			"Choose the editor used to open project source files.": [
+				"选择用于打开项目源文件的编辑器。"
+			],
+			"Choose the Studio interface language. Studio will reload.": [
+				"选择 Studio 的界面语言。切换后页面将重新加载。"
+			],
+			"Choose the encoding profile used for ProRes video.": [
+				"选择 ProRes 视频的编码配置。"
+			],
+			"Choose the image format used to capture frames for video renders.": [
+				"选择渲染视频时用于捕获画面的图像格式。"
+			],
+			"Choose whether video quality is controlled by CRF or bitrate.": [
+				"选择使用 CRF 或码率控制视频质量。"
+			],
+			"Diagnose playback issues due to buffering and media loading.": [
+				"诊断由缓冲和媒体加载引起的播放问题。"
+			],
+			"Enable keyboard shortcuts in Studio.": ["在 Studio 中启用键盘快捷键。"],
+			"For <Html5Audio>. Activate audio tags to combat autoplay restrictions.": [
+				"为 <Html5Audio> 激活音频标签，以应对自动播放限制。"
+			],
+			"How early layer is loaded before playback.": [
+				"设置图层在播放前提前加载的时间。"
+			],
+			"Increase the contrast of Studio controls and text.": [
+				"提高 Studio 控件和文本的对比度。"
+			],
+			"Keep audio pitch unchanged when adjusting the Studio playback speed.": [
+				"调整 Studio 播放速度时保持音高。"
+			],
+			"Lower values produce higher quality and larger files.": [
+				"数值越低，画质越高，文件也越大。"
+			],
+			"Multiplies dimensions by this factor when rendering.": [
+				"渲染时将宽高乘以此系数。"
+			],
+			"Needed for faster @mediabunny/prores and @remotion/whisper-web. Media from other websites may not load.": [
+				"加速 @mediabunny/prores 和 @remotion/whisper-web 所需。其他网站的媒体可能无法加载。"
+			],
+			"On layers, effects, and properties.": ["适用于图层、效果和属性。"],
+			"Play a sound when a render completes.": ["渲染完成时播放提示音。"],
+			"Set how many frames are rendered in parallel.": ["设置并行渲染的帧数。"],
+			"Set the target video bitrate, for example 1M for one megabit per second.": [
+				"设置目标视频码率，例如 1M 表示每秒 1 兆比特。"
+			],
+			"Show in the timeline when a layer is mounted invisibly.": [
+				"在时间轴上标记图层已挂载但尚不可见的时段。"
+			],
+			"Show the internal time of each clip as a small label.": [
+				"用小标签显示每个片段的内部时间。"
+			],
+			"Verbosity of console output.": ["设置控制台输出的详细程度。"]
+		},
+		"name": {
+			"Audio latency hint": ["音频延迟偏好"],
+			"Beep when render finishes": ["渲染完成提示音"],
+			"Bundler": ["打包器"],
+			"Cross-site isolation": ["跨站隔离"],
+			"Default CRF": ["默认 CRF"],
+			"Default Premount": ["默认预挂载时间"],
+			"Default ProRes profile": ["默认 ProRes 配置"],
+			"Default audio codec": ["默认音频编码器"],
+			"Default codec": ["默认视频编码器"],
+			"Default coding agent": ["默认编码助手"],
+			"Default concurrency": ["默认并发数"],
+			"Default editor": ["默认编辑器"],
+			"Default quality control": ["默认质量控制方式"],
+			"Default scale": ["默认缩放比例"],
+			"Default still image format": ["默认静态图像格式"],
+			"Default video bitrate": ["默认视频码率"],
+			"Default video frame format": ["默认视频帧格式"],
+			"Default x264 preset": ["默认 x264 预设"],
+			"Double-click action": ["双击操作"],
+			"High contrast": ["高对比度"],
+			"Indicate Premounting": ["标记预挂载"],
+			"Interactivity enabled": ["启用交互"],
+			"Keyboard shortcuts": ["键盘快捷键"],
+			"Language": ["语言"],
+			"Layer Frame Counters": ["图层帧计数"],
+			"Log level": ["日志级别"],
+			"Number of shared audio tags": ["共享音频标签数量"],
+			"Preserve pitch": ["保持音高"],
+			"Show diagnostics": ["显示诊断信息"],
+			"Visualize unmounted components": ["显示未挂载的组件"]
+		}
+	},
+	"components/settings-search.ts": {
+		"description": {
+			"View keyboard shortcut bindings.": ["查看快捷键绑定。"]
+		}
+	},
+	"components/SettingsSearch.tsx": {
+		"aria-label": {
+			"Search settings": ["搜索设置"],
+			"Settings search results": ["设置搜索结果"]
+		},
+		"children": {
+			"No settings found.": ["未找到匹配的设置。"]
+		},
+		"placeholder": {
+			"Search...": ["搜索…"]
+		}
+	},
+	"components/SidebarCollapserControls.tsx": {
+		"interpolation": {
+			"Close": ["关闭"],
+			"Open": ["打开"],
+			"Collapse": ["收起"],
+			"Expand": ["展开"]
+		},
+		"variable:label": {
+			"Dock left sidebar": ["停靠左侧栏"],
+			"Keep left sidebar open": ["保持左侧栏打开"],
+			"{0} left sidebar": ["{0}左侧栏"],
+			"{0} {1} sidebar": ["{0}{1}侧栏", 1, "左", "右"]
+		}
+	},
+	"components/SidebarPanelButtons.tsx": {
+		"aria-label": {
+			"Compositions": ["合成"]
+		},
+		"children": {
+			"Compositions": ["合成"],
+			"Comps": ["合成"]
+		},
+		"label": {
+			"Assets": ["素材"],
+			"Renders": ["渲染任务"]
+		}
+	},
+	"components/SidebarRenderButton.tsx": {
+		"aria-label": {
+			"Render": ["渲染"]
+		},
+		"label": {
+			"Render": ["渲染"]
+		}
+	},
+	"components/StudioPanels.tsx": {
+		"label": {
+			"Panel width": ["面板宽度"]
+		}
+	},
+	"components/InstallablePackage.tsx": {
+		"children": {
+			"Installed": ["已安装"],
+			"Not installed": ["未安装"]
+		}
+	},
+	"components/ModelManager.tsx": {
+		"aria-label": {
+			"Download {0}": ["下载 {0}"],
+			"Remove {0}": ["移除 {0}"]
+		},
+		"label": {
+			"Install": ["安装"],
+			"Uninstall": ["卸载"]
+		}
+	},
+	"components/ModelsSettings.tsx": {
+		"children": {
+			"Install the package and {0} to download and manage its models.": [
+				"安装此软件包和 {0} 后，即可下载和管理模型。"
+			],
+			"Install": ["安装"],
+			"Installing…": ["正在安装…"],
+			"Loading models…": ["正在加载模型…"],
+			"Models are downloaded automatically when needed. You can also manage the browser cache here.": [
+				"模型会在需要时自动下载。你也可以在这里管理浏览器缓存。"
+			],
+			"Reconnect the Studio server to install this package and manage its models.": [
+				"重新连接 Studio 服务器后，即可安装此软件包并管理模型。"
+			]
+		},
+		"label": {
+			"Transcription": ["转录"],
+			"Video matting": ["视频抠像"]
+		}
+	},
+	"components/Transcription/TranscriptionModal.tsx": {
+		"description": {
+			"Models are downloaded automatically when needed.\nYou can also manage the browser cache here.": [
+				"模型会在需要时自动下载。\n你也可以在这里管理浏览器缓存。"
+			]
+		},
+		"aria-label": {
+			"Caption output file": ["字幕输出文件"],
+			"Caption style library": ["字幕样式库"],
+			"Chunk settings": ["分段设置"],
+			"Decoding settings": ["解码设置"],
+			"Installation details": ["安装详情"],
+			"Learn more about {0}": ["了解更多关于 {0} 的信息"],
+			"Open in {0}": ["在 {0} 中打开"],
+			"Reset caption style": ["重置字幕样式"],
+			"Spoken language": ["语音语言"],
+			"Task": ["任务"],
+			"Whisper model": ["Whisper 模型"]
+		},
+		"children": {
+			". Load it from your composition with ": ["。在合成中使用以下方式加载："],
+			"Advanced": ["高级"],
+			"Controls randomness when sampling.": ["控制采样的随机程度。"],
+			"Dependencies:": ["依赖项："],
+			"Discourages repeated tokens. A value of 1 disables the penalty.": [
+				"降低词元重复出现的概率。设为 1 时停用惩罚。"
+			],
+			"Exists, will be overwritten": ["文件已存在，将被覆盖"],
+			"Generate captions": ["生成字幕"],
+			"Installs packages and runs code in your project.": [
+				"在项目中安装软件包并运行代码。"
+			],
+			"Limits the candidate tokens when sampling.": ["限制采样时的候选词元。"],
+			"Makes decoding nondeterministic.": ["让解码结果带有随机性。"],
+			"Makes the job fail if Whisper leaves an incomplete timestamp sequence.": [
+				"如果 Whisper 生成的时间戳序列不完整，任务将失败。"
+			],
+			"Models": ["模型"],
+			"None": ["无"],
+			"Overlaps both sides of each chunk to help preserve words at the boundaries.": [
+				"相邻分段在边界处保留重叠音频，避免漏掉边界处的词语。"
+			],
+			"Prevents repeated phrases of this many tokens. A value of 0 disables the filter.": [
+				"防止由指定数量词元组成的短语重复出现。设为 0 时停用过滤。"
+			],
+			"Source:": ["来源："],
+			"Spoken language": ["语音语言"],
+			"Studio splits long audio into chunks of up to 30 seconds. Longer chunks need fewer transcription passes.": [
+				"Studio 将较长的音频切分为每段最多 30 秒。分段越长，所需的转录次数越少。"
+			],
+			"Studio writes a JSON array compatible with": [
+				"Studio 会写入与以下类型兼容的 JSON 数组："
+			],
+			"Styles": ["样式"],
+			"Task": ["任务"],
+			"Task: Transcribe": ["任务：转录"],
+			"Task: Translate to English": ["任务：翻译成英语"],
+			"Transcribe": ["转录", 3],
+			"Translate to English": ["翻译成英语"],
+			"Whisper model": ["Whisper 模型"],
+			"an unverified drag-and-drop payload": ["未经验证的拖放数据"],
+			"an unverified source": ["未经验证的来源"]
+		},
+		"interpolation": {
+			" · Downloaded": [" · 已下载"]
+		},
+		"name": {
+			"Caption styles": ["字幕样式"],
+			"Chunk length": ["分段时长"],
+			"Force full sequences": ["要求完整序列"],
+			"No-repeat n-gram size": ["禁止重复的 n 元词组长度"],
+			"Output in public/": ["输出到 public/"],
+			"Repetition penalty": ["重复惩罚"],
+			"Stride length": ["分段重叠时长"],
+			"Temperature": ["采样温度"],
+			"Top K": ["Top K 候选数"],
+			"Use sampling": ["启用采样"]
+		},
+		"title": {
+			"Learn more about Chunk length": ["了解分段时长"],
+			"Learn more about No-repeat n-gram size": ["了解禁止重复的 n 元词组长度"],
+			"Learn more about Repetition penalty": ["了解重复惩罚"],
+			"Learn more about Stride length": ["了解分段重叠时长"],
+			"Learn more about Temperature": ["了解采样温度"],
+			"Learn more about Top K": ["了解 Top K 采样"]
+		},
+		"variable:title": {
+			"Generate captions": ["生成字幕"],
+			"Transcribe {0}": ["转录 {0}"]
+		}
+	},
+	"components/VideoMatting/VideoMattingModal.tsx": {
+		"description": {
+			"Models are downloaded automatically when needed.\nYou can also manage the browser cache here.": [
+				"模型会在需要时自动下载。\n你也可以在这里管理浏览器缓存。"
+			]
+		},
+		"aria-label": {
+			"Audio": ["音频"],
+			"Model": ["模型"],
+			"Video quality": ["视频质量"]
+		},
+		"children": {
+			"Audio": ["音频"],
+			"Model": ["模型"],
+			"Video quality": ["视频质量"],
+			"General": ["常规"],
+			"Models": ["模型"],
+			"Remove background": ["移除背景"]
+		},
+		"ariaLabel": {
+			"Video output file": ["视频输出文件"]
+		},
+		"interpolation": {
+			" · Downloaded": [" · 已下载"]
+		},
+		"label": {
+			"Keep original audio": ["保留原始音频"],
+			"No audio": ["无音频"],
+			"Output in public/": ["输出到 public/"]
+		},
+		"variable:title": {
+			"Remove background from {0}": ["移除 {0} 的背景"]
+		}
+	},
+	"components/UpdatesSettings.tsx": {
+		"aria-label": {
+			"Copy command": ["复制命令"],
+			"Release notes for Remotion v{0}": ["Remotion v{0} 的发行说明"]
+		},
+		"children": {
+			" and your Remotion Agent Skills are up to date.": [
+				" 和 Remotion 编码助手技能均为最新版本。"
+			],
+			" has the following known bugs:": [" 存在以下已知问题："],
+			" in this project to ": ["，以"],
+			"Checking for updates...": ["正在检查更新…"],
+			"Could not check for updates.": ["无法检查更新。"],
+			"Installed v{0} is older than Remotion v{1}.": [
+				"已安装的 v{0} 早于 Remotion v{1}。"
+			],
+			"Loading release notes...": ["正在加载发行说明…"],
+			"Release notes could not be loaded. ": ["无法加载发行说明。", 2],
+			"Remotion Agent Skills are out of date:": [
+				"以下 Remotion 编码助手技能需要更新："
+			],
+			"Remotion has been upgraded.": ["Remotion 已升级。"],
+			"Remotion v": ["Remotion v"],
+			"Restart Studio to use the new version.": [
+				"重启 Studio 即可使用新版本。"
+			],
+			"Restart Studio": ["重启 Studio"],
+			"Restarting...": ["正在重启…"],
+			"Run the following ": ["请在此项目中运行以下"],
+			"Showing the 5 most recent releases. ": ["当前显示最近 5 个发行版本。"],
+			"Studio is restarting with the new version.": [
+				"Studio 正在以新版本重启。"
+			],
+			"The currently installed version v": ["当前安装的版本 v"],
+			"The installed version \"{0}\" is invalid. Update to match Remotion v{1}.": [
+				"已安装的版本“{0}”无效。请更新至与 Remotion v{1} 匹配的版本。"
+			],
+			"The installed version is missing or could not be read. Update to match Remotion v{0}.": [
+				"缺少已安装的版本信息，或无法读取该信息。请更新至与 Remotion v{0} 匹配的版本。"
+			],
+			"The update check timed out. Try again later.": [
+				"检查更新超时，请稍后重试。"
+			],
+			"This may take a few minutes. You can follow the progress in your terminal.": [
+				"这可能需要几分钟。你可以在终端中查看进度。"
+			],
+			"Upgrade to v": ["升级到 v"],
+			"Upgrading Remotion...": ["正在升级 Remotion…"],
+			"View all releases on GitHub": ["在 GitHub 上查看所有发行版本"],
+			"View them on GitHub": ["在 GitHub 上查看", 2],
+			"You can upgrade Remotion from v": ["可以将 Remotion 从 v"],
+			"You're up to date.": ["已是最新版本。"],
+			"update your skills": ["更新技能"],
+			"upgrade Remotion": ["升级 Remotion"]
+		},
+		"message": {
+			"Could not check for updates: ": ["无法检查更新："]
+		},
+		"variable:updateActionType": {
+			"command": ["命令"],
+			"skill": ["技能"]
+		}
+	},
+	"components/StudioSettings.tsx": {
+		"defaultLabel": {
+			"Playback": ["播放"],
+			"Info": ["信息"]
+		},
+		"suffix": {
+			"sec": ["秒"]
+		},
+		"variable:defaultLabel": {
+			"Default ({0}{1})": ["默认（{0}{1}）"]
+		},
+		"aria-label": {
+			"Reset unmounted component visualization limit to {0}": [
+				"将未挂载组件的显示上限重置为 {0}"
+			],
+			"Use default ({0}{1})": ["使用默认值（{0}{1}）"],
+			"Visualize unmounted components": ["显示未挂载的组件"]
+		},
+		"children": {
+			"Accessibility": ["无障碍"],
+			"Debug": ["调试"],
+			"Development": ["开发"],
+			"Interface": ["界面"],
+			"Playback": ["播放"],
+			"Timeline": ["时间轴"]
+		},
+		"label": {
+			"Balanced": ["均衡"],
+			"Interactive": ["交互"],
+			"Playback": ["播放"]
+		},
+		"name": {
+			"Cross-site isolation": ["跨站隔离"],
+			"High contrast": ["高对比度"],
+			"Interactivity enabled": ["启用交互"],
+			"Layer Frame Counters": ["图层帧计数"],
+			"Preserve pitch": ["保持音高"],
+			"Show diagnostics": ["显示诊断信息"]
+		}
+	},
+	"components/Timeline/TimelineKeyframeControls.tsx": {
+		"aria-label": {
+			"Next keyframe": ["下一关键帧"],
+			"Previous keyframe": ["上一关键帧"]
+		},
+		"label": {
+			"Next keyframe": ["下一关键帧"],
+			"Previous keyframe": ["上一关键帧"]
+		},
+		"variable:toggleKeyframeLabel": {
+			"Add keyframe": ["添加关键帧"],
+			"Remove keyframe": ["移除关键帧"]
+		}
+	},
+	"components/Timeline/TimelineZoomControls.tsx": {
+		"aria-label": {
+			"Timeline zoom ({0}px/frame)": ["时间轴缩放（{0} 像素/帧）"],
+			"Zoom in timeline": ["放大时间轴"],
+			"Zoom out timeline": ["缩小时间轴"]
+		},
+		"label": {
+			"Zoom in": ["放大"],
+			"Zoom out": ["缩小"]
+		}
+	},
+	"components/Timeline/get-sequence-context-menu-items.ts": {
+		"label": {
+			"Copy SVG": ["复制 SVG"],
+			"Delete all": ["全部删除"],
+			"Delete {0} items": ["删除 {0} 项"],
+			"Delete": ["删除"],
+			"Disable interactivity": ["禁用交互"],
+			"Duplicate selected": ["复制选中项"],
+			"Duplicate": ["复制"],
+			"Show asset": ["显示素材"],
+			"Split": ["拆分"]
+		}
+	},
+	"components/UndoRedoButtons.tsx": {
+		"redo": {
+			"Redo": ["重做"]
+		},
+		"undo": {
+			"Undo": ["撤销"]
+		}
+	},
+	"helpers/use-menu-structure.tsx": {
+		"quickSwitcherLabel": {
+			"Ask AI": ["询问 AI"],
+			"Disable Checkerboard Transparency": ["关闭透明棋盘格"],
+			"Disable Snapping": ["关闭吸附"],
+			"Disable Zoom and Pan Gestures": ["关闭缩放和平移手势"],
+			"Enable Checkerboard Transparency": ["启用透明棋盘格"],
+			"Enable Snapping": ["启用吸附"],
+			"Enable Zoom and Pan Gestures": ["启用缩放和平移手势"],
+			"File GitHub issue": ["在 GitHub 提交问题"],
+			"Follow Remotion on Instagram": ["在 Instagram 上关注 Remotion"],
+			"Follow Remotion on LinkedIn": ["在 LinkedIn 上关注 Remotion"],
+			"Follow Remotion on TikTok": ["在 TikTok 上关注 Remotion"],
+			"Follow Remotion on X": ["在 X 上关注 Remotion"],
+			"Go Fullscreen": ["进入全屏"],
+			"Help: About Remotion": ["帮助：关于 Remotion"],
+			"Help: Acknowledgements": ["帮助：致谢"],
+			"Help: Changelog": ["帮助：更新日志"],
+			"Hide Guides": ["隐藏参考线"],
+			"Hide Pixel Grid": ["隐藏像素网格"],
+			"Hide Rulers": ["隐藏标尺"],
+			"Import OpenTimeline...": ["导入 OpenTimeline…"],
+			"Install package...": ["安装软件包…"],
+			"New composition...": ["新建合成…"],
+			"New folder...": ["新建文件夹…"],
+			"Open in editor...": ["在编辑器中打开…"],
+			"Open project in {0}": ["在 {0} 中打开项目"],
+			"Override input props": ["覆盖输入属性"],
+			"Render in browser...": ["在浏览器中渲染…"],
+			"Render...": ["渲染…"],
+			"Restart Studio Server": ["重启 Studio 服务"],
+			"Settings...": ["设置…"],
+			"Show Color Picker": ["显示取色器"],
+			"Show Guides": ["显示参考线"],
+			"Show Pixel Grid": ["显示像素网格"],
+			"Show Rulers": ["显示标尺"],
+			"Show all Keyboard Shortcuts (disabled)": ["显示所有快捷键（已禁用）"],
+			"Show all Keyboard Shortcuts": ["显示所有快捷键"],
+			"Switch composition": ["切换合成"],
+			"Timeline: Add Marker": ["时间轴：添加标记"],
+			"Timeline: Clear In and Out Mark": ["时间轴：清除入点和出点"],
+			"Timeline: Go to frame": ["时间轴：跳转到帧"],
+			"Timeline: Set In Mark": ["时间轴：设置入点"],
+			"Timeline: Set Out Mark": ["时间轴：设置出点"],
+			"Visit Documentation": ["查看文档"],
+			"Watch Remotion on YouTube": ["在 YouTube 上观看 Remotion"]
+		},
+		"label": {
+			"About Remotion": ["关于 Remotion"],
+			"Acknowledgements": ["致谢"],
+			"Add Marker": ["添加标记"],
+			"Ask AI": ["询问 AI"],
+			"Changelog": ["更新日志"],
+			"Clear In/Out Marks": ["清除入点和出点"],
+			"Color Picker": ["取色器"],
+			"Composition": ["合成"],
+			"Docs": ["文档"],
+			"Enable Snapping": ["启用吸附"],
+			"File an issue": ["提交问题"],
+			"File": ["文件"],
+			"Fullscreen": ["全屏"],
+			"Go to frame": ["跳到指定帧"],
+			"Help": ["帮助"],
+			"Import OpenTimeline...": ["导入 OpenTimeline…"],
+			"In Mark": ["入点"],
+			"Install package...": ["安装软件包…"],
+			"Join Discord community": ["加入 Discord 社区"],
+			"Left Sidebar": ["左侧栏"],
+			"New composition...": ["新建合成…"],
+			"New folder...": ["新建文件夹…"],
+			"Open in {0}": ["在 {0} 中打开", 2],
+			"Out Mark": ["出点"],
+			"Panels": ["面板"],
+			"Pixel Grid": ["像素网格"],
+			"Preview size": ["预览大小"],
+			"Quick Switcher": ["快速切换"],
+			"Render in browser...": ["在浏览器中渲染…"],
+			"Render...": ["渲染…"],
+			"Restart Studio Server": ["重启 Studio 服务"],
+			"Right Sidebar": ["右侧栏"],
+			"Set input props...": ["设置输入属性…"],
+			"Settings...": ["设置…"],
+			"Shortcuts (disabled)": ["快捷键（已禁用）"],
+			"Shortcuts": ["快捷键"],
+			"Show Guides": ["显示参考线"],
+			"Show Rulers": ["显示标尺"],
+			"Tools": ["工具"],
+			"Transparency as checkerboard": ["用棋盘格显示透明区域"],
+			"View": ["视图"],
+			"Zoom and Pan Gestures": ["缩放和平移手势"]
+		}
+	},
+	"components/ConfigSelect.tsx": {
+		"label": {
+			"Default ({0})": ["默认（{0}）"]
+		}
+	},
+	"components/RenderingSettings.tsx": {
+		"label": {
+			"Default ({0})": ["默认（{0}）"],
+			"Bitrate": ["码率"]
+		},
+		"labelValue": {
+			"Automatic": ["自动"]
+		},
+		"children": {
+			"Audio": ["音频"],
+			"Encoding": ["编码"],
+			"Notifications": ["通知"],
+			"Output": ["输出"],
+			"Performance": ["性能"]
+		},
+		"name": {
+			"Beep when render finishes": ["渲染完成时播放提示音"]
+		}
+	},
+	"components/Timeline/TimelineFontFamilyField.tsx": {
+		"label": {
+			"Default ({0})": ["默认（{0}）"],
+			"Default": ["默认"]
+		}
+	},
+	"helpers/presets-labels.ts": {
+		"return": {
+			"ultrafast": ["极速"],
+			"superfast": ["超快"],
+			"veryfast": ["很快"],
+			"faster": ["较快"],
+			"fast": ["快"],
+			"medium": ["中等"],
+			"slow": ["慢"],
+			"slower": ["较慢"],
+			"veryslow": ["很慢"],
+			"placebo": ["极慢"]
+		}
+	},
+	"components/ConfigureDefaultEditorModal.tsx": {
+		"aria-label": {
+			"Default editor": ["默认编辑器"],
+			"Default coding agent": ["默认编码助手"]
+		},
+		"children": {
+			"Loading installed coding agents...": ["正在检测已安装的编码助手…"],
+			"Loading installed editors...": ["正在检测已安装的编辑器…"],
+			"No supported editors were found on this computer.": [
+				"在此计算机上未检测到受支持的编辑器。"
+			],
+			"No supported coding agents were found on this computer.": [
+				"在此计算机上未检测到受支持的编码助手。"
+			]
+		},
+		"defaultLabel": {
+			"Open in editor": ["在编辑器中打开"]
+		},
+		"label": {
+			"No preference": ["无偏好", 2]
+		}
+	},
+	"components/ExplorerPanelFooter.tsx": {
+		"children": {
+			"Add media": ["添加素材"]
+		},
+		"aria-label": {
+			"New composition or folder": ["新建合成或文件夹"],
+			"Sort compositions": ["合成排序"]
+		},
+		"variable:sortDescription": {
+			"Sorted alphabetically": ["已按字母顺序排列"],
+			"Sorted as registered": ["已按注册顺序排列"]
+		}
+	},
+	"components/root-composition-menu-items.tsx": {
+		"label": {
+			"New composition...": ["新建合成…"],
+			"New folder...": ["新建文件夹…"],
+			"Sort": ["排序"],
+			"As registered": ["按注册顺序"],
+			"Alphabetically": ["按字母顺序"]
+		},
+		"quickSwitcherLabel": {
+			"New composition...": ["新建合成…"],
+			"New folder...": ["新建文件夹…"],
+			"Sort compositions as registered": ["按注册顺序排列合成"],
+			"Sort compositions alphabetically": ["按字母顺序排列合成"]
+		}
+	},
+	"components/get-open-in-menu-items.tsx": {
+		"children": {
+			"Configure default apps...": ["配置默认应用…"],
+			"Copy path": ["复制路径"]
+		},
+		"label": {
+			"Editor": ["编辑器"],
+			"Agent": ["编码助手"],
+			"Git Client": ["Git 客户端"],
+			"Terminal": ["终端"]
+		},
+		"quickSwitcherLabel": {
+			"Configure default apps...": ["配置默认应用…"],
+			"Copy path": ["复制路径"],
+			"Open in GitHub.com": ["在 GitHub.com 中打开"],
+			"Open in {0}": ["在 {0} 中打开", 5]
+		}
+	},
+	"components/InstallPackage.tsx": {
+		"aria-label": {
+			"Remotion packages": ["Remotion 软件包"]
+		},
+		"children": {
+			"This will install {0} package(s)": [
+				"将安装 {0} 个软件包",
+				1,
+				"请选择要安装的软件包"
+			],
+			"in this project, Remotion v{0}": ["当前项目使用 Remotion v{0}"],
+			"using {0}, Remotion v{1}": ["包管理器为 {0}，Remotion v{1}"],
+			"Installed package": ["软件包"],
+			"successfully.": ["安装成功。"],
+			" Restart the server to complete.": ["请重启服务器以完成安装。"],
+			"Installing package": ["正在安装软件包"],
+			". Check your terminal for progress.": ["。请在终端查看进度。"],
+			".": ["。"],
+			"Restarting the Studio server...": ["正在重启 Studio 服务器…"],
+			"Restarting...": ["正在重启…"],
+			"Installing...": ["正在安装…"],
+			"Restart Server": ["重启服务器"],
+			"Install": ["安装"],
+			"Done": ["完成"]
+		}
+	},
+	"studio-shared/package-info.ts": {
+		"descriptions": {
+			"Helpers for animating CSS properties": ["用于制作 CSS 属性动画的工具"],
+			"Google Fonts Animated Emojis as Remotion components": [
+				"将 Google Fonts 动态表情作为 Remotion 组件使用"
+			],
+			"Render Remotion videos on Google Cloud Run": [
+				"在 Google Cloud Run 上渲染 Remotion 视频"
+			],
+			"Enable SCSS support in Remotion": ["在 Remotion 中启用 SCSS 支持"],
+			"Helpers for loading local fonts into Remotion": [
+				"在 Remotion 中加载本地字体"
+			],
+			"Embed GIFs in a Remotion video": ["在 Remotion 视频中嵌入 GIF"],
+			"Use Google Fonts in Remotion": ["在 Remotion 中使用 Google Fonts"],
+			"Use GSAP timelines in Remotion": ["在 Remotion 中使用 GSAP 时间轴"],
+			"Helpers for installing and using Whisper.cpp": [
+				"安装和使用 Whisper.cpp 的工具"
+			],
+			"Helpers for using Whisper.cpp in browser using WASM": [
+				"通过 WASM 在浏览器中使用 Whisper.cpp"
+			],
+			"Transcribe audio in the browser using Whisper and WebGPU": [
+				"在浏览器中使用 Whisper 和 WebGPU 将音频转为文字"
+			],
+			"Separate a video into a base layer and transparent foreground in the browser": [
+				"在浏览器中将视频分离为底层和透明前景层"
+			],
+			"Render Remotion videos on AWS Lambda": [
+				"在 AWS Lambda 上渲染 Remotion 视频"
+			],
+			"Utilities for working with layouts": ["布局处理工具"],
+			"Create a TikTok-like multiline text box SVG path with rounded corners": [
+				"为多行文本框生成类似 TikTok 样式的圆角 SVG 路径"
+			],
+			"Manage your Remotion license": ["管理 Remotion 许可证"],
+			"Include Lottie animations in Remotion": [
+				"在 Remotion 中添加 Lottie 动画"
+			],
+			"Utilities for working with media files": ["媒体文件处理工具"],
+			"Motion blur effect for Remotion": ["为 Remotion 添加运动模糊效果"],
+			"Noise generation functions": ["噪声生成函数"],
+			"Utilities for working with SVG paths": ["SVG 路径处理工具"],
+			"React component for embedding a Remotion preview into your app": [
+				"在应用中嵌入 Remotion 预览的 React 组件"
+			],
+			"Preloads assets for use in Remotion": ["预加载 Remotion 所需的资源"],
+			"Render Remotion videos using Node.js or Bun": [
+				"使用 Node.js 或 Bun 渲染 Remotion 视频"
+			],
+			"Embed Rive animations in a Remotion video": [
+				"在 Remotion 视频中嵌入 Rive 动画"
+			],
+			"Generate SVG shapes": ["生成 SVG 图形"],
+			"Include React Native Skia components in a Remotion video": [
+				"在 Remotion 视频中使用 React Native Skia 组件"
+			],
+			"APIs for interacting with the Remotion Studio": [
+				"与 Remotion Studio 交互的 API"
+			],
+			"Enable TailwindCSS support in Remotion (TailwindCSS v3)": [
+				"在 Remotion 中启用 TailwindCSS v3 支持"
+			],
+			"Enable TailwindCSS support in Remotion (TailwindCSS v4)": [
+				"在 Remotion 中启用 TailwindCSS v4 支持"
+			],
+			"Include React Three Fiber components in a Remotion video": [
+				"在 Remotion 视频中使用 React Three Fiber 组件"
+			],
+			"Library for creating transitions in Remotion": [
+				"用于创建 Remotion 转场的库"
+			],
+			"A pure JavaScript library for parsing video files": [
+				"解析视频文件的纯 JavaScript 库"
+			],
+			"Zod types for Remotion": ["适用于 Remotion 的 Zod 类型"],
+			"Zod 3.22.3 types for Remotion": ["适用于 Remotion 的 Zod 3.22.3 类型"],
+			"Media conversion in the browser": ["在浏览器中转换媒体格式"],
+			"Primitives for dealing with captions": ["字幕处理基础工具"],
+			"Work with the output of the OpenAI Whisper API": [
+				"处理 OpenAI Whisper API 的输出"
+			],
+			"Work with the output of the ElevenLabs API": [
+				"处理 ElevenLabs API 的输出"
+			],
+			"Experimental WebCodecs-based media tags": [
+				"基于 WebCodecs 的实验性媒体标签"
+			],
+			"Create Element payloads and request installation into Remotion Studio": [
+				"创建元素数据并请求在 Remotion Studio 中安装"
+			],
+			"Light leak effects for Remotion": ["为 Remotion 添加漏光效果"],
+			"macOS cursor components for Remotion": [
+				"适用于 Remotion 的 macOS 光标组件"
+			],
+			"Rough annotation primitives for Remotion": ["手绘风格的标注工具"],
+			"Starburst ray effect for Remotion": ["为 Remotion 添加星芒效果"],
+			"Render Remotion videos on Vercel Sandbox": [
+				"在 Vercel Sandbox 上渲染 Remotion 视频"
+			],
+			"Sound effect library": ["音效库"],
+			"Color grade preset (LUT) library": ["调色预设（LUT）库"],
+			"Effects that can be applied to Remotion-based canvas components": [
+				"适用于 Remotion 画布组件的特效"
+			]
+		},
+		"description": {
+			"Machine learning models in the browser": ["浏览器端机器学习模型"],
+			"Multimedia library used by Remotion": ["Remotion 使用的多媒体库"],
+			"AC-3 and E-AC-3 audio codec support for Mediabunny": [
+				"为 Mediabunny 添加 AC-3 和 E-AC-3 音频编码支持"
+			],
+			"DTS audio codec support for Mediabunny": [
+				"为 Mediabunny 添加 DTS 音频编码支持"
+			],
+			"Apple ProRes decoder support for Mediabunny": [
+				"为 Mediabunny 添加 Apple ProRes 解码支持"
+			],
+			"TypeScript-first schema validation": [
+				"以 TypeScript 为核心的数据结构验证"
+			]
+		}
+	},
+	"components/AssetSelectorModal.tsx": {
+		"children": {
+			"Cancel": ["取消"],
+			"Enter an HTTP(S) URL.": ["请输入 HTTP(S) 网址。"],
+			"Enter an image URL.": ["请输入图像网址。"],
+			"Loading preview…": ["正在加载预览…"],
+			"Preview unavailable. You can still replace the source.": [
+				"无法预览，仍可替换源文件。"
+			]
+		},
+		"label": {
+			"Project assets": ["项目素材"],
+			"URL": ["网址"]
+		}
+	},
+	"components/CaptionInspector.tsx": {
+		"aria-label": {
+			"Import captions file": ["导入字幕文件"],
+			"Import transcript": ["导入转录文本"]
+		},
+		"children": {
+			"Read only": ["只读"]
+		},
+		"description": {
+			"Supported formats: .srt, Caption[], ElevenLabs, OpenAI Whisper": [
+				"支持的格式：.srt、Caption[]、ElevenLabs、OpenAI Whisper"
+			]
+		},
+		"label": {
+			"Captions": ["字幕"],
+			"Import transcript": ["导入转录文本"]
+		}
+	},
+	"components/InspectorOpenInEditor.tsx": {
+		"ariaLabel": {
+			"Open in {0}": ["在 {0} 中打开"],
+			"Open in...": ["打开方式…"]
+		},
+		"tooltipLabel": {
+			"Open in {0}": ["在 {0} 中打开"],
+			"Open in...": ["打开方式…"]
+		}
+	},
+	"components/InspectorPanel/ConnectedCompositionsSection.tsx": {
+		"label": {
+			"Connected compositions": ["关联的合成"]
+		}
+	},
+	"components/InspectorPanel/FileMetadataSection.tsx": {
+		"children": {
+			"None": ["无"]
+		},
+		"label": {
+			"Codec": ["编解码器", 2],
+			"Dimensions": ["尺寸"],
+			"Duration": ["时长", 2],
+			"Frame rate": ["帧率"],
+			"Sample rate": ["采样率"]
+		}
+	},
+	"components/InspectorPanel/MultiSequenceInspector.tsx": {
+		"aria-label": {
+			"Splitting…": ["正在拆分…"],
+			"Studio source editing is unavailable": ["无法在 Studio 中编辑源码"]
+		},
+		"children": {
+			" sequences selected": [" 个序列已选中"],
+			"No shared controls": ["没有共用的控件"],
+			"Sequence controls unavailable": ["序列控件不可用"],
+			"Split selected": ["拆分所选序列"],
+			"Splitting…": ["正在拆分…"]
+		},
+		"label": {
+			"Actions": ["操作"]
+		}
+	},
+	"components/InspectorPanel/SelectedInspector.tsx": {
+		"children": {
+			"Inspector unavailable": ["属性检查器不可用"]
+		}
+	},
+	"components/InspectorPanel/SequencePrerenderAction.tsx": {
+		"children": {
+			"Render and replace": ["渲染并替换"]
+		}
+	},
+	"components/LoopToggle.tsx": {
+		"variable:accessibilityLabel": {
+			"Loop": ["循环播放"]
+		}
+	},
+	"components/MuteToggle.tsx": {
+		"label": {
+			"Mute": ["静音"]
+		},
+		"variable:accessibilityLabel": {
+			"Mute video": ["静音"],
+			"Unmute video": ["取消静音"]
+		}
+	},
+	"components/PlaybackRateSelector.tsx": {
+		"aria-label": {
+			"Custom playback rate": ["自定义播放速度"],
+			"Decrease playback rate": ["降低播放速度"],
+			"Increase playback rate": ["提高播放速度"]
+		},
+		"variable:accessibilityLabel": {
+			"Playback rate": ["播放速度"]
+		}
+	},
+	"components/PreviewViewOptionsDropdown.tsx": {
+		"aria-label": {
+			"View options": ["视图选项"]
+		},
+		"label": {
+			"Outlines": ["轮廓"],
+			"Pixel Grid": ["像素网格"],
+			"Rulers and Guides": ["标尺和参考线"],
+			"Rulers": ["标尺"],
+			"View options": ["视图选项"]
+		}
+	},
+	"components/RenderModal/ClientRenderProgress.tsx": {
+		"children": {
+			"Saving to out/...": ["正在保存到 out/…"]
+		}
+	},
+	"components/RenderModal/GuiRenderStatus.tsx": {
+		"children": {
+			"Bundled": ["打包完成"],
+			"Bundling {0}%": ["正在打包 {0}%"],
+			"Checking for Headless Shell": ["正在检查 Headless Shell"],
+			"Downloaded Headless Shell": ["Headless Shell 下载完成"],
+			"Downloading Headless Shell {0}%": ["正在下载 Headless Shell {0}%"],
+			"Encoded {0} frames": ["已编码 {0} 帧"],
+			"Encoding {0} / {1} frames": ["正在编码 {0} / {1} 帧"],
+			"Failed to download Headless Shell": ["无法下载 Headless Shell"],
+			"Headless browser already available": ["无头浏览器已就绪"],
+			"Rendered {0} frames": ["已渲染 {0} 帧"],
+			"Rendering {0} / {1} frames": ["正在渲染 {0} / {1} 帧"]
+		}
+	},
+	"components/RenderQueue/RenderQueueItemStatus.tsx": {
+		"aria-label": {
+			"Show render details": ["显示渲染详情", 4]
+		}
+	},
+	"components/SnappingToggle.tsx": {
+		"label": {
+			"Snapping": ["吸附"]
+		},
+		"variable:accessibilityLabel": {
+			"Disable snapping": ["关闭吸附"],
+			"Enable snapping": ["启用吸附"]
+		}
+	},
+	"components/Timeline/TimelineSequence.tsx": {
+		"aria-label": {
+			"Frozen at frame {0}": ["冻结在第 {0} 帧"]
+		},
+		"children": {
+			"Overlay": ["叠加层"]
+		},
+		"label": {
+			"{0} (frozen at frame {1})": ["{0}（冻结在第 {1} 帧）"]
+		}
+	},
+	"components/Timeline/get-sequence-split-menu-item.tsx": {
+		"aria-label": {
+			"Split at the playhead": ["在播放头处拆分"]
+		},
+		"children": {
+			"Split": ["拆分"],
+			"Splitting…": ["正在拆分…"]
+		}
+	},
+	"components/TimelineInOutToggle.tsx": {
+		"aria-label": {
+			"In point": ["入点"],
+			"Out point": ["出点"]
+		},
+		"label": {
+			"In point": ["入点"],
+			"Out point": ["出点"]
+		}
+	},
+	"components/EditorPanel.tsx": {
+		"aria-label": {
+			"Editor": ["编辑器"],
+			"Left panel": ["左侧面板"],
+			"Right panel": ["右侧面板"]
+		}
+	},
+	"components/Timeline/TimelineMarkers.tsx": {
+		"aria-label": {
+			"Timeline markers": ["时间轴标记"]
+		}
+	},
+	"components/InspectorPanel/CollapsibleInspectorSectionHeader.tsx": {
+		"interpolation": {
+			"Collapse": ["折叠"],
+			"Expand": ["展开"]
+		}
+	},
+	"components/Timeline/TimelineDuplicateCount.tsx": {
+		"variable:label": {
+			"{0} other programmatically duplicated {1} hidden": [
+				"另有 {0} 个由代码重复创建的{1}已隐藏"
+			]
+		},
+		"interpolation": {
+			"instance is": ["实例"],
+			"instances are": ["实例"]
+		}
+	},
+	"components/Timeline/use-sequence-freeze-frame-menu-item.ts": {
+		"label": {
+			"Freeze": ["冻结帧"],
+			"Unfreeze": ["取消冻结"]
+		}
+	},
+	"components/Timeline/get-sequence-unwrap-menu-item.ts": {
+		"label": {
+			"Unwrap": ["解除包裹"]
+		}
+	},
+	"components/get-source-context-menu-items.ts": {
+		"label": {
+			"Open in...": ["打开方式…"],
+			"Open in {0}": ["在 {0} 中打开"]
+		}
+	},
+	"components/InspectorPanel/SequenceWrapAction.tsx": {
+		"children": {
+			"HTML-in-canvas": ["在画布中绘制 HTML"],
+			"Motion blur": ["运动模糊"]
+		}
+	},
+	"components/InspectorPanel/SequenceUnwrapAction.tsx": {
+		"children": {
+			"Unwrap": ["解除包裹"]
+		},
+		"aria-label": {
+			"Unwrap: remove this element and keep its children": [
+				"解除包裹，移除外层容器并保留子图层"
+			]
+		}
+	},
+	"components/InspectorPanel/SequencePrecomposeAction.tsx": {
+		"children": {
+			"Pre-compose": ["预合成"]
+		}
+	},
+	"components/PrecomposeRefactorModal.tsx": {
+		"title": {
+			"Pre-compose": ["预合成"]
+		}
+	},
+	"components/WrapperRefactorModal.tsx": {
+		"title": {
+			"Unwrap item": ["解除包裹"],
+			"Wrap item": ["添加外层容器"],
+			"Add effect with HTML-in-canvas": ["在画布中为 HTML 添加效果"]
+		}
+	},
+	"components/RenderModal/JpegQualitySetting.tsx": {
+		"name": {
+			"JPEG Quality": ["JPEG 画质"]
+		}
+	},
+	"components/RenderModal/RenderModalEnvironmentVariables.tsx": {
+		"children": {
+			"+ Add env variable": ["+ 添加环境变量"]
+		}
+	},
+	"components/RenderModal/RenderModalCaptions.tsx": {
+		"labelText": {
+			"Export captions": ["导出字幕"]
+		}
+	},
+	"components/RenderModal/human-readable-loglevel.ts": {
+		"return": {
+			"Trace": ["跟踪"],
+			"Verbose": ["详细"],
+			"Info": ["信息"],
+			"Warn": ["警告"],
+			"Error": ["错误"]
+		}
+	},
+	"components/RenderModal/SchemaEditor/SchemaErrorMessages.tsx": {
+		"children": {
+			"Learn how": ["查看配置方法", 2],
+			"Learn more": ["了解详情", 2],
+			"Make the props of this composition interactively editable by adding a": [
+				"要在此编辑合成的输入属性，请将"
+			],
+			" prop to the": ["属性添加到"],
+			" component.": ["组件。"],
+			"Add a schema prop to edit props.": [
+				"添加 schema 属性后即可编辑输入属性。"
+			],
+			"Install ": ["请安装 "],
+			" as a dependency to interactively control the props of the composition.": [
+				" 依赖，以便在此编辑合成的输入属性。"
+			],
+			"Install zod to edit props.": ["安装 zod 后即可编辑输入属性。"],
+			"Add defaultProps to edit the schema.": [
+				"添加 defaultProps 后即可编辑属性。"
+			],
+			"The schema can not be edited because the": ["无法编辑属性，因为", 2],
+			" prop in the": ["属性在", 2],
+			" does not exist.": ["中缺失。"],
+			" is not valid:": ["中无效："],
+			"Fix the schema by adding a": ["请将"],
+			" prop to your composition.": ["属性添加到合成中。"],
+			"Fix the schema by changing the": ["请修改合成的"],
+			" prop in your composition so it does not give a type error.": [
+				"属性，使其符合类型要求。"
+			],
+			"Use z.object() or z.discriminatedUnion() for the top-level schema.": [
+				"请将顶层类型设为 z.object() 或 z.discriminatedUnion()。"
+			],
+			"The top-level type of the schema must be": ["顶层类型必须为"],
+			" or": ["或"],
+			". Instead got a schema of type ": ["。当前类型为 "],
+			"Fix the schema by changing the top-level Zod type to an object or discriminated union.": [
+				"请将顶层 Zod 类型改为对象或可辨识联合类型。"
+			]
+		}
+	},
+	"components/BrowserStudioExperimentingNotice.tsx": {
+		"ariaLabel": {
+			"Before you start": ["开始之前"]
+		},
+		"title": {
+			"Before you start": ["开始之前"]
+		},
+		"children": {
+			"Download project": ["下载项目"],
+			"OK": ["确定"],
+			"Only browser rendering is available.": ["仅支持在浏览器中渲染。"],
+			"Projects aren’t saved between visits.": ["离开页面后，项目不会保留。"],
+			"To keep working on your project, use": ["若要继续编辑项目，请点击"],
+			"You can’t edit code or use an agent.": ["无法编辑代码或使用智能体。"],
+			"and continue locally.": ["，然后在本地继续。"],
+			"is a playground for experimenting with Remotion.": [
+				" 是用于体验 Remotion 的在线试用环境。"
+			]
+		}
+	},
+	"components/CaptionTextEditor.tsx": {
+		"aria-label": {
+			"Caption {0}": ["字幕 {0}"]
+		},
+		"children": {
+			" ms": [" 毫秒"],
+			"No captions": ["暂无字幕"]
+		},
+		"label": {
+			"Break after this": ["在此处之后分段"],
+			"Remove break after this": ["移除此处之后的分段"]
+		}
+	},
+	"components/ElementInstallConfirmation.tsx": {
+		"aria-label": {
+			"Add to": ["添加到"],
+			"Element implementation": ["元素实现"],
+			"Existing Element file": ["现有元素文件"],
+			"Installation name": ["安装名称"],
+			"New composition settings": ["新建合成设置"],
+			"Request source": ["请求来源"]
+		},
+		"children": {
+			" Caption styles will be loaded from ": ["字幕样式将从以下位置加载："],
+			" as an Element library to": ["作为元素库添加到"],
+			" wants to add": ["请求添加"],
+			"Add to": ["添加到"],
+			"Cancel": ["取消"],
+			"Create a copy": ["创建副本"],
+			"Destination": ["目标位置"],
+			"From": ["来源"],
+			"Install": ["安装"],
+			"Installed code can access your files and network.": [
+				"安装后的代码可以访问您的文件和网络。"
+			],
+			"Installing…": ["正在安装…"],
+			"Overwrites customizations for all usages.": [
+				"会覆盖所有使用位置的自定义设置。"
+			],
+			"Packages to install": ["要安装的软件包"],
+			"Replace and insert": ["替换并插入"],
+			"Replace existing": ["替换现有元素"],
+			"Source code": ["源代码"],
+			"Studio could not find a safe place in “": ["Studio 无法在“"],
+			"this Studio project": ["当前 Studio 项目"],
+			"” to insert the Element. Install it into a new composition instead.": [
+				"”中找到可以安全插入元素的位置。请将其安装到新合成中。"
+			]
+		},
+		"interpolation": {
+			" Element": [" 元素"]
+		},
+		"label": {
+			"Current composition": ["当前合成"],
+			"New composition": ["新建合成"]
+		},
+		"placeholder": {
+			"New name": ["新名称"]
+		},
+		"variable:title": {
+			"Install {0}{1}": ["安装 {0}{1}"]
+		}
+	},
+	"components/FilePreview.tsx": {
+		"children": {
+			" does not exist in your public folder.": [" 在 public 文件夹中不存在。"],
+			"Could not preview font": ["无法预览字体"],
+			"Loading font preview...": ["正在加载字体预览…"],
+			"Size: ": ["大小："]
+		}
+	},
+	"components/InspectorPanel/GuideInspector.tsx": {
+		"aria-label": {
+			"Add {0} guide": ["添加{0}参考线"],
+			"{0} guide at {1} pixels": ["{0}参考线，位于 {1} 像素处"],
+			"{0} guides": ["{0}参考线"],
+			"{0} position of guide {1}": ["{0} 坐标，参考线 {1}"]
+		},
+		"children": {
+			"Guide ": ["参考线 "],
+			"Guide unavailable": ["参考线不可用"]
+		},
+		"interpolation": {
+			"Horizontal": ["水平", 3],
+			"Vertical": ["垂直", 3]
+		},
+		"label": {
+			"Add {0} guide": ["添加{0}参考线"],
+			"Remove guide": ["移除参考线"]
+		},
+		"variable:label": {
+			"{0} guides": ["{0}参考线"]
+		}
+	},
+	"components/InspectorPanel/KeyframeSettings.tsx": {
+		"aria-label": {
+			"Extrapolate left": ["左侧外推"],
+			"Extrapolate right": ["右侧外推"],
+			"Output": ["输出"]
+		},
+		"label": {
+			"Extrapolate left": ["左侧外推"],
+			"Extrapolate right": ["右侧外推"],
+			"Output": ["输出"],
+			"Keyframe settings": ["关键帧设置"],
+			"Posterize": ["降低更新频率"]
+		},
+		"name": {
+			"Posterize": ["降低更新频率"]
+		},
+		"return": {
+			"Linear": ["线性"],
+			"Perceptual scale": ["感知缩放"]
+		}
+	},
+	"components/NoRegisterRoot.tsx": {
+		"children": {
+			"Learn more:": ["了解更多："],
+			"Waiting for registerRoot() to get called.": [
+				"正在等待调用 registerRoot()。"
+			]
+		}
+	},
+	"components/Preview.tsx": {
+		"aria-label": {
+			"Audio asset": ["音频素材"],
+			"Audio output": ["音频输出"]
+		},
+		"children": {
+			"File does not exist": ["文件不存在"],
+			"Studio server disconnected": ["Studio 服务器已断开连接"]
+		}
+	},
+	"components/SvgImportDialog.tsx": {
+		"children": {
+			" and import as": ["并导入为"],
+			"Add to ": ["添加到 "],
+			"Do you want to import this as an image or as inline SVG?": [
+				"要将此文件作为图片导入，还是作为内联 SVG 导入？"
+			],
+			"Import as inline ": ["导入为内联 "]
+		},
+		"title": {
+			"Add .svg": ["添加 .svg 文件"]
+		}
+	},
+	"components/Timeline/EasingEditorModal.tsx": {
+		"aria-label": {
+			"Allow tail": ["允许尾部延续"],
+			"Apply {0} easing": ["应用{0}缓动"],
+			"Bézier control point {0}": ["贝塞尔曲线控制点 {0}"],
+			"Bézier curve editor": ["贝塞尔曲线编辑器"],
+			"Clamp overshoot": ["限制过冲"],
+			"Hold easing curve": ["保持曲线"],
+			"Spring easing curve": ["弹簧缓动曲线"]
+		},
+		"children": {
+			"Allow tail": ["允许尾部延续"],
+			"Clamp overshoot": ["限制过冲"],
+			"Damping": ["阻尼"],
+			"Mass": ["质量"],
+			"Rest threshold": ["静止阈值"],
+			"Stiffness": ["刚度"]
+		},
+		"name": {
+			"Damping": ["阻尼"],
+			"Mass": ["质量"],
+			"Rest threshold": ["静止阈值"],
+			"Stiffness": ["刚度"]
+		},
+		"label": {
+			"Bézier": ["贝塞尔曲线"],
+			"Hold": ["保持"],
+			"Spring": ["弹簧"]
+		}
+	},
+	"components/Transcription/TranscriptionModalWithOptionalWhisper.tsx": {
+		"ariaLabel": {
+			"Install transcription package": ["安装转录软件包"]
+		},
+		"children": {
+			" and": ["和"],
+			" will be installed into your project.": ["将安装到您的项目中。"],
+			"Model options and download sizes": ["模型选项和下载大小"]
+		},
+		"title": {
+			"Generate captions": ["生成字幕"],
+			"Transcribe": ["转录"]
+		}
+	},
+	"components/VideoMatting/VideoMattingModalWithOptionalPackage.tsx": {
+		"ariaLabel": {
+			"Install video matting package to remove background": [
+				"安装视频抠像软件包以移除背景"
+			]
+		},
+		"title": {
+			"Remove background": ["移除背景"]
+		}
+	},
+	"error-overlay/remotion-overlay/MediaPlaybackErrorExplainer.tsx": {
+		"children": {
+			" content type.": [" 类型的内容。"],
+			" folder, make sure to use": [" 文件夹中，请使用"],
+			" returned a": [" 返回了 "],
+			" returned status code": [" 时返回状态码"],
+			" was not found (404).": [" 未找到（404）。"],
+			"If the file is in your ": ["如果文件位于 "],
+			"Learn more": ["了解更多", 3],
+			"The file ": ["文件 "],
+			"folder, make sure to use": ["文件夹中，请使用"],
+			"to reference it.": ["引用该文件。", 2],
+			"⚠️ Fetching ": ["⚠️ 获取 ", 2],
+			"👉 If the file is in your ": ["👉 如果文件位于 "]
+		}
+	},
+	"studio-shared/keyframe-easing-presets.ts": {
+		"label": {
+			"Bouncy spring": ["弹跳弹簧"],
+			"Ease in": ["缓入"],
+			"Ease in-out": ["缓入缓出"],
+			"Ease out": ["缓出"],
+			"Hold": ["保持"],
+			"Spring": ["弹簧"],
+			"Tail spring": ["带尾部延续的弹簧"]
+		}
+	}
+}

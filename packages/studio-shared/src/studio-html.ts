@@ -5,6 +5,8 @@ import type {PackageManager} from './package-manager';
 import type {RenderDefaults} from './render-defaults';
 import type {StudioRuntimeConfig} from './studio-runtime-config';
 
+export const studioLanguageStorageKey = 'remotion-studio-language';
+
 declare global {
 	interface Window {
 		remotion_browserStudioReload: (() => void) | null;
@@ -163,6 +165,17 @@ export const studioHtml = ({
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		${
+			mode === 'dev' && importMap === null
+				? `<script>
+			try {
+				if (window.localStorage.getItem(${JSON.stringify(studioLanguageStorageKey)}) === 'zh-CN') {
+					document.documentElement.lang = 'zh-CN';
+				}
+			} catch {}
+		</script>`
+				: ''
+		}
 		${
 			importMap
 				? `<script type="importmap">${JSON.stringify({imports: importMap}).replaceAll('<', '\\u003c')}</script>`

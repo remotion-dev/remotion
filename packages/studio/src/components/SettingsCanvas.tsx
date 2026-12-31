@@ -1,3 +1,4 @@
+import {studioLanguageStorageKey} from '@remotion/studio-shared/studio-html';
 import React, {
 	useCallback,
 	useContext,
@@ -13,6 +14,7 @@ import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {
 	BACKGROUND,
 	DIVIDER_BORDER,
+	LIGHT_TEXT,
 	SELECTED_BACKGROUND,
 	TRANSPARENT,
 } from '../helpers/colors';
@@ -55,6 +57,7 @@ import type {
 import {getSettingsSearchEntries} from './settings-search';
 import {useSettings} from './SettingsContext';
 import {SettingsFooter} from './SettingsFooter';
+import {SettingsRow} from './SettingsRow';
 import {SettingsSearch} from './SettingsSearch';
 import {SkillsSettings} from './SkillsSettings';
 import {StudioSettings} from './StudioSettings';
@@ -230,6 +233,7 @@ export const SettingsCanvas: React.FC = () => {
 	const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget | null>(
 		null,
 	);
+	const [languageSaveFailed, setLanguageSaveFailed] = useState(false);
 	const [openedTabs, setOpenedTabs] = useState<SettingsTab[]>([tab]);
 	const [packagesFooterContainer, setPackagesFooterContainer] =
 		useState<HTMLDivElement | null>(null);
@@ -418,6 +422,42 @@ export const SettingsCanvas: React.FC = () => {
 					tabIndex={-1}
 					className={VERTICAL_SCROLLBAR_CLASSNAME}
 				>
+					<SettingsRow settingId="language">
+						<select
+							id={getSettingDomId('language') + '-control'}
+							value={document.documentElement.lang === 'zh-CN' ? 'zh-CN' : 'en'}
+							onChange={(event) => {
+								try {
+									window.localStorage.setItem(
+										studioLanguageStorageKey,
+										event.currentTarget.value,
+									);
+								} catch {
+									setLanguageSaveFailed(true);
+									return;
+								}
+
+								window.location.reload();
+							}}
+							style={{
+								backgroundColor: BACKGROUND,
+								border: `1px solid ${DIVIDER_BORDER}`,
+								borderRadius: 4,
+								color: LIGHT_TEXT,
+								padding: '4px 8px',
+							}}
+						>
+							<option value="en" lang="en">
+								English
+							</option>
+							<option value="zh-CN" lang="zh-CN">
+								简体中文
+							</option>
+						</select>
+						{languageSaveFailed ? (
+							<span role="alert">Could not save the language preference.</span>
+						) : null}
+					</SettingsRow>
 					<RenderingSettings
 						displayState={renderingState}
 						setDisplayState={setRenderingState}

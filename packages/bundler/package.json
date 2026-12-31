@@ -23,12 +23,14 @@
 		"@rspack/plugin-react-refresh": "2.0.2",
 		"css-loader": "7.1.4",
 		"esbuild": "0.28.1",
+		"magic-string": "0.30.21",
 		"react-refresh": "0.18.0",
 		"remotion": "workspace:*",
 		"@remotion/studio": "workspace:*",
 		"@remotion/studio-shared": "workspace:*",
 		"@remotion/timeline-utils": "workspace:*",
 		"style-loader": "4.0.0",
+		"typescript-ast": "npm:typescript@5.9.3",
 		"webpack": "5.105.0"
 	},
 	"peerDependencies": {

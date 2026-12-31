@@ -10,6 +10,14 @@ export type SettingDefinition = {
 };
 
 export const settingsCatalog = {
+	language: {
+		tab: 'rendering',
+		section: 'Interface',
+		name: 'Language',
+		description: 'Choose the Studio interface language. Studio will reload.',
+		keywords: 'locale english chinese 中文',
+		documentation: null,
+	},
 	interactivityEnabled: {
 		tab: 'studio',
 		section: 'Interface',
