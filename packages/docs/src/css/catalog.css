@@ -131,6 +131,14 @@
 	--catalog-category-indent: 0px;
 }
 
-.studio-elements-embed .elements-sidebar-root > .menu__list-item-collapsible {
+/* Keep navigation inside the Elements library. */
+.studio-elements-embed .elements-sidebar-root > .menu__list-item-collapsible,
+.studio-elements-embed .catalog-sidebar-root:not(.elements-sidebar-root),
+.studio-elements-embed .navbar-sidebar__back {
+	display: none;
+}
+
+/* Without a sidebar, the mobile menu only has links to the rest of the website. */
+.studio-elements-embed:not(:has(.theme-doc-sidebar-container)) .navbar__toggle {
 	display: none;
 }
