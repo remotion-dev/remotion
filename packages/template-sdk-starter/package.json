@@ -13,7 +13,7 @@
 		"start": "next start",
 		"build-preview": "node scripts/build-preview.mjs",
 		"lint": "eslint . && tsc --noEmit",
-		"test": "bun test src",
+		"test": "bun test --isolate src",
 		"remotion": "remotion studio",
 		"render": "remotion render"
 	},
