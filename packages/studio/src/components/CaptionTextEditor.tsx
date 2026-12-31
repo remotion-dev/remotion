@@ -50,6 +50,7 @@ const timing: React.CSSProperties = {
 	fontVariantNumeric: 'tabular-nums',
 	lineHeight: '16px',
 	textAlign: 'right',
+	userSelect: 'none',
 	whiteSpace: 'nowrap',
 };
 
