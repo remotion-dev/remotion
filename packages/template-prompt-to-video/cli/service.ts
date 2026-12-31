@@ -28,7 +28,7 @@ export const openaiStructuredCompletion = async <T>(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: useOpenRouter ? "openai/gpt-4.1" : "gpt-4.1",
+      model: useOpenRouter ? "openai/gpt-6.2-sol" : "gpt-6.2-sol",
       messages: [{ role: "user", content: prompt }],
       response_format: {
         type: "json_schema",
