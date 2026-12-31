@@ -160,8 +160,22 @@ export const getSelectedOutlineCropDragValues = ({
 }): SelectedOutlineCropValues => {
 	const minimumVisibleX = dimensions === null ? 0.001 : 1 / dimensions.width;
 	const minimumVisibleY = dimensions === null ? 0.001 : 1 / dimensions.height;
-	const roundCrop = (value: number, max: number) =>
-		clamp(roundToDecimalPlaces(value, 4), 0, Math.max(0, max));
+	const roundCrop = (value: number, max: number) => {
+		const maxCrop = Math.max(0, max);
+		const rounded = roundToDecimalPlaces(clamp(value, 0, maxCrop), 4);
+		if (rounded <= maxCrop) {
+			return rounded;
+		}
+
+		// Rounding the clamped limit can exceed max. Floor to 4 decimals, but
+		// snap IEEE-754 values that sit just below an exact 4-decimal bound.
+		const scaledMax = maxCrop * 10000;
+		const nearest = Math.round(scaledMax);
+		const floored =
+			Math.abs(scaledMax - nearest) < 1e-8 ? nearest : Math.floor(scaledMax);
+		return Math.max(0, floored / 10000);
+	};
+
 	const next = {...crop};
 
 	if (cropHandleIncludes(handle, 'left')) {
