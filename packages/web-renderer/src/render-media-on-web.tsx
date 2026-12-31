@@ -761,7 +761,7 @@ const internalRenderMediaOnWeb = async <
 				throttledOnProgress?.(getProgressPayload());
 
 				const audioCombineStart = performance.now();
-				const assets = collectAssets.current!.collectAssets();
+				const assets = collectAssets();
 				captions.addFrame(frame - realFrameRange[0], frame, assets);
 				if (onArtifact) {
 					await artifactsHandler.handle({

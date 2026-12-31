@@ -228,9 +228,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	delayRenderScope: WebRenderScope;
 	div: HTMLDivElement;
 	timeUpdater: React.RefObject<TimeUpdaterRef | null>;
-	collectAssets: React.RefObject<{
-		collectAssets: () => TRenderAsset[];
-	} | null>;
+	collectAssets: () => TRenderAsset[];
 	errorHolder: ErrorHolder;
 	htmlInCanvasContext: HtmlInCanvasContext | null;
 	[Symbol.dispose]: () => void;
@@ -378,7 +376,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 
 	const timeUpdater = createRef<TimeUpdaterRef | null>();
 
-	const collectAssets = createRef<{
+	const assetCollector = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
 	const renderResourceManager =
@@ -452,7 +450,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 								>
 									<Internals.PixelDensityContext.Provider value={pixelDensity}>
 										<Internals.RenderAssetManagerProvider
-											collectAssets={collectAssets}
+											collectAssets={assetCollector}
 										>
 											<UpdateTime
 												audioEnabled={audioEnabled}
@@ -506,6 +504,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			}
 		},
 		timeUpdater,
-		collectAssets,
+		collectAssets: () => {
+			checkForError(errorHolder);
+			if (!assetCollector.current) {
+				throw new Error('The composition unmounted during frame capture.');
+			}
+
+			return assetCollector.current.collectAssets();
+		},
 	};
 }

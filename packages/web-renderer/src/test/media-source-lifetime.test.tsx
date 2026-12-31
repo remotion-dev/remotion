@@ -52,9 +52,7 @@ test('shares the input across overlapping tags and a same-commit cut, then evict
 		assert(original instanceof Input);
 		expect(original.disposed).toBe(false);
 		expect(
-			scaffold.collectAssets
-				.current!.collectAssets()
-				.some((asset) => asset.type === 'inline-audio'),
+			scaffold.collectAssets().some((asset) => asset.type === 'inline-audio'),
 		).toBe(true);
 
 		// Video unmounts while Audio is still using the same source.

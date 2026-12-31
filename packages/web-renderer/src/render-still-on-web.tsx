@@ -232,6 +232,7 @@ async function internalRenderImagesOnWeb<
 		}
 
 		if (index > 0) {
+			checkForError(errorHolder);
 			timeUpdater.current!.update(frame);
 		}
 
@@ -260,7 +261,7 @@ async function internalRenderImagesOnWeb<
 
 		const {canvas} = capturedFrame;
 
-		const assets = collectAssets.current!.collectAssets();
+		const assets = collectAssets();
 		if (onArtifact) {
 			await artifactsHandler.handle({
 				imageData: canvas,
