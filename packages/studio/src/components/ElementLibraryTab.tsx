@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {BACKGROUND, LIGHT_TEXT, WHITE_ALPHA_05} from '../helpers/colors';
 import {getElementLibrary} from '../helpers/element-libraries';
 import {getElementLibraryLabel} from '../helpers/get-element-library-label';
@@ -101,7 +101,16 @@ export const ElementLibraryTab: React.FC<{
 	const browseElements = useBrowseElements();
 	const navigation = useElementLibraryNavigation(libraryUrl);
 	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
-	const library = getElementLibrary(libraryUrl, libraries);
+	const currentLibrary = getElementLibrary(libraryUrl, libraries);
+	// A custom library disappears from the settings when it is unstarred.
+	const [lastLibrary, setLastLibrary] = useState(currentLibrary);
+	useEffect(() => {
+		if (currentLibrary) {
+			setLastLibrary(currentLibrary);
+		}
+	}, [currentLibrary]);
+
+	const library = currentLibrary ?? lastLibrary;
 	const isSaved = libraries.some((entry) => entry.url === libraryUrl);
 	const starLabel = isSaved ? 'Remove from Saved' : 'Save library';
 
