@@ -992,6 +992,7 @@ test('installs component-owned Element timing and initial props', async () => {
 				color: 'red',
 				position: 'relative',
 				translate: '1px 2px',
+				width: 320,
 			},
 			width: 640,
 		},
@@ -1048,6 +1049,8 @@ test('installs component-owned Element timing and initial props', async () => {
 	expect(composition).toContain('from={30}');
 	expect(composition).toContain('name="Captions"');
 	expect(composition).toContain('color: "red"');
+	expect(composition).toContain('width: 320');
+	expect(composition).toContain('height: 180');
 	expect(composition).toContain('position: "absolute"');
 	expect(composition).toContain('translate: "24px 48px"');
 	expect(composition).not.toContain('translate: "1px 2px"');
