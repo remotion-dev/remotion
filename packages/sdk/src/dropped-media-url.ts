@@ -7,6 +7,11 @@ const isHttpUrl = (value: string): boolean => {
 	}
 };
 
+// A sentence that only starts with an address would also parse as one.
+const isOnlyHttpUrl = (value: string): boolean => {
+	return !/\s/.test(value) && isHttpUrl(value);
+};
+
 const getUrlFromUriList = (uriList: string): string | null => {
 	const lines = uriList.split(/\r?\n/g);
 	for (const line of lines) {
@@ -29,15 +34,15 @@ const getUrlFromHtml = (html: string): string | null => {
 	}
 
 	const {body} = new DOMParser().parseFromString(html, 'text/html');
-	for (const image of body.querySelectorAll('img')) {
-		const src = image.getAttribute('src')?.trim() ?? '';
+	for (const media of body.querySelectorAll('img, video, audio, source')) {
+		const src = media.getAttribute('src')?.trim() ?? '';
 		if (isHttpUrl(src)) {
 			return src;
 		}
 	}
 
 	const text = body.textContent?.trim() ?? '';
-	return isHttpUrl(text) ? text : null;
+	return isOnlyHttpUrl(text) ? text : null;
 };
 
 const isInSrcset = (candidates: string[], url: URL): boolean => {
@@ -117,5 +122,5 @@ export const getDroppedMediaUrl = ({
 	}
 
 	const plainText = dataTransfer.getData('text/plain').trim();
-	return isHttpUrl(plainText) ? plainText : null;
+	return isOnlyHttpUrl(plainText) ? plainText : null;
 };

@@ -162,6 +162,19 @@ test.each<[string, Record<string, string>, string | null]>([
 		'https://img.example.com/photo.jpg?size=large&x=1',
 	],
 	[
+		'video in HTML',
+		{'text/html': '<video src="https://example.com/clip.mp4"></video>'},
+		'https://example.com/clip.mp4',
+	],
+	[
+		'audio source in HTML',
+		{
+			'text/html':
+				'<audio><source src="https://example.com/sound.mp3"></audio>',
+		},
+		'https://example.com/sound.mp3',
+	],
+	[
 		'address in HTML',
 		{'text/html': '<p>https://example.com/image.webp</p>'},
 		'https://example.com/image.webp',
@@ -177,6 +190,14 @@ test.each<[string, Record<string, string>, string | null]>([
 });
 
 test.each<[string, Record<string, string>, string | null]>([
+	[
+		'a sentence that starts with a URL',
+		{
+			'text/plain': 'https://example.com/page is great',
+			'text/html': '<p>https://example.com/page is great</p>',
+		},
+		null,
+	],
 	[
 		'selected text with a link',
 		{
