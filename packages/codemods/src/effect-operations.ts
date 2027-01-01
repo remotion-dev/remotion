@@ -15,7 +15,6 @@ import type {
 	EffectClipboardSnapshot,
 	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
-import {getRequiredPackageForEffectImportPath} from '@remotion/studio-shared';
 import type {NodePath} from 'ast-types';
 import type {ExpressionKind} from 'ast-types/lib/gen/kinds';
 import * as recast from 'recast';
@@ -325,8 +324,8 @@ export const assertValidEffect = ({
 		throw new Error(`Invalid effect name "${effectName}"`);
 	}
 
-	if (getRequiredPackageForEffectImportPath(effectImportPath) === null) {
-		throw new Error(`Unsupported effect import "${effectImportPath}"`);
+	if (typeof effectImportPath !== 'string' || effectImportPath.trim() === '') {
+		throw new Error(`Invalid effect import "${effectImportPath}"`);
 	}
 };
 

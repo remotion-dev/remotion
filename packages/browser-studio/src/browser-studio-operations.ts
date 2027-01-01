@@ -1507,12 +1507,15 @@ const createBoundBrowserStudioOperations = (
 				const requiredPackage = getRequiredPackageForEffectImportPath(
 					request.effectImportPath,
 				);
-				const dependencies =
-					requiredPackage === null
-						? {}
-						: await resolveElementDependencies([
-								{name: requiredPackage, version: null},
-							]);
+				if (requiredPackage === null) {
+					throw new Error(
+						`Unsupported effect import "${request.effectImportPath}"`,
+					);
+				}
+
+				const dependencies = await resolveElementDependencies([
+					{name: requiredPackage, version: null},
+				]);
 				const project = addDependenciesToProject({
 					dependencies,
 					project: getProject(),
@@ -1640,11 +1643,17 @@ const createBoundBrowserStudioOperations = (
 		pasteEffects: async (request) => {
 			try {
 				const packageNames = new Set(
-					request.effects.flatMap((effect) => {
+					request.effects.map((effect) => {
 						const packageName = getRequiredPackageForEffectImportPath(
 							effect.importPath,
 						);
-						return packageName === null ? [] : [packageName];
+						if (packageName === null) {
+							throw new Error(
+								`Unsupported effect import "${effect.importPath}"`,
+							);
+						}
+
+						return packageName;
 					}),
 				);
 				const dependencies = await resolveElementDependencies(

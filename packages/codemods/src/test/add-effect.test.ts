@@ -1,4 +1,6 @@
 import {expect, test} from 'bun:test';
+import {addEffect as addProjectEffect} from '../add-effect';
+import {applyCodemodChanges} from '../codemod-project';
 import {addEffect, pasteEffects} from '../effect-operations';
 import {lineColumnToNodePath} from './node-path-test-utils';
 
@@ -108,18 +110,146 @@ test('addEffect keeps nodePath stable when a new import gets inserted', () => {
 	);
 });
 
-test('addEffect rejects non-Remotion effect imports', () => {
+test('addEffect accepts relative project effect imports', () => {
+	const input = buildInput('<Solid width={100} height={100} />');
+	const {output, effectLabel} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 4),
+		effectName: 'vignette',
+		effectImportPath: './effects/vignette',
+		effectConfig: {strength: 0.4},
+	});
+
+	expect(effectLabel).toBe('vignette()');
+	expect(output).toContain("import {vignette} from './effects/vignette';");
+	expect(output).toContain('vignette({');
+	expect(output).toContain('strength: 0.4');
+});
+
+test('addEffect accepts external package effect imports', () => {
+	const input = buildInput('<Solid width={100} height={100} />');
+	const {output: scopedOutput} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 4),
+		effectName: 'glow',
+		effectImportPath: '@acme/effects/glow',
+		effectConfig: {intensity: 1},
+	});
+
+	expect(scopedOutput).toContain("import {glow} from '@acme/effects/glow';");
+	expect(scopedOutput).toContain('glow({');
+
+	const {output: bareOutput} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 4),
+		effectName: 'grain',
+		effectImportPath: 'third-party-effect',
+		effectConfig: {},
+	});
+
+	expect(bareOutput).toContain("import {grain} from 'third-party-effect';");
+	expect(bareOutput).toContain('grain({');
+});
+
+test('addEffect reuses an existing relative effect import', () => {
+	const input = `import {Solid} from 'remotion';
+import {vignette} from './effects/vignette';
+
+export const Comp = () => {
+\treturn <Solid width={100} height={100} />;
+};
+`;
+	const {output} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 5),
+		effectName: 'vignette',
+		effectImportPath: './effects/vignette',
+		effectConfig: {strength: 0.5},
+	});
+
+	expect(
+		output.match(/import \{vignette\} from '\.\/effects\/vignette';/g)?.length,
+	).toBe(1);
+	expect(output.match(/vignette\(/g)?.length).toBe(1);
+});
+
+test('addEffect aliases an external effect import when shadowed locally', () => {
+	const input = `import {Solid} from 'remotion';
+
+export const Comp = () => {
+\tconst vignette = 0.5;
+\treturn <Solid width={100} height={100} style={{opacity: vignette}} />;
+};
+`;
+	const {output} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 5),
+		effectName: 'vignette',
+		effectImportPath: '../shared/vignette',
+		effectConfig: {strength: 0.5},
+	});
+
+	expect(output).toContain(
+		"import {vignette as vignetteEffect} from '../shared/vignette';",
+	);
+	expect(output).toContain('effects={[vignetteEffect({');
+});
+
+test('addEffect rejects empty or whitespace-only effect import paths', () => {
 	const input = buildInput('<Solid width={100} height={100} />');
 
-	expect(() =>
-		addEffect({
-			input,
-			sequenceNodePath: lineColumnToNodePath(input, 4),
-			effectName: 'brightness',
-			effectImportPath: 'third-party-effect',
-			effectConfig: {},
-		}),
-	).toThrow(/Unsupported effect import/);
+	for (const effectImportPath of ['', '   ']) {
+		expect(() =>
+			addEffect({
+				input,
+				sequenceNodePath: lineColumnToNodePath(input, 4),
+				effectName: 'vignette',
+				effectImportPath,
+				effectConfig: {},
+			}),
+		).toThrow(/Invalid effect import/);
+	}
+});
+
+test('public addEffect accepts external and relative effect imports', () => {
+	const filePath = '/project/src/Comp.tsx';
+	const input = buildInput('<Solid width={100} height={100} />');
+	const project = {rootDir: '/project', files: {[filePath]: input}};
+	const result = addProjectEffect({
+		project,
+		node: {filePath, nodePath: lineColumnToNodePath(input, 4)},
+		importName: 'vignette',
+		importPath: './effects/vignette',
+		props: {strength: 0.4},
+		wrapInHtmlInCanvas: null,
+	});
+	const next = applyCodemodChanges(project, result.changes);
+
+	expect(next.files[filePath]).toContain(
+		"import {vignette} from './effects/vignette';",
+	);
+	expect(next.files[filePath]).toContain('vignette({');
+	expect(result.insertedEffect.effectIndex).toBe(0);
+});
+
+test('pasteEffects accepts external and relative effect imports', () => {
+	const input = buildInput('<Solid width={100} height={100} />');
+	const {output} = pasteEffects({
+		input,
+		targetSequenceNodePath: lineColumnToNodePath(input, 4),
+		type: 'effects-additive',
+		effects: [
+			{
+				callee: 'vignette',
+				importPath: './effects/vignette',
+				params: {strength: {type: 'static', value: 0.4}},
+			},
+		],
+		insertAtIndices: null,
+	});
+
+	expect(output).toContain("import {vignette} from './effects/vignette';");
+	expect(output).toContain('vignette({');
 });
 
 test('addEffect does not duplicate an existing effect import', () => {
