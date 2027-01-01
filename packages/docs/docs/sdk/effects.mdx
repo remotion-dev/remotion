@@ -147,7 +147,7 @@ The codemods throw and change nothing in these cases:
 
 An effect made with [`createEffect()`](/docs/create-effect) is reported like any other effect, and the codemods of the table above change it.
 
-`addEffect()` only adds effects from `@remotion/effects`, `@remotion/light-leaks` and `@remotion/starburst`, and throws for any other `importPath`. To add an effect of your own, your application has to write it into the source code itself.
+`addEffect()` accepts any non-empty `importPath`, so an application can also add its own effects from a relative path to a project file or from a package available to the project.
 
 ## See also
 
