@@ -989,4 +989,56 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'shashank-gupta',
+		name: 'Shashank Gupta',
+		image: '/img/freelancers/shashank.png',
+		website: 'https://fewshot.studio',
+		x: null,
+		github: 'shashankg-dev404',
+		linkedin: null,
+		email: 'hello@fewshot.studio',
+		videocall: null,
+		discord: null,
+		since: new Date('2026-12-31').getTime(),
+		description: (
+			<div>
+				<p>
+					I&apos;m a software engineer in India. I make short animated films
+					that explain how everyday technology works, built in Remotion with
+					React, three.js and Blender scenes.
+				</p>
+				<p>
+					I publish them on my own channel, Few Shot Studio, which has more than
+					400,000 followers: 335,000 on Instagram, 54,000 on Facebook and 19,000
+					on YouTube. Three of the films, with their Instagram views:{' '}
+					<a
+						target={'_blank'}
+						href="https://www.youtube.com/shorts/i4qe78tDY-o"
+					>
+						how a photo crosses the world in one second
+					</a>{' '}
+					(8.2 million),{' '}
+					<a
+						target={'_blank'}
+						href="https://www.youtube.com/shorts/TZG2cATCAA4"
+					>
+						why the toll gate opens before you pay
+					</a>{' '}
+					(8 million) and{' '}
+					<a
+						target={'_blank'}
+						href="https://www.youtube.com/shorts/Q8Cj2iPisc0"
+					>
+						why your train waits outside an empty platform
+					</a>{' '}
+					(7.4 million).
+				</p>
+				<p>
+					I&apos;m available for explainer films, 3D product films and video
+					templates.
+				</p>
+			</div>
+		),
+	},
 ];
