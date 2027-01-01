@@ -7,13 +7,9 @@ const isHttpUrl = (value: string): boolean => {
 	}
 };
 
-const decodeHtmlAttribute = (value: string): string => {
-	return value
-		.replace(/&amp;/g, '&')
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;/g, "'")
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>');
+// A sentence that only starts with an address would also parse as one.
+const isOnlyHttpUrl = (value: string): boolean => {
+	return !/\s/.test(value) && isHttpUrl(value);
 };
 
 const getUrlFromUriList = (uriList: string): string | null => {
@@ -33,19 +29,20 @@ const getUrlFromUriList = (uriList: string): string | null => {
 };
 
 const getUrlFromHtml = (html: string): string | null => {
-	const imgSrc = html.match(
-		/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
-	);
-	const match = imgSrc?.[1] ?? imgSrc?.[2] ?? imgSrc?.[3] ?? null;
-	if (match) {
-		const decoded = decodeHtmlAttribute(match.trim());
-		if (isHttpUrl(decoded)) {
-			return decoded;
+	if (html === '') {
+		return null;
+	}
+
+	const {body} = new DOMParser().parseFromString(html, 'text/html');
+	for (const media of body.querySelectorAll('img, video, audio, source')) {
+		const src = media.getAttribute('src')?.trim() ?? '';
+		if (isHttpUrl(src)) {
+			return src;
 		}
 	}
 
-	const fallback = html.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
-	return fallback && isHttpUrl(fallback) ? decodeHtmlAttribute(fallback) : null;
+	const text = body.textContent?.trim() ?? '';
+	return isOnlyHttpUrl(text) ? text : null;
 };
 
 const isInSrcset = (candidates: string[], url: URL): boolean => {
@@ -125,5 +122,5 @@ export const getDroppedMediaUrl = ({
 	}
 
 	const plainText = dataTransfer.getData('text/plain').trim();
-	return isHttpUrl(plainText) ? plainText : null;
+	return isOnlyHttpUrl(plainText) ? plainText : null;
 };

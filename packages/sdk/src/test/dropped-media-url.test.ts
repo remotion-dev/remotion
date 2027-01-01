@@ -162,11 +162,67 @@ test.each<[string, Record<string, string>, string | null]>([
 		'https://img.example.com/photo.jpg?size=large&x=1',
 	],
 	[
+		'video in HTML',
+		{'text/html': '<video src="https://example.com/clip.mp4"></video>'},
+		'https://example.com/clip.mp4',
+	],
+	[
+		'audio source in HTML',
+		{
+			'text/html':
+				'<audio><source src="https://example.com/sound.mp3"></audio>',
+		},
+		'https://example.com/sound.mp3',
+	],
+	[
 		'address in HTML',
 		{'text/html': '<p>https://example.com/image.webp</p>'},
 		'https://example.com/image.webp',
 	],
 ])('address of a drag: %s', (_, data, expected) => {
+	expect(
+		getDroppedMediaUrl({
+			dataTransfer: {
+				getData: (type: string) => data[type] ?? '',
+			} as unknown as DataTransfer,
+		}),
+	).toBe(expected);
+});
+
+test.each<[string, Record<string, string>, string | null]>([
+	[
+		'a sentence that starts with a URL',
+		{
+			'text/plain': 'https://example.com/page is great',
+			'text/html': '<p>https://example.com/page is great</p>',
+		},
+		null,
+	],
+	[
+		'selected text with a link',
+		{
+			'text/plain': 'Read this page now',
+			'text/html':
+				'<p>Read <a href="https://example.com/page">this page</a> now</p>',
+		},
+		null,
+	],
+	[
+		'inline SVG',
+		{
+			'text/html': '<svg xmlns="http://www.w3.org/2000/svg"><rect /></svg>',
+		},
+		null,
+	],
+	[
+		'selected text mentioning a URL',
+		{
+			'text/plain': 'See https://example.com/page for details',
+			'text/html': '<p>See https://example.com/page for details</p>',
+		},
+		null,
+	],
+])('ignores non-media URLs in HTML: %s', (_, data, expected) => {
 	expect(
 		getDroppedMediaUrl({
 			dataTransfer: {
