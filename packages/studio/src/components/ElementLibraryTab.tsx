@@ -1,10 +1,11 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {BACKGROUND, LIGHT_TEXT, WHITE_ALPHA_05} from '../helpers/colors';
 import {getElementLibrary} from '../helpers/element-libraries';
 import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useBrowseElements} from '../helpers/use-browse-elements';
 import {useElementLibraryNavigation} from '../helpers/use-element-library-navigation';
+import {StarIcon} from '../icons/star';
 import {ActionTooltip} from './ActionTooltip';
 import {Button} from './Button';
 import {ElementLibraryFrame} from './ElementLibraryFrame';
@@ -91,13 +92,27 @@ const LibraryAction: React.FC<{
 export const ElementLibraryTab: React.FC<{
 	readonly libraryUrl: string;
 }> = ({libraryUrl}) => {
-	const {studioRuntimeConfig} = useSettings();
+	const {
+		studioRuntimeConfig,
+		canEditConfig,
+		addElementLibrary,
+		removeElementLibrary,
+	} = useSettings();
 	const browseElements = useBrowseElements();
 	const navigation = useElementLibraryNavigation(libraryUrl);
-	const library = getElementLibrary(
-		libraryUrl,
-		studioRuntimeConfig?.elementLibraries ?? [],
-	);
+	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
+	const currentLibrary = getElementLibrary(libraryUrl, libraries);
+	// A custom library disappears from the settings when it is unstarred.
+	const [lastLibrary, setLastLibrary] = useState(currentLibrary);
+	useEffect(() => {
+		if (currentLibrary) {
+			setLastLibrary(currentLibrary);
+		}
+	}, [currentLibrary]);
+
+	const library = currentLibrary ?? lastLibrary;
+	const isSaved = libraries.some((entry) => entry.url === libraryUrl);
+	const starLabel = isSaved ? 'Remove from Saved' : 'Save library';
 
 	if (!library) {
 		return (
@@ -167,6 +182,35 @@ export const ElementLibraryTab: React.FC<{
 						value={navigation.currentUrl}
 					/>
 				</div>
+				{canEditConfig ? (
+					<ActionTooltip
+						label={starLabel}
+						shortcut={null}
+						delay={500}
+						dismissOnClick
+					>
+						<InlineAction
+							aria-label={starLabel}
+							variant={null}
+							onClick={() => {
+								if (isSaved) {
+									removeElementLibrary(libraryUrl);
+								} else {
+									addElementLibrary(library);
+								}
+							}}
+							renderAction={(color) => (
+								<StarIcon
+									aria-hidden
+									color={color}
+									width={16}
+									height={16}
+									style={{fill: isSaved ? color : 'none'}}
+								/>
+							)}
+						/>
+					</ActionTooltip>
+				) : null}
 				<LibraryAction
 					label="Open in new tab"
 					tooltip="Open in new tab"
