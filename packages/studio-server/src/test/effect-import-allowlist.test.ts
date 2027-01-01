@@ -64,6 +64,7 @@ test('addEffectHandler rejects non-built-in effect import paths', async () => {
 					`Unsupported effect import "${effectImportPath}"`,
 				);
 			}
+
 			expect(readFileSync(filePath, 'utf-8')).toBe(input);
 		}
 	} finally {
@@ -110,6 +111,7 @@ test('pasteEffectsHandler rejects non-built-in effect import paths', async () =>
 			if (!result.success) {
 				expect(result.reason).toBe(`Unsupported effect import "${importPath}"`);
 			}
+
 			expect(readFileSync(filePath, 'utf-8')).toBe(input);
 		}
 	} finally {
