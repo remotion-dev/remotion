@@ -244,6 +244,7 @@ const CropHandle: React.FC<{
 					],
 			});
 			let lastValues = initialValues;
+			const previewedFields = new Set<string>();
 			let dragStarted = false;
 
 			const onPointerMove = (moveEvent: PointerEvent) => {
@@ -274,10 +275,11 @@ const CropHandle: React.FC<{
 				for (const fieldKey of Object.values(cropFieldKeys)) {
 					const field = cropDrag.fields[fieldKey];
 					const value = lastValues[fieldKey];
-					if (value === field.value) {
+					if (value === field.value && !previewedFields.has(fieldKey)) {
 						continue;
 					}
 
+					previewedFields.add(fieldKey);
 					preview.setDragOverrides(
 						cropDrag.nodePath,
 						fieldKey,
