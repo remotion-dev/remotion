@@ -176,6 +176,14 @@ export const projectEffectPropStatuses = (
 		[key]: {
 			...sequenceStatus,
 			effects: snapshot.items.map((item, effectIndex) => {
+				if (sequenceStatus.effectsSource !== 'editable') {
+					return {
+						canUpdate: false,
+						effectIndex,
+						reason: sequenceStatus.effectsSource,
+					};
+				}
+
 				const raw =
 					!source || baseline.awaitingFresh || item.sourceIndex === null
 						? null
