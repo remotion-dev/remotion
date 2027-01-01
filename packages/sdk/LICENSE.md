@@ -11,7 +11,7 @@ Depending on the type of your legal entity, you are granted permission to use Re
 
 ## Free License
 
-Copyright © 2026 [Remotion](https://www.remotion.dev)
+Copyright © 2027 [Remotion](https://www.remotion.dev)
 
 ### Eligibility
 
