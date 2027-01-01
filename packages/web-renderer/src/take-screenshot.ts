@@ -2,6 +2,7 @@ import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {compose} from './compose';
 import {getCapturePlan} from './drawing/capture-plan';
+import {waitForNativeImage} from './drawing/raster-image-loader';
 import type {HtmlInCanvasContext} from './html-in-canvas';
 import {drawWithHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
@@ -103,8 +104,10 @@ export const createLayer = async ({
 		return drawDom(internalState);
 	}
 
+	const images = {masks: new Set<string>(), backgrounds: new Set<string>()};
 	const plan = getCapturePlan(element, scale, {
 		type: 'layer',
+		images,
 		context: htmlInCanvasContext,
 	});
 	if (plan && !plan.retryNative) {
@@ -130,6 +133,18 @@ export const createLayer = async ({
 		}
 
 		internalState.rasterImageLoaderState.signal?.throwIfAborted();
+	}
+
+	if (images.masks.size || images.backgrounds.size) {
+		const state = internalState.rasterImageLoaderState;
+		await Promise.all([
+			...Array.from(images.masks, (layer) =>
+				waitForNativeImage(element, layer, 'mask-image', state),
+			),
+			...Array.from(images.backgrounds, (layer) =>
+				waitForNativeImage(element, layer, 'background-image', state),
+			),
+		]);
 	}
 
 	try {
