@@ -5,7 +5,10 @@ import type {
 	AddEffectRequest,
 	AddEffectResponse,
 } from '@remotion/studio-shared';
-import {getHistoryEffectLabel} from '@remotion/studio-shared';
+import {
+	getHistoryEffectLabel,
+	getRequiredPackageForEffectImportPath,
+} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -43,6 +46,10 @@ export const addEffectHandler: ApiHandler<
 				{indent: false, logLevel},
 				`[add-effect] Received request for fileName="${fileName}" effect="${effectName}"`,
 			);
+
+			if (getRequiredPackageForEffectImportPath(effectImportPath) === null) {
+				throw new Error(`Unsupported effect import "${effectImportPath}"`);
+			}
 
 			const {absolutePath, fileRelativeToRoot} = resolveFileInsideProject({
 				remotionRoot,

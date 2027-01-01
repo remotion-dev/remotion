@@ -5,7 +5,10 @@ import type {
 	PasteEffectsRequest,
 	PasteEffectsResponse,
 } from '@remotion/studio-shared';
-import {getHistoryEffectLabel} from '@remotion/studio-shared';
+import {
+	getHistoryEffectLabel,
+	getRequiredPackageForEffectImportPath,
+} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -50,6 +53,12 @@ export const pasteEffectsHandler: ApiHandler<
 		try {
 			if (effects.length === 0 && type !== 'effects-replacing') {
 				throw new Error('No effects were specified for pasting');
+			}
+
+			for (const effect of effects) {
+				if (getRequiredPackageForEffectImportPath(effect.importPath) === null) {
+					throw new Error(`Unsupported effect import "${effect.importPath}"`);
+				}
 			}
 
 			RenderInternals.Log.trace(
