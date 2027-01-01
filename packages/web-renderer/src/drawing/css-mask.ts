@@ -49,9 +49,11 @@ export const createCssMask = async ({
 				return `url("#${encodeURIComponent(layer.resource.id)}")`;
 			}
 
+			const source = await layer.resolve();
+			if (!source) return 'linear-gradient(transparent, transparent)';
 			const {css, intrinsicSize} = await getEmbeddedUrlImage({
-				src: layer.src,
-				density: layer.density,
+				src: source.src,
+				density: source.density,
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
 			});

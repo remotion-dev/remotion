@@ -444,7 +444,9 @@ export const getBackgroundFill = async ({
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
-		const source = parseImageSource(backgroundImage, window.devicePixelRatio);
+		const parsed = parseImageSource(backgroundImage, window.devicePixelRatio);
+		const source = parsed instanceof Promise ? await parsed : parsed;
+		if (parsed && !source) return null;
 		if (source !== null) {
 			const resource = await getUrlImageResource({
 				src: source.url,
