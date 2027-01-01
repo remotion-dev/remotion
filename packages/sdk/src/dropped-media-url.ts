@@ -7,15 +7,6 @@ const isHttpUrl = (value: string): boolean => {
 	}
 };
 
-const decodeHtmlAttribute = (value: string): string => {
-	return value
-		.replace(/&amp;/g, '&')
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;/g, "'")
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>');
-};
-
 const getUrlFromUriList = (uriList: string): string | null => {
 	const lines = uriList.split(/\r?\n/g);
 	for (const line of lines) {
@@ -33,19 +24,20 @@ const getUrlFromUriList = (uriList: string): string | null => {
 };
 
 const getUrlFromHtml = (html: string): string | null => {
-	const imgSrc = html.match(
-		/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i,
-	);
-	const match = imgSrc?.[1] ?? imgSrc?.[2] ?? imgSrc?.[3] ?? null;
-	if (match) {
-		const decoded = decodeHtmlAttribute(match.trim());
-		if (isHttpUrl(decoded)) {
-			return decoded;
+	if (html === '') {
+		return null;
+	}
+
+	const {body} = new DOMParser().parseFromString(html, 'text/html');
+	for (const image of body.querySelectorAll('img')) {
+		const src = image.getAttribute('src')?.trim() ?? '';
+		if (isHttpUrl(src)) {
+			return src;
 		}
 	}
 
-	const fallback = html.match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
-	return fallback && isHttpUrl(fallback) ? decodeHtmlAttribute(fallback) : null;
+	const text = body.textContent?.trim() ?? '';
+	return isHttpUrl(text) ? text : null;
 };
 
 const isInSrcset = (candidates: string[], url: URL): boolean => {

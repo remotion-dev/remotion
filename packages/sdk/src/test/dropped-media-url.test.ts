@@ -175,3 +175,38 @@ test.each<[string, Record<string, string>, string | null]>([
 		}),
 	).toBe(expected);
 });
+
+test.each<[string, Record<string, string>, string | null]>([
+	[
+		'selected text with a link',
+		{
+			'text/plain': 'Read this page now',
+			'text/html':
+				'<p>Read <a href="https://example.com/page">this page</a> now</p>',
+		},
+		null,
+	],
+	[
+		'inline SVG',
+		{
+			'text/html': '<svg xmlns="http://www.w3.org/2000/svg"><rect /></svg>',
+		},
+		null,
+	],
+	[
+		'selected text mentioning a URL',
+		{
+			'text/plain': 'See https://example.com/page for details',
+			'text/html': '<p>See https://example.com/page for details</p>',
+		},
+		null,
+	],
+])('ignores non-media URLs in HTML: %s', (_, data, expected) => {
+	expect(
+		getDroppedMediaUrl({
+			dataTransfer: {
+				getData: (type: string) => data[type] ?? '',
+			} as unknown as DataTransfer,
+		}),
+	).toBe(expected);
+});
