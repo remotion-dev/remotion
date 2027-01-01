@@ -41,7 +41,8 @@ export const makeOfflineMediaFetch = (
 							!(error instanceof TypeError) ||
 							typeof window === 'undefined' ||
 							navigator.onLine !== false ||
-							signal.aborted
+							signal.aborted ||
+							/^blob:/i.test(url instanceof Request ? url.url : String(url))
 						) {
 							throw error;
 						}
