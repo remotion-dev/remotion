@@ -1113,28 +1113,51 @@ export const processNode = async ({
 			);
 		}
 
-		// Mask and filter bounds can bring offscreen children back into a
-		// projected layer. Crop before their size can lower its raster scale.
+		// The last device pixel can extend past the CSS cutout at a fractional scale.
+		const destination = new DOMRect(
+			rasterParent.x,
+			rasterParent.y,
+			context.canvas.width / scale,
+			context.canvas.height / scale,
+		);
+
+		// Crop before choosing the raster scale. Descendant filters can sample
+		// offscreen input, including blur inside a nested backdrop root.
+		let unfilteredCrop: ReturnType<typeof getVisibleLayerGeometry> = null;
+		const maskedOrFiltered = Boolean(filter || precompositing.needsMaskImage);
 		if (
 			is3DPrecomposition &&
-			(filter || precompositing.needsMaskImage) &&
-			!filter?.includes('url(')
+			!filter?.includes('url(') &&
+			(maskedOrFiltered ||
+				(!hasBackdrop &&
+					!command?.effects.filteredChildren &&
+					Math.max(precomposeRect.width, precomposeRect.height) * scale >
+						MAX_LAYER_SIZE))
 		) {
 			const crop = getVisibleLayerGeometry({
 				readers: command?.effects.readers ?? null,
-				// Work in local CSS pixels until the projected density is known.
 				layer: {
 					rect: precomposeRect,
 					drawRect: precomposeRect,
 					pixelWidth: null,
 					pixelHeight: null,
-					scale: 1,
+					// Align the unfiltered crop to the export pixel grid.
+					scale: maskedOrFiltered ? 1 : scale,
 				},
 				filter,
 				totalMatrix,
-				parentRect: rasterParent,
+				parentRect: maskedOrFiltered ? rasterParent : destination,
 			});
-			if (crop) precomposeRect = crop.rect;
+			if (crop) {
+				precomposeRect = crop.rect;
+				// createLayer rounds up. Don't add a texel when converting
+				// an integer crop to CSS pixels and back at fractional scale.
+				if (!Number.isInteger(crop.scale)) {
+					unfilteredCrop = crop;
+					precomposeRect.width *= 1 - Number.EPSILON;
+					precomposeRect.height *= 1 - Number.EPSILON;
+				}
+			}
 		}
 
 		// A rounded backdrop needs the original border box for its mask.
@@ -1411,13 +1434,6 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		// The last device pixel can extend past the CSS cutout at a fractional scale.
-		const destination = new DOMRect(
-			rasterParent.x,
-			rasterParent.y,
-			context.canvas.width / scale,
-			context.canvas.height / scale,
-		);
 		const visibleLayer =
 			clipToParent || oversizedPlane
 				? getVisibleLayerGeometry({
@@ -2013,9 +2029,15 @@ export const processNode = async ({
 						canvas: groupCanvas,
 					})
 				: null;
+			// Preserve the mapping of the original rounded texture when
+			// the capture still uses the export grid.
+			const sourceRect =
+				unfilteredCrop?.rect === layerRect && layerScale === scale
+					? unfilteredCrop.drawRect
+					: layerRect;
 			const projection = {
 				matrix: totalMatrix,
-				sourceRect: shadow?.rect ?? layerRect,
+				sourceRect: shadow?.rect ?? sourceRect,
 				rectAfterTransforms,
 				internalState,
 				scale,
