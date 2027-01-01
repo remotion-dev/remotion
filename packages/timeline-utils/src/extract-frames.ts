@@ -7,6 +7,7 @@ import {
 	VideoSampleSink,
 } from 'mediabunny';
 import {Internals} from 'remotion';
+import {makeBoundedRangeFetch} from './bounded-range-fetch';
 import {clampTimestampsToDuration} from './clamp-timestamps-to-duration';
 import {getDurationOrCompute} from './get-duration-or-compute';
 
@@ -46,6 +47,7 @@ export async function extractFrames({
 			const createdInput = new Input({
 				formats: ALL_FORMATS,
 				source: new UrlSource(src, {
+					fetchFn: makeBoundedRangeFetch(),
 					handleUnhandledError: (error) => {
 						Internals.Log.warn(
 							{logLevel: 'info', tag: '@remotion/timeline-utils'},

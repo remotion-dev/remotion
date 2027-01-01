@@ -182,8 +182,15 @@ const getRemoteFingerprint = (
 		headers,
 		cache: 'no-store',
 	})
-		.then((response) => {
-			response.body?.cancel().catch(() => undefined);
+		.then(async (response) => {
+			// CDNs close connections with too many cancelled requests, so finish this
+			// one, unless the server ignored the range and sends the whole file.
+			if (response.headers.get('content-length') === '1') {
+				await response.arrayBuffer();
+			} else {
+				response.body?.cancel().catch(() => undefined);
+			}
+
 			if (!response.ok) {
 				return null;
 			}

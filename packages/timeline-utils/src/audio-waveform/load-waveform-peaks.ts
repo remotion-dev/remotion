@@ -1,5 +1,6 @@
 import type {InputAudioTrack} from 'mediabunny';
 import {ALL_FORMATS, AudioSampleSink, Input, UrlSource} from 'mediabunny';
+import {makeBoundedRangeFetch} from '../bounded-range-fetch';
 import {TARGET_SAMPLE_RATE} from './constants';
 import {getWaveformCacheKey} from './get-waveform-cache-key';
 import {getAudioSampleStartFrameAtTimelineZero} from './trim-audio-sample-before-zero';
@@ -58,7 +59,14 @@ export async function loadWaveformPeaks(
 
 	const input =
 		typeof src === 'string'
-			? new Input({formats: ALL_FORMATS, source: new UrlSource(src)})
+			? new Input({
+					formats: ALL_FORMATS,
+					source: new UrlSource(src, {
+						fetchFn: makeBoundedRangeFetch(),
+						// Load the canvas and the filmstrips first.
+						requestInit: {priority: 'low'},
+					}),
+				})
 			: null;
 
 	try {

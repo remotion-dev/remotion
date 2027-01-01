@@ -17,6 +17,7 @@ export {
 	createWaveformPeakProcessor,
 	emitWaveformProgress,
 } from './audio-waveform/waveform-peak-processor';
+export {makeBoundedRangeFetch} from './bounded-range-fetch';
 export {clampTimestampsToDuration} from './clamp-timestamps-to-duration';
 export {
 	getDevicePixelAlignedCanvasLayout,
