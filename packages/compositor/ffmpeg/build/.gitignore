@@ -17,9 +17,6 @@ av1
 aom
 aom-build
 zimg
-fdk-aac-2.0.2
-fdkaac.tar.gz
-fdk-aac-free-2.0.0
 
 # Immutable build inputs downloaded by ../download.mjs
 /libgcc_s_seh-1.dll

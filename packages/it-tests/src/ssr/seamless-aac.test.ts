@@ -88,9 +88,9 @@ test(
 				throw new Error('Rendered WAV has no PCM samples');
 			}
 
-			// Capture begins at frame 332, then advances 32 ms to the AAC boundary.
-			// The pop at frame 359 must therefore start at 1.048 s in this chunk.
-			const onset = Math.round(1.048 * sampleRate);
+			// Capture begins at frame 316, then advances 32 ms to the AAC boundary.
+			// The pop at frame 359 must therefore start at 1.688 s in this chunk.
+			const onset = Math.round(1.688 * sampleRate);
 			const samples = new Int16Array(
 				pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength),
 			);

@@ -77,9 +77,13 @@ The machine which orchestrates the render is called the "main routine".
 - Handle [artifacts](/docs/artifacts) if desired and store them somewhere, or send them to the main routine.
 - The parameters [`concurrency`](/docs/renderer/render-media#concurrency) and [`offthreadVideoThreads`](/docs/renderer/render-media#offthreadvideothreads) may be adjusted if desired, but leaving the defaults is also fine.
 
-Following these instructions and passing the right values is crucial for aligning the audio correctly when concatenating it in the end.
+Pass the video and audio chunks and [artifacts](/docs/artifacts) to the machine running the main routine.
 
-Pass the video and audio chunks, and [artifacts](/docs/artifacts) that you have received, to the machine running the main routine.
+#### Keeping AAC chunks in sync
+
+Use the same Remotion version, FFmpeg build, [`sampleRate`](/docs/renderer/combine-chunks#samplerate) and frame rate when rendering and combining chunks. If you upgrade from v4.0.553 or earlier to v4.0.554 or later, render all audio chunks again. The [new AAC encoder](/docs/miscellaneous/ffmpeg-license#fdk-aac) adds a different amount of delay.
+
+With `forSeamlessAacConcatenation` enabled, Remotion evaluates extra frames for audio around each cut. Short chunks spend a larger share of their time processing this overlap. Keep the full audio files and let [`combineChunks()`](/docs/renderer/combine-chunks) trim the overlap. The audio stays aligned, but lossy AAC samples can differ from a single continuous encode.
 
 ### 3. Concatenate the chunks
 

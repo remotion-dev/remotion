@@ -185,7 +185,7 @@ See [Rendering ProRes](/docs/prores#choosing-a-prores-profile) for profile value
 
 ## Audio-only export
 
-You can pass `mp3`, `wav` or `aac` as a codec. If you do it, an audio file will be output in the corresponding format. Quality settings will be ignored.
+Use `mp3`, `wav` or `aac` as the codec to export audio only. Video quality settings have no effect on audio exports.
 
 ## GIFs
 
@@ -207,6 +207,14 @@ import {
 GIFs don't support audio.
 
 \* Note: In versions before `v4.0.0` the default audio codec for `ProRes` was `aac`. Now it's `pcm-16`.
+
+### AAC encoding
+
+From v4.0.554, server-side renders use [FFmpeg's built-in AAC encoder](/docs/miscellaneous/ffmpeg-license#fdk-aac) with the [`fast` coder](https://ffmpeg.org/ffmpeg-codecs.html#aac) and intensity stereo disabled.
+
+The default target is `320k`. Use [`--audio-bitrate`](/docs/options/audio-bitrate) to change it. The actual bitrate depends on the content. If you use a lower bitrate, listen to a sample after upgrading, especially for stereo music.
+
+For an audio-only export, use `.m4a` if you need the player to skip encoder delay. Raw `.aac` files cannot signal this delay.
 
 ## File extensions
 

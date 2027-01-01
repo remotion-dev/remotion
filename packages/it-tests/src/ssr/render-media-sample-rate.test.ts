@@ -779,14 +779,14 @@ test(
 			);
 
 			// Inspect the lossless input to the AAC encoder. Frame 80 starts at
-			// sample 128000, an AAC packet boundary. The encoder gets two packets
+			// sample 128000, an AAC packet boundary. The encoder gets 32 packets
 			// of context on the left and silence past the end of the composition.
 			const padded = await render({
 				...full,
 				frameRange: [80, 89],
 				forSeamlessAacConcatenation: true,
 			});
-			const tail = samples.subarray((128000 - 2 * 1024) * channels);
+			const tail = samples.subarray((128000 - 32 * 1024) * channels);
 			expect(padded.samples.length).toBeGreaterThan(tail.length);
 			expect(padded.samples.findIndex((v, i) => v !== (tail[i] ?? 0))).toBe(-1);
 

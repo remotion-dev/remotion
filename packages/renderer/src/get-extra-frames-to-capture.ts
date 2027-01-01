@@ -1,7 +1,12 @@
 // For seamless AAC concatenation, we need to capture a bit of extra audio on both sides
 // to later align the audio correctly. This function calculates the exact frames to capture.
 
-import {getClosestAlignedTime} from './combine-audio';
+import {
+	AAC_PACKET_SAMPLES,
+	AAC_PREROLL_PACKETS,
+	AAC_POSTROLL_PACKETS,
+	getClosestAacPacket,
+} from './aac-priming';
 
 type ReturnType = {
 	extraFramesToCaptureAssetsFrontend: number[];
@@ -56,15 +61,14 @@ export const getExtraFramesToCapture = ({
 	const realRightEnd =
 		realLeftEnd + (realFrameRange[1] - realFrameRange[0] + 1);
 
-	// Find the closest AAC packet border and add two AAC packet padding.
-	const aacAdjustedLeftEnd = Math.max(
-		0,
-		getClosestAlignedTime(realLeftEnd / fps, sampleRate) -
-			2 * (1024 / sampleRate),
-	);
+	// Align both boundaries and include the audio needed by the encoder.
+	const startPacket = getClosestAacPacket(realLeftEnd / fps, sampleRate);
+	const endPacket = getClosestAacPacket(realRightEnd / fps, sampleRate);
+	const aacAdjustedLeftEnd =
+		(Math.max(0, startPacket - AAC_PREROLL_PACKETS) * AAC_PACKET_SAMPLES) /
+		sampleRate;
 	const aacAdjustedRightEnd =
-		getClosestAlignedTime(realRightEnd / fps, sampleRate) +
-		2 * (1024 / sampleRate);
+		((endPacket + AAC_POSTROLL_PACKETS) * AAC_PACKET_SAMPLES) / sampleRate;
 
 	// Now find the additional frames that we need to capture to have enough audio
 	const alignedStartFrameWithoutOffset = Math.floor(aacAdjustedLeftEnd * fps);

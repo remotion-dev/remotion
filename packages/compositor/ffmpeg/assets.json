@@ -1,39 +1,39 @@
 {
 	"archives": {
 		"aarch64-apple-darwin": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-apple-darwin.gz",
-			"size": 8295616,
-			"sha256": "612375eea7c768d498a8a22e650ba2bdbe3c4adcec0e7f8769f16c60066f9e32"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/aarch64-apple-darwin.gz",
+			"size": 8050556,
+			"sha256": "6333dfc327616f227094b15bb115ce26d77e31c09204e309d06b86576ede11ee"
 		},
 		"aarch64-unknown-linux-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-unknown-linux-gnu.gz",
-			"size": 6864741,
-			"sha256": "1d96e62497f13ab99d20c6fe0d40e26d8b56b49887593470f3cc69573f6f6006"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/aarch64-unknown-linux-gnu.gz",
+			"size": 6598558,
+			"sha256": "c6d76228fe616b9c09c21e9bc38d4c7987727900d4172214ee13a173eab047db"
 		},
 		"aarch64-unknown-linux-musl": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-unknown-linux-musl.gz",
-			"size": 8555764,
-			"sha256": "51066fdf6b9c56f23b20d811388d8fd41650ceec726964d63b190a5780c024a6"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/aarch64-unknown-linux-musl.gz",
+			"size": 8296893,
+			"sha256": "f9fa17fdb0b74572b727e3d75867ebbf9ed75d8e37180b58f8c59d2e9b0804d2"
 		},
 		"x86_64-apple-darwin": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-apple-darwin.gz",
-			"size": 9684222,
-			"sha256": "104fc9d94df606df523a2379c2eabe636f250e0cf826e32c4f52eda9ea97db86"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/x86_64-apple-darwin.gz",
+			"size": 9421369,
+			"sha256": "c8cf34462d48c2ad8bb26050aaa7bfbb5e16134d833c9ed3fd8b28aa2bbf0ef7"
 		},
 		"x86_64-pc-windows-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-pc-windows-gnu.gz",
-			"size": 11121715,
-			"sha256": "d4afe7094054ceb57864c718b9752fb97124a8eec7f7978defbfce82a93ba375"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/x86_64-pc-windows-gnu.gz",
+			"size": 10865764,
+			"sha256": "6d4d127cd1b3572f2ac8d4940de8a91e3be13c3bfd5f67f82c4cd02d4db90f5d"
 		},
 		"x86_64-unknown-linux-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-unknown-linux-gnu.gz",
-			"size": 10309257,
-			"sha256": "50d84fc73bb4794a8a1ca1b0eafacb3f91af6d0b7f687fc55bf25ae6f481533d"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/x86_64-unknown-linux-gnu.gz",
+			"size": 10044910,
+			"sha256": "89ffb1ff2614c48b9926c1c70d7c9f8b535015e4caf313bcb47d0c1be8fd04db"
 		},
 		"x86_64-unknown-linux-musl": {
-			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-unknown-linux-musl.gz",
-			"size": 10686404,
-			"sha256": "d63418ab9a7454e3652931fe06dc7768f23d8b8db143d9f21ac3af1bfb909f01"
+			"url": "https://remotion.media/ffmpeg/archives/813918da6ff069082201636eea826ccc8c650711/x86_64-unknown-linux-musl.gz",
+			"size": 10422415,
+			"sha256": "0b8eab2717db80ed461eae44aab0c30184edbf851a2936d68e6afa296a877a7c"
 		}
 	},
 	"buildInputs": {
@@ -115,10 +115,10 @@
 	},
 	"binarySource": {
 		"repository": "https://github.com/remotion-dev/remotion",
-		"commit": "9b57e00844b32d8ac85e77f68f602f19a5702303",
+		"commit": "813918da6ff069082201636eea826ccc8c650711",
 		"githubActions": {
-			"runId": 52577959035,
-			"url": "https://github.com/remotion-dev/remotion/actions/runs/52577959035",
+			"runId": 52972938452,
+			"url": "https://github.com/remotion-dev/remotion/actions/runs/52972938452",
 			"artifacts": [
 				"aarch64-apple-darwin.gz",
 				"aarch64-unknown-linux-gnu.gz",
