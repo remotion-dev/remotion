@@ -120,6 +120,16 @@ A value of `0` starts a new page at every word boundary, resulting in word-by-wo
 
 This option only adds earlier page breaks: `combineTokensWithinMilliseconds` remains the upper bound, and pages can only get shorter, never longer.
 
+### `maxWordsPerPage?`<AvailableFrom v="4.0.554" />
+
+_number_
+
+Starts a new page at a word boundary once the current page already holds this many words.
+This can start a page before `combineTokensWithinMilliseconds` is exceeded.
+By default, there is no limit on the number of words per page.
+
+Words are never split: a page can hold more words than the limit if a single caption contains several words.
+
 ## Return value
 
 An object with the following properties:
