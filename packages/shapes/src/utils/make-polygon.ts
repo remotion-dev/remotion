@@ -43,11 +43,14 @@ function polygon({
 		return [point.x, point.y];
 	}) as [number, number][];
 
-	return joinPoints([...d, d[0]], {
-		edgeRoundness,
-		cornerRadius,
-		roundCornerStrategy: cornerRadius > 0 ? 'bezier' : 'arc',
-	});
+	return [
+		...joinPoints([...d, d[0]], {
+			edgeRoundness,
+			cornerRadius,
+			roundCornerStrategy: cornerRadius > 0 ? 'bezier' : 'arc',
+		}),
+		{type: 'Z'},
+	];
 }
 
 export const makePolygon = ({

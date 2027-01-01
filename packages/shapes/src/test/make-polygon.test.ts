@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {parsePath, serializeInstructions} from '@remotion/paths';
+import {getLength, parsePath, serializeInstructions} from '@remotion/paths';
 import {makePolygon} from '../utils/make-polygon';
 
 test('Should be able to make a triangle path', () => {
@@ -9,7 +9,7 @@ test('Should be able to make a triangle path', () => {
 	});
 
 	expect(polygonPath).toEqual({
-		path: 'M 86.60254037844385 0 L 173.20508075688772 150 L 0 150.00000000000003 L 86.60254037844385 0',
+		path: 'M 86.60254037844385 0 L 173.20508075688772 150 L 0 150.00000000000003 L 86.60254037844385 0 Z',
 		width: 173.20508075688772,
 		height: 150.00000000000003,
 		transformOrigin: '86.60254037844385 100',
@@ -18,6 +18,7 @@ test('Should be able to make a triangle path', () => {
 			{type: 'L', x: 173.20508075688772, y: 150},
 			{type: 'L', x: 0, y: 150.00000000000003},
 			{type: 'L', x: 86.60254037844385, y: 0},
+			{type: 'Z'},
 		],
 	});
 });
@@ -31,7 +32,7 @@ test('Should be able to make a pentagon path', () => {
 	expect(polygonPath.width).toEqual(190.21130325903073);
 	expect(polygonPath.height).toEqual(180.90169943749476);
 	expect(polygonPath.transformOrigin).toEqual('95.10565162951536 100');
-	expect(polygonPath.instructions.length).toEqual(6);
+	expect(polygonPath.instructions.length).toEqual(7);
 	expect(polygonPath.instructions[0]).toEqual({
 		type: 'M',
 		x: 95.10565162951536,
@@ -56,7 +57,7 @@ test('Should be able to make a hexagon path', () => {
 	});
 
 	expect(polygonPath).toEqual({
-		path: 'M 86.6025403784439 0 L 173.20508075688775 50 L 173.20508075688778 150 L 86.6025403784439 200 L 5.684341886080802e-14 150.00000000000003 L 0 50.000000000000064 L 86.6025403784439 0',
+		path: 'M 86.6025403784439 0 L 173.20508075688775 50 L 173.20508075688778 150 L 86.6025403784439 200 L 5.684341886080802e-14 150.00000000000003 L 0 50.000000000000064 L 86.6025403784439 0 Z',
 		width: 173.20508075688778,
 		height: 200,
 		transformOrigin: '86.6025403784439 100',
@@ -68,6 +69,7 @@ test('Should be able to make a hexagon path', () => {
 			{type: 'L', x: expect.closeTo(0, 10), y: 150.00000000000003},
 			{type: 'L', x: 0, y: 50.000000000000064},
 			{type: 'L', x: 86.6025403784439, y: 0},
+			{type: 'Z'},
 		],
 	});
 });
@@ -89,3 +91,24 @@ test('transformOrigin and instructions match the returned path', () => {
 
 	expect(serializeInstructions(instructions)).toBe(path);
 });
+
+test('Should draw every side when the corners are rounded', () => {
+	const sharp = makePolygon({points: 5, radius: 100});
+	const rounded = makePolygon({points: 5, radius: 100, cornerRadius: 1});
+
+	expect(getLength(rounded.path) / getLength(sharp.path)).toBeCloseTo(1, 1);
+});
+
+test.each([{}, {cornerRadius: 10}, {edgeRoundness: 0.5}])(
+	'Should close the path with %p',
+	(options) => {
+		const {path, instructions} = makePolygon({
+			points: 5,
+			radius: 100,
+			...options,
+		});
+
+		expect(path.endsWith(' Z')).toBe(true);
+		expect(instructions[instructions.length - 1]).toEqual({type: 'Z'});
+	},
+);
