@@ -89,7 +89,7 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 			// and this does not need to be a fatal error
 			const errMessage = `Could not play audio with src ${preloadedSrc}: ${e.currentTarget.error}. See https://remotion.dev/docs/media-playback-error for help.`;
 
-			if (loop) {
+			if (loop && environment.isRendering) {
 				if (onRemotionError) {
 					onRemotionError(new Error(errMessage));
 					return;
@@ -102,7 +102,7 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 				console.warn(errMessage);
 			}
 		},
-		[loop, onRemotionError, preloadedSrc],
+		[environment.isRendering, loop, onRemotionError, preloadedSrc],
 	);
 
 	const onDuration = useMemo(
@@ -190,10 +190,11 @@ const AudioRefForwardingFunction: React.ForwardRefRenderFunction<
 					name={name}
 				>
 					<Html5Audio
+						ref={ref}
 						_remotionInternalNeedsDurationCalculation={Boolean(loop)}
 						pauseWhenBuffering={shouldPauseWhenBuffering}
+						onError={onRemotionError}
 						{...otherProps}
-						ref={ref}
 					/>
 				</Sequence>
 			</Html5MediaTrimContext.Provider>

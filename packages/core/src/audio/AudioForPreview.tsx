@@ -140,6 +140,7 @@ const AudioForDevelopmentForwardRefFunction: React.ForwardRefRenderFunction<
 	} = useSharedAudio({
 		aud: propsToPass,
 		premounting: Boolean(sequenceContext?.premounting),
+		onError: onNativeError,
 	});
 
 	// putting playback before useVolume
@@ -208,6 +209,7 @@ const AudioForDevelopmentForwardRefFunction: React.ForwardRefRenderFunction<
 			preload="metadata"
 			crossOrigin={crossOriginValue}
 			{...propsToPass}
+			onError={onNativeError}
 		/>
 	);
 

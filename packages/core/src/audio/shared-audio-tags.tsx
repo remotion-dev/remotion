@@ -41,6 +41,7 @@ import {
 type AudioTagOptions = {
 	aud: AudioHTMLAttributes<HTMLAudioElement>;
 	premounting: boolean;
+	onError: React.ReactEventHandler<HTMLAudioElement> | null;
 };
 
 const EMPTY_AUDIO =
@@ -784,12 +785,21 @@ export const SharedAudioTagsContextProvider: React.FC<{
 		updateAudio,
 	]);
 	const sharedAudioTagElements = useMemo(() => {
-		return refs.map(({id, ref}) => {
+		return refs.map((tag) => {
+			const {id, ref} = tag;
 			return (
 				// Without preload="metadata", iOS will seek the time internally
 				// but not actually with sound. Adding `preload="metadata"` helps here.
 				// https://discord.com/channels/809501355504959528/817306414069710848/1130519583367888906
-				<audio key={id} ref={ref} preload="metadata" src={EMPTY_AUDIO} />
+				<audio
+					key={id}
+					ref={ref}
+					preload="metadata"
+					src={EMPTY_AUDIO}
+					onError={(e) => {
+						registrations.current.get(tag)?.onError?.(e);
+					}}
+				/>
 			);
 		});
 	}, [refs]);
@@ -802,7 +812,11 @@ export const SharedAudioTagsContextProvider: React.FC<{
 	);
 };
 
-export const useSharedAudio = ({aud, premounting}: AudioTagOptions) => {
+export const useSharedAudio = ({
+	aud,
+	premounting,
+	onError,
+}: AudioTagOptions) => {
 	const audioCtx = useContext(SharedAudioContext);
 	const tagsCtx = useContext(SharedAudioTagsContext);
 	const pool = tagsCtx && tagsCtx.numberOfAudioTags > 0 ? tagsCtx : null;
@@ -835,9 +849,9 @@ export const useSharedAudio = ({aud, premounting}: AudioTagOptions) => {
 
 	useIsomorphicLayoutEffect(() => {
 		if (tag.current) {
-			updateAudio?.(tag.current, {aud, premounting});
+			updateAudio?.(tag.current, {aud, premounting, onError});
 		}
-	}, [aud, premounting, registerAudio, unregisterAudio, updateAudio]);
+	}, [aud, onError, premounting, registerAudio, unregisterAudio, updateAudio]);
 
 	const getSource = useCallback(
 		() => tag.current?.mediaElementSourceNode ?? localSource,
