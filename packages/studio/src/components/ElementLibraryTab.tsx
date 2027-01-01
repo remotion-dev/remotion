@@ -5,6 +5,7 @@ import {getElementLibraryLabel} from '../helpers/get-element-library-label';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useBrowseElements} from '../helpers/use-browse-elements';
 import {useElementLibraryNavigation} from '../helpers/use-element-library-navigation';
+import {StarIcon} from '../icons/star';
 import {ActionTooltip} from './ActionTooltip';
 import {Button} from './Button';
 import {ElementLibraryFrame} from './ElementLibraryFrame';
@@ -91,13 +92,12 @@ const LibraryAction: React.FC<{
 export const ElementLibraryTab: React.FC<{
 	readonly libraryUrl: string;
 }> = ({libraryUrl}) => {
-	const {studioRuntimeConfig} = useSettings();
+	const {studioRuntimeConfig, canEditConfig} = useSettings();
 	const browseElements = useBrowseElements();
 	const navigation = useElementLibraryNavigation(libraryUrl);
-	const library = getElementLibrary(
-		libraryUrl,
-		studioRuntimeConfig?.elementLibraries ?? [],
-	);
+	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
+	const library = getElementLibrary(libraryUrl, libraries);
+	const isSaved = libraries.some((entry) => entry.url === libraryUrl);
 
 	if (!library) {
 		return (
@@ -167,6 +167,16 @@ export const ElementLibraryTab: React.FC<{
 						value={navigation.currentUrl}
 					/>
 				</div>
+				{canEditConfig ? (
+					<StarIcon
+						role="img"
+						aria-label={isSaved ? 'Saved library' : 'Unsaved library'}
+						color={LIGHT_TEXT}
+						width={16}
+						height={16}
+						style={{fill: isSaved ? LIGHT_TEXT : 'none'}}
+					/>
+				) : null}
 				<LibraryAction
 					label="Open in new tab"
 					tooltip="Open in new tab"
