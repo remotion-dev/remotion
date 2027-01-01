@@ -92,12 +92,18 @@ const LibraryAction: React.FC<{
 export const ElementLibraryTab: React.FC<{
 	readonly libraryUrl: string;
 }> = ({libraryUrl}) => {
-	const {studioRuntimeConfig, canEditConfig} = useSettings();
+	const {
+		studioRuntimeConfig,
+		canEditConfig,
+		addElementLibrary,
+		removeElementLibrary,
+	} = useSettings();
 	const browseElements = useBrowseElements();
 	const navigation = useElementLibraryNavigation(libraryUrl);
 	const libraries = studioRuntimeConfig?.elementLibraries ?? [];
 	const library = getElementLibrary(libraryUrl, libraries);
 	const isSaved = libraries.some((entry) => entry.url === libraryUrl);
+	const starLabel = isSaved ? 'Remove from Saved' : 'Save library';
 
 	if (!library) {
 		return (
@@ -168,14 +174,33 @@ export const ElementLibraryTab: React.FC<{
 					/>
 				</div>
 				{canEditConfig ? (
-					<StarIcon
-						role="img"
-						aria-label={isSaved ? 'Saved library' : 'Unsaved library'}
-						color={LIGHT_TEXT}
-						width={16}
-						height={16}
-						style={{fill: isSaved ? LIGHT_TEXT : 'none'}}
-					/>
+					<ActionTooltip
+						label={starLabel}
+						shortcut={null}
+						delay={500}
+						dismissOnClick
+					>
+						<InlineAction
+							aria-label={starLabel}
+							variant={null}
+							onClick={() => {
+								if (isSaved) {
+									removeElementLibrary(libraryUrl);
+								} else {
+									addElementLibrary(library);
+								}
+							}}
+							renderAction={(color) => (
+								<StarIcon
+									aria-hidden
+									color={color}
+									width={16}
+									height={16}
+									style={{fill: isSaved ? color : 'none'}}
+								/>
+							)}
+						/>
+					</ActionTooltip>
 				) : null}
 				<LibraryAction
 					label="Open in new tab"
