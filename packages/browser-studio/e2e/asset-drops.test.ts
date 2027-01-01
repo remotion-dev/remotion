@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises';
+﻿import {readFile, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {
 	expect,
@@ -861,4 +861,144 @@ ${style('100px -180px', [1080, 1080])}
 		).toBeVisible();
 		expect(await readSource(page, 'Drops')).toBe(makeSource('Drops'));
 	});
+});
+
+test('reports unsupported files when another dropped file fails', async ({
+	page,
+}) => {
+	const studio = await openDrops(page);
+	for (const order of ['skip-first', 'fail-first'] as const) {
+		await canvasOf(studio).evaluate((canvas, fileOrder) => {
+			const transfer = new DataTransfer();
+			const unsupported = new File(['text'], 'example.txt', {
+				type: 'text/plain',
+			});
+			const bytes = Uint8Array.from(
+				atob(
+					'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=',
+				),
+				(char) => char.charCodeAt(0),
+			);
+			const failing = new File([bytes], 'bad\\name.png', {type: 'image/png'});
+			for (const file of fileOrder === 'skip-first'
+				? [unsupported, failing]
+				: [failing, unsupported]) {
+				transfer.items.add(file);
+			}
+
+			const rect = canvas.getBoundingClientRect();
+			for (const type of ['dragenter', 'dragover', 'drop']) {
+				canvas.dispatchEvent(
+					new DragEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						clientX: rect.left + rect.width / 2,
+						clientY: rect.top + rect.height / 2,
+						dataTransfer: transfer,
+					}),
+				);
+			}
+		}, order);
+		await expect(
+			studio.getByText(
+				'Could not add asset: File path cannot contain backslashes',
+				{exact: true},
+			),
+		).toBeVisible();
+		await expect(
+			studio.getByText('Cannot add example.txt: Unsupported file type', {
+				exact: true,
+			}),
+		).toBeVisible();
+		await expectSource(page, 'Drops');
+		await expect(
+			studio.getByText('Cannot add example.txt: Unsupported file type', {
+				exact: true,
+			}),
+		).toHaveCount(0);
+		await expect(
+			studio.getByText(
+				'Could not add asset: File path cannot contain backslashes',
+				{exact: true},
+			),
+		).toHaveCount(0);
+	}
+});
+
+test('keeps sequential imports and reports errors while checking remaining files', async ({
+	page,
+}) => {
+	const studio = await openDrops(page);
+	const png = Array.from(await readFile(fixture('zurich-pin.png')));
+	await canvasOf(studio).evaluate((canvas, bytes) => {
+		const original = File.prototype.arrayBuffer;
+		const reads: string[] = [];
+		(window as typeof window & {testFileReads: string[]}).testFileReads = reads;
+		File.prototype.arrayBuffer = function () {
+			reads.push(this.name);
+			if (this.name === 'broken.png') {
+				return Promise.reject(new Error(`read failed: ${this.name}`));
+			}
+
+			return original.call(this);
+		};
+
+		const {createObjectURL} = URL;
+		URL.createObjectURL = (object) => {
+			if (object instanceof File && object.name === 'unreadable.txt') {
+				throw new Error('read failed: unreadable.txt');
+			}
+
+			return createObjectURL.call(URL, object);
+		};
+
+		const transfer = new DataTransfer();
+		for (const file of [
+			new File([new Uint8Array(bytes)], 'good.png', {type: 'image/png'}),
+			new File(['broken'], 'broken.png', {type: 'image/png'}),
+			new File(['unreadable'], 'unreadable.txt', {type: 'text/plain'}),
+			new File(['text'], 'example.txt', {type: 'text/plain'}),
+		]) {
+			transfer.items.add(file);
+		}
+
+		const rect = canvas.getBoundingClientRect();
+		for (const type of ['dragenter', 'dragover', 'drop']) {
+			canvas.dispatchEvent(
+				new DragEvent(type, {
+					bubbles: true,
+					cancelable: true,
+					dataTransfer: transfer,
+					clientX: rect.left + rect.width / 2,
+					clientY: rect.top + rect.height / 2,
+				}),
+			);
+		}
+	}, png);
+
+	await expect(
+		studio.getByText('Could not add asset: read failed: broken.png', {
+			exact: true,
+		}),
+	).toBeVisible();
+	await expect(
+		studio.getByText(
+			'Could not inspect unreadable.txt: read failed: unreadable.txt',
+			{exact: true},
+		),
+	).toBeVisible();
+	await expect(
+		studio.getByText('Cannot add example.txt: Unsupported file type', {
+			exact: true,
+		}),
+	).toBeVisible();
+	await expect.poll(() => readSource(page, 'Drops')).toContain('good.png');
+	expect(
+		await studio
+			.locator('body')
+			.evaluate(
+				() =>
+					(window as typeof window & {testFileReads: string[]}).testFileReads,
+			),
+	).toEqual(['good.png', 'broken.png']);
 });
