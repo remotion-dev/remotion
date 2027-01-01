@@ -155,6 +155,24 @@ const HtmlInCanvasPresentationWithSupport = <
 	// Like <HtmlInCanvas>, wait for a paint on every frame only while rendering.
 	const renderFrame = isRendering ? frame : null;
 
+	// Block capture until the next paint. A scene also asks for this when it
+	// finishes after the paint that captured it.
+	const requestTransitionPaint = useCallback(() => {
+		const canvas = canvasRef.current;
+		// Scenes release their holds after the canvas is gone on unmount.
+		if (!canvas) return () => undefined;
+		const handle = delayRender('waiting for transition paint');
+		const finish = () => {
+			canvas.removeEventListener('paint', finish);
+			if (pendingDrawReleases.current.delete(finish)) continueRender(handle);
+		};
+
+		pendingDrawReleases.current.add(finish);
+		canvas.addEventListener('paint', finish, {once: true});
+		canvas.requestPaint?.();
+		return finish;
+	}, [delayRender, continueRender]);
+
 	const draw: DrawFunction = useCallback(
 		async (prevImage, nextImage, progress) => {
 			const instance = instanceRef.current;
@@ -319,25 +337,13 @@ const HtmlInCanvasPresentationWithSupport = <
 			return;
 		}
 
-		const canvas = canvasRef.current;
-		if (!canvas) {
+		if (!canvasRef.current) {
 			throw new Error('Canvas not found');
 		}
 
 		// Block capture before the paint event begins, so a frame is not taken
 		// from the previous scene image. draw() holds its own handle through async work.
-		const handle = delayRender('waiting for transition paint');
-		const onPainted = () => {
-			continueRender(handle);
-		};
-
-		canvas.addEventListener('paint', onPainted, {once: true});
-		canvas.requestPaint?.();
-
-		return () => {
-			canvas.removeEventListener('paint', onPainted);
-			onPainted();
-		};
+		return requestTransitionPaint();
 	}, [
 		presentationProgress,
 		shader,
@@ -347,8 +353,7 @@ const HtmlInCanvasPresentationWithSupport = <
 		memoizedEffects,
 		chainState,
 		renderFrame,
-		continueRender,
-		delayRender,
+		requestTransitionPaint,
 	]);
 
 	useLayoutEffect(() => {
@@ -409,7 +414,11 @@ const HtmlInCanvasPresentationWithSupport = <
 					value={canPremount ? inheritedPremountInSeconds : 0}
 				>
 					<div style={{...canvasSubtreeStyle, visibility: 'visible'}}>
-						{children}
+						<Internals.RequestCanvasPaintContext.Provider
+							value={isRendering ? requestTransitionPaint : null}
+						>
+							{children}
+						</Internals.RequestCanvasPaintContext.Provider>
 					</div>
 				</Internals.DefaultPremountContext.Provider>
 			</canvas>

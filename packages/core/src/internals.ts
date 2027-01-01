@@ -323,6 +323,7 @@ import {
 import {
 	CancelRenderContext,
 	DelayRenderContextType,
+	RequestCanvasPaintContext,
 	useReportRenderError,
 } from './use-delay-render.js';
 import {
@@ -624,6 +625,7 @@ export const Internals = {
 	useTimelineSeek,
 	DelayRenderContextType,
 	CancelRenderContext,
+	RequestCanvasPaintContext,
 	useReportRenderError,
 	TimelineContext,
 	usePlaying,

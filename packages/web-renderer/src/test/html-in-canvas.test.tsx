@@ -45,6 +45,7 @@ import {
 	reducedVideoCanvas,
 } from './fixtures/object-position';
 import {
+	lateMediaFixtures,
 	sceneAColor,
 	sceneBColor,
 	transitionHtmlInCanvasFrames,
@@ -379,6 +380,90 @@ for (const allowHtmlInCanvas of [false, true]) {
 				expect(captured).toBe(mountAt + 6);
 			},
 		);
+	}
+
+	for (const composition of lateMediaFixtures) {
+		test(`repaints ${composition.id} that loads after the first paint, native=${allowHtmlInCanvas} (#14472)`, async (t) => {
+			if (!HtmlInCanvas.isSupported()) return t.skip();
+			let painted = 0;
+			// Hold a late element back until the canvas around it painted without it.
+			const paintWithout = async (element: Element | null) => {
+				await new Promise(requestAnimationFrame);
+				const canvas = (
+					element ?? document.querySelector('.late')!
+				).parentElement!.closest('canvas')!;
+				await new Promise<void>((resolve) => {
+					canvas.addEventListener('paint', () => resolve(), {once: true});
+					canvas.requestPaint?.();
+				});
+				painted++;
+			};
+
+			const originalFetch = globalThis.fetch.bind(globalThis);
+			const fetchSpy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockImplementation(async (input, init) => {
+					if (
+						String(input instanceof Request ? input.url : input).includes(
+							'?late',
+						)
+					) {
+						await paintWithout(null);
+					}
+
+					return originalFetch(input, init);
+				});
+			const {set: setSrc} = Object.getOwnPropertyDescriptor(
+				HTMLImageElement.prototype,
+				'src',
+			)!;
+			const originalDecode = HTMLImageElement.prototype.decode;
+			const images = new WeakMap<HTMLImageElement, Promise<void>>();
+			const srcSpy = vi
+				.spyOn(HTMLImageElement.prototype, 'src', 'set')
+				.mockImplementation(function (this: HTMLImageElement, src) {
+					if (!src.includes('?late')) return setSrc!.call(this, src);
+					images.set(
+						this,
+						paintWithout(this).then(() => setSrc!.call(this, src)),
+					);
+				});
+			const decodeSpy = vi
+				.spyOn(HTMLImageElement.prototype, 'decode')
+				.mockImplementation(async function (this: HTMLImageElement) {
+					await images.get(this);
+					return originalDecode.call(this);
+				});
+			try {
+				const still = await renderStillOnWeb({
+					composition,
+					inputProps: {},
+					allowHtmlInCanvas,
+					frame: 25,
+					licenseKey: 'free-license',
+				});
+				expect(painted).toBeGreaterThan(0);
+				const {width, height} = composition;
+				const expected = new OffscreenCanvas(width, height);
+				const ctx = expected.getContext('2d')!;
+				ctx.fillStyle = 'white';
+				ctx.fillRect(0, 0, width, height);
+				if (composition.transition) {
+					ctx.fillStyle = `rgb(${sceneAColor(25)}, 0, 0)`;
+					ctx.fillRect(width / 2, 0, width / 2, height);
+				}
+
+				await expectExactPixels(
+					composition,
+					await expected.convertToBlob(),
+					await still.blob({format: 'png'}),
+				);
+			} finally {
+				fetchSpy.mockRestore();
+				srcSpy.mockRestore();
+				decodeSpy.mockRestore();
+			}
+		});
 	}
 
 	test(

@@ -42,7 +42,11 @@ import {Sequence} from './Sequence.js';
 import type {AbsoluteFillLayout} from './Sequence.js';
 import {useCropStyle} from './use-crop-style.js';
 import {useCurrentFrame} from './use-current-frame.js';
-import {useDelayRender, useReportRenderError} from './use-delay-render.js';
+import {
+	RequestCanvasPaintContext,
+	useDelayRender,
+	useReportRenderError,
+} from './use-delay-render.js';
 import {useVideoEnabled} from './use-media-enabled.js';
 import {usePremounting} from './use-premounting.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
@@ -554,6 +558,13 @@ const HtmlInCanvasContent = forwardRef<
 			};
 			return state;
 		}, [continueRender, delayRender, ancestorPaintState]);
+
+		// A child that finishes after this canvas painted is handled like a nested
+		// canvas: invalidate the paint in flight and hold capture for a new one.
+		const requestCanvasPaint = useCallback(() => {
+			// Children release their holds after the canvas is gone on unmount.
+			if (canvas2dRef.current) paintState.blockPaint()();
+		}, [paintState]);
 
 		const setVisibleCanvasRef = useCallback(
 			(node: HTMLCanvasElement | null) => {
@@ -1249,7 +1260,11 @@ const HtmlInCanvasContent = forwardRef<
 									: innerStyle
 							}
 						>
-							{children}
+							<RequestCanvasPaintContext.Provider
+								value={isRendering ? requestCanvasPaint : null}
+							>
+								{children}
+							</RequestCanvasPaintContext.Provider>
 						</div>
 						{canvasSiblings}
 					</DefaultPremountContext.Provider>
