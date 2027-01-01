@@ -1,5 +1,6 @@
 import {getVideoMetadata} from '@remotion/media-utils';
 import {
+	makeBoundedRangeFetch,
 	readMediaMetadataFromPersistentCache,
 	writeMediaMetadataToPersistentCache,
 } from '@remotion/timeline-utils';
@@ -111,6 +112,7 @@ const acquireMetadataInput = (src: string) => {
 				const createdInput = new Input({
 					formats: ALL_FORMATS,
 					source: new UrlSource(src, {
+						fetchFn: makeBoundedRangeFetch(),
 						handleUnhandledError: (error) => {
 							Internals.Log.warn(
 								{logLevel: 'info', tag: '@remotion/studio'},

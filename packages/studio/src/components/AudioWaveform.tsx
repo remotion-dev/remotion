@@ -128,6 +128,7 @@ const AudioWaveformInner: React.FC<{
 	}, [displayDurationInFrames, displayOffsetInFrames, muted, volume]);
 	const waveformVolume =
 		visibleVolume.type === 'constant' ? visibleVolume.value : 1;
+	const isSilent = waveformVolume === 0;
 
 	// Layout effect so that a cache hit sets the peaks synchronously and the
 	// waveform is painted on the very first frame after mounting.
@@ -135,13 +136,18 @@ const AudioWaveformInner: React.FC<{
 		setPeaks(null);
 		setError(null);
 
+		// No waveform is drawn for silent media, so don't download its audio.
+		if (isSilent) {
+			return;
+		}
+
 		return subscribeToWaveformPeaks({
 			src,
 			waveformSampleRate,
 			onPeaks: (p) => setPeaks(p),
 			onError: (err) => setError(err),
 		});
-	}, [src, waveformSampleRate]);
+	}, [isSilent, src, waveformSampleRate]);
 
 	const peakRange = useMemo((): WaveformDrawRange => {
 		if (timelineClock) {
