@@ -37,10 +37,16 @@ export const unmap = async (
 	const uniqueFileNames = [
 		...new Set(transpiled.map((f) => f.fileName).filter(Internals.truthy)),
 	];
+	const failures: unknown[] = [];
 	const maps = await Promise.all(
 		uniqueFileNames.map(async (fileName) => {
-			const fileContents = await getFileContents(fileName);
-			return getSourceMap(fileName as string, fileContents as string);
+			try {
+				const fileContents = await getFileContents(fileName);
+				return await getSourceMap(fileName as string, fileContents as string);
+			} catch (err) {
+				failures.push(err);
+				return null;
+			}
 		}),
 	);
 	const mapValues: Record<string, TraceMap | null> = {};
@@ -48,7 +54,7 @@ export const unmap = async (
 		mapValues[uniqueFileNames[i]] = maps[i];
 	}
 
-	return frames
+	const symbolicatedFrames = frames
 		.map((frame): SymbolicatedStackFrame | null => {
 			if (frame.type === 'symbolicated') {
 				return frame.frame;
@@ -82,4 +88,13 @@ export const unmap = async (
 			};
 		})
 		.filter(Internals.truthy);
+
+	if (
+		failures.length > 0 &&
+		symbolicatedFrames.every((f) => f.originalFileName === null)
+	) {
+		throw failures[0];
+	}
+
+	return symbolicatedFrames;
 };
