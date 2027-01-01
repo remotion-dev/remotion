@@ -8,6 +8,7 @@ import type {
 	RspackOverrideFn,
 } from './override-types';
 import {getReactScanEntryPoint} from './react-scan-entry-point';
+import {isRspackWatchPathIgnored} from './rspack-watch-ignored';
 import {
 	computeHashAndFinalConfig,
 	getBaseConfig,
@@ -100,11 +101,19 @@ export const rspackConfig = async ({
 	const sharedBaseConfig = getBaseConfig(environment, poll, 'rspack');
 	const baseConfig = {
 		...sharedBaseConfig,
+		watchOptions: {
+			...sharedBaseConfig.watchOptions,
+			followSymlinks: true,
+			ignored: isRspackWatchPathIgnored,
+		},
 		optimization: {
 			...sharedBaseConfig.optimization,
 			// The optional dependency plugin removes expected resolution errors after
 			// compilation. Rspack must emit their throwing fallback chunks first.
 			emitOnErrors: true,
+		},
+		experiments: {
+			nativeWatcher: true,
 		},
 		...(environment === 'development'
 			? // Makes the first HMR event faster.
