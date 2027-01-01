@@ -11,28 +11,8 @@ import {join} from 'node:path';
 import type {BrowserRunner} from '../browser/BrowserRunner';
 import {makeBrowserRunner} from '../browser/BrowserRunner';
 
-const workers: {runner: BrowserRunner; directory: string}[] = [];
-
-const startBrowser = async (mode: string) => {
-	const directory = mkdtempSync(join(tmpdir(), 'remotion-browser-close-'));
-	const profile = join(directory, 'profile');
-	mkdirSync(profile);
-	const runner = await makeBrowserRunner({
-		executablePath: process.execPath,
-		processArguments: [
-			join(__dirname, 'fixtures', 'browser-close-worker.ts'),
-			mode,
-			directory,
-		],
-		userDataDir: profile,
-		logLevel: 'error',
-		indent: false,
-		timeout: 5000,
-	});
-	workers.push({runner, directory});
-	const pid = Number(readFileSync(join(directory, 'pid'), 'utf8'));
-	return {runner, directory, profile, pid};
-};
+const workers: {runner: BrowserRunner | null; directory: string}[] = [];
+const extraPids: number[] = [];
 
 const pidExists = (pid: number) => {
 	try {
@@ -43,13 +23,77 @@ const pidExists = (pid: number) => {
 	}
 };
 
+const startWorker = (mode: string, timeout: number) => {
+	const directory = mkdtempSync(join(tmpdir(), 'remotion-browser-close-'));
+	const profile = join(directory, 'profile');
+	mkdirSync(profile);
+	const entry: {runner: BrowserRunner | null; directory: string} = {
+		runner: null,
+		directory,
+	};
+	workers.push(entry);
+	const promise = makeBrowserRunner({
+		executablePath: process.execPath,
+		processArguments: [
+			join(__dirname, 'fixtures', 'browser-close-worker.ts'),
+			mode,
+			directory,
+		],
+		userDataDir: profile,
+		logLevel: 'error',
+		indent: false,
+		timeout,
+	});
+	return {entry, promise, directory, profile};
+};
+
+const startBrowser = async (mode: string) => {
+	const {entry, promise, directory, profile} = startWorker(mode, 5000);
+	const runner = await promise;
+	entry.runner = runner;
+	const pid = Number(readFileSync(join(directory, 'pid'), 'utf8'));
+	return {runner, directory, profile, pid};
+};
+
+const waitForPidFile = async (directory: string) => {
+	const pidFile = join(directory, 'pid');
+	for (let attempt = 0; attempt < 500 && !existsSync(pidFile); attempt++) {
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
+
+	if (!existsSync(pidFile)) {
+		throw new Error(`Worker did not write pid file in ${directory}`);
+	}
+
+	const pid = Number(readFileSync(pidFile, 'utf8'));
+	extraPids.push(pid);
+	return pid;
+};
+
+const waitForPidToExit = async (pid: number) => {
+	const deadline = Date.now() + 5000;
+	while (pidExists(pid) && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
+
+	return !pidExists(pid);
+};
+
 afterEach(async () => {
 	for (const {runner, directory} of workers.splice(0)) {
 		try {
-			await runner.closeProcess();
+			await runner?.closeProcess();
 		} finally {
-			runner.connection.dispose();
+			runner?.connection.dispose();
 			rmSync(directory, {recursive: true, force: true});
+		}
+	}
+
+	for (const pid of extraPids.splice(0)) {
+		if (pidExists(pid)) {
+			try {
+				process.kill(pid, 'SIGKILL');
+			} catch {}
 		}
 	}
 });
@@ -170,3 +214,72 @@ test('force-kills the browser from the Node process exit handler', async () => {
 	expect(pidExists(pid)).toBe(false);
 	await runner.closeProcess();
 });
+
+for (const {mode, timeout, expectedMessage} of [
+	{
+		mode: 'stall',
+		timeout: 1500,
+		expectedMessage: /Timed out after 1500 ms while trying to connect/,
+	},
+	{
+		mode: 'refuse-ws',
+		timeout: 5000,
+		expectedMessage: /ECONNREFUSED|Failed to connect/,
+	},
+]) {
+	test(`kills the browser and removes the profile when launch fails (${mode})`, async () => {
+		const before = {
+			exit: process.listeners('exit'),
+			SIGINT: process.listeners('SIGINT'),
+			SIGTERM: process.listeners('SIGTERM'),
+			SIGHUP: process.listeners('SIGHUP'),
+		};
+		const {promise, directory, profile} = startWorker(mode, timeout);
+
+		let caught: unknown = null;
+		try {
+			await promise;
+		} catch (err) {
+			caught = err;
+		}
+
+		expect(caught).toBeTruthy();
+		expect((caught as {message?: string}).message).toMatch(expectedMessage);
+
+		const pid = await waitForPidFile(directory);
+		expect(await waitForPidToExit(pid)).toBe(true);
+		expect(existsSync(profile)).toBe(false);
+		expect(process.listeners('exit')).toEqual(before.exit);
+		expect(process.listeners('SIGINT')).toEqual(before.SIGINT);
+		expect(process.listeners('SIGTERM')).toEqual(before.SIGTERM);
+		expect(process.listeners('SIGHUP')).toEqual(before.SIGHUP);
+	}, 10_000);
+}
+
+test('registers exit and signal handlers while waiting for the browser endpoint', async () => {
+	const before = {
+		exit: process.listeners('exit'),
+		SIGINT: process.listeners('SIGINT'),
+		SIGTERM: process.listeners('SIGTERM'),
+		SIGHUP: process.listeners('SIGHUP'),
+	};
+	const {promise, directory, profile} = startWorker('stall', 10_000);
+	const pid = await waitForPidFile(directory);
+
+	const onExit = process
+		.listeners('exit')
+		.find((listener) => !before.exit.includes(listener));
+	expect(onExit).toBeDefined();
+	expect(process.listeners('SIGINT').length).toBe(before.SIGINT.length + 1);
+	expect(process.listeners('SIGTERM').length).toBe(before.SIGTERM.length + 1);
+	expect(process.listeners('SIGHUP').length).toBe(before.SIGHUP.length + 1);
+
+	onExit!(0);
+	expect(existsSync(profile)).toBe(false);
+	await expect(promise).rejects.toThrow(/Failed to launch the browser process/);
+	expect(await waitForPidToExit(pid)).toBe(true);
+	expect(process.listeners('exit')).toEqual(before.exit);
+	expect(process.listeners('SIGINT')).toEqual(before.SIGINT);
+	expect(process.listeners('SIGTERM')).toEqual(before.SIGTERM);
+	expect(process.listeners('SIGHUP')).toEqual(before.SIGHUP);
+}, 10_000);
