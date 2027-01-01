@@ -79,7 +79,7 @@ const LabelInner: React.FC<
 			name={name ?? '<Label>'}
 			showInTimeline={showInTimeline ?? true}
 			controls={controls ?? undefined}
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/studio/make-component-interactive"
+			documentationLink="https://www.remotion.dev/docs/studio/make-component-interactive"
 		>
 			<div
 				className="text-white "

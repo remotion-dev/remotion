@@ -66,7 +66,7 @@ const renameSequenceItem: ComboboxValue = {
 	type: 'item',
 	id: 'rename-sequence',
 	keyHint: null,
-	label: 'Rename...',
+	label: 'Rename',
 	leftItem: null,
 	disabled: false,
 	onClick: () => undefined,
@@ -172,6 +172,7 @@ test('sequence context menu adds frame copying and normalizes dividers', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: {tagName: 'CANVAS'} as Element,
@@ -221,7 +222,7 @@ test('sequence context menu adds frame copying and normalizes dividers', () => {
 
 test('sequence context menu shares alternate apps without repeating defaults', () => {
 	installTestWindow();
-	window.remotion_editorName = 'Cursor Editor';
+	window.remotion_editorName = 'Grok Build Editor';
 	window.remotion_gitSource = {
 		name: 'project',
 		org: 'example',
@@ -238,6 +239,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 	let configured = false;
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: true,
 		codingAgentInfo: {
 			defaultCodingAgent: 'cursor',
@@ -245,8 +247,8 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 			installedCodingAgents: [
 				{
 					id: 'cursor',
-					name: 'Cursor',
-					nameWithType: 'Cursor Agent',
+					name: 'Grok Build',
+					nameWithType: 'Grok Build Agent',
 				},
 				{
 					id: 'claude-code',
@@ -267,8 +269,8 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 			installedEditors: [
 				{
 					id: 'cursor',
-					name: 'Cursor',
-					nameWithType: 'Cursor Editor',
+					name: 'Grok Build',
+					nameWithType: 'Grok Build Editor',
 				},
 				{id: 'vscode', name: 'Code', nameWithType: 'Code'},
 			],
@@ -302,7 +304,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 		'open-in-another-app',
 	]);
 	expect(items[0]?.type === 'item' ? items[0].label : null).toBe(
-		'Open in Cursor Editor',
+		'Open in Grok Build Editor',
 	);
 	const openIn = items.find((item) => item.id === 'open-in-another-app');
 	if (openIn?.type !== 'item' || openIn.subMenu === null) {
@@ -324,7 +326,7 @@ test('sequence context menu shares alternate apps without repeating defaults', (
 		(item) => item.id === 'open-in-coding-agent-cursor',
 	);
 	if (cursorAgent?.type !== 'item') {
-		throw new Error('Expected Cursor coding agent item');
+		throw new Error('Expected Grok Build coding agent item');
 	}
 
 	cursorAgent.onClick('open-in-coding-agent-cursor', null);
@@ -370,6 +372,7 @@ test('Interactive.Svg context menu can copy the rendered SVG', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -416,6 +419,7 @@ test('programmatically duplicated sequence menus apply actions to all instances'
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -452,6 +456,7 @@ test('read-only sequence menus only contain non-mutating actions', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -506,6 +511,7 @@ test('read-only sequence menus open source locations on GitHub', () => {
 
 	const items = getSequenceContextMenuItems({
 		assetLinkInfo: null,
+		getOpenInPanelItem: null,
 		canOpenInEditor: false,
 		codingAgentInfo: null,
 		copyImageElement: null,
@@ -559,6 +565,7 @@ test('sequence freeze context menu item is hidden for audio', () => {
 test('sequence freeze frame accounts for trimBefore', () => {
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		duration: 120,
 		from: 0,
 	} as TSequence;
@@ -589,6 +596,7 @@ test('sequence freeze frame accounts for trimBefore', () => {
 test('sequence freeze frame can only be toggled while the sequence is visible', () => {
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		from: 20,
 		duration: 40,
 		premountDisplay: 10,
@@ -614,6 +622,7 @@ test('video freeze preserves the media frame under the playhead at different pla
 	const playbackRate = 2;
 	const sequence = {
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		duration: 120,
 		from: 0,
 		mediaFrameAtSequenceZero,

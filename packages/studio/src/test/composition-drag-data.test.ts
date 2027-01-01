@@ -12,6 +12,8 @@ import {
 
 const constructed = makeCompositionDragData({
 	compositionFile: 'src/Root.tsx',
+	supportsTiming: true,
+	supportsLayout: true,
 	compositionId: 'MyVideo',
 	width: 1920,
 	height: 1080,
@@ -48,6 +50,8 @@ test('constructs and parses Studio composition drag data', () => {
 		type: 'remotion-composition',
 		version: 1,
 		compositionFile: 'src/Root.tsx',
+		supportsTiming: true,
+		supportsLayout: true,
 		compositionId: 'MyVideo',
 	});
 
@@ -61,6 +65,8 @@ test('constructs and parses Studio composition drag data', () => {
 test('preserves unresolved composition metadata', () => {
 	const unresolved = makeCompositionDragData({
 		compositionFile: null,
+		supportsTiming: false,
+		supportsLayout: false,
 		compositionId: 'UnresolvedVideo',
 		width: null,
 		height: null,
@@ -99,18 +105,24 @@ test('rejects malformed composition drag data', () => {
 			type: 'remotion-composition',
 			version: 1,
 			compositionFile: '/tmp/Root.tsx',
+			supportsTiming: true,
+			supportsLayout: true,
 			compositionId: 'MyVideo',
 		}),
 		JSON.stringify({
 			type: 'remotion-composition',
 			version: 1,
 			compositionFile: '../Root.tsx',
+			supportsTiming: true,
+			supportsLayout: true,
 			compositionId: 'MyVideo',
 		}),
 		JSON.stringify({
 			type: 'remotion-composition',
 			version: 1,
 			compositionFile: 'src/Root.tsx',
+			supportsTiming: true,
+			supportsLayout: true,
 			compositionId: 'Invalid id',
 		}),
 	]) {
@@ -135,6 +147,8 @@ test('converts composition source locations to symbolicated stacks', () => {
 		compositionDragDataToSymbolicatedStack(
 			makeCompositionDragData({
 				compositionFile: null,
+				supportsTiming: false,
+				supportsLayout: false,
 				compositionId: 'MyVideo',
 				width: null,
 				height: null,

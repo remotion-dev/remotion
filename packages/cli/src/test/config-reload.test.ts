@@ -29,6 +29,7 @@ const writeConfig = (contents: string) => {
 
 const reloadTestConfig = () =>
 	reloadConfig({
+		commandLine: {},
 		resetConfigOptions: ConfigInternals.resetConfigOptions,
 		getConfigSnapshot: () => null,
 	});
@@ -94,6 +95,7 @@ test('an invalid config reload keeps the previous configuration', async () => {
 	const snapshotErrorMessage = 'The derived config snapshot was rejected';
 	expect(
 		await reloadConfig({
+			commandLine: {},
 			resetConfigOptions: ConfigInternals.resetConfigOptions,
 			getConfigSnapshot: () => {
 				throw new Error(snapshotErrorMessage);

@@ -1,5 +1,20 @@
+import {
+	splitAtTopLevel,
+	resolveLengthPercentage,
+} from './background-image-rect';
 import {drawRoundedRectPath} from './draw-rounded';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+
+// Outset shadows and overflow clip margins both preserve sharp corners
+// and reduce the expansion when the original radius is smaller than the spread.
+export const getOutsetRadius = (value: number, spread: number) =>
+	Math.max(
+		0,
+		value +
+			(spread > 0 && value < spread
+				? spread * (1 + (value / spread - 1) ** 3)
+				: spread),
+	);
 
 export type BorderRadiusCorners = {
 	topLeft: {horizontal: number; vertical: number};
@@ -16,6 +31,11 @@ function parseValue({
 	reference: number;
 }): number {
 	value = value.trim();
+	if (value.includes('('))
+		return Math.max(
+			0,
+			resolveLengthPercentage({value, percentageBasis: reference}),
+		);
 	if (value.endsWith('%')) {
 		const percentage = parseFloat(value);
 		return (percentage / 100) * reference;
@@ -106,15 +126,15 @@ export function parseBorderRadius({
 	height: number;
 }): BorderRadiusCorners {
 	// Split by '/' to separate horizontal and vertical radii
-	const parts = borderRadius.split('/').map((part) => part.trim());
+	const parts = splitAtTopLevel(borderRadius, '/');
 
 	const horizontalPart = parts[0];
 	const verticalPart = parts[1];
 
 	// Split each part into individual values
-	const horizontalValues = horizontalPart.split(/\s+/).filter((v) => v);
+	const horizontalValues = splitAtTopLevel(horizontalPart, ' ');
 	const verticalValues = verticalPart
-		? verticalPart.split(/\s+/).filter((v) => v)
+		? splitAtTopLevel(verticalPart, ' ')
 		: horizontalValues; // If no '/', use horizontal values for vertical
 
 	// Expand shorthand to 4 values
@@ -147,43 +167,19 @@ export function parseBorderRadius({
 	});
 }
 
-export function setBorderRadius({
+export function appendRoundedBox({
 	ctx,
 	rect,
+	boundingRect,
 	borderRadius,
-	forceClipEvenWhenZero = false,
-	computedStyle,
-	backgroundClip,
+	edge,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
+	boundingRect: DOMRect;
 	borderRadius: BorderRadiusCorners;
-	forceClipEvenWhenZero: boolean;
-	computedStyle: CSSStyleDeclaration;
-	backgroundClip: string;
+	edge: 'outer' | 'inner' | 'clip';
 }) {
-	if (
-		borderRadius.topLeft.horizontal === 0 &&
-		borderRadius.topLeft.vertical === 0 &&
-		borderRadius.topRight.horizontal === 0 &&
-		borderRadius.topRight.vertical === 0 &&
-		borderRadius.bottomRight.horizontal === 0 &&
-		borderRadius.bottomRight.vertical === 0 &&
-		borderRadius.bottomLeft.horizontal === 0 &&
-		borderRadius.bottomLeft.vertical === 0 &&
-		!forceClipEvenWhenZero
-	) {
-		return () => {};
-	}
-
-	ctx.save();
-
-	const boundingRect = getBoxBasedOnBackgroundClip(
-		rect,
-		computedStyle,
-		backgroundClip,
-	);
-
 	// See background-clip tests for why this logic matters!
 	const actualBorderRadius: BorderRadiusCorners = {
 		topLeft: {
@@ -228,48 +224,115 @@ export function setBorderRadius({
 		},
 	};
 
-	if (
-		typeof ctx.roundRect === 'function' &&
-		Object.values(actualBorderRadius).some(
-			(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
-		)
-	) {
-		ctx.beginPath();
-		ctx.roundRect(
-			boundingRect.left,
-			boundingRect.top,
-			boundingRect.width,
-			boundingRect.height,
-			[
-				{
-					x: actualBorderRadius.topLeft.horizontal,
-					y: actualBorderRadius.topLeft.vertical,
-				},
-				{
-					x: actualBorderRadius.topRight.horizontal,
-					y: actualBorderRadius.topRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomRight.horizontal,
-					y: actualBorderRadius.bottomRight.vertical,
-				},
-				{
-					x: actualBorderRadius.bottomLeft.horizontal,
-					y: actualBorderRadius.bottomLeft.vertical,
-				},
-			],
+	const {topLeft, topRight, bottomRight, bottomLeft} = actualBorderRadius;
+	const corners = [topLeft, topRight, bottomRight, bottomLeft];
+	const {left, top, right, bottom, width, height} = boundingRect;
+	const reverse = edge === 'outer';
+	// CSS keeps the radius when an inset curve crosses the opposite edge.
+	// roundRect would shrink all four corners to fit the smaller box.
+	const overflow =
+		edge !== 'clip' &&
+		corners.some(
+			({horizontal, vertical}) => horizontal > width || vertical > height,
 		);
-	} else {
-		drawRoundedRectPath({
-			ctx,
-			x: boundingRect.left,
-			y: boundingRect.top,
-			width: boundingRect.width,
-			height: boundingRect.height,
-			borderRadius: actualBorderRadius,
-		});
+	if (overflow && reverse && typeof ctx.roundRect === 'function') {
+		// An inset band can start partway through a curve. Intersect the
+		// corners individually, giving each enough room for its full arc.
+		for (const [i, {horizontal, vertical}] of corners.entries()) {
+			if (!horizontal || !vertical) continue;
+			const w = Math.max(width, horizontal);
+			const h = Math.max(height, vertical);
+			ctx.beginPath();
+			ctx.roundRect(
+				i === 1 || i === 2 ? right - w : left,
+				i >= 2 ? bottom - h : top,
+				w,
+				h,
+				corners.map((_, j) => (i === j ? {x: horizontal, y: vertical} : 0)),
+			);
+			ctx.clip();
+		}
+
+		ctx.beginPath();
+		ctx.rect(left, bottom, width, -height);
+		return;
 	}
 
+	if (
+		!overflow &&
+		typeof ctx.roundRect === 'function' &&
+		(reverse ||
+			corners.some(
+				(corner) => corner.horizontal !== 0 || corner.vertical !== 0,
+			))
+	) {
+		// A negative height reverses the path and swaps the top and bottom corners.
+		if (reverse) corners.reverse();
+		ctx.roundRect(
+			left,
+			reverse ? bottom : top,
+			width,
+			reverse ? -height : height,
+			corners.map(({horizontal, vertical}) => ({x: horizontal, y: vertical})),
+		);
+	} else {
+		// Keep the extended inner arcs within the outer edge of this band.
+		if (overflow && edge === 'inner') ctx.clip();
+		drawRoundedRectPath({
+			ctx,
+			x: left,
+			y: top,
+			width,
+			height,
+			startOffset: null,
+			borderRadius: actualBorderRadius,
+			appendToPath: true,
+		});
+	}
+}
+
+export function setBorderRadius({
+	zoom,
+	ctx,
+	rect,
+	borderRadius,
+	forceClipEvenWhenZero = false,
+	computedStyle,
+	backgroundClip,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	rect: DOMRect;
+	borderRadius: BorderRadiusCorners;
+	forceClipEvenWhenZero: boolean;
+	zoom: number;
+	computedStyle: CSSStyleDeclaration;
+	backgroundClip: string;
+}) {
+	if (
+		borderRadius.topLeft.horizontal === 0 &&
+		borderRadius.topLeft.vertical === 0 &&
+		borderRadius.topRight.horizontal === 0 &&
+		borderRadius.topRight.vertical === 0 &&
+		borderRadius.bottomRight.horizontal === 0 &&
+		borderRadius.bottomRight.vertical === 0 &&
+		borderRadius.bottomLeft.horizontal === 0 &&
+		borderRadius.bottomLeft.vertical === 0 &&
+		!forceClipEvenWhenZero
+	) {
+		return () => {};
+	}
+
+	ctx.save();
+
+	const boundingRect = getBoxBasedOnBackgroundClip(
+		rect,
+		computedStyle,
+		backgroundClip,
+		zoom,
+	);
+
+	ctx.beginPath();
+	appendRoundedBox({ctx, rect, boundingRect, borderRadius, edge: 'clip'});
 	ctx.clip();
 
 	return () => {

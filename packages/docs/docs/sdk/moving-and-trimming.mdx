@@ -1,0 +1,189 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-moving-and-trimming.png
+title: Moving and trimming layers
+sidebar_label: Moving and trimming
+crumb: SDK
+---
+
+In a timeline, a user moves a layer to another time and trims its start or its end. The SDK has no timeline component and does not report these gestures. Your application renders the layer and its handles, and turns a drag into a change of props.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+## What each gesture changes
+
+| Gesture              | Props that change                           |
+| -------------------- | ------------------------------------------- |
+| Move a layer in time | `from`                                      |
+| Trim the end         | `durationInFrames`                          |
+| Trim the start       | `from`, `durationInFrames` and `trimBefore` |
+
+At regular speed, trimming the start of a layer by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The layer then starts later and skips the part that was trimmed away. A [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`. Trimming its start changes `durationInFrames` and `trimBefore`, and the clips after it move.
+
+## Previewing and saving a move
+
+When a drag starts, call [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move). It returns whether the layers can be moved, and a function that calculates the result for every position of the pointer. The result respects the [limits](#limits) and includes the keyframes that move with the layers.
+
+While the user drags, show the result with [optimistic values](/docs/sdk/optimistic-updates). When the user releases, save it with the [codemods](/docs/codemods).
+
+```ts twoslash title="move-layers.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, TimelineLayerMove, SequenceNodePathInfo} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+// ---cut---
+import {applyCodemodChanges, updateEffectKeyframes, updateMultipleNodeProps, updateNodeKeyframes} from '@remotion/codemods';
+import type {TimelineLayerMoveResult} from '@remotion/sdk';
+
+// `distance` is how far the pointer moved, in pixels
+export const previewMove = (move: TimelineLayerMove & {canMove: true}, distance: number, pixelsPerFrame: number) => {
+  const result = move.getResult({
+    delta: Math.round(distance / pixelsPerFrame),
+    snapping: {pixelsPerFrame},
+  });
+  for (const value of [...result.optimisticValues, ...result.effectOptimisticValues]) {
+    controller.optimisticValues.set(value);
+  }
+
+  return result;
+};
+
+export const clearPreview = (result: TimelineLayerMoveResult) => {
+  for (const {nodePathInfo} of [...result.optimisticValues, ...result.effectOptimisticValues]) {
+    controller.optimisticValues.clear(nodePathInfo);
+  }
+};
+
+const getNode = ({sequenceSubscriptionKey}: SequenceNodePathInfo) => ({
+  filePath: sequenceSubscriptionKey.absolutePath,
+  nodePath: sequenceSubscriptionKey.nodePath,
+});
+
+export const saveMove = async (result: TimelineLayerMoveResult) => {
+  if (result.delta === 0) {
+    clearPreview(result);
+    return;
+  }
+
+  let project = getProject();
+  const {changes} = updateMultipleNodeProps({
+    project,
+    changes: result.propChanges.map(({nodePathInfo, key, value, defaultValue, schema}) => ({
+      node: getNode(nodePathInfo),
+      updates: [{key, value, defaultValue}],
+      schema,
+    })),
+  });
+  project = applyCodemodChanges(project, changes);
+
+  for (const {nodePathInfo, key, operation, schema} of result.keyframeChanges) {
+    const edit = updateNodeKeyframes({
+      project,
+      node: getNode(nodePathInfo),
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    });
+    project = applyCodemodChanges(project, edit.changes);
+  }
+
+  for (const {nodePathInfo, effectIndex, key, operation, schema} of result.effectKeyframeChanges) {
+    const edit = updateEffectKeyframes({
+      project,
+      effect: {...getNode(nodePathInfo), effectIndex},
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    });
+    project = applyCodemodChanges(project, edit.changes);
+  }
+
+  await commit(project);
+  clearPreview(result);
+};
+```
+
+`getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example). All changes of a move are saved with one `commit()`, so that they are one [undo step](/docs/sdk/undo-redo). If the user cancels the drag, call `clearPreview()`.
+
+`videoConfig` lets the codemods move keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config), for example `interpolate(frame, [0, 2 * fps], [0, 1])`.
+
+## Previewing and saving a trim
+
+To trim the start or the end, call [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) with the dragged `edge` when a drag starts. Like `getTimelineLayerMove()`, it returns whether the layers can be trimmed, and a function that calculates the limited values to preview and the changes to save for every position of the pointer. [Its page](/docs/sdk/get-timeline-layer-trim) shows how to preview and save them.
+
+## Layers that cannot be moved or trimmed
+
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved or trimmed. Only offer a gesture if `canMove`, `canTrimStart` or `canTrimEnd` is `true` for it. A gesture is not possible for example if:
+
+- The layer is not linked to its source code.
+- The layer is a [`<Track>`](/docs/track).
+- The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
+
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) also return a `reason`, a code that an application can turn into a text.
+
+## Limits
+
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) keep moved and trimmed layers inside their limits. For other changes of the timing, such as a duration that the user types into a field, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
+
+| Limit                               | How it is known                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| The composition                     | `compositionDurationInFrames`                                                                                            |
+| The enclosing layer                 | `track.parentVisibleStart` and `track.parentVisibleEnd`. For a layer at the top level they are `0` and `null`.           |
+| The neighbours in the same row      | The clips with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
+| The length of a video or audio file | `getMediaDurationInSeconds()`, see [below](#the-length-of-the-media)                                                     |
+
+This function keeps a new duration of a layer, for example one that the user types into a field, from going below the shortest allowed duration.
+
+```ts twoslash title="clamp-duration.ts"
+// @moduleResolution: bundler
+import type {EditorController, EditorSequencePropStatusResolver, EditorLayer} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getSequencePropStatuses: EditorSequencePropStatusResolver;
+declare const mediaDurations: Map<string, number>;
+// ---cut---
+import {getEditorSequenceTimingLimits} from '@remotion/sdk';
+
+// `duration` is the one that a drag asks for, in frames of the enclosing layer
+export const getDurationProp = (track: EditorLayer, duration: number, compositionDurationInFrames: number) => {
+  const limits = getEditorSequenceTimingLimits({
+    track,
+    tracks: controller.layers.getSnapshot(),
+    sequences: controller.layers.getSequences(),
+    compositionDurationInFrames,
+    getSequencePropStatuses,
+    getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
+  });
+  if (!limits) {
+    return null;
+  }
+
+  return limits.getSourceDuration(Math.max(limits.minimumDuration, duration));
+};
+```
+
+- `limits.getSourceDuration()` converts the duration to the new `durationInFrames` prop.
+- A new `from` cannot be lower than `minimumFrom`. A later `from` that keeps the end also shortens the layer, so `from` cannot be later than the end of the layer minus `minimumDuration`.
+- The limits of `from` and of the duration allow the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
+- `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
+
+### The length of the media
+
+A video or audio layer cannot show more than its file contains, but the SDK does not know how long the file is. Read the duration of `track.sequence.src` yourself, for example with [Mediabunny](/docs/mediabunny/metadata), and return it in seconds from `getMediaDurationInSeconds()`.
+
+While the function returns `null`, the end of the file does not limit the layer. This limit does not apply to a layer that loops.
+
+## See also
+
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
+- [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim)
+- [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
+- [Layers](/docs/sdk/layers)
+- [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)
+- [Turning changes into code](/docs/sdk/applying-changes)
+- [Optimistic updates](/docs/sdk/optimistic-updates)
+- [Getting metadata from a video](/docs/mediabunny/metadata)

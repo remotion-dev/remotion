@@ -9,6 +9,7 @@ Mark each gate as passed, failed, or not run. An existing upstream failure needs
 - [ ] Pin the Chromium source commit, V8 revision, patches, GN arguments, and toolchain. Check `is_debug = false`, `dcheck_always_on = false`, proprietary codecs, and the intended ANGLE backends in the resolved build configuration.
 - [ ] Verify the six Remotion archives: Linux x64/ARM64, Amazon Linux x64/ARM64, macOS ARM64, and Windows x64. The Amazon Linux x64 browser archive is used by environments such as Vercel with a separately patched compositor; unmodified Amazon Linux 2023 x64 is unsupported. Verify the stock macOS Intel download separately.
 - [ ] Download the published artifacts, verify SHA-256, byte size, ZIP integrity, top-level directory, executable name/permissions, and runtime libraries against `BrowserFetcher`. Run macOS code-signature verification.
+- [ ] Update [artifacts.json](artifacts.json) and the [renderer versions and URLs](../renderer/src/browser/chrome-version.ts). Run `bun run update-checksums` from the repository root and commit the updated [checksums page](../docs/docs/miscellaneous/checksums.mdx) with the upgrade.
 - [ ] Use a clean Remotion cache to exercise download, extraction, version markers, and launch. Upgrade an existing cache as well. Rebuilt binaries of the same Chrome version need a new cache marker. Check Windows filenames and paths with spaces.
 - [ ] Run the packaged executable and record its actual version. Do not infer it from an archive filename, source constant, or layer description.
 - [ ] Preserve the previous archives and layer ARNs for rollback.
@@ -96,7 +97,7 @@ See the [Vercel API documentation](../docs/docs/vercel/index.mdx).
 ## 7. Chrome-for-Testing and stock fallbacks
 
 - [ ] Verify the exact version in Google's [download manifest](https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json). HEAD-check both `chrome` and `chrome-headless-shell` for Linux x64/ARM64, macOS x64/ARM64, and Windows x64.
-- [ ] Install through the public renderer API or a render with `--chrome-mode=chrome-for-testing`, then run the testbed on each native platform. Confirm the selected executable/version in logs. As of this checklist, `remotion browser ensure --chrome-mode=...` does not forward that option; do not mistake its headless-shell success for a Chrome-for-Testing test.
+- [ ] Install through the public renderer API or `remotion browser ensure --chrome-mode=chrome-for-testing`, then run the testbed with the same mode on each native platform. Confirm the selected executable and version in the render logs.
 - [ ] Confirm ordinary screenshot capture works without the private CDP methods. Shared-memory support is not required for stock Chrome.
 - [ ] Test an explicit stock headless-shell version override and the macOS Intel route. Verify launch, codecs, HTML-in-canvas, and output, not just HTTP availability. Older-glibc browser launches are diagnostics, not evidence of supported rendering.
 

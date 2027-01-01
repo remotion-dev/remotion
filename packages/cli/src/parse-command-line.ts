@@ -1,26 +1,26 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {Config} from './config';
-import {parsedCli} from './parsed-cli';
+import {removedCliFlags} from './parsed-cli';
 
-const {licenseKeyOption} = BrowserSafeApis.options;
+const {doubleClickActionOption, licenseKeyOption} = BrowserSafeApis.options;
 
-export const parseCommandLine = () => {
-	if (parsedCli['experimental-rspack'] !== undefined) {
-		throw new Error(
-			'The --experimental-rspack flag has been removed. Use --rspack from now on.',
-		);
+export const parseCommandLine = (commandLine: Record<string, unknown>) => {
+	for (const [flag, message] of removedCliFlags) {
+		if (flag === 'png' ? commandLine[flag] : commandLine[flag] !== undefined) {
+			throw new Error(message);
+		}
 	}
 
-	if (parsedCli.png) {
-		throw new Error(
-			'The --png flag has been removed. Use --sequence --image-format=png from now on.',
-		);
+	if (commandLine[doubleClickActionOption.cliFlag] !== undefined) {
+		doubleClickActionOption.getValue({commandLine});
 	}
 
-	const {value: licenseKey, source} = licenseKeyOption.getValue({
-		commandLine: parsedCli,
-	});
-	if (source === 'cli' && licenseKey?.startsWith('rm_pub_')) {
+	const {value: licenseKey, source} = licenseKeyOption.getValue({commandLine});
+	if (
+		source === 'cli' &&
+		typeof licenseKey === 'string' &&
+		licenseKey.startsWith('rm_pub_')
+	) {
 		Config.setPublicLicenseKey(licenseKey);
 	}
 };

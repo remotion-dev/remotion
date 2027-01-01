@@ -1,0 +1,122 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-studio-markers.png
+title: Markers
+crumb: 'Remotion Studio'
+---
+
+import {StudioRecording} from './StudioRecording';
+
+# Markers<AvailableFrom v="4.0.550" />
+
+Add markers to your composition to keep notes of what's happening at a specific time.  
+Agents and other people you share your Remotion project with can see markers too.
+
+Markers are also saved to your codebase as [`<Marker>`](/docs/marker) elements.
+
+## Add a marker
+
+Move the playhead to the frame that you want to mark.  
+Then press <kbd>M</kbd>, or right-click on the timeline ticks to add a marker.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/add-marker-d5254bd45fab.mp4"
+  label="Right-clicking the timeline ruler and choosing Add marker in Remotion Studio"
+  width={1280}
+  height={720}
+/>
+
+## Add a comment
+
+In the inspector on the right-hand side of the Studio, enter a comment explaining why you set a marker.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/add-marker-comment-5c42184fde13.mp4"
+  label="Replacing “volume” with “sound” in a marker comment using the Remotion Studio inspector"
+  width={1280}
+  height={720}
+/>
+
+## Colors
+
+You can give markers different colors.  
+To quickly change a color, right-click a marker and select one of the presets.  
+In the Inspector of a marker, you can also give it an arbitrary color.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/marker-colors-e914c6546b86.mp4"
+  label="Changing a timeline marker from blue to yellow using a color preset in Remotion Studio"
+  width={1280}
+  height={720}
+/>
+
+## Multi-selection
+
+In the [Studio](/docs/studio), hold <kbd>Shift</kbd> or <kbd>Cmd/Ctrl</kbd> while clicking to select multiple markers.  
+You can move and delete multiple markers at once.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/select-markers-64058a883429.mp4"
+  label="Adding a second marker to the selection and dragging both markers together in Remotion Studio"
+  width={1280}
+  height={720}
+/>
+
+## Range markers
+
+By default, a marker is positioned at a specific time in a timeline.  
+You can give a marker also a duration, so it spans a range in your timeline.
+
+To convert a marker to a range marker, right-click it and select "Convert to range".  
+You can then drag either end.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/range-markers-4f37a91eec37.mp4"
+  label="Converting a point marker to a range and dragging its right edge in Remotion Studio"
+  width={1280}
+  height={720}
+/>
+
+## Drawing a range marker
+
+Right-click the timeline ticks and drag to set a range marker.  
+If the start point is close to the playhead, it is magnetic to it, so place the playhead first for precision.  
+As you drag, you also seek, so you can also precisely find the end point. Release the mouse at your desired end point.
+
+<StudioRecording
+  src="https://remotion.media/studio-markers/docs/draw-range-marker-42ba67d21433.mp4"
+  label="Drawing a range marker by right-clicking and dragging along the timeline ruler in Remotion Studio"
+  width={1280}
+  height={720}
+/>
+
+## Undo
+
+Since each change is saved to your code, regular undo and redo rules apply.  
+Press <kbd>Cmd/Ctrl</kbd>+<kbd>Z</kbd> to undo it.
+
+## Agentically
+
+Agents have 2 ways to see markers:
+
+- By seeing them in the code as [`<Marker>`](/docs/marker) instances
+- If you agent supports it, they can get a list through [WebMCP](/docs/agents/webmcp).
+
+This is useful because you can leave multiple markers and ask your agent to remove them in a loop:
+
+<SuggestedPrompt prompt="/remotion-best-practices Keep resolving my comments until no markers are left" />
+
+## Programmatically
+
+Each marker is just a [`<Marker>`](/docs/marker) instance in the code.  
+You can define the time, duration, color and content of a marker in the code.  
+The props should have hardcoded values, otherwise interactivity in the Studio may be disabled.
+
+## SDK
+
+The [SDK markers guide](/docs/sdk/markers) shows how to display and edit markers in your own Remotion editor.
+
+## See also
+
+- [`<Marker>`](/docs/marker)
+- [Keyboard shortcuts](/docs/studio/shortcuts)
+- [WebMCP](/docs/agents/webmcp)

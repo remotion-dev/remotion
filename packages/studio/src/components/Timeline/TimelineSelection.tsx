@@ -1,17 +1,17 @@
 import type {
-	CanvasSelectionInteraction,
-	CanvasSelectionItem,
-	CanvasSelectionSnapshot,
+	EditorSelectionInteraction,
+	EditorSelectionItem,
+	EditorSelectionSnapshot,
 } from '@remotion/sdk';
 import {
-	CanvasInternals,
-	getCanvasSelectionItemKey,
-	useCanvasSelection,
+	EditorInternals,
+	getEditorSelectionItemKey,
+	remapEditorSelection,
+	useEditorSelection,
 } from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type SequenceNodePathMutation,
-	type SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -47,16 +47,12 @@ import {
 } from '../../helpers/colors';
 import {
 	invalidateDuplicatedElementSelection,
-	setDuplicationSelectionComposition,
+	setActiveDuplicationTab,
 } from '../../helpers/duplicated-element-selection';
-import {
-	invalidateEffectDeletionSelection,
-	getEffectDeletionSelectionRevision,
-} from '../../helpers/effect-deletion-state';
 import {cancelActivePointerSessions} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isStudioInteractivityEnabled,
@@ -74,10 +70,18 @@ import {
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
 import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
+import {
+	advanceTimelineSelectionRevision,
+	getTimelineSelectionRevision,
+} from '../../helpers/timeline-selection-revision';
 import {useBreakpoint} from '../../helpers/use-breakpoint';
 import {useKeybinding} from '../../helpers/use-keybinding';
 import {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../../helpers/use-responsive-sidebar-status';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
+import {
+	ActivePanelContext,
+	EditorPanelContext,
+} from '../../state/editor-panels';
 import {SidebarContext} from '../../state/sidebar';
 import {useZIndex} from '../../state/z-index';
 import {
@@ -89,24 +93,22 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
-import {selectOptionsSidebarInspectorPanel} from '../options-sidebar-tabs';
 import {
 	getNodeCanEditEasing,
 	getNodeHasKeyframes,
 	getNodeKeyframes,
 } from './get-node-keyframes';
 import {getParentTimelineSelection} from './get-parent-timeline-selection';
-import {getCurrentFrame} from './imperative-state';
+import {getKeyframeSegments} from './get-timeline-keyframes';
 import {
 	filterTimelineExpandedTree,
 	getSelectedTimelineExpandedRowKeys,
 	isTimelineExpandedNodeSelected,
 } from './timeline-expanded-filter';
-import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	EDGE_SCROLL_VERTICAL_INCREMENT,
 	SCROLL_INCREMENT,
-	startTimelineEdgeAutoScroll,
 } from './timeline-scroll-logic';
 import {TimelineClipboardKeybindings} from './TimelineClipboardKeybindings';
 import {TimelineDeleteKeybindings} from './TimelineDeleteKeybindings';
@@ -115,18 +117,17 @@ import {TimelineWidthContext} from './TimelineWidthProvider';
 
 const {
 	EMPTY_CANVAS_SELECTION,
-	getCanvasSelectionAfterInteraction,
-	getCanvasSequenceSelectionKey,
-	getKeyframeSegments,
-	useCanvasSelectionController,
-} = CanvasInternals;
+	getEditorSelectionAfterInteraction,
+	getEditorSequenceSelectionKey,
+	useEditorSelectionController,
+} = EditorInternals;
 
 const emptyDragOverrideSnapshot = {};
 const getDragOverrideSnapshot = (overrides: Record<string, unknown>): object =>
 	Object.keys(overrides).length === 0 ? emptyDragOverrideSnapshot : overrides;
 
 type SelectableTrackCache = {
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly expanded: boolean;
 	readonly dragOverride: object | null;
 	readonly effectOverrides: readonly object[];
@@ -201,14 +202,54 @@ export const getTimelineRowHighlightBackground = ({
 export const TIMELINE_BACKGROUND = TIMELINE_BACKGROUND_COLOR;
 export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
-export type TimelineSelection = CanvasSelectionItem;
+export type TimelineSelection = EditorSelectionItem;
+
+export type TimelineKeyframeSelection = Extract<
+	TimelineSelection,
+	{type: 'keyframe'}
+>;
 
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
 	{type: 'easing'}
 >;
 
-export type TimelineSelectionInteraction = CanvasSelectionInteraction;
+export type TimelineSelectionInteraction = EditorSelectionInteraction;
+
+// Selecting a timeline item ends a text highlight, so that copying copies the
+// item and not text that was highlighted before.
+const clearTextHighlight = () => {
+	const {activeElement} = document;
+	if (
+		activeElement instanceof HTMLInputElement ||
+		activeElement instanceof HTMLTextAreaElement ||
+		(activeElement instanceof HTMLElement && activeElement.isContentEditable)
+	) {
+		return;
+	}
+
+	window.getSelection()?.removeAllRanges();
+};
+
+export const getTimelineSelectionInteraction = ({
+	shiftKey,
+	metaKey,
+	ctrlKey,
+}: {
+	readonly shiftKey: boolean;
+	readonly metaKey: boolean;
+	readonly ctrlKey: boolean;
+}): TimelineSelectionInteraction => {
+	if (shiftKey) {
+		return {mode: 'range'};
+	}
+
+	if (metaKey || ctrlKey) {
+		return {mode: 'toggle'};
+	}
+
+	return {mode: 'replace'};
+};
 
 export const isTimelineSelectionModifierEvent = ({
 	shiftKey,
@@ -238,7 +279,7 @@ export const shouldSelectTimelineRowOnPointerDown = ({
 	);
 };
 
-export type TimelineSelectionState = CanvasSelectionSnapshot;
+export type TimelineSelectionState = EditorSelectionSnapshot;
 
 export const EMPTY_TIMELINE_SELECTION_STATE: TimelineSelectionState =
 	EMPTY_CANVAS_SELECTION;
@@ -258,7 +299,7 @@ export type TimelineMarqueeSelectionCandidate = {
 };
 
 export const getTimelineSelectionAfterInteraction =
-	getCanvasSelectionAfterInteraction;
+	getEditorSelectionAfterInteraction;
 
 export const getAvailableTimelineSelectionState = ({
 	availableKeys,
@@ -478,11 +519,13 @@ export const extendTimelineMarqueeSelection = ({
 
 type TimelineSelectionContextValue = {
 	readonly canSelect: boolean;
+	readonly getPanelSelectionRevision: () => number;
 	readonly inspectorRevealRequest: TimelineSelectionRevealRequest | null;
 	readonly revealRequest: TimelineSelectionRevealRequest | null;
 	readonly consumeRevealRequest: (token: number) => void;
 	readonly consumeInspectorRevealRequest: (token: number) => void;
 	readonly selectedItems: readonly TimelineSelection[];
+	readonly getSnapshot: () => TimelineSelectionState;
 	readonly isSelected: (item: TimelineSelection) => boolean;
 	readonly selectItem: (
 		item: TimelineSelection,
@@ -509,11 +552,13 @@ type TimelineSelectionContextValue = {
 
 const defaultTimelineSelectionContextValue: TimelineSelectionContextValue = {
 	canSelect: false,
+	getPanelSelectionRevision: () => 0,
 	inspectorRevealRequest: null,
 	revealRequest: null,
 	consumeRevealRequest: () => undefined,
 	consumeInspectorRevealRequest: () => undefined,
 	selectedItems: [],
+	getSnapshot: () => EMPTY_TIMELINE_SELECTION_STATE,
 	isSelected: () => false,
 	selectItem: () => undefined,
 	selectItems: () => undefined,
@@ -535,10 +580,10 @@ type TimelineRowSelectionContextValue = Pick<
 	TimelineSelectionContextValue,
 	| 'canSelect'
 	| 'clearSelection'
+	| 'getSnapshot'
 	| 'registerMarqueeSelectableItem'
 	| 'selectItem'
 > & {
-	readonly getSnapshot: () => TimelineSelectionState;
 	readonly subscribe: (listener: () => void) => () => void;
 };
 
@@ -578,59 +623,14 @@ type TimelineSelectionRevealRequest = {
 	readonly token: number;
 };
 
-const parseEffectIndex = (effectIndex: string): number | null => {
-	const parsed = Number(effectIndex);
-	if (!Number.isInteger(parsed) || parsed < 0) {
-		return null;
-	}
+const {getTimelineSelectionFromNodePathInfo: getSelectionFromNodePathInfo} =
+	EditorInternals;
 
-	return parsed;
-};
-
-export const getTimelineSelectionFromNodePathInfo = (
+export const getTimelineSelectionFromNodePathInfo: (
 	nodePathInfo: SequenceNodePathInfo | null,
-): TimelineSelection | null => {
-	if (nodePathInfo === null) {
-		return null;
-	}
+) => TimelineSelection | null = getSelectionFromNodePathInfo;
 
-	const {auxiliaryKeys} = nodePathInfo;
-	if (auxiliaryKeys.length === 0) {
-		return {type: 'sequence', nodePathInfo};
-	}
-
-	if (auxiliaryKeys.length === 2 && auxiliaryKeys[0] === 'controls') {
-		return {type: 'sequence-prop', nodePathInfo, key: auxiliaryKeys[1]};
-	}
-
-	if (auxiliaryKeys.length === 1 && auxiliaryKeys[0] === 'effects') {
-		return {type: 'sequence-all-effects', nodePathInfo};
-	}
-
-	if (auxiliaryKeys[0] === 'effects') {
-		const effectIndex = parseEffectIndex(auxiliaryKeys[1]);
-		if (effectIndex === null) {
-			return null;
-		}
-
-		if (auxiliaryKeys.length === 2) {
-			return {type: 'sequence-effect', nodePathInfo, i: effectIndex};
-		}
-
-		if (auxiliaryKeys.length === 3) {
-			return {
-				type: 'sequence-effect-prop',
-				nodePathInfo,
-				i: effectIndex,
-				key: auxiliaryKeys[2],
-			};
-		}
-	}
-
-	return null;
-};
-
-export const getTimelineSelectionKey = getCanvasSelectionItemKey;
+export const getTimelineSelectionKey = getEditorSelectionItemKey;
 
 const multiSelectedSequenceNodePathInfosByItems = new WeakMap<
 	readonly TimelineSelection[],
@@ -657,23 +657,41 @@ export const getMultiSelectedSequenceNodePathInfos = (
 	return nodePathInfos;
 };
 
-const selectedKeysByItems = new WeakMap<
+type TimelineSelectionIndex = {
+	readonly keys: ReadonlySet<string>;
+	readonly markers: readonly Extract<TimelineSelection, {type: 'marker'}>[];
+};
+
+const selectionIndexByItems = new WeakMap<
 	readonly TimelineSelection[],
-	ReadonlySet<string>
+	TimelineSelectionIndex
 >();
 
-const getTimelineSelectedKeys = (
+export const getTimelineSelectionIndex = (
 	selectedItems: readonly TimelineSelection[],
-): ReadonlySet<string> => {
-	const cached = selectedKeysByItems.get(selectedItems);
+): TimelineSelectionIndex => {
+	const cached = selectionIndexByItems.get(selectedItems);
 	if (cached !== undefined) {
 		return cached;
 	}
 
-	// Share membership checks across rows without retaining old selections.
-	const keys = new Set(selectedItems.map(getTimelineSelectionKey));
-	selectedKeysByItems.set(selectedItems, keys);
-	return keys;
+	// Share the same marker targets across inspector rows and timeline flags.
+	const keys = new Set<string>();
+	const markers: Extract<TimelineSelection, {type: 'marker'}>[] = [];
+	for (const item of selectedItems) {
+		keys.add(getTimelineSelectionKey(item));
+		if (!EditorInternals.isMarkerSelection(item)) continue;
+
+		const marker = EditorInternals.getOwningMarker(item);
+		markers.push(marker);
+		if (item.type === 'marker-prop') {
+			keys.add(getTimelineSelectionKey(marker));
+		}
+	}
+
+	const index = {keys, markers};
+	selectionIndexByItems.set(selectedItems, index);
+	return index;
 };
 
 const containedRowsByItems = new WeakMap<
@@ -762,7 +780,7 @@ const timelineRowContainsSelection = (
 };
 
 export const getSelectableTimelineSequenceSelections = (
-	tracks: readonly Pick<TimelineTrackData, 'nodePathInfo'>[],
+	tracks: readonly Pick<EditorLayer, 'nodePathInfo'>[],
 ): TimelineSelection[] => {
 	return tracks.flatMap((track): TimelineSelection[] => {
 		if (
@@ -790,7 +808,7 @@ const getSelectableTimelineItemsForTrack = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedRowKeys: ReadonlySet<string>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const {nodePathInfo} = track;
@@ -903,7 +921,7 @@ export const getSelectableTimelineItems = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedItems: readonly TimelineSelection[];
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const selectedRowKeys = getSelectedTimelineExpandedRowKeys(selectedItems);
@@ -920,10 +938,10 @@ export const getSelectableTimelineItems = ({
 	);
 };
 
-export const getTimelineSequenceSelectionKey = getCanvasSequenceSelectionKey;
+export const getTimelineSequenceSelectionKey = getEditorSequenceSelectionKey;
 
 export const TimelineSelectAllKeybindings: React.FC<{
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({timeline}) => {
 	const keybindings = useKeybinding();
 	const canSelect = useTimelineSelectionCanSelect();
@@ -1001,8 +1019,10 @@ const TimelineEscapeKeybindings: React.FC = () => {
 
 export const TimelineSelectableItemsProvider: React.FC<{
 	readonly children: React.ReactNode;
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({children, timeline}) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -1012,7 +1032,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 	const {selectedItems} = useTimelineSelection();
 	const previousSelectionRef = useRef<{
 		readonly optimisticEffects: typeof optimisticEffects;
-		readonly timeline: readonly TimelineTrackData[];
+		readonly timeline: readonly EditorLayer[];
 		readonly propStatuses: PropStatuses;
 		readonly selectedItems: readonly TimelineSelection[];
 		readonly getIsExpanded: GetIsExpanded;
@@ -1142,6 +1162,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 		propStatuses,
 		selectedItems,
 		timeline,
+		getCurrentFrame,
 	]);
 	useLayoutEffect(() => {
 		previousSelectionRef.current = selection;
@@ -1162,14 +1183,26 @@ export const TimelineSelectionProvider: React.FC<{
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const timelineSelectionScope =
 		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const active = useContext(ActivePanelContext);
+	const tabId = useContext(EditorPanelContext)?.selected?.tabId ?? null;
 	useLayoutEffect(() => {
-		setDuplicationSelectionComposition(timelineSelectionScope);
-		invalidateEffectDeletionSelection();
+		if (!active) return;
+		setActiveDuplicationTab(timelineSelectionScope === null ? null : tabId);
+		return () => setActiveDuplicationTab(null);
+	}, [active, tabId, timelineSelectionScope]);
+
+	const panelRevision = useRef(0);
+	const getPanelSelectionRevision = useCallback(
+		() => panelRevision.current,
+		[],
+	);
+	useLayoutEffect(() => {
+		panelRevision.current = advanceTimelineSelectionRevision();
 		return () => {
-			setDuplicationSelectionComposition(null);
-			invalidateEffectDeletionSelection();
+			if (tabId !== null) invalidateDuplicatedElementSelection(tabId);
+			panelRevision.current = advanceTimelineSelectionRevision();
 		};
-	}, [timelineSelectionScope]);
+	}, [tabId]);
 	const {expandParentTracks} = useContext(ExpandedTracksSetterContext);
 	const {setRightSidebarTemporaryExpansion, sidebarCollapsedStateRight} =
 		useContext(SidebarContext);
@@ -1180,15 +1213,15 @@ export const TimelineSelectionProvider: React.FC<{
 			window.remotion_isReadOnlyStudio);
 	const keyframeOperationsAvailable = canUseKeyframeOperations();
 	const effectOperationsAvailable = canUseEffectOperations();
-	const selectionController = useCanvasSelectionController();
-	const selectionState = useCanvasSelection(selectionController);
+	const selectionController = useEditorSelectionController();
+	const selectionState = useEditorSelection(selectionController);
 	const {clearEffectDragOverrides} = useContext(
 		Internals.VisualModeSettersContext,
 	);
 	useLayoutEffect(() => {
 		let previous = Internals.OptimisticEffects.getSnapshot();
 		let restore: {
-			snapshot: CanvasSelectionSnapshot;
+			snapshot: EditorSelectionSnapshot;
 			effects: typeof previous;
 			revision: number;
 		} | null = null;
@@ -1230,10 +1263,13 @@ export const TimelineSelectionProvider: React.FC<{
 					return item;
 				const key = nodeKey(item.nodePathInfo.sequenceSubscriptionKey);
 				const next = current.find((entry) => nodeKey(entry.nodePath) === key);
-				const old = from.find((entry) => nodeKey(entry.nodePath) === key);
 				if (!next) return item;
+				// A node without an earlier entry had the effects of its source until now
+				const oldItems =
+					from.find((entry) => nodeKey(entry.nodePath) === key)?.items ??
+					next.compiledItems;
 				if (item.nodePathInfo.auxiliaryKeys.length < 2) {
-					if (next.items.length > 0 || !old?.items.length) return item;
+					if (next.items.length > 0 || !oldItems.length) return item;
 					removed = true;
 					return {
 						type: 'sequence',
@@ -1242,7 +1278,6 @@ export const TimelineSelectionProvider: React.FC<{
 				}
 
 				const index = Number(item.nodePathInfo.auxiliaryKeys[1]);
-				const oldItems = old?.items ?? next.compiledItems;
 				const id = oldItems[index]?.id;
 				if (!id) return item;
 				let nextIndex = next.items.findIndex((effect) => effect.id === id);
@@ -1309,7 +1344,7 @@ export const TimelineSelectionProvider: React.FC<{
 					: {...item, nodePathInfo};
 			};
 
-			if (restore && restore.revision !== getEffectDeletionSelectionRevision())
+			if (restore && restore.revision !== getTimelineSelectionRevision())
 				restore = null;
 			let selectedItems = snapshot.selectedItems.map(
 				(item) => remapItem(item, previous)!,
@@ -1318,8 +1353,20 @@ export const TimelineSelectionProvider: React.FC<{
 			if (removed && !restore)
 				restore = {
 					snapshot,
-					effects: previous,
-					revision: getEffectDeletionSelectionRevision(),
+					// Keep the source effects, as compiledItems changes after a save
+					effects: [
+						...previous,
+						...current
+							.filter(
+								(entry) =>
+									!previous.some(
+										(candidate) =>
+											nodeKey(candidate.nodePath) === nodeKey(entry.nodePath),
+									),
+							)
+							.map((entry) => ({...entry, items: entry.compiledItems})),
+					],
+					revision: getTimelineSelectionRevision(),
 				};
 			if (restore) {
 				removed = false;
@@ -1391,6 +1438,7 @@ export const TimelineSelectionProvider: React.FC<{
 						(item.type === 'sequence-effect' ||
 							item.type === 'sequence-all-effects')) ||
 					item.type === 'sequence' ||
+					item.type === 'marker' ||
 					item.type === 'guide')
 			);
 		},
@@ -1496,7 +1544,7 @@ export const TimelineSelectionProvider: React.FC<{
 	}, [selectionController, timelineSelectionScope]);
 
 	const selectedKeys = useMemo(
-		() => getTimelineSelectedKeys(availableSelectedItems),
+		() => getTimelineSelectionIndex(availableSelectedItems).keys,
 		[availableSelectedItems],
 	);
 
@@ -1510,10 +1558,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const selectItem = useCallback(
 		(
 			item: TimelineSelection,
-			interaction: TimelineSelectionInteraction = {
-				shiftKey: false,
-				toggleKey: false,
-			},
+			interaction: TimelineSelectionInteraction = {mode: 'replace'},
 			allSelectableItems: readonly TimelineSelection[] = [],
 			options: TimelineSelectionOptions = {},
 		) => {
@@ -1521,10 +1566,10 @@ export const TimelineSelectionProvider: React.FC<{
 				return;
 			}
 
-			invalidateDuplicatedElementSelection();
-			invalidateEffectDeletionSelection();
+			invalidateDuplicatedElementSelection(tabId);
+			panelRevision.current = advanceTimelineSelectionRevision();
+			clearTextHighlight();
 
-			selectOptionsSidebarInspectorPanel();
 			expandParentsForSelectionItem(item);
 			if (options.reveal) {
 				requestRevealSelectionItem(item);
@@ -1543,10 +1588,15 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			selectionScope.current = timelineSelectionScope;
-			selectionController.select(item, interaction, allSelectableItems);
+			selectionController.select({
+				item,
+				mode: interaction.mode,
+				allSelectableItems,
+			});
 		},
 		[
 			canSelectItem,
+			tabId,
 			expandParentsForSelectionItem,
 			requestRevealSelectionItemInInspector,
 			requestRevealSelectionItem,
@@ -1564,11 +1614,10 @@ export const TimelineSelectionProvider: React.FC<{
 				return;
 			}
 
-			invalidateDuplicatedElementSelection();
-			invalidateEffectDeletionSelection();
-
+			invalidateDuplicatedElementSelection(tabId);
+			panelRevision.current = advanceTimelineSelectionRevision();
 			if (items.length > 0) {
-				selectOptionsSidebarInspectorPanel();
+				clearTextHighlight();
 			}
 
 			selectionScope.current = timelineSelectionScope;
@@ -1589,6 +1638,7 @@ export const TimelineSelectionProvider: React.FC<{
 		},
 		[
 			canSelectItem,
+			tabId,
 			expandParentsForSelectionItems,
 			requestRevealSelectionItemInInspector,
 			requestRevealSelectionItem,
@@ -1661,13 +1711,13 @@ export const TimelineSelectionProvider: React.FC<{
 	}, [canSelectItem]);
 
 	const clearSelection = useCallback(() => {
-		invalidateDuplicatedElementSelection();
-		invalidateEffectDeletionSelection();
+		invalidateDuplicatedElementSelection(tabId);
+		panelRevision.current = advanceTimelineSelectionRevision();
 		selectionScope.current = null;
 		setInspectorRevealRequest(null);
 		setRevealRequest(null);
 		selectionController.clear();
-	}, [selectionController]);
+	}, [selectionController, tabId]);
 
 	const stepBackSelection = useCallback(
 		(preserveTopLevel: boolean) => {
@@ -1677,7 +1727,9 @@ export const TimelineSelectionProvider: React.FC<{
 				while (parent !== null) {
 					if (
 						canSelectItem(parent) &&
-						(!preserveTopLevel || parent.type === 'sequence')
+						(!preserveTopLevel ||
+							parent.type === 'sequence' ||
+							parent.type === 'marker')
 					) {
 						break;
 					}
@@ -1721,104 +1773,21 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const remapSelectionNodePaths = useCallback(
 		(mutations: readonly SequenceNodePathMutation[]) => {
-			const remappingIndexes = new Map<
-				SequenceNodePathMutation['files'][number],
-				{
-					nextIndex: number;
-					byOldPath: Map<string, SequenceNodePathRemapping>;
-				}
-			>();
-			const remapItem = (
-				item: TimelineSelection | null,
-			): TimelineSelection | null => {
-				if (item === null || item.type === 'guide') {
-					return item;
-				}
-
-				const {sequenceSubscriptionKey} = item.nodePathInfo;
-				let {nodePath} = sequenceSubscriptionKey;
-				let wasRemapped = false;
-
-				for (const mutation of mutations) {
-					const file = mutation.files.find(
-						(candidate) =>
-							candidate.absolutePath === sequenceSubscriptionKey.absolutePath,
-					);
-					if (!file) {
-						continue;
-					}
-
-					const nodePathString = JSON.stringify(nodePath);
-					let index = remappingIndexes.get(file);
-					if (index === undefined) {
-						index = {nextIndex: 0, byOldPath: new Map()};
-						remappingIndexes.set(file, index);
-					}
-
-					let remapping = index.byOldPath.get(nodePathString);
-					// Share each scanned prefix across selected items and the anchor.
-					while (
-						remapping === undefined &&
-						index.nextIndex < file.remappings.length
-					) {
-						const candidate = file.remappings[index.nextIndex++];
-						if (candidate.oldNodePath === null) {
-							continue;
-						}
-
-						const oldPath = JSON.stringify(candidate.oldNodePath);
-						// Keep the original first-match behavior for duplicate paths.
-						if (!index.byOldPath.has(oldPath)) {
-							index.byOldPath.set(oldPath, candidate);
-						}
-
-						if (oldPath === nodePathString) {
-							remapping = candidate;
-						}
-					}
-
-					if (!remapping) {
-						continue;
-					}
-
-					wasRemapped = true;
-					if (remapping.newNodePath === null) {
-						return null;
-					}
-
-					nodePath = remapping.newNodePath;
-				}
-
-				if (!wasRemapped) {
-					return item;
-				}
-
-				return {
-					...item,
-					nodePathInfo: {
-						...item.nodePathInfo,
-						sequenceSubscriptionKey: {
-							...sequenceSubscriptionKey,
-							nodePath,
-						},
-					},
-				};
-			};
-
-			const snapshot = selectionController.getSnapshot();
-			const selectedItems = snapshot.selectedItems
-				.map(remapItem)
-				.filter((item): item is TimelineSelection => item !== null);
-			const anchor = remapItem(snapshot.anchor);
-
-			if (
-				selectedItems.some(
-					(item, index) => item !== snapshot.selectedItems[index],
-				) ||
-				selectedItems.length !== snapshot.selectedItems.length ||
-				anchor !== snapshot.anchor
-			) {
-				selectionController.setSnapshot({selectedItems, anchor});
+			const selection = selectionController.getSnapshot();
+			const nextSelection = remapEditorSelection({
+				selection,
+				edits: mutations.map(({files}) => ({
+					nodePathRemappings: files.flatMap(({absolutePath, remappings}) =>
+						remappings.map(({oldNodePath, newNodePath}) => ({
+							filePath: absolutePath,
+							oldNodePath,
+							newNodePath,
+						})),
+					),
+				})),
+			});
+			if (nextSelection !== selection) {
+				selectionController.setSnapshot(nextSelection);
 			}
 		},
 		[selectionController],
@@ -1827,11 +1796,13 @@ export const TimelineSelectionProvider: React.FC<{
 	const value = useMemo(
 		(): TimelineSelectionContextValue => ({
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,
 			consumeInspectorRevealRequest,
 			selectedItems: availableSelectedItems,
+			getSnapshot: getAvailableSelectionState,
 			isSelected,
 			selectItem,
 			selectItems,
@@ -1844,11 +1815,13 @@ export const TimelineSelectionProvider: React.FC<{
 		}),
 		[
 			canSelect,
+			getPanelSelectionRevision,
 			inspectorRevealRequest,
 			revealRequest,
 			consumeRevealRequest,
 			consumeInspectorRevealRequest,
 			availableSelectedItems,
+			getAvailableSelectionState,
 			isSelected,
 			selectItem,
 			selectItems,
@@ -1910,6 +1883,17 @@ export const useTimelineSelection = () => {
 export const TIMELINE_MARQUEE_ITEM_ATTR = 'data-timeline-marquee-item';
 export const TIMELINE_SCRUBBER_ATTR = 'data-timeline-scrubber';
 
+export const deselectOnBackgroundClick = (
+	selection: TimelineSelectionContextValue,
+) => {
+	if (selection.selectedItems.some((item) => item.type === 'marker-prop')) {
+		selection.stepBackSelection(false);
+		return;
+	}
+
+	selection.clearSelection();
+};
+
 export const useCurrentTimelineSelectionStateAsRef = () => {
 	const currentSelection = useContext(CurrentTimelineSelectionContext);
 	if (currentSelection === null) {
@@ -1922,6 +1906,9 @@ export const useCurrentTimelineSelectionStateAsRef = () => {
 };
 
 export const useTimelineMarqueeSelection = () => {
+	const {scrollableRef, timelineVerticalScroll, startTimelineEdgeAutoScroll} =
+		useTimelineRefs();
+
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const {isHighestContext} = useZIndex();
 	const [marqueeRect, setMarqueeRect] = useState<TimelineMarqueeRect | null>(
@@ -2150,7 +2137,13 @@ export const useTimelineMarqueeSelection = () => {
 				},
 			});
 		},
-		[currentSelection, isHighestContext],
+		[
+			currentSelection,
+			isHighestContext,
+			scrollableRef,
+			startTimelineEdgeAutoScroll,
+			timelineVerticalScroll,
+		],
 	);
 
 	return {marqueeRect, onPointerDownCapture};
@@ -2161,6 +2154,8 @@ export const useTimelineMarqueeSelectableItem = (
 	ref: React.RefObject<Element | null>,
 	horizontalBounds: {readonly cropLeft: number; readonly width: number} | null,
 ) => {
+	const {scrollableRef} = useTimelineRefs();
+
 	const selectionContext = useContext(TimelineRowSelectionContext);
 	const sceneRange = useContext(TimelineSceneRangeContext);
 	const timelineWidth = useContext(TimelineWidthContext);
@@ -2226,6 +2221,7 @@ export const useTimelineMarqueeSelectableItem = (
 		sceneRange,
 		timelineWidth,
 		video,
+		scrollableRef,
 	]);
 };
 
@@ -2315,7 +2311,9 @@ const useTimelineSelectionItem = <
 		}
 
 		const snapshot = selectionContext.getSnapshot();
-		return getTimelineSelectedKeys(snapshot.selectedItems).has(selectionItemKey)
+		return getTimelineSelectionIndex(snapshot.selectedItems).keys.has(
+			selectionItemKey,
+		)
 			? snapshot
 			: null;
 	}, [selectionContext, selectionItemKey]);
@@ -2365,7 +2363,7 @@ export const useTimelineKeyframeSelection = (
 	frame: number,
 ) => {
 	const selectionItem = useMemo(
-		(): TimelineSelection => ({
+		(): TimelineKeyframeSelection => ({
 			type: 'keyframe',
 			nodePathInfo,
 			frame,
@@ -2420,6 +2418,29 @@ export const useTimelineGuideSelection = (guideId: string) => {
 		selectionItem,
 		useSelectionOrder: false,
 	});
+};
+
+export const useTimelineMarkerSelection = (
+	nodePathInfo: SequenceNodePathInfo | null,
+) => {
+	const selectionItem = useMemo(
+		() =>
+			nodePathInfo === null ? null : {type: 'marker' as const, nodePathInfo},
+		[nodePathInfo],
+	);
+	const {selectedItems, ...state} = useTimelineSelectionItem({
+		revealInInspector: false,
+		selectionItem,
+		useSelectionOrder: true,
+	});
+	return {
+		...state,
+		selectedMarkers: getTimelineSelectionIndex(selectedItems).markers,
+		commentSelection:
+			selectedItems.length === 1 && selectedItems[0].type === 'marker-prop'
+				? selectedItems[0]
+				: null,
+	};
 };
 
 export const useTimelineRowContainsSelection = (

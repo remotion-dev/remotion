@@ -469,7 +469,7 @@ const ExtrudeDivInner: React.FC<
 			name={name ?? '<ExtrudeDiv>'}
 			showInTimeline={showInTimeline ?? true}
 			controls={controls ?? undefined}
-			_remotionInternalDocumentationLink="https://www.remotion.dev/docs/studio/make-component-interactive"
+			documentationLink="https://www.remotion.dev/docs/studio/make-component-interactive"
 		>
 			<TransformContext.Provider value={combinedTransform}>
 				<CenterPointContext.Provider value={combinedCenterPoint}>

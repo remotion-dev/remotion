@@ -173,6 +173,7 @@ test('parent previews keep source subscriptions stable while mounted instances e
 		const {resolvedLocation} = useResolveStackAndReactToChange(
 			sequence.getStack,
 			sequence.controls?.overrideId ?? sequence.id,
+			null,
 		);
 		return resolvedLocation ? (
 			<fieldset>

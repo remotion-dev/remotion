@@ -124,22 +124,77 @@ export const findBestCachedFrame = ({
 	return {entry: best, distance};
 };
 
-// Slots that are filled with a frame that is too far away, for example after
-// zooming in, or not filled at all.
+// Maps display time to media time. Slots are spaced evenly on the display, so
+// if the playback rate changes over time, a slot is not the timestamp of the
+// frame it shows. `null` if both advance equally.
+export type GetTimestampInSeconds =
+	| ((displayTimeInSeconds: number) => number)
+	| null;
+
+const getSlotTimestamp = (
+	slot: number,
+	getTimestampInSeconds: GetTimestampInSeconds,
+) => {
+	if (getTimestampInSeconds === null) {
+		return slot;
+	}
+
+	return Math.max(
+		0,
+		Math.round(
+			getTimestampInSeconds(slot / WEBCODECS_TIMESCALE) * WEBCODECS_TIMESCALE,
+		),
+	);
+};
+
+// Timestamps of slots that are filled with a frame that is too far away, for
+// example after zooming in, or not filled at all.
 export const getSlotsToExtract = ({
 	filledSlots,
 	src,
+	getTimestampInSeconds,
 }: {
 	filledSlots: Map<number, number | undefined>;
 	src: string;
+	getTimestampInSeconds: GetTimestampInSeconds;
 }) => {
 	const slots = Array.from(filledSlots.keys());
-	const tolerance = getSlotTolerance(slots);
+	if (getTimestampInSeconds === null) {
+		const tolerance = getSlotTolerance(slots);
+		return slots.filter(
+			(slot) =>
+				getFilledDistance({src, filled: filledSlots.get(slot), slot}) >
+				tolerance,
+		);
+	}
 
-	return slots.filter(
-		(slot) =>
-			getFilledDistance({src, filled: filledSlots.get(slot), slot}) > tolerance,
-	);
+	// The neighboring slots are not equally far away in the media everywhere,
+	// and slow sections show the same frame in multiple slots.
+	const [first, second] = [...slots].sort((a, b) => a - b);
+	const halfSlot = slots.length < 2 ? 0 : (second - first) / 2;
+	const timestamps = new Set<number>();
+	for (const slot of slots) {
+		const timestamp = getSlotTimestamp(slot, getTimestampInSeconds);
+		const distanceToNeighbor = Math.min(
+			Math.abs(
+				timestamp - getSlotTimestamp(slot - halfSlot, getTimestampInSeconds),
+			),
+			Math.abs(
+				getSlotTimestamp(slot + halfSlot, getTimestampInSeconds) - timestamp,
+			),
+		);
+		if (
+			getFilledDistance({
+				src,
+				filled: filledSlots.get(slot),
+				slot: timestamp,
+			}) > Math.max(MAX_TIME_DEVIATION, distanceToNeighbor)
+		) {
+			timestamps.add(timestamp);
+		}
+	}
+
+	return Array.from(timestamps);
 };
 
 export const getDurationOfOneFrame = ({
@@ -317,6 +372,7 @@ export const fillWithCachedFrames = ({
 	devicePixelRatio,
 	frameHeight,
 	horizontalOffset,
+	getTimestampInSeconds,
 }: {
 	ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 	naturalWidth: number;
@@ -327,15 +383,17 @@ export const fillWithCachedFrames = ({
 	devicePixelRatio: number;
 	frameHeight: number;
 	horizontalOffset: number;
+	getTimestampInSeconds: GetTimestampInSeconds;
 }) => {
 	let candidates: NonNullable<ReturnType<typeof frameDatabase.get>>[] | null =
 		null;
 	const targets = Array.from(filledSlots.keys());
 
-	for (const timestamp of targets) {
+	for (const slot of targets) {
+		const timestamp = getSlotTimestamp(slot, getTimestampInSeconds);
 		const filledDistance = getFilledDistance({
 			src,
-			filled: filledSlots.get(timestamp),
+			filled: filledSlots.get(slot),
 			slot: timestamp,
 		});
 		// A frame covering this slot cannot be improved by another cached frame.
@@ -368,7 +426,7 @@ export const fillWithCachedFrames = ({
 			frame: best.frame,
 			filledSlots,
 			visualizationWidth: naturalWidth,
-			timestamp,
+			timestamp: slot,
 			segmentDuration,
 			fromSeconds,
 			devicePixelRatio,
@@ -389,6 +447,7 @@ export const fillFrameWhereItFits = ({
 	devicePixelRatio,
 	frameHeight,
 	horizontalOffset,
+	getTimestampInSeconds,
 }: {
 	frame: VideoFrame;
 	src: string;
@@ -400,22 +459,28 @@ export const fillFrameWhereItFits = ({
 	devicePixelRatio: number;
 	frameHeight: number;
 	horizontalOffset: number;
+	getTimestampInSeconds: GetTimestampInSeconds;
 }) => {
 	const slots = Array.from(filledSlots.keys());
 
 	for (const slot of slots) {
+		const timestamp = getSlotTimestamp(slot, getTimestampInSeconds);
 		const distance = getFrameDistance({
 			src,
 			frameTimestamp: frame.timestamp,
 			frameDuration: frame.duration,
-			slot,
+			slot: timestamp,
 		});
 		if (distance > MAX_TIME_DEVIATION) {
 			continue;
 		}
 
 		if (
-			getFilledDistance({src, filled: filledSlots.get(slot), slot}) <= distance
+			getFilledDistance({
+				src,
+				filled: filledSlots.get(slot),
+				slot: timestamp,
+			}) <= distance
 		) {
 			continue;
 		}

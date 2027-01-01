@@ -8,9 +8,9 @@ crumb: 'API'
 
 This component renders its children into a `<canvas>` using the browser’s [HTML-in-canvas](https://github.com/WICG/html-in-canvas) API and allows you to draw an effect using the Canvas 2D API, WebGL or WebGPU.
 
-For an overview, examples and how to enable the Chrome flag, see the [HTML-in-canvas guide](/docs/html-in-canvas).
+For an overview and examples, see the [HTML-in-canvas guide](/docs/html-in-canvas).
 
-HTML-in-canvas is only available in Chrome 149 and later and if the `chrome://flags/#canvas-draw-element` flag is enabled.
+HTML-in-canvas is only available in Chrome currently.
 
 ```tsx twoslash title="MyComp.tsx"
 import {HtmlInCanvas} from 'remotion';
@@ -28,9 +28,10 @@ export const MyComp: React.FC = () => {
 
 Return value: _boolean_
 
-If HTML-in-canvas is not available, the component throws a fatal error during rendering.  
-Use `HtmlInCanvas.isSupported()` to check if HTML-in-canvas is supported.  
-Buggy implementations such as the one in Chrome 147 are not considered supported.
+Returns `true` when the browser supports HTML-in-canvas.
+
+If HTML-in-canvas is unavailable, `<HtmlInCanvas>` throws a fatal error during rendering.
+In preview, it shows the children without canvas manipulations or effects and displays a warning.
 
 ```ts twoslash title="Check if HTML-in-canvas is supported"
 import {HtmlInCanvas} from 'remotion';
@@ -46,17 +47,18 @@ if (HtmlInCanvas.isSupported()) {
 
 Return value: _boolean_
 
-Returns `true` when HTML-in-canvas is enabled and the browser supports nesting. Use it before nesting `<HtmlInCanvas>` components. Older versions throw an error when components are nested.
+Returns `true` when HTML-in-canvas is enabled and the browser supports nesting.  
+Use it before nesting `<HtmlInCanvas>` components.
 
-From Remotion v4.0.534, the bundled server-side browser is Chromium 157.0.8080.0, so this method also returns `true` during server-side rendering.
+This returns `true` in current Chrome stable.
+From Remotion v4.0.534, this returns `true` during server-side rendering.
 
 ## Premounting<AvailableFrom v="4.0.537" />
 
 To avoid a [Chrome 157 crash involving premounted content](https://github.com/remotion-dev/remotion/issues/12369) inside `<HtmlInCanvas>`, from v4.0.537 we default to no [premounting](/docs/player/premounting), even when you configure a nonzero [`defaultPremountInSeconds`](/docs/options/default-premount-in-seconds).
 
-From v4.0.544, `<HtmlInCanvas>` inherits `defaultPremountInSeconds` when the browser's user agent reports Chromium 158.0.8127.2 or newer. If Chrome hides its build number as `158.0.0.0`, automatic premounting stays disabled; Chrome 159 and newer do not need the full build number.
-
-You can opt in by passing [`premountFor`](/docs/sequence#premountfor) explicitly.
+When using Remotion v4.0.544 or later and Chrome 159 and newer, default premounting is respected.  
+You can always override this by passing [`premountFor`](/docs/sequence#premountfor) explicitly.
 
 ## Using WebGL and WebGPU during renders
 
@@ -66,11 +68,19 @@ See [Using WebGL and WebGPU during renders](/docs/webgl).
 
 ### `width`
 
-Logical width of the canvas and the inner layout area, in pixels. Must be a positive integer.
+Logical width of the children’s layout area, in pixels. Must be a positive integer.
 
 ### `height`
 
-Logical height of the canvas and the inner layout area, in pixels. Must be a positive integer.
+Logical height of the children’s layout area, in pixels. Must be a positive integer.
+
+### `growBounds?`<AvailableFrom v="4.0.548" />
+
+_number_
+
+Adds transparent space on each side of the children before painting and applying effects. Accepts a nonnegative number of CSS pixels and defaults to `0`. The selection outline in Studio includes this space.
+
+For example, `width={100} height={60} growBounds={24}` paints a 148 × 108 canvas. The children still occupy 100 × 60 at their original position, leaving room for a CSS box shadow or a [`dropShadow()` effect](/effects/drop-shadow). Spatial effects use the original element as their coordinate system. Increasing the padding reveals more of a wave while its peaks stay anchored to the same points on the element.
 
 ### `pixelDensity?`<AvailableFrom v="4.0.472" />
 
@@ -93,7 +103,7 @@ If you also pass [`onPaint`](#onpaint), effects are applied after `onPaint` has 
 
 ### `effectsOutputSize?`<AvailableFrom v="4.0.536" />
 
-The pixel dimensions used by the effect chain. See [Effect resolution](/docs/effects/api#effect-resolution).
+The pixel dimensions used by the effect chain. See [Effect resolution](/docs/effects/output-size).
 
 ### `onPaint?`
 
@@ -121,18 +131,17 @@ The callback receives:
 
 #### `canvas`
 
-An [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas) with backing dimensions `width * pixelDensity` × `height * pixelDensity`, rounded up.  
+An [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas) with backing dimensions `(width + 2 * growBounds) * pixelDensity` × `(height + 2 * growBounds) * pixelDensity`, rounded up.
 You should paint to this canvas.
 
 #### `element`
 
-The inner [`HTMLDivElement`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDivElement) that wraps `children`.  
+The captured [`HTMLDivElement`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDivElement), including the space added by [`growBounds`](#growbounds).
 The browser synchronizes its position and hit testing when you call `drawElementImage()`.
 
 #### `elementImage`
 
-An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.  
-You should paint this image to the canvas.
+An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.
 
 #### `pixelDensity`
 
@@ -140,9 +149,11 @@ The resolved pixel density. It is `1` by default, or the number passed to `pixel
 
 ### `onInit?`
 
-Runs once before the first paint. Use it to create GPU contexts or other resources tied to the [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas). Must return a cleanup function, or a `Promise` that resolves to one. The cleanup runs on unmount.
+Runs before the first paint and whenever the canvas size or pixel density changes. Use it to create GPU contexts or other resources tied to the [`OffscreenCanvas`](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas).
 
-The argument object matches [`onPaint`](#onpaint) (`canvas`, `element`, `elementImage`). The `elementImage` passed here is only for initialization — capture again inside [`onPaint`](#onpaint) for each frame.
+Return a cleanup function or a `Promise` that resolves to one. Remotion runs the cleanup function before calling `onInit` again and on unmount.
+
+`onInit` receives the same arguments as [`onPaint`](#onpaint). Use the `elementImage` passed to `onPaint` to draw each frame.
 
 ### `cropLeft?`<AvailableFrom v="4.0.500" />
 
@@ -257,19 +268,16 @@ export const HtmlInCanvas2DBlur: React.FC = () => {
 
 ### WebGL
 
-Do all setup in [`onInit`](#oninit) such as getting the WebGL context and compiling the shader.  
-`onInit` must return a cleanup function that destroys the resources that were created in `onInit`.
+In [`onInit`](#oninit), get the WebGL context, compile the shaders and allocate a texture with `gl.texStorage2D()`.
+In [`onPaint`](#onpaint), upload `elementImage` to the texture with [`gl.texElementSubImage2D()`](https://github.com/WICG/html-in-canvas#idl-changes).
 
-Use [`texElementSubImage2D`](https://github.com/WICG/html-in-canvas#idl-changes) to upload `elementImage` into a preallocated texture. Older Chromium versions expose `texElementImage2D` instead.
+For a texture that fills the canvas, pass `gl.drawingBufferWidth` and `gl.drawingBufferHeight` to both calls.
+
 WebGL does not update the DOM element's hit testing geometry automatically. If the content needs to remain interactive, call `canvas.updateElementGeometry(element, {canvasTransform})` with a transform matching where your shader draws it.
 
 <Demo type="html-in-canvas-webgl" />
 
 ```tsx twoslash title="WebGL2: minimal full component"
-/**
- * Minimal WebGL2 + HtmlInCanvas sample (same code as /docs/remotion/html-in-canvas).
- * UV wave distortion in the fragment shader (not expressible as a static CSS filter).
- */
 import React, {useCallback, useRef} from 'react';
 import {
   AbsoluteFill,
@@ -287,8 +295,6 @@ type GlState = {
   uTex: WebGLUniformLocation | null;
   uTime: WebGLUniformLocation | null;
   texture: WebGLTexture;
-  textureWidth: number;
-  textureHeight: number;
   vao: WebGLVertexArrayObject;
 };
 
@@ -369,6 +375,13 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
     const texture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(
+      gl.TEXTURE_2D,
+      1,
+      gl.RGBA8,
+      gl.drawingBufferWidth,
+      gl.drawingBufferHeight,
+    );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -393,8 +406,6 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
       uTex,
       uTime,
       texture,
-      textureWidth: 0,
-      textureHeight: 0,
       vao,
     };
 
@@ -420,39 +431,10 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, gpu.texture);
-      if (typeof gl.texElementSubImage2D === 'function') {
-        const imageWidth = Math.max(1, Math.ceil(elementImage.width));
-        const imageHeight = Math.max(1, Math.ceil(elementImage.height));
-        if (
-          gpu.textureWidth !== imageWidth ||
-          gpu.textureHeight !== imageHeight
-        ) {
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA8,
-            imageWidth,
-            imageHeight,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            null,
-          );
-          gpu.textureWidth = imageWidth;
-          gpu.textureHeight = imageHeight;
-        }
-
-        gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage);
-      } else {
-        gl.texElementImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          elementImage,
-        );
-      }
+      gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage, {
+        width: gl.drawingBufferWidth,
+        height: gl.drawingBufferHeight,
+      });
 
       if (gpu.uTex) {
         gl.uniform1i(gpu.uTex, 0);
@@ -492,9 +474,9 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
 ### WebGPU
 
-Use [`onInit`](#oninit) to get a WebGPU context, to request a GPU and to compile shaders.  
-`onInit` must return a cleanup function that destroys the resources that were created in `onInit`.  
-In `onPaint`, upload `elementImage` using [`drawElementImageToTexture`](https://github.com/WICG/html-in-canvas#idl-changes). Older Chromium versions expose `copyElementImageToTexture` instead.
+In [`onInit`](#oninit), request a GPU device, configure the WebGPU context and create the render pipeline and texture.
+In [`onPaint`](#onpaint), upload `elementImage` to the texture with [`device.queue.drawElementImageToTexture()`](https://github.com/WICG/html-in-canvas#idl-changes).
+
 WebGPU also requires `canvas.updateElementGeometry(element, {canvasTransform})` when the drawn content needs hit testing.
 
 <Demo type="html-in-canvas-webgpu" />
@@ -546,18 +528,12 @@ type GpuDevice = {
   queue: {
     submit(c: unknown[]): void;
     writeBuffer(b: GpuBuffer, offset: number, data: BufferSource): void;
-    drawElementImageToTexture?(
+    drawElementImageToTexture(
       source: {source: Element | ElementImage},
       destination: {
         texture: GpuTexture;
         size: {width: number; height: number};
       },
-    ): void;
-    copyElementImageToTexture(
-      source: Element | ElementImage,
-      width: number,
-      height: number,
-      destination: {texture: GpuTexture},
     ): void;
   };
 };
@@ -760,19 +736,10 @@ export const HtmlInCanvasComposeWebGPU: React.FC = () => {
       const {device, context, pipeline, texture, bindGroup, uniformBuffer} =
         gpu;
 
-      if (device.queue.drawElementImageToTexture) {
-        device.queue.drawElementImageToTexture(
-          {source: elementImage},
-          {texture, size: {width: gpu.width, height: gpu.height}},
-        );
-      } else {
-        device.queue.copyElementImageToTexture(
-          elementImage,
-          gpu.width,
-          gpu.height,
-          {texture},
-        );
-      }
+      device.queue.drawElementImageToTexture(
+        {source: elementImage},
+        {texture, size: {width: gpu.width, height: gpu.height}},
+      );
 
       const uniforms = new Float32Array([time, 0, gpu.width, gpu.height]);
       device.queue.writeBuffer(uniformBuffer, 0, uniforms);
@@ -879,8 +846,6 @@ Server-side rendering supports nested compositions from Remotion v4.0.534, which
   studio
   hideServers
 />
-
-Only works in Chrome 149 and later with the flag enabled, as mentioned on the top of the page.
 
 ## See also
 

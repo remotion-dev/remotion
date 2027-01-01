@@ -1,6 +1,11 @@
 import {duotone} from '@remotion/effects/duotone';
 import {Video} from '@remotion/media';
-import {CalculateMetadataFunction, Composition, Sequence} from 'remotion';
+import {
+	CalculateMetadataFunction,
+	Composition,
+	Sequence,
+	Marker,
+} from 'remotion';
 // https://www.remotion.dev/docs/mediabunny/metadata
 import {getMediaMetadata} from './get-media-metadata';
 
@@ -20,7 +25,12 @@ export const calculateMetadataFn: CalculateMetadataFunction<
 };
 
 export const Component = () => {
-	return <Video src={src} debugOverlay effects={[duotone({})]} />;
+	return (
+		<>
+			<Video src={src} debugOverlay effects={[duotone({})]} />
+			<Marker from={42} durationInFrames={84} />
+		</>
+	);
 };
 
 export const NewVideoComp = () => {

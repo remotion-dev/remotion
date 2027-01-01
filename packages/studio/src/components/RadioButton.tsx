@@ -1,6 +1,7 @@
 import React from 'react';
 import {
-	CURRENT_COLOR,
+	BLACK_ALPHA_60,
+	INPUT_BACKGROUND,
 	LIGHT_TEXT,
 	TRANSPARENT,
 	WHITE,
@@ -9,6 +10,7 @@ import {
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
+	NO_HOVER_BACKGROUND_STYLE,
 	hoverableStyle,
 } from '../helpers/hoverable';
 
@@ -41,9 +43,16 @@ const row: React.CSSProperties = {
 	width: 'calc(100% + 16px)',
 };
 
+const compactRow: React.CSSProperties = {
+	...row,
+	...NO_HOVER_BACKGROUND_STYLE,
+	margin: '0 -8px',
+};
+
 const circle: React.CSSProperties = {
 	alignItems: 'center',
-	border: `1px solid ${CURRENT_COLOR}`,
+	backgroundColor: INPUT_BACKGROUND,
+	border: `1px solid ${BLACK_ALPHA_60}`,
 	borderRadius: '50%',
 	boxSizing: 'border-box',
 	display: 'flex',
@@ -53,8 +62,13 @@ const circle: React.CSSProperties = {
 	width: 20,
 };
 
+const disabledCircle: React.CSSProperties = {
+	...circle,
+	backgroundColor: TRANSPARENT,
+};
+
 const bullet: React.CSSProperties = {
-	backgroundColor: CURRENT_COLOR,
+	backgroundColor: WHITE,
 	borderRadius: '50%',
 	height: 8,
 	width: 8,
@@ -69,10 +83,11 @@ const label: React.CSSProperties = {
 
 export const RadioButton: React.FC<{
 	readonly checked: boolean;
+	readonly compact: boolean;
 	readonly disabled: boolean;
 	readonly children: React.ReactNode;
 	readonly onClick: () => void;
-}> = ({checked, disabled, children, onClick}) => {
+}> = ({checked, compact, disabled, children, onClick}) => {
 	return (
 		<button
 			aria-checked={checked}
@@ -80,10 +95,12 @@ export const RadioButton: React.FC<{
 			className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 			onClick={onClick}
 			role="radio"
-			style={row}
+			style={compact ? compactRow : row}
 			type="button"
 		>
-			<span style={circle}>{checked ? <span style={bullet} /> : null}</span>
+			<span style={disabled ? disabledCircle : circle}>
+				{checked ? <span style={bullet} /> : null}
+			</span>
 			<span style={label}>{children}</span>
 		</button>
 	);

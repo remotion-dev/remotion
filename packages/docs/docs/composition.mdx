@@ -18,7 +18,15 @@ import {Composition} from 'remotion';
 export const RemotionRoot: React.FC = () => {
   return (
     <>
-      <Composition component={Component} durationInFrames={300} width={1080} height={1080} fps={30} id="test-render" defaultProps={{}} />
+      <Composition
+        component={Component}
+        durationInFrames={300}
+        width={1080}
+        height={1080}
+        fps={30}
+        id="test-render"
+        defaultProps={{}}
+      />
       {/* Additional compositions can be rendered */}
     </>
   );
@@ -108,7 +116,14 @@ import {MyComp} from './MyComp';
 export const RemotionRoot = () => {
   return (
     <>
-      <Composition id="my-comp" component={MyComp} width={1080} height={1080} fps={30} durationInFrames={3 * 30} />
+      <Composition
+        id="my-comp"
+        component={MyComp}
+        width={1080}
+        height={1080}
+        fps={30}
+        durationInFrames={3 * 30}
+      />
     </>
   );
 };
@@ -120,7 +135,14 @@ export const RemotionRoot = () => {
 export const RemotionRoot = () => {
   return (
     <>
-      <Composition id="my-comp" lazyComponent={() => import('./LazyComponent')} width={1080} height={1080} fps={30} durationInFrames={3 * 30} />
+      <Composition
+        id="my-comp"
+        lazyComponent={() => import('./LazyComponent')}
+        width={1080}
+        height={1080}
+        fps={30}
+        durationInFrames={3 * 30}
+      />
     </>
   );
 };
@@ -140,9 +162,23 @@ export const RemotionRoot = () => {
   return (
     <>
       <Folder name="Visuals">
-        <Composition id="CompInFolder" durationInFrames={100} fps={30} width={1080} height={1080} component={Component} />
+        <Composition
+          id="CompInFolder"
+          durationInFrames={100}
+          fps={30}
+          width={1080}
+          height={1080}
+          component={Component}
+        />
       </Folder>
-      <Composition id="CompOutsideFolder" durationInFrames={100} fps={30} width={1080} height={1080} component={Component} />
+      <Composition
+        id="CompOutsideFolder"
+        durationInFrames={100}
+        fps={30}
+        width={1080}
+        height={1080}
+        component={Component}
+      />
     </>
   );
 };
@@ -156,7 +192,7 @@ export const RemotionRoot = () => {
 
 - [Source code for this component](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/Composition.tsx)
 - [`registerRoot()`](/docs/register-root)
-- [The core idea](/docs/idea)
+- [Compositions](/docs/compositions)
 - [CLI options](/docs/cli)
 - [`<Sequence />`](/docs/sequence)
 - [`<Still />`](/docs/still)

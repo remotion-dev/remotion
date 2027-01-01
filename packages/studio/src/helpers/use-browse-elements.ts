@@ -1,53 +1,53 @@
 import {useCallback, useContext} from 'react';
-import {useSettings} from '../components/SettingsContext';
-import {SetSelectedModalContext} from '../state/modals';
-import {getBrowserStudioOperations} from './browser-studio-operations';
-import {StudioServerConnectionCtx} from './client-id';
+import type {CanvasContent} from 'remotion';
 import {
-	REMOTION_ELEMENTS_URL,
-	THIRD_PARTY_ELEMENTS_URL,
-} from './element-libraries';
-import {getElementLibraryLabel} from './get-element-library-label';
-import {canEditStudioConfig} from './settings-tab-availability';
+	EditorPanelContext,
+	EditorPanelsContext,
+	type EditorPanel,
+} from '../state/editor-panels';
+
+const minimumWidthForSplit = 1000;
 
 export const useBrowseElements = () => {
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {studioRuntimeConfig, addElementLibrary} = useSettings();
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {panels, dispatch, scroller} = useContext(EditorPanelsContext);
+	const panel = useContext(EditorPanelContext)!;
 
-	return useCallback(() => {
-		const library = studioRuntimeConfig?.elementLibraries[0];
-		if (library) {
-			setSelectedModal({
-				type: 'element-library',
-				name: getElementLibraryLabel(library),
-				url: library.url,
+	return useCallback(
+		(libraryUrl: string | null) => {
+			const hasTab = (candidate: EditorPanel) =>
+				candidate.tabs.some(
+					(tab) =>
+						tab.type === 'elements' ||
+						(tab.type === 'element-library' && tab.libraryUrl === libraryUrl),
+				);
+			const existing = hasTab(panel) ? panel : panels.find(hasTab);
+			const {selected} = panel;
+			const split =
+				!existing &&
+				selected?.type === 'composition' &&
+				(scroller.current?.clientWidth ?? 0) >= minimumWidthForSplit;
+			const content: CanvasContent =
+				libraryUrl === null
+					? {type: 'elements'}
+					: {type: 'element-library', libraryUrl};
+			if (split) {
+				dispatch({
+					type: 'beside',
+					panelId: panel.id,
+					content,
+					move: false,
+					index: null,
+				});
+				return;
+			}
+
+			dispatch({
+				type: 'open',
+				panelId: (existing ?? panel).id,
+				content,
+				index: null,
 			});
-			return;
-		}
-
-		const canAdd = canEditStudioConfig({
-			isBrowserStudio: getBrowserStudioOperations() !== null,
-			previewServerConnected: previewServerState.type === 'connected',
-			readOnlyStudio: window.remotion_isReadOnlyStudio,
-		});
-		if (canAdd) {
-			addElementLibrary({
-				url: REMOTION_ELEMENTS_URL,
-				displayName: 'Remotion Elements',
-				captionStylesUrl: null,
-			});
-		}
-
-		setSelectedModal({
-			type: 'element-library',
-			name: canAdd ? 'Remotion Elements' : 'Explore',
-			url: canAdd ? REMOTION_ELEMENTS_URL : THIRD_PARTY_ELEMENTS_URL,
-		});
-	}, [
-		addElementLibrary,
-		previewServerState.type,
-		setSelectedModal,
-		studioRuntimeConfig,
-	]);
+		},
+		[dispatch, panel, panels, scroller],
+	);
 };

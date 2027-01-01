@@ -49,6 +49,7 @@ import {
 import {resolveHardwareAcceleration} from './probe-encoder';
 import {validateSelectedCodecAndProResCombination} from './prores-profile';
 import {getShouldRenderAudio} from './render-has-audio';
+import {succeedOrCancel} from './succeed-or-cancel';
 import {validateDimension, validateFps} from './validate';
 import {validateEvenDimensionsWithCodec} from './validate-even-dimensions-with-codec';
 import {validateBitrate} from './validate-videobitrate';
@@ -120,8 +121,6 @@ export type StitchFramesToVideoOptions = {
 	sampleRate?: number;
 } & Partial<ToOptions<typeof optionsMap.stitchFramesToVideo>>;
 
-type ReturnType = Promise<Buffer | null>;
-
 const innerStitchFramesToVideo = async (
 	{
 		assetsInfo,
@@ -162,7 +161,7 @@ const innerStitchFramesToVideo = async (
 		onLog,
 	}: InternalStitchFramesToVideoOptions,
 	remotionRoot: string,
-): Promise<ReturnType> => {
+): Promise<Buffer | null> => {
 	validateDimension(height, 'height', 'passed to `stitchFramesToVideo()`');
 	validateDimension(width, 'width', 'passed to `stitchFramesToVideo()`');
 	validateEvenDimensionsWithCodec({
@@ -187,7 +186,6 @@ const innerStitchFramesToVideo = async (
 	validateBitrate(bufferSize, 'bufferSize');
 	validateGopSize(gopSize);
 	validateFps(fps, 'in `stitchFramesToVideo()`', false);
-	assetsInfo.downloadMap.preventCleanup();
 
 	const proResProfileName = getProResProfileName(codec, proResProfile);
 
@@ -416,7 +414,6 @@ const innerStitchFramesToVideo = async (
 			}
 		});
 		deleteDirectory(assetsInfo.downloadMap.stitchFrames);
-		assetsInfo.downloadMap.allowCleanup();
 
 		return Promise.resolve(file);
 	}
@@ -541,6 +538,13 @@ const innerStitchFramesToVideo = async (
 	let ffmpegStderr = '';
 	let isFinished = false;
 
+	// The best-effort 'q' below can race FFmpeg exiting. Its exit status is
+	// authoritative even when the write fails. If spawning fails with EMFILE,
+	// there are no stdio streams and the 'error' listener below rejects.
+	task.stdin?.on('error', (error) => {
+		Log.verbose({indent, logLevel}, 'Could not send q to FFmpeg', error);
+	});
+
 	task.stderr?.on('data', (data: Buffer) => {
 		const str = data.toString();
 		ffmpegStderr += str;
@@ -564,6 +568,7 @@ const innerStitchFramesToVideo = async (
 	});
 
 	await new Promise<void>((resolve, reject) => {
+		task.once('error', reject);
 		task.once('close', (code, signal) => {
 			if (code === 0) {
 				resolve();
@@ -630,27 +635,29 @@ const innerStitchFramesToVideo = async (
 		});
 	}
 
-	const result = tempFile === null ? null : await promises.readFile(tempFile);
-	cleanDownloadMap(assetsInfo.downloadMap);
-	assetsInfo.downloadMap.allowCleanup();
-
-	return result;
+	return tempFile === null ? null : promises.readFile(tempFile);
 };
 
-export const internalStitchFramesToVideo = (
+export const internalStitchFramesToVideo = async (
 	options: InternalStitchFramesToVideoOptions,
 ): Promise<Buffer | null> => {
-	const remotionRoot = findRemotionRoot();
-	const task = innerStitchFramesToVideo(options, remotionRoot);
+	const downloadMap = options.assetsInfo?.downloadMap;
+	if (downloadMap?.cleanupController.signal.aborted) {
+		throw new Error(
+			'The temporary files for these frames have already been cleaned up. Call renderFrames() again before stitching.',
+		);
+	}
 
-	return Promise.race([
-		task,
-		new Promise<Buffer | null>((_resolve, reject) => {
-			options.cancelSignal?.(() => {
-				reject(new Error(cancelErrorMessages.stitchFramesToVideo));
-			});
-		}),
-	]);
+	if (downloadMap?.isPreventedFromCleanup()) {
+		throw new Error('These frames are already being stitched.');
+	}
+
+	downloadMap?.preventCleanup();
+	try {
+		return await innerStitchFramesToVideo(options, findRemotionRoot());
+	} finally {
+		downloadMap?.allowCleanup();
+	}
 };
 
 /*
@@ -691,7 +698,7 @@ export const stitchFramesToVideo = ({
 	hardwareAcceleration,
 	sampleRate,
 }: StitchFramesToVideoOptions): Promise<Buffer | null> => {
-	return internalStitchFramesToVideo({
+	const happyPath = internalStitchFramesToVideo({
 		assetsInfo,
 		audioBitrate: audioBitrate ?? null,
 		maxRate: maxRate ?? null,
@@ -728,5 +735,15 @@ export const stitchFramesToVideo = ({
 		hardwareAcceleration: hardwareAcceleration ?? 'disable',
 		sampleRate: sampleRate ?? 48000,
 		onLog: defaultOnLog,
+	}).finally(() => {
+		if (assetsInfo) {
+			cleanDownloadMap(assetsInfo.downloadMap);
+		}
+	});
+
+	return succeedOrCancel({
+		happyPath,
+		cancelSignal,
+		cancelMessage: cancelErrorMessages.stitchFramesToVideo,
 	});
 };

@@ -1,5 +1,6 @@
 import path from 'node:path';
+import {toPosixPath} from './to-posix-path';
 
 export const makeS3Key = (folder: string, dir: string, filePath: string) => {
-	return `${folder}/${path.relative(dir, filePath).split(path.sep).join('/')}`;
+	return `${folder}/${toPosixPath(path.relative(dir, filePath))}`;
 };

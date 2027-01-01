@@ -2,10 +2,9 @@ import {formatBytes} from '@remotion/studio-shared';
 import React from 'react';
 import {LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import {Spacing} from '../layout';
-import {CircularProgress} from '../RenderQueue/CircularProgress';
 import {getClientRenderProgressMessage} from '../RenderQueue/client-render-progress';
 import type {ClientRenderJob} from '../RenderQueue/client-side-render-types';
-import {SuccessIcon} from '../RenderQueue/SuccessIcon';
+import {CircularProgress, SuccessIcon} from '../RenderQueue/RenderQueueIcons';
 
 const progressItem: React.CSSProperties = {
 	padding: 10,
@@ -45,7 +44,11 @@ const ProgressStatus: React.FC<{
 
 	return (
 		<div style={progressItem}>
-			{done ? <SuccessIcon /> : <CircularProgress progress={progress} />}
+			{done ? (
+				<SuccessIcon color={LIGHT_TEXT} />
+			) : (
+				<CircularProgress color={LIGHT_TEXT} progress={progress} />
+			)}
 			<Spacing x={1} />
 			<div style={label}>{message}</div>
 			{doneIn !== null ? <div style={right}>{doneIn}ms</div> : null}
@@ -58,7 +61,7 @@ const DoneStatus: React.FC<{
 }> = ({job}) => {
 	return (
 		<div style={progressItem}>
-			<SuccessIcon />
+			<SuccessIcon color={LIGHT_TEXT} />
 			<Spacing x={1} />
 			<div style={label}>{job.outName}</div>
 			<div style={right}>{formatBytes(job.metadata.sizeInBytes)}</div>

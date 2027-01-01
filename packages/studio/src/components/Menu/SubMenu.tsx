@@ -1,7 +1,6 @@
 import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {useMobileLayout} from '../../helpers/mobile-layout';
-import {noop} from '../../helpers/noop';
 import {HigherZIndex} from '../../state/z-index';
 import type {SubMenu} from '../NewComposition/ComboBox';
 import {MenuContent} from '../NewComposition/MenuContent';
@@ -11,11 +10,13 @@ import {portals} from './portals';
 
 export const SubMenuComponent: React.FC<{
 	readonly portalStyle: React.CSSProperties;
+	readonly menuTrigger: HTMLElement | null;
 	readonly subMenu: SubMenu;
 	readonly onQuitFullMenu: () => void;
 	readonly onQuitSubMenu: () => void;
 	readonly subMenuActivated: SubMenuActivated;
 }> = ({
+	menuTrigger,
 	portalStyle,
 	subMenuActivated,
 	subMenu,
@@ -89,7 +90,7 @@ export const SubMenuComponent: React.FC<{
 				onPointerDown={onPointerDown}
 			>
 				<MenuContent
-					onNextMenu={noop}
+					menuTrigger={menuTrigger}
 					onPreviousMenu={onQuitSubMenu}
 					values={subMenu.items}
 					onHide={onQuitFullMenu}

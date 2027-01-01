@@ -14,9 +14,7 @@ export const MakeVideosAgentically: React.FC<{
 }> = ({
 	title = (
 		<>
-			<span className="min-[900px]:text-[var(--make-videos-agentically-color,var(--subtitle))]">
-				Make videos
-			</span>{' '}
+			<span className="min-[900px]:text-[var(--subtitle)]">Make videos</span>{' '}
 			<br className="hidden min-[900px]:block" />
 			agentically
 		</>
@@ -24,8 +22,8 @@ export const MakeVideosAgentically: React.FC<{
 	description = 'Turn your idea into a video using your coding agent.',
 	showLinks = true,
 	links = [
-		{label: 'Agent Skills', href: '/docs/ai/skills'},
-		{label: 'Plugins', href: '/docs/ai/plugins'},
+		{label: 'Agent Skills', href: '/docs/agents/skills'},
+		{label: 'Plugins', href: '/docs/agents/plugins'},
 	],
 	showVideo = true,
 	videoSrc = '/img/render-progress.webm',

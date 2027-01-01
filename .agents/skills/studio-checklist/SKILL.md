@@ -34,7 +34,7 @@ and [optimistic composition metadata](../../../packages/studio/src/components/In
   registrations in [WebMcp.tsx](../../../packages/studio/src/components/WebMcp.tsx)
   and the relevant feature's tools.
 - Document every new WebMCP tool and changes to its inputs or outputs in the
-  [WebMCP documentation](../../../packages/docs/docs/ai/webmcp.mdx), including
+  [WebMCP documentation](../../../packages/docs/docs/agents/webmcp.mdx), including
   pending state, results, and mode availability.
 - Every source-backed edit must work interactively and by editing project code,
   which also provides agentic access. Direct code changes must appear correctly
@@ -179,3 +179,7 @@ bunx turbo run lint test --filter='@remotion/studio'
 Include affected packages and existing browser regression tests when the change
 crosses those boundaries. Follow [writing-tests](../writing-tests/SKILL.md) when
 adding or changing tests.
+
+## No backwards compatibility for internal structures
+
+See [nullable-new-params](../nullable-new-params/SKILL.md) for guidance on handling new parameters in internal structures.

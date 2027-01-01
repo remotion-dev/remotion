@@ -13,8 +13,7 @@ import {batchUpdateKeyframeSettings} from '../preview-server/routes/batch-update
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -74,7 +73,7 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		writeFileSync(sequenceFilePath, input);
 		writeFileSync(effectFilePath, input);
 
-		batchUpdateKeyframeSettings({
+		const {results} = batchUpdateKeyframeSettings({
 			sequenceKeyframes: [
 				{
 					fileName: sequenceFileName,
@@ -118,6 +117,30 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 			logLevel: 'error',
 		});
 
+		expect(results).toHaveLength(2);
+		expect(results[0]).toMatchObject({
+			nodePath: {absolutePath: sequenceFilePath},
+			effectIndex: null,
+			props: {
+				'style.opacity': {
+					status: 'keyframed',
+					easing: [
+						{type: 'bezier', x1: 0.42},
+						{type: 'bezier', x2: 0.58},
+					],
+				},
+			},
+			sourceVersion: {revision: expect.any(Number)},
+		});
+		expect(results[1]).toMatchObject({
+			nodePath: {absolutePath: effectFilePath},
+			effectIndex: 0,
+			props: {
+				amount: {status: 'keyframed', easing: [{type: 'bezier', x1: 0.42}]},
+			},
+			sourceVersion: {revision: expect.any(Number)},
+		});
+
 		const sequenceOutput = readFileSync(sequenceFilePath, 'utf-8');
 		const effectOutput = readFileSync(effectFilePath, 'utf-8');
 		expect(sequenceOutput).toContain(
@@ -126,7 +149,8 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		expect(effectOutput).toContain('easing: [Easing.bezier(0.42, 0, 1, 1)]');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -134,7 +158,7 @@ test('batches sequence and effect easing changes into one undo entry', () => {
 		expect(readFileSync(sequenceFilePath, 'utf-8')).toBe(input);
 		expect(readFileSync(effectFilePath, 'utf-8')).toBe(input);
 
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

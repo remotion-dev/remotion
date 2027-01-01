@@ -1,4 +1,3 @@
-import {PlayerInternals} from '@remotion/player';
 import React, {useCallback, useContext, useEffect, useState} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
@@ -7,6 +6,7 @@ import {
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
 import {
+	defaultInOutValue,
 	useTimelineInOutFramePosition,
 	useTimelineSetInOutFramePosition,
 } from '../../state/in-out';
@@ -17,20 +17,10 @@ import {
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {defaultInOutValue} from '../TimelineInOutToggle';
-import {scrollableRef} from './timeline-refs';
-import {getFrameFromX, getTimelineContentWidth} from './timeline-scroll-logic';
-import {inMarkerAreaRef, outMarkerAreaRef} from './TimelineInOutPointer';
-import {
-	TimelineInOutPointerHandle,
-	inPointerHandle,
-	outPointerHandle,
-} from './TimelineInOutPointerHandle';
+import {useTimelineRefs} from './timeline-refs';
+import {getFrameFromX} from './timeline-scroll-logic';
+import {TimelineInOutPointerHandle} from './TimelineInOutPointerHandle';
 import {TimelineWidthContext} from './TimelineWidthProvider';
-
-const getClientXWithScroll = (x: number) => {
-	return x + (scrollableRef.current?.scrollLeft as number);
-};
 
 export const TimelineInOutDragHandler: React.FC = () => {
 	const video = Internals.useUnsafeVideoConfig();
@@ -44,11 +34,22 @@ export const TimelineInOutDragHandler: React.FC = () => {
 };
 
 const TimelineInOutDragHandlerInner: React.FC = () => {
+	const {
+		scrollableRef,
+		inPointerHandle,
+		inMarkerAreaRef,
+		outPointerHandle,
+		outMarkerAreaRef,
+	} = useTimelineRefs();
+
+	const getClientXWithScroll = useCallback(
+		(x: number) => {
+			return x + (scrollableRef.current?.scrollLeft as number);
+		},
+		[scrollableRef],
+	);
+
 	const videoConfig = useVideoConfig();
-	const size = PlayerInternals.useElementSize(scrollableRef, {
-		triggerOnWindowResize: true,
-		shouldApplyCssTransforms: true,
-	});
 	const {isHighestContext} = useZIndex();
 
 	const [inOutDragging, setInOutDragging] = useState<
@@ -83,9 +84,6 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 		},
 		[timelineWidth, videoConfig.durationInFrames],
 	);
-
-	const width = getTimelineContentWidth();
-	const left = size?.left ?? 0;
 
 	const {inFrame, outFrame} = useTimelineInOutFramePosition();
 
@@ -127,7 +125,14 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 			});
 			e.currentTarget.setPointerCapture?.(e.pointerId);
 		},
-		[isHighestContext, videoConfig, inFrame, get, outFrame],
+		[
+			isHighestContext,
+			videoConfig,
+			inFrame,
+			get,
+			outFrame,
+			getClientXWithScroll,
+		],
 	);
 
 	const onOutPointerDown = useCallback(
@@ -166,12 +171,19 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 			});
 			e.currentTarget.setPointerCapture?.(e.pointerId);
 		},
-		[isHighestContext, videoConfig, inFrame, get, outFrame],
+		[
+			isHighestContext,
+			videoConfig,
+			inFrame,
+			get,
+			outFrame,
+			getClientXWithScroll,
+		],
 	);
 
 	const onPointerMoveInOut = useCallback(
 		(e: PointerEvent) => {
-			if (!videoConfig) {
+			if (!videoConfig || timelineWidth === null) {
 				return;
 			}
 
@@ -225,10 +237,22 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 				outMarkerAreaRef.current.style.left =
 					String(get(outFrame) + offset) + 'px';
 				outMarkerAreaRef.current.style.width =
-					String(width - get(outFrame) - offset) + 'px';
+					String(timelineWidth - get(outFrame) - offset) + 'px';
 			}
 		},
-		[get, inFrame, inOutDragging, outFrame, videoConfig, width],
+		[
+			get,
+			inFrame,
+			inOutDragging,
+			outFrame,
+			timelineWidth,
+			videoConfig,
+			getClientXWithScroll,
+			inMarkerAreaRef,
+			inPointerHandle,
+			outMarkerAreaRef,
+			outPointerHandle,
+		],
 	);
 
 	const onPointerUpInOut = useCallback(
@@ -249,10 +273,15 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 				dragging: false,
 			});
 
+			if (timelineWidth === null) {
+				return;
+			}
+
+			const left = scrollableRef.current?.getBoundingClientRect().left ?? 0;
 			const frame = getFrameFromX({
 				clientX: getClientXWithScroll(e.clientX) - left,
 				durationInFrames: videoConfig.durationInFrames,
-				width,
+				width: timelineWidth,
 				extrapolate: 'extend',
 			});
 			if (inOutDragging.dragging === 'in') {
@@ -298,11 +327,12 @@ const TimelineInOutDragHandlerInner: React.FC = () => {
 		[
 			inFrame,
 			inOutDragging.dragging,
-			left,
 			outFrame,
 			setInAndOutFrames,
+			timelineWidth,
 			videoConfig,
-			width,
+			getClientXWithScroll,
+			scrollableRef,
 		],
 	);
 

@@ -6,7 +6,7 @@ import {
 
 for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 	test(`cancels native capture ${stage} and releases paint resources`, async () => {
-		vi.useFakeTimers();
+		vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
 		try {
 			const layoutCanvas = Object.assign(new EventTarget(), {
 				width: 1,
@@ -28,23 +28,25 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 				ctx: {reset, drawElementImage},
 				wasDrawable: false,
 				paintTimedOut: false,
+				beginDomComposition: null,
 			} as unknown as HtmlInCanvasContext;
 			const capture = drawWithHtmlInCanvas({
+				scale: null,
 				transparent: true,
 				htmlInCanvasContext,
-				element: {} as HTMLElement,
+				element: document.createElement('div'),
 				scaledWidth: 1,
 				scaledHeight: 1,
 				signal: controller.signal,
+				timeoutInMilliseconds: null,
 			});
-			// Attach the rejection handler before cancelling or flushing timers.
+			// Attach the rejection handler before cancelling.
 			const rejected = expect(capture).rejects.toBe(reason);
 			if (stage === 'after paint') {
 				layoutCanvas.dispatchEvent(new Event('paint'));
 			}
 
 			controller.abort(reason);
-			await vi.runAllTimersAsync();
 			await rejected;
 			expect(removePaint).toHaveBeenCalledWith('paint', expect.any(Function));
 			expect(removeAbort).toHaveBeenCalledWith('abort', expect.any(Function));
@@ -75,19 +77,63 @@ test('removes native paint and abort listeners if requestPaint throws', async ()
 	const removeAbort = vi.spyOn(controller.signal, 'removeEventListener');
 	await expect(
 		drawWithHtmlInCanvas({
+			scale: null,
 			transparent: true,
 			htmlInCanvasContext: {
 				layoutCanvas,
 				ctx: {},
 				wasDrawable: false,
 				paintTimedOut: false,
+				beginDomComposition: null,
 			} as unknown as HtmlInCanvasContext,
-			element: {} as HTMLElement,
+			element: document.createElement('div'),
 			scaledWidth: 1,
 			scaledHeight: 1,
 			signal: controller.signal,
+			timeoutInMilliseconds: null,
 		}),
 	).rejects.toBe(reason);
 	expect(removePaint).toHaveBeenCalledWith('paint', expect.any(Function));
 	expect(removeAbort).toHaveBeenCalledWith('abort', expect.any(Function));
+});
+
+test('honors custom timeoutInMilliseconds when waiting for native paint', async () => {
+	vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+	try {
+		const layoutCanvas = Object.assign(new EventTarget(), {
+			width: 1,
+			height: 1,
+			requestPaint: vi.fn(),
+		});
+		const htmlInCanvasContext = {
+			layoutCanvas,
+			ctx: {},
+			wasDrawable: false,
+			paintTimedOut: false,
+			beginDomComposition: null,
+		} as unknown as HtmlInCanvasContext;
+
+		const capture = drawWithHtmlInCanvas({
+			scale: null,
+			transparent: true,
+			htmlInCanvasContext,
+			element: document.createElement('div'),
+			scaledWidth: 1,
+			scaledHeight: 1,
+			signal: null,
+			timeoutInMilliseconds: 12_000,
+		});
+		const rejected = expect(capture).rejects.toThrow(
+			'Native canvas paint timed out after 12000ms',
+		);
+
+		vi.advanceTimersByTime(5_000);
+		expect(htmlInCanvasContext.paintTimedOut).toBe(false);
+
+		vi.advanceTimersByTime(7_000);
+		await rejected;
+		expect(htmlInCanvasContext.paintTimedOut).toBe(true);
+	} finally {
+		vi.useRealTimers();
+	}
 });

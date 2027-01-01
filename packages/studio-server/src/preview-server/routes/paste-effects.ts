@@ -5,6 +5,7 @@ import type {
 	PasteEffectsRequest,
 	PasteEffectsResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -88,14 +89,11 @@ export const pasteEffectsHandler: ApiHandler<
 			pushToUndoStack({
 				filePath: absolutePath,
 				oldContents: fileContents,
-				newContents: null,
+				newContents: output,
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Pasting of ${effectDescription}`,
-					redoMessage: `↪️  Pasting of ${effectDescription}`,
-				},
+				actionLabel: `${getHistoryEffectLabel(effectLabels.length, effectLabels[0] ?? null)} Paste`,
 				entryType: 'paste-effects',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

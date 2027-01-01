@@ -13,27 +13,13 @@ A hard editorial cut energized by a short punch-in on both scenes and a brief fl
 ## Example
 
 ```tsx twoslash title="PushCutTransition.tsx"
-import {AbsoluteFill} from 'remotion';
-
-const Letter: React.FC<{
-  children: React.ReactNode;
-  color: string;
-}> = ({children, color}) => {
-  return (
-    <AbsoluteFill
-      style={{
-        alignItems: 'center',
-        backgroundColor: color,
-        color: 'white',
-        fontSize: 200,
-        justifyContent: 'center',
-      }}
-    >
-      {children}
-    </AbsoluteFill>
-  );
-};
+// @filename: TransitionScenes.tsx
+export declare const BuildingScene: React.FC;
+export declare const LandscapeScene: React.FC;
+// @filename: PushCutTransition.tsx
 // ---cut---
+import {BuildingScene, LandscapeScene} from './TransitionScenes';
+import {AbsoluteFill} from 'remotion';
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import {pushCut} from '@remotion/transitions/push-cut';
 
@@ -44,7 +30,7 @@ export const PushCutTransition = () => {
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence durationInFrames={60}>
-        <Letter color="#0b84f3">A</Letter>
+        <BuildingScene />
       </TransitionSeries.Sequence>
       <TransitionSeries.Transition
         presentation={pushCut({
@@ -58,7 +44,7 @@ export const PushCutTransition = () => {
         durationInFrames={60 + outgoingPunchFrames}
       >
         <AbsoluteFill from={outgoingPunchFrames}>
-          <Letter color="pink">B</Letter>
+          <LandscapeScene />
         </AbsoluteFill>
       </TransitionSeries.Sequence>
     </TransitionSeries>

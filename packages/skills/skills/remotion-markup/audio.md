@@ -146,6 +146,8 @@ import { Audio } from "@remotion/media";
 <Audio src={staticFile("audio.mp3")} playbackRate={0.5} />
 ```
 
+For [speed ramps](timing-props.md#speed-ramps), pass a callback such as `playbackRate={(f) => interpolate(f, [0, 60], [0.5, 2], {extrapolateRight: "clamp"})}`.
+Import `interpolate` from `remotion`. Add `preservePitch` to keep the original pitch as the speed changes.
 Reverse playback is not supported.
 
 ## Looping
@@ -193,4 +195,4 @@ import { Audio } from "@remotion/media";
 />
 ```
 
-Pitch shifting only works during server-side rendering, not in the Remotion Studio preview or in the `<Player />`.
+To [change pitch over time](https://www.remotion.dev/docs/speed-ramps#change-pitch-independently), pass a callback such as `toneFrequency={(f) => interpolate(f, [0, 60], [1, 1.5], {extrapolateRight: "clamp"})}`.

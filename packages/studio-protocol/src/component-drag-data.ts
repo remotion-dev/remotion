@@ -18,6 +18,7 @@ export type ComponentDragData = {
 		dimensions?: ComponentDimensions;
 		importName: string;
 		importPath: string;
+		supportsTiming: boolean;
 		props: ComponentProp[];
 	};
 };
@@ -74,6 +75,7 @@ const componentDragDataSchema = z.object({
 		dimensions: z.optional(componentDimensionsSchema),
 		importName: componentIdentifierSchema,
 		importPath: componentImportPathSchema,
+		supportsTiming: z.boolean(),
 		props: componentPropsSchema,
 	}),
 });
@@ -98,18 +100,25 @@ export const makeComponentDragData = ({
 	dimensions,
 	importName,
 	importPath,
+	supportsTiming,
 	props,
 }: {
 	componentName: string;
 	dimensions?: ComponentDimensions | null;
 	importName: string;
 	importPath: string;
+	supportsTiming: boolean;
 	props: ComponentProp[];
 }): ComponentDragData => {
+	if (typeof supportsTiming !== 'boolean') {
+		throw new TypeError('supportsTiming must be a boolean');
+	}
+
 	const component: ComponentDragData['component'] = {
 		componentName,
 		importName,
 		importPath,
+		supportsTiming,
 		props,
 	};
 
@@ -139,6 +148,7 @@ export const parseComponentDragData = (
 			dimensions: parsed.data.component.dimensions ?? null,
 			importName: parsed.data.component.importName,
 			importPath: parsed.data.component.importPath,
+			supportsTiming: parsed.data.component.supportsTiming,
 			props: parsed.data.component.props,
 		});
 	} catch {

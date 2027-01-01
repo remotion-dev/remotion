@@ -9,3 +9,13 @@ export const hasFrameStarted = (
 ) => {
 	return frameTimestamp - requestedTimestamp <= FRAME_START_TOLERANCE;
 };
+
+export const snapToTrackTimeResolution = (
+	requestedTimestamp: number,
+	timeResolution: number,
+) => {
+	return (
+		Math.floor((requestedTimestamp + FRAME_START_TOLERANCE) * timeResolution) /
+		timeResolution
+	);
+};

@@ -1,0 +1,2253 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-agents-webmcp.png
+crumb: 'Agents'
+title: WebMCP
+sidebar_label: WebMCP
+---
+
+# WebMCP
+
+Remotion Studio exposes WebMCP tools that allow an AI agent to inspect and steer it.
+
+## Capabilities
+
+- See which items you currently have selected
+- See selectable items and select them
+- Duplicate sequences and inspect pending edits
+- See available compositions and navigate to them
+- Split the Studio into two panels and open, reorder, move or close tabs
+- Inspect render jobs, cancel queued or running renders, and reopen saved render settings
+- Read errors shown in each panel and across the Studio
+- Get the current HTML of your composition
+- See current outlines of elements and their geometry
+- Get your current playhead position and playback state
+- Play, pause and seek
+- Set timeline zoom, playback rate, looping, volume and mute state
+- Inspect and resize Studio panels and show or hide each panel's inspector
+- Check the update notification and hide it until tomorrow
+- See, select, add, move and remove guides
+- See, select, add and remove timeline markers
+- Install packages into the current project
+- Transcribe audio and video assets
+- Remove the background from video assets
+- Restart or shut down the Studio server
+
+## Requirements
+
+[Start the Remotion Studio](/docs/studio/start) and open it in a browser with an AI agent that supports [WebMCP](https://webmcp.dev/).
+
+## Compatible agents
+
+Codex supports WebMCP in its in-app browser.
+
+## Available tools
+
+:::note
+
+The shape of inputs and outputs is not currently stable.
+
+:::
+
+With two panels open, pass `panelId` to tools that inspect or control a panel. Call [`get_workspace`](#get_workspace) to find panel and tab IDs. With one panel, Studio can infer `panelId`.
+
+Editing sequences, markers or guide positions requires an open composition.
+
+Playback tools work with compositions, audio and video assets, and rendered outputs, including local browser renders. They do not support images, image sequence directories or text files.
+
+Playback tools run locally in regular Studio, detached Studio, deployed read-only Studio and remotion.new. They require a ready preview and work without an attached Studio server.
+
+Rendered audio and video use the same Studio timeline and playback controls as assets. This includes timeline zoom, in and out points, and reverse playback. Each panel controls its own volume, mute state, playback rate and looping. Studio saves mute, playback rate and looping preferences for subsequent previews. Playback commands leave focus and browser history unchanged.
+
+When a render replaces the file in an open output tab, Studio preserves the playback position and settings. A playing preview resumes when the new file loads. A paused preview stays paused. If its position exceeds the new duration, Studio moves it to the end.
+
+### `install_package`
+
+Installs an npm package into the current Remotion project. Remotion packages use the current Remotion version. Auxiliary packages such as `@huggingface/transformers` use Remotion's recommended version.
+
+```ts title="Input"
+{
+  packageName: string;
+  version?: string;
+}
+```
+
+`version` must be an exact semantic version when specified.
+
+```ts title="Output"
+{
+  installed: true;
+  packageName: string;
+}
+```
+
+### `transcribe_asset`
+
+Transcribes an audio or video asset from the `public/` folder and adds the job to the Renders tab. The output is a JSON file containing a [`Caption[]`](/docs/captions/caption) array.
+
+Pass the exact `assetPath` relative to `public/`, for example `interviews/take-2.mp4`. For an open asset, read it from [`get_workspace`](#get_workspace). The job uses this file even if focus changes.
+
+```ts title="Input"
+{
+  assetPath: string;
+  outputPath?: string;
+  model?: string;
+  language?: string;
+  task?: 'transcribe' | 'translate';
+  chunkLengthInSeconds?: number;
+  strideLengthInSeconds?: number;
+  forceFullSequences?: boolean;
+  doSample?: boolean;
+  temperature?: number;
+  topK?: number;
+  repetitionPenalty?: number;
+  noRepeatNgramSize?: number;
+}
+```
+
+The default model is `small.en`. The default output is `<asset>-captions.json`. See [`transcribe()`](/docs/whisper-webgpu/transcribe) for the Whisper options and their defaults.
+
+```ts title="Output"
+{
+  success: true;
+  jobId: string;
+  outputPath: string;
+}
+```
+
+`success: true` acknowledges that the job was queued. The job continues in the background. Find the returned job ID in `get_transcription_jobs` to follow its progress and outcome, or use the Renders tab. `outputPath` identifies the intended destination. A `done` status confirms that the file was written.
+
+The tool is always available. If `@remotion/whisper-webgpu` is missing, the call returns the following result.
+
+```ts title="Missing package output"
+{
+  success: false;
+  error: string;
+  installPackage: {
+    tool: 'install_package';
+    packageName: '@remotion/whisper-webgpu';
+  }
+}
+```
+
+Call `install_package` with the returned package name and retry. Studio also installs the recommended `@huggingface/transformers` version.
+
+### `get_transcription_jobs`
+
+Returns the transcription jobs shown in this browser tab, including jobs started through the UI and `transcribe_asset`. Available in all four Studio modes, including with a detached server. A reload clears the tab-local queue.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  jobs: Array<{
+    id: string;
+    displayName: string;
+    src: string;
+    output: {type: 'file'; path: string} | {type: 'composition'; fileName: string};
+    status: 'idle' | 'running' | 'saving' | 'done' | 'failed' | 'cancelled';
+    canCancel: boolean;
+    progress: number | null;
+    progressMessage: string | null;
+    captionCount: number | null;
+    error: {message: string; stack: string | null} | null;
+  }>;
+}
+```
+
+#### `jobs`
+
+The transcription jobs currently known to the tab. An empty array indicates that the queue is empty.
+
+##### `id`
+
+The identifier returned by `transcribe_asset` and accepted as `jobId` by `cancel_transcription_job`.
+
+##### `displayName`
+
+The source label shown in the Renders tab.
+
+##### `src`
+
+The URL of the audio or video being transcribed.
+
+##### `output`
+
+`file` identifies the intended Caption JSON path relative to `public/`. `composition` identifies the source file where the UI requested captions to be inserted. The destination is present before the job completes. A `done` status confirms that its output was saved or inserted.
+
+##### `status`
+
+`idle` means queued, `running` includes model loading and transcription, and `saving` means the captions are being saved or inserted. `done`, `failed` and `cancelled` are terminal outcomes.
+
+##### `canCancel`
+
+Matches the UI's Cancel transcription action. Returns `true` while `running` and `false` for queued, saving or terminal jobs. Cancellation runs locally in the tab and may take time to finish after being requested.
+
+##### `progress`
+
+Progress from `0` to `1` while running or saving. Queued jobs report `0`, completed jobs report `1`, and failed or cancelled jobs report `null`.
+
+##### `progressMessage`
+
+The progress message shown in the Renders tab while running or saving, otherwise `null`.
+
+##### `captionCount`
+
+The number of generated captions for a completed job, otherwise `null`. For file outputs, read the generated JSON to obtain the captions. For composition outputs, read the updated source.
+
+##### `error`
+
+The failure message and available stack for a failed job, otherwise `null`.
+
+### `cancel_transcription_job`
+
+Requests cancellation using the same action as the UI's Cancel transcription control. Only running jobs can be cancelled. Queued jobs can be cleared in the Renders tab. Available for local transcription jobs in all four Studio modes, including with a detached server.
+
+```ts title="Input"
+{
+  jobId: string;
+}
+```
+
+#### `jobId`
+
+Required. A non-empty transcription job identifier returned by `get_transcription_jobs` or `transcribe_asset`.
+
+```ts title="Output"
+{
+  jobId: string;
+  status: 'requested' | 'not-cancellable' | 'not-found';
+}
+```
+
+#### `status`
+
+`requested` acknowledges the cancellation request. Repeating it while the job is still running is harmless and also returns `requested`. Read `get_transcription_jobs` for the terminal outcome.
+
+`not-cancellable` means the job is queued, saving or already finished, including an already cancelled job. `not-found` means the job is absent from this browser tab's transcription queue. Invalid input rejects the tool call before cancellation starts.
+
+### `remove_video_background`
+
+Removes a video asset's background and saves a transparent WebM file in the `public/` folder. Follow the job in the Renders tab.
+
+Pass the exact `assetPath` relative to `public/`, for example `interviews/take-2.mp4`. For an open asset, read it from [`get_workspace`](#get_workspace). The job uses this file even if focus changes.
+
+```ts title="Input"
+{
+  assetPath: string;
+  outputPath?: string;
+  model?: string;
+  audio?: 'keep' | 'none';
+  videoBitrate?:
+    | 'very-low'
+    | 'low'
+    | 'medium'
+    | 'high'
+    | 'very-high'
+    | number;
+}
+```
+
+The default model is `ben2-base`, the input audio is kept, and video quality defaults to `very-high`. The output name defaults to `<asset>-no-background.webm`.
+
+```ts title="Output"
+{
+  success: true;
+  jobId: string;
+  outputPath: string;
+}
+```
+
+The job continues in the background and can be followed in the Renders tab.
+
+The tool is always available. If `@remotion/video-matting` is missing, the call returns the following result.
+
+```ts title="Missing package output"
+{
+  success: false;
+  error: string;
+  installPackage: {
+    tool: 'install_package';
+    packageName: '@remotion/video-matting';
+  }
+}
+```
+
+Call `install_package` with the returned package name and retry. Studio also installs the recommended `@huggingface/transformers` version.
+
+### `restart_studio`
+
+Restarts the Studio server using [`restartStudio()`](/docs/studio/restart-studio). Requires a writable Studio with a running server. No composition needs to be open. The browser temporarily disconnects and reconnects when Studio is ready.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+}
+```
+
+The output acknowledges the restart request. It does not wait for the restarted server to be ready.
+
+### `shut_down_studio`
+
+Gracefully shuts down the Studio server using [`shutDownStudio()`](/docs/studio/shut-down-studio). Requires a writable Studio with a running server. No composition needs to be open. Start Studio again from the terminal to reconnect.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+}
+```
+
+The output acknowledges the shutdown request. The connection closes as Studio shuts down.
+
+### `get_render_jobs`
+
+Returns the server and browser render jobs in the shared Studio queue, including pending cancellation and availability of saved render settings. Transcription and background removal jobs are excluded. Available in all Studio modes. No composition needs to be open.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  jobs: Array<{
+    id: string;
+    type: 'still' | 'sequence' | 'video' | 'client-still' | 'client-video';
+    compositionId: string;
+    outputName: string;
+    status: 'idle' | 'running' | 'saving' | 'done' | 'failed' | 'cancelled';
+    cancelling: boolean;
+    canCancel: boolean;
+    canRetry: boolean;
+    retryUnavailableReason: string | null;
+    progress: number | null;
+    error: string | null;
+  }>;
+}
+```
+
+#### `jobs`
+
+The jobs currently known to this browser tab. Server job updates require an attached Studio server. A disconnected tab may retain the last received state. Browser render jobs run locally in the tab.
+
+##### `id`
+
+The identifier to pass as `jobId` to `cancel_render_job`, `open_render_job_settings` or `open_tab`.
+
+##### `type`
+
+`still`, `sequence` and `video` identify server renders. `client-still` and `client-video` identify browser renders.
+
+##### `compositionId`
+
+The ID of the composition being rendered.
+
+##### `outputName`
+
+The selected output filename or image-sequence directory. A job listed here has not necessarily produced its output yet.
+
+##### `status`
+
+`idle` means queued, `running` means rendering, and `saving` means a browser render is saving its output. `done`, `failed` and `cancelled` are terminal outcomes. An intentional cancellation is reported as `cancelled`, without an error message.
+
+##### `cancelling`
+
+Whether a cancellation request started in this browser tab is pending. The job may still report `running` while cancellation is in progress.
+
+##### `canCancel`
+
+Whether the shared Studio cancellation action is currently available for this job. This is `false` while cancellation is pending or the job is no longer cancellable. Server renders require a connected Studio server. Queued or running browser renders can be cancelled locally in all Studio modes.
+
+##### `canRetry`
+
+Whether `open_render_job_settings` can reopen this job’s saved settings. Requires a terminal job, its registered composition and the original rendering settings. Server jobs also require a connected interactive Studio.
+
+##### `retryUnavailableReason`
+
+The reason saved settings cannot currently be reopened, or `null` when `canRetry` is `true`.
+
+##### `progress`
+
+The current render progress from `0` to `1`. Queued jobs report `0` and completed jobs report `1`. `null` means no progress value is available, including failed, cancelled and browser-saving jobs.
+
+##### `error`
+
+The failure message for a `failed` job, otherwise `null`.
+
+### `open_render_job_settings`
+
+Opens the same prefilled render dialog as Studio's Retry control for a completed, failed or cancelled job. It restores the job's output name, render type and saved rendering settings. Opening the dialog does not enqueue or start a render. Rendering starts only when you submit it. The render uses the current composition code.
+
+If this job's dialog is already open, its unsaved changes are preserved. Opening a different job replaces the dialog with that job's saved settings.
+
+Server render settings require a connected interactive Studio. Browser render settings can reopen locally in all four Studio modes. The composition must still be registered, and the original settings must be available. Browser renders restored after a page reload only retain output information, so their settings cannot be reopened. Read `canRetry` and `retryUnavailableReason` from `get_render_jobs` before calling this tool.
+
+```ts title="Input"
+{
+  jobId: string;
+}
+```
+
+#### `jobId`
+
+Required. A non-empty job identifier returned by `get_render_jobs`.
+
+```ts title="Output"
+{jobId: string} & (
+  | {status: 'opened'; renderMode: 'server' | 'browser'; outputName: string}
+  | {status: 'not-found' | 'not-retryable' | 'unavailable' | 'error'; reason: string}
+)
+```
+
+#### `status`
+
+`opened` means the prefilled settings dialog opened. No render was started.
+
+`not-found` means the job is no longer in the queue. `not-retryable` means it is still queued, running or saving. `unavailable` means the Studio mode, missing composition or unavailable original settings prevent reopening the dialog. These results leave the current dialog unchanged.
+
+`error` means preparing the saved settings failed. Invalid input rejects the tool call before opening a dialog.
+
+#### `renderMode`
+
+The opened dialog's rendering mode, present when `status` is `opened`.
+
+#### `outputName`
+
+The job's original output filename or image-sequence directory, present when `status` is `opened`. This identifies the saved job. An already-open dialog may contain an edited output name.
+
+#### `reason`
+
+The reason the dialog could not be opened, present for every result except `opened`. Studio shows the same message when its Retry action cannot proceed. Environment variables and input props are not included in the tool output.
+
+### `cancel_render_job`
+
+Requests cancellation using the same action as Studio's Cancel render control. Pending cancellation appears immediately in `get_render_jobs`, and repeated requests do not start another cancellation. A failed request clears its pending state and shows the same error notification as the UI.
+
+Server render cancellation requires a connected interactive Studio. It is unavailable when the server is detached or in a read-only deployed Studio or remotion.new. Queued or running browser render jobs can be cancelled locally in all four modes. Queued jobs are cancelled without starting their render. No composition needs to be open.
+
+```ts title="Input"
+{
+  jobId: string;
+}
+```
+
+#### `jobId`
+
+Required. A non-empty job identifier returned by `get_render_jobs`.
+
+```ts title="Output"
+{jobId: string} & (
+  | {status: 'requested' | 'already-pending' | 'not-cancellable' | 'not-found'}
+  | {status: 'error'; reason: string}
+)
+```
+
+#### `status`
+
+`requested` means the cancellation request was accepted. Read `get_render_jobs` to observe the terminal outcome. A render that finished before cancellation can still report `done`.
+
+`already-pending` means a request for this job is already in progress. `not-cancellable` means the job's state or Studio mode does not allow cancellation. `not-found` means the job is no longer in the render queue. None of these results starts another request.
+
+`error` means the request failed. Invalid input rejects the tool call before cancellation starts.
+
+#### `reason`
+
+The failure message, present when `status` is `error`.
+
+### `get_errors`
+
+Returns all visible Studio errors. Each error includes the originating panel and tab when known. Workspace errors can have `null` IDs.
+Studio waits for source map symbolication and includes the raw stack when available. An empty `errors` array means no error overlay is visible.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+type ScriptLine = {
+  lineNumber: number;
+  content: string;
+  highlight: boolean;
+};
+
+type SymbolicatedStackFrame = {
+  originalFunctionName: string | null;
+  originalFileName: string | null;
+  originalLineNumber: number | null;
+  originalColumnNumber: number | null;
+  originalScriptCode: ScriptLine[] | null;
+};
+
+{
+  errors: Array<{
+    panelId: string | null;
+    tabId: string | null;
+    name: string;
+    message: string;
+    stack: string | null;
+    symbolicatedStackFrames: SymbolicatedStackFrame[] | null;
+  }>;
+}
+```
+
+### `get_compositions`
+
+Returns the mounted compositions in the same nested folder hierarchy shown in the Studio sidebar. Compositions and folders that were moved or deleted in the sidebar are reported at their new positions immediately, while the source edit is still being saved.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+type CompositionTreeItem =
+  | {
+      type: 'composition';
+      compositionName: string;
+    }
+  | {
+      type: 'folder';
+      folderName: string;
+      children: CompositionTreeItem[];
+    };
+
+{
+  compositions: CompositionTreeItem[];
+}
+```
+
+### `get_workspace`
+
+Lists panels from left to right and tabs in their displayed order. Each panel has its own active tab, playhead, selection and inspector.
+
+The tools for opening, selecting, moving and closing tabs and panels return the same workspace object. Opening or selecting a tab focuses its panel. The URL follows the focused tab. These tools work in all four Studio modes.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+type CurrentContent =
+  | {type: 'composition'; compositionId: string}
+  | {type: 'asset'; assetPath: string}
+  | {type: 'settings'}
+  | {type: 'new'}
+  | {type: 'output'; outputPath: string}
+  | {
+      type: 'output-blob';
+      displayName: string;
+      width: number;
+      height: number;
+      sizeInBytes: number;
+    };
+
+type WorkspaceTab = {id: string} & (
+  | Exclude<CurrentContent, {type: 'output' | 'output-blob'}>
+  | (Extract<CurrentContent, {type: 'output' | 'output-blob'}> & {jobId: string | null})
+);
+
+{
+  activePanelId: string;
+  panels: Array<{
+    id: string;
+    activeTabId: string | null;
+    inspectorVisible: boolean;
+    previewReady: boolean;
+    tabs: WorkspaceTab[];
+  }>;
+}
+```
+
+#### `activePanelId`
+
+The focused panel. A panel can have an active tab even while the other panel has focus.
+
+#### `activeTabId`
+
+The tab displayed in that panel, or `null` if the panel is empty.
+
+#### `inspectorVisible`
+
+Whether the panel's inspector is visible. Use [`set_inspector_visible`](#set_inspector_visible) to show or hide it.
+
+#### `previewReady`
+
+Whether the panel has a supported playback preview with resolved metadata and no panel error.
+After navigation, check this field before controlling playback. Use [`get_errors`](#get_errors) to inspect errors.
+
+#### `tabs`
+
+Each tab has a unique `id` and the fields of `CurrentContent`.
+Render outputs also include the matching `jobId`, or `null` if the job is unavailable.
+
+#### Using panel and tab IDs
+
+Use a panel's `id` as `panelId`. Pass its `activeTabId` as `tabId` to check that the expected tab is still active. Studio rejects the call if the tab changed. Use [`select_tab`](#select_tab) to activate a different tab.
+
+For example, if the left panel has ID `p1` and its active tab has ID `t1`, this [`seek_to_frame`](#seek_to_frame) call moves the left playhead to frame 90. The right panel can stay focused at a different frame.
+
+```json title="Input for seek_to_frame"
+{"panelId": "p1", "tabId": "t1", "frame": 90}
+```
+
+`duplicate_sequence`, `delete_effect`, `add_marker`, `remove_marker` and `clear_markers` require `tabId` even with one panel. A source edit applies once and updates every view of that source.
+
+Panel tools return the targeted `panelId` and `tabId` with their results. The tab ID is `null` if the panel has no active tab.
+
+Treat panel and tab IDs as opaque. Refresh them after reloading Studio or closing and reopening a panel or tab. Read sequence and marker IDs from the target panel.
+
+### `open_tab`
+
+Opens content in a panel or selects the existing tab for that content.
+The tab is selected when the call returns. Its preview may still be loading.
+
+Pass `{type: 'new'}` to open the welcome actions in the New tab. Each panel can have one New tab.
+This works in all four Studio modes. The actions depend on whether Studio can edit the project.
+
+Opening a composition or asset replaces the active New tab in that panel.
+If the content is already open, Studio selects its existing tab and removes the New tab.
+Use [`select_tab`](#select_tab) to switch tabs and keep the New tab open.
+
+```ts title="Input"
+{panelId?: string} & (
+  | {type: 'composition'; compositionId: string}
+  | {type: 'asset'; assetPath: string}
+  | {type: 'output'; jobId: string}
+  | {type: 'settings'}
+  | {type: 'new'}
+)
+```
+
+#### `compositionId`
+
+The `compositionName` from [`get_compositions`](#get_compositions).
+
+#### `assetPath`
+
+An exact path relative to `public/`, for example `audio/intro.wav`.
+
+#### `jobId`
+
+The ID of a completed render from [`get_render_jobs`](#get_render_jobs) with an available output.
+This works for server and local browser renders. Image sequence directories cannot be opened.
+
+### `select_tab`
+
+Activates a tab and focuses the panel containing it. The tab ID identifies its panel.
+
+```ts title="Input"
+{
+  tabId: string;
+}
+```
+
+### `split_panel`
+
+Copies the active tab into a new panel on the right at the current frame. The copy gets its own tab ID.
+Requires one panel with a tab open. Studio supports up to two panels.
+
+```ts title="Input"
+{
+  panelId?: string;
+}
+```
+
+### `move_tab`
+
+Reorders a tab in its panel or moves it to another panel.
+Reordering keeps the active tab and panel focus unchanged.
+
+```ts title="Input"
+{
+  tabId: string;
+  toPanelId?: string;
+  index?: number;
+}
+```
+
+#### `toPanelId`
+
+Pass the other panel's ID to move the tab there and select it.
+If that panel already has the same content open, Studio keeps the destination tab's ID and closes the source tab.
+Moving the last tab out of a split panel closes that panel.
+
+With one panel, omit both `toPanelId` and `index` to move one of several tabs into a new panel on the right.
+To keep the only open tab in both panels, use [`split_panel`](#split_panel).
+
+#### `index`
+
+The zero-based position in the final tab order. Pass `index` without `toPanelId` to reorder a tab in its own panel.
+This call moves tab `t3` to the first position.
+
+```json title="Input for move_tab"
+{"tabId": "t3", "index": 0}
+```
+
+When moving a tab to another panel, you can also pass `index` to choose its position there.
+
+### `close_tab`
+
+Closes a tab. Closing the last tab of a split panel also closes that panel.
+
+```ts title="Input"
+{
+  tabId: string;
+}
+```
+
+### `close_panel`
+
+Closes the specified panel and all its tabs. Requires two open panels.
+
+```ts title="Input"
+{
+  panelId: string;
+}
+```
+
+### `get_update_notification`
+
+Reads the update indicator on the Settings button. Both panels share the same notification.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  type: 'update' | 'bugfixes' | null;
+}
+```
+
+#### `type`
+
+Studio returns `'update'` for a Remotion or Agent Skills update and `'bugfixes'` when Studio highlights known bug fixes.
+It returns `null` while the check is pending, when the indicator is hidden or when there is no update.
+Detached Studio, read-only Studio and remotion.new always return `null` for `type`.
+
+### `hide_update_until_tomorrow`
+
+Hides the indicator immediately, just like right-clicking the update icon and choosing "Hide until tomorrow".
+The update remains available under Settings → Updates.
+The call fails unless a connected interactive Studio shows a notification.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  hiddenUntil: number;
+}
+```
+
+#### `hiddenUntil`
+
+The next local midnight in milliseconds since the Unix epoch.
+Studio checks the saved time when it opens. If Studio stays open past midnight, the indicator stays hidden until the page reloads or Studio remounts.
+
+### `get_sequences`
+
+Returns the timeline sequences mounted for the current composition, including their hierarchy, timing, effects, source stack and selection support. `sequences` belongs to the requested panel. `pendingSourceEdits` covers the entire project, including unmounted nodes and edits started in other panels.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  pendingSourceEdits: {
+    timingEdits: Array<{
+      id: number;
+      operation: 'move' | 'move-marker' | 'resize-marker' | 'trim-start' | 'trim-end' | 'slip-source';
+      nodes: Array<{
+        absolutePath: string;
+        nodePath: Array<string | number>;
+      }>;
+    }>;
+    duplications: Array<{
+      absolutePath: string;
+      nodePath: Array<string | number>;
+    }>;
+    splits: Array<{
+      absolutePath: string;
+      nodePath: Array<string | number>;
+      sourceFrame: number;
+    }>;
+    effectEdits: Array<{
+      absolutePath: string;
+      nodePath: Array<string | number>;
+      operationId: number;
+      type: 'add' | 'delete' | 'duplicate' | 'reorder' | 'restore';
+      status: 'queued' | 'acknowledged';
+      effectIds: string[];
+    }>;
+  };
+  sequences: Array<{
+    sequenceId: string;
+    name: string | null;
+    type: 'sequence' | 'audio' | 'video' | 'image';
+    parentSequenceId: string | null;
+    depth: number;
+    startFrame: number;
+    endFrame: number;
+    durationInFrames: number;
+    stack: string | null;
+    selectable: boolean;
+    duplicating: boolean;
+    splitting: boolean;
+    effects: Array<{
+      effectIndex: number;
+      effectId: string | null;
+      type: string;
+      label: string;
+      canDelete: boolean;
+    }>;
+  }>;
+}
+```
+
+#### `pendingSourceEdits.timingEdits`
+
+Timing edits started through the timeline and awaiting a save response in this browser tab. The preview updates immediately. A request leaves this list when it succeeds or fails. An empty list does not guarantee the preview has finished refreshing. Later edits can supersede an earlier preview while its request remains pending.
+
+##### `id`
+
+An identifier for the pending request within this browser tab.
+
+##### `operation`
+
+Clip edits report `move`, `trim-start`, `trim-end`, or `slip-source`. [Marker](#get_markers) edits report `move-marker` when moving a marker along the ruler and `resize-marker` when dragging a range edge.
+
+##### `nodes`
+
+The source nodes affected by the request, including nodes temporarily unmounted during refresh.
+
+###### `absolutePath`
+
+The source file's absolute path.
+
+###### `nodePath`
+
+The path to the source JSX node, represented as an array of strings and numbers.
+
+#### `sequences[].duplicating`
+
+Whether a duplication of this sequence's source node is pending. This includes duplications started through the Studio interface or `duplicate_sequence`.
+
+#### `pendingSourceEdits.duplications`
+
+Source nodes with a pending duplication in this browser tab, including nodes that are temporarily unmounted during a preview refresh. An empty array reports no pending source nodes. It does not mean the preview has finished refreshing.
+
+##### `absolutePath`
+
+The absolute path of the source file.
+
+##### `nodePath`
+
+The path to the JSX node within that source file, represented as an array of strings and numbers.
+
+#### `sequences[].splitting`
+
+Whether a split of this sequence's source node is being applied. The flag follows source-path remapping while the operation is pending.
+
+#### `pendingSourceEdits.splits`
+
+Pending source splits in this browser tab, including sources temporarily unmounted during refresh. Source locations follow edits that move their JSX nodes.
+
+For a visible composition, a split stays pending until its save is acknowledged and the shortened original clip and new right half appear in the preview. This works whether the save response or preview refresh arrives first. A failed split clears its pending state. Undo, reconnecting Studio, or a newer timing edit affecting the clip, including a confirmed newer edit made directly in code, can supersede it.
+
+If you navigate away from the composition, a saved split can stop being pending before its preview is shown again. An empty array does not guarantee that an offscreen composition has finished refreshing.
+
+##### `absolutePath`
+
+The source file's absolute path.
+
+##### `nodePath`
+
+The path to the source JSX node, represented as an array of strings and numbers.
+
+##### `sourceFrame`
+
+The split frame in that source node's timing. It may differ from the composition playhead, for example inside a nested sequence or a composition with a different playback rate.
+
+#### `sequences[].effects`
+
+The sequence's effects in their current optimistic order. Added and duplicated effects appear immediately, and deleted effects disappear immediately, while source edits are queued. Available in all Studio modes. Deletion requires source editing.
+
+##### `effectIndex`
+
+The zero-based position in the effect chain. Adding, deleting or reordering effects can change this value.
+
+##### `effectId`
+
+A stable identifier for the effect in the current Studio session, or `null` when source identity is unavailable. It remains the same when effects are reordered or their code indices change. Pass this ID and the owning `sequenceId` to [`delete_effect`](#delete_effect).
+
+##### `type`
+
+The effect definition's type identifier. Multiple effects can have the same type.
+
+##### `label`
+
+The effect's display name in Studio.
+
+##### `canDelete`
+
+Whether the current mode and source allow deletion. Pending edits of the same effect chain do not block another deletion.
+
+#### `pendingSourceEdits.effectEdits`
+
+Pending additions, deletions, duplications, reorders and undo/redo restorations in this browser tab, including source nodes temporarily unmounted during a preview refresh. `operationId` identifies the edit, and `effectIds` identifies its targets (or the newly added effect for `add`).
+
+`queued` means the source edit has not completed. `acknowledged` means it was saved and the preview is still catching up. Operations leave the list once their compiled update is installed, or on failure. Source locations follow edits that move their JSX nodes. Further edits can target the optimistic effect list without waiting for this list to empty.
+
+### `delete_effect`
+
+Deletes an effect using the same action as the Studio interface. The preview updates optimistically. A failed deletion restores the effect.
+
+Requires a composition to be open and editable effect source in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only. Deleting an effect edits the source and affects every runtime instance of that JSX node.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId: string;
+  sequenceId: string;
+  effectId: string;
+}
+```
+
+#### `sequenceId`
+
+Required. The ID of a sequence returned by `get_sequences`.
+
+#### `effectId`
+
+Required. The non-null `effectId` from that sequence's `effects` list in [`get_sequences`](#get_sequences). Check `canDelete` first.
+
+```ts title="Output"
+{panelId: string; tabId: string; sequenceId: string; effectId: string} & (
+  | {status: 'success'}
+  | {status: 'error'; reason: string}
+)
+```
+
+#### `status`
+
+`success` means the deletion was saved to source. The preview may still be refreshing.
+
+`error` means deletion failed. Invalid inputs, unavailable effect editing, and missing sequences or effects reject the tool call before deletion starts.
+
+#### `reason`
+
+The failure message, present when `status` is `error`.
+
+### `duplicate_sequence`
+
+Duplicates the source JSX node for a sequence using the same action as the Studio inspector.
+
+Studio selects the copied sequence roots in the originating panel once they appear in its preview. Changing the selection or switching away from the composition while duplication is pending prevents this automatic selection. If overlapping source refreshes make the copied nodes ambiguous, Studio preserves the current selection. Select a copy after the preview finishes updating.
+
+A clip directly inside a [`<Track>`](/docs/track), including through anonymous fragments, is copied into a separate sibling track with its timing preserved. If an intervening element or expression prevents this, duplicate the enclosing track instead.
+
+Requires a composition to be open and source editing to be available in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only. Transitions and sequences whose source is unavailable cannot be duplicated.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId: string;
+  sequenceId: string;
+  confirmProgrammaticDuplication: boolean;
+}
+```
+
+#### `sequenceId`
+
+Required. The ID of a sequence returned by `get_sequences`.
+
+#### `confirmProgrammaticDuplication`
+
+Required. When one source node produces multiple runtime instances, copying it creates a copy for every instance. Set `true` to confirm this behavior. Set `false` to cancel duplication of programmatically repeated nodes. A single-instance node is duplicated with either value.
+
+```ts title="Output"
+{panelId: string; tabId: string; sequenceId: string} & (
+  | {status: 'success'}
+  | {status: 'already-pending'}
+  | {status: 'cancelled'}
+  | {status: 'error'; reason: string}
+)
+```
+
+#### `status`
+
+`success` means the source copy was saved. The preview may still be refreshing. New sequence IDs appear in `get_sequences` afterward.
+
+`already-pending` means a duplication of this source node is already in progress. No additional copy was requested.
+
+`cancelled` means no copy was requested, for example because a programmatically repeated node was not confirmed.
+
+`error` means duplication failed. Invalid inputs, unavailable source editing, and missing or unsupported sequences reject the tool call before duplication starts.
+
+#### `reason`
+
+The failure message, present when `status` is `error`.
+
+### `select_sequence`
+
+Selects and reveals a sequence using a `sequenceId` returned by `get_sequences`.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  sequenceId: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  selectedSequence: {
+    sequenceId: string;
+    name: string | null;
+    type: 'sequence' | 'audio' | 'video' | 'image';
+    parentSequenceId: string | null;
+    depth: number;
+    startFrame: number;
+    endFrame: number;
+    durationInFrames: number;
+    stack: string | null;
+    selectable: boolean;
+  }
+}
+```
+
+### `get_composition`
+
+Returns metadata for the composition in the panel. The composition fields are `null` for other content.
+While `calculateMetadata` is pending, Studio reports registered values where available. Once it resolves, Studio reports calculated values.
+Read the panel's playhead with [`get_playback_state`](#get_playback_state).
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  compositionId: string | null;
+  stack: string | null;
+  durationInFrames: number | null;
+  height: number | null;
+  width: number | null;
+  fps: number | null;
+}
+```
+
+### `get_canvas_html`
+
+Returns the rendered composition HTML at the current frame without the surrounding Studio interface. The returned HTML is capped at 100,000 characters. Canvas and WebGL pixels are not represented.
+
+While composition metadata is loading, `currentFrame` and `html` are `null`.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  currentFrame: number | null;
+  html: string | null;
+  htmlLength: number | null;
+  truncated: boolean;
+}
+```
+
+### `get_outlines`
+
+Returns the measurable selectable component outlines active at the current frame. Coordinates use composition pixels and do not change with the Studio canvas zoom.
+
+While composition metadata is loading, `currentFrame` is `null` and `outlines` is empty.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  currentFrame: number | null;
+  outlines: Array<{
+    sequenceId: string;
+    parentSequenceId: string | null;
+    name: string | null;
+    location: {
+      filename: string;
+      line: number;
+    } | null;
+    geometry: {
+      points: [{x: number; y: number}, {x: number; y: number}, {x: number; y: number}, {x: number; y: number}];
+      boundingBox: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+    };
+  }>;
+}
+```
+
+### `get_diagnostics`
+
+Returns cumulative audio iterator and buffering handle creation counts, the number of internal buffering states triggered, and the number of currently open Mediabunny sinks. Counts cover media preview and extraction in the current page. Counters reset when the page reloads. The buffering handle count can also be reset from the Diagnostics window or with `reset_buffering_handles_created`. Available in every Studio mode, including when the diagnostics window is hidden.
+
+`bufferingStatesTriggered` counts each transition into the internal buffering state, including states too short to show the loading indicator. Overlapping handles count as one buffering state. Handles created and cleared within the same React batch do not trigger a buffering state.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  audioIteratorsCreated: number;
+  mediabunnySinksOpen: number;
+  bufferingHandlesCreated: number;
+  bufferingStatesTriggered: number;
+}
+```
+
+### `reset_buffering_handles_created`
+
+Resets the buffering handle creation count to zero. Active buffering handles and the other diagnostics counters are unchanged. New buffering handles start counting from zero. Available in every Studio mode, including when the diagnostics window is hidden.
+
+```ts title="Input"
+{
+}
+```
+
+Returns the same fields as `get_diagnostics` with `bufferingHandlesCreated` set to `0`.
+
+### `set_buffering_tracing`
+
+Enables or disables detailed buffering tracing through WebMCP. The [Diagnostics window](/docs/options/show-diagnostics) also enables tracing while visible. Tracing remains enabled while either requests it. Enable tracing before reproducing a stall. Handles created earlier have no captured source information. Available in every Studio mode.
+
+```ts title="Input"
+{
+  enabled: boolean;
+}
+```
+
+Returns the same output as `get_buffering_events`. Disabling tracing preserves recorded events. Reloading the page clears them and disables tracing requested through WebMCP.
+
+### `get_buffering_events`
+
+Returns recorded buffering episodes, including the handles present at the start and those added while buffering. Each handle includes its creation stack, owning layer ancestry, media source when available, and resolved source locations. Handles created and cleared without a buffering transition do not appear. Available in every Studio mode.
+
+```ts title="Input"
+{
+  panelId?: string;
+  limit?: number; // Integer from 1 to 100. Default: 20.
+  afterId?: number; // Only return newer event IDs. Omit to read updates to existing events.
+}
+```
+
+```ts title="Output"
+{
+  enabled: boolean;
+  panelEnabled: boolean;
+  webmcpEnabled: boolean;
+  revision: number;
+  maxEvents: number; // 100
+  maxHandlesPerEvent: number; // 50
+  droppedEvents: number;
+  events: Array<{
+    id: number;
+    panelId: string | null;
+    tabId: string | null;
+    compositionId: string | null;
+    frame: number;
+    startedAt: number;
+    endedAt: number | null;
+    endReason: 'resumed' | 'unmounted' | null;
+    durationInMilliseconds: number;
+    omittedHandles: number;
+    handles: Array<{
+      id: number;
+      compositionId: string | null;
+      frame: number;
+      createdAt: number;
+      releasedAt: number | null;
+      releasedFrame: number | null;
+      durationInMilliseconds: number;
+      activeAtStart: boolean;
+      stack: string | null;
+      owners: Array<{
+        sequenceId: string;
+        name: string;
+        source: string | null;
+        stack: string | null;
+        overrideId: string | null;
+        location: {filename: string; line: number | null; column: number | null} | null;
+      }>;
+    }>;
+  }>;
+}
+```
+
+#### `panelId`
+
+Filters recorded events by the panel where buffering started, including closed panels. Omit it to read events from all panels.
+Each event keeps the `panelId` and `tabId` captured at the start, or `null` for an unknown origin.
+Tracing, storage limits and counters apply to the whole workspace.
+
+#### `events`
+
+Events are ordered oldest first. Timestamps use milliseconds since the page's performance time origin. A null `endedAt` indicates ongoing buffering. A null `releasedAt` means no release was recorded. `activeAtStart` distinguishes initial handles from those that joined later. Owners are ordered from the nearest layer to its ancestors.
+
+History is limited to 100 events with 50 handles per event. `droppedEvents` counts discarded events. `omittedHandles` counts handles that exceeded the limit or were created before tracing began. Events may be shorter than the loading indicator's display threshold. The Diagnostics window displays the most recent 20 events.
+
+### `clear_buffering_events`
+
+Clears completed buffering events and resets `droppedEvents`. Active events and diagnostics counters are preserved. Available in every Studio mode.
+
+```ts title="Input"
+{
+}
+```
+
+Returns the same output as `get_buffering_events`.
+
+### `reveal_buffering_handle`
+
+Pauses playback, selects the recorded composition, seeks to the frame where the buffering episode began, and reveals the handle's owning layer in the timeline and Inspector. Use IDs from `get_buffering_events`. Available when composition timeline selection is supported, including detached, deployed, and remotion.new.
+
+```ts title="Input"
+{
+  eventId: number;
+  handleId: number;
+  panelId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  compositionId: string;
+  frame: number;
+  sequenceId: string;
+}
+```
+
+#### `panelId`
+
+By default, Studio focuses the originating panel if it still displays the recorded tab.
+If that view changed or closed, supply a destination `panelId` to open the recorded composition there.
+
+If the nearest layer is unavailable, an available ancestor is selected. Returns an error if the record was cleared or the composition or layer can no longer be found. Captured source information remains readable after the original layer unmounts.
+
+### `get_audio_levels`
+
+Returns the Audio Levels panel's visibility and the current left and right sample peaks in dBFS for the requested timeline. Left and right refer to audio channels. Silence is reported as `-60`. Levels are `null` when the panel is hidden or audio is unavailable. Media that bypasses the Web Audio context is not measured. Available in every Studio mode.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  visible: boolean;
+  levels: {left: number; right: number} | null;
+}
+```
+
+### `set_audio_levels_visible`
+
+Shows or hides the fixed-width Audio Levels panel to the right of the timeline. Updates the View menu and saves the preference in the browser. The panel is hidden by default. Available in every Studio mode.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  visible: boolean;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  visible: boolean;
+}
+```
+
+### `set_inspector_visible`
+
+Shows or hides one panel's inspector without changing focus.
+Read `inspectorVisible` from [`get_workspace`](#get_workspace) to check its current state.
+Available in every Studio mode. The Settings and New tabs have no inspector.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  visible: boolean;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  visible: boolean;
+}
+```
+
+### `get_splitters`
+
+Returns the mounted, visible Studio panel dividers. Available in regular Studio, detached Studio, read-only deployed Studio and remotion.new.
+
+```ts title="Input"
+{
+}
+```
+
+```ts title="Output"
+{
+  splitters: Array<{
+    id: string;
+    kind: 'sidebar-width' | 'panel-boundary' | 'preview-width' | 'preview-height' | 'timeline-labels-width';
+    panelId: string | null;
+    between: [string, string] | null;
+    label: string;
+    orientation: 'horizontal' | 'vertical';
+    positionInPixels: number;
+    minPositionInPixels: number;
+    maxPositionInPixels: number;
+    isDragging: boolean;
+  }>;
+}
+```
+
+#### `id`
+
+Pass this ID to `set_splitter_position`. Read the list again after opening or closing panels, changing previews, or resizing the Studio window.
+
+#### `kind`
+
+| Kind                    | Size controlled                         |
+| ----------------------- | --------------------------------------- |
+| `sidebar-width`         | Shared left sidebar width               |
+| `panel-boundary`        | Width of the left editor panel          |
+| `preview-width`         | Preview width beside a docked inspector |
+| `preview-height`        | Preview height above the timeline       |
+| `timeline-labels-width` | Width of the timeline label column      |
+
+#### `panelId`
+
+The owning panel's ID, or `null` for `sidebar-width` and `panel-boundary`.
+To resize the right preview, find the `preview-height` entry for the right panel and pass its `id` to [`set_splitter_position`](#set_splitter_position).
+
+#### `between`
+
+For `panel-boundary`, the adjacent panel IDs in left-to-right order. Otherwise `null`.
+
+#### `label`
+
+The divider's accessible name.
+
+#### `orientation`
+
+The divider's orientation. A horizontal divider controls the height of the pane above it. A vertical divider controls the width of the pane to its left.
+
+#### `positionInPixels`
+
+The current first-pane size in CSS pixels from the start of its container. The right sidebar divider reports the preview area's width.
+
+#### `minPositionInPixels`
+
+The smallest allowed first-pane size for the current layout, including minimum and maximum pixel sizes of both panes.
+
+#### `maxPositionInPixels`
+
+The largest allowed first-pane size for the current layout. Sizes and bounds use whole pixels where the constraints permit. A fractional bound is retained when required by the constraints.
+
+#### `isDragging`
+
+Whether a pointer drag is currently resizing this divider. `set_splitter_position` rejects changes during the drag.
+
+### `set_splitter_position`
+
+Resizes a Studio panel using the same size constraints and browser preference as the divider's keyboard controls. Available in all four Studio modes. Resizing updates and saves the local layout.
+
+```ts title="Input"
+{
+  id: string;
+  positionInPixels: number;
+}
+```
+
+#### `id`
+
+A divider ID returned by `get_splitters`. Unknown, hidden and unmounted dividers return an error.
+
+#### `positionInPixels`
+
+The requested first-pane size in CSS pixels from the start of its container. Must be a finite number. The value is clamped to the current bounds and rounded to a whole pixel where possible.
+
+Returns the effective divider state with the same fields as one entry in the `splitters` array returned by `get_splitters`. The returned position may differ from the requested value because of size constraints or rounding. Calls for unavailable or actively dragged dividers return an error.
+
+### `get_playback_state`
+
+Returns the playback state of the current composition, audio or video asset, or rendered output. This includes the playhead position, marked playback range, audio settings, looping and timeline zoom. Timeline zoom ranges from `0` (fully zoomed out) to `1` (maximum zoom). Playback fields are `null` if the preview is unsupported or still loading.
+
+One-frame compositions report frame `0`, duration `1`, their configured `fps`, and `playing: false`. Seeking in a one-frame composition returns frame `0`.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  currentFrame: number | null;
+  previewReady: boolean;
+  fps: number | null;
+  durationInFrames: number | null;
+  inFrame: number | null;
+  outFrame: number | null;
+  playing: boolean | null;
+  muted: boolean | null;
+  volume: number | null;
+  playbackRate: number | null;
+  looping: boolean | null;
+  timelineZoom: number | null;
+}
+```
+
+#### `fps`
+
+The preview's frame rate, used to interpret `currentFrame` and `seek_to_frame`. Rendered video uses its own media metadata, independently of the previously selected composition. Audio outputs and rendered video without a known frame rate use a 30 fps preview clock. `null` when no supported preview is ready.
+
+#### `durationInFrames`
+
+The number of frames in the current preview, or `null` when unavailable. Media previews include the full soundtrack, even when the audio extends past the video.
+
+The duration remains the full preview duration when in and out points are set.
+
+#### `inFrame`
+
+The first frame included in the marked range, using the preview's zero-based frame clock. For a ready preview, `null` uses frame `0`.
+
+Each composition, asset and render output keeps its own marks. The values follow the range shown in the timeline. Both `inFrame` and `outFrame` are `null` for unsupported or unready content and one-frame previews.
+
+#### `outFrame`
+
+The last frame included in the marked range. For a ready preview, `null` uses `durationInFrames - 1`. For example, `inFrame: 225` and `outFrame: 374` mark 150 frames.
+
+#### `previewReady`
+
+Has the same meaning as [`previewReady`](#previewready) in `get_workspace`. If rendering fails, the panel can still report a playhead and metadata.
+
+To return to a specific frame after playback, save `currentFrame` before calling `play`. Call `pause`, then `seek_to_frame` with the saved frame.
+
+#### `timelineZoom`
+
+The current timeline zoom, from `0` (fully zoomed out) to `1` (maximum zoom). Returns `null` for unsupported or unready content.
+
+#### `currentContent`
+
+Identifies the open canvas content. The Settings tab returns `{type: 'settings'}` and the New tab returns `{type: 'new'}`.
+Server outputs report their path. Local browser outputs report their display name, dimensions and size. Blob data and blob retrieval functions are not exposed.
+
+### `get_selection`
+
+`currentFrame` follows the selected composition's playhead. Media assets and rendered outputs report their own preview frame. A preview without a playhead returns `null`.
+
+Returns source-code context when exactly one supported timeline item is selected. For a keyframe or easing, this includes its timeline frame or frame range. For callback volume curves, it also includes the corresponding frame or range in the callback. `currentSelection` is `null` when there is no selection, multiple items are selected, a guide is selected or the source location cannot be resolved. `selectedSequence` identifies the owning sequence when a property, effect or keyframe is selected. It is `null` for a selected marker or marker comment.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentFrame: number | null;
+  currentContent: CurrentContent | null;
+  currentSelection: string | null;
+  selectionType:
+    | 'guide'
+    | 'marker'
+    | 'marker-prop'
+    | 'sequence'
+    | 'sequence-prop'
+    | 'sequence-all-effects'
+    | 'sequence-effect'
+    | 'sequence-effect-prop'
+    | 'keyframe'
+    | 'easing'
+    | null;
+  selectedSequence: {
+    sequenceId: string;
+    name: string | null;
+    type: 'sequence' | 'audio' | 'video' | 'image';
+    parentSequenceId: string | null;
+    depth: number;
+    startFrame: number;
+    endFrame: number;
+    durationInFrames: number;
+    stack: string | null;
+    selectable: boolean;
+  } | null;
+  selectedItems: SelectedTimelineItem[];
+}
+```
+
+#### `selectedItems`
+
+Lists every selected timeline item, including multi-selections. The field is available in regular, detached, read-only deployed and remotion.new. An empty array means nothing is selected. Match `sequenceId` against [`get_sequences`](#get_sequences), `guideId` against [`get_guides`](#get_guides) and `markerId` against [`get_markers`](#get_markers). If the owning sequence or the marker is unavailable, its ID is `null`.
+
+```ts title="Selected timeline items"
+type SelectedTimelineItem =
+  | {type: 'guide'; guideId: string}
+  | {type: 'marker'; markerId: string | null}
+  | {type: 'marker-prop'; markerId: string | null; fieldKey: 'children'}
+  | {type: 'sequence' | 'sequence-all-effects'; sequenceId: string | null}
+  | {type: 'sequence-prop'; sequenceId: string | null; fieldKey: string}
+  | {type: 'sequence-effect'; sequenceId: string | null; effectIndex: number}
+  | {type: 'sequence-effect-prop'; sequenceId: string | null; effectIndex: number; fieldKey: string}
+  | {
+      type: 'keyframe';
+      sequenceId: string | null;
+      fieldKey: string | null;
+      effectIndex: number | null;
+      frame: number;
+      callbackFrame: number | null;
+    }
+  | {
+      type: 'easing';
+      sequenceId: string | null;
+      fieldKey: string | null;
+      effectIndex: number | null;
+      fromFrame: number;
+      toFrame: number;
+      fromCallbackFrame: number | null;
+      toCallbackFrame: number | null;
+      segmentIndex: number;
+    };
+```
+
+Keyframes and easing segments on a sequence property have a `null` `effectIndex`. Studio returns a `null` `fieldKey` when it cannot identify the property. For callback volume curves, the callback frame fields identify the authored keyframe or easing for each selected occurrence. They are `null` when no callback frame is available.
+
+### `get_guides`
+
+Returns guides for the current composition. Panels showing the same composition share guide positions and keep separate selections. Guide visibility is a Studio preference shared across compositions. Vertical positions are x-coordinates from the left edge. Horizontal positions are y-coordinates from the top edge.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  guidesVisible: boolean;
+  guides: Array<{
+    id: string;
+    orientation: 'horizontal' | 'vertical';
+    position: number;
+    visible: boolean;
+    selected: boolean;
+  }>;
+}
+```
+
+### `select_guide`
+
+Selects one guide from the current composition, highlights it on the canvas, and opens the inspector with all vertical guides followed by all horizontal guides. Replaces the selection in this panel. Pass `null` to clear it. Available in regular, read-only deployed, and remotion.new when selection is enabled. A detached regular Studio cannot change selection. An unknown or hidden guide ID causes an error before the selection changes. Read [`get_selection`](#get_selection) or [`get_guides`](#get_guides) to inspect the result.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  guideId: string | null;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  selectedGuideId: string | null;
+}
+```
+
+### `set_guides_visible`
+
+Shows or hides guides across all panels and compositions. This preference applies even when no composition is open.
+
+```ts title="Input"
+{
+  visible: boolean;
+}
+```
+
+```ts title="Output"
+{
+  guidesVisible: boolean;
+}
+```
+
+### `add_guide`
+
+Adds a guide to the composition in this panel and turns on guide visibility across Studio. Positions use composition pixels.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  orientation: 'horizontal' | 'vertical';
+  position: number;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  guide: {
+    id: string;
+    orientation: 'horizontal' | 'vertical';
+    position: number;
+    visible: true;
+  }
+}
+```
+
+### `update_guide`
+
+Moves a guide from the current composition using the same position update as the Inspector. Positions are rounded to whole composition pixels and may be negative. Guides at the same position remain separate guides. Available in every Studio mode. Guide positions are saved locally in the browser and do not require source editing.
+
+An unknown guide ID or a non-finite position causes an error before anything changes. The output confirms the updated position. Global guide visibility is preserved. Use `set_guides_visible` to show hidden guides.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  guideId: string;
+  position: number;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  guide: {
+    id: string;
+    orientation: 'horizontal' | 'vertical';
+    position: number;
+    visible: boolean;
+  }
+}
+```
+
+### `remove_guide`
+
+Removes a guide using an ID returned by `get_guides` or `add_guide`.
+If the guide is selected in that panel, selection moves to the next guide in the same orientation, then the previous one. If none remain, selection clears. Other panels also drop the removed guide from their selections.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  guideId: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  guideId: string;
+  removed: true;
+}
+```
+
+### `get_markers`
+
+Returns the current composition’s [markers](/docs/marker), ordered by start frame. Additions and removals appear immediately in every view of the composition. Each panel has its own selection. If an edit fails, the list reflects the rollback. Available in all four Studio modes. The list is empty when no composition is open.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string | null;
+  currentContent: CurrentContent | null;
+  markers: Array<{
+    markerId: string;
+    from: number;
+    durationInFrames: number;
+    name: string | null;
+    children: string | null;
+    color: string;
+    stack: string | null;
+    selectable: boolean;
+    selected: boolean;
+  }>;
+}
+```
+
+#### `markers`
+
+Includes markers whose entire range falls outside the composition. The ruler shows the portion of each range that overlaps the composition.
+
+##### `markerId`
+
+The identifier to pass to `select_marker` and `remove_marker` once `selectable` is true. Use the ID returned by `get_markers` in the target panel. A new marker keeps its ID when it first appears on the ruler. A later remount can give it a new ID.
+
+##### `from`
+
+The marked frame in composition frames. For a marker inside a sequence, the start of that sequence is added.
+
+##### `durationInFrames`
+
+The number of frames the marker covers in its enclosing sequence.
+
+##### `name`
+
+The label of the marker, or `null` if it has none.
+
+##### `children`
+
+The text note shown in the marker tooltip, or `null` if it has none.
+
+##### `color`
+
+The CSS color of the marker.
+
+##### `stack`
+
+The stack trace captured where the `<Marker>` was created, or `null` when unavailable.
+
+##### `selectable`
+
+Whether the source of the marker is known. Only selectable markers can be selected or removed.
+
+##### `selected`
+
+Whether the marker or its comment is selected. Use [`get_selection`](#get_selection) to distinguish `marker` from `marker-prop`.
+
+### `select_marker`
+
+Selects a marker or its comment in the composition inspector without moving the playhead.
+Pass a `markerId` from [`get_markers`](#get_markers) to replace this panel's selection. Pass `null` to clear it.
+An unknown marker ID or a marker that is not `selectable` causes an error before the selection changes.
+Marker selection is available in regular Studio, read-only deployed Studio and remotion.new when selection is enabled. A detached regular Studio cannot change selection.
+Read [`get_selection`](#get_selection) or [`get_markers`](#get_markers) to inspect the result.
+
+From v4.0.553, pass `fieldKey: 'children'` with a marker ID to select all the text in an editable comment.
+This requires a connected interactive Studio or remotion.new and a comment that Studio can edit.
+If the panel is inactive, Studio selects the text when you activate the panel.
+Omit `fieldKey` or pass `null` to select the whole marker.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  markerId: string | null;
+  fieldKey?: 'children' | null;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  selectedMarkerId: string | null;
+}
+```
+
+### `add_marker`
+
+Adds a [`<Marker>`](/docs/marker) to the source of the current composition using the same action as the Studio interface.
+
+Requires a composition with more than one frame and source editing in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId: string;
+  from: number | null;
+  durationInFrames?: number;
+  name: string | null;
+  children?: string | null;
+  color: string | null;
+}
+```
+
+#### `from`
+
+Required. A non-negative integer below the composition's duration. `null` uses the targeted panel's playhead when the call starts.
+
+#### `durationInFrames`
+
+A positive integer counting the frames to mark, including the start frame. Defaults to `1`.
+
+#### `name`
+
+Required. The label shown in the composition inspector when the marker has no comment. Pass `null` or an empty string for an unnamed marker.
+
+#### `children`
+
+The comment shown in the timeline tooltip and the [composition inspector](/docs/studio/markers#add-a-comment). Omit it or pass `null` for an empty comment.
+
+#### `color`
+
+Required. A CSS color. `null` uses the default color `#0b84f3`.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  marker: {
+    from: number;
+    durationInFrames: number;
+    name: string | null;
+    children: string | null;
+    color: string;
+  }
+}
+```
+
+The output means that the marker was saved to source. [`get_markers`](#get_markers) includes it as soon as the edit begins, even if you switch or close the original tab while saving. Studio selects it in the original tab if that tab is still active in its panel when the source becomes available.
+
+Invalid inputs cause an error before anything changes. If the marker cannot be added, the tool returns the reason as an error and Studio shows the same notification as for its own action.
+
+### `remove_marker`
+
+Deletes the `<Marker>` element of a marker from the source using the same action as the Studio interface. The marker disappears immediately. A failed deletion restores it and returns its reason as an error. A removed marker also leaves the selection.
+
+A `<Marker>` element that is rendered multiple times, for example in a loop, is removed with all of its instances.
+
+Requires a composition to be open and source editing in a connected interactive Studio or remotion.new. Unavailable when the preview server is detached or the Studio is deployed as read-only.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId: string;
+  compositionId: string;
+  markerId: string;
+}
+```
+
+#### `compositionId`
+
+Required. The composition ID must match the active tab in the target panel.
+
+#### `markerId`
+
+Required. The ID of a `selectable` marker returned by `get_markers`.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  removedMarkerIds: string[];
+}
+```
+
+#### `removedMarkerIds`
+
+The IDs of the removed markers. The output means that the deletion was saved to source.
+
+### `clear_markers`
+
+Deletes every `<Marker>` element mounted in the current composition from the source in one edit. Undoing it restores all markers at once. Has the same requirements as `remove_marker`. Markers that are not `selectable` are kept.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId: string;
+  compositionId: string;
+}
+```
+
+#### `compositionId`
+
+Required. The composition ID must match the active tab in the target panel.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: {
+    type: 'composition';
+    compositionId: string;
+  }
+  removedMarkerIds: string[];
+}
+```
+
+#### `removedMarkerIds`
+
+The IDs of the removed markers. An empty array means that there was nothing to remove.
+
+### `play`
+
+Starts playback from the current frame. Previews with only one frame cannot be played.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  playing: boolean;
+}
+```
+
+### `pause`
+
+Pauses playback at the current frame.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  playing: false;
+}
+```
+
+### `mute`
+
+Mutes audio playback.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  muted: true;
+}
+```
+
+### `unmute`
+
+Unmutes audio playback.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  muted: false;
+}
+```
+
+### `set_volume`
+
+Sets the preview volume in the specified panel. The muted state and the composition's audio source properties stay unchanged.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  volume: number;
+}
+```
+
+#### `volume`
+
+Required. A finite number from `0` (silent) through `1` (full volume). Invalid values and unsupported or unready previews return an error before changing volume.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  volume: number;
+}
+```
+
+### `set_timeline_zoom`
+
+Sets the timeline zoom for a composition, asset or render output using a normalized value between `0` (fully zoomed out) and `1` (maximum zoom). Returns the effective zoom after Studio applies its supported zoom step. Previews with only one frame do not have timeline zoom.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  zoom: number;
+}
+```
+
+`zoom` must be a finite number between `0` and `1`, inclusive.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  timelineZoom: number;
+}
+```
+
+### `set_looping`
+
+Enables or disables looping for the current preview. This updates the Loop control immediately and saves the preference for subsequent previews. Returns an error if no supported preview is ready or the preview has only one frame.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  looping: boolean;
+}
+```
+
+`looping` is required.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  looping: boolean;
+}
+```
+
+### `set_playback_rate`
+
+Sets the playback multiplier for the current preview and saves the preference for subsequent previews. Negative values play backwards.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  playbackRate:
+    | -4
+    | -2
+    | -1
+    | -0.5
+    | -0.25
+    | 0.25
+    | 0.5
+    | 1
+    | 1.5
+    | 2
+    | 4;
+}
+```
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  playbackRate: number;
+}
+```
+
+### `seek_to_frame`
+
+Moves the playhead to a zero-based frame. Values beyond the duration are clamped to the final frame. Read `fps` and `durationInFrames` from `get_playback_state` to interpret the preview's frame numbers.
+
+```ts title="Input"
+{
+  panelId?: string;
+  tabId?: string;
+  frame: number;
+}
+```
+
+`frame` must be a non-negative integer.
+
+```ts title="Output"
+{
+  panelId: string;
+  tabId: string;
+  currentContent: CurrentContent;
+  currentFrame: number;
+}
+```
+
+## Development-only React Scan tools
+
+These tools are available only in the Remotion repository's React Scan capture mode, started with `bun run react-scan:capture` or `bun run react-scan:capture:brand` from the repository root.
+
+Call `start_react_scan_recording` with `{}`, perform a short interaction, then call `stop_react_scan_recording` with `{}`. Starting clears the previous recording. Stopping freezes the events for retrieval.
+
+### `get_react_scan_recording`
+
+Requires a recording that has been started and stopped. Returns recording status, timestamps, `durationInMilliseconds`, `eventCount`, raw `events`, and a `summary` of commit costs, component costs and profiling-hook availability.
+
+#### `includeEvents?`
+
+Defaults to `true`. Set to `false` to return `events: null` with the same status and summary fields. This avoids serializing raw fiber trees, which can exceed the size supported by a native WebMCP response even for a short recording.
+
+```json title="Summary-only input"
+{"includeEvents": false}
+```
+
+Summary-only reads keep the raw events in memory. Retrieve them with `{"includeEvents": true}` or `{}` when needed. Recordings are cleared by the next recording or page reload.
+
+## Example prompts
+
+- "What is currently selected in the Studio?"
+- "Fix the error"
+- "List all mounted compositions and their folders."
+- "Open the `Shapes` composition."
+- "Show `Intro` at frames 20 and 140 side by side."
+- "Play the right preview at half speed while I edit the left panel."
+- "List the sequences and select the `Title` sequence."
+- "Duplicate the `Title` sequence."
+- "Inspect the HTML rendered on the canvas."
+- "List the visible components and their canvas geometry."
+- "What is the current playback state?"
+- "Set the timeline zoom to 0.5."
+- "Seek to frame 90, set the playback rate to 0.5x and play."
+- "List the guides in the current composition."
+- "Hide the guides."
+- "Add a vertical guide at 640 pixels."
+- "Add a marker at the current frame with the note 'Fix typo'."
+- "Work through the markers in the timeline and remove each one once it is resolved."
+- "Mute the preview."
+- "Turn off looping for the audio asset preview."
+- "Transcribe `audio/intro.wav`."
+- "Remove the background from `product-shot.mp4`."
+
+The agent chooses and invokes the matching tools. Tool calls affect the open Studio tab immediately.
+
+## Browser support
+
+WebMCP is a draft web platform API. Refer to the [WebMCP specification](https://webmachinelearning.github.io/webmcp/) and [Chrome's WebMCP documentation](https://developer.chrome.com/docs/ai/agents) for current browser and agent support.
+
+## See also
+
+- [Make videos with coding agents](/docs/agents)
+- [Remotion Agent Skills](/docs/agents/skills)
+- [Remotion Studio](/docs/studio)
+- [Source code for WebMCP tools](https://github.com/remotion-dev/remotion/blob/main/packages/studio/src/components/WebMcp.tsx)
+- [Source code for workspace tools](https://github.com/remotion-dev/remotion/blob/main/packages/studio/src/components/webmcp-workspace.ts)

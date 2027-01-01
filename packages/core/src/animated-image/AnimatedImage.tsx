@@ -36,7 +36,7 @@ import {Sequence} from '../Sequence.js';
 import {SequenceContext} from '../SequenceContext.js';
 import {useCropStyle} from '../use-crop-style.js';
 import {useCurrentFrame} from '../use-current-frame.js';
-import {useDelayRender} from '../use-delay-render.js';
+import {useDelayRender, useReportRenderError} from '../use-delay-render.js';
 import {useVideoEnabled} from '../use-media-enabled.js';
 import {useMotionBlurCanvas} from '../use-motion-blur-canvas.js';
 import {usePremounting} from '../use-premounting.js';
@@ -87,7 +87,7 @@ const AnimatedImageContent = forwardRef<
 			height,
 			onError,
 			loopBehavior = 'loop',
-			playbackRate = 1,
+
 			fit = 'fill',
 			requestInit,
 			effects,
@@ -105,11 +105,12 @@ const AnimatedImageContent = forwardRef<
 		} | null>(null);
 		const imageDecoder = decodedImage?.decoder ?? null;
 		const activeDecoderRef = useRef<RemotionImageDecoder | null>(null);
-		const {delayRender, continueRender, cancelRender} = useDelayRender();
+		const {delayRender, continueRender} = useDelayRender();
+		const reportRenderError = useReportRenderError();
 
 		const frame = useCurrentFrame();
 		const {fps} = useVideoConfig();
-		const currentTime = getCurrentTime({frame, playbackRate, fps});
+		const currentTime = getCurrentTime({frame, playbackRate: 1, fps});
 		const currentTimeRef = useRef<number>(currentTime);
 		currentTimeRef.current = currentTime;
 		const requestInitKey = serializeRequestInit(requestInit);
@@ -186,7 +187,7 @@ const AnimatedImageContent = forwardRef<
 						onError?.(err as Error);
 						continueRenderOnce();
 					} else {
-						cancelRender(err);
+						reportRenderError(err);
 					}
 				});
 
@@ -204,7 +205,7 @@ const AnimatedImageContent = forwardRef<
 			initialLoopBehavior,
 			continueRender,
 			delayRender,
-			cancelRender,
+			reportRenderError,
 		]);
 
 		useLayoutEffect(() => {
@@ -253,7 +254,7 @@ const AnimatedImageContent = forwardRef<
 						onError(err as Error);
 						continueRender(delay);
 					} else {
-						cancelRender(err);
+						reportRenderError(err);
 					}
 				});
 
@@ -274,7 +275,7 @@ const AnimatedImageContent = forwardRef<
 			fit,
 			width,
 			height,
-			cancelRender,
+			reportRenderError,
 			effectsOutputSize?.width,
 			effectsOutputSize?.height,
 		]);
@@ -296,6 +297,11 @@ const AnimatedImageContent = forwardRef<
 
 AnimatedImageContent.displayName = 'AnimatedImageContent';
 
+type AnimatedImageInnerProps = AnimatedImageProps & {
+	readonly controls?: SequenceControls | undefined;
+	readonly motionBlur: ReturnType<typeof useMotionBlurCanvas>;
+};
+
 const AnimatedImageInner = ({
 	src,
 	width,
@@ -303,7 +309,7 @@ const AnimatedImageInner = ({
 	onError,
 	fit,
 	playbackRate,
-	loopBehavior,
+	loopBehavior: behavior,
 	id,
 	className,
 	style,
@@ -322,13 +328,10 @@ const AnimatedImageInner = ({
 	effectsOutputSize,
 	controls,
 	motionBlur,
-	ref,
 	...sequenceProps
-}: AnimatedImageProps & {
-	readonly controls?: SequenceControls | undefined;
-	readonly ref?: React.Ref<HTMLCanvasElement>;
-	readonly motionBlur: ReturnType<typeof useMotionBlurCanvas>;
-}) => {
+}: AnimatedImageInnerProps) => {
+	const isCallbackBehavior = behavior === 'repeat' || behavior === 'extend';
+	const loopBehavior = isCallbackBehavior ? 'loop' : behavior;
 	const isMedia = useMemo(
 		() => ({
 			type: 'image' as const,
@@ -400,9 +403,10 @@ const AnimatedImageInner = ({
 				layout="none"
 				from={from ?? 0}
 				playbackRate={playbackRate}
+				loopBehavior={isCallbackBehavior ? behavior : 'repeat'}
 				durationInFrames={durationInFrames}
 				name="<AnimatedImage>"
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/animatedimage"
+				documentationLink="https://www.remotion.dev/docs/animatedimage"
 				controls={controls}
 				_remotionInternalEffects={memoizedEffectDefinitions}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
@@ -418,7 +422,7 @@ const AnimatedImageInner = ({
 					{motionBlur.primary ? (
 						<AnimatedImageContent
 							{...animatedImageProps}
-							ref={ref}
+							ref={motionBlur.canvasRef}
 							effects={effects}
 							effectsOutputSize={effectsOutputSize ?? null}
 							controls={controls}
@@ -427,7 +431,7 @@ const AnimatedImageInner = ({
 					) : (
 						<canvas
 							{...canvasProps}
-							ref={ref}
+							ref={motionBlur.canvasRef}
 							id={id}
 							className={className}
 							width={width}
@@ -441,15 +445,10 @@ const AnimatedImageInner = ({
 	);
 };
 
-const AnimatedImageWithIntrinsicDuration = (
-	props: AnimatedImageProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-		readonly motionBlur: ReturnType<typeof useMotionBlurCanvas>;
-	},
-) => {
+const AnimatedImageWithIntrinsicDuration = (props: AnimatedImageInnerProps) => {
 	const {fps} = useVideoConfig();
-	const {delayRender, continueRender, cancelRender} = useDelayRender();
+	const {delayRender, continueRender} = useDelayRender();
+	const reportRenderError = useReportRenderError();
 	const {src, requestInit, trimBefore} = props;
 	const requestInitRef = useRef(requestInit);
 	requestInitRef.current = requestInit;
@@ -491,7 +490,7 @@ const AnimatedImageWithIntrinsicDuration = (
 					onErrorRef.current(error);
 					setFailedHandle(handle);
 				} else {
-					cancelRender(error);
+					reportRenderError(error);
 				}
 			});
 
@@ -500,7 +499,7 @@ const AnimatedImageWithIntrinsicDuration = (
 			controller.abort();
 			continueRender(handle);
 		};
-	}, [cancelRender, continueRender, delayRender, fps, src, trimBefore]);
+	}, [reportRenderError, continueRender, delayRender, fps, src, trimBefore]);
 
 	useLayoutEffect(() => {
 		if (duration !== null) {
@@ -524,12 +523,10 @@ const AnimatedImageWithIntrinsicDuration = (
 	);
 };
 
-const AnimatedImageComponent = (
-	props: AnimatedImageProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-	},
-) => {
+const AnimatedImageComponent: React.ForwardRefRenderFunction<
+	HTMLCanvasElement,
+	AnimatedImageProps & {readonly controls?: SequenceControls | undefined}
+> = (props, ref) => {
 	const videoEnabled = useVideoEnabled();
 	const parentSequence = useContext(SequenceContext);
 	const sourceStack = props.controls
@@ -573,7 +570,7 @@ const AnimatedImageComponent = (
 			resolveAnimatedImageSource(props.src),
 			serializeRequestInit(props.requestInit),
 		]),
-		forwardedRef: props.ref ?? null,
+		forwardedRef: ref,
 		onVideoFrame: null,
 	});
 	if (videoEnabled === false) {
@@ -584,7 +581,6 @@ const AnimatedImageComponent = (
 		return (
 			<AnimatedImageInner
 				{...props}
-				ref={motionBlur.canvasRef}
 				motionBlur={motionBlur}
 				loop={false}
 				durationInFrames={props.loop ? undefined : props.durationInFrames}
@@ -599,23 +595,16 @@ const AnimatedImageComponent = (
 			<AnimatedImageWithIntrinsicDuration
 				{...props}
 				key={`${resolvedSrc}-${requestInitKey}-${props.trimBefore ?? 0}`}
-				ref={motionBlur.canvasRef}
 				motionBlur={motionBlur}
 			/>
 		);
 	}
 
-	return (
-		<AnimatedImageInner
-			{...props}
-			ref={motionBlur.canvasRef}
-			motionBlur={motionBlur}
-		/>
-	);
+	return <AnimatedImageInner {...props} motionBlur={motionBlur} />;
 };
 
 export const AnimatedImage = withInteractivitySchema({
-	Component: AnimatedImageComponent,
+	Component: forwardRef(AnimatedImageComponent),
 	componentName: '<AnimatedImage>',
 	componentIdentity: 'dev.remotion.remotion.AnimatedImage',
 	schema: animatedImageSchema,

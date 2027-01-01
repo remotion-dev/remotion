@@ -1,0 +1,108 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-effect-duplication.png
+title: getTimelineEffectDuplication()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineEffectDuplication()
+
+Returns the selected [effects](/docs/sdk/effects) that the Duplicate action copies. Selected effects that cannot be duplicated are left out, and the others are still duplicated.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="duplicate-selected-effects.ts"
+// @moduleResolution: bundler
+import {duplicateEffects, getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getTimelineEffectDuplication, type EditorSelectionItem} from '@remotion/sdk';
+
+export const duplicateSelectedEffects = (project: CodemodProject, selectedItems: readonly EditorSelectionItem[]) => {
+  const duplication = getTimelineEffectDuplication({
+    selectedItems,
+    getEffects: ({absolutePath, nodePath}) => {
+      try {
+        const {effects} = getNodeProps({
+          project,
+          node: {filePath: absolutePath, nodePath},
+          keys: [],
+        });
+        return effects.map((effect) => ({canDuplicate: effect.canUpdate}));
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (!duplication.canDuplicate) {
+    return null;
+  }
+
+  return duplicateEffects({
+    project,
+    effects: duplication.effects.map(({nodePathInfo, effectIndex}) => ({
+      filePath: nodePathInfo.sequenceSubscriptionKey.absolutePath,
+      nodePath: nodePathInfo.sequenceSubscriptionKey.nodePath,
+      effectIndex,
+    })),
+  });
+};
+```
+
+[`getNodeProps()`](/docs/codemods/get-node-props) reports which effects the codemods can change. An effect that is not a call written inline in the `effects` array, such as `...sharedEffects`, cannot be duplicated.
+
+Use this function only if no layer is selected. [`getTimelineLayerDuplication()`](/docs/sdk/get-timeline-layer-duplication) duplicates the selected layers, and then selected effects are not duplicated.
+
+`getTimelineEffectDuplication()` does not change the source code.
+
+## Parameters
+
+An object with the following properties. Its type is exported as `TimelineEffectDuplicationOptions`.
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`. Items of the type `sequence-effect` are duplicated, other items are ignored. A `sequence-all-effects` item does not duplicate the effects of its layer.
+
+### getEffects
+
+A function that receives the `sequenceSubscriptionKey` of a selected effect and returns the effects of its layer in order, as the application shows them. Each entry is an object with the following property:
+
+#### canDuplicate
+
+Whether the effect can be duplicated. Return `false` only for an effect that is known to be uneditable, such as one from a spread. An effect whose status is not known yet, such as a copy that is still being saved, counts as `true`. Include such effects in the list, so that every effect that the application shows has an entry.
+
+Return `null` if the layer is not found. Its selected effects are then left out.
+
+## Return value
+
+A `TimelineEffectDuplication` object with the following properties:
+
+### canDuplicate
+
+Whether at least one effect is duplicated.
+
+### effects
+
+Only set if `canDuplicate` is `true`. The effects to pass to [`duplicateEffects()`](/docs/codemods/duplicate-effects), in the order of the selection. Each entry has the `nodePathInfo` of the selected effect and its `effectIndex`.
+
+### reason
+
+Only set if `canDuplicate` is `false`. A code that says why nothing is duplicated. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineEffectDuplicationReason`.
+
+| Code               | Nothing is duplicated because                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected` | No effect is selected, or `getEffects()` returned `null` for the layers of all selected effects.                     |
+| `not-editable`     | None of the selected effects can be duplicated, or a selected effect does not exist in the result of `getEffects()`. |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/effects.ts)
+- [Effects](/docs/sdk/effects)
+- [`duplicateEffects()`](/docs/codemods/duplicate-effects)
+- [`getTimelineLayerDuplication()`](/docs/sdk/get-timeline-layer-duplication)
+- [`getTimelineDuplicatedSelection()`](/docs/sdk/get-timeline-duplicated-selection)

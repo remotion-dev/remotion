@@ -5,6 +5,7 @@ import type {
 	DeleteNodesRequest,
 	DeleteNodesResponse,
 } from '@remotion/studio-shared';
+import {getHistoryItemLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -13,7 +14,7 @@ import {logHmrTiming} from '../hmr-timing';
 import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
-	pushToUndoStack,
+	pushTransactionToUndoStack,
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {
@@ -112,26 +113,25 @@ export const deleteNodesHandler: ApiHandler<
 				null,
 			);
 
+			pushTransactionToUndoStack({
+				snapshots: updates.map((update) => ({
+					filePath: update.absolutePath,
+					oldContents: update.fileContents,
+					newContents: update.output,
+					logLine: update.logLine,
+					nodePathRemappings: update.nodePathRemappings,
+				})),
+				logLevel,
+				remotionRoot,
+				actionLabel: `${getHistoryItemLabel(nodes.length, updates[0].nodeLabels[0])} Deletion`,
+				entryType: 'delete-nodes',
+				suppressHmrOnFileRestore: false,
+				undoRedoNavigation: null,
+			});
 			for (const update of updates) {
 				const deletedNodeDescription = getDeletedNodeDescription(
 					update.nodeLabels,
 				);
-
-				pushToUndoStack({
-					filePath: update.absolutePath,
-					oldContents: update.fileContents,
-					newContents: update.output,
-					logLevel,
-					remotionRoot,
-					logLine: update.logLine,
-					description: {
-						undoMessage: `↩️  Deletion of ${deletedNodeDescription}`,
-						redoMessage: `↪️  Deletion of ${deletedNodeDescription}`,
-					},
-					entryType: 'delete-nodes',
-					suppressHmrOnFileRestore: false,
-					nodePathRemappings: update.nodePathRemappings,
-				});
 				suppressUndoStackInvalidation(update.absolutePath);
 				logHmrTiming({
 					detail: `file=${update.fileRelativeToRoot}`,

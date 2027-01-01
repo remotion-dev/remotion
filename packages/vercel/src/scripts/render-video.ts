@@ -4,9 +4,8 @@ import type {InternalRenderMediaOptions} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {put} from '@vercel/blob';
 import {NoReactInternals} from 'remotion/no-react';
+import {PROGRESS_FILE} from '../internals/sandbox-paths';
 import type {SandboxRenderMediaMessage, VercelBlobAccess} from '../types';
-
-const PROGRESS_FILE = '/vercel/sandbox/progress.json';
 
 type RenderVideoConfig = {
 	compositionId: string;
@@ -163,6 +162,7 @@ try {
 			serveUrl: config.serveUrl,
 			id: config.compositionId,
 			onServeUrlVisited: noop,
+			cancelSignal: null,
 			logLevel: config.logLevel,
 			timeoutInMilliseconds: config.timeoutInMilliseconds,
 			binariesDirectory: config.binariesDirectory,

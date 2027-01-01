@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type {AnyRemotionOption} from '@remotion/renderer';
+import {lambdaCliOptions} from '@remotion/lambda/internal/cli-metadata';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {format} from 'oxfmt';
 // eslint-disable-next-line no-restricted-imports -- Generate from source-only CLI metadata.
@@ -11,12 +11,12 @@ import {cloudrunCommandHelp} from '../cloudrun/src/cli/help';
 import {lambdaCommandHelp} from '../lambda/src/cli/help';
 import {optionDescriptionToMarkdown} from './option-description';
 import {collectOptionReferences} from './option-references';
+// eslint-disable-next-line no-restricted-imports -- This is the docs package's own registry.
+import {documentedOptions} from './src/documented-options';
 
 const generateOptionDocs = async () => {
 	const check = process.argv.includes('--check');
-	const options: AnyRemotionOption<unknown>[] = Object.values(
-		BrowserSafeApis.options,
-	).sort(
+	const options = [...documentedOptions].sort(
 		(a, b) =>
 			a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'),
 	);
@@ -39,12 +39,35 @@ const generateOptionDocs = async () => {
 		path.join(__dirname, '../renderer/src/options/index.tsx'),
 		'utf8',
 	);
-	const sourceFiles = new Map(
-		Array.from(
-			registrySource.matchAll(/import \{(\w+)\} from '\.\/(.+)';/g),
-			(match) => [match[1], match[2]],
-		),
+	const sourceFiles = new Map<string, string>();
+	for (const [, names, source] of registrySource.matchAll(
+		/import\s*\{([^}]+)\}\s*from '\.\/([^']+)';/g,
+	)) {
+		for (const specifier of names.split(',')) {
+			const localName = specifier
+				.trim()
+				.split(/\s+as\s+/)
+				.pop();
+			if (localName) {
+				sourceFiles.set(localName, source);
+			}
+		}
+	}
+
+	const sourceById = new Map<string, string>(
+		Object.values(lambdaCliOptions).map((option) => [
+			option.id,
+			'packages/lambda/src/cli/options.ts',
+		]),
 	);
+	for (const [key, option] of Object.entries(BrowserSafeApis.options)) {
+		const importName =
+			registrySource.match(new RegExp(`\\b${key}: (\\w+),`))?.[1] ?? key;
+		const source = sourceFiles.get(importName);
+		if (source) {
+			sourceById.set(option.id, `packages/renderer/src/options/${source}.tsx`);
+		}
+	}
 
 	for (const option of options) {
 		if (!/^[a-z0-9-]+$/.test(option.id) || files.has(`${option.id}.mdx`)) {
@@ -56,27 +79,24 @@ const generateOptionDocs = async () => {
 				(!('listed' in command) || command.listed !== false) &&
 				command.options.some((entry) => entry.optionIds.includes(option.id)),
 		);
-		const usages = (references.get(option.id) ?? []).filter(
-			(reference) => !reference.cli,
-		);
+		const optionReferences = references.get(option.id) ?? [];
+		const usages = optionReferences.filter((reference) => !reference.cli);
+		const deprecatedCliOption =
+			option.ssrName === null &&
+			optionReferences.some((reference) => reference.cli) &&
+			optionReferences.every((reference) => reference.deprecated);
 		const cliDescription = optionDescriptionToMarkdown(
 			option.description('cli'),
 		).trim();
 		const apiDescription = optionDescriptionToMarkdown(
 			option.description('ssr'),
 		).trim();
-		const registryKey = Object.entries(BrowserSafeApis.options).find(
-			([, value]) => value.id === option.id,
-		)?.[0];
-		const importName = registryKey
-			? (registrySource.match(new RegExp(`\\b${registryKey}: (\\w+),`))?.[1] ??
-				registryKey)
-			: null;
-		const sourceFile = importName ? sourceFiles.get(importName) : null;
+		const sourceFile = sourceById.get(option.id);
 		if (!sourceFile) {
 			throw new Error(`No source file found for option ${option.id}`);
 		}
 
+		const title = option.name.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 		const sections = [
 			'---',
 			`image: https://remotion.media/docs/generated/articles-docs-options-${option.id}.png`,
@@ -84,14 +104,16 @@ const generateOptionDocs = async () => {
 			'# Regenerate: cd packages/docs && bun run generate-option-docs',
 			`title: ${JSON.stringify(option.name)}`,
 			'crumb: Options',
-			`custom_edit_url: https://github.com/remotion-dev/remotion/edit/main/packages/renderer/src/options/${sourceFile}.tsx`,
+			`custom_edit_url: https://github.com/remotion-dev/remotion/edit/main/${sourceFile}`,
 			'---',
 			'',
-			`# ${option.name.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}<AvailableFrom v="${option.addedIn}" />`,
+			`# ${deprecatedCliOption ? `~~${title}~~` : title}<AvailableFrom v="${option.addedIn}" />`,
 			'',
+			...(deprecatedCliOption ? [':::info Deprecated'] : []),
 			apiDescription === cliDescription || supportedCommands.length === 0
 				? apiDescription
 				: `## JavaScript API\n\n${apiDescription}\n\n## Command line\n\n${cliDescription}`,
+			...(deprecatedCliOption ? [':::'] : []),
 		];
 
 		if (supportedCommands.length > 0) {
@@ -120,7 +142,7 @@ const generateOptionDocs = async () => {
 						/^https:\/\/(www\.)?remotion\.dev/,
 						'',
 					);
-					return `- [\`${command.binary} ${command.path.join(' ')}\`](${url})`;
+					return `- [\`${[command.binary, ...command.path].join(' ')}\`](${url})`;
 				}),
 			);
 		}
@@ -163,6 +185,10 @@ const generateOptionDocs = async () => {
 		sections.push('', '## See also', '', '- [All options](/docs/options)');
 
 		files.set(`${option.id}.mdx`, sections.join('\n'));
+		if (deprecatedCliOption) {
+			continue;
+		}
+
 		indexItems.push(
 			`- [${option.name}](/docs/options/${option.id})${supportedCommands.length > 0 ? ` (\`--${option.cliFlag}\`)` : ''}`,
 		);

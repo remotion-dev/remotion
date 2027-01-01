@@ -1,22 +1,38 @@
 import type React from 'react';
-import {useCallback, useContext, useEffect, useRef} from 'react';
+import {
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
+import {
+	getRuntimeErrors,
+	dismissRuntimeErrors,
+	subscribeToRuntimeErrors,
+} from '../error-overlay/runtime-error-store';
 import {getKeysToExpand} from '../helpers/create-folder-tree';
+import {getNavigationWindow} from '../helpers/get-navigation-window';
+import {getTabKey} from '../helpers/get-tab-key';
+import {isSpecialTab} from '../helpers/is-special-tab';
 import type {ExpandedFoldersState} from '../helpers/persist-open-folders';
 import {persistExpandedFolders} from '../helpers/persist-open-folders';
 import {
 	closedAllCanvasTabsStorageKey,
-	getNavigationWindow,
 	getRoute,
 	pushUrl,
 } from '../helpers/url-state';
+import {useSyncExternalStore} from '../helpers/use-sync-external-store';
+import {CompositionListContext} from '../state/composition-list';
 import {
-	CompositionListContext,
-	compositionListRenderedRef,
-} from '../state/composition-list';
+	ActivePanelContext,
+	EditorPanelsContext,
+	useSelectTab,
+} from '../state/editor-panels';
 import {FolderContext} from '../state/folders';
-import {explorerSidebarTabs} from './ExplorerPanelRef';
+import {SidebarContext} from '../state/sidebar';
 import {deriveCanvasContentFromUrl} from './load-canvas-content-from-url';
 import {useSelectAsset} from './use-select-asset';
 import {useStaticFiles} from './use-static-files';
@@ -30,8 +46,10 @@ export const selectCompositionWhenReady = (id: string) => {
 };
 
 export const useSelectComposition = () => {
+	const {selectedSidebarPanel, setSelectedSidebarPanel} =
+		useContext(SidebarContext);
 	const {setCompositionFoldersExpanded} = useContext(FolderContext);
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	// A supplied frame is explicit navigation (for example, opening a nested
 	// composition at its sequence's frame). Plain selection does not seek.
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
@@ -45,16 +63,15 @@ export const useSelectComposition = () => {
 			push: boolean,
 			frame: number | null = null,
 		) => {
-			if (push) {
-				pushUrl(`/${c.id}`);
+			if (selectedSidebarPanel === 'assets') {
+				setSelectedSidebarPanel('compositions');
 			}
 
-			explorerSidebarTabs.current?.selectCompositionPanel();
 			if (frame !== null) {
 				seekFrame((current) => ({...current, [c.id]: frame}));
 			}
 
-			setCanvasContent({type: 'composition', compositionId: c.id});
+			selectTab({type: 'composition', compositionId: c.id}, push);
 
 			const {folderName, parentFolderName} = c;
 
@@ -74,7 +91,13 @@ export const useSelectComposition = () => {
 				});
 			}
 		},
-		[setCanvasContent, setCompositionFoldersExpanded, seekFrame],
+		[
+			selectTab,
+			setCompositionFoldersExpanded,
+			seekFrame,
+			selectedSidebarPanel,
+			setSelectedSidebarPanel,
+		],
 	);
 };
 
@@ -83,10 +106,30 @@ export const InitialCompositionLoader: React.FC = () => {
 		Internals.CompositionManager,
 	);
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
-	const {setCompositionListState} = useContext(CompositionListContext);
+	const active = useContext(ActivePanelContext);
+	const {activeId, panels, dispatch} = useContext(EditorPanelsContext);
+	const {setCompositionListState, compositionListRenderedRef} = useContext(
+		CompositionListContext,
+	);
 	const selectComposition = useSelectComposition();
 	const selectAsset = useSelectAsset();
 	const staticFiles = useStaticFiles();
+	const compositionId =
+		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const errors = useSyncExternalStore(
+		subscribeToRuntimeErrors,
+		getRuntimeErrors,
+		getRuntimeErrors,
+	);
+	const previousSelection = useRef({compositionId, errors});
+	useLayoutEffect(() => {
+		const last = previousSelection.current;
+		previousSelection.current = {compositionId, errors};
+		if (last.compositionId !== null && last.compositionId !== compositionId) {
+			dismissRuntimeErrors(last.errors);
+		}
+	}, [compositionId, errors]);
+
 	const hasShownCanvasContent = useRef(
 		(() => {
 			try {
@@ -109,6 +152,14 @@ export const InitialCompositionLoader: React.FC = () => {
 				compositions.some((composition) => composition.id === id),
 			);
 
+		if (!active) {
+			if (compositionListIsReady) {
+				setCompositionListState('ready');
+			}
+
+			return;
+		}
+
 		if (canvasContent) {
 			hasShownCanvasContent.current = true;
 			// If the URL points to a different composition than the one currently
@@ -117,14 +168,15 @@ export const InitialCompositionLoader: React.FC = () => {
 			if (
 				canvasContentFromUrl &&
 				canvasContentFromUrl.type === 'composition' &&
-				canvasContent.type === 'composition' &&
-				canvasContentFromUrl.compositionId !== canvasContent.compositionId
+				(isSpecialTab(canvasContent) ||
+					(canvasContent.type === 'composition' &&
+						canvasContentFromUrl.compositionId !== canvasContent.compositionId))
 			) {
 				const exists = compositions.find(
 					(c) => c.id === canvasContentFromUrl.compositionId,
 				);
 				if (exists) {
-					selectComposition(exists, false);
+					selectComposition(exists, canvasContent.type === 'new');
 				}
 			}
 
@@ -159,7 +211,7 @@ export const InitialCompositionLoader: React.FC = () => {
 			return;
 		}
 
-		if (canvasContentFromUrl && canvasContentFromUrl.type === 'output') {
+		if (canvasContentFromUrl) {
 			hasShownCanvasContent.current = true;
 			setCanvasContent(canvasContentFromUrl);
 			return;
@@ -186,11 +238,36 @@ export const InitialCompositionLoader: React.FC = () => {
 		setCanvasContent,
 		setCompositionListState,
 		selectAsset,
+		active,
+		compositionListRenderedRef,
 	]);
 
 	useEffect(() => {
-		const onchange = () => {
+		if (!active) {
+			return;
+		}
+
+		const onchange = (event: Event) => {
 			const newCanvas = deriveCanvasContentFromUrl();
+			if (newCanvas && event.type === 'popstate') {
+				const key = getTabKey(newCanvas);
+				const panelId = (event as PopStateEvent).state?.remotionPanelId;
+				const matches = panels.filter((panel) =>
+					panel.tabs.some((tab) => getTabKey(tab) === key),
+				);
+				const target =
+					matches.find((panel) => panel.id === panelId) ??
+					matches.find(
+						(panel) => panel.selected && getTabKey(panel.selected) === key,
+					) ??
+					matches.find((panel) => panel.id === activeId) ??
+					matches[0];
+				if (target && target.id !== activeId) {
+					dispatch({type: 'select', panelId: target.id, content: newCanvas});
+					return;
+				}
+			}
+
 			if (newCanvas && newCanvas.type === 'composition') {
 				const exists = compositions.find(
 					(c) => c.id === newCanvas.compositionId,
@@ -226,6 +303,10 @@ export const InitialCompositionLoader: React.FC = () => {
 			window.removeEventListener(pendingCompositionSelectionEvent, onchange);
 		};
 	}, [
+		activeId,
+		panels,
+		dispatch,
+		active,
 		compositions,
 		selectAsset,
 		selectComposition,

@@ -1,10 +1,14 @@
+import {
+	EditorInternals,
+	parseEditorScale,
+	serializeEditorScale,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
-import {CURRENT_COLOR_LOWERCASE, LIGHT_COLOR} from '../../helpers/colors';
+import {CURRENT_COLOR, LIGHT_COLOR} from '../../helpers/colors';
 import type {
 	SchemaFieldInfo,
 	TimelineFieldOnDragEnd,
@@ -14,29 +18,16 @@ import type {
 import {ScaleLockContext} from '../../state/scale-lock';
 import {ActionTooltip} from '../ActionTooltip';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstScaleAxisStyle,
+	nextScaleAxisStyle,
+} from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
-import {normalizeTimelineNumber} from './timeline-field-utils';
 import {timelineLayerIconContainer} from './TimelineLayerEye';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-	textAlign: 'left',
-	width: 40,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-	textAlign: 'left',
-	width: 40,
-};
-
-const containerStyle: React.CSSProperties = {
-	alignItems: 'center',
-	display: 'flex',
-	gap: 4,
-};
 
 const toggleStyle: React.CSSProperties = {
 	...timelineLayerIconContainer,
@@ -53,57 +44,7 @@ const linkIconStyle: React.CSSProperties = {
 	pointerEvents: 'none',
 };
 
-const gapStyle: React.CSSProperties = {
-	marginLeft: -6,
-	marginRight: -6,
-};
-
-const clamp = (value: number, min: number, max: number): number => {
-	return Math.min(max, Math.max(min, value));
-};
-
-export const getLinkedScale = ({
-	axis,
-	newValue,
-	baseX,
-	baseY,
-	min,
-	max,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly newValue: number;
-	readonly baseX: number;
-	readonly baseY: number;
-	readonly min: number;
-	readonly max: number;
-}): [number, number] => {
-	const drivingBase = axis === 'x' ? baseX : baseY;
-	const linkedBase = axis === 'x' ? baseY : baseX;
-
-	if (drivingBase === 0 || linkedBase === 0) {
-		const clamped = normalizeTimelineNumber(clamp(newValue, min, max));
-		return [clamped, clamped];
-	}
-
-	let factor = newValue / drivingBase;
-	let driving = newValue;
-	let linked = linkedBase * factor;
-	const clampedLinked = clamp(linked, min, max);
-
-	if (clampedLinked !== linked) {
-		factor = clampedLinked / linkedBase;
-		linked = clampedLinked;
-		driving = drivingBase * factor;
-	}
-
-	const clampedDriving = clamp(driving, min, max);
-	const normalizedDriving = normalizeTimelineNumber(clampedDriving);
-	const normalizedLinked = normalizeTimelineNumber(linked);
-
-	return axis === 'x'
-		? [normalizedDriving, normalizedLinked]
-		: [normalizedLinked, normalizedDriving];
-};
+export const {getLinkedScale}: typeof EditorInternals = EditorInternals;
 
 const valuesEqual = (left: unknown, right: unknown): boolean => {
 	return JSON.stringify(left) === JSON.stringify(right);
@@ -141,7 +82,7 @@ const LinkToggle: React.FC<{
 						style={linkIconStyle}
 					>
 						<path
-							fill={CURRENT_COLOR_LOWERCASE}
+							fill={CURRENT_COLOR}
 							d="M32 320C32 214 118 128 224 128L288 128L288 192L224 192C153.3 192 96 249.3 96 320C96 390.7 153.3 448 224 448L288 448L288 512L224 512C118 512 32 426 32 320zM608 320C608 426 522 512 416 512L352 512L352 448L416 448C486.7 448 544 390.7 544 320C544 249.3 486.7 192 416 192L352 192L352 128L416 128C522 128 608 214 608 320zM224 288L448 288L448 352L192 352L192 288L224 288z"
 						/>
 					</svg>
@@ -177,7 +118,7 @@ export const TimelineScaleField: React.FC<{
 	const transform3DMode = useContext(Transform3DModeContext);
 
 	const [codeX, codeY, codeZ] = useMemo(
-		() => NoReactInternals.parseScaleValue(effectiveValue),
+		() => parseEditorScale(effectiveValue),
 		[effectiveValue],
 	);
 	const show3D = transform3DMode || codeZ !== 1;
@@ -221,7 +162,7 @@ export const TimelineScaleField: React.FC<{
 
 	const serialize = useCallback(
 		(x: number, y: number, z = dragZ ?? codeZ) => {
-			return NoReactInternals.serializeScaleValue([x, y, z]);
+			return serializeEditorScale([x, y, z]);
 		},
 		[codeZ, dragZ],
 	);
@@ -564,13 +505,13 @@ export const TimelineScaleField: React.FC<{
 	);
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? codeX}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstScaleAxisStyle}
+				style={firstScaleAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -584,13 +525,13 @@ export const TimelineScaleField: React.FC<{
 				allowStepMismatch
 				aria-label="Scale X"
 			/>
-			<div style={gapStyle} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? codeY}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextScaleAxisStyle}
+				style={nextScaleAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}
@@ -606,13 +547,13 @@ export const TimelineScaleField: React.FC<{
 			/>
 			{show3D ? (
 				<>
-					<div style={gapStyle} />
+					<span style={axisGapStyle} />
 					<InputDragger
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={dragZ ?? codeZ}
-						buttonStyle={rightDraggerStyle}
-						style={rightDraggerStyle}
+						buttonStyle={nextScaleAxisStyle}
+						style={nextScaleAxisStyle}
 						status="ok"
 						small
 						onValueChange={onZChange}

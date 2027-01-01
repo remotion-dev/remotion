@@ -1,4 +1,4 @@
-import {execSync} from 'child_process';
+import {execFileSync} from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import {PREFIX} from './const.mjs';
@@ -6,9 +6,19 @@ import {PREFIX} from './const.mjs';
 const isWindows = process.argv[2] === 'windows';
 const isMusl = process.argv[2] === 'musl';
 
-execSync(
-	`cargo build --locked --release ${isWindows ? '--target=x86_64-pc-windows-gnu' : ''}`,
+const messages = execFileSync(
+	'cargo',
+	[
+		'build',
+		'--locked',
+		'--release',
+		'--message-format=json-render-diagnostics',
+		...(isWindows ? ['--target=x86_64-pc-windows-gnu'] : []),
+	],
 	{
+		encoding: 'utf8',
+		stdio: ['inherit', 'pipe', 'inherit'],
+		maxBuffer: 16 * 1024 * 1024,
 		env: {
 			...process.env,
 			// Override the compositor's parent Cargo config for this separate crate.
@@ -20,30 +30,31 @@ execSync(
 					: undefined,
 			RUSTFLAGS: isMusl ? '-Ctarget-feature=-crt-static' : undefined,
 		},
-		stdio: 'inherit',
 	},
 );
 
-const bindings = isWindows
-	? path.join(
-			process.cwd(),
-			'target',
-			'x86_64-pc-windows-gnu',
-			'release',
-			'build',
-		)
-	: path.join(process.cwd(), 'target', 'release', 'build');
-const folders = fs.readdirSync(bindings);
-const sysFolders = folders.filter((folder) => {
-	return folder.startsWith('ffmpeg-sys-');
-});
+// Cargo reports the output directory even on cache hits. Its layout changed in 1.100.
+const outputs = messages
+	.trim()
+	.split('\n')
+	.filter(Boolean)
+	.map((line) => JSON.parse(line))
+	.filter(
+		(message) =>
+			message.reason === 'build-script-executed' &&
+			message.package_id.includes('ffmpeg-sys-next'),
+	);
 
-for (const folder of sysFolders) {
-	const abs = path.join(bindings, folder);
-	const files = fs.readdirSync(abs);
-	if (files.includes('out')) {
-		const outDir = path.join(abs, 'out', 'bindings.rs');
-		fs.copyFileSync(outDir, path.join(process.cwd(), 'bindings.rs'));
-		console.log(outDir);
-	}
+if (outputs.length !== 1) {
+	throw new Error(
+		`Expected one ffmpeg-sys-next build output, got ${outputs.length}`,
+	);
 }
+
+const bindings = path.join(outputs[0].out_dir, 'bindings.rs');
+if (fs.statSync(bindings).size === 0) {
+	throw new Error(`Empty FFmpeg bindings: ${bindings}`);
+}
+
+fs.copyFileSync(bindings, 'bindings.rs');
+console.log(bindings);

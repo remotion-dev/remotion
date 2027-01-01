@@ -5,45 +5,39 @@ sidebar_label: Browse Elements
 crumb: 'Remotion Studio'
 ---
 
-[Remotion Elements](/elements) are available directly inside Remotion Studio.
+Browse and install Elements from [Element Libraries](/elements/libraries) directly inside Remotion Studio.
 
 ## Open Browse Elements
 
-Select Browse Elements in the Actions section of the right inspector.
+Select **Browse Elements** on a new tab or under **Actions** in the right inspector.
 
-<video
-  src="https://remotion.media/elements/studio/browse-elements-demo-v2.mp4"
-  autoPlay
-  loop
-  muted
-  playsInline
-  controls
-  aria-label="Browsing Remotion Elements in Studio"
-  style={{width: '100%', borderRadius: 'var(--ifm-global-radius)'}}
-/>
+If there's enough space, Studio opens the **Elements** tab beside the current composition, creating a second panel if needed. On narrower screens or from a blank tab, it opens in the current panel.
 
-## Add more libraries
+**Saved** lists the project's libraries. **Explore** shows the featured libraries that haven't been saved yet.
 
-### In Studio
+Select a library in either section to open it in its own tab in the same panel. Switch back to **Elements** to open another library.
 
-Select Explore at the top of the Elements sidebar to discover libraries. Right-click empty space in the sidebar and choose Add library… to add a library by URL.
+## Add a library {#add-libraries}
 
-Right-click an installed library to edit its name and URL or remove it. Drag libraries to reorder them, or focus a library and press Alt+Up/Down.
+Select the outlined star next to a library in **Explore** to move it to **Saved**.
 
-### In `remotion.config.ts`
+To add another library, select **Add library…** next to **Saved** and enter its URL.
 
-Add an Element Library with [`Config.addElementLibrary()`](/docs/config#addelementlibrary):
+Studio saves the library to `remotion.config.ts`. See [Managing Element Libraries](/docs/elements/managing-libraries) for adding libraries from the command line or in the config file.
 
-```ts twoslash title="remotion.config.ts"
-import {Config} from '@remotion/cli/config';
-// ---cut---
-Config.addElementLibrary({
-  url: 'https://example.com/elements',
-  displayName: 'Acme Elements',
-});
-```
+## Edit or remove a library
+
+Under **Saved**, open a library's **…** menu or right-click the library. Choose **Edit…** to change its name or URL, or **Remove from Saved** to remove it from the project.
+
+Removing a library does not remove Elements that were already added to the project.
+
+## Reorder libraries
+
+Drag a library to a new position under **Saved**, or focus it and press <kbd>Alt</kbd>+<kbd>↑</kbd> or <kbd>Alt</kbd>+<kbd>↓</kbd>.
 
 ## See also
 
-- [Remotion Elements](/elements)
-- [Third-party Element Libraries](/elements/libraries)
+- [Elements](/docs/elements)
+- [Using Elements](/docs/elements/using)
+- [Managing Element Libraries](/docs/elements/managing-libraries)
+- [Element Libraries](/elements/libraries)

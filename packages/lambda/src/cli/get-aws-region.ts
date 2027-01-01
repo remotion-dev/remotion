@@ -1,11 +1,11 @@
 import {AwsRegion, LambdaClientInternals} from '@remotion/lambda-client';
 import {DEFAULT_REGION} from '@remotion/lambda-client/constants';
-import {parsedLambdaCli} from './args';
+import type {LambdaCommandLine} from './args';
 
-export const getAwsRegion = (): AwsRegion => {
-	if (parsedLambdaCli.region) {
-		LambdaClientInternals.validateAwsRegion(parsedLambdaCli.region);
-		return parsedLambdaCli.region;
+export const getAwsRegion = (commandLine: LambdaCommandLine): AwsRegion => {
+	if (commandLine.region) {
+		LambdaClientInternals.validateAwsRegion(commandLine.region);
+		return commandLine.region;
 	}
 
 	const envVariable =

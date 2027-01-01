@@ -29,14 +29,27 @@ npx remotion upgrade
 
 <Options id="skip-skills" />
 
+### `--config`
+
+<Options id="config" />
+
+### `--log`
+
+<Options id="log" />
+
 ## Package manager support
 
 `npm`, `yarn` and `pnpm` are all supported.
 
 ## Additional arguments
 
-Any additional arguments you pass to this command will be forwarded as flags to the package manager, before the list of packages.  
-Before v4.0.246, additional arguments were ignored.
+Put package-manager flags and their values after `--`. Remotion forwards them in order to the install command.
+
+```bash
+npx remotion upgrade -- --ignore-scripts
+```
+
+Forwarding additional arguments is available from v4.0.246.
 
 ## Difference to `npm update`, `yarn upgrade`, `pnpm up`
 

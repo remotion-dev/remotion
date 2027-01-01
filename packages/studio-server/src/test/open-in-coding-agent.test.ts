@@ -17,7 +17,7 @@ import {
 	launchCodingAgent,
 } from '../helpers/coding-agent-registry';
 
-test('constructs macOS coding agent launch commands', () => {
+test('constructs macOS coding agent launch commands', async () => {
 	const chatGPT = {
 		applicationPath: '/Applications/ChatGPT.app',
 		id: 'codex',
@@ -29,8 +29,9 @@ test('constructs macOS coding agent launch commands', () => {
 	} as const;
 
 	expect(
-		getCodingAgentLaunchCommand({
+		await getCodingAgentLaunchCommand({
 			codingAgent: chatGPT,
+			prompt: null,
 			projectPath: '/Users/test/My Project',
 		}),
 	).toEqual({
@@ -39,7 +40,7 @@ test('constructs macOS coding agent launch commands', () => {
 		cwd: null,
 	});
 	expect(
-		getCodingAgentLaunchCommands({
+		await getCodingAgentLaunchCommands({
 			codingAgent: chatGPT,
 			projectPath: '/Users/test/My Project',
 			prompt: null,
@@ -54,16 +55,17 @@ test('constructs macOS coding agent launch commands', () => {
 	]);
 
 	expect(
-		getCodingAgentLaunchCommand({
+		await getCodingAgentLaunchCommand({
 			codingAgent: {
 				applicationPath: '/Applications/Cursor.app',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'darwin',
 				terminal: null,
 			},
+			prompt: null,
 			projectPath: '/Users/test/My Project',
 		}),
 	).toEqual({
@@ -93,8 +95,9 @@ test('constructs macOS coding agent launch commands', () => {
 		},
 	]) {
 		expect(
-			getCodingAgentLaunchCommand({
+			await getCodingAgentLaunchCommand({
 				codingAgent,
+				prompt: null,
 				projectPath: '/Users/test/My Project',
 			}),
 		).toEqual({
@@ -105,9 +108,9 @@ test('constructs macOS coding agent launch commands', () => {
 	}
 });
 
-test('constructs Linux coding agent launch commands', () => {
+test('constructs Linux coding agent launch commands', async () => {
 	expect(
-		getCodingAgentLaunchCommand({
+		await getCodingAgentLaunchCommand({
 			codingAgent: {
 				applicationPath: '/usr/local/bin/codex',
 				id: 'codex',
@@ -120,6 +123,7 @@ test('constructs Linux coding agent launch commands', () => {
 					path: '/usr/bin/gnome-terminal',
 				},
 			},
+			prompt: null,
 			projectPath: '/home/test/My Project',
 		}),
 	).toEqual({
@@ -133,16 +137,17 @@ test('constructs Linux coding agent launch commands', () => {
 	});
 
 	expect(
-		getCodingAgentLaunchCommand({
+		await getCodingAgentLaunchCommand({
 			codingAgent: {
 				applicationPath: '/usr/bin/cursor',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'linux',
 				terminal: null,
 			},
+			prompt: null,
 			projectPath: '/home/test/My Project',
 		}),
 	).toEqual({
@@ -152,9 +157,9 @@ test('constructs Linux coding agent launch commands', () => {
 	});
 });
 
-test('constructs Windows coding agent launch commands', () => {
+test('constructs Windows coding agent launch commands', async () => {
 	expect(
-		getCodingAgentLaunchCommand({
+		await getCodingAgentLaunchCommand({
 			codingAgent: {
 				applicationPath: 'C:\\Tools\\copilot.cmd',
 				id: 'copilot',
@@ -167,6 +172,7 @@ test('constructs Windows coding agent launch commands', () => {
 					path: 'C:\\Windows\\System32\\cmd.exe',
 				},
 			},
+			prompt: null,
 			projectPath: 'C:\\Users\\test\\My Project',
 		}),
 	).toEqual({
@@ -187,12 +193,12 @@ test('constructs Windows coding agent launch commands', () => {
 	});
 });
 
-test('prefills editable macOS coding agents without submitting to Copilot', () => {
+test('prefills editable macOS coding agents without submitting to Copilot', async () => {
 	const projectPath = '/Users/test/My Project';
 	const prompt = 'MySequence in src/Comp.tsx:42';
 
 	expect(
-		getCodingAgentLaunchCommands({
+		await getCodingAgentLaunchCommands({
 			codingAgent: {
 				applicationPath: '/Applications/ChatGPT.app',
 				id: 'codex',
@@ -217,13 +223,13 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 	]);
 
 	expect(
-		getCodingAgentLaunchCommands({
+		await getCodingAgentLaunchCommands({
 			codingAgent: {
-				applicationPath: '/Applications/Cursor.app',
+				applicationPath: '/Applications/Grok Build.app',
 				id: 'cursor',
 				launchMode: 'direct',
-				name: 'Cursor',
-				nameWithType: 'Cursor Agent',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Agent',
 				platform: 'darwin',
 				terminal: null,
 			},
@@ -232,7 +238,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 		}),
 	).toEqual([
 		{
-			command: '/Applications/Cursor.app/Contents/Resources/app/bin/cursor',
+			command: '/Applications/Grok Build.app/Contents/Resources/app/bin/cursor',
 			args: ['--glass', '--suppress-popups-on-startup', projectPath],
 			cwd: null,
 			waitForExit: true,
@@ -248,7 +254,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 	]);
 
 	expect(
-		getCodingAgentLaunchCommands({
+		await getCodingAgentLaunchCommands({
 			codingAgent: {
 				applicationPath: '/Applications/Claude.app',
 				id: 'claude-code',
@@ -273,7 +279,7 @@ test('prefills editable macOS coding agents without submitting to Copilot', () =
 	]);
 
 	expect(
-		getCodingAgentLaunchCommands({
+		await getCodingAgentLaunchCommands({
 			codingAgent: {
 				applicationPath: '/Applications/GitHub Copilot.app',
 				id: 'copilot',

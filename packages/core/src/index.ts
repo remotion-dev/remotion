@@ -51,6 +51,16 @@ export type VideoConfigWithSerializedProps = Omit<
 	serializedResolvedPropsWithCustomSchema: string;
 };
 
+type RenderMediaSources = {
+	cache: {
+		flushMountedSources: () => void;
+		takeMountedSources: () => {mounted: string[]; released: string[]} | null;
+		setSourceMountedByRenderTabs: (src: string, mounted: boolean) => void;
+	} | null;
+	claimSource: (src: string) => void;
+	onFrameReady: () => void;
+};
+
 declare global {
 	interface Window {
 		remotion_renderReady: boolean;
@@ -78,7 +88,6 @@ declare global {
 		remotion_publicPath: string;
 		remotion_publicFolderExists: string | null;
 		remotion_editorName: string | null;
-		remotion_ignoreFastRefreshUpdate: number | null;
 		remotion_numberOfAudioTags: number;
 		remotion_audioLatencyHint: AudioContextLatencyCategory | undefined;
 		remotion_logLevel: LogLevel | undefined;
@@ -87,22 +96,20 @@ declare global {
 		remotion_fileSystemPlatform: string | null;
 		remotion_supportsNativeFilePicker: boolean;
 		remotion_studioServerCommand: string;
-		remotion_setFrame: (
-			frame: number,
-			composition: string,
-			attempt: number,
-		) => void;
+		remotion_setFrame: (state: {
+			frame: number;
+			videoEnabled: boolean;
+			audioEnabled: boolean;
+			attempt: number;
+		}) => void;
 		remotion_attempt: number;
 		remotion_initialFrame: number;
 		remotion_proxyPort: number;
 		remotion_audioEnabled: boolean;
 		remotion_videoEnabled: boolean;
-		remotion_setMediaEnabled: (
-			videoEnabled: boolean,
-			audioEnabled: boolean,
-		) => void;
 		remotion_puppeteerTimeout: number;
 		remotion_broadcastChannel: BroadcastChannel | undefined;
+		remotion_renderMediaSources: RenderMediaSources | undefined;
 		remotion_inputProps: string;
 		remotion_envVariables: string;
 		remotion_isMainTab: boolean;
@@ -119,7 +126,7 @@ declare global {
 		remotion_enableSequenceStackTraces: (() => void) | null;
 		remotion_isBuilding: undefined | (() => void);
 		remotion_finishedBuilding: undefined | (() => void);
-		siteVersion: '12';
+		siteVersion: '13';
 		remotion_version: string;
 		remotion_imported: string | boolean;
 	}
@@ -127,6 +134,7 @@ declare global {
 
 export type BundleCompositionState = {
 	type: 'composition';
+	frameRange: readonly [number, number] | null;
 	compositionName: string;
 	serializedResolvedPropsWithSchema: string;
 	compositionHeight: number;
@@ -157,6 +165,7 @@ export type BundleState =
 checkMultipleRemotionVersions();
 export * from './AbsoluteFill.js';
 export * from './animated-image/index.js';
+export type {AudioContextMode} from './audio/audio-context-mode.js';
 export {
 	createEffect,
 	createEffectImplementation,
@@ -165,6 +174,7 @@ export {
 	type MultiBackendEffectDefinition,
 	type Backend,
 	type EffectApplyParams,
+	type EffectContentRect,
 	type EffectDefinition,
 	type EffectDefinitionAndStack,
 	type EffectDescriptor,
@@ -237,6 +247,7 @@ export {
 } from './interpolate-colors.js';
 export type {LogLevel} from './log.js';
 export {Loop} from './loop/index.js';
+export {Marker, type MarkerProps} from './Marker.js';
 export {
 	assertValidInterpolateEasingOption,
 	assertValidInterpolatePosterizeOption,
@@ -291,6 +302,7 @@ export {
 } from './video/index.js';
 export {MediaPlaybackError} from './video/MediaPlaybackError.js';
 export type {OnVideoFrame} from './video/props.js';
+export type {PlaybackRate} from './playback-rate.js';
 export type {VolumeProp} from './volume-prop.js';
 export {watchStaticFile} from './watch-static-file.js';
 
@@ -349,6 +361,7 @@ addSequenceStackTraces(Composition);
 addSequenceStackTraces(Folder);
 
 export type _InternalTypes = {
+	RenderMediaSources: RenderMediaSources;
 	AnyComposition: AnyComposition;
 	TFolder: TFolder;
 	BundleCompositionState: BundleCompositionState;

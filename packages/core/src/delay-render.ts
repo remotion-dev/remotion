@@ -23,6 +23,7 @@ export {
 
 export type DelayRenderScope = {
 	remotion_renderReady: boolean;
+	remotion_onRenderReady?: () => void;
 	remotion_delayRenderTimeouts: {
 		[key: string]: {
 			label: string | null;
@@ -57,6 +58,22 @@ const timeoutSuspensions = new WeakMap<
 	DelayRenderScope,
 	TimeoutSuspensionState
 >();
+
+// Once a client render is unmounted, a late resume must not rearm its timers.
+export const disposeDelayRenderScope = (scope: DelayRenderScope) => {
+	const state = timeoutSuspensions.get(scope);
+	if (state) {
+		for (const entry of state.handles.values()) entry.cancel();
+		timeoutSuspensions.delete(scope);
+	}
+
+	for (const entry of Object.values(scope.remotion_delayRenderTimeouts)) {
+		clearTimeout(entry.timeout);
+	}
+
+	scope.remotion_delayRenderTimeouts = {};
+	scope.remotion_delayRenderHandles = [];
+};
 
 export const getDelayRenderSuspendedTime = (
 	scope: DelayRenderScope,
@@ -153,12 +170,13 @@ export const delayRenderInternal = ({
 
 		const onTimeout = () => {
 			cancel();
+			const willRetry = !environment.isClientSideRendering && retriesLeft > 0;
 			const message = [
 				`A delayRender()`,
 				label ? `"${label}"` : null,
 				`was called but not cleared after ${timeoutToUse}ms. See https://remotion.dev/docs/timeout for help.`,
-				retriesLeft > 0 ? DELAY_RENDER_RETRIES_LEFT + retriesLeft : null,
-				retriesLeft > 0 ? DELAY_RENDER_RETRY_TOKEN : null,
+				willRetry ? DELAY_RENDER_RETRIES_LEFT + retriesLeft : null,
+				willRetry ? DELAY_RENDER_RETRY_TOKEN : null,
 				DELAY_RENDER_CALLSTACK_TOKEN,
 				called,
 			]
@@ -171,7 +189,7 @@ export const delayRenderInternal = ({
 				scope.remotion_cancelledErrorObject = error;
 				scope.remotion_cancelledError = getErrorStackWithMessage(error);
 			} else {
-				cancelRenderInternal(scope, Error(message));
+				cancelRenderInternal(scope, Error(message), null);
 			}
 		};
 
@@ -292,6 +310,7 @@ export const continueRenderInternal = ({
 		scope.remotion_cancelledError === undefined
 	) {
 		scope.remotion_renderReady = true;
+		scope.remotion_onRenderReady?.();
 	}
 };
 

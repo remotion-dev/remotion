@@ -30,11 +30,17 @@ export default createRule<Options, MessageIds>({
 	create: (context) => {
 		return {
 			Property: (node) => {
-				if (node.key.type !== 'Identifier') {
-					return;
+				let key: string | null = null;
+				if (node.key.type === 'Identifier') {
+					key = node.key.name;
+				} else if (
+					node.key.type === 'Literal' &&
+					typeof node.key.value === 'string'
+				) {
+					key = node.key.value;
 				}
 
-				if (node.key.name !== 'backgroundImage') {
+				if (key !== 'backgroundImage' && key !== 'background-image') {
 					return;
 				}
 

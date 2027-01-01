@@ -354,3 +354,86 @@ test.each([
 		expect(totalSamples).toBe(4800);
 	},
 );
+
+test.each([30, 30000 / 1001])(
+	'MP4 AAC ends at the last mixed sample for a partial render at %s fps',
+	async (fps) => {
+		const src = makeToneWav();
+		const result = await renderMediaOnWeb({
+			composition: {
+				component: () => <Audio src={src} />,
+				id: 'aac-end',
+				width: 160,
+				height: 96,
+				fps,
+				durationInFrames: 24,
+			},
+			frameRange: [1, 7],
+			inputProps: {},
+			container: 'mp4',
+			videoCodec: 'h264',
+			audioCodec: 'aac',
+			sampleRate: 48000,
+			outputTarget: 'arraybuffer',
+			licenseKey: 'free-license',
+		});
+		using input = new Input({
+			formats: ALL_FORMATS,
+			source: new BlobSource(await result.getBlob()),
+		});
+		const track = await input.getPrimaryAudioTrack();
+		if (!track) throw new Error('Missing audio track');
+		const sampleCount = Math.round((8 * 48000) / fps) - Math.round(48000 / fps);
+		expect(Math.round((await track.computeDuration()) * 48000)).toBe(
+			sampleCount,
+		);
+
+		// Encoding can use the WASM fallback even on browsers without an AAC decoder.
+		if (!(await track.canDecode())) return;
+
+		// A shorter track must still contain the tone in the last 5 ms.
+		let peak = 0;
+		for await (const {buffer, timestamp} of new AudioBufferSink(
+			track,
+		).buffers()) {
+			const start = Math.round(timestamp * 48000);
+			const samples = buffer.getChannelData(0);
+			for (
+				let i = Math.max(0, sampleCount - 240 - start);
+				i < samples.length && start + i < sampleCount;
+				i++
+			) {
+				peak = Math.max(peak, Math.abs(samples[i]));
+			}
+		}
+
+		expect(peak).toBeGreaterThan(0.1);
+	},
+);
+
+test('silent AAC does not extend a ten-frame MP4 past the video end', async () => {
+	const result = await renderMediaOnWeb({
+		composition: {
+			component: () => null,
+			id: 'silent-aac-end',
+			width: 100,
+			height: 100,
+			fps: 30,
+			durationInFrames: 20,
+		},
+		inputProps: {},
+		frameRange: [10, 19],
+		muted: false,
+		container: 'mp4',
+		audioCodec: 'aac',
+		sampleRate: 48000,
+		outputTarget: 'arraybuffer',
+		licenseKey: 'free-license',
+	});
+	using input = new Input({
+		formats: ALL_FORMATS,
+		source: new BlobSource(await result.getBlob()),
+	});
+	expect(await input.getPrimaryAudioTrack()).not.toBeNull();
+	expect(await input.computeDuration()).toBeCloseTo(10 / 30, 5);
+});

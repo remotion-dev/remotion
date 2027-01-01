@@ -15,6 +15,7 @@ import {
 	WHITE_ALPHA_05,
 	WHITE_ALPHA_06,
 	WHITE_ALPHA_08,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {loadGoogleFontForPreview} from '../../helpers/load-google-font-for-preview';
 import type {
@@ -31,7 +32,6 @@ import {
 	MENU_INITIATOR_CLASSNAME,
 	VERTICAL_SCROLLBAR_CLASSNAME,
 } from '../Menu/is-menu-item';
-import {getPortal} from '../Menu/portals';
 import {
 	SHADOW_TOWARDS_BOTTOM,
 	SHADOW_TOWARDS_TOP,
@@ -358,7 +358,7 @@ export const TimelineFontFamilyField: React.FC<{
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
-	const {tabIndex, currentZIndex} = useZIndex();
+	const {tabIndex, getPortal} = useZIndex();
 	const size = PlayerInternals.useElementSize(buttonRef, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
@@ -682,7 +682,7 @@ export const TimelineFontFamilyField: React.FC<{
 		return {
 			...triggerStyle,
 			borderColor: opened
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: hovered
 					? INPUT_BORDER_COLOR_HOVERED
 					: INPUT_BORDER_COLOR_UNHOVERED,
@@ -839,7 +839,7 @@ export const TimelineFontFamilyField: React.FC<{
 								</HigherZIndex>
 							</div>
 						</div>,
-						getPortal(currentZIndex),
+						getPortal(),
 					)
 				: null}
 		</>

@@ -134,8 +134,16 @@ const LARGE_V3_TURBO_WHISPER_WEBGPU_DTYPE = {
 	decoder_model_merged: 'q4',
 } as const;
 
-export const getWhisperWebGpuDtype = (model: WhisperWebGpuModel) => {
-	return model === 'large-v3-turbo'
-		? LARGE_V3_TURBO_WHISPER_WEBGPU_DTYPE
-		: DEFAULT_WHISPER_WEBGPU_DTYPE;
+export const getWhisperModelOptions = (model: WhisperWebGpuModel) => {
+	return {
+		device: 'webgpu' as const,
+		dtype:
+			model === 'large-v3-turbo'
+				? LARGE_V3_TURBO_WHISPER_WEBGPU_DTYPE
+				: DEFAULT_WHISPER_WEBGPU_DTYPE,
+		env: {
+			remoteHost: 'https://remotion.media/',
+			remotePathTemplate: 'models/{model}/',
+		},
+	};
 };

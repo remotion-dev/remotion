@@ -4,7 +4,7 @@ import type {
 	GetDefaultCodingAgentInfoResponse,
 	GetDefaultEditorInfoResponse,
 } from '@remotion/studio-shared';
-import type {ResolvedStackLocation, TSequence} from 'remotion';
+import type {CanvasContent, ResolvedStackLocation, TSequence} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {copyText} from '../../helpers/copy-text';
 import {formatContextForAgents} from '../../helpers/format-file-location';
@@ -12,7 +12,8 @@ import {getVisibleAnnotationTarget} from '../../helpers/request-codex-annotation
 import {getSequenceAnnotationMetadata} from '../../helpers/sequence-annotation';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import {getSourceContextMenuItems} from '../get-source-context-menu-items';
-import type {ComboboxValue} from '../NewComposition/ComboBox';
+import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
+import type {ComboboxValue, SelectionItem} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import type {TimelineAssetLinkInfo} from './timeline-asset-link';
@@ -172,7 +173,7 @@ export const getMultiSequenceContextMenuItems = ({
 		{
 			type: 'item',
 			id: 'delete-selected-sequences',
-			keyHint: null,
+			keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 			label: `Delete ${selectedItemCount} items`,
 			leftItem: null,
 			disabled: deleteDisabled,
@@ -187,6 +188,7 @@ export const getMultiSequenceContextMenuItems = ({
 export const getSequenceContextMenuItems = (
 	{
 		assetLinkInfo,
+		getOpenInPanelItem,
 		canOpenInEditor,
 		copyImageElement,
 		deleteDisabled,
@@ -208,6 +210,9 @@ export const getSequenceContextMenuItems = (
 		sourceActions,
 	}: {
 		readonly assetLinkInfo: TimelineAssetLinkInfo | null;
+		readonly getOpenInPanelItem:
+			| ((content: CanvasContent) => SelectionItem)
+			| null;
 		readonly canOpenInEditor: boolean;
 		readonly copyImageElement: Element | null;
 		readonly deleteDisabled: boolean;
@@ -290,6 +295,9 @@ export const getSequenceContextMenuItems = (
 					subMenu: null,
 					value: 'show-asset',
 				}
+			: null,
+		assetLinkInfo?.kind === 'local' && getOpenInPanelItem
+			? getOpenInPanelItem({type: 'asset', asset: assetLinkInfo.assetPath})
 			: null,
 		copyImageElement
 			? {
@@ -418,7 +426,7 @@ export const getSequenceContextMenuItems = (
 			? {
 					type: 'item' as const,
 					id: 'delete-sequence',
-					keyHint: null,
+					keyHint: getPrimaryKeyboardShortcutLabel('deleteSelection'),
 					label: isProgrammaticallyDuplicated ? 'Delete all' : 'Delete',
 					leftItem: null,
 					disabled: deleteDisabled,

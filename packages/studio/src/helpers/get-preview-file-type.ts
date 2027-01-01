@@ -1,3 +1,7 @@
+import type {AssetType} from '@remotion/sdk';
+import type {CanvasContent} from 'remotion';
+import {isSpecialTab} from './is-special-tab';
+
 export type AssetFileType =
 	| 'audio'
 	| 'font'
@@ -21,7 +25,6 @@ export const getPreviewFileType = (fileName: string | null): AssetFileType => {
 		'mov',
 		'webm',
 		'm4v',
-		'ts',
 		'm2ts',
 		'm3u8',
 	];
@@ -29,6 +32,7 @@ export const getPreviewFileType = (fileName: string | null): AssetFileType => {
 		'jpg',
 		'jpeg',
 		'jxl',
+		'avif',
 		'png',
 		'apng',
 		'gif',
@@ -72,4 +76,36 @@ export const getPreviewFileType = (fileName: string | null): AssetFileType => {
 	}
 
 	return 'other';
+};
+
+export const getAssetPreviewType = (
+	name: string,
+	assetType: AssetType | null,
+): AssetFileType => {
+	if (assetType === 'gif' || assetType === 'animated-image') {
+		return 'image';
+	}
+
+	return assetType ?? getPreviewFileType(name);
+};
+
+export type FileContent = Extract<
+	CanvasContent,
+	{type: 'asset' | 'output' | 'output-blob'}
+>;
+
+export const getCanvasFileName = (content: FileContent) => {
+	if (content.type === 'asset') {
+		return content.asset;
+	}
+
+	return content.type === 'output' ? content.path : content.displayName;
+};
+
+export const getCanvasFileType = (content: CanvasContent | null) => {
+	if (!content || content.type === 'composition' || isSpecialTab(content)) {
+		return null;
+	}
+
+	return getPreviewFileType(getCanvasFileName(content));
 };

@@ -1,25 +1,16 @@
-// The palette lives in studio-css-variables.ts. Equivalent legacy names share
-// one variable so changing a color updates every Studio consumer.
+// The palette lives in studio-css-variables.ts.
 export const BLACK = 'var(--remotion-studio-black)';
 export const WHITE = 'var(--remotion-studio-white)';
 export const RED = 'var(--remotion-studio-red)';
 export const TRANSPARENT = 'var(--remotion-studio-transparent)';
 export const CURRENT_COLOR = 'var(--remotion-studio-current-color)';
-export const CURRENT_COLOR_LOWERCASE = 'var(--remotion-studio-current-color)';
-export const WHITE_HEX = 'var(--remotion-studio-white)';
-export const WHITE_FULL_HEX = 'var(--remotion-studio-white)';
-export const BLACK_HEX = 'var(--remotion-studio-black)';
-export const BLACK_FULL_HEX = 'var(--remotion-studio-black)';
 
 export const BACKGROUND = 'var(--remotion-studio-background)';
-export const BACKGROUND_HEX = 'var(--remotion-studio-background)';
 export const BACKGROUND__TRANSPARENT =
 	'var(--remotion-studio-background-transparent)';
 export const INPUT_BACKGROUND = 'var(--remotion-studio-input-background)';
-export const TAB_HOVER_BACKGROUND =
-	'var(--remotion-studio-tab-hover-background)';
 export const LIGHT_COLOR = 'var(--remotion-studio-light-color)';
-export const SELECTED_BACKGROUND = 'var(--remotion-studio-white-alpha-15)';
+export const SELECTED_BACKGROUND = 'var(--remotion-studio-selected-background)';
 export const TEXT_SELECTION_BACKGROUND =
 	'var(--remotion-studio-text-selection-background)';
 export const LIGHT_TEXT = 'var(--remotion-studio-light-text)';
@@ -52,8 +43,6 @@ export const BLACK_ALPHA_60 = 'var(--remotion-studio-black-alpha-60)';
 export const BLACK_ALPHA_80 = 'var(--remotion-studio-black-alpha-80)';
 export const BLACK_ALPHA_85 = 'var(--remotion-studio-black-alpha-85)';
 export const BLACK_ALPHA_90 = 'var(--remotion-studio-black-alpha-90)';
-export const BLACK_OPAQUE = 'var(--remotion-studio-black)';
-const SELECTED_HOVER_BACKGROUND = 'var(--remotion-studio-white-alpha-25)';
 export const FAIL_COLOR = 'var(--remotion-studio-fail-color)';
 export const WARNING_COLOR = 'var(--remotion-studio-warning-color)';
 export const BLUE = 'var(--remotion-studio-blue)';
@@ -65,13 +54,7 @@ export const BLUE_DISABLED = 'var(--remotion-studio-blue-disabled)';
 export const UNSELECTED_GUIDE = 'var(--remotion-studio-unselected-guide)';
 export const SELECTED_GUIDE = 'var(--remotion-studio-selected-guide)';
 export const LINE_COLOR = 'var(--remotion-studio-line-color)';
-export const SPLITTER_COLOR = 'var(--remotion-studio-splitter-color)';
-export const TIMELINE_TRACK_SEPARATOR =
-	'var(--remotion-studio-timeline-track-separator)';
-
 export const LIGHT_GRAY = 'var(--remotion-studio-light-gray)';
-export const KEYBOARD_SHORTCUT_KEY_COLOR =
-	'var(--remotion-studio-keyboard-shortcut-key-color)';
 export const NOTIFICATION_BACKGROUND =
 	'var(--remotion-studio-notification-background)';
 export const RENDER_STATUS_BACKGROUND =
@@ -109,8 +92,6 @@ export const TIMELINE_MARQUEE_BLUE_ALPHA_16 =
 	'var(--remotion-studio-timeline-marquee-blue-alpha-16)';
 export const TIMELINE_MARQUEE_BLUE_ALPHA_75 =
 	'var(--remotion-studio-timeline-marquee-blue-alpha-75)';
-export const EASING_SELECTED_BACKGROUND =
-	'var(--remotion-studio-easing-selected-background)';
 export const INFO_BLUE_BACKGROUND =
 	'var(--remotion-studio-info-blue-background)';
 
@@ -147,12 +128,9 @@ export const PRISM_LINE_HIGHLIGHT_BACKGROUND =
 export const PRISM_LINE_HIGHLIGHT_BORDER_COLOR =
 	'var(--remotion-studio-prism-line-highlight-border-color)';
 
-export const BORDER_BLACK = `1px solid ${BLACK_HEX}`;
-export const BORDER_WHITE = `1px solid ${WHITE_HEX}`;
-export const BORDER_WHITE_2PX = `2px solid ${WHITE_HEX}`;
-export const BORDER_CURRENT_COLOR = `1px solid ${CURRENT_COLOR}`;
-export const BORDER_TRANSPARENT_2PX = `2px solid ${TRANSPARENT}`;
-export const BORDER_BLACK_ALPHA_50 = `1px solid ${BLACK_ALPHA_50}`;
+export const DIVIDER_COLOR = TIMELINE_BACKGROUND_COLOR;
+export const DIVIDER_BORDER = `1px solid ${DIVIDER_COLOR}`;
+export const BORDER_WHITE_2PX = `2px solid ${WHITE}`;
 export const BORDER_BLACK_ALPHA_60 = `1px solid ${BLACK_ALPHA_60}`;
 export const BORDER_WHITE_ALPHA_12 = `1px solid ${WHITE_ALPHA_12}`;
 export const BORDER_WHITE_ALPHA_20 = `1px solid ${WHITE_ALPHA_20}`;
@@ -162,7 +140,7 @@ export const BORDER_TIMELINE_MARQUEE_BLUE = `1px solid ${TIMELINE_MARQUEE_BLUE_A
 export const SHADOW_BLACK = `0 0 4px ${BLACK}`;
 export const SHADOW_BLACK_ALPHA_50_TOWARDS_BOTTOM = `0 2px 8px ${BLACK_ALPHA_50}`;
 export const SHADOW_BLACK_ALPHA_50_TOWARDS_TOP = `0 -2px 8px ${BLACK_ALPHA_50}`;
-export const NOTIFICATION_SHADOW = `0 2px 3px ${BLACK_OPAQUE}`;
+export const NOTIFICATION_SHADOW = `0 2px 3px ${BLACK}`;
 export const SERVER_DISCONNECTED_SHADOW = `0 2px 4px ${BLACK_ALPHA_40}`;
 export const COLOR_PICKER_POPUP_SHADOW = `0 4px 16px ${BLACK_ALPHA_50}`;
 export const COLOR_PICKER_HANDLE_SHADOW = `0 0 0 1px ${BLACK_ALPHA_60}`;
@@ -190,10 +168,8 @@ export const COLOR_PICKER_CHECKER_BACKGROUND_IMAGE =
 	`linear-gradient(-45deg, ${TRANSPARENT} 75%, ${COLOR_PICKER_CHECKER_COLOR} 75%)`;
 export const COLOR_PICKER_CHECKER_BACKGROUND_COLOR =
 	'var(--remotion-studio-color-picker-checker-background-color)';
-export const COLOR_PICKER_SATURATION_VALUE_GRADIENT = `linear-gradient(to right, ${WHITE_HEX}, ${TRANSPARENT})`;
-export const COLOR_PICKER_SATURATION_BLACK_GRADIENT = `linear-gradient(to top, ${BLACK_HEX}, ${TRANSPARENT})`;
-export const COLOR_PICKER_ALPHA_TRANSPARENT =
-	'var(--remotion-studio-transparent)';
+export const COLOR_PICKER_SATURATION_VALUE_GRADIENT = `linear-gradient(to right, ${WHITE}, ${TRANSPARENT})`;
+export const COLOR_PICKER_SATURATION_BLACK_GRADIENT = `linear-gradient(to top, ${BLACK}, ${TRANSPARENT})`;
 export const COLOR_PICKER_HUE_GRADIENT =
 	'var(--remotion-studio-color-picker-hue-gradient)';
 
@@ -220,7 +196,7 @@ export const getBackgroundFromHoverState = ({
 }) => {
 	if (selected) {
 		if (hovered) {
-			return SELECTED_HOVER_BACKGROUND;
+			return WHITE_ALPHA_25;
 		}
 
 		return SELECTED_BACKGROUND;

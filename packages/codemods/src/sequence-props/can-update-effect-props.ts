@@ -10,6 +10,7 @@ import type {
 import type {
 	CanUpdateEffectPropsResponse,
 	CanUpdateSequencePropSource,
+	EffectsSource,
 	SequenceNodePath,
 	InteractivitySchema,
 } from 'remotion';
@@ -50,6 +51,31 @@ export const findEffectsAttr = (
 	}
 
 	return null;
+};
+
+export const getEffectsSource = (
+	attributes: JSXOpeningElement['attributes'],
+): EffectsSource => {
+	const attr = findEffectsAttr(attributes);
+	if (attr === null) {
+		return 'editable';
+	}
+
+	const lastSpread = attributes
+		.map((attribute) => attribute.type === 'JSXSpreadAttribute')
+		.lastIndexOf(true);
+	if (attributes.indexOf(attr) < lastSpread) {
+		return 'overridden-by-spread';
+	}
+
+	if (
+		attr.value?.type !== 'JSXExpressionContainer' ||
+		attr.value.expression.type !== 'ArrayExpression'
+	) {
+		return 'effects-not-inline';
+	}
+
+	return 'editable';
 };
 
 export const findEffectCallExpression = ({
@@ -181,6 +207,21 @@ const resolveEffectImport = ({
 	return {callee: fallbackCallee, importPath: null};
 };
 
+export const hasUnlistedParams = (
+	params: ObjectExpression,
+	keys: readonly string[],
+): boolean =>
+	params.properties.some(
+		(property) =>
+			property.type !== 'ObjectProperty' ||
+			property.computed ||
+			!keys.some(
+				(key) =>
+					(property.key.type === 'Identifier' && property.key.name === key) ||
+					(property.key.type === 'StringLiteral' && property.key.value === key),
+			),
+	);
+
 const getPropsFromObjectExpression = ({
 	ast,
 	objExpr,
@@ -253,6 +294,11 @@ export const computeEffectPropStatus = ({
 	keys: string[];
 	videoConfigValues: VideoConfigIdentifierValues;
 }): CanUpdateEffectPropsResponse => {
+	const effectsSource = getEffectsSource(jsx.attributes);
+	if (effectsSource !== 'editable') {
+		return {canUpdate: false, effectIndex, reason: effectsSource};
+	}
+
 	const attr = findEffectsAttr(jsx.attributes);
 	const elements = getEffectsArrayElements(attr);
 
@@ -299,6 +345,7 @@ export const computeEffectPropStatus = ({
 			importPath: effectImport.importPath,
 			effectIndex,
 			props: emptyProps,
+			hasUnlistedParams: false,
 		};
 	}
 
@@ -324,6 +371,7 @@ export const computeEffectPropStatus = ({
 		callee: effectImport.callee,
 		importPath: effectImport.importPath,
 		props: resolvedProps,
+		hasUnlistedParams: hasUnlistedParams(firstArg as ObjectExpression, keys),
 	};
 };
 

@@ -15,6 +15,7 @@ import {
 	splitParentIntoNameAndParent,
 } from './create-folder-tree';
 import {openFolderKey} from './persist-open-folders';
+import {getSourceMutationId} from './source-mutation-queue';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 type OptimisticCompositionMove = {
@@ -40,6 +41,7 @@ export type CompositionRegistrySnapshot = {
 };
 
 type PendingCompositionOperation = {
+	readonly historyEntryId: string | null;
 	readonly operation: OptimisticCompositionOperation;
 	// `saving`: queued or being persisted.
 	// `saved`: persisted, but no build has been reported since.
@@ -79,6 +81,16 @@ const setPending = (next: readonly PendingCompositionOperation[]) => {
 	for (const listener of listeners) {
 		listener();
 	}
+};
+
+export const retireUndoneCompositionOperations = (
+	redo: ReadonlyArray<{id: string}>,
+) => {
+	if (pending.length === 0 || redo.length === 0) return;
+	const next = pending.filter(
+		(entry) => !redo.some(({id}) => id === entry.historyEntryId),
+	);
+	if (next.length !== pending.length) setPending(next);
 };
 
 const subscribe = (listener: () => void) => {
@@ -199,8 +211,10 @@ export const applyOptimisticCompositionOperation = async <
 	readonly persist: () => Promise<T>;
 }): Promise<T> => {
 	getRegistrySnapshot = getSnapshot;
+	const result = persist();
 	const entry: PendingCompositionOperation = {
 		operation,
+		historyEntryId: getSourceMutationId(result),
 		status: 'saving',
 		build: null,
 	};
@@ -214,9 +228,7 @@ export const applyOptimisticCompositionOperation = async <
 						return [candidate];
 					}
 
-					return success
-						? [{operation, status: 'saved' as const, build: null}]
-						: [];
+					return success ? [{...entry, status: 'saved' as const}] : [];
 				}),
 				getSnapshot(),
 			),
@@ -224,9 +236,9 @@ export const applyOptimisticCompositionOperation = async <
 	};
 
 	try {
-		const result = await persist();
-		settle(result.success);
-		return result;
+		const response = await result;
+		settle(response.success);
+		return response;
 	} catch (error) {
 		settle(false);
 		throw error;

@@ -20,7 +20,7 @@ export type RemotionAnimatedImageProps = {
 	height?: number;
 	onError?: (error: Error) => void;
 	fit?: AnimatedImageFillMode;
-	playbackRate?: number;
+
 	style?: React.CSSProperties;
 	loopBehavior?: RemotionAnimatedImageLoopBehavior;
 	id?: string;
@@ -28,10 +28,13 @@ export type RemotionAnimatedImageProps = {
 	requestInit?: RequestInit;
 } & AnimatedImageCanvasProps;
 
-export type AnimatedImageProps = InteractiveBaseProps &
+export type AnimatedImageProps = Omit<InteractiveBaseProps, 'loopBehavior'> &
 	InteractiveCropProps &
 	InteractivePremountProps &
-	RemotionAnimatedImageProps & {
+	Omit<RemotionAnimatedImageProps, 'loopBehavior'> & {
+		readonly loopBehavior?:
+			| RemotionAnimatedImageLoopBehavior
+			| InteractiveBaseProps['loopBehavior'];
 		readonly effects?: EffectsProp;
 		readonly effectsOutputSize?: EffectsOutputSize;
 	};

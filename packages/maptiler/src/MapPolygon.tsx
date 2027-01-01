@@ -19,7 +19,7 @@ import {
 	type MapPolylineData,
 	type MapPolylineFeature,
 } from './MapPolyline';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 import {useMapPremounting} from './use-map-premounting';
 
 export type MapPolygonFeature = {
@@ -122,6 +122,7 @@ const MapPolygonDrawing = ({
 }: MapPolygonProps) => {
 	const {map, styleRevision} = useContext(MapTilerContext);
 	const {continueRender, delayRender} = useDelayRender();
+	const logLevel = Internals.useLogLevel();
 	const layerIdsRef = useRef<MapPolygonLayerIds | null>(null);
 	const applyPremountVisibility = useMapPremounting(() =>
 		Object.entries(layerIdsRef.current ?? {})
@@ -159,6 +160,7 @@ const MapPolygonDrawing = ({
 		outlineWidth: outlineWidthIsDynamic ? null : outlineWidth,
 		pattern,
 		hasAnimatedOutline,
+		sourceId,
 	});
 
 	optionsRef.current = {
@@ -184,36 +186,28 @@ const MapPolygonDrawing = ({
 		...(outlineOpacity === undefined ? {} : {outlineOpacity}),
 		outlinePosition: outlinePosition ?? 'center',
 		...(outlineWidth === undefined ? {} : {outlineWidth}),
-		...(pattern === undefined ? {} : {pattern}),
 		sourceId,
 	};
 
 	useEffect(() => {
-		if (!map || !optionsRef.current) {
+		if (!isMapActive(map) || !optionsRef.current) {
 			return;
 		}
 
-		const loadingHandle = delayRender(`Loading MapTiler polygon ${layerId}`);
-		let hasFinished = false;
-		const finish = () => {
-			if (hasFinished) {
-				return;
-			}
-
-			hasFinished = true;
-			continueRender(loadingHandle);
-		};
-
 		layerIdsRef.current = helpers.addPolygon(map, optionsRef.current);
 		applyPremountVisibility();
-		map.once('idle', finish);
-		map.triggerRepaint();
+		const finish = delayMapRender({
+			continueRender,
+			delayRender,
+			label: `Loading MapTiler polygon ${layerId}`,
+			map,
+		});
 
 		return () => {
-			map.off('idle', finish);
 			finish();
 			const ids = layerIdsRef.current;
-			if (!ids) {
+			layerIdsRef.current = null;
+			if (!ids || !isMapActive(map)) {
 				return;
 			}
 
@@ -227,8 +221,12 @@ const MapPolygonDrawing = ({
 				map.removeSource(ids.polygonSourceId);
 			}
 
-			layerIdsRef.current = null;
-			map.triggerRepaint();
+			delayMapRender({
+				continueRender,
+				delayRender,
+				label: `Removing MapTiler polygon ${layerId}`,
+				map,
+			});
 		};
 	}, [
 		applyPremountVisibility,
@@ -241,15 +239,74 @@ const MapPolygonDrawing = ({
 	]);
 
 	useEffect(() => {
-		if (!map || typeof data === 'string') {
+		if (!isMapActive(map) || !pattern) {
+			return;
+		}
+
+		const handle = delayRender(`Loading MapTiler pattern ${layerId}`);
+		let finished = false;
+		const finish = () => {
+			if (!finished) {
+				finished = true;
+				continueRender(handle);
+			}
+		};
+
+		const applyPattern = async () => {
+			if (!map.hasImage(pattern)) {
+				const image = await map.loadImage(pattern);
+				if (finished || !isMapActive(map)) {
+					finish();
+					return;
+				}
+
+				if (!map.hasImage(pattern)) {
+					map.addImage(pattern, image.data);
+				}
+			}
+
+			map.setPaintProperty(layerId, 'fill-pattern', pattern);
+			map.once('idle', finish);
+			map.triggerRepaint();
+		};
+
+		applyPattern().catch((error) => {
+			if (!finished) {
+				Internals.Log.error(
+					{logLevel, tag: null},
+					`Could not load the pattern for ${layerId}`,
+					error,
+				);
+				finish();
+			}
+		});
+
+		return () => {
+			map.off('idle', finish);
+			finish();
+		};
+	}, [
+		continueRender,
+		delayRender,
+		layerId,
+		logLevel,
+		map,
+		pattern,
+		structuralKey,
+		styleRevision,
+	]);
+
+	useEffect(() => {
+		if (!isMapActive(map) || typeof data === 'string') {
 			return;
 		}
 
 		const ids = layerIdsRef.current;
-		if (ids && map.getSource(ids.polygonSourceId)) {
-			(map.getSource(ids.polygonSourceId) as GeoJSONSource).setData(
-				normalizeData(data),
-			);
+		const source = ids
+			? map.getSource<GeoJSONSource>(ids.polygonSourceId)
+			: null;
+		if (source) {
+			source.setData(normalizeData(data));
 			return delayMapRender({
 				continueRender,
 				delayRender,
@@ -260,7 +317,7 @@ const MapPolygonDrawing = ({
 	}, [continueRender, data, delayRender, layerId, map]);
 
 	useEffect(() => {
-		if (!map) {
+		if (!isMapActive(map)) {
 			return;
 		}
 
@@ -378,6 +435,7 @@ export const MapPolygon = (props: MapPolygonProps) => {
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 	} = props;
 
 	const {
@@ -409,6 +467,7 @@ export const MapPolygon = (props: MapPolygonProps) => {
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

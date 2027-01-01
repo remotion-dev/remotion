@@ -2,18 +2,12 @@ import {
 	normalizeHttpUrl,
 	type StudioElementLibrary,
 } from '@remotion/studio-shared';
-import React, {useCallback, useContext, useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {LIGHT_TEXT} from '../helpers/colors';
-import {getElementLibraryLabel} from '../helpers/get-element-library-label';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
-import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {Button} from './Button';
 import {Row, Spacing} from './layout';
-import {getPortal} from './Menu/portals';
 import {ModalButton} from './ModalButton';
 import {ModalContainer} from './ModalContainer';
 import {ModalFooterContainer} from './ModalFooter';
@@ -52,11 +46,13 @@ export const ElementLibraryDialog: React.FC<{
 	const [displayName, setDisplayName] = useState(library?.displayName ?? '');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const {currentZIndex} = useZIndex();
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {studioRuntimeConfig, addElementLibrary, updateElementLibrary} =
-		useSettings();
+	const {getPortal} = useZIndex();
+	const {
+		studioRuntimeConfig,
+		canEditConfig,
+		addElementLibrary,
+		updateElementLibrary,
+	} = useSettings();
 	const normalizedUrl = normalizeHttpUrl(url.trim());
 	const normalizedName = displayName.trim() || null;
 	const duplicate =
@@ -75,15 +71,7 @@ export const ElementLibraryDialog: React.FC<{
 		normalizedUrl !== library.url ||
 		normalizedName !== library.displayName;
 	const canSave =
-		!busy &&
-		normalizedUrl !== null &&
-		!duplicate &&
-		changed &&
-		canEditStudioConfig({
-			isBrowserStudio: getBrowserStudioOperations() !== null,
-			previewServerConnected: previewServerState.type === 'connected',
-			readOnlyStudio: window.remotion_isReadOnlyStudio,
-		});
+		!busy && normalizedUrl !== null && !duplicate && changed && canEditConfig;
 	const close = useCallback(() => {
 		if (!busy) onClose();
 	}, [busy, onClose]);
@@ -96,38 +84,13 @@ export const ElementLibraryDialog: React.FC<{
 		};
 		setBusy(true);
 		setError(null);
-		const saving =
+		const success =
 			library === null
-				? addElementLibrary(updated)
-				: updateElementLibrary(library.url, updated);
-		if (library !== null) {
-			setSelectedModal((current) =>
-				current?.type === 'element-library' && current.url === library.url
-					? {
-							...current,
-							url: updated.url,
-							name: getElementLibraryLabel(updated),
-						}
-					: current,
-			);
-		}
-
-		const success = await saving;
+				? await addElementLibrary(updated)
+				: await updateElementLibrary(library.url, updated);
 		if (success) {
 			onClose();
 			return;
-		}
-
-		if (library !== null) {
-			setSelectedModal((current) =>
-				current?.type === 'element-library' && current.url === updated.url
-					? {
-							...current,
-							url: library.url,
-							name: getElementLibraryLabel(library),
-						}
-					: current,
-			);
 		}
 
 		setBusy(false);
@@ -139,7 +102,6 @@ export const ElementLibraryDialog: React.FC<{
 		normalizedName,
 		normalizedUrl,
 		onClose,
-		setSelectedModal,
 		updateElementLibrary,
 	]);
 
@@ -251,6 +213,6 @@ export const ElementLibraryDialog: React.FC<{
 				</form>
 			</div>
 		</ModalContainer>,
-		getPortal(currentZIndex),
+		getPortal(),
 	);
 };

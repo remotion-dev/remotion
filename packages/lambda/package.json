@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/lambda"
 	},
 	"name": "@remotion/lambda",
-	"version": "4.0.545",
+	"version": "4.0.553",
 	"description": "Render Remotion videos on AWS Lambda",
 	"main": "dist/index.js",
 	"scripts": {
@@ -29,6 +29,7 @@
 		"@aws-sdk/client-service-quotas": "catalog:",
 		"@aws-sdk/lib-storage": "catalog:",
 		"@remotion/bundler": "workspace:*",
+		"@remotion/captions": "workspace:*",
 		"@remotion/cli": "workspace:*",
 		"@remotion/lambda-client": "workspace:*",
 		"@remotion/licensing": "workspace:*",
@@ -46,7 +47,6 @@
 		"@remotion/compositor-linux-arm64-gnu": "workspace:*",
 		"@remotion/eslint-config-internal": "workspace:*",
 		"@types/mime-types": "2.1.1",
-		"@types/minimist": "1.2.2",
 		"eslint": "catalog:",
 		"next": "catalog:",
 		"react": "catalog:",
@@ -86,6 +86,12 @@
 			"require": "./dist/cli/help.js",
 			"module": "./dist/cli/help.js",
 			"import": "./dist/cli/help.js"
+		},
+		"./internal/cli-metadata": {
+			"types": "./dist/cli/cli-metadata.d.ts",
+			"require": "./dist/cli/cli-metadata.js",
+			"module": "./dist/esm/cli-metadata.mjs",
+			"import": "./dist/esm/cli-metadata.mjs"
 		}
 	},
 	"typesVersions": {
@@ -98,6 +104,9 @@
 			],
 			"internal/help": [
 				"./dist/cli/help.d.ts"
+			],
+			"internal/cli-metadata": [
+				"./dist/cli/cli-metadata.d.ts"
 			]
 		}
 	},

@@ -16,7 +16,6 @@ import type {
 	AddRenderRequest,
 	DeleteCompositionRequest,
 	DuplicateCompositionRequest,
-	EnumPath,
 	MoveCompositionRequest,
 	MoveFolderRequest,
 	OpenInFileExplorerRequest,
@@ -27,13 +26,15 @@ import type {
 	SymbolicatedStackFrame,
 	UnwrapFolderRequest,
 	UpdateCompositionMetadataRequest,
-	VisualControlChange,
 } from '@remotion/studio-shared';
 import type {PreferredEffectBackend} from 'remotion';
 import type {_InternalTypes} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {callApi} from '../call-api';
+import type {ZodTypesType} from '../get-zod-if-possible';
+import {extractEnumJsonPaths} from '../RenderModal/SchemaEditor/extract-enum-json-paths';
+import type {AnyZodSchema} from '../RenderModal/SchemaEditor/zod-schema-type';
 
 export const addStillRenderJob = ({
 	compositionId,
@@ -55,7 +56,6 @@ export const addStillRenderJob = ({
 	chromeMode,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
-	licenseKey,
 }: {
 	compositionId: string;
 	outName: string;
@@ -76,7 +76,6 @@ export const addStillRenderJob = ({
 	chromeMode: ChromeMode;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
-	licenseKey: string | null;
 }) => {
 	return callApi('/api/render', {
 		compositionId,
@@ -104,13 +103,13 @@ export const addStillRenderJob = ({
 		chromeMode,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
-		licenseKey,
 	});
 };
 
 export const addSequenceRenderJob = ({
 	compositionId,
 	outName,
+	captionsTo,
 	imageFormat,
 	startFrame,
 	endFrame,
@@ -136,6 +135,7 @@ export const addSequenceRenderJob = ({
 }: {
 	compositionId: string;
 	outName: string;
+	captionsTo: string | null;
 	imageFormat: VideoImageFormat;
 	jpegQuality: number;
 	startFrame: number;
@@ -163,6 +163,7 @@ export const addSequenceRenderJob = ({
 		compositionId,
 		type: 'sequence',
 		outName,
+		captionsTo,
 		imageFormat,
 		jpegQuality,
 		scale,
@@ -231,6 +232,7 @@ export const addVideoRenderJob = ({
 	repro,
 	forSeamlessAacConcatenation,
 	separateAudioTo,
+	captionsTo,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -277,6 +279,7 @@ export const addVideoRenderJob = ({
 	repro: boolean;
 	forSeamlessAacConcatenation: boolean;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
 	chromeMode: ChromeMode;
@@ -333,6 +336,7 @@ export const addVideoRenderJob = ({
 		repro,
 		forSeamlessAacConcatenation,
 		separateAudioTo,
+		captionsTo,
 		metadata,
 		hardwareAcceleration,
 		chromeMode,
@@ -493,24 +497,41 @@ export const getReleaseNotes = (
 	return callApi('/api/release-notes', {currentVersion, latestVersion}, signal);
 };
 
-export const getProjectInfo = (signal: AbortSignal) => {
-	return callApi('/api/project-info', {}, signal);
-};
+export const serializeDefaultProps = ({
+	defaultProps,
+	schema,
+	zodTypes,
+}: {
+	defaultProps: Record<string, unknown>;
+	schema: AnyZodSchema | null;
+	zodTypes: ZodTypesType | null;
+}) => ({
+	defaultProps: NoReactInternals.serializeJSONWithSpecialTypes(
+		{
+			data: defaultProps,
+			indent: undefined,
+			staticBase: window.remotion_staticBase,
+		},
+		true,
+	).serializedString,
+	enumPaths: schema
+		? extractEnumJsonPaths({
+				schema,
+				value: defaultProps,
+				currentPath: [],
+				zodTypes,
+			})
+		: [],
+});
 
 export const callUpdateDefaultPropsApi = (
 	compositionId: string,
-	defaultProps: Record<string, unknown>,
-	enumPaths: EnumPath[],
+	props: ReturnType<typeof serializeDefaultProps>,
 	symbolicatedStack: SymbolicatedStackFrame | null,
 ) => {
 	const body = {
 		compositionId,
-		defaultProps: NoReactInternals.serializeJSONWithSpecialTypes({
-			data: defaultProps,
-			indent: undefined,
-			staticBase: window.remotion_staticBase,
-		}).serializedString,
-		enumPaths,
+		...props,
 		symbolicatedStack,
 	};
 	const browserStudioOperations = getBrowserStudioOperations();
@@ -519,17 +540,4 @@ export const callUpdateDefaultPropsApi = (
 	}
 
 	return callApi('/api/update-default-props', body);
-};
-
-export const applyVisualControlChange = ({
-	fileName,
-	changes,
-}: {
-	fileName: string;
-	changes: VisualControlChange[];
-}) => {
-	return callApi('/api/apply-visual-control-change', {
-		fileName,
-		changes,
-	});
 };

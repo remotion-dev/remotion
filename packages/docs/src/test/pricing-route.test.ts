@@ -1,12 +1,8 @@
 import {expect, test} from 'bun:test';
-import type {RouteWithSrc} from '@vercel/routing-utils';
 import middleware, {config as middlewareConfig} from '../../middleware';
-import {config} from '../../vercel';
+import {getHostRoutes} from './get-host-routes';
 
-const sourceRoutes = config.routes?.filter(
-	(route): route is RouteWithSrc =>
-		'src' in route && typeof route.src === 'string',
-);
+const sourceRoutes = getHostRoutes('www.remotion.dev');
 
 test.each(['/pricing', '/pricing/'])(
 	'%s bypasses documentation middleware redirects',
@@ -48,9 +44,9 @@ test('normalizes the pricing URL before proxying it', () => {
 	expect(redirect?.headers?.Location).toBe('/pricing');
 });
 
-test('redirects the legacy license URL to the pricing page', () => {
+test('redirects the legacy license URL to the license documentation', () => {
 	const redirect = sourceRoutes?.find(
 		(route) => new RegExp(route.src).test('/license') && route.status === 307,
 	);
-	expect(redirect?.headers?.Location).toBe('/pricing');
+	expect(redirect?.headers?.Location).toBe('/docs/license');
 });

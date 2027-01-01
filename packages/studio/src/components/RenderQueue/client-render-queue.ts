@@ -63,10 +63,10 @@ export const cancelAbortController = (jobId: string): void => {
 
 export type AddClientStillJobParams = Omit<
 	ClientStillRenderJob,
-	'id' | 'startedAt' | 'status'
+	'id' | 'startedAt' | 'status' | 'deletedOutputLocation'
 >;
 
 export type AddClientVideoJobParams = Omit<
 	ClientVideoRenderJob,
-	'id' | 'startedAt' | 'status'
+	'id' | 'startedAt' | 'status' | 'deletedOutputLocation'
 >;

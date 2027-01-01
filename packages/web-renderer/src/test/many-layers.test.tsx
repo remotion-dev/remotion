@@ -17,8 +17,7 @@ test('should render many layers efficiently', async () => {
 	const {internalState} = still;
 
 	await testImage({blob, testId: 'many layers'});
-	expect(internalState.getDrawn3dPixels()).toBeGreaterThanOrEqual(1338680);
-	expect(internalState.getDrawn3dPixels()).toBeLessThanOrEqual(2450963);
-	expect(internalState.getPrecomposedTiles()).toBeGreaterThanOrEqual(16);
-	expect(internalState.getPrecomposedTiles()).toBeLessThanOrEqual(19);
+	// The offscreen flat layers no longer precompose their descendants.
+	expect(internalState.getDrawn3dPixels()).toBe(271833);
+	expect(internalState.getPrecomposedTiles()).toBe(1);
 });

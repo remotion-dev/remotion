@@ -4,7 +4,7 @@ import {
 	TIMELINE_MARQUEE_BLUE_ALPHA_16,
 } from '../../helpers/colors';
 import {HORIZONTAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
-import {scrollableRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineAssetDropIndicator} from './TimelineAssetDropIndicator';
 import {
 	TIMELINE_BACKGROUND,
@@ -35,6 +35,8 @@ const marqueeStyle: React.CSSProperties = {
 export const TimelineScrollable: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
+	const {scrollableRef} = useTimelineRefs();
+
 	const {marqueeRect, onPointerDownCapture} = useTimelineMarqueeSelection();
 	const containerStyle: React.CSSProperties = useMemo(() => {
 		return {
@@ -44,29 +46,29 @@ export const TimelineScrollable: React.FC<{
 	}, []);
 
 	return (
-		<div
-			ref={scrollableRef}
-			data-timeline-scrollable="true"
-			style={outer}
-			className={HORIZONTAL_SCROLLBAR_CLASSNAME}
-			onPointerDownCapture={onPointerDownCapture}
-		>
-			<TimelineViewportProvider scrollable={scrollableRef}>
+		<TimelineViewportProvider scrollable={scrollableRef}>
+			<div
+				ref={scrollableRef}
+				data-timeline-scrollable="true"
+				style={outer}
+				className={HORIZONTAL_SCROLLBAR_CLASSNAME}
+				onPointerDownCapture={onPointerDownCapture}
+			>
 				<div style={containerStyle}>{children}</div>
-			</TimelineViewportProvider>
-			<TimelineAssetDropIndicator />
-			<TimelineSnapIndicator />
-			{marqueeRect === null ? null : (
-				<div
-					style={{
-						...marqueeStyle,
-						height: marqueeRect.bottom - marqueeRect.top,
-						left: marqueeRect.left,
-						top: marqueeRect.top,
-						width: marqueeRect.right - marqueeRect.left,
-					}}
-				/>
-			)}
-		</div>
+				<TimelineAssetDropIndicator />
+				<TimelineSnapIndicator />
+				{marqueeRect === null ? null : (
+					<div
+						style={{
+							...marqueeStyle,
+							height: marqueeRect.bottom - marqueeRect.top,
+							left: marqueeRect.left,
+							top: marqueeRect.top,
+							width: marqueeRect.right - marqueeRect.left,
+						}}
+					/>
+				)}
+			</div>
+		</TimelineViewportProvider>
 	);
 };

@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	CanUpdateSequencePropStatusStatic,
@@ -22,6 +22,10 @@ import {
 	type KeyframeSourceFrame,
 } from './Timeline/get-timeline-keyframes';
 import {
+	getLayerKeyframeTiming,
+	withKeyframeTiming,
+} from './Timeline/sequence-keyframe-timing';
+import {
 	getTimelineDisplayDecimalPlaces,
 	roundToDecimalPlaces,
 } from './Timeline/timeline-field-utils';
@@ -29,7 +33,32 @@ import {
 export const {
 	getCanvasOutlinePoint: getUvHandlePosition,
 	getCanvasOutlineUv: getUvCoordinateForPoint,
-}: typeof CanvasInternals = CanvasInternals;
+}: typeof EditorInternals = EditorInternals;
+
+export const getEffectUvOutline = (
+	outline: SelectedOutline,
+): SelectedOutline => {
+	const geometry = outline.effectGeometry;
+	const points = outline.uncroppedPoints ?? outline.points;
+	if (geometry === null) {
+		return points === outline.points ? outline : {...outline, points};
+	}
+
+	const {contentRect, width, height} = geometry;
+	return {
+		...outline,
+		points: EditorInternals.cropCanvasOutlinePoints(points, {
+			left: contentRect.x / width,
+			top: contentRect.y / height,
+			right: 1 - (contentRect.x + contentRect.width) / width,
+			bottom: 1 - (contentRect.y + contentRect.height) / height,
+		}),
+		dimensions: {
+			width: contentRect.width,
+			height: contentRect.height,
+		},
+	};
+};
 
 export type UvCoordinate = readonly [number, number];
 
@@ -705,14 +734,25 @@ export const getSelectedUvHandles = ({
 			continue;
 		}
 
-		const effectStatus = getProjectedEffectPropStatuses({
+		const projectedEffectStatus = getProjectedEffectPropStatuses({
 			propStatuses,
 			nodePath,
 			effectIndex,
 		});
-		if (effectStatus.type !== 'can-update-effect') {
+		if (projectedEffectStatus.type !== 'can-update-effect') {
 			continue;
 		}
+
+		const keyframeTiming = getLayerKeyframeTiming(sequence);
+		const effectStatus = {
+			...projectedEffectStatus,
+			props: Object.fromEntries(
+				Object.entries(projectedEffectStatus.props).map(([key, status]) => [
+					key,
+					withKeyframeTiming(status, keyframeTiming),
+				]),
+			),
+		};
 
 		const shouldShowUvHandles =
 			selectedFields.allFields || selectedFields.fieldKeys.size > 0;

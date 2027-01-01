@@ -125,6 +125,56 @@ export const getUnchangedStructureRemappings = ({
 	});
 };
 
+export const getRemappedNodePath = (
+	original: SequenceNodePath,
+	remappings: readonly SequenceNodePathRemapping[],
+): SequenceNodePath => {
+	const key = JSON.stringify(original);
+	const remapping = remappings.find(
+		({oldNodePath}) => JSON.stringify(oldNodePath) === key,
+	);
+	if (remapping?.newNodePath === null)
+		throw new Error('The JSX node was removed');
+	return remapping?.newNodePath ?? original;
+};
+
+// Compose the raw JSX paths returned by consecutive codemods on one file.
+// Add source locations afterwards using the original and final source.
+export const composeSequenceNodePathRemappings = (
+	previous: readonly SequenceNodePathRemapping[],
+	next: readonly SequenceNodePathRemapping[],
+): SequenceNodePathRemapping[] => {
+	const following = new Map(
+		next
+			.filter(({oldNodePath}) => oldNodePath !== null)
+			.map((entry) => [JSON.stringify(entry.oldNodePath), entry]),
+	);
+	const remaining = new Set(next);
+	const combined: SequenceNodePathRemapping[] = [];
+	for (const entry of previous) {
+		const match =
+			entry.newNodePath === null
+				? null
+				: following.get(JSON.stringify(entry.newNodePath));
+		if (!match) {
+			combined.push(entry);
+			continue;
+		}
+
+		remaining.delete(match);
+		if (entry.oldNodePath === null && match.newNodePath === null) continue;
+		combined.push({
+			oldNodePath: entry.oldNodePath,
+			newNodePath: match.newNodePath,
+			oldJsxName: entry.oldJsxName,
+			newJsxName:
+				match.newJsxName === undefined ? entry.newJsxName : match.newJsxName,
+		});
+	}
+
+	return [...combined, ...remaining];
+};
+
 export const getKeyframeSourceLocationRemappings = ({
 	input,
 	output,
@@ -176,6 +226,25 @@ export const getKeyframeSourceLocationRemappings = ({
 	}
 
 	return result;
+};
+
+export const getStructuralSourceLocationRemappings = ({
+	input,
+	output,
+	remappings,
+}: {
+	input: string;
+	output: string;
+	remappings: SequenceNodePathRemapping[];
+}): SequenceNodePathRemapping[] | null => {
+	if (
+		!remappings.some(
+			({oldNodePath, newNodePath}) =>
+				JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
+		)
+	)
+		return null;
+	return getKeyframeSourceLocationRemappings({input, output, remappings});
 };
 
 // Registration edits insert, remove, or move whole JSX subtrees while the

@@ -4,7 +4,7 @@ title: 'splitSequences()'
 crumb: '@remotion/codemods'
 ---
 
-# splitSequences()<AvailableFrom v="4.0.528" />
+# splitSequences()
 
 Splits supported timing elements into two adjacent nodes.
 
@@ -30,7 +30,7 @@ console.log(result);
 
 Adjusts `from`, `durationInFrames`, and `trimBefore`. Timing must be static; dynamic timing and spreads that may override it are rejected. Supported expressions such as `4 * fps` are kept when the new value can be written in the same form exactly. The media file itself is unchanged.
 
-From v4.0.544, this function returns its result synchronously and throws errors immediately.
+This function returns its result synchronously and throws errors immediately.
 
 ## Options
 
@@ -44,13 +44,23 @@ An array of split requests. A node may appear once per call; requests may span f
 
 #### node
 
-The node reference of a Remotion sequence, interactive element, or supported timeline media element.
+The node reference of a Remotion sequence, interactive element, or supported timeline media element. Other components with timing props require [`sequenceKeys`](#sequencekeys).
 
 #### frame
 
 The frame at which to split, in the same parent timeline coordinate system as the node's `from` prop. It must be finite and strictly inside the sequence. Fractional frames are supported.
 
-#### videoConfig?<AvailableFrom v="4.0.533" />
+In an editor built with [`@remotion/sdk`](/docs/sdk/api), [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) converts a frame of the composition to this frame.
+
+#### sequenceKeys?
+
+The names of the props that the component of the node accepts. They must include `from`, `durationInFrames` and `trimBefore`, otherwise the codemod throws.
+
+Pass them to split a component that the codemod does not know from the source code, such as [`<Solid>`](/docs/solid) or a component made with [`Interactive.create()`](/docs/interactive-create). By default, only a [`<Sequence>`](/docs/sequence), an [interactive element](/docs/interactive) and timeline media can be split.
+
+In an editor built with [`@remotion/sdk`](/docs/sdk/api), the names are in `track.nodePathInfo.sequenceSubscriptionKey.sequenceKeys`.
+
+#### videoConfig?
 
 The composition's `width`, `height`, `fps`, and `durationInFrames`. Supply these to interpret supported timing expressions using [`useVideoConfig()`](/docs/use-video-config). By default, those runtime values are unknown.
 
@@ -83,3 +93,4 @@ Throws when the target cannot be resolved, the requested edit is unsupported, or
 - [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/split-sequences.ts)
 - [`@remotion/codemods`](/docs/codemods)
 - [`getNodes()`](/docs/codemods/get-nodes)
+- [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split)

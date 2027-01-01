@@ -100,6 +100,7 @@ export const parseVtt = ({input}: ParseVttInput): ParseVttOutput => {
 			// and decode in a single pass so that `&amp;lt;` becomes `&lt;`.
 			text: text
 				.join('\n')
+				.replace(/^(?:[ \t]+\n)+|(?:\n[ \t]+)+$/g, '')
 				.replace(/<[^>]*>/g, '')
 				.replace(
 					/&(?:#(\d+)|#[xX]([\da-fA-F]+)|(amp|lt|gt|quot|apos|nbsp|lrm|rlm));/g,
@@ -126,8 +127,7 @@ export const parseVtt = ({input}: ParseVttInput): ParseVttOutput => {
 							(codePoint >= 0xd800 && codePoint <= 0xdfff);
 						return invalid ? match : String.fromCodePoint(codePoint);
 					},
-				)
-				.trim(),
+				),
 			startMs,
 			endMs,
 			timestampMs: (startMs + endMs) / 2,

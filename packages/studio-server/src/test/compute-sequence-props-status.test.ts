@@ -2,6 +2,7 @@ import {expect, test} from 'bun:test';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {Internals, interpolate} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {parseAst} from '../codemods/parse-ast';
 import {JsxElementIdentityMismatchError} from '../preview-server/jsx-component-identity';
@@ -332,6 +333,7 @@ export const Example: React.FC = () => {
 	});
 	expect(result.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 2},
@@ -589,6 +591,7 @@ export const Example = () => {
 
 	expect(result.props['style.borderRadius']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -954,6 +957,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -964,6 +968,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1079,6 +1084,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -1090,6 +1096,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: 2,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1117,6 +1124,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1137,6 +1145,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1164,6 +1173,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1174,10 +1184,11 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
-test('percentage translate values are computed while other style props remain editable', () => {
+test('static percentage translates are editable while percentage keyframes stay computed', () => {
 	const input = `import React from 'react';
 import {Sequence, interpolate, useCurrentFrame} from 'remotion';
 
@@ -1193,15 +1204,26 @@ export const Example: React.FC = () => {
 };
 `;
 	const getProps = (line: number) => {
+		const pathInfo = {
+			absolutePath: '/Example.tsx',
+			nodePath: getNodePathFromContent(input, line),
+			sequenceKeys: ['style.translate', 'style.opacity'],
+			effectKeys: [],
+			videoConfigValues,
+		};
 		const result = computeSequencePropsStatusFromContent({
 			fileContents: input,
-			nodePath: getNodePathFromContent(input, line),
+			nodePath: pathInfo.nodePath,
 			componentIdentity: null,
-			keys: ['style.translate', 'style.opacity'],
+			keys: pathInfo.sequenceKeys,
 			effects: [],
 		});
-		if (!result.canUpdate) throw new Error('Expected canUpdate to be true');
-		return result.props;
+		const props = Internals.getPropStatusesCtx(
+			{[Internals.makeSequencePropsSubscriptionKey(pathInfo)]: result},
+			pathInfo,
+		);
+		if (!props) throw new Error('Expected Studio to receive the props');
+		return props;
 	};
 
 	expect(getProps(8)['style.translate']).toEqual({status: 'computed'});
@@ -1209,9 +1231,14 @@ export const Example: React.FC = () => {
 		status: 'static',
 		codeValue: 0.5,
 	});
-	expect(getProps(9)['style.translate']).toEqual({status: 'computed'});
+	expect(getProps(9)['style.translate']).toMatchObject({
+		status: 'static',
+		codeValue: '20% 0px',
+		canKeyframe: false,
+	});
 	expect(getProps(10)['style.translate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 	});
 });
 
@@ -1247,6 +1274,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 8,
 		keyframes: [
 			{frame: 10, value: '0px 0px'},
@@ -1287,6 +1315,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 10, value: 0},
@@ -1330,6 +1359,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.rotate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 30, value: '0deg'},
@@ -1338,6 +1368,7 @@ export const Example: React.FC = () => {
 	});
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 10,
 		keyframes: [
 			{frame: 20, value: 0},
@@ -1449,6 +1480,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 	});
 });
@@ -1484,6 +1516,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1498,6 +1531,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1553,6 +1587,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.rotate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1563,6 +1598,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1756,6 +1792,7 @@ test('computeSequencePropsStatus should return keyframes for interpolated style 
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1766,6 +1803,7 @@ test('computeSequencePropsStatus should return keyframes for interpolated style 
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1808,6 +1846,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1822,6 +1861,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1854,6 +1894,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1871,6 +1912,7 @@ export const Example: React.FC = () => {
 		},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1899,6 +1941,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1909,6 +1952,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: 3,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1937,6 +1981,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -1947,7 +1992,50 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: 'perceptual-scale',
+		outputType: null,
 	});
+});
+
+test('computeSequencePropsStatus should keep outputType so font weight keywords interpolate', () => {
+	const input = `import React from 'react';
+import {Sequence, interpolate, useCurrentFrame} from 'remotion';
+
+export const Example: React.FC = () => {
+\tconst frame = useCurrentFrame();
+\treturn (
+\t\t<Sequence style={{fontWeight: interpolate(frame, [0, 30], ['bold', 'normal'], {outputType: 'font-weight'})}} />
+\t);
+};
+`;
+
+	const result = computeSequencePropsStatusFromContent({
+		fileContents: input,
+		nodePath: getNodePathFromContent(input, 7),
+		componentIdentity: null,
+		keys: ['style.fontWeight'],
+		effects: [],
+	});
+
+	expect(result.canUpdate).toBe(true);
+	if (!result.canUpdate) throw new Error('Expected canUpdate to be true');
+
+	const status = NoReactInternals.evaluateSourcePropStatuses(
+		result.props,
+		null,
+	)['style.fontWeight'];
+	if (status.status !== 'keyframed') {
+		throw new Error('Expected a keyframed status');
+	}
+
+	expect(
+		Internals.interpolateKeyframedStatus({
+			frame: 5,
+			forceSpringAllowTail: null,
+			status,
+		}),
+	).toBe(
+		interpolate(5, [0, 30], ['bold', 'normal'], {outputType: 'font-weight'}),
+	);
 });
 
 test('computeSequencePropsStatus should parse posterize on interpolated color props', () => {
@@ -1975,6 +2063,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props.color).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolateColors',
 		keyframes: [
@@ -1985,6 +2074,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: 3,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -2129,6 +2219,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [
@@ -2139,6 +2230,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -2169,6 +2261,7 @@ export const Example: React.FC = () => {
 
 	expect(result.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		easing: [
 			{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1},

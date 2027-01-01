@@ -5,8 +5,8 @@ import {
 	BLACK_ALPHA_60,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
-	SELECTED_BACKGROUND,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {INPUT_HOVER_CLASS_NAME} from '../../helpers/hoverable';
 import {useMobileLayout} from '../../helpers/mobile-layout';
@@ -16,7 +16,6 @@ import {Checkmark} from '../../icons/Checkmark';
 import {HigherZIndex, useZIndex} from '../../state/z-index';
 import {COMPACT_CONTROL_ROW_HEIGHT, Spacing} from '../layout';
 import {MENU_INITIATOR_CLASSNAME, isMenuItem} from '../Menu/is-menu-item';
-import {getPortal} from '../Menu/portals';
 import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
@@ -137,7 +136,7 @@ export const Combobox: React.FC<{
 }) => {
 	const [opened, setOpened] = useState(false);
 	const ref = useRef<HTMLButtonElement>(null);
-	const {tabIndex, currentZIndex} = useZIndex();
+	const {tabIndex, getPortal} = useZIndex();
 	const size = PlayerInternals.useElementSize(ref, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
@@ -295,7 +294,7 @@ export const Combobox: React.FC<{
 			alignItems: 'center',
 			'--remotion-studio-input-idle-icon': unhoveredIconColor,
 			borderColor: opened
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: `var(--remotion-studio-input-hover-border, ${BLACK_ALPHA_60})`,
 		} as React.CSSProperties;
 	}, [controlSize, customStyle, opened, unhoveredIconColor]);
@@ -345,7 +344,7 @@ export const Combobox: React.FC<{
 								<HigherZIndex onOutsideClick={onHide} onEscape={onHide}>
 									<div style={portalStyle}>
 										<MenuContent
-											onNextMenu={noop}
+											menuTrigger={ref.current}
 											onPreviousMenu={noop}
 											values={values}
 											onHide={onHide}
@@ -364,7 +363,7 @@ export const Combobox: React.FC<{
 								</HigherZIndex>
 							</div>
 						</div>,
-						getPortal(currentZIndex),
+						getPortal(),
 					)
 				: null}
 		</>

@@ -12,7 +12,7 @@ export const roundToDecimalPlaces = (
 };
 
 // Drops floating point noise such as 10.020000000000001.
-const normalizeNumber = (value: number): number =>
+export const normalizeNumber = (value: number): number =>
 	roundToDecimalPlaces(value, 6);
 
 export type ParsedTranslate = readonly [number, number, number | null];
@@ -25,7 +25,7 @@ export type ParsedTranslateWithUnits = readonly [
 	{readonly value: number; readonly unit: 'px'} | null,
 ];
 
-export const parseTranslateWithUnits = (
+export const parseEditorTranslateWithUnits = (
 	value: string,
 ): ParsedTranslateWithUnits | null => {
 	const match = value.match(TRANSLATE_PATTERN);
@@ -70,8 +70,8 @@ export const parseTranslateWithUnits = (
 };
 
 /** Pixel translate coordinates; percentages and unparseable values read as the origin. */
-export const parseTranslate = (value: string): ParsedTranslate => {
-	const parsed = parseTranslateWithUnits(value);
+export const parseEditorTranslate = (value: string): ParsedTranslate => {
+	const parsed = parseEditorTranslateWithUnits(value);
 	if (parsed === null || parsed[0].unit !== 'px' || parsed[1].unit !== 'px') {
 		return [0, 0, null];
 	}
@@ -87,26 +87,36 @@ const formatTranslateCoordinate = (
 	return String(Object.is(rounded, -0) ? 0 : rounded);
 };
 
-export const serializeTranslateWithUnits = (
-	[x, y, z]: ParsedTranslateWithUnits,
+export type SerializeEditorTranslateWithUnitsOptions = {
+	readonly translate: ParsedTranslateWithUnits;
+	readonly decimalPlaces?: number;
+};
+
+export const serializeEditorTranslateWithUnits = ({
+	translate: [x, y, z],
 	decimalPlaces = translateDecimalPlaces,
-): string => {
+}: SerializeEditorTranslateWithUnitsOptions): string => {
 	const xy = `${formatTranslateCoordinate(x.value, decimalPlaces)}${x.unit} ${formatTranslateCoordinate(y.value, decimalPlaces)}${y.unit}`;
 	return z === null
 		? xy
 		: `${xy} ${formatTranslateCoordinate(z.value, decimalPlaces)}${z.unit}`;
 };
 
-export const serializeTranslate = (
-	[x, y, z]: ParsedTranslate,
+export type SerializeEditorTranslateOptions = {
+	readonly translate: ParsedTranslate;
+	readonly decimalPlaces?: number;
+};
+
+export const serializeEditorTranslate = ({
+	translate: [x, y, z],
 	decimalPlaces = translateDecimalPlaces,
-): string => {
-	return serializeTranslateWithUnits(
-		[
+}: SerializeEditorTranslateOptions): string => {
+	return serializeEditorTranslateWithUnits({
+		translate: [
 			{value: x, unit: 'px'},
 			{value: y, unit: 'px'},
 			z === null ? null : {value: z, unit: 'px'},
 		],
 		decimalPlaces,
-	);
+	});
 };

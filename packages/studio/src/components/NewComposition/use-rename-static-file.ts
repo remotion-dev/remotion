@@ -2,6 +2,7 @@ import {useCallback, useContext} from 'react';
 import {Internals, type StaticFile} from 'remotion';
 import {renameStaticFile} from '../../api/rename-static-file';
 import {replaceUrl} from '../../helpers/url-state';
+import {MovePreviewSizeContext} from '../../state/preview-size';
 import {showNotification} from '../Notifications/NotificationCenter';
 
 export const getStaticFileParent = (relativePath: string) => {
@@ -78,6 +79,7 @@ export const useRenameStaticFile = ({
 		Internals.CompositionManagerRefContext,
 	);
 	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const movePreviewSize = useContext(MovePreviewSizeContext);
 
 	return useCallback(
 		async (newName: string) => {
@@ -113,6 +115,11 @@ export const useRenameStaticFile = ({
 					newRelativePath,
 				});
 
+				movePreviewSize({
+					from: {type: 'asset', asset: relativePath},
+					to: {type: 'asset', asset: newRelativePath},
+				});
+
 				const {canvasContent} = compositionManagerRef.current;
 				if (
 					canvasContent?.type === 'asset' &&
@@ -132,6 +139,12 @@ export const useRenameStaticFile = ({
 				return false;
 			}
 		},
-		[compositionManagerRef, relativePath, setCanvasContent, staticFiles],
+		[
+			compositionManagerRef,
+			movePreviewSize,
+			relativePath,
+			setCanvasContent,
+			staticFiles,
+		],
 	);
 };

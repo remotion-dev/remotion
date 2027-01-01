@@ -65,6 +65,7 @@ const MacOSCursorInner: React.FC<
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -111,6 +112,7 @@ const MacOSCursorInner: React.FC<
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

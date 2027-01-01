@@ -1,3 +1,4 @@
+import type {EditorLayer} from '@remotion/sdk';
 import {
 	addFrameToCache,
 	aspectRatioCache,
@@ -68,6 +69,7 @@ const TimelineVideoInfoSegment: React.FC<{
 		readonly loopWidth: number;
 	} | null;
 	readonly playbackRate: number;
+	readonly timelineClock: EditorLayer['sequence']['timelineClock'];
 	readonly volume: TimelineVolume;
 	readonly muted: boolean;
 	readonly frozenMediaFrame: number | null;
@@ -82,6 +84,7 @@ const TimelineVideoInfoSegment: React.FC<{
 	sourceOffsetInFrames,
 	tiledLoop,
 	playbackRate,
+	timelineClock,
 	volume,
 	muted,
 	frozenMediaFrame,
@@ -182,9 +185,9 @@ const TimelineVideoInfoSegment: React.FC<{
 		};
 
 		const times = getTimelineVideoFilmstripTimes({
-			trimBefore: mediaStartFrame,
+			trimBefore: timelineClock ? sourceOffsetInFrames : mediaStartFrame,
 			durationInFrames,
-			playbackRate,
+			playbackRate: timelineClock ? 1 : playbackRate,
 			fps,
 			loopDisplay: undefined,
 			frozenMediaFrame,
@@ -300,6 +303,9 @@ const TimelineVideoInfoSegment: React.FC<{
 		const frameDrawOffset = tiledLoop ? 0 : horizontalOffset;
 
 		const {fromSeconds, toSeconds} = times;
+		const getTimestampInSeconds = timelineClock
+			? (time: number) => timelineClock.sourceAt(time * fps) / fps
+			: null;
 		// Keep the time-to-pixel scale independent of the integer canvas backing size.
 		const targetWidth = tiledLoop
 			? tiledLoop.loopWidth * pixelRatio
@@ -360,10 +366,14 @@ const TimelineVideoInfoSegment: React.FC<{
 				devicePixelRatio: 1,
 				frameHeight: canvas.height,
 				horizontalOffset: frameDrawOffset,
+				getTimestampInSeconds,
 			});
 			repeatTarget();
 
-			return getSlotsToExtract({filledSlots, src}).length === 0;
+			return (
+				getSlotsToExtract({filledSlots, src, getTimestampInSeconds}).length ===
+				0
+			);
 		};
 
 		// Don't extract frames if every slot has a fitting frame
@@ -392,7 +402,7 @@ const TimelineVideoInfoSegment: React.FC<{
 					aspectRatio: aspectRatio.current,
 					frameHeight: canvas.height,
 				});
-				return Array.from(filledSlots.keys());
+				return getSlotsToExtract({filledSlots, src, getTimestampInSeconds});
 			},
 		})
 			.then(() => {
@@ -437,12 +447,15 @@ const TimelineVideoInfoSegment: React.FC<{
 							devicePixelRatio: 1,
 							frameHeight: canvas.height,
 							horizontalOffset: frameDrawOffset,
+							getTimestampInSeconds,
 						});
 						repeatTarget();
 
-						return getSlotsToExtract({filledSlots, src}).map(
-							(timestamp) => timestamp / WEBCODECS_TIMESCALE,
-						);
+						return getSlotsToExtract({
+							filledSlots,
+							src,
+							getTimestampInSeconds,
+						}).map((timestamp) => timestamp / WEBCODECS_TIMESCALE);
 					},
 					src: resolvedSrc,
 					onVideoSample: (sample) => {
@@ -493,6 +506,7 @@ const TimelineVideoInfoSegment: React.FC<{
 								devicePixelRatio: 1,
 								frameHeight: canvas.height,
 								horizontalOffset: frameDrawOffset,
+								getTimestampInSeconds,
 							});
 							repeatTarget();
 						} catch (e) {
@@ -521,6 +535,7 @@ const TimelineVideoInfoSegment: React.FC<{
 						devicePixelRatio: 1,
 						frameHeight: canvas.height,
 						horizontalOffset: frameDrawOffset,
+						getTimestampInSeconds,
 					});
 					repeatTarget();
 				});
@@ -539,6 +554,8 @@ const TimelineVideoInfoSegment: React.FC<{
 		fps,
 		frozenMediaFrame,
 		mediaStartFrame,
+		timelineClock,
+		sourceOffsetInFrames,
 		playbackRate,
 		resolvedSrc,
 		src,
@@ -581,7 +598,11 @@ const TimelineVideoInfoSegment: React.FC<{
 					visualizationWidth={audioWidth}
 					startFrom={mediaStartFrame}
 					durationInFrames={durationInFrames}
-					displayOffsetInFrames={tiledLoop?.displayOffsetInFrames ?? 0}
+					displayOffsetInFrames={
+						timelineClock
+							? sourceOffsetInFrames
+							: (tiledLoop?.displayOffsetInFrames ?? 0)
+					}
 					loopDisplayOffsetInFrames={tiledLoop?.loopDisplayOffsetInFrames ?? 0}
 					displayDurationInFrames={
 						tiledLoop?.displayDurationInFrames ?? durationInFrames
@@ -589,6 +610,7 @@ const TimelineVideoInfoSegment: React.FC<{
 					volume={volume}
 					muted={muted}
 					playbackRate={playbackRate}
+					timelineClock={timelineClock}
 					loopDisplay={tiledLoop?.loopDisplay}
 				/>
 			</div>
@@ -639,9 +661,9 @@ const TimelineVideoInfoInner: React.FC<{
 	readonly mediaFrameAtSequenceZero: number | null;
 	readonly sequenceFrameOffset: number;
 	readonly playbackRate: number;
+	readonly timelineClock: EditorLayer['sequence']['timelineClock'];
 	readonly volume: TimelineVolume;
 	readonly muted: boolean;
-	readonly marginLeft: number;
 	readonly loopDisplay: LoopDisplay | undefined;
 	readonly loopDisplayOffsetInFrames: number;
 	readonly frozenMediaFrame: number | null;
@@ -655,9 +677,9 @@ const TimelineVideoInfoInner: React.FC<{
 	mediaFrameAtSequenceZero,
 	sequenceFrameOffset,
 	playbackRate,
+	timelineClock,
 	volume,
 	muted,
-	marginLeft,
 	loopDisplay,
 	loopDisplayOffsetInFrames,
 	frozenMediaFrame,
@@ -739,7 +761,7 @@ const TimelineVideoInfoInner: React.FC<{
 	};
 
 	return (
-		<div style={{display: 'flex', marginLeft, height: '100%'}}>
+		<div style={{display: 'flex', height: '100%'}}>
 			{tiledLoop ? (
 				<TimelineVideoInfoSegment
 					src={src}
@@ -751,6 +773,7 @@ const TimelineVideoInfoInner: React.FC<{
 					sourceOffsetInFrames={0}
 					tiledLoop={tiledLoop}
 					playbackRate={playbackRate}
+					timelineClock={timelineClock}
 					volume={volume}
 					muted={muted}
 					frozenMediaFrame={frozenMediaFrame}
@@ -769,6 +792,7 @@ const TimelineVideoInfoInner: React.FC<{
 						sourceOffsetInFrames={segment.sourceOffsetInFrames}
 						tiledLoop={null}
 						playbackRate={playbackRate}
+						timelineClock={timelineClock}
 						volume={getSegmentVolume(
 							segment.displayOffsetInFrames - loopDisplayOffsetInFrames,
 							segment.durationInFrames,

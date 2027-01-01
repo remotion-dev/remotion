@@ -11,7 +11,10 @@ import {
 	NO_HOVER_BACKGROUND_STYLE,
 	hoverableStyle,
 } from '../../helpers/hoverable';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import {
+	INSPECTOR_CONTROL_MARGIN,
+	INSPECTOR_CONTROL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT, COMPACT_INLINE_ROW_HEIGHT} from '../layout';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import type {RenderModalWarning} from '../RenderModal/DataEditor';
@@ -23,7 +26,6 @@ import {
 	detailValue,
 	inspectorQuickActionsSection,
 	inspectorSectionBody,
-	resolveLinkStyle,
 	sectionHeader,
 } from './styles';
 
@@ -222,7 +224,11 @@ export const InspectorBackAction: React.FC<{
 
 export const InspectorMessage: React.FC<{
 	readonly children: React.ReactNode;
-}> = ({children}) => <div style={centeredMessage}>{children}</div>;
+}> = ({children}) => (
+	<div style={centeredMessage}>
+		<span>{children}</span>
+	</div>
+);
 
 export const InspectorDetailRow: React.FC<{
 	readonly label: React.ReactNode | ((hovered: boolean) => React.ReactNode);
@@ -244,8 +250,6 @@ export const InspectorDetailRow: React.FC<{
 	);
 };
 
-const INLINE_LABEL_BUTTON_MARGIN = 4;
-
 const inlineLabelButton: React.CSSProperties = {
 	alignItems: 'center',
 	appearance: 'none',
@@ -259,10 +263,10 @@ const inlineLabelButton: React.CSSProperties = {
 	gap: 8,
 	height: COMPACT_CONTROL_ROW_HEIGHT,
 	lineHeight: '18px',
-	margin: `0 ${INLINE_LABEL_BUTTON_MARGIN}px`,
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING - INLINE_LABEL_BUTTON_MARGIN}px`,
+	margin: `0 ${INSPECTOR_CONTROL_MARGIN}px`,
+	padding: `0 ${INSPECTOR_CONTROL_PADDING}px`,
 	textAlign: 'left',
-	width: `calc(100% - ${INLINE_LABEL_BUTTON_MARGIN * 2}px)`,
+	width: `calc(100% - ${INSPECTOR_CONTROL_MARGIN * 2}px)`,
 };
 
 const inlineLabelButtonDisabled: React.CSSProperties = {
@@ -413,18 +417,6 @@ export const InspectorDefaultPropsWarnings: React.FC<{
 					align="flex-start"
 					type="warning"
 					size="compact"
-					action={
-						warning.resolveLink ? (
-							<a
-								href={warning.resolveLink}
-								target="_blank"
-								rel="noopener noreferrer"
-								style={resolveLinkStyle}
-							>
-								Resolve
-							</a>
-						) : null
-					}
 				/>
 			))}
 		</div>

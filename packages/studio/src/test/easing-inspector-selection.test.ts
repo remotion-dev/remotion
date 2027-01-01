@@ -28,6 +28,7 @@ const makeKeyframedStatus = (
 	keyframes: {readonly frame: number; readonly value: number}[],
 ): CanUpdateSequencePropStatusKeyframed => ({
 	status: 'keyframed',
+	keyframeSyntax: 'expression',
 	keyframeDisplayOffsetAdjustment: null,
 	interpolationFunction: 'interpolate',
 	keyframes,
@@ -35,6 +36,7 @@ const makeKeyframedStatus = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 test('derives easing selection endpoints from current keyframes', () => {

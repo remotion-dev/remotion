@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Introducing ACME for Kids · ACME</title>
+  <style>
+    :root {
+      --ink: #191918;
+      --muted: #585855;
+      --rule: #e4e4df;
+      --type: Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font-family: var(--type); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible + .switch { outline: 3px solid #366db6; outline-offset: 4px; }
+    button, input { font: inherit; }
+    .shell { width: min(calc(100% - 120px), 1240px); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--rule); }
+    .masthead { height: 82px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 31px; font-weight: 750; line-height: 1; text-decoration: none; }
+    .brand-mark { width: 34px; height: 32px; fill: currentColor; flex-shrink: 0; }
+    nav { display: flex; align-items: center; gap: 32px; font-size: 16px; }
+    nav a { text-decoration: none; }
+    nav a:hover, footer a:hover { text-decoration: underline; text-underline-offset: .25em; }
+    .jump { display: inline-flex; gap: 8px; align-items: center; }
+    .icon { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    #announcement { scroll-margin-top: 24px; }
+    .hero { display: grid; grid-template-columns: 1.06fr 1fr; gap: 72px; align-items: center; padding: 56px 0 116px; }
+    .meta { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
+    .meta time { color: var(--muted); font-weight: 400; }
+    .meta .separator { height: 13px; width: 1px; background-color: #bcbcb6; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(58px, 5.95vw, 86px); line-height: 1.02; font-weight: 500; margin: 28px 0 25px; }
+    h1 span { display: block; white-space: nowrap; }
+    .lead { color: #474744; font-size: 24px; line-height: 1.4; max-width: 480px; text-wrap: pretty; }
+    .story-link { margin-top: 29px; display: inline-flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid #989892; text-decoration: none; font-size: 16px; font-weight: 500; }
+    .story-link:hover { border-color: var(--ink); }
+    figure { margin: 0; }
+    .hero-photo { display: block; width: 100%; height: 516px; object-fit: cover; object-position: 50% 66%; border-radius: 18px; }
+    .overview { border-top: 1px solid var(--rule); padding: 58px 0 74px; }
+    .section-heading { display: grid; grid-template-columns: 1fr .92fr; align-items: start; gap: 72px; margin-bottom: 34px; }
+    h2 { font-size: clamp(40px, 3.95vw, 57px); font-weight: 500; line-height: 1.06; }
+    .section-heading p { max-width: 560px; font-size: 21px; line-height: 1.45; color: var(--muted); }
+    .stage { padding: 48px 58px; border-radius: 19px; background: #f4f3ef; }
+    .dashboard { max-width: 864px; margin-inline: auto; display: grid; grid-template-columns: minmax(265px, .84fr) minmax(0, 1.85fr); background: #fff; border-radius: 15px; border: 1px solid #deded7; box-shadow: 0 3px 14px #382c1610; overflow: hidden; }
+    .side { padding: 34px 22px; border-right: 1px solid var(--rule); }
+    .side h3 { font-size: 23px; font-weight: 600; line-height: 1.15; margin: 0 10px 32px; }
+    .small-title { font-size: 14px; color: var(--muted); margin: 0 10px 12px; }
+    .profiles { display: grid; gap: 5px; }
+    .profile { display: flex; align-items: center; gap: 13px; padding: 12px; border: 0; width: 100%; background: transparent; border-radius: 10px; text-align: left; cursor: pointer; color: var(--ink); }
+    .profile[aria-pressed="true"] { background: #f3f2ee; }
+    .profile:hover { background: #f8f7f4; }
+    .profile[aria-pressed="true"]:hover { background: #f0efeb; }
+    .profile-name { font-size: 18px; }
+    .profile .chevron { margin-left: auto; color: #51514c; opacity: 0; }
+    .profile[aria-pressed="true"] .chevron { opacity: 1; }
+    .avatar { display: inline-flex; flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; align-items: center; justify-content: center; overflow: hidden; }
+    .avatar svg { width: 74%; height: 74%; fill: currentColor; }
+    .jules { background: #ffd9d2; color: #d75d48; }
+    .robin { background: #ffebc2; color: #d49326; }
+    .sam { background: #deebf3; color: #56809d; }
+    .settings { padding: 33px 37px 28px; }
+    .profile-heading { display: flex; align-items: center; gap: 14px; padding-bottom: 24px; border-bottom: 1px solid var(--rule); }
+    .profile-heading .avatar { width: 52px; height: 52px; }
+    .profile-heading h3 { font-size: 27px; font-weight: 550; }
+    .profile-heading p { color: var(--muted); font-size: 15px; line-height: 1.4; margin-top: 2px; }
+    .setting { display: flex; align-items: center; gap: 14px; padding: 21px 0; border-bottom: 1px solid var(--rule); }
+    .setting:last-of-type { border-bottom: 0; padding-bottom: 4px; }
+    .setting > svg { width: 21px; height: 21px; color: #53534f; stroke-width: 1.6; }
+    .setting-name { font-size: 18px; line-height: 1.25; }
+    .setting-detail { font-size: 14px; color: var(--muted); line-height: 1.4; margin-top: 3px; }
+    .control { cursor: pointer; margin-left: auto; position: relative; }
+    .control input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+    .switch { display: block; width: 37px; height: 22px; border-radius: 20px; background: #c5c5c0; padding: 3px; }
+    .switch::after { content: ""; display: block; width: 16px; height: 16px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px #0001; }
+    .control input:checked + .switch { background: #272724; }
+    .control input:checked + .switch::after { transform: translateX(15px); }
+    .closing { padding: 0 0 75px; max-width: 790px; }
+    .closing h2 { font-size: 40px; margin-bottom: 18px; }
+    .closing p { font-size: 21px; line-height: 1.45; color: var(--muted); max-width: 700px; }
+    footer { border-top: 1px solid var(--rule); padding: 27px 0 34px; font-size: 13px; color: #62625e; }
+    footer .shell { display: flex; justify-content: space-between; gap: 20px; }
+    footer a { text-underline-offset: 3px; }
+    @media (max-width: 1050px) {
+      .shell { width: calc(100% - 76px); }
+      .hero { gap: 32px; }
+      .hero-photo { height: 440px; }
+      .stage { padding: 30px; }
+      .section-heading { gap: 42px; }
+    }
+    @media (max-width: 740px) {
+      .shell { width: calc(100% - 36px); }
+      .masthead { height: 64px; }
+      .brand { font-size: 26px; }
+      .brand-mark { width: 28px; height: 27px; }
+      nav { gap: 14px; font-size: 14px; }
+      nav > a:first-child { display: none; }
+      .hero { grid-template-columns: 1fr; padding: 42px 0 35px; gap: 30px; }
+      h1 { font-size: clamp(45px, 10vw, 68px); margin: 20px 0 16px; }
+      .lead { font-size: 20px; }
+      .story-link { margin-top: 16px; }
+      .meta { font-size: 14px; }
+      .hero-photo { height: clamp(220px, 72vw, 400px); border-radius: 12px; }
+      .overview { padding: 32px 0 38px; }
+      .section-heading { grid-template-columns: 1fr; gap: 14px; margin-bottom: 20px; }
+      .section-heading p, .closing p { font-size: 18px; }
+      .stage { padding: 12px; border-radius: 12px; }
+      .dashboard { grid-template-columns: 1fr; border-radius: 9px; }
+      .side, .settings { padding: 20px 16px; }
+      .side { border-right: 0; border-bottom: 1px solid var(--rule); }
+      .side h3 { margin: 0 0 18px; }
+      .small-title { margin-left: 0; }
+      .profiles { display: flex; gap: 4px; }
+      .profile { padding: 7px; gap: 5px; width: auto; }
+      .profile .avatar { width: 23px; height: 23px; }
+      .profile-name { font-size: 15px; }
+      .profile .chevron { display: none; }
+      .setting { gap: 9px; }
+      .setting-name { font-size: 16px; }
+      .closing { padding-bottom: 40px; }
+      .closing h2 { font-size: 30px; }
+      footer .shell { flex-direction: column; gap: 8px; }
+    }
+    @media (max-width: 350px) {
+      h1 { font-size: 40px; }
+      .profile { padding: 5px; gap: 4px; }
+      .profile .avatar { width: 20px; height: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="acme" viewBox="0 0 36 32"><path d="M14.8 1.5h6.8L9 28.5H1.8zM23 8.3l11.2 20.2H17.3l3.1-6.5h3.2l-3.3-7z"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v15m-6-6 6 6 6-6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="flower" viewBox="0 0 32 32"><path d="M16 13C13 0 2 3 5 12c1 3 4 5 8 5-12 2-12 12-4 13 5 1 8-4 8-9 3 12 12 11 13 3 1-5-5-8-10-8 13-3 12-13 4-15-4 0-8 6-8 12Z"/></symbol>
+    <symbol id="arches" viewBox="0 0 32 32"><path d="M2 27V16a14 14 0 0 1 28 0v11h-6V16a8 8 0 0 0-16 0v11z"/><path d="M11 27V16a5 5 0 0 1 10 0v11z"/></symbol>
+    <symbol id="diamond" viewBox="0 0 32 32"><path d="M16 1 30 16 16 31 2 16z"/><path d="m16 8 7 8-7 8-7-8z" fill="#deebf3"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M19.9 14.9a8.4 8.4 0 0 1-10.8-10.8 8.5 8.5 0 1 0 10.8 10.8Z"/></symbol>
+    <symbol id="summary" viewBox="0 0 24 24"><path d="M5 19.5V5m0 14.5h15M9 15v-4m5 4V6m5 9V9"/></symbol>
+    <symbol id="contacts" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a6 6 0 0 1 12 0v1m2-10h5m-2.5-2.5v5"/></symbol>
+  </svg>
+  <header>
+    <div class="shell masthead">
+      <a class="brand" href="#announcement" aria-label="ACME announcement"><svg class="brand-mark" aria-hidden="true"><use href="#acme"/></svg>ACME</a>
+      <nav aria-label="Page navigation"><a href="#announcement">Product updates</a><a class="jump" href="#overview">Family dashboard <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a></nav>
+    </div>
+  </header>
+  <main class="shell">
+    <article>
+      <section class="hero" id="announcement" aria-labelledby="title">
+        <div>
+          <p class="meta">Product update <span class="separator" aria-hidden="true"></span><time datetime="2026-12-03">December 3, 2026</time></p>
+          <h1 id="title"><span>Introducing</span><span>ACME for Kids</span></h1>
+          <p class="lead">A single place to see your kids’ accounts and choose what works for each of them.</p>
+          <a class="story-link" href="#overview">Explore the dashboard <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+        </div>
+        <figure><img class="hero-photo" width="1400" height="2100" src="https://remotion.media/chatgpt-promo/kids/paper-curves-61d06479cae2.jpg" alt="Rose and tangerine sheets of paper curled into overlapping loops."></figure>
+      </section>
+      <section class="overview" id="overview" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <h2 id="overview-title">Your family at a glance</h2>
+          <p>Every child gets a profile. Open one to see their settings, choose quiet hours, or manage contact requests.</p>
+        </div>
+        <div class="stage">
+          <div class="dashboard" aria-label="Example family dashboard">
+            <div class="side">
+              <h3>Family dashboard</h3>
+              <p class="small-title">Your children</p>
+              <div class="profiles" aria-label="Example child profiles">
+                <button type="button" class="profile" data-child="Jules" aria-pressed="true"><span class="avatar jules"><svg aria-hidden="true"><use href="#flower"/></svg></span><span class="profile-name">Jules</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+                <button type="button" class="profile" data-child="Robin" aria-pressed="false"><span class="avatar robin"><svg aria-hidden="true"><use href="#arches"/></svg></span><span class="profile-name">Robin</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+                <button type="button" class="profile" data-child="Sam" aria-pressed="false"><span class="avatar sam"><svg aria-hidden="true"><use href="#diamond"/></svg></span><span class="profile-name">Sam</span><svg class="icon chevron" aria-hidden="true"><use href="#next"/></svg></button>
+              </div>
+            </div>
+            <div class="settings">
+              <div class="profile-heading">
+                <span class="avatar jules" id="active-avatar"><svg aria-hidden="true"><use href="#flower"/></svg></span>
+                <div><h3 id="active-name">Jules</h3><p>Account controls</p></div>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#moon"/></svg>
+                <div><p class="setting-name">Quiet hours</p><p class="setting-detail" id="quiet-hours">8:00 pm – 7:00 am</p></div>
+                <label class="control"><input aria-label="Quiet hours" type="checkbox" checked><span class="switch"></span></label>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#contacts"/></svg>
+                <div><p class="setting-name">Contact requests</p><p class="setting-detail">Ask a parent first</p></div>
+                <label class="control"><input aria-label="Parent approval for contact requests" type="checkbox" checked><span class="switch"></span></label>
+              </div>
+              <div class="setting">
+                <svg class="icon" aria-hidden="true"><use href="#summary"/></svg>
+                <div><p class="setting-name">Weekly summary</p><p class="setting-detail">Send a family activity update</p></div>
+                <label class="control"><input aria-label="Weekly activity summary" type="checkbox"><span class="switch"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="closing" id="profiles">
+        <h2>One child or ten</h2>
+        <p>Choose settings for each child individually. When another child joins, their profile appears alongside the rest of the family.</p>
+      </section>
+    </article>
+  </main>
+  <footer><div class="shell"><span>© 2026 ACME</span><a href="https://unsplash.com/photos/abstract-arrangement-of-colorful-curved-paper-shapes-Cfu54c5m1nw">Photograph by Saifee Art on Unsplash</a></div></footer>
+  <script>
+    const profiles = {
+      Jules: { shape: 'flower', hours: '8:00 pm – 7:00 am', controls: [true, true, false] },
+      Robin: { shape: 'arches', hours: '9:00 pm – 7:00 am', controls: [true, false, true] },
+      Sam: { shape: 'diamond', hours: '7:30 pm – 7:00 am', controls: [true, true, true] }
+    };
+    let activeChild = 'Jules';
+    const switches = document.querySelectorAll('.control input');
+    for (const button of document.querySelectorAll('.profile')) {
+      button.addEventListener('click', () => {
+        activeChild = button.dataset.child;
+        const profile = profiles[activeChild];
+        document.querySelector('.profile[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        document.querySelector('#active-name').textContent = activeChild;
+        document.querySelector('#active-avatar').className = 'avatar ' + activeChild.toLowerCase();
+        document.querySelector('#active-avatar use').setAttribute('href', '#' + profile.shape);
+        document.querySelector('#quiet-hours').textContent = profile.hours;
+        switches.forEach((control, index) => { control.checked = profile.controls[index]; });
+      });
+    }
+    switches.forEach((control, index) => {
+      control.addEventListener('change', () => { profiles[activeChild].controls[index] = control.checked; });
+    });
+  </script>
+</body>
+</html>

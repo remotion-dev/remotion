@@ -16,6 +16,7 @@ import {TableOfContents as LayoutUtilsTableOfContents} from '../../docs/layout-u
 import {TableOfContents as LicensingTableOfContents} from '../../docs/licensing/TableOfContents';
 import {TableOfContents as LightLeaksTableOfContents} from '../../docs/light-leaks/table-of-contents';
 import {TableOfContents as LottieTableOfContents} from '../../docs/lottie/table-of-contents';
+import {TableOfContents as LutsTableOfContents} from '../../docs/luts/table-of-contents';
 import {TableOfContents as MacCursorsTableOfContents} from '../../docs/mac-cursors/table-of-contents';
 import {TableOfContents as MediaParserTableOfContents} from '../../docs/media-parser/TableOfContents';
 import {TableOfContents as MediaUtilsTableOfContents} from '../../docs/media-utils/table-of-contents';
@@ -129,6 +130,9 @@ export const TableOfContents: React.FC = () => {
 			<h2>@remotion/lottie</h2>
 			<p>Include a Lottie animation in your video</p>
 			<LottieTableOfContents apisOnly />
+			<h2>@remotion/luts</h2>
+			<p>Color grade presets (LUTs)</p>
+			<LutsTableOfContents />
 			<h2>@remotion/mac-cursors</h2>
 			<p>Render macOS and custom CSS cursors.</p>
 			<MacCursorsTableOfContents />

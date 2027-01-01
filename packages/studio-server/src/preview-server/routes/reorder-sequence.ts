@@ -5,6 +5,7 @@ import type {
 	ReorderSequenceRequest,
 	ReorderSequenceResponse,
 } from '@remotion/studio-shared';
+import {getHistoryItemLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -82,10 +83,7 @@ export const reorderSequenceHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Reordering of ${sequenceLabel}`,
-					redoMessage: `↪️  Reordering of ${sequenceLabel}`,
-				},
+				actionLabel: `${getHistoryItemLabel(sourceNodePaths.length, sequenceLabel)} Reorder`,
 				entryType: 'reorder-sequence',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

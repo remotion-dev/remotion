@@ -1,0 +1,705 @@
+import {
+	EditorInternals,
+	getEditorMarkers,
+	type EditorMarker,
+} from '@remotion/sdk';
+import React, {
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
+import {Internals} from 'remotion';
+import {seek} from '../../api/seek';
+import {useTimelineCalculator} from '../../helpers/calculate-timeline';
+import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {
+	TIMELINE_BACKGROUND_COLOR,
+	TRANSPARENT,
+	WHITE,
+} from '../../helpers/colors';
+import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
+import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
+import {isPointerSessionRelease} from '../../helpers/pointer-session';
+import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
+import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
+import {MARKER_SIZE, MarkerIcon, markerShapes} from '../../icons/marker';
+import {renderFrame} from '../../state/render-frame';
+import {ActionTooltip} from '../ActionTooltip';
+import {createCanvasDragPreview} from '../canvas-drag-preview';
+import {ContextMenuForTarget} from '../ContextMenu';
+import type {ComboboxValue} from '../NewComposition/ComboBox';
+import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
+import {usePendingMarkers} from './pending-markers';
+import {useTimelineRefs} from './timeline-refs';
+import {
+	getTimelineSelectionKey,
+	getTimelineSelectionInteraction,
+	TimelineSelectionOrderProvider,
+	useTimelineMarkerSelection,
+	type TimelineSelection,
+} from './TimelineSelection';
+import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
+import {TimelineWidthContext} from './TimelineWidthProvider';
+import {useMarkerContextMenu} from './use-marker-context-menu';
+import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
+
+const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
+
+const DRAG_THRESHOLD_PX = 3;
+
+type MarkerFlag =
+	| {edge: 'start'; frame: number; endFrame: number}
+	| {edge: 'point' | 'end'; frame: number};
+
+const getMarkerFlags = (
+	frame: number,
+	duration: number,
+	end: number,
+	compositionDuration: number,
+): MarkerFlag[] => {
+	if (end < 0 || frame >= compositionDuration || compositionDuration === 0)
+		return [];
+	if (duration === 1) return [{edge: 'point', frame}];
+	const endFrame = Math.max(frame, Math.min(end, compositionDuration - 1));
+	return [
+		{edge: 'start', frame: Math.max(0, frame), endFrame},
+		{edge: 'end', frame: endFrame},
+	];
+};
+
+const container: React.CSSProperties = {
+	position: 'absolute',
+	top: 0,
+	left: 0,
+	width: '100%',
+	height: TIMELINE_TIME_INDICATOR_HEIGHT,
+	overflow: 'hidden',
+	pointerEvents: 'none',
+};
+
+const layer: React.CSSProperties = {
+	position: 'absolute',
+	isolation: 'isolate',
+	top: TIMELINE_TIME_INDICATOR_HEIGHT - 1 - MARKER_SIZE,
+	left: 0,
+};
+
+const flag: React.CSSProperties = {
+	display: 'flex',
+	padding: 0,
+	border: 'none',
+	backgroundColor: TRANSPARENT,
+	cursor: 'default',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
+	touchAction: 'none',
+};
+
+const MarkerGlyph: React.FC<{
+	readonly edge: MarkerFlag['edge'];
+	readonly color: string;
+	readonly selected: boolean;
+	readonly rangeWidth: number;
+}> = ({edge, color, selected, rangeWidth}) => {
+	const shape = markerShapes[edge];
+	return (
+		<>
+			{rangeWidth > 0 ? (
+				<span
+					aria-hidden
+					data-marker-band=""
+					style={{
+						position: 'absolute',
+						zIndex: -1,
+						left: shape.offset,
+						top: 2,
+						height: MARKER_SIZE - 4,
+						width: rangeWidth,
+						backgroundColor: color,
+						opacity: 0.16,
+					}}
+				/>
+			) : null}
+			<MarkerIcon
+				edge={edge}
+				fill={color}
+				stroke={selected ? WHITE : TIMELINE_BACKGROUND_COLOR}
+			/>
+		</>
+	);
+};
+
+const TimelineMarkerFlag = React.memo<{
+	readonly track: EditorMarker['track'];
+	readonly frame: number;
+	readonly edge: MarkerFlag['edge'];
+	readonly note: string | null;
+	readonly color: string;
+	readonly left: number;
+	readonly rangeWidth: number;
+	readonly fps: number;
+	readonly durationInFrames: number;
+	readonly timelineWidth: number;
+	readonly layerRef: React.RefObject<HTMLDivElement | null>;
+	readonly getMarkerMenuItems: ReturnType<typeof useMarkerContextMenu>;
+	readonly shouldOpenMenu: (event: MouseEvent) => boolean | Promise<boolean>;
+	readonly drawn: boolean;
+}>(
+	({
+		track,
+		frame,
+		edge,
+		note,
+		color,
+		left,
+		rangeWidth,
+		fps,
+		durationInFrames,
+		timelineWidth,
+		layerRef,
+		shouldOpenMenu,
+		getMarkerMenuItems,
+		drawn,
+	}) => {
+		const {scrollableRef} = useTimelineRefs();
+
+		const ref = useRef<HTMLButtonElement>(null);
+		const [wasDrawn] = useState(drawn);
+		const {
+			onSelect,
+			selectable,
+			selected,
+			selectedMarkers,
+			selectionItem,
+			commentSelection,
+		} = useTimelineMarkerSelection(track.nodePathInfo);
+		const calculateTimeline = useTimelineCalculator();
+		const {previewServerState} = useContext(StudioServerConnectionCtx);
+		const sequencesRef = useContext(Internals.SequenceManagerRefContext);
+		const overrideIdToNodePathMappingsRef = useContext(
+			OverrideIdToNodePathMappingsRefContext,
+		);
+		const propStatusesRef = useContext(
+			Internals.VisualModePropStatusesRefContext,
+		);
+		const {
+			setPropStatuses,
+			setPropStatusesBatch,
+			updateDragOverrides,
+			updateDragOverridesBatch,
+		} = useContext(Internals.VisualModeSettersContext);
+		const canEditSource =
+			previewServerState.type === 'connected' && isStudioInteractivityEnabled();
+
+		const onPointerDown = useCallback(
+			(e: React.PointerEvent<HTMLButtonElement>) => {
+				if (e.button !== 0) {
+					return;
+				}
+
+				e.stopPropagation();
+				e.preventDefault();
+
+				const hasModifier = e.shiftKey || e.metaKey || e.ctrlKey;
+				if (selectable && (hasModifier || !selected || commentSelection)) {
+					onSelect(getTimelineSelectionInteraction(e));
+				}
+
+				if (hasModifier || !layerRef.current) {
+					return;
+				}
+
+				const downEvent = e.nativeEvent;
+				const isBand =
+					e.target instanceof HTMLElement &&
+					e.target.hasAttribute('data-marker-band');
+				const mode = edge === 'point' || isBand ? 'move' : edge;
+				const pxPerFrame =
+					(timelineWidth - TIMELINE_PADDING * 2) / durationInFrames;
+				const draggedKeys = new Set(
+					(mode === 'move' && selected
+						? selectedMarkers
+						: selectionItem
+							? [selectionItem]
+							: []
+					).map(getTimelineSelectionKey),
+				);
+				const markers =
+					canEditSource && pxPerFrame > 0
+						? getEditorMarkers(
+								calculateTimeline({
+									sequences: sequencesRef.current,
+									overrideIdsToNodePaths:
+										overrideIdToNodePathMappingsRef.current,
+								}).tracks,
+							)
+						: [];
+				const targetsByKey = new Map(
+					markers.flatMap((marker) => {
+						const {nodePathInfo, sequence} = marker.track;
+						if (
+							nodePathInfo === null ||
+							!sequence.controls ||
+							!draggedKeys.has(
+								getTimelineSelectionKey({type: 'marker', nodePathInfo}),
+							)
+						) {
+							return [];
+						}
+
+						const nodePath = nodePathInfo.sequenceSubscriptionKey;
+						const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+						const statuses = propStatusesRef.current[key];
+						if (
+							!statuses?.canUpdate ||
+							(mode !== 'end' && statuses.props.from?.status !== 'static') ||
+							(mode !== 'move' &&
+								statuses.props.durationInFrames?.status !== 'static')
+						) {
+							return [];
+						}
+
+						const startClock = getParentClock(marker.track, marker.from);
+						const endClock = getParentClock(marker.track, marker.endFrame);
+						const clock = mode === 'end' ? endClock : startClock;
+						const minLocalDelta =
+							mode === 'end'
+								? 1 - marker.durationInFrames
+								: Math.min(
+										0,
+										Math.ceil(toParentDelta(startClock, -marker.from)),
+									);
+						// Both ends are exclusive. A parent that ends between two
+						// frames still shows its last integer frame.
+						const lastFrame =
+							Math.min(
+								durationInFrames,
+								Math.ceil(marker.track.parentVisibleEnd ?? Infinity),
+							) - 1;
+						const maxLocalDelta =
+							mode === 'start'
+								? marker.durationInFrames - 1
+								: Math.max(
+										0,
+										Math.floor(
+											toParentDelta(endClock, lastFrame - marker.endFrame),
+										),
+									);
+
+						return [
+							[
+								key,
+								{
+									nodePath,
+									schema: sequence.controls.schema,
+									initialFrame: marker.track.localStart,
+									initialDuration: marker.durationInFrames,
+									minDelta: toCompositionDelta(clock, minLocalDelta),
+									maxDelta: toCompositionDelta(clock, maxLocalDelta),
+									clock,
+								},
+							] as const,
+						];
+					}),
+				);
+				const targets = [...targetsByKey.values()];
+				const minDelta = Math.max(...targets.map((target) => target.minDelta));
+				const maxDelta = Math.min(...targets.map((target) => target.maxDelta));
+				const getChanges = (deltaFrames: number, includeUnchanged: boolean) =>
+					targets.flatMap((target) => {
+						const localDelta = Math.round(
+							toParentDelta(target.clock, deltaFrames),
+						);
+						if (localDelta === 0 && !includeUnchanged) return [];
+
+						const changes = [];
+						if (mode !== 'end') {
+							changes.push({
+								fieldKey: 'from',
+								value: target.initialFrame + localDelta,
+								defaultValue: null,
+							});
+						}
+
+						if (mode !== 'move') {
+							const durationDelta = mode === 'start' ? -localDelta : localDelta;
+							changes.push({
+								fieldKey: 'durationInFrames',
+								value: target.initialDuration + durationDelta,
+								defaultValue: '1',
+							});
+						}
+
+						return changes.map((change) => ({
+							...change,
+							fileName: target.nodePath.absolutePath,
+							nodePath: target.nodePath,
+							schema: target.schema,
+						}));
+					});
+
+				startThresholdPointerSession({
+					event: downEvent,
+					captureTarget: layerRef.current,
+					minimumMovement: null,
+					onCancel: () => undefined,
+					onStart: () => {
+						let preview: ReturnType<typeof createCanvasDragPreview> | null =
+							null;
+						let deltaFrames = 0;
+						let didMove = false;
+
+						const onMove = (moveEvent: PointerEvent) => {
+							const dx = moveEvent.clientX - downEvent.clientX;
+							if (!didMove && Math.abs(dx) < DRAG_THRESHOLD_PX) {
+								return;
+							}
+
+							didMove = true;
+							if (targets.length === 0) {
+								return;
+							}
+
+							const nextDelta = Math.min(
+								maxDelta,
+								Math.max(minDelta, Math.round(dx / pxPerFrame)),
+							);
+							if (nextDelta === deltaFrames) {
+								return;
+							}
+
+							deltaFrames = nextDelta;
+							preview ??= createCanvasDragPreview({
+								updateDragOverrides,
+								setPropStatuses,
+								setPropStatusesBatch,
+								getPropStatuses: (path) =>
+									propStatusesRef.current[
+										Internals.makeSequencePropsSubscriptionKey(path)
+									],
+							});
+							preview.setDragOverridesBatch(
+								getChanges(deltaFrames, true).map((change) => ({
+									nodePath: change.nodePath,
+									key: change.fieldKey,
+									value: Internals.makeStaticDragOverride(change.value),
+								})),
+								updateDragOverridesBatch,
+							);
+						};
+
+						return {
+							onMove,
+							onEnd: (reason, endEvent) => {
+								if (!isPointerSessionRelease(reason, endEvent)) {
+									preview?.cancel();
+									return;
+								}
+
+								onMove(endEvent);
+								if (!didMove) {
+									if (selectable && selected && selectedMarkers.length > 1) {
+										onSelect({mode: 'replace'});
+									}
+
+									return;
+								}
+
+								if (preview === null) {
+									return;
+								}
+
+								const changes = getChanges(deltaFrames, false);
+								if (
+									changes.length === 0 ||
+									previewServerState.type !== 'connected'
+								) {
+									preview.cancel();
+									return;
+								}
+
+								const target = targets.length > 1 ? 'Multi-Marker' : 'Marker';
+								commitTimelineTimingEdit({
+									preview,
+									operation: mode === 'move' ? 'move-marker' : 'resize-marker',
+									movedKeyframes: null,
+									changes,
+									clientId: previewServerState.clientId,
+									actionLabel: `${target} ${mode === 'move' ? 'Move' : 'Resize'}`,
+								});
+							},
+						};
+					},
+				});
+			},
+			[
+				calculateTimeline,
+				canEditSource,
+				commentSelection,
+				durationInFrames,
+				edge,
+				layerRef,
+				onSelect,
+				overrideIdToNodePathMappingsRef,
+				previewServerState,
+				propStatusesRef,
+				selectable,
+				selected,
+				selectedMarkers,
+				selectionItem,
+				sequencesRef,
+				setPropStatuses,
+				setPropStatusesBatch,
+				timelineWidth,
+				updateDragOverrides,
+				updateDragOverridesBatch,
+			],
+		);
+
+		const getContextMenuItems = useCallback((): ComboboxValue[] | false => {
+			if (!selectionItem || !selectable) {
+				return false;
+			}
+
+			const items = selected ? selectedMarkers : [selectionItem];
+			if (!selected || commentSelection) {
+				onSelect({mode: 'replace'});
+			}
+
+			return getMarkerMenuItems({track, items, menuType: 'timeline'});
+		}, [
+			commentSelection,
+			getMarkerMenuItems,
+			onSelect,
+			selectable,
+			selected,
+			selectedMarkers,
+			selectionItem,
+			track,
+		]);
+
+		const onKeyboardClick = useCallback(
+			(e: React.MouseEvent<HTMLButtonElement>) => {
+				if (e.detail !== 0) {
+					return;
+				}
+
+				if (selectable) {
+					onSelect(getTimelineSelectionInteraction(e));
+				} else {
+					seek(Math.round(frame));
+				}
+			},
+			[frame, onSelect, selectable],
+		);
+
+		const onWheel = useCallback(
+			(e: React.WheelEvent<HTMLButtonElement>) => {
+				if (!e.ctrlKey && !e.metaKey) {
+					scrollableRef.current?.scrollBy(e.deltaX, 0);
+				}
+			},
+			[scrollableRef],
+		);
+
+		const time = renderFrame(frame, fps);
+		const shape = markerShapes[edge];
+
+		return (
+			<>
+				<ActionTooltip
+					label={`${note ?? 'Marker'}\n${time}`}
+					shortcut={null}
+					delay={500}
+					dismissOnClick
+					triggerStyle={{
+						position: 'absolute',
+						left: left - shape.offset,
+						top: 0,
+						pointerEvents: 'auto',
+					}}
+				>
+					<button
+						ref={ref}
+						type="button"
+						aria-pressed={selectable ? selected : undefined}
+						aria-label={`${selectable ? 'Select' : 'Go to'} marker${
+							note ? ` ${note}` : ''
+						}${edge === 'point' ? '' : ' ' + edge} at ${time}`}
+						className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+						style={flag}
+						onPointerDown={onPointerDown}
+						onClick={onKeyboardClick}
+						onWheel={onWheel}
+					>
+						<MarkerGlyph
+							edge={edge}
+							color={color}
+							selected={selected || (wasDrawn && track.nodePathInfo === null)}
+							rangeWidth={rangeWidth}
+						/>
+					</button>
+				</ActionTooltip>
+				<ContextMenuForTarget
+					triggerRef={ref}
+					getItems={async (event) =>
+						(await shouldOpenMenu(event)) ? getContextMenuItems() : false
+					}
+				/>
+			</>
+		);
+	},
+);
+
+export const TimelineMarkers: React.FC<{
+	readonly markers: readonly EditorMarker[];
+}> = ({markers}) => {
+	const {scrollableRef} = useTimelineRefs();
+
+	const {preview, shouldOpenMenu} = useContext(TimelineRulerGestureContext);
+	const getMarkerMenuItems = useMarkerContextMenu();
+	const videoConfig = Internals.useUnsafeVideoConfig();
+	const timelineWidth = useContext(TimelineWidthContext);
+	const layerRef = useRef<HTMLDivElement>(null);
+	const compositionId = videoConfig?.id ?? null;
+	const durationInFrames = videoConfig?.durationInFrames ?? 0;
+
+	const {previews: pending, drawing} = usePendingMarkers(
+		compositionId,
+		markers,
+	);
+
+	const visibleMarkers = useMemo(
+		() =>
+			markers.flatMap((marker) => {
+				const flags = getMarkerFlags(
+					marker.from,
+					marker.durationInFrames,
+					marker.endFrame,
+					durationInFrames,
+				);
+				return flags.length ? [{marker, flags}] : [];
+			}),
+		[durationInFrames, markers],
+	);
+	const selectableItems = useMemo(
+		() =>
+			visibleMarkers.flatMap(({marker}): TimelineSelection[] =>
+				marker.track.nodePathInfo === null
+					? []
+					: [{type: 'marker', nodePathInfo: marker.track.nodePathInfo}],
+			),
+		[visibleMarkers],
+	);
+	const hasLayer = videoConfig !== null && timelineWidth !== null;
+
+	useLayoutEffect(() => {
+		const scrollable = scrollableRef.current;
+		const element = layerRef.current;
+		if (!hasLayer || !scrollable || !element) {
+			return;
+		}
+
+		const onScroll = () => {
+			element.style.transform = `translateX(${-scrollable.scrollLeft}px)`;
+		};
+
+		onScroll();
+		scrollable.addEventListener('scroll', onScroll);
+		return () => {
+			scrollable.removeEventListener('scroll', onScroll);
+		};
+	}, [hasLayer, timelineWidth, scrollableRef]);
+
+	if (videoConfig === null || timelineWidth === null) {
+		return null;
+	}
+
+	const getLeft = (frame: number) =>
+		getXPositionOfItemInTimelineImperatively(
+			frame,
+			durationInFrames,
+			timelineWidth,
+		);
+	const getRangeWidth = (markerFlag: MarkerFlag) =>
+		markerFlag.edge === 'start'
+			? getLeft(markerFlag.endFrame) - getLeft(markerFlag.frame)
+			: 0;
+
+	const previews = [
+		...pending.filter(
+			(marker) => marker.rulerPreviewId !== preview?.rulerPreviewId,
+		),
+		...(preview
+			? [{...preview, markerId: preview.rulerPreviewId, color: null}]
+			: []),
+	];
+
+	return (
+		<div style={container}>
+			<div
+				ref={layerRef}
+				role="group"
+				aria-label="Timeline markers"
+				style={layer}
+			>
+				<TimelineSelectionOrderProvider items={selectableItems}>
+					{visibleMarkers.flatMap(({marker, flags}) =>
+						flags.map((markerFlag) => (
+							<TimelineMarkerFlag
+								key={`${marker.track.sequence.id}-${markerFlag.edge}`}
+								track={marker.track}
+								frame={markerFlag.frame}
+								edge={markerFlag.edge}
+								note={marker.children}
+								color={marker.color}
+								left={getLeft(markerFlag.frame)}
+								rangeWidth={getRangeWidth(markerFlag)}
+								fps={videoConfig.fps}
+								durationInFrames={durationInFrames}
+								timelineWidth={timelineWidth}
+								layerRef={layerRef}
+								shouldOpenMenu={shouldOpenMenu}
+								getMarkerMenuItems={getMarkerMenuItems}
+								drawn={drawing.has(marker.track.sequence.id)}
+							/>
+						)),
+					)}
+				</TimelineSelectionOrderProvider>
+				{previews.flatMap((range) =>
+					getMarkerFlags(
+						range.from,
+						range.durationInFrames,
+						range.from + range.durationInFrames - 1,
+						durationInFrames,
+					).map((markerFlag) => (
+						<div
+							key={`${range.markerId}-${markerFlag.edge}`}
+							aria-hidden
+							style={{
+								position: 'absolute',
+								top: 0,
+								left:
+									getLeft(markerFlag.frame) -
+									markerShapes[markerFlag.edge].offset,
+								display: 'flex',
+							}}
+						>
+							<MarkerGlyph
+								edge={markerFlag.edge}
+								color={range.color ?? Internals.DEFAULT_MARKER_COLOR}
+								selected
+								rangeWidth={getRangeWidth(markerFlag)}
+							/>
+						</div>
+					)),
+				)}
+			</div>
+		</div>
+	);
+};

@@ -1,4 +1,5 @@
 import type {Sandbox} from '@vercel/sandbox';
+import {SANDBOX_DIR} from './internals/sandbox-paths';
 import type {VercelBlobAccess} from './types';
 
 function getExtension(filePath: string): string {
@@ -38,6 +39,7 @@ export async function uploadToVercelBlob({
 	};
 
 	const uploadCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['upload-blob.mjs', JSON.stringify(uploadConfig)],
 		detached: true,

@@ -49,6 +49,7 @@ const RenderSvgWithTiming = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	showInTimeline,
@@ -99,6 +100,7 @@ const RenderSvgWithTiming = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				showInTimeline={showInTimeline}
@@ -106,7 +108,7 @@ const RenderSvgWithTiming = ({
 				_remotionInternalEffects={memoizedEffectDefinitions}
 				durationInFrames={durationInFrames}
 				name={name ?? defaultName}
-				_remotionInternalDocumentationLink={documentationLink}
+				documentationLink={documentationLink}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
 				_remotionInternalPostmountDisplay={effectivePostmountFor || null}
 				_remotionInternalIsPremounting={premountingActive}
@@ -119,6 +121,7 @@ const RenderSvgWithTiming = ({
 };
 
 export const RenderSvg = ({
+	pathRef,
 	defaultName,
 	documentationLink,
 	width,
@@ -141,6 +144,7 @@ export const RenderSvg = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -148,6 +152,7 @@ export const RenderSvg = ({
 	controls,
 	...props
 }: {
+	readonly pathRef: React.Ref<SVGPathElement>;
 	readonly defaultName: string;
 	readonly documentationLink: string;
 	readonly width: number;
@@ -155,7 +160,7 @@ export const RenderSvg = ({
 	readonly path: string;
 	readonly instructions: Instruction[];
 	readonly transformOrigin: string;
-} & AllShapesProps) => {
+} & Omit<AllShapesProps, 'ref'>) => {
 	const actualStyle = useMemo((): React.CSSProperties => {
 		return {
 			overflow: 'visible',
@@ -200,6 +205,7 @@ export const RenderSvg = ({
 				d={path}
 				style={actualPathStyle}
 				{...props}
+				ref={pathRef}
 			/>
 			{debug
 				? instructions.map((i, index) => {
@@ -298,6 +304,7 @@ export const RenderSvg = ({
 			trimBefore={trimBefore}
 			playbackRate={playbackRate}
 			loop={loop}
+			loopBehavior={loopBehavior}
 			freeze={freeze}
 			hidden={hidden}
 			showInTimeline={showInTimeline}

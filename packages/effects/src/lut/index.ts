@@ -41,10 +41,13 @@ export type LutParams = {
 type CachedLut = {
 	readonly parsed: ParsedCubeLut;
 	readonly effectKey: string;
+	readonly bytes: number;
 };
 
-const MAX_CACHED_LUTS = 4;
+const CACHE_BUDGET_BYTES = 64 * 1024 * 1024;
+const MIN_CACHED_LUTS = 4;
 const parsedLuts = new Map<string, CachedLut>();
+let cacheBytes = 0;
 
 const getCachedLut = (content: string): CachedLut => {
 	const cached = parsedLuts.get(content);
@@ -64,17 +67,27 @@ const getCachedLut = (content: string): CachedLut => {
 		secondHash = Math.imul(secondHash, 33) ^ character;
 	}
 
+	const parsed = parseCubeLut(content);
+	const bytes = content.length * 2 + parsed.data.byteLength;
 	const created = {
-		parsed: parseCubeLut(content),
+		parsed,
+		bytes,
 		effectKey: `lut-${content.length}-${firstHash >>> 0}-${secondHash >>> 0}`,
 	};
 	parsedLuts.set(content, created);
+	cacheBytes += bytes;
 
-	if (parsedLuts.size > MAX_CACHED_LUTS) {
-		const oldestContent = parsedLuts.keys().next().value;
-		if (oldestContent !== undefined) {
-			parsedLuts.delete(oldestContent);
+	// Keep the previous capacity for large cubes and fit more small LUTs in memory.
+	for (const [key, entry] of parsedLuts) {
+		if (
+			parsedLuts.size <= MIN_CACHED_LUTS ||
+			cacheBytes <= CACHE_BUDGET_BYTES
+		) {
+			break;
 		}
+
+		parsedLuts.delete(key);
+		cacheBytes -= entry.bytes;
 	}
 
 	return created;
@@ -102,7 +115,7 @@ const validateLutParams = (params: LutParams): void => {
 export const lut = createEffect<LutParams>({
 	type: 'remotion/lut',
 	label: 'lut()',
-	documentationLink: 'https://www.remotion.dev/docs/effects/lut',
+	documentationLink: 'https://www.remotion.dev/effects/lut',
 	calculateKey: (params) => getCachedLut(params.content).effectKey,
 	implementations: {
 		webgpu: Internals.createEffectImplementation<

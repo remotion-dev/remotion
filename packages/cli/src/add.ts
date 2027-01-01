@@ -8,6 +8,11 @@ import {listOfRemotionPackages} from './list-of-remotion-packages';
 import {Log} from './log';
 import {resolveFrom} from './resolve-from';
 
+export const packagesSupportedByAdd = new Set([
+	...listOfRemotionPackages,
+	...Object.keys(EXTRA_PACKAGES),
+]);
+
 const getInstalledVersion = (
 	remotionRoot: string,
 	pkg: string,
@@ -37,7 +42,7 @@ export const addCommand = async ({
 }) => {
 	// Validate that all package names are Remotion packages
 	const invalidPackages = packageNames.filter(
-		(pkg) => !listOfRemotionPackages.includes(pkg) && !EXTRA_PACKAGES[pkg],
+		(pkg) => !packagesSupportedByAdd.has(pkg),
 	);
 	if (invalidPackages.length > 0) {
 		throw new Error(

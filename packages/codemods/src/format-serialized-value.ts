@@ -15,24 +15,21 @@ export const formatSerializedValue = ({
 }: {
 	input: string;
 	linePrefix: string;
-	previousValue: string | null;
+	previousValue: string;
 	serialized: string;
 }) => {
-	const inlineObjectSpacing = previousValue?.match(
+	const inlineObjectSpacing = previousValue.match(
 		/\{([\t ]*)(?=(?:["'][^"']+["']|[$A-Z_a-z][$\w]*)[\t ]*:)/,
 	)?.[1];
-	const bracketSpacing =
-		previousValue === null
-			? null
-			: previousValue.startsWith('{ ')
-				? true
-				: previousValue.startsWith('{') &&
-					  !previousValue.startsWith('{\n') &&
-					  !previousValue.startsWith('{\r\n')
-					? false
-					: inlineObjectSpacing === undefined
-						? null
-						: inlineObjectSpacing.length > 0;
+	const bracketSpacing = previousValue.startsWith('{ ')
+		? true
+		: previousValue.startsWith('{') &&
+			  !previousValue.startsWith('{\n') &&
+			  !previousValue.startsWith('{\r\n')
+			? false
+			: inlineObjectSpacing === undefined
+				? null
+				: inlineObjectSpacing.length > 0;
 	const formattingConfig = getSourceFormattingConfig({
 		input,
 		prettierConfigOverride: bracketSpacing === null ? null : {bracketSpacing},

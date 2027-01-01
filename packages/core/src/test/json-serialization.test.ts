@@ -2,7 +2,18 @@ import {expect, test} from 'bun:test';
 import {
 	deserializeJSONWithSpecialTypes,
 	serializeJSONWithSpecialTypes,
+	serializeThenDeserialize,
 } from '../input-props-serialization.js';
+
+test('Studio preserves explicit undefined properties and array entries', () => {
+	const props = {
+		mode: undefined,
+		modes: [undefined, null, 'remotion-undefined:', 'remotion-undefined:a'],
+		when: new Date('2026-01-01'),
+	};
+
+	expect(serializeThenDeserialize(props)).toStrictEqual(props);
+});
 
 test('date serialization', () => {
 	const date = {data: new Date(), hi: 'there'};

@@ -33,6 +33,7 @@ export function createBackgroundKeepalive({
 
 	let pendingResolvers: Array<() => void> = [];
 	let worker: Worker | null = null;
+	let started = false;
 	let disposed = false;
 
 	if (typeof Worker === 'undefined') {
@@ -61,50 +62,56 @@ export function createBackgroundKeepalive({
 		}
 	};
 
-	try {
-		const blob = new Blob([WORKER_CODE], {type: 'application/javascript'});
-		workerUrl = URL.createObjectURL(blob);
-		worker = new Worker(workerUrl);
+	const startWorker = () => {
+		started = true;
+		try {
+			const blob = new Blob([WORKER_CODE], {type: 'application/javascript'});
+			workerUrl = URL.createObjectURL(blob);
+			worker = new Worker(workerUrl);
 
-		worker.onmessage = () => {
-			const resolvers = pendingResolvers;
-			pendingResolvers = [];
-			for (const resolve of resolvers) {
-				resolve();
-			}
-		};
+			worker.onmessage = () => {
+				const resolvers = pendingResolvers;
+				pendingResolvers = [];
+				for (const resolve of resolvers) {
+					resolve();
+				}
+			};
 
-		worker.onerror = (event) => {
-			Internals.Log.error(
+			worker.onerror = (event) => {
+				Internals.Log.error(
+					{logLevel, tag: '@remotion/web-renderer'},
+					'Background keepalive worker encountered an error and will be terminated.',
+					event,
+				);
+
+				const resolvers = pendingResolvers;
+				pendingResolvers = [];
+				for (const resolve of resolvers) {
+					resolve();
+				}
+
+				if (!disposed) {
+					disposed = true;
+					releaseWorker();
+				}
+			};
+
+			worker.postMessage({type: 'start', intervalMs});
+		} catch (error) {
+			Internals.Log.warn(
 				{logLevel, tag: '@remotion/web-renderer'},
-				'Background keepalive worker encountered an error and will be terminated.',
-				event,
+				'Background keepalive worker could not start. Using a timer fallback.',
+				error,
 			);
-
-			const resolvers = pendingResolvers;
-			pendingResolvers = [];
-			for (const resolve of resolvers) {
-				resolve();
-			}
-
-			if (!disposed) {
-				disposed = true;
-				releaseWorker();
-			}
-		};
-
-		worker.postMessage({type: 'start', intervalMs});
-	} catch (error) {
-		Internals.Log.warn(
-			{logLevel, tag: '@remotion/web-renderer'},
-			'Background keepalive worker could not start. Using a timer fallback.',
-			error,
-		);
-		releaseWorker();
-	}
+			releaseWorker();
+		}
+	};
 
 	return {
 		waitForTick: () => {
+			// A committed frame with no render holds passes the first readiness
+			// check synchronously. Only start the worker when polling is necessary.
+			if (!started && !disposed) startWorker();
 			return new Promise((resolve) => {
 				// A failed worker has already released its pending waits. Keep later
 				// readiness checks progressing with the same timer fallback as above.

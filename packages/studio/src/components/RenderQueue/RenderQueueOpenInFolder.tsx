@@ -1,15 +1,14 @@
-import React, {useCallback, useMemo} from 'react';
+import React, {useCallback} from 'react';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
-import {CURRENT_COLOR} from '../../helpers/colors';
 import {getRenderOutputSrc} from '../../helpers/get-asset-metadata';
 import {getRenderJobOutputPath} from '../../helpers/output-path';
-import {ExpandedFolderIconSolid} from '../../icons/folder';
 import {ActionTooltip} from '../ActionTooltip';
-import type {RenderInlineAction} from '../InlineAction';
 import {InlineAction} from '../InlineAction';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {openInFileExplorer} from './actions';
 import type {AnyRenderJob} from './context';
+import {renderQueueActionProps} from './item-style';
+import {renderOpenInFolderIcon} from './RenderQueueIcons';
 
 export const openRenderOutputInFileExplorer = (job: AnyRenderJob) => {
 	const outputPath = getRenderJobOutputPath(job);
@@ -32,7 +31,8 @@ export const openRenderOutputInFileExplorer = (job: AnyRenderJob) => {
 
 export const RenderQueueOpenInFinderItem: React.FC<{
 	readonly job: AnyRenderJob;
-}> = ({job}) => {
+	readonly inQueue: boolean;
+}> = ({job, inQueue}) => {
 	const isBrowserStudio = getBrowserStudioOperations() !== null;
 	const onClick: React.MouseEventHandler = useCallback(
 		(e) => {
@@ -40,20 +40,6 @@ export const RenderQueueOpenInFinderItem: React.FC<{
 			openRenderOutputInFileExplorer(job);
 		},
 		[job],
-	);
-
-	const icon: React.CSSProperties = useMemo(() => {
-		return {
-			height: 12,
-			color: CURRENT_COLOR,
-		};
-	}, []);
-
-	const renderAction: RenderInlineAction = useCallback(
-		(color) => {
-			return <ExpandedFolderIconSolid style={icon} color={color} />;
-		},
-		[icon],
 	);
 
 	return isBrowserStudio ? null : (
@@ -64,8 +50,9 @@ export const RenderQueueOpenInFinderItem: React.FC<{
 			dismissOnClick
 		>
 			<InlineAction
+				{...(inQueue ? renderQueueActionProps : {})}
 				aria-label="Open in Folder"
-				renderAction={renderAction}
+				renderAction={renderOpenInFolderIcon}
 				onClick={onClick}
 				variant={null}
 			/>

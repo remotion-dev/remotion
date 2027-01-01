@@ -3,10 +3,15 @@ import type {SourceMutationGuard} from '@remotion/studio-shared';
 import {getFileWatcherRegistry} from '../file-watcher';
 import {resolveFileInsideProject} from '../helpers/resolve-file-inside-project';
 
-const guards = new AsyncLocalStorage<SourceMutationGuard | null>();
+const requests = new AsyncLocalStorage<{
+	guard: SourceMutationGuard | null;
+	historyId: string | null;
+}>();
+
+export const getRequestHistoryId = () => requests.getStore()?.historyId ?? null;
 
 export const validateSourceMutation = () => {
-	const guard = guards.getStore();
+	const guard = requests.getStore()?.guard;
 	if (!guard) return;
 	const registry = getFileWatcherRegistry();
 	for (const [file, revision] of Object.entries(guard.files)) {
@@ -23,8 +28,9 @@ export const validateSourceMutation = () => {
 
 export const withSourceMutationGuard = <T>(
 	guard: SourceMutationGuard | null,
+	historyId: string | null,
 	run: () => T,
-): T => guards.run(guard, run);
+): T => requests.run({guard, historyId}, run);
 
 export const parseSourceMutationGuard = (
 	header: string | string[] | undefined,

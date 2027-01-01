@@ -10,6 +10,14 @@ export type SplitterPosition = {
 	maxPositionInPixels: number;
 };
 
+export const splitterKinds = {
+	'sidebar-to-preview': 'sidebar-width',
+	'editor-panels': 'panel-boundary',
+	'canvas-to-right-sidebar': 'preview-width',
+	'top-to-bottom': 'preview-height',
+	'names-to-timeline': 'timeline-labels-width',
+} as const;
+
 export type TSplitterContext = {
 	flexValue: number;
 	position: SplitterPosition | null;
@@ -25,7 +33,7 @@ export type TSplitterContext = {
 	maxAntiFlexerSize: number | null;
 	minAntiFlexerSize: number | null;
 	defaultFlex: number;
-	id: string;
+	kind: (typeof splitterKinds)[keyof typeof splitterKinds];
 	firstPaneId: string;
 	getPosition: () => SplitterPosition | null;
 	setPosition: (positionInPixels: number) => SplitterPosition;
@@ -64,10 +72,12 @@ export const getSplitterFlexBounds = ({
 		return {minFlex, maxFlex};
 	}
 
+	const maxFlexBySize =
+		maxFlexerSize === null ? 1 : maxFlexerSize / availableSize;
 	const minimum = Math.min(
 		1,
 		Math.max(
-			minFlex,
+			Math.min(minFlex, maxFlexBySize),
 			minFlexerSize === null ? 0 : minFlexerSize / availableSize,
 			maxAntiFlexerSize === null ? 0 : 1 - maxAntiFlexerSize / availableSize,
 		),
@@ -76,7 +86,7 @@ export const getSplitterFlexBounds = ({
 		minimum,
 		Math.min(
 			maxFlex,
-			maxFlexerSize === null ? 1 : maxFlexerSize / availableSize,
+			maxFlexBySize,
 			minAntiFlexerSize === null ? 1 : 1 - minAntiFlexerSize / availableSize,
 		),
 	);
@@ -147,7 +157,7 @@ export const SplitterContext = React.createContext<TSplitterContext>({
 	maxAntiFlexerSize: null,
 	minAntiFlexerSize: null,
 	defaultFlex: 1,
-	id: '--',
+	kind: 'sidebar-width',
 	firstPaneId: '',
 	getPosition: () => null,
 	setPosition: () => {
@@ -157,4 +167,6 @@ export const SplitterContext = React.createContext<TSplitterContext>({
 });
 
 // Propagate layout changes only through the affected splitter subtree.
-export const SplitterLayoutContext = React.createContext<object | null>(null);
+export const SplitterLayoutContext = React.createContext<{
+	readonly width: number | null;
+} | null>(null);

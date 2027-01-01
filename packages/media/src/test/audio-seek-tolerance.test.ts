@@ -87,6 +87,7 @@ test.each([
 			scheduledTime: 0,
 		});
 		const manager = audioIteratorManager({
+			getTiming: () => null,
 			getIsPlaying: () => true,
 			audioTrack,
 			delayPlaybackHandleIfNotPremounting: () => ({

@@ -17,7 +17,7 @@ import {
 import {
 	clearUndoStackForTests,
 	getUndoStack,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -134,11 +134,11 @@ export const Comp = () => {
 						},
 					},
 				],
+				effectEdits: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Paste property',
-				redoLabel: 'Reapply property paste',
+				actionLabel: 'Paste property',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -174,12 +174,21 @@ export const Comp = () => {
 		expect(completionLog).toMatch(/^\[\d+ms\] /);
 		expect(completionLog).toContain('Comp.tsx:4');
 		expect(getUndoStack()).toHaveLength(1);
-		expect(popUndo()).toEqual({
+		const {id} = getUndoStack()[0];
+		expect(replaySourceHistory('undo', id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
+		expect(consoleSpy.mock.calls.at(-1)?.join(' ')).toEndWith(
+			'↩️  Paste property',
+		);
+		expect(replaySourceHistory('redo', id).success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(output);
+		expect(consoleSpy.mock.calls.at(-1)?.join(' ')).toEndWith(
+			'↪️  Paste property',
+		);
 	} finally {
 		clearUndoStackForTests();
 		cleanupLiveEvents();
@@ -274,6 +283,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 						schema: captionsSchema,
 						patches: [
 							{
+								type: 'update',
 								index: 0,
 								before: {
 									text: 'First',
@@ -283,17 +293,16 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 									confidence: null,
 									pageBreakAfter: null,
 								},
-								insertAfter: null,
 								changes: {text: 'Updated', pageBreakAfter: true},
 							},
 						],
 					},
 				],
+				effectEdits: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Edit caption',
-				redoLabel: 'Edit caption',
+				actionLabel: 'Edit caption',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -317,7 +326,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 		expect(getUndoStack()).toHaveLength(1);
 		expect(getUndoStack()[0]?.suppressHmrOnFileRestore).toBe(false);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -373,6 +382,7 @@ export const Comp = () => {
 		await saveSequencePropsHandler({
 			input: {
 				addedKeyframes: null,
+				effectEdits: null,
 				edits: [
 					{
 						fileName,
@@ -406,8 +416,7 @@ export const Comp = () => {
 					effectKeyframes: [],
 				},
 				clientId: 'test-client',
-				undoLabel: 'Move sequence',
-				redoLabel: 'Move sequence back',
+				actionLabel: 'Move item',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -431,7 +440,7 @@ export const Comp = () => {
 		expect(output).toContain('interpolate(frame, [10, 30], [0, 1])');
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
@@ -506,6 +515,7 @@ export const Comp = () => {
 						sourceEdit: null,
 					},
 				],
+				effectEdits: null,
 				addedKeyframes: [
 					{
 						fileName,
@@ -526,8 +536,7 @@ export const Comp = () => {
 				],
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Move transform origin',
-				redoLabel: 'Move transform origin back',
+				actionLabel: 'Move transform origin',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -551,7 +560,122 @@ export const Comp = () => {
 		expect(output).toContain("['3px 4px', '23px 44px']");
 		expect(getUndoStack()).toHaveLength(1);
 
-		expect(popUndo()).toEqual({
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
+			success: true,
+			nodePathMutation: null,
+			route: null,
+		});
+		expect(readFileSync(filePath, 'utf-8')).toBe(input);
+	} finally {
+		clearUndoStackForTests();
+		cleanupLiveEvents();
+		cleanupFileWatcher();
+		rmSync(dir, {force: true, recursive: true});
+	}
+});
+
+test('saveSequenceProps resets a layer prop and an effect param in one undo entry', async () => {
+	clearUndoStackForTests();
+	const cleanupFileWatcher = setFileWatcherRegistry(
+		createFileWatcherRegistry(),
+	);
+	const cleanupLiveEvents = setLiveEventsListener({
+		getClientIds: () => [],
+		addNewClientListener: () => () => undefined,
+		closeConnections: () => Promise.resolve(),
+		router: () => Promise.resolve(),
+		sendEventToClient: () => undefined,
+		sendEventToClientId: () => true,
+	});
+	const dir = mkdtempSync(join(tmpdir(), 'remotion-save-sequence-props-'));
+	const fileName = 'Comp.tsx';
+	const filePath = join(dir, fileName);
+	const input = `import {blur} from '@remotion/effects/blur';
+import {Solid} from 'remotion';
+
+export const Comp = () => {
+\treturn (
+\t\t<Solid
+\t\t\twidth={240}
+\t\t\theight={240}
+\t\t\tcolor="#0b84f3"
+\t\t\tstyle={{opacity: 0.5}}
+\t\t\teffects={[blur({radius: 20})]}
+\t\t/>
+\t);
+};
+`;
+	const nodePath = {
+		absolutePath: fileName,
+		nodePath: lineColumnToNodePath(input, 6),
+		sequenceKeys: ['style.opacity'],
+		effectKeys: [['radius']],
+		videoConfigValues: null,
+	};
+
+	try {
+		writeFileSync(filePath, input);
+
+		await saveSequencePropsHandler({
+			input: {
+				edits: [
+					{
+						fileName,
+						nodePath,
+						key: 'style.opacity',
+						value: {type: 'json', serialized: '1'},
+						defaultValue: '1',
+						schema: NoReactInternals.sequenceSchema,
+						sourceEdit: null,
+					},
+				],
+				effectEdits: [
+					{
+						type: 'value',
+						fileName,
+						sequenceNodePath: nodePath,
+						effectIndex: 0,
+						key: 'radius',
+						value: '40',
+						defaultValue: '40',
+						schema: {
+							radius: {
+								type: 'number',
+								default: 40,
+								description: 'Blur radius',
+								hiddenFromList: false,
+							},
+						},
+					},
+				],
+				addedKeyframes: null,
+				movedKeyframes: null,
+				clientId: 'test-client',
+				actionLabel: 'Reset props',
+			},
+			entryPoint: '',
+			remotionRoot: dir,
+			request: {} as never,
+			response: {} as never,
+			logLevel: 'error',
+			methods: {
+				addJob: () => undefined,
+				cancelJob: () => undefined,
+				removeJob: () => undefined,
+			},
+			publicDir: '',
+			binariesDirectory: null,
+			configFile: null,
+			getDefaultCodingAgent: () => null,
+			getDefaultEditor: () => null,
+		});
+
+		const output = readFileSync(filePath, 'utf-8');
+		expect(output).not.toContain('opacity');
+		expect(output).toContain('effects={[blur({})]}');
+		expect(getUndoStack()).toHaveLength(1);
+
+		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

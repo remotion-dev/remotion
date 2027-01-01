@@ -361,6 +361,7 @@ const makeAnnotationComponent = ({
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 		freeze,
 		hidden,
 		name,
@@ -433,13 +434,14 @@ const makeAnnotationComponent = ({
 					trimBefore={trimBefore}
 					playbackRate={playbackRate}
 					loop={loop}
+					loopBehavior={loopBehavior}
 					durationInFrames={durationInFrames ?? Infinity}
 					freeze={freeze}
 					hidden={hidden}
 					name={name ?? `<${componentName}>`}
 					showInTimeline={showInTimeline ?? true}
 					controls={controls}
-					_remotionInternalDocumentationLink={`https://www.remotion.dev/docs/rough-notation/${documentationSlug}`}
+					documentationLink={`https://www.remotion.dev/docs/rough-notation/${documentationSlug}`}
 					_remotionInternalPremountDisplay={effectivePremountFor || null}
 					_remotionInternalPostmountDisplay={effectivePostmountFor || null}
 					_remotionInternalIsPremounting={premountingActive}

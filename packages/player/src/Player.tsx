@@ -12,6 +12,7 @@ import React, {
 import type {PreferredEffectBackend} from 'remotion';
 import type {
 	AnyZodObject,
+	AudioContextMode,
 	CompProps,
 	LogLevel,
 	PlaybackRateContextValue,
@@ -25,7 +26,6 @@ import type {BrowserMediaControlsBehavior} from './browser-mediasession.js';
 import {PlayerEmitterProvider} from './EmitterProvider.js';
 import type {RenderMuteButton} from './MediaVolumeSlider.js';
 import {PlaybackRangeContext} from './playback-range-context.js';
-import {playerCssClassname} from './player-css-classname.js';
 import type {PlayerRef, RenderCustomControls} from './player-methods.js';
 import type {
 	RenderFullscreenButton,
@@ -37,6 +37,7 @@ import type {RenderVolumeSlider} from './render-volume-slider.js';
 import {PLAYER_COMP_ID, SharedPlayerContexts} from './SharedPlayerContext.js';
 import type {TimelineSequenceObserver} from './timeline-sequence-observer-context.js';
 import {TimelineSequenceObserverContext} from './timeline-sequence-observer-context.js';
+import {usePlayerStyles} from './use-player-styles.js';
 import {acknowledgeRemotionLicenseMessage} from './use-remotion-license-acknowledge.js';
 import type {PropsIfHasProps} from './utils/props-if-has-props.js';
 import {validateInOutFrames} from './utils/validate-in-out-frame.js';
@@ -113,7 +114,11 @@ export type PlayerProps<
 	readonly sampleRate?: number;
 	readonly volumePersistenceKey?: string;
 	readonly initialVolume?: number;
-	readonly _experimentalKeepAudioContextAlive?: boolean;
+	/**
+	 * Controls whether the AudioContext stays running between plays.
+	 * @default 'suspend-when-idle'
+	 */
+	readonly audioContextMode?: AudioContextMode;
 } & CompProps<Props> &
 	PropsIfHasProps<Schema, Props>;
 
@@ -212,7 +217,7 @@ const PlayerFn = <
 		sampleRate = 48000,
 		volumePersistenceKey,
 		initialVolume,
-		_experimentalKeepAudioContextAlive = false,
+		audioContextMode = 'suspend-when-idle',
 		...componentProps
 	}: PlayerProps<Schema, Props>,
 	ref: RefObject<PlayerRef>,
@@ -258,11 +263,18 @@ const PlayerFn = <
 		),
 	);
 
-	const component = Internals.useLazyComponent({
+	const {
+		component: resolvedComponent,
+		renderingOwner,
+		isReplacingComponent,
+	} = Internals.useLazyComponentWithOwner({
 		compProps: componentProps,
 		componentName: 'Player',
 		noSuspense: Boolean(noSuspense),
-	}) as LazyExoticComponent<ComponentType<unknown>>;
+	});
+	const component = resolvedComponent as LazyExoticComponent<
+		ComponentType<unknown>
+	>;
 
 	validateInitialFrame({initialFrame, durationInFrames});
 
@@ -506,18 +518,7 @@ const PlayerFn = <
 		readIsPlaying,
 	]);
 
-	if (typeof window !== 'undefined') {
-		// eslint-disable-next-line react-hooks/rules-of-hooks
-		useLayoutEffect(() => {
-			// Inject CSS only on client, and also only after the Player has hydrated
-			Internals.CSSUtils.injectCSS(
-				Internals.CSSUtils.makeDefaultPreviewCSS(
-					`.${playerCssClassname(overrideInternalClassName)}`,
-					'#fff',
-				),
-			);
-		}, [overrideInternalClassName]);
-	}
+	usePlayerStyles(overrideInternalClassName ?? null, logLevel);
 
 	const playbackRange = useMemo(
 		() => ({inFrame: inFrame ?? null, outFrame: outFrame ?? null}),
@@ -553,9 +554,7 @@ const PlayerFn = <
 					audioLatencyHint={audioLatencyHint}
 					preferredEffectBackend={preferredEffectBackend}
 					sampleRate={sampleRate}
-					_experimentalKeepAudioContextAlive={
-						_experimentalKeepAudioContextAlive
-					}
+					audioContextMode={audioContextMode}
 					volumePersistenceKey={volumePersistenceKey}
 					initialVolume={initialVolume}
 					inputProps={actualInputProps}
@@ -570,6 +569,8 @@ const PlayerFn = <
 							loop={Boolean(loop)}
 							controls={Boolean(controls)}
 							errorFallback={errorFallback}
+							renderingOwner={renderingOwner}
+							isReplacingComponent={isReplacingComponent}
 							style={style}
 							inputProps={actualInputProps}
 							allowFullscreen={Boolean(allowFullscreen)}

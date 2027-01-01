@@ -33,6 +33,10 @@ export const TableOfContents: React.FC = () => {
 				<strong>addElementLibraryToStudio()</strong>
 				<div>Add an Element Library to a Studio project</div>
 			</TOCItem>
+			<TOCItem link="/docs/studio-protocol/enable-library-navigation">
+				<strong>enableLibraryNavigation()</strong>
+				<div>Enable Back and Forward in a library tab</div>
+			</TOCItem>
 			<TOCItem link="/docs/studio-protocol/subscribe-to-caption-style-selection">
 				<strong>subscribeToCaptionStyleSelection()</strong>
 				<div>Subscribe to your website’s selected caption style</div>

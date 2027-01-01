@@ -48,7 +48,7 @@ const openBankAt = async (src: string, timestamp: number) => {
 test.each([0, 1 / 30])(
 	'reuses a decoder before a delayed fractional first frame when starting at %s seconds',
 	async (initialTimestamp) => {
-		const mediaCache = makeMediaCache();
+		const mediaCache = makeMediaCache(false);
 		const NativeVideoDecoder = globalThis.VideoDecoder;
 		let decodersCreated = 0;
 		globalThis.VideoDecoder = new Proxy(NativeVideoDecoder, {
@@ -189,6 +189,7 @@ test('preview playback starts decoding at a millisecond-quantized WebM keyframe'
 	const cache = makePrewarmedVideoIteratorCache(
 		sink,
 		await track.getTimeResolution(),
+		() => null,
 	);
 	const iterator = await createVideoIterator(62 / 30, cache);
 
@@ -201,3 +202,22 @@ test('preview playback starts decoding at a millisecond-quantized WebM keyframe'
 		input.dispose();
 	}
 });
+
+// ffmpeg -f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 5 \
+//   -c:v libx264 -bf 0 -video_track_timescale 25 coarse-time-base.mp4
+test.each([0, 1 / 30])(
+	'selects the same 25 fps frame at 1/30s when the bank starts at %s seconds',
+	async (initialTimestamp) => {
+		const {bank, input} = await openBankAt(
+			'/coarse-time-base.mp4',
+			initialTimestamp,
+		);
+		try {
+			const frame = await bank.getFrameFromTimestamp(1 / 30, 30);
+			expect(frame?.timestamp).toBe(0);
+		} finally {
+			bank.prepareForDeletion('error', 'test');
+			input.dispose();
+		}
+	},
+);

@@ -3,11 +3,20 @@ export type {
 	SourceMutationGuard,
 } from './source-file-version';
 export {getConflictingOutputPaths} from './get-conflicting-output-paths';
+export {getConvertOutputPath} from './get-convert-output-path';
+export {
+	getHistoryEffectLabel,
+	getHistoryFieldLabel,
+	getHistoryInsertionLabel,
+	getHistoryItemLabel,
+	getHistoryKeyframeLabel,
+} from './history-labels';
+export {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
 export {
 	getPortableDownloadFilename,
 	validateStudioArtifactFilename,
 } from './validate-studio-artifact-filename';
-export {studioOperations} from './api-requests';
+export {studioOperations, type StudioOperationPolicy} from './api-requests';
 export {splitAnsi, stripAnsi} from './ansi';
 export type {TerminalId} from './terminal';
 export type {GitClientId} from './git-client';
@@ -21,11 +30,7 @@ export {
 	AddKeyframesRequest,
 	AddKeyframesResponse,
 	AddRenderRequest,
-	AddSequenceKeyframeRequest,
-	AddSequenceKeyframeResponse,
 	ApiRoutes,
-	ApplyVisualControlRequest,
-	ApplyVisualControlResponse,
 	BatchUpdateEffectKeyframeSettings,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
@@ -34,10 +39,12 @@ export {
 	CanUpdateSequencePropsRequest,
 	CancelRenderRequest,
 	CancelRenderResponse,
+	CaptionChanges,
 	CaptionPatch,
 	CompositionComponentInfoRequest,
 	CompositionComponentInfoResponse,
 	CompositionEditResponse,
+	CompositionRename,
 	ComponentProp,
 	ConvertFigmaClipboardToSvgRequest,
 	ConvertFigmaClipboardToSvgResponse,
@@ -70,6 +77,7 @@ export {
 	DuplicateNodesRequest,
 	DuplicateNodesRequestItem,
 	DuplicateNodesResponse,
+	MeasuredCanvasSize,
 	NodeWrapper,
 	UnwrapNodeRequest,
 	UnwrapNodeResponse,
@@ -203,12 +211,8 @@ export {
 	UpdateConfigResponse,
 	UpdateDefaultPropsRequest,
 	UpdateDefaultPropsResponse,
-	UpdateEffectKeyframeSettingsRequest,
-	UpdateEffectKeyframeSettingsResponse,
 	UpdateElementInstallTargetRequest,
 	UpdateElementInstallTargetResponse,
-	UpdateSequenceKeyframeSettingsRequest,
-	UpdateSequenceKeyframeSettingsResponse,
 	UnwrapFolderRequest,
 	type AddEffectKeyframe,
 	type AddSequenceKeyframe,
@@ -251,7 +255,10 @@ export {
 	getConfigFileChangeMessage,
 	type ConfigFileChangeType,
 } from './config-file-change';
-export {configMethodLifecycles} from './config-method-lifecycles';
+export {
+	browserStudioConfigSetters,
+	configMethodLifecycles,
+} from './config-method-lifecycles';
 export {
 	studioKeyboardShortcutActions,
 	type StudioKeyboardShortcut,
@@ -263,7 +270,10 @@ export {
 export {DEFAULT_BUFFER_STATE_DELAY_IN_MILLISECONDS} from './default-buffer-state-delay-in-milliseconds';
 export {
 	detectFileType,
+	getImageAssetType,
+	getImageFromHeader,
 	isImageFileType,
+	scanImageHeader,
 	type FileDimensions,
 	type FileType,
 	type ImageFileType,
@@ -318,7 +328,11 @@ export {
 	type SequencePropClipboardData,
 	type SequencePropClipboardDataParseResult,
 } from './sequence-prop-clipboard-data';
-export {EventSourceEvent} from './event-source-event';
+export type {
+	EventSourceEvent,
+	SourceHistoryEntry,
+	SourceHistorySnapshot,
+} from './event-source-event';
 export {formatBytes} from './format-bytes';
 export {getAllSchemaKeys, getAssetSchemaKeys} from './get-all-keys';
 export {getDefaultOutLocation} from './get-default-out-name';
@@ -358,6 +372,7 @@ export {
 } from './keyframe-easing-presets';
 export {
 	canEditEasingForInterpolationFunction,
+	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
 	getKeyframeInterpolationFunctionForSchemaField,
 	getKeyframeOutputTypeForSchemaField,
@@ -456,7 +471,6 @@ export {
 	getStylePropertyLonghandKeys,
 } from './style-property-relations';
 
-export type {VisualControlChange} from './codemods';
 export {
 	addKeyframeToPropStatus,
 	optimisticAddEffectKeyframe,
@@ -487,6 +501,7 @@ export {
 	stringifySequenceExpandedRowKey,
 	stringifySequenceSubscriptionKey,
 } from './stringify-sequence-subscription-key';
+export {elementLibraries, type ElementLibraryEntry} from './element-libraries';
 export {isUrl, normalizeHttpUrl} from './url';
 
 export {emptyCompositionComponent} from './empty-composition-component';

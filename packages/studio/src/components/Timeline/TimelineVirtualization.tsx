@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	defaultRangeExtractor,
 	type Range,
@@ -18,7 +19,7 @@ import type {TSequence} from 'remotion';
 import {TIMELINE_ITEM_BORDER_BOTTOM} from '../../helpers/timeline-layout';
 import {TimelineZoomActiveContext} from '../../state/timeline-zoom';
 import {MAX_TIMELINE_TRACKS_NOTICE_HEIGHT} from './MaxTimelineTracks';
-import {timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	getTimelineSeriesLayout,
 	type TimelineSceneRange,
@@ -62,7 +63,10 @@ const TimelineRowsRefContext = createContext<React.RefObject<
 > | null>(null);
 
 const getSelectionTrackKey = (selection: TimelineSelection): string | null => {
-	if (selection.type === 'guide') {
+	if (
+		selection.type === 'guide' ||
+		EditorInternals.isMarkerSelection(selection)
+	) {
 		return null;
 	}
 
@@ -79,6 +83,8 @@ export const TimelineVirtualizationProvider: React.FC<{
 		readonly sequences: readonly TSequence[];
 	};
 }> = ({children, hasBeenCut, isStill, timeline, layoutSnapshot}) => {
+	const {timelineVerticalScroll} = useTimelineRefs();
+
 	const isZooming = useContext(TimelineZoomActiveContext);
 	const compactSeries = useCompactSeries();
 	const representativeTracks = useMemo(
@@ -262,7 +268,7 @@ export const TimelineVirtualizationProvider: React.FC<{
 			resizeObserver?.disconnect();
 			element?.removeEventListener('scroll', update);
 		};
-	}, [hasSharedRows, isZooming]);
+	}, [hasSharedRows, isZooming, timelineVerticalScroll]);
 	const groupsRef = useRef(layout.groups);
 	groupsRef.current = layout.groups;
 	const timelineRef = useRef(timeline);
@@ -295,7 +301,7 @@ export const TimelineVirtualizationProvider: React.FC<{
 	);
 	const getScrollElement = useCallback(
 		() => timelineVerticalScroll.current,
-		[],
+		[timelineVerticalScroll],
 	);
 
 	const virtualizer = useVirtualizer({
@@ -404,6 +410,7 @@ export const TimelineVirtualizationProvider: React.FC<{
 		selectedItems,
 		trackHeights,
 		virtualizer,
+		timelineVerticalScroll,
 	]);
 
 	useEffect(() => {
@@ -443,7 +450,7 @@ export const TimelineVirtualizationProvider: React.FC<{
 			scrollElement.removeEventListener('touchstart', cancelPendingReveal);
 			scrollElement.removeEventListener('pointerdown', onPointerDown);
 		};
-	}, [consumeRevealRequest, revealRequest]);
+	}, [consumeRevealRequest, revealRequest, timelineVerticalScroll]);
 
 	const virtualGroups = virtualizer.getVirtualItems();
 	const virtualItems = useMemo(() => {
@@ -500,6 +507,7 @@ export const TimelineVirtualizationProvider: React.FC<{
 		layoutSnapshot,
 		verticalRenderWindow,
 		virtualGroups,
+		timelineVerticalScroll,
 	]);
 	const value = useMemo(
 		(): TimelineVirtualizationContextValue => ({

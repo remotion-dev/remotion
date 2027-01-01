@@ -5,6 +5,7 @@ export const defaultCodingAgentIds = [
 	'cursor',
 	'copilot',
 	'claude-code',
+	'antigravity',
 ] as const;
 
 export type DefaultCodingAgent = (typeof defaultCodingAgentIds)[number];

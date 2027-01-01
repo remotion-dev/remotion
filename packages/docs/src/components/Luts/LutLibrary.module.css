@@ -1,0 +1,14 @@
+.original {
+	clip-path: inset(0 50% 0 0);
+}
+
+.divider {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	width: 1px;
+	transform: translateX(-50%);
+	background: white;
+	pointer-events: none;
+}

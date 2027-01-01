@@ -5,7 +5,6 @@ import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sor
 import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 import type {createCanvasDragPreview} from '../canvas-drag-preview';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import {getTimelineKeyframeDragKey} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
@@ -133,7 +132,8 @@ export const finishKeyframePreview = ({
 
 			if (!frames.has(target.sourceFrame))
 				missing.add(
-					getTimelineKeyframeDragKey({
+					getTimelineSelectionKey({
+						type: 'keyframe',
 						nodePathInfo: target.nodePathInfo,
 						frame: target.displayFrame,
 					}),
@@ -143,11 +143,12 @@ export const finishKeyframePreview = ({
 		const originals = previous.filter(Internals.truthy);
 		const hasMissingSelection = originals.some((selection) => {
 			if (selection.type === 'keyframe')
-				return missing.has(getTimelineKeyframeDragKey(selection));
+				return missing.has(getTimelineSelectionKey(selection));
 			if (selection.type === 'easing')
 				return [selection.fromFrame, selection.toFrame].some((frame) =>
 					missing.has(
-						getTimelineKeyframeDragKey({
+						getTimelineSelectionKey({
+							type: 'keyframe',
 							nodePathInfo: selection.nodePathInfo,
 							frame,
 						}),

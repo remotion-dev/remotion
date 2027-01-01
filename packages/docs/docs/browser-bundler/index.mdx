@@ -5,7 +5,7 @@ title: '@remotion/browser-bundler'
 crumb: '@remotion/browser-bundler'
 ---
 
-# @remotion/browser-bundler<AvailableFrom v="4.0.527" />
+# @remotion/browser-bundler
 
 Compile a virtual Remotion project in the browser and use a registered [composition](/docs/composition) in your own UI, such as a [`<Player>`](/docs/player/player).
 
@@ -75,7 +75,7 @@ export default nextConfig;
 
 If other pages are served without these headers, use full-page navigation when entering or leaving this route. Next.js client-side navigation does not change the current document's cross-origin isolation. A normal `<a>` link performs a full-page navigation.
 
-#### Serving the compiler as static files<AvailableFrom v="4.0.529" />
+#### Serving the compiler as static files
 
 The recommended setup works with Turbopack and webpack, in the App Router and the Pages Router: copy the compiler assets into `public/` and point [`workerUrl`](/docs/browser-bundler/create-browser-bundler#workerurl) at them. The worker resolves its WebAssembly binary and supporting worker relative to its own URL, so the Next.js bundler does not process them.
 
@@ -307,7 +307,7 @@ The virtual project has no `public/` asset mapping or public-file persistence. [
 
 Compiling does not automatically replace an existing Player component. You own recompilation triggers, loading and resolving the new bundle, handling stale results and errors, and updating playback.
 
-For state-preserving edits, enable [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) and apply bundles with [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime). Use an isolated preview with development React and [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) to keep the composition registration tree mounted alongside the Player. This uses Rspack hot updates and React Fast Refresh rather than evaluating and remounting a fresh Player on each edit.
+For state-preserving edits, enable [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh) and apply bundles with [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime). Use an isolated preview with development React and select the composition with [`runtime.selectComposition()`](/docs/browser-bundler/create-browser-bundle-runtime#selectcomposition), which keeps the composition registration tree mounted alongside the Player. This uses Rspack hot updates and React Fast Refresh rather than evaluating and remounting a fresh Player on each edit.
 
 Coalesce pending source edits before compilation, but apply every successfully compiled Fast Refresh bundle in order. Discarding compiled updates breaks the hot-update chain.
 

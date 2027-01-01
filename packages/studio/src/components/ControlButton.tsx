@@ -3,8 +3,6 @@ import {LIGHT_TEXT} from '../helpers/colors';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 
-export const CONTROL_BUTTON_PADDING = 6;
-
 export const ControlButton = (
 	props: Omit<
 		React.ButtonHTMLAttributes<HTMLButtonElement>,

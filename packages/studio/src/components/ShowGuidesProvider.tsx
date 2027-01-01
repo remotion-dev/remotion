@@ -12,6 +12,7 @@ import {
 	loadEditorShowGuidesOption,
 	loadGuidesList,
 	persistEditorShowGuidesOption,
+	replaceGuide,
 } from '../state/editor-guides';
 
 export const ShowGuidesProvider: React.FC<{
@@ -26,16 +27,21 @@ export const ShowGuidesProvider: React.FC<{
 		guidesListRef.current = next;
 		setGuidesListState(next);
 	}, []);
-	const [draggingGuideId, setDraggingGuideId] = useState<string | null>(null);
-	const moveGuidePointerRef = useRef<((event: PointerEvent) => void) | null>(
-		null,
+	const cancelGuidePreview = useCallback(
+		(guideId: string) => {
+			const savedGuides = loadGuidesList();
+			const index = savedGuides.findIndex((guide) => guide.id === guideId);
+			setGuidesList((guides) =>
+				replaceGuide(guides, guideId, savedGuides[index] ?? null, index),
+			);
+		},
+		[setGuidesList],
 	);
+	const [draggingGuideId, setDraggingGuideId] = useState<string | null>(null);
 	const [hoveredGuideId, setHoveredGuideId] = useState<string | null>(null);
 	const [editorShowGuides, setEditorShowGuidesState] = useState(() =>
 		loadEditorShowGuidesOption(),
 	);
-	const shouldCreateGuideRef = useRef(false);
-	const shouldDeleteGuideRef = useRef(false);
 
 	const setEditorShowGuides = useCallback(
 		(newValue: (prevState: boolean) => boolean) => {
@@ -55,11 +61,9 @@ export const ShowGuidesProvider: React.FC<{
 			guidesList,
 			guidesListRef,
 			setGuidesList,
+			cancelGuidePreview,
 			draggingGuideId,
-			moveGuidePointerRef,
 			setDraggingGuideId,
-			shouldCreateGuideRef,
-			shouldDeleteGuideRef,
 			hoveredGuideId,
 			setHoveredGuideId,
 		};
@@ -68,6 +72,7 @@ export const ShowGuidesProvider: React.FC<{
 		setEditorShowGuides,
 		guidesList,
 		setGuidesList,
+		cancelGuidePreview,
 		draggingGuideId,
 		hoveredGuideId,
 	]);

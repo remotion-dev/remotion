@@ -46,17 +46,16 @@ export const useConfirmationDialog = (): ConfirmationDialogFunction => {
 				};
 
 				const id = String(Math.random());
-				setSelectedModal((current) => ({
+				setSelectedModal({
 					type: 'confirmation-dialog',
 					id,
-					library: current?.type === 'element-library' ? current : null,
 					title: options.title,
 					message: options.message,
 					confirmLabel: options.confirmLabel ?? 'Continue',
 					cancelLabel: options.cancelLabel ?? 'Cancel',
 					onConfirm: () => settle(true),
 					onCancel: () => settle(false),
-				}));
+				});
 			});
 		},
 		[setSelectedModal],
@@ -72,10 +71,10 @@ export const ConfirmationDialog: React.FC<{
 	const closeCurrentModal = useCallback(() => {
 		setSelectedModal((modal) =>
 			modal?.type === 'confirmation-dialog' && modal.id === state.id
-				? state.library
+				? null
 				: modal,
 		);
-	}, [setSelectedModal, state.id, state.library]);
+	}, [setSelectedModal, state.id]);
 
 	const settle = useCallback(
 		(confirmed: boolean) => {

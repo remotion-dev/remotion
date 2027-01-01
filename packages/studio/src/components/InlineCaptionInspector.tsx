@@ -1,5 +1,5 @@
 import type {Caption} from '@remotion/captions';
-import type {CaptionPatch} from '@remotion/studio-shared';
+import type {CaptionChanges, CaptionPatch} from '@remotion/studio-shared';
 import React, {
 	useCallback,
 	useContext,
@@ -28,10 +28,27 @@ const serializeCaptions = (captions: Caption[]): string => {
 const getCaptionPatches = ({
 	previous,
 	next,
+	deletedIndex,
 }: {
 	previous: Caption[];
 	next: Caption[];
+	deletedIndex: number | null;
 }): CaptionPatch[] | null => {
+	if (deletedIndex !== null) {
+		const before = previous[deletedIndex];
+		if (!before || previous.length !== next.length + 1) {
+			return null;
+		}
+
+		return [
+			{
+				type: 'delete',
+				index: deletedIndex,
+				before: {...before, pageBreakAfter: before.pageBreakAfter ?? null},
+			},
+		];
+	}
+
 	if (previous.length !== next.length && previous.length + 1 !== next.length) {
 		return null;
 	}
@@ -53,7 +70,7 @@ const getCaptionPatches = ({
 				return null;
 			}
 
-			const changes: CaptionPatch['changes'] = {};
+			const changes: CaptionChanges = {};
 			if (before.text !== after.text) {
 				changes.text = after.text;
 			}
@@ -80,6 +97,7 @@ const getCaptionPatches = ({
 
 			return [
 				{
+					type: 'split',
 					index,
 					before: {
 						...before,
@@ -104,7 +122,7 @@ const getCaptionPatches = ({
 			return null;
 		}
 
-		const changes: CaptionPatch['changes'] = {};
+		const changes: CaptionChanges = {};
 		if (before.text !== after.text) {
 			changes.text = after.text;
 		}
@@ -115,13 +133,13 @@ const getCaptionPatches = ({
 
 		if (Object.keys(changes).length > 0) {
 			patches.push({
+				type: 'update',
 				index,
 				before: {
 					...before,
 					pageBreakAfter: before.pageBreakAfter ?? null,
 				},
 				changes,
-				insertAfter: null,
 			});
 		}
 	}
@@ -208,10 +226,11 @@ export const InlineCaptionInspector: React.FC<{
 	}, [clearDragOverrides, nodePath]);
 
 	const saveCaptions = useCallback(
-		(nextCaptions: Caption[]) => {
+		(nextCaptions: Caption[], deletedIndex: number | null) => {
 			const patches = getCaptionPatches({
 				previous: savedCaptions.current,
 				next: nextCaptions,
+				deletedIndex,
 			});
 			setDraftCaptions(nextCaptions);
 
@@ -234,8 +253,7 @@ export const InlineCaptionInspector: React.FC<{
 				nextCaptions,
 				setPropStatuses,
 				clientId,
-				undoLabel: 'Update captions',
-				redoLabel: 'Update captions again',
+				actionLabel: deletedIndex === null ? 'Caption Edit' : 'Delete Caption',
 			});
 			clearDragOverrides(nodePath);
 		},
@@ -274,12 +292,12 @@ export const InlineCaptionInspector: React.FC<{
 						schema: controls.schema,
 					},
 				],
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				setPropStatuses,
 				clientId,
-				undoLabel: 'Import captions',
-				redoLabel: 'Import captions again',
+				actionLabel: 'Caption Import',
 			});
 			clearDragOverrides(nodePath);
 		},

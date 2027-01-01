@@ -121,7 +121,7 @@ test('resolves default props from the registration file the client sends', async
 			result: {
 				canUpdate: false,
 				reason:
-					'Could not find or extract defaultProps for composition "Computed"',
+					'defaultProps calls makeProps(). Pass plain values inline and move calculations into the component.',
 			},
 			compositionFile: files.other,
 		});
@@ -135,7 +135,7 @@ test('resolves default props from the registration file the client sends', async
 			result: {
 				canUpdate: false,
 				reason:
-					'Could not determine which file registers this composition, checked the root file: Could not find or extract defaultProps for composition "TitlePanel"',
+					'Studio checked the root file because it couldn’t locate the registration file. Studio couldn’t find a registration with the literal ID “TitlePanel”. Give each composition or still its own string ID.',
 			},
 			compositionFile: files.root,
 		});
@@ -202,7 +202,9 @@ test('saving default props only writes and undoes the registering file', async (
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);
 		expect(readFileSync(files.other, 'utf-8')).toBe(otherContents);
 
-		const undoResponse = await undoHandler(handlerOptions({}));
+		const undoResponse = await undoHandler(
+			handlerOptions({expectedEntryId: getUndoStack().at(-1)!.id}),
+		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(files.showcase, 'utf-8')).toBe(showcaseContents);
 		expect(readFileSync(files.root, 'utf-8')).toBe(rootContents);
@@ -272,7 +274,7 @@ test('keeps each client subscribed to its own default-props file', async () => {
 					result: {
 						canUpdate: false,
 						reason:
-							'Could not find or extract defaultProps for composition "TitlePanel"',
+							'Studio couldn’t find a registration with the literal ID “TitlePanel”. Give each composition or still its own string ID.',
 					},
 				},
 			},

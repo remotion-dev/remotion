@@ -1,20 +1,20 @@
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
-import {getCanvasSelectionItemKey, type CanvasSelectionItem} from './selection';
+import {getEditorSelectionItemKey, type EditorSelectionItem} from './selection';
 
 /** The sequences to move when a timeline drag starts on a sequence. */
-export const getCanvasSequenceReorderSelection = ({
+export const getEditorSequenceReorderSelection = ({
 	draggedItem,
 	selectedItems,
 }: {
-	readonly draggedItem: Extract<CanvasSelectionItem, {type: 'sequence'}>;
-	readonly selectedItems: readonly CanvasSelectionItem[];
+	readonly draggedItem: Extract<EditorSelectionItem, {type: 'sequence'}>;
+	readonly selectedItems: readonly EditorSelectionItem[];
 }): readonly SequenceNodePathInfo[] => {
-	const draggedKey = getCanvasSelectionItemKey(draggedItem);
+	const draggedKey = getEditorSelectionItemKey(draggedItem);
 	if (
 		selectedItems.length < 2 ||
 		selectedItems.some((item) => item.type !== 'sequence') ||
 		!selectedItems.some(
-			(item) => getCanvasSelectionItemKey(item) === draggedKey,
+			(item) => getEditorSelectionItemKey(item) === draggedKey,
 		)
 	) {
 		return [draggedItem.nodePathInfo];
@@ -26,7 +26,7 @@ export const getCanvasSequenceReorderSelection = ({
 };
 
 /** The insertion index after the selected siblings have been removed. */
-export const getCanvasSequenceReorderInsertionIndex = ({
+export const getEditorSequenceReorderInsertionIndex = ({
 	sourceIndexes,
 	targetIndex,
 	position,

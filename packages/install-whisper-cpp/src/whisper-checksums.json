@@ -1,0 +1,19 @@
+{
+	"version": "1.5.5",
+	"url": "https://remotion-ffmpeg-binaries.s3.eu-central-1.amazonaws.com/whisper-bin-x64-1-5-5.zip",
+	"sha256": "f12a4ac0c70c5ce5b01930972324a6c30790d44726d3a2833ae8648b74adf471",
+	"files": {
+		"SDL2.dll": "de23db1694a3c7a4a735e7ecd3d214b2023cc2267922c6c35d30c7fc7370d677",
+		"bench.exe": "23a9dcb2b67fe295073c7432b63657c8df5a13ca1a52444d4fbd55b8779aaf50",
+		"command.exe": "219fe2c8b06f32640b15e508fe9e827ad3187bd41574ae963efe7257d882de2c",
+		"lsp.exe": "6674a448e683b1fbf5bb321b64a04cd191f643c7db0491f9a4930105dcc47ed9",
+		"main.exe": "b1860354e61da085676401636922eec941407faf589688f17e97aa9c70cd33f8",
+		"quantize.exe": "e09cdc04d0d612cf4fc44d37ff9f2607d713e1363d9556df91fc67fe9e964e45",
+		"server.exe": "966b507c86d487b850dbff018373c35f4e8acce8cbd709aa17e6c14d8f45c9cb",
+		"stream.exe": "9a1e603e50f795d96b37b7987f96091ece2c02033fc3df55b4a1d3548054a291",
+		"talk-llama.exe": "8cf619056137627fdc57124eec91c041b9e69abdba34f830b7d373fb644861aa",
+		"talk.exe": "e82d4d17649d08c8283c40055412f72f97000e1a25d3e1125a483c592d8edf8c",
+		"wchess.exe": "4d4cadb591277a63e7167c18a7d004401b96a2a3fa8008f1bebb8f79dd1754fa",
+		"whisper.dll": "f564bc8b35310a0c3221f570c0264e04567380acc24c31510f44e1ddcf51ab65"
+	}
+}

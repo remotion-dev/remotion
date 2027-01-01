@@ -16,8 +16,8 @@ import {subscribeToSequenceProps} from '../preview-server/routes/subscribe-to-se
 import {unsubscribeClientSequencePropsWatchers} from '../preview-server/sequence-props-watchers';
 import {
 	clearUndoStackForTests,
-	popRedo,
-	popUndo,
+	getUndoStack,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -180,7 +180,8 @@ test('deleting a JSX node broadcasts node path mutations for all clients', async
 		).toBe(false);
 
 		events.length = 0;
-		const undoResponse = popUndo();
+		const entryId = getUndoStack().at(-1)!.id;
+		const undoResponse = replaySourceHistory('undo', entryId);
 		if (!undoResponse.success || undoResponse.nodePathMutation === null) {
 			throw new Error('Expected undo to include a node path mutation');
 		}
@@ -223,11 +224,11 @@ test('deleting a JSX node broadcasts node path mutations for all clients', async
 		]);
 		expect(mutationBroadcastFileContents).toEqual([
 			interactiveSiblings,
-			output,
+			interactiveSiblings,
 		]);
 
 		events.length = 0;
-		const redoResponse = popRedo();
+		const redoResponse = replaySourceHistory('redo', entryId);
 		if (!redoResponse.success || redoResponse.nodePathMutation === null) {
 			throw new Error('Expected redo to include a node path mutation');
 		}
@@ -245,8 +246,8 @@ test('deleting a JSX node broadcasts node path mutations for all clients', async
 		]);
 		expect(mutationBroadcastFileContents).toEqual([
 			interactiveSiblings,
-			output,
 			interactiveSiblings,
+			output,
 		]);
 	} finally {
 		unsubscribeClientSequencePropsWatchers(clientId);

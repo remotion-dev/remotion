@@ -3,7 +3,7 @@ export const observeHover = ({
 	onHoverChange,
 }: {
 	element: HTMLElement;
-	onHoverChange: (hovered: boolean) => void;
+	onHoverChange: (hovered: boolean, event: PointerEvent | null) => void;
 }): (() => void) => {
 	const {ownerDocument} = element;
 	const ownerWindow = ownerDocument.defaultView;
@@ -18,7 +18,7 @@ export const observeHover = ({
 		hovered = false;
 		globalListeners?.abort();
 		globalListeners = null;
-		onHoverChange(false);
+		onHoverChange(false, null);
 	};
 
 	const onVisibilityChange = () => {
@@ -62,14 +62,17 @@ export const observeHover = ({
 			onVisibilityChange,
 			options,
 		);
-		ownerWindow?.addEventListener('blur', onLeave, options);
+		// Avoid capturing blur when focus moves between controls in the window.
+		ownerWindow?.addEventListener('blur', onLeave, {
+			signal: globalListeners.signal,
+		});
 		// remotion.new forwards iframe exits when the inner leave is lost.
 		ownerWindow?.addEventListener(
 			'remotion-browser-studio-pointerleave',
 			onLeave,
 			options,
 		);
-		onHoverChange(true);
+		onHoverChange(true, event);
 	};
 
 	element.addEventListener('pointerenter', onPointerEnter);

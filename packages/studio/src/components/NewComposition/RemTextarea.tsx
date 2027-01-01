@@ -6,7 +6,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {INPUT_BACKGROUND, WHITE} from '../../helpers/colors';
+import {INPUT_BACKGROUND, LIGHT_TEXT, WHITE} from '../../helpers/colors';
 import {INPUT_HOVER_CLASS_NAME} from '../../helpers/hoverable';
 import {useZIndex} from '../../state/z-index';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
@@ -26,7 +26,6 @@ type Props = React.DetailedHTMLProps<
 
 const inputBaseStyle: React.CSSProperties = {
 	padding: `${INPUT_HORIZONTAL_PADDING}px 10px`,
-	color: WHITE,
 	borderStyle: 'solid',
 	borderWidth: 1,
 	fontSize: 14,
@@ -56,12 +55,13 @@ const RemTextareaFRFunction: React.ForwardRefRenderFunction<
 		return {
 			backgroundColor: INPUT_BACKGROUND,
 			...inputBaseStyle,
+			color: props.readOnly ? LIGHT_TEXT : WHITE,
 			...(small ? compactInputStyle : null),
 			width: '100%',
 			borderColor: getInputBorderColor({isFocused, status}),
 			...(props.style ?? {}),
 		};
-	}, [isFocused, props.style, small, status]);
+	}, [isFocused, props.readOnly, props.style, small, status]);
 
 	useEffect(() => {
 		if (!inputRef.current) {
@@ -82,6 +82,10 @@ const RemTextareaFRFunction: React.ForwardRefRenderFunction<
 
 			if (e.code === 'Escape') {
 				inputRef.current.blur();
+				return;
+			}
+
+			if (current.readOnly) {
 				return;
 			}
 
@@ -134,7 +138,7 @@ const RemTextareaFRFunction: React.ForwardRefRenderFunction<
 			ref={inputRef}
 			tabIndex={tabIndex}
 			{...props}
-			className={`${VERTICAL_SCROLLBAR_CLASSNAME} ${INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`}
+			className={`${VERTICAL_SCROLLBAR_CLASSNAME} ${props.readOnly ? '' : INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`}
 			style={style}
 		/>
 	);

@@ -76,7 +76,6 @@ export const ClientRenderQueueProcessor: React.FC = () => {
 					mediaCacheSizeInBytes: job.mediaCacheSizeInBytes,
 					preferredEffectBackend: job.preferredEffectBackend,
 					logLevel: job.logLevel,
-					licenseKey: job.licenseKey ?? undefined,
 					scale: job.scale,
 					signal,
 					onArtifact,
@@ -150,6 +149,7 @@ export const ClientRenderQueueProcessor: React.FC = () => {
 				},
 				outputTarget: null,
 				licenseKey: job.licenseKey ?? undefined,
+				isProduction: false,
 				pageResponsiveness: job.pageResponsiveness,
 				allowHtmlInCanvas: job.allowHtmlInCanvas,
 			});

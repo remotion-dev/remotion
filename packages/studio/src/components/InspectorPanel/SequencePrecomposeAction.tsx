@@ -7,11 +7,7 @@ import {FilmIcon} from '../../icons/video';
 import {SetSelectedModalContext} from '../../state/modals';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {precomposeJsxNodes} from '../precompose-jsx-nodes-api';
-import {
-	getCurrentDimensions,
-	getCurrentDuration,
-	getCurrentFps,
-} from '../Timeline/imperative-state';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {InspectorQuickAction} from './common';
 
@@ -31,6 +27,9 @@ export const SequencePrecomposeAction: React.FC<{
 	}[];
 	readonly sourceActionsDisabled: boolean;
 }> = ({targets, sourceActionsDisabled}) => {
+	const {getCurrentDimensions, getCurrentFps, getCurrentDuration} =
+		useTimelineRefs();
+
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const {compositions, canvasContent} = useContext(
 		Internals.CompositionManager,
@@ -92,6 +91,7 @@ export const SequencePrecomposeAction: React.FC<{
 		}
 
 		const request = {
+			mode: 'check' as const,
 			nodes,
 			compositionFile,
 			compositionId,
@@ -101,8 +101,6 @@ export const SequencePrecomposeAction: React.FC<{
 				fps: getCurrentFps(),
 				durationInFrames: getCurrentDuration(),
 			},
-			name: null,
-			dryRun: false,
 		};
 
 		const uniqueSourceNodes =
@@ -123,7 +121,7 @@ export const SequencePrecomposeAction: React.FC<{
 		}
 
 		setBusy(true);
-		precomposeJsxNodes({...request, dryRun: true})
+		precomposeJsxNodes(request)
 			.then((result) => {
 				if (!result.success) {
 					showNotification(result.reason, 4000);
@@ -156,6 +154,9 @@ export const SequencePrecomposeAction: React.FC<{
 		hasTransition,
 		setSelectedModal,
 		targets,
+		getCurrentDimensions,
+		getCurrentDuration,
+		getCurrentFps,
 	]);
 
 	if (!canChangeSource || hasConnectedComposition || targets.length === 0) {

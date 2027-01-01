@@ -101,49 +101,33 @@ injectCSS(`
   .__remotion-vertical-scrollbar::-webkit-scrollbar {
       width: 6px;
   }
-  .__remotion-vertical-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.0);
-  }
-  .__remotion-vertical-scrollbar:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.6);
-  }
-  .__remotion-vertical-scrollbar:hover::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(0, 0, 0, 1);
-  }
-
-
   .__remotion-horizontal-scrollbar::-webkit-scrollbar {
     height: 6px;
   }
+  .__remotion-vertical-scrollbar::-webkit-scrollbar-thumb,
   .__remotion-horizontal-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.0);
+    background-color: var(--remotion-scrollbar-thumb, transparent);
   }
+  .__remotion-vertical-scrollbar:hover::-webkit-scrollbar-thumb,
   .__remotion-horizontal-scrollbar:hover::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.6);
+    background-color: var(--remotion-scrollbar-thumb-hover, rgba(0, 0, 0, 0.6));
   }
+  .__remotion-vertical-scrollbar:hover::-webkit-scrollbar-thumb:hover,
   .__remotion-horizontal-scrollbar:hover::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(0, 0, 0, 1);
+    background-color: var(--remotion-scrollbar-thumb-highlight, black);
   }
 
 
   @-moz-document url-prefix() {
-    .__remotion-vertical-scrollbar {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 0.6) rgba(0, 0, 0, 0);
-    }
-
-    .__remotion-vertical-scrollbar:hover {
-      scrollbar-color: rgba(0, 0, 0, 1) rgba(0, 0, 0, 0);
-    }
-
+    .__remotion-vertical-scrollbar,
     .__remotion-horizontal-scrollbar {
       scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 0.6) rgba(0, 0, 0, 0);
+      scrollbar-color: var(--remotion-scrollbar-thumb, rgba(0, 0, 0, 0.6)) transparent;
     }
 
+    .__remotion-vertical-scrollbar:hover,
     .__remotion-horizontal-scrollbar:hover {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 1) rgba(0, 0, 0, 0);
+      scrollbar-color: var(--remotion-scrollbar-thumb-hover, black) transparent;
     }
   }
 

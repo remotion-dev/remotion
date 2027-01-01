@@ -1,7 +1,7 @@
-import React from 'react';
 import {AbsoluteFill} from 'remotion';
 
-const Component: React.FC = () => {
+export const RotatedCards = ({textured}: {readonly textured: boolean}) => {
+	const backgroundImage = textured ? 'linear-gradient(red, red)' : 'none';
 	return (
 		<AbsoluteFill
 			style={{
@@ -18,6 +18,7 @@ const Component: React.FC = () => {
 					width: 100,
 					height: 100,
 					backgroundColor: 'red',
+					backgroundImage,
 					transform: 'rotateY(45deg) rotateX(30deg)',
 				}}
 			/>
@@ -27,6 +28,7 @@ const Component: React.FC = () => {
 					width: 100,
 					height: 100,
 					backgroundColor: 'red',
+					backgroundImage,
 					transform: 'scaleX(-1) rotateY(10deg) rotateX(20deg)',
 				}}
 			/>
@@ -36,6 +38,7 @@ const Component: React.FC = () => {
 					width: 100,
 					height: 100,
 					backgroundColor: 'red',
+					backgroundImage,
 					transform: 'rotateY(90deg)',
 				}}
 			/>
@@ -44,7 +47,7 @@ const Component: React.FC = () => {
 };
 
 export const threeDTransformOutOfBounds = {
-	component: Component,
+	component: () => <RotatedCards textured={false} />,
 	id: 'three-d-transform-out-of-bounds',
 	width: 200,
 	height: 200,

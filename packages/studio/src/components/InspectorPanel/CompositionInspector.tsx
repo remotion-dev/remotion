@@ -9,19 +9,20 @@ import React, {
 } from 'react';
 import type {_InternalTypes} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {CloudDownloadIcon} from '../../icons/cloud-download';
 import {FontFileIcon} from '../../icons/font';
 import {PicIcon} from '../../icons/frame';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
-import {VisualControlsContext} from '../../visual-controls/VisualControls';
-import {DefaultPropsEditor} from '../DefaultPropsEditor';
+import {ActivePanelContext} from '../../state/editor-panels';
+import {SetSelectedModalContext} from '../../state/modals';
+import {fixLinkClassName} from '../fix-link-style';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
+import {WarningTriangle} from '../NewComposition/ValidationMessage';
 import {ObserveDefaultPropsContext} from '../ObserveDefaultPropsContext';
 import {
+	DataEditor,
 	type DataEditorMode,
 	useDataEditorWarnings,
 	useDataEditorWarningVisibility,
@@ -34,8 +35,8 @@ import type {UpdaterFunction} from '../RenderModal/SchemaEditor/ZodSwitch';
 import {WarningIndicatorButton} from '../RenderModal/WarningIndicatorButton';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
+import {getCachedResolvedStack} from '../Timeline/use-resolved-stack';
 import {useDownloadProject} from '../use-download-project';
-import {VisualControlsContent} from '../VisualControls/VisualControlsContent';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {CollapsibleInspectorSectionHeader} from './CollapsibleInspectorSectionHeader';
 import {
@@ -49,13 +50,16 @@ import {
 	largeInspectorActionIconStyle,
 } from './common';
 import {CompositionInspectorHeader} from './CompositionInspectorHeader';
+import {CompositionMarkersSection} from './CompositionMarkersSection';
 import {CompositionMetadata} from './CompositionMetadata';
 import {ElementLibraryButton} from './ElementLibraryButton';
 import {
 	compositionDefaultPropsSection,
-	defaultPropsWarningContainer,
+	computedDefaultPropsFix,
+	computedDefaultPropsIcon,
+	computedDefaultPropsLabel,
+	computedDefaultPropsRow,
 	inspectorOverviewSection,
-	scrollableContainer,
 	sectionHeaderRow,
 } from './styles';
 import {useCompositionActions} from './use-composition-actions';
@@ -178,7 +182,7 @@ const CompositionActions: React.FC = () => {
 	);
 };
 
-const CompositionDefaultPropsSection: React.FC<{
+export const CompositionDefaultPropsSection: React.FC<{
 	readonly composition: _InternalTypes['AnyComposition'];
 	readonly currentDefaultProps: Record<string, unknown>;
 	readonly readOnlyStudio: boolean;
@@ -186,15 +190,17 @@ const CompositionDefaultPropsSection: React.FC<{
 }> = ({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
 	const z = useZodIfPossible();
 	const zodTypes = useZodTypesIfPossible();
-	const canSaveDefaultProps = useContext(ObserveDefaultPropsContext);
+	const cannotSaveReason = useContext(ObserveDefaultPropsContext);
+	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const [defaultPropsMode, setDefaultPropsMode] =
 		useState<DataEditorMode>('schema');
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
 		'composition-default-props',
 	);
 	const pendingScroll = useRef<(() => void) | null>(null);
+	const activePanel = useContext(ActivePanelContext);
 	useImperativeHandle(
-		expandDefaultPropsEditorRef,
+		activePanel ? expandDefaultPropsEditorRef : null,
 		() => (onExpanded) => {
 			if (expanded) {
 				onExpanded();
@@ -257,17 +263,16 @@ const CompositionDefaultPropsSection: React.FC<{
 	}, [schema]);
 	const {setShowWarning, showWarning} = useDataEditorWarningVisibility();
 	const {warnings: defaultPropsWarnings} = useDataEditorWarnings({
-		canSaveDefaultProps: canSaveDefaultProps?.canSaveDefaultProps ?? null,
 		defaultProps: currentDefaultProps,
 		mode: defaultPropsMode,
 		propsEditType: 'default-props',
-		showCannotSaveDefaultPropsWarning:
-			canShowDefaultPropsSection && !readOnlyStudio,
 	});
 
 	if (!canShowDefaultPropsSection) {
 		return null;
 	}
+
+	const hasComputedDefaultProps = !readOnlyStudio && cannotSaveReason !== null;
 
 	return (
 		<div style={compositionDefaultPropsSection}>
@@ -298,16 +303,46 @@ const CompositionDefaultPropsSection: React.FC<{
 				/>
 			</InspectorSectionHeader>
 			<InspectorSectionBody expanded={expanded} keepMounted paddingBottom={8}>
-				{defaultPropsWarnings.length > 0 && showWarning ? (
-					<div style={defaultPropsWarningContainer}>
-						<InspectorDefaultPropsWarnings warnings={defaultPropsWarnings} />
+				{hasComputedDefaultProps ? (
+					<div style={computedDefaultPropsRow}>
+						<WarningTriangle aria-hidden style={computedDefaultPropsIcon} />
+						<span style={computedDefaultPropsLabel}>
+							Editing here is disabled
+						</span>
+						<button
+							type="button"
+							aria-haspopup="dialog"
+							onClick={() => {
+								const location = getCachedResolvedStack(composition.stack);
+								setSelectedModal({
+									type: 'fix-computed-default-props',
+									compositionId,
+									reason: cannotSaveReason,
+									location:
+										location?.source && location.line !== null
+											? {
+													source: location.source,
+													line: location.line,
+													column: location.column ?? 0,
+												}
+											: null,
+								});
+							}}
+							className={fixLinkClassName}
+							style={computedDefaultPropsFix}
+						>
+							Fix
+						</button>
 					</div>
 				) : null}
-				<DefaultPropsEditor
+				{defaultPropsWarnings.length > 0 && showWarning ? (
+					<InspectorDefaultPropsWarnings warnings={defaultPropsWarnings} />
+				) : null}
+				<DataEditor
 					key={composition.id}
 					unresolvedComposition={composition}
 					defaultProps={currentDefaultProps}
-					setDefaultProps={setDefaultProps}
+					setDefaultProps={hasComputedDefaultProps ? null : setDefaultProps}
 					propsEditType="default-props"
 					schemaErrorMode="compact"
 					layout="inspector"
@@ -324,41 +359,16 @@ const CompositionDefaultPropsSection: React.FC<{
 	);
 };
 
-const CompositionVisualControlsSection: React.FC<{
-	readonly readOnlyStudio: boolean;
-}> = ({readOnlyStudio}) => {
-	const {handles: visualControlHandles} = useContext(VisualControlsContext);
-	const hasVisualControls =
-		!readOnlyStudio &&
-		isStudioInteractivityEnabled() &&
-		Object.keys(visualControlHandles).length > 0;
-
-	if (!hasVisualControls) {
-		return null;
-	}
-
-	return (
-		<CollapsibleInspectorSection
-			bodyPaddingBottom={8}
-			collapsible
-			label="Visual Controls"
-			sectionId="composition-visual-controls"
-		>
-			<VisualControlsContent />
-		</CollapsibleInspectorSection>
-	);
-};
-
-export const CompositionInspector: React.FC<{
+export const CompositionInspector = React.memo<{
 	readonly composition: _InternalTypes['AnyComposition'];
 	readonly currentDefaultProps: Record<string, unknown>;
 	readonly readOnlyStudio: boolean;
 	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>>;
-}> = ({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
+}>(({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 
 	return (
-		<div style={scrollableContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<div style={inspectorOverviewSection}>
 				<CompositionInspectorHeader />
 				<CollapsibleInspectorSection
@@ -380,8 +390,8 @@ export const CompositionInspector: React.FC<{
 				readOnlyStudio={readOnlyStudio}
 				setDefaultProps={setDefaultProps}
 			/>
-			<CompositionVisualControlsSection readOnlyStudio={readOnlyStudio} />
+			<CompositionMarkersSection />
 			<CompositionActions />
-		</div>
+		</>
 	);
-};
+});

@@ -6,6 +6,8 @@
  * Used as a Remotion ponyfill only — does not patch globals.
  */
 
+import {getTranslateReferenceBox} from './translate-reference-box';
+
 //todo:
 //transform-box (SVGs)  https://developer.mozilla.org/en-US/docs/Web/CSS/transform-box
 
@@ -2138,16 +2140,17 @@ export function getElementCombinedTransform(element, iframes) {
 		: null;
 
 	if (hasTranslate) {
-		let tr = s.translate;
-		if (tr.includes('%')) {
-			const v = tr.split(' ');
-			const r = actualElement.getBoundingClientRect();
+		const v = s.translate.split(' ');
+		if (s.translate.includes('%')) {
+			const r =
+				getTranslateReferenceBox(actualElement) ??
+				getElementSize(actualElement);
 			if (v[0].endsWith('%')) v[0] = (parseFloat(v[0]) * r.width) / 100 + 'px';
 			if (v[1]?.endsWith('%'))
 				v[1] = (parseFloat(v[1]) * r.height) / 100 + 'px';
-			tr = v.join(',');
 		}
-		m.multiplySelf(new DOMMatrix('translate(' + tr.replaceAll(' ', ',') + ')'));
+		const translateFunction = v.length === 3 ? 'translate3d' : 'translate';
+		m.multiplySelf(new DOMMatrix(`${translateFunction}(${v.join(',')})`));
 	}
 	if (hasRotate) {
 		const rotateParts = s.rotate.trim().split(/\s+/);

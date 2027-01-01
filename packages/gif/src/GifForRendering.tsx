@@ -25,7 +25,7 @@ export const GifForRendering = forwardRef<
 			onLoad,
 			onError,
 			loopBehavior = 'loop',
-			playbackRate = 1,
+
 			fit = 'fill',
 			delayRenderTimeoutInMilliseconds,
 			requestInit,
@@ -63,7 +63,6 @@ export const GifForRendering = forwardRef<
 		const index = useCurrentGifIndex({
 			delays: state.delays,
 			loopBehavior,
-			playbackRate,
 		});
 		const currentOnLoad = useRef(onLoad);
 		const currentOnError = useRef(onError);

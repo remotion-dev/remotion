@@ -109,8 +109,16 @@ export const Freeze: React.FC<FreezeProps> = ({
 		return {
 			...sequenceContext,
 			cumulatedFrom: 0,
+			frameMapping: null,
+			getLoopWindow: null,
+			// A freeze can seek media past the surrounding sequence's playback window.
+			getLocalFrameEnd: (throughFrame) =>
+				Math.max(
+					sequenceContext.getLocalFrameEnd(throughFrame),
+					frameToFreeze + 1,
+				),
 		};
-	}, [sequenceContext, isActive]);
+	}, [sequenceContext, isActive, frameToFreeze]);
 	const providedTimeline = isActive ? frozenTimelineValue : timelineContext;
 
 	return (

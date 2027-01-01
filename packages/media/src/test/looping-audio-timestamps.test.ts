@@ -54,6 +54,7 @@ const collect = async (
 // https://github.com/remotion-dev/remotion/issues/8922
 test('looped audio timestamps must continue monotonically across loop iterations', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(10),
 		seekTimeInSeconds: 0,
 		segmentEndInSeconds: 10,
@@ -73,6 +74,7 @@ test('looped audio timestamps must continue monotonically across loop iterations
 
 test('seeking into the middle of a loop must replay the full segment on later iterations', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(10),
 		seekTimeInSeconds: 4,
 		segmentEndInSeconds: 10,
@@ -99,6 +101,7 @@ test('seeking into the middle of a loop must replay the full segment on later it
 // https://github.com/remotion-dev/remotion/issues/10655
 test('seeking into a silent audio tail must preserve the silence before looping', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(7),
 		seekTimeInSeconds: 8,
 		segmentEndInSeconds: 10,
@@ -118,6 +121,7 @@ test('seeking into a silent audio tail must preserve the silence before looping'
 
 test('a full loop pass without audio buffers must stop the iterator', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(0),
 		seekTimeInSeconds: 8,
 		segmentEndInSeconds: 10,
@@ -130,6 +134,7 @@ test('a full loop pass without audio buffers must stop the iterator', async () =
 
 test('looped audio with trimBefore must replay the trimmed segment', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(10),
 		seekTimeInSeconds: 5,
 		segmentEndInSeconds: 10,
@@ -149,6 +154,7 @@ test('looped audio with trimBefore must replay the trimmed segment', async () =>
 
 test('looping iterator must stop at the manager-provided continuous timestamp', async () => {
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(10),
 		seekTimeInSeconds: 4,
 		segmentEndInSeconds: 10,
@@ -164,6 +170,7 @@ test('looping iterator must stop at the manager-provided continuous timestamp', 
 
 test('one-pass iterator does not wrap', async () => {
 	const iterator = makeIteratorWithPriming({
+		signal: new AbortController().signal,
 		audioSink: makeMockAudioSink(10),
 		timeToSeek: 8,
 		maximumTimestamp: 10,
@@ -210,6 +217,7 @@ test('boundary buffers are represented as source slices on every pass', async ()
 	} as unknown as AudioBufferSink;
 
 	const iterator = makeLoopingIterator({
+		signal: new AbortController().signal,
 		audioSink: crossingBufferSink,
 		seekTimeInSeconds: 3,
 		loopStartInSeconds: 3,

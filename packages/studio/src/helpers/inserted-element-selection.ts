@@ -1,4 +1,8 @@
 import type {SequenceNodePath} from 'remotion';
+import {
+	getActiveSourceMutationRevision,
+	getQueuedMutationRevision,
+} from './source-mutation-queue';
 
 export type InsertedElementSelectionBaseline = {
 	fastRefreshes: number;
@@ -6,6 +10,7 @@ export type InsertedElementSelectionBaseline = {
 };
 
 export type PendingInsertedElementSelection = {
+	effect: {index: number; selectionRevision: number} | null;
 	compositionId: string;
 	notification: string | null;
 	nodePath: {
@@ -17,7 +22,28 @@ export type PendingInsertedElementSelection = {
 	baseline: InsertedElementSelectionBaseline | null;
 };
 
-let pendingSelection: PendingInsertedElementSelection | null = null;
+const insertionTabs = new Map<number, string>();
+
+export const targetInsertedElement = async <T>(
+	result: Promise<T>,
+	tabId: string | null,
+) => {
+	const revision = getQueuedMutationRevision(result);
+	if (revision === null || tabId === null) {
+		return result;
+	}
+
+	insertionTabs.set(revision, tabId);
+	try {
+		return await result;
+	} finally {
+		insertionTabs.delete(revision);
+	}
+};
+
+let pendingSelection:
+	| (PendingInsertedElementSelection & {tabId: string | null})
+	| null = null;
 const listeners = new Set<() => void>();
 let getBaseline: (() => InsertedElementSelectionBaseline) | null = null;
 
@@ -33,7 +59,11 @@ export const captureInsertedElementSelectionBaseline = () =>
 export const requestInsertedElementSelection = (
 	selection: PendingInsertedElementSelection,
 ) => {
-	pendingSelection = selection;
+	const revision = getActiveSourceMutationRevision();
+	pendingSelection = {
+		...selection,
+		tabId: revision === null ? null : (insertionTabs.get(revision) ?? null),
+	};
 	for (const listener of listeners) {
 		listener();
 	}

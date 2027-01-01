@@ -85,3 +85,25 @@ export const pitchShiftAudio = {
 	fps: 30,
 	durationInFrames: 60,
 } as const;
+
+const SpeedRamp: React.FC = () => {
+	const [src] = useState(makeToneWav);
+	return (
+		<Sequence playbackRate={(frame) => (frame < 30 ? 1 : 2)}>
+			<Audio
+				src={src}
+				loop
+				loopBehavior="extend"
+				playbackRate={(frame) => (frame < 15 ? 0.5 : frame < 30 ? 1.5 : 1)}
+				preservePitch
+				toneFrequency={(frame) => (frame < 15 ? 0.75 : frame < 30 ? 1 : 1.5)}
+			/>
+		</Sequence>
+	);
+};
+
+export const speedRampAudio = {
+	...pitchShiftAudio,
+	component: SpeedRamp,
+	id: 'speed-ramp-audio',
+} as const;

@@ -13,7 +13,7 @@ export const DreamyZoomDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/dreamy-zoom-transition.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/dreamy-zoom-transition-42fedcd86086.mp4" />
 		);
 	}
 

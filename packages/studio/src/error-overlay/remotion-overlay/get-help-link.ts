@@ -5,13 +5,14 @@ export type THelpLink = {
 
 export const getHelpLink = (message: string): THelpLink | null => {
 	if (
+		message.includes('https://www.remotion.dev/docs/compositions') ||
 		message.includes(
-			'See https://www.remotion.dev/docs/the-fundamentals#defining-compositions',
+			'https://www.remotion.dev/docs/the-fundamentals#defining-compositions',
 		)
 	) {
 		return {
-			title: 'Defining compositions',
-			url: 'See https://www.remotion.dev/docs/the-fundamentals#defining-compositions',
+			title: 'Compositions',
+			url: 'https://www.remotion.dev/docs/compositions',
 		};
 	}
 

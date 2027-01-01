@@ -27,6 +27,7 @@ export const getInstallCommand = ({
 		yarn: ['add', '--exact', ...additionalArgs, ...pkgList],
 		bun: ['i', ...additionalArgs, ...pkgList],
 		nub: ['add', ...additionalArgs, ...pkgList],
+		vlt: ['install', '--save-exact', ...additionalArgs, ...pkgList],
 	};
 
 	return commands[manager];

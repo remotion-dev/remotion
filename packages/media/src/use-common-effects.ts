@@ -3,8 +3,10 @@ import {useContext, useLayoutEffect, useRef} from 'react';
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import type {MediaPlayer} from './media-player';
+import type {MediaTiming} from './media-timing';
 
 export const useCommonEffects = ({
+	ramp,
 	mediaPlayerRef,
 	mediaPlayerReady,
 	currentTimeRef,
@@ -28,6 +30,7 @@ export const useCommonEffects = ({
 	logLevel,
 	label,
 }: {
+	readonly ramp: MediaTiming | null;
 	readonly mediaPlayerRef: React.RefObject<MediaPlayer | null>;
 	readonly mediaPlayerReady: boolean;
 	readonly currentTimeRef: React.RefObject<number>;
@@ -60,7 +63,7 @@ export const useCommonEffects = ({
 		if (playing && !isPlayerBuffering) {
 			mediaPlayer.play();
 		} else {
-			mediaPlayer.pause();
+			mediaPlayer.pause(mediaPlayerReady);
 		}
 	}, [
 		isPlayerBuffering,
@@ -104,8 +107,8 @@ export const useCommonEffects = ({
 		const mediaPlayer = mediaPlayerRef.current;
 		if (!mediaPlayer || !mediaPlayerReady) return;
 
-		mediaPlayer.setMuted(effectiveMuted);
-	}, [effectiveMuted, mediaPlayerReady, mediaPlayerRef]);
+		mediaPlayer.setAudioState(effectiveMuted, userPreferredVolume);
+	}, [effectiveMuted, userPreferredVolume, mediaPlayerReady, mediaPlayerRef]);
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
@@ -113,17 +116,8 @@ export const useCommonEffects = ({
 			return;
 		}
 
-		mediaPlayer.setVolume(userPreferredVolume);
-	}, [userPreferredVolume, mediaPlayerReady, mediaPlayerRef]);
-
-	useLayoutEffect(() => {
-		const mediaPlayer = mediaPlayerRef.current;
-		if (!mediaPlayer || !mediaPlayerReady) {
-			return;
-		}
-
-		mediaPlayer.setPlaybackRate(playbackRate, currentTimeRef.current);
-	}, [playbackRate, mediaPlayerReady, mediaPlayerRef, currentTimeRef]);
+		mediaPlayer.setPlaybackRate(playbackRate, currentTimeRef.current, ramp);
+	}, [playbackRate, ramp, mediaPlayerReady, mediaPlayerRef, currentTimeRef]);
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
@@ -217,7 +211,11 @@ export const useCommonEffects = ({
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
-		if (!mediaPlayer || !mediaPlayerReady) return;
+		if (!mediaPlayer || !mediaPlayerReady) {
+			// A replacement source may never become ready to overwrite the disposed player.
+			lastRequest.current = null;
+			return;
+		}
 
 		// Pausing or buffering at the same target must not supersede an in-flight
 		// playback request with a scrub. A same-frame explicit seek still counts.

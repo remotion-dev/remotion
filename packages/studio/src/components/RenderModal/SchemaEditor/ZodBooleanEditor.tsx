@@ -1,6 +1,6 @@
-import React, {useCallback} from 'react';
+import React, {useContext, useCallback} from 'react';
 import {Checkbox} from '../../Checkbox';
-import {Fieldset} from './Fieldset';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaLabel} from './SchemaLabel';
 import {getUserFacingDescription, type AnyZodSchema} from './zod-schema-type';
 import type {JSONPath} from './zod-types';
@@ -19,6 +19,7 @@ export const ZodBooleanEditor: React.FC<{
 	readonly mayPad: boolean;
 	readonly schema: AnyZodSchema;
 }> = ({jsonPath, value, setValue, onRemove, mayPad, schema}) => {
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const onToggle: React.ChangeEventHandler<HTMLInputElement> = useCallback(
 		(e) => {
 			setValue(() => e.target.checked, {shouldSave: true});
@@ -41,7 +42,7 @@ export const ZodBooleanEditor: React.FC<{
 					name={jsonPath.join('.')}
 					checked={value}
 					onChange={onToggle}
-					disabled={false}
+					disabled={readOnly}
 				/>
 			</label>
 		</Fieldset>

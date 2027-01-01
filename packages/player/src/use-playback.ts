@@ -10,6 +10,9 @@ import {useIsBackgrounded} from './is-backgrounded.js';
 import {setGlobalTimeAnchor} from './set-global-time-anchor.js';
 import {type UsePlayerMethods, usePlayerMethods} from './use-player-methods.js';
 
+const rafTimestampToleranceMs = 0.25;
+const maxRefreshIntervalMs = 50;
+
 const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 	if (newState === 'closed') {
 		return false;
@@ -40,11 +43,42 @@ const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
 type PlaybackClock = {
 	compositionId: string;
 	startedTime: number;
-	framesAdvanced: number;
+	lastRefreshTime: number | null;
+	elapsedFramesAtLastAdvance: number;
 	frame: number;
 	seekRevision: number | null;
 	fps: number;
 	playbackRate: number;
+};
+
+const getElapsedFrames = (clock: PlaybackClock, refreshTime: number | null) => {
+	const now = performance.now();
+	const frameDuration = 1000 / clock.fps / Math.abs(clock.playbackRate);
+	const previous = clock.elapsedFramesAtLastAdvance;
+	if (refreshTime === null) {
+		return Math.max(previous, (now - clock.startedTime) / frameDuration);
+	}
+
+	// Callback lateness is measured in display refreshes, independent of playback speed.
+	const previousRefresh = clock.lastRefreshTime;
+	clock.lastRefreshTime = refreshTime;
+	const refreshInterval =
+		previousRefresh === null || refreshTime <= previousRefresh
+			? 1000 / 60
+			: Math.min(refreshTime - previousRefresh, maxRefreshIntervalMs);
+	if (now - refreshTime >= refreshInterval) {
+		return Math.max(previous, (now - clock.startedTime) / frameDuration);
+	}
+
+	const elapsed = Math.max(
+		previous,
+		(refreshTime - clock.startedTime) / frameDuration,
+	);
+	// A rounded refresh timestamp can land on either side of a frame boundary.
+	// Keep a steady cadence while it agrees with the measured elapsed time.
+	const tolerance = rafTimestampToleranceMs / frameDuration;
+	const onCadence = previous + Math.round(elapsed - previous);
+	return Math.abs(elapsed - onCadence) <= tolerance ? onCadence : elapsed;
 };
 
 export const usePlayback = ({
@@ -110,69 +144,77 @@ export const usePlayback = ({
 		videoConfig: config,
 	});
 
-	const updateAudioAnchor = useCallback(() => {
-		if (!sharedAudioContext?.audioContext || fps === null || muted) {
-			return false;
-		}
+	const updateAudioAnchor = useCallback(
+		(preserveFraction: boolean) => {
+			if (!sharedAudioContext?.audioContext || fps === null || muted) {
+				return false;
+			}
 
-		let absoluteFrame = getCurrentFrame();
-		const clock = playbackClockRef.current;
-		if (
-			playing &&
-			clock !== null &&
-			durationInFrames !== null &&
-			clock.compositionId === compositionId &&
-			clock.fps === fps &&
-			clock.playbackRate === playbackRate
-		) {
-			const actualFirstFrame = inFrame ?? 0;
-			const actualLastFrame = outFrame ?? durationInFrames - 1;
-			const {nextFrame, hasEnded} = calculateNextFrame({
-				time: performance.now() - clock.startedTime,
-				currentFrame: clock.frame,
-				playbackSpeed: playbackRate,
-				fps,
-				actualFirstFrame,
-				actualLastFrame,
-				framesAdvanced: clock.framesAdvanced,
-				shouldLoop: loop,
+			let absoluteFrame = getCurrentFrame();
+			const clock = playbackClockRef.current;
+			if (
+				playing &&
+				clock !== null &&
+				durationInFrames !== null &&
+				clock.compositionId === compositionId &&
+				clock.fps === fps &&
+				clock.playbackRate === playbackRate
+			) {
+				const actualFirstFrame = inFrame ?? 0;
+				const actualLastFrame = outFrame ?? durationInFrames - 1;
+				const elapsedFrames = getElapsedFrames(clock, null);
+				const {nextFrame, hasEnded} = calculateNextFrame({
+					elapsedFrames,
+					currentFrame: clock.frame,
+					playbackSpeed: playbackRate,
+					actualFirstFrame,
+					actualLastFrame,
+					previousElapsedFrames: clock.elapsedFramesAtLastAdvance,
+					shouldLoop: loop,
+				});
+				absoluteFrame =
+					hasEnded && !moveToBeginningWhenEnded
+						? playbackRate > 0
+							? actualLastFrame
+							: actualFirstFrame
+						: nextFrame;
+				if (preserveFraction && !hasEnded) {
+					absoluteFrame +=
+						(elapsedFrames - Math.floor(elapsedFrames)) *
+						Math.sign(playbackRate);
+				}
+			}
+
+			const changed = setGlobalTimeAnchor({
+				audioContext: sharedAudioContext.audioContext,
+				audioSyncAnchor: sharedAudioContext.audioSyncAnchor,
+				absoluteTimeInSeconds: absoluteFrame / fps,
+				globalPlaybackRate: playbackRate,
+				logLevel,
+				force: true,
 			});
-			absoluteFrame =
-				hasEnded && !moveToBeginningWhenEnded
-					? playbackRate > 0
-						? actualLastFrame
-						: actualFirstFrame
-					: nextFrame;
-		}
+			if (changed) {
+				sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
+			}
 
-		const changed = setGlobalTimeAnchor({
-			audioContext: sharedAudioContext.audioContext,
-			audioSyncAnchor: sharedAudioContext.audioSyncAnchor,
-			absoluteTimeInSeconds: absoluteFrame / fps,
-			globalPlaybackRate: playbackRate,
+			return changed;
+		},
+		[
+			compositionId,
+			durationInFrames,
+			fps,
+			getCurrentFrame,
+			inFrame,
 			logLevel,
-			force: true,
-		});
-		if (changed) {
-			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
-		}
-
-		return changed;
-	}, [
-		compositionId,
-		durationInFrames,
-		fps,
-		getCurrentFrame,
-		inFrame,
-		logLevel,
-		loop,
-		moveToBeginningWhenEnded,
-		muted,
-		outFrame,
-		playbackRate,
-		playing,
-		sharedAudioContext,
-	]);
+			loop,
+			moveToBeginningWhenEnded,
+			muted,
+			outFrame,
+			playbackRate,
+			playing,
+			sharedAudioContext,
+		],
+	);
 
 	// Re-anchor only at playback boundaries. A late React commit during ordinary
 	// playback must not move the audio clock and discard already scheduled audio.
@@ -207,12 +249,12 @@ export const usePlayback = ({
 			clock.seekRevision = seekRevisionAtRender;
 		}
 
-		const changed = updateAudioAnchor();
+		const changed = updateAudioAnchor(false);
 		if (
 			!changed &&
 			playing &&
 			!muted &&
-			sharedAudioContext?._experimentalKeepAudioContextAlive
+			sharedAudioContext?.audioContextMode === 'keep-alive'
 		) {
 			// A changed timebase can invalidate queued audio even at the same anchor.
 			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
@@ -228,6 +270,65 @@ export const usePlayback = ({
 		playing,
 		seekRevisionAtRender,
 		updateAudioAnchor,
+	]);
+
+	useLayoutEffect(() => {
+		if (!sharedAudioContext || fps === null || durationInFrames === null) {
+			return;
+		}
+
+		const updateEnd = () => {
+			sharedAudioContext.setPlaybackEnd(
+				!playing || muted
+					? 0
+					: !loop && playbackRate > 0
+						? sharedAudioContext.audioSyncAnchor.value +
+							((outFrame ?? durationInFrames - 1) + 1) / fps / playbackRate
+						: null,
+				() => {
+					if (
+						muted ||
+						loop ||
+						playbackRate <= 0 ||
+						!sharedAudioContext.audioContext
+					) {
+						return null;
+					}
+
+					if (playing) {
+						return (
+							sharedAudioContext.audioSyncAnchor.value +
+							((outFrame ?? durationInFrames - 1) + 1) / fps / playbackRate
+						);
+					}
+
+					// play() resumes audio before the playing React commit. Compute
+					// the deadline from the live playhead before queued nodes start.
+					return (
+						sharedAudioContext.audioContext.currentTime +
+						((outFrame ?? durationInFrames - 1) + 1 - getCurrentFrame()) /
+							fps /
+							playbackRate
+					);
+				},
+			);
+		};
+
+		updateEnd();
+		const subscription =
+			sharedAudioContext.audioSyncAnchorEmitter.subscribe(updateEnd);
+
+		return () => subscription.remove();
+	}, [
+		sharedAudioContext,
+		fps,
+		durationInFrames,
+		playing,
+		muted,
+		loop,
+		playbackRate,
+		outFrame,
+		getCurrentFrame,
 	]);
 
 	// Native pauses, resumes and interruptions are clock boundaries too.
@@ -257,7 +358,7 @@ export const usePlayback = ({
 			}
 
 			if (newState && shouldForceAnchorChange(newState)) {
-				updateAudioAnchor();
+				updateAudioAnchor(false);
 			}
 		};
 
@@ -295,7 +396,8 @@ export const usePlayback = ({
 			? {
 					compositionId,
 					startedTime: performance.now(),
-					framesAdvanced: 0,
+					lastRefreshTime: null,
+					elapsedFramesAtLastAdvance: 0,
 					frame: getCurrentFrame(),
 					seekRevision: seek?.revision.current ?? null,
 					fps,
@@ -309,6 +411,7 @@ export const usePlayback = ({
 		playbackClockRef.current = clock;
 
 		let hasBeenStopped = false;
+		let waitingSince: number | null = null;
 		let audioContextFailed = false;
 		let reqAnimFrameCall:
 			| {
@@ -321,6 +424,13 @@ export const usePlayback = ({
 			  }
 			| null = null;
 		let unsubscribeBuffering: (() => void) | null = null;
+
+		const excludeWaitFromClock = () => {
+			if (waitingSince !== null) {
+				clock.startedTime += performance.now() - waitingSince;
+				waitingSince = null;
+			}
+		};
 
 		const cancelQueuedFrame = () => {
 			if (reqAnimFrameCall !== null) {
@@ -341,9 +451,9 @@ export const usePlayback = ({
 			unsubscribeBuffering = null;
 		};
 
-		const callback = () => {
+		const callback = (refreshTime: number | null = null) => {
 			reqAnimFrameCall = null;
-			if (hasBeenStopped) {
+			if (hasBeenStopped || waitingSince !== null) {
 				return;
 			}
 
@@ -361,7 +471,7 @@ export const usePlayback = ({
 				sharedAudioContext?.resume?.();
 			}
 
-			const time = performance.now() - clock.startedTime;
+			const elapsedFrames = getElapsedFrames(clock, refreshTime);
 			const actualLastFrame = outFrame ?? durationInFrames - 1;
 			const actualFirstFrame = inFrame ?? 0;
 
@@ -372,7 +482,7 @@ export const usePlayback = ({
 				if (anchorSeekRevision.current !== seekRevision) {
 					// A same-frame seek may not cause a React commit. It still needs
 					// an exact anchor before advancing playback from that position.
-					updateAudioAnchor();
+					updateAudioAnchor(false);
 					anchorSeekRevision.current = seekRevision;
 					if (previousAudioBoundary.current !== null) {
 						previousAudioBoundary.current.seekRevision = seekRevision;
@@ -383,17 +493,18 @@ export const usePlayback = ({
 			// React may not have committed the previous playback update yet.
 			const currentFrame = clock.frame;
 			const {nextFrame, framesToAdvance, hasEnded} = calculateNextFrame({
-				time,
+				elapsedFrames,
 				currentFrame,
 				playbackSpeed: playbackRate,
-				fps,
 				actualFirstFrame,
 				actualLastFrame,
-				framesAdvanced: clock.framesAdvanced,
+				previousElapsedFrames: clock.elapsedFramesAtLastAdvance,
 				shouldLoop: loop,
 			});
 
-			clock.framesAdvanced += framesToAdvance;
+			if (framesToAdvance !== 0) {
+				clock.elapsedFramesAtLastAdvance = elapsedFrames;
+			}
 
 			// A late callback can skip the endpoint. Hold that exact frame on end.
 			const frameToDisplay =
@@ -404,7 +515,7 @@ export const usePlayback = ({
 					: nextFrame;
 
 			const didJump = frameToDisplay !== currentFrame + framesToAdvance;
-			if (didJump) {
+			if (didJump && !hasEnded) {
 				// Re-anchor after the jump's target frame commits.
 				playbackJumpRevision.current++;
 			}
@@ -412,9 +523,10 @@ export const usePlayback = ({
 			clock.frame = frameToDisplay;
 			if (frameToDisplay !== currentFrame) {
 				setFrameFromPlayback((c) => ({...c, [compositionId]: frameToDisplay}));
-			} else if (didJump) {
+			} else if (didJump && !hasEnded) {
+				// A terminal anchor would re-arm the expired audio cutoff before pause.
 				// A jump can land on the same frame without a React commit.
-				updateAudioAnchor();
+				updateAudioAnchor(false);
 				if (previousAudioBoundary.current !== null) {
 					previousAudioBoundary.current.jumpRevision =
 						playbackJumpRevision.current;
@@ -440,6 +552,7 @@ export const usePlayback = ({
 				? null
 				: (sharedAudioContext?.getIsResumingAudioContext?.() ?? null);
 			if (getIsResumingAudioContext !== null && !muted) {
+				waitingSince = performance.now();
 				getIsResumingAudioContext.then((result) => {
 					if (hasBeenStopped) {
 						return;
@@ -451,9 +564,7 @@ export const usePlayback = ({
 						setPlayerMuted(true);
 					}
 
-					// The audio context is being re-established; start a fresh clock.
-					clock.startedTime = performance.now();
-					clock.framesAdvanced = 0;
+					excludeWaitFromClock();
 					queueNextFrame();
 				});
 
@@ -465,6 +576,7 @@ export const usePlayback = ({
 					sharedAudioContext?.suspend?.();
 				}
 
+				waitingSince = performance.now();
 				unsubscribeBuffering = subscribeBuffering((state) => {
 					if (state.buffering) {
 						return;
@@ -472,19 +584,16 @@ export const usePlayback = ({
 
 					unsubscribeBuffering?.();
 					unsubscribeBuffering = null;
-					if (hasBeenStopped) {
+					if (hasBeenStopped || !isPlaying()) {
 						return;
 					}
 
-					// The context clock may have advanced while the timeline was
-					// stalled, especially with _experimentalKeepAudioContextAlive.
-					clock.startedTime = performance.now();
-					clock.framesAdvanced = 0;
-					updateAudioAnchor();
+					excludeWaitFromClock();
+					updateAudioAnchor(true);
 					if (
 						!muted &&
 						!audioContextFailed &&
-						sharedAudioContext?._experimentalKeepAudioContextAlive
+						sharedAudioContext?.audioContextMode === 'keep-alive'
 					) {
 						sharedAudioContext.resume();
 					}
@@ -509,7 +618,22 @@ export const usePlayback = ({
 
 		const unsubscribeSeek = seek?.subscribe(() => {
 			clock.startedTime = performance.now();
-			clock.framesAdvanced = 0;
+			clock.elapsedFramesAtLastAdvance = 0;
+			if (waitingSince !== null) {
+				waitingSince = clock.startedTime;
+			}
+		});
+
+		const unsubscribeBufferingStart = subscribeBuffering((state) => {
+			if (
+				state.buffering &&
+				waitingSince === null &&
+				!hasBeenStopped &&
+				isPlaying()
+			) {
+				cancelQueuedFrame();
+				queueNextFrame();
+			}
 		});
 
 		queueNextFrame();
@@ -528,6 +652,8 @@ export const usePlayback = ({
 		return () => {
 			window.removeEventListener('visibilitychange', onVisibilityChange);
 			unsubscribeSeek?.();
+			unsubscribeBufferingStart();
+			excludeWaitFromClock();
 			stop();
 		};
 	}, [

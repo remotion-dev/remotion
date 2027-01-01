@@ -10,8 +10,8 @@ import {TrailExample} from '../../components/TrailExample/TrailExample';
 # &lt;Trail&gt;<AvailableFrom v="3.2.39" />
 
 ```twoslash include example
-const BlueSquare: React.FC = () => <div></div>
-// - BlueSquare
+const BuildingPhoto: React.FC = () => <div></div>
+// - BuildingPhoto
 ```
 
 _Previously called `<MotionBlur>`._
@@ -42,7 +42,7 @@ The highest opacity of a layer. The lowest opacity is 0 and layers in between ge
 ## Example usage
 
 ```tsx twoslash
-// @include: example-BlueSquare
+// @include: example-BuildingPhoto
 // ---cut---
 import {Trail} from '@remotion/motion-blur';
 import {AbsoluteFill} from 'remotion';
@@ -57,7 +57,7 @@ export const MyComposition = () => {
           alignItems: 'center',
         }}
       >
-        <BlueSquare />
+        <BuildingPhoto />
       </AbsoluteFill>
     </Trail>
   );

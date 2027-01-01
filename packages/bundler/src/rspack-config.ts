@@ -8,14 +8,15 @@ import type {
 	RspackOverrideFn,
 } from './override-types';
 import {getReactScanEntryPoint} from './react-scan-entry-point';
+import {isRspackWatchPathIgnored} from './rspack-watch-ignored';
 import {
 	computeHashAndFinalConfig,
 	getBaseConfig,
 	getOutputConfig,
 	getResolveConfig,
 	getSharedModuleRules,
-	transformersImportMetaWarning,
 } from './shared-bundler-config';
+import {ValidateElementImportsPlugin} from './validate-element-imports';
 
 export type {RspackConfiguration, RspackOverrideFn} from './override-types';
 
@@ -100,6 +101,11 @@ export const rspackConfig = async ({
 	const sharedBaseConfig = getBaseConfig(environment, poll, 'rspack');
 	const baseConfig = {
 		...sharedBaseConfig,
+		watchOptions: {
+			...sharedBaseConfig.watchOptions,
+			followSymlinks: true,
+			ignored: isRspackWatchPathIgnored,
+		},
 		optimization: {
 			...sharedBaseConfig.optimization,
 			// The optional dependency plugin removes expected resolution errors after
@@ -113,7 +119,6 @@ export const rspackConfig = async ({
 			? // Makes the first HMR event faster.
 				{incremental: {buildChunkGraph: true}}
 			: {}),
-		ignoreWarnings: [transformersImportMetaWarning],
 		node: {
 			// Suppress the warning in `source-map`
 			__dirname: 'mock',
@@ -140,6 +145,7 @@ export const rspackConfig = async ({
 			? [
 					new ReactRefreshRspackPlugin(),
 					new rspack.HotModuleReplacementPlugin(),
+					new ValidateElementImportsPlugin(),
 					new AllowOptionalDependenciesPlugin(),
 					...extraPlugins,
 				]
@@ -152,6 +158,7 @@ export const rspackConfig = async ({
 							}
 						}
 					}),
+					new ValidateElementImportsPlugin(),
 					new AllowOptionalDependenciesPlugin(),
 				],
 		output: getOutputConfig(environment),

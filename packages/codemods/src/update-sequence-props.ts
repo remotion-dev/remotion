@@ -5,12 +5,13 @@ import type {
 	JSXFragment,
 	JSXOpeningElement,
 	JSXSpreadAttribute,
+	NumericLiteral,
 	ObjectProperty,
 	StringLiteral,
 	Expression,
 	File,
-	Statement,
 } from '@babel/types';
+import {isKeyframeEasing} from '@remotion/studio-shared';
 import type {
 	EffectClipboardParam,
 	GoogleFontSourceEdit,
@@ -34,9 +35,11 @@ import {
 	printInsertedJsx,
 	printJsxOpeningElement,
 } from './print-jsx';
+import {getProgramSourceEdits} from './program-source-edits';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {
 	findJsxElementNodeAtNodePath,
+	findJsxElementPathAtNodePath,
 	getNodePathForRecastPath,
 	getStaticJsxChildrenAttribute,
 	getStaticJsxTextContent,
@@ -53,7 +56,19 @@ import {
 	getCssShorthandsForUpdates,
 	type CssShorthandProperty,
 } from './sequence-props/css-shorthand-properties';
-import {ensureStaticFileBinding} from './sequence-props/imports';
+import {addGoogleFontLoadsToAst} from './sequence-props/google-font-loads';
+import {removeUnusedGoogleFontLoadsFromAst} from './sequence-props/google-font-usage';
+import {
+	ensureOfficialNamedImport,
+	ensureStaticFileBinding,
+} from './sequence-props/imports';
+import {getJsxComponentIdentity} from './sequence-props/jsx-component-identity';
+import {
+	getLinearTimingDurationLiteral,
+	getLinearTimingEasing,
+	transitionComponentIdentity,
+} from './sequence-props/linear-timing-options';
+import {makeEasingExpression} from './sequence-props/make-easing-expression';
 import {parseAst, serializeAst} from './sequence-props/parse-ast';
 import {
 	parseVideoConfigNumericExpression,
@@ -66,11 +81,9 @@ import {
 import {
 	applySourceEdits,
 	captureImportSnapshots,
-	getInsertImportSourceEdits,
 	type SourceEdit,
 } from './source-edits';
 import {
-	getEndOfLine,
 	getIndentationUnit,
 	getLineIndent,
 	getObjectCurlySpacing,
@@ -235,7 +248,11 @@ const prepareClipboardParamSourceEdits = ({
 		const animatedNodes = new Set(
 			changes
 				.filter(({updates}) =>
-					updates.some((update) => update.clipboardParam?.type === 'keyframed'),
+					updates.some(
+						(update) =>
+							update.clipboardParam?.type === 'keyframed' &&
+							update.clipboardParam.keyframeSyntax !== 'frame-callback',
+					),
 				)
 				.map(({jsxElement}) => jsxElement),
 		);
@@ -316,6 +333,14 @@ const updateJsxTextContent = ({
 		);
 	}
 
+	if (jsxElement.openingElement.selfClosing && nextValue !== '') {
+		jsxElement.openingElement.selfClosing = false;
+		jsxElement.closingElement = {
+			type: 'JSXClosingElement',
+			name: jsxElement.openingElement.name,
+		};
+	}
+
 	const canRepresentAsJsxText =
 		staticTextContent.kind === 'jsx-text' &&
 		!nextValue.includes('\n') &&
@@ -333,507 +358,6 @@ const updateJsxTextContent = ({
 	return staticTextContent.value;
 };
 
-const collectTopLevelIdentifierNames = (ast: File): Set<string> => {
-	const names = new Set<string>();
-	recast.types.visit(ast, {
-		visitIdentifier(path) {
-			names.add(path.node.name);
-			this.traverse(path);
-		},
-	});
-
-	return names;
-};
-
-const toSafeIdentifier = (value: string) => {
-	const sanitized = value.replace(/[^a-zA-Z0-9_$]/g, '');
-	if (!sanitized) {
-		return 'loadGoogleFont';
-	}
-
-	return /^[a-zA-Z_$]/.test(sanitized) ? sanitized : `_${sanitized}`;
-};
-
-const getSafeLoadFontIdentifier = ({
-	font,
-	usedNames,
-}: {
-	font: GoogleFontSourceEdit;
-	usedNames: Set<string>;
-}) => {
-	const baseName = toSafeIdentifier(`load${font.importName}`);
-	if (!usedNames.has(baseName)) {
-		usedNames.add(baseName);
-		return baseName;
-	}
-
-	let index = 2;
-	while (usedNames.has(`${baseName}${index}`)) {
-		index++;
-	}
-
-	const name = `${baseName}${index}`;
-	usedNames.add(name);
-	return name;
-};
-
-const getImportedLoadFontIdentifier = ({
-	ast,
-	font,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-}): string | null => {
-	const moduleName = `@remotion/google-fonts/${font.importName}`;
-	for (const statement of ast.program.body) {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			statement.source.value !== moduleName
-		) {
-			continue;
-		}
-
-		for (const specifier of statement.specifiers ?? []) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont'
-			) {
-				return specifier.local?.name ?? 'loadFont';
-			}
-		}
-	}
-
-	return null;
-};
-
-const getInsertIndexAfterImportsOrDirectives = (ast: File) => {
-	const lastImportIndex = ast.program.body.reduce(
-		(lastIndex, statement, index) => {
-			return statement.type === 'ImportDeclaration' ? index : lastIndex;
-		},
-		-1,
-	);
-	if (lastImportIndex !== -1) {
-		return lastImportIndex + 1;
-	}
-
-	return ast.program.body.findIndex((statement) => {
-		return !(
-			statement.type === 'ExpressionStatement' &&
-			'directive' in statement &&
-			statement.directive
-		);
-	});
-};
-
-const insertAfterImportsOrDirectives = (ast: File, statement: Statement) => {
-	const insertIndex = getInsertIndexAfterImportsOrDirectives(ast);
-	ast.program.body.splice(
-		insertIndex === -1 ? ast.program.body.length : insertIndex,
-		0,
-		statement,
-	);
-};
-
-const ensureLoadFontImport = ({
-	ast,
-	font,
-	usedNames,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-	usedNames: Set<string>;
-}) => {
-	const existing = getImportedLoadFontIdentifier({ast, font});
-	if (existing) {
-		return existing;
-	}
-
-	const moduleName = `@remotion/google-fonts/${font.importName}`;
-	const localName = getSafeLoadFontIdentifier({font, usedNames});
-	const specifier = b.importSpecifier(
-		b.identifier('loadFont'),
-		b.identifier(localName),
-	);
-
-	for (const statement of ast.program.body) {
-		if (
-			statement.type === 'ImportDeclaration' &&
-			statement.source.value === moduleName &&
-			!statement.specifiers?.some(
-				(existingSpecifier) =>
-					existingSpecifier.type === 'ImportNamespaceSpecifier',
-			)
-		) {
-			statement.specifiers = [
-				...(statement.specifiers ?? []),
-				specifier as never,
-			];
-			return localName;
-		}
-	}
-
-	const declaration = b.importDeclaration(
-		[specifier as never],
-		b.stringLiteral(moduleName),
-	);
-	insertAfterImportsOrDirectives(ast, declaration as Statement);
-	return localName;
-};
-
-const getStringArrayObjectProperty = ({
-	node,
-	key,
-}: {
-	node: Expression;
-	key: string;
-}): string[] | null => {
-	if (node.type !== 'ObjectExpression') {
-		return null;
-	}
-
-	const property = node.properties.find((prop) => {
-		return (
-			prop.type === 'ObjectProperty' &&
-			prop.key.type === 'Identifier' &&
-			prop.key.name === key
-		);
-	});
-	if (!property || property.type !== 'ObjectProperty') {
-		return null;
-	}
-
-	if (property.value.type !== 'ArrayExpression') {
-		return null;
-	}
-
-	const values: string[] = [];
-	for (const element of property.value.elements) {
-		if (!element || element.type !== 'StringLiteral') {
-			return null;
-		}
-
-		values.push(element.value);
-	}
-
-	return values;
-};
-
-const arraysEqual = (a: readonly string[], bValues: readonly string[]) => {
-	return (
-		a.length === bValues.length &&
-		a.every((value, index) => value === bValues[index])
-	);
-};
-
-const isMatchingLoadFontCall = ({
-	statement,
-	localName,
-	font,
-}: {
-	statement: Statement;
-	localName: string;
-	font: GoogleFontSourceEdit;
-}) => {
-	if (
-		statement.type !== 'ExpressionStatement' ||
-		statement.expression.type !== 'CallExpression' ||
-		statement.expression.callee.type !== 'Identifier' ||
-		statement.expression.callee.name !== localName
-	) {
-		return false;
-	}
-
-	const [style, options] = statement.expression.arguments;
-	if (style?.type !== 'StringLiteral' || style.value !== font.style) {
-		return false;
-	}
-
-	if (!options || options.type !== 'ObjectExpression') {
-		return false;
-	}
-
-	const weights = getStringArrayObjectProperty({node: options, key: 'weights'});
-	const subsets = getStringArrayObjectProperty({node: options, key: 'subsets'});
-
-	return (
-		weights !== null &&
-		subsets !== null &&
-		arraysEqual(weights, font.weights) &&
-		arraysEqual(subsets, font.subsets)
-	);
-};
-
-const hasTopLevelLoadFontCall = ({
-	ast,
-	localName,
-	font,
-}: {
-	ast: File;
-	localName: string;
-	font: GoogleFontSourceEdit;
-}) => {
-	return ast.program.body.some((statement) => {
-		return isMatchingLoadFontCall({statement, localName, font});
-	});
-};
-
-const getGoogleFontImportName = (moduleName: string) => {
-	const prefix = '@remotion/google-fonts/';
-	return moduleName.startsWith(prefix) ? moduleName.slice(prefix.length) : null;
-};
-
-const normalizeFontFamilyName = (fontFamily: string) => {
-	return fontFamily.toLowerCase().replace(/[^a-z0-9]/g, '');
-};
-
-const getPrimaryFontFamilyName = (fontFamily: string) => {
-	const trimmed = fontFamily.trim();
-	if (!trimmed) {
-		return null;
-	}
-
-	const quote = trimmed[0];
-	if (quote === '"' || quote === "'") {
-		const closingQuote = trimmed.indexOf(quote, 1);
-		return closingQuote === -1
-			? trimmed.slice(1)
-			: trimmed.slice(1, closingQuote);
-	}
-
-	return trimmed.split(',')[0].trim();
-};
-
-const collectUsedFontFamilyNames = (ast: File): Set<string> => {
-	const used = new Set<string>();
-	const add = (fontFamily: string) => {
-		const primary = getPrimaryFontFamilyName(fontFamily);
-		if (primary) {
-			used.add(normalizeFontFamilyName(primary));
-		}
-	};
-
-	recast.types.visit(ast, {
-		visitObjectProperty(path) {
-			const {node} = path;
-			if (node.key.type === 'Identifier' && node.key.name === 'fontFamily') {
-				if (node.value.type === 'StringLiteral') {
-					add(node.value.value);
-				}
-
-				if (
-					node.value.type === 'TemplateLiteral' &&
-					node.value.expressions.length === 0 &&
-					node.value.quasis.length === 1
-				) {
-					add(
-						node.value.quasis[0].value.cooked ?? node.value.quasis[0].value.raw,
-					);
-				}
-			}
-
-			this.traverse(path);
-		},
-		visitJSXAttribute(path) {
-			const {node} = path;
-			if (
-				node.name.type === 'JSXIdentifier' &&
-				node.name.name === 'fontFamily' &&
-				node.value?.type === 'StringLiteral'
-			) {
-				add(node.value.value);
-			}
-
-			this.traverse(path);
-		},
-	});
-
-	return used;
-};
-
-const isIdentifierImportedBySpecifier = ({
-	parent,
-	name,
-}: {
-	parent: unknown;
-	name: string;
-}) => {
-	return (
-		parent !== null &&
-		typeof parent === 'object' &&
-		'type' in parent &&
-		parent.type === 'ImportSpecifier' &&
-		'local' in parent &&
-		parent.local !== null &&
-		typeof parent.local === 'object' &&
-		'type' in parent.local &&
-		parent.local.type === 'Identifier' &&
-		'name' in parent.local &&
-		parent.local.name === name
-	);
-};
-
-const hasNonImportIdentifierReference = ({
-	ast,
-	name,
-}: {
-	ast: File;
-	name: string;
-}) => {
-	let hasReference = false;
-	recast.types.visit(ast, {
-		visitIdentifier(path) {
-			if (path.node.name !== name) {
-				this.traverse(path);
-				return;
-			}
-
-			if (isIdentifierImportedBySpecifier({parent: path.parent.node, name})) {
-				this.traverse(path);
-				return;
-			}
-
-			hasReference = true;
-			return false;
-		},
-	});
-
-	return hasReference;
-};
-
-const googleFontLoadingComment =
-	'Remotion Studio generated Google Font loading';
-
-const hasStudioGeneratedGoogleFontLoadingComment = (statement: Statement) => {
-	return (statement.leadingComments ?? []).some((comment) =>
-		comment.value.includes(googleFontLoadingComment),
-	);
-};
-
-const isTopLevelCallToIdentifier = ({
-	statement,
-	localName,
-}: {
-	statement: Statement;
-	localName: string;
-}) => {
-	return (
-		statement.type === 'ExpressionStatement' &&
-		statement.expression.type === 'CallExpression' &&
-		statement.expression.callee.type === 'Identifier' &&
-		statement.expression.callee.name === localName
-	);
-};
-
-const removeUnusedGoogleFontSourceEdits = (ast: File) => {
-	const usedFonts = collectUsedFontFamilyNames(ast);
-	const loadFontLocalNamesToRemove = new Set<string>();
-
-	for (const statement of ast.program.body) {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			typeof statement.source.value !== 'string'
-		) {
-			continue;
-		}
-
-		const importName = getGoogleFontImportName(statement.source.value);
-		if (!importName) {
-			continue;
-		}
-
-		if (usedFonts.has(normalizeFontFamilyName(importName))) {
-			continue;
-		}
-
-		for (const specifier of statement.specifiers ?? []) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont'
-			) {
-				loadFontLocalNamesToRemove.add(specifier.local?.name ?? 'loadFont');
-			}
-		}
-	}
-
-	if (loadFontLocalNamesToRemove.size === 0) {
-		return;
-	}
-
-	ast.program.body = ast.program.body.filter((statement) => {
-		for (const localName of loadFontLocalNamesToRemove) {
-			if (
-				isTopLevelCallToIdentifier({statement, localName}) &&
-				hasStudioGeneratedGoogleFontLoadingComment(statement)
-			) {
-				return false;
-			}
-		}
-
-		return true;
-	});
-
-	ast.program.body = ast.program.body.filter((statement) => {
-		if (statement.type !== 'ImportDeclaration') {
-			return true;
-		}
-
-		statement.specifiers = (statement.specifiers ?? []).filter((specifier) => {
-			return !(
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont' &&
-				loadFontLocalNamesToRemove.has(specifier.local?.name ?? 'loadFont') &&
-				!hasNonImportIdentifierReference({
-					ast,
-					name: specifier.local?.name ?? 'loadFont',
-				})
-			);
-		});
-
-		return statement.specifiers.length > 0;
-	});
-};
-
-const insertLoadFontCall = ({
-	ast,
-	font,
-	localName,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-	localName: string;
-}) => {
-	if (hasTopLevelLoadFontCall({ast, localName, font})) {
-		return;
-	}
-
-	const call = b.expressionStatement(
-		b.callExpression(b.identifier(localName), [
-			b.stringLiteral(font.style),
-			b.objectExpression([
-				b.objectProperty(
-					b.identifier('weights'),
-					b.arrayExpression(
-						font.weights.map((weight) => b.stringLiteral(weight)),
-					),
-				),
-				b.objectProperty(
-					b.identifier('subsets'),
-					b.arrayExpression(
-						font.subsets.map((subset) => b.stringLiteral(subset)),
-					),
-				),
-			]),
-		]),
-	);
-	call.comments = [b.commentLine(` ${googleFontLoadingComment}`)];
-
-	insertAfterImportsOrDirectives(ast, call as Statement);
-};
-
 const applyGoogleFontSourceEdits = ({
 	ast,
 	updates,
@@ -841,26 +365,12 @@ const applyGoogleFontSourceEdits = ({
 	ast: File;
 	updates: SequencePropUpdate[];
 }) => {
-	const fonts = new Map<string, GoogleFontSourceEdit>();
-	let hasFontFamilyUpdate = false;
-	for (const update of updates) {
-		if (update.key === 'style.fontFamily') {
-			hasFontFamilyUpdate = true;
-		}
-
-		if (update.googleFont) {
-			fonts.set(update.googleFont.importName, update.googleFont);
-		}
-	}
-
-	const usedNames = collectTopLevelIdentifierNames(ast);
-	for (const font of fonts.values()) {
-		const localName = ensureLoadFontImport({ast, font, usedNames});
-		insertLoadFontCall({ast, font, localName});
-	}
-
-	if (hasFontFamilyUpdate) {
-		removeUnusedGoogleFontSourceEdits(ast);
+	addGoogleFontLoadsToAst(
+		ast,
+		updates.flatMap(({googleFont}) => googleFont ?? []),
+	);
+	if (updates.some(({key}) => key === 'style.fontFamily')) {
+		removeUnusedGoogleFontLoadsFromAst(ast);
 	}
 };
 
@@ -936,12 +446,16 @@ const migrateCssShorthand = ({
 };
 
 const updateSequencePropsNode = ({
+	ast,
+	nodePath,
 	jsxElement,
 	updates,
 	schema,
 	videoConfigValues,
 	clipboardParamLocalNames,
 }: {
+	ast: File;
+	nodePath: SequenceNodePath;
 	jsxElement: JSXElementLike;
 	updates: SequencePropUpdate[];
 	schema: InteractivitySchema;
@@ -951,6 +465,7 @@ const updateSequencePropsNode = ({
 	oldValueStrings: string[];
 	logLine: number;
 	removedProps: RemovedProp[];
+	transitionDuration: NumericLiteral | null;
 } => {
 	const node = jsxElement.openingElement;
 	const logLine = node.loc?.start.line ?? 1;
@@ -1002,8 +517,76 @@ const updateSequencePropsNode = ({
 			: updateVideoConfigNumericExpression({expression, value});
 	};
 
+	let transitionDuration: NumericLiteral | null = null;
 	for (const {key, value, defaultValue, clipboardParam} of updates) {
 		let oldValueString = '';
+
+		if (
+			key === 'durationInFrames' &&
+			getJsxComponentIdentity({ast, jsxElement: node}) ===
+				transitionComponentIdentity
+		) {
+			const path = findJsxElementPathAtNodePath(ast, nodePath);
+			const duration = path && getLinearTimingDurationLiteral(path);
+			if (
+				!duration ||
+				clipboardParam ||
+				typeof value !== 'number' ||
+				!Number.isSafeInteger(value) ||
+				value < 1
+			) {
+				throw new Error(
+					'Expected an editable linearTiming duration and a positive whole number of frames.',
+				);
+			}
+
+			oldValueStrings.push(String(duration.value));
+			duration.value = value;
+			transitionDuration = duration;
+			continue;
+		}
+
+		if (
+			key === 'easing' &&
+			getJsxComponentIdentity({ast, jsxElement: node}) ===
+				transitionComponentIdentity
+		) {
+			const path = findJsxElementPathAtNodePath(ast, nodePath);
+			const option = path && getLinearTimingEasing(path);
+			const easing = value === undefined ? {type: 'linear'} : value;
+			if (!option || clipboardParam || !isKeyframeEasing(easing)) {
+				throw new Error('Expected an editable linearTiming easing.');
+			}
+
+			oldValueStrings.push(
+				option.property
+					? recast.print(option.property.value).code
+					: 'undefined',
+			);
+			if (!option.property && easing.type === 'linear') continue;
+			const expression = makeEasingExpression({
+				easing,
+				easingLocalName: ensureOfficialNamedImport({
+					ast,
+					sourcePath: 'remotion',
+					importedName: 'Easing',
+					preferredLocalName: 'Easing',
+				}),
+			});
+			if (option.property) {
+				option.property.value = expression as Expression;
+				option.property.shorthand = false;
+			} else {
+				option.options.properties.push(
+					b.objectProperty(
+						b.identifier('easing'),
+						expression,
+					) as ObjectProperty,
+				);
+			}
+
+			continue;
+		}
 
 		if (key === 'children') {
 			oldValueString = updateJsxTextContent({jsxElement, value});
@@ -1141,6 +724,7 @@ const updateSequencePropsNode = ({
 	}
 
 	return {
+		transitionDuration,
 		oldValueStrings,
 		logLine,
 		removedProps,
@@ -1184,6 +768,8 @@ export const updateSequencePropsAst = ({
 	});
 
 	const {oldValueStrings, logLine, removedProps} = updateSequencePropsNode({
+		ast,
+		nodePath,
 		jsxElement,
 		updates,
 		schema,
@@ -1199,98 +785,6 @@ export const updateSequencePropsAst = ({
 		logLine,
 		removedProps,
 	};
-};
-
-const getProgramStatementSourceEdits = ({
-	ast,
-	input,
-	originalBody,
-	prettierConfigOverride,
-}: {
-	ast: File;
-	input: string;
-	originalBody: Statement[];
-	prettierConfigOverride: Record<string, unknown> | null;
-}): SourceEdit[] => {
-	const edits: SourceEdit[] = [];
-	const currentStatements = new Set(ast.program.body);
-	for (const statement of originalBody) {
-		if (currentStatements.has(statement) || !statement.loc) {
-			continue;
-		}
-
-		const leadingCommentStarts = (statement.leadingComments ?? []).flatMap(
-			(comment) =>
-				comment.loc ? [recastLocToOffset(input, comment.loc.start)] : [],
-		);
-		edits.push({
-			start: Math.min(
-				recastLocToOffset(input, statement.loc.start),
-				...leadingCommentStarts,
-			),
-			end: recastLocToOffset(input, statement.loc.end),
-			replacement: '',
-		});
-	}
-
-	const originalStatements = new Set(originalBody);
-	const endOfLine = getEndOfLine(input);
-	for (let index = 0; index < ast.program.body.length; index++) {
-		const statement = ast.program.body[index];
-		if (
-			originalStatements.has(statement) ||
-			statement.type === 'ImportDeclaration'
-		) {
-			continue;
-		}
-
-		const inserted: Statement[] = [statement];
-		while (
-			index + 1 < ast.program.body.length &&
-			!originalStatements.has(ast.program.body[index + 1]) &&
-			ast.program.body[index + 1].type !== 'ImportDeclaration'
-		) {
-			inserted.push(ast.program.body[++index]);
-		}
-
-		const nextOriginal = ast.program.body
-			.slice(index + 1)
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const printed = inserted
-			.map((candidate) =>
-				printNodeWithSourceStyle({
-					input,
-					node: candidate as unknown as AstNamedTypes.Node,
-					prettierConfigOverride,
-					wrapColumn: null,
-				}),
-			)
-			.join(`${endOfLine}${endOfLine}`);
-		if (nextOriginal?.loc) {
-			const nextOffset = recastLocToOffset(input, nextOriginal.loc.start);
-			edits.push({
-				start: nextOffset,
-				end: nextOffset,
-				replacement: `${printed}${endOfLine}${endOfLine}`,
-			});
-			continue;
-		}
-
-		const previousOriginal = ast.program.body
-			.slice(0, index - inserted.length + 1)
-			.reverse()
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const offset = previousOriginal?.loc
-			? recastLocToOffset(input, previousOriginal.loc.end)
-			: input.length;
-		edits.push({
-			start: offset,
-			end: offset,
-			replacement: `${endOfLine}${endOfLine}${printed}`,
-		});
-	}
-
-	return edits;
 };
 
 export const updateMultipleSequenceProps = ({
@@ -1346,7 +840,7 @@ export const updateMultipleSequenceProps = ({
 				);
 			}
 
-			return {jsxElement, updates, schema, videoConfigValues};
+			return {nodePath, jsxElement, updates, schema, videoConfigValues};
 		},
 	);
 	const elementsWithChildrenUpdates = new Set(
@@ -1389,7 +883,10 @@ export const updateMultipleSequenceProps = ({
 				: [],
 		),
 	);
-	for (const {jsxElement, updates, videoConfigValues} of resolvedChanges) {
+	const innerFirst = [...resolvedChanges].sort(
+		(first, second) => second.nodePath.length - first.nodePath.length,
+	);
+	for (const {jsxElement, updates, videoConfigValues} of innerFirst) {
 		for (const update of updates) {
 			if (update.key === 'playbackRate' && update.retimeKeyframes) {
 				retimeSequenceKeyframes({
@@ -1411,11 +908,13 @@ export const updateMultipleSequenceProps = ({
 	});
 	const allUpdates: SequencePropUpdate[] = [];
 	const updateResults = resolvedChanges.map(
-		({jsxElement, updates, schema, videoConfigValues}) => {
+		({nodePath, jsxElement, updates, schema, videoConfigValues}) => {
 			allUpdates.push(...updates);
 			return {
 				jsxElement,
 				result: updateSequencePropsNode({
+					ast,
+					nodePath,
 					jsxElement,
 					updates,
 					schema,
@@ -1453,14 +952,22 @@ export const updateMultipleSequenceProps = ({
 		});
 	}
 
-	const results = updateResults.map(({jsxElement, result}) => {
-		const newNodePath = updatedNodePaths.get(jsxElement.openingElement);
-		if (!newNodePath) {
-			throw new Error('Could not determine the updated JSX element path');
-		}
+	const literalEdits = new Map<JSXOpeningElement, NumericLiteral>();
+	const onlyDurations = allUpdates.every(
+		(update) => update.key === 'durationInFrames' && !update.retimeKeyframes,
+	);
+	const results = updateResults.map(
+		({jsxElement, result: {transitionDuration, ...result}}) => {
+			if (onlyDurations && transitionDuration)
+				literalEdits.set(jsxElement.openingElement, transitionDuration);
+			const newNodePath = updatedNodePaths.get(jsxElement.openingElement);
+			if (!newNodePath) {
+				throw new Error('Could not determine the updated JSX element path');
+			}
 
-		return {...result, newNodePath: [...newNodePath]};
-	});
+			return {...result, newNodePath: [...newNodePath]};
+		},
+	);
 	const {coveredRanges, edits: functionEdits} =
 		getFunctionSourceEditsForPrependedStatements({
 			indentationUnit: getIndentationUnit(input, prettierConfig),
@@ -1486,6 +993,16 @@ export const updateMultipleSequenceProps = ({
 		const start = recastLocToOffset(input, location.start);
 		const end = recastLocToOffset(input, location.end);
 		if (isCoveredByFunctionEdit(start, end)) {
+			continue;
+		}
+
+		const literal = literalEdits.get(openingElement);
+		if (literal?.loc) {
+			elementEdits.push({
+				start: recastLocToOffset(input, literal.loc.start),
+				end: recastLocToOffset(input, literal.loc.end),
+				replacement: String(literal.value),
+			});
 			continue;
 		}
 
@@ -1545,60 +1062,16 @@ export const updateMultipleSequenceProps = ({
 		});
 	}
 
-	const modifiedImportEdits = importSnapshots.flatMap((snapshot) => {
-		if (
-			!ast.program.body.includes(snapshot.declaration) ||
-			!snapshot.declaration.loc ||
-			snapshot.specifiers.every((specifier) =>
-				snapshot.declaration.specifiers.includes(specifier),
-			)
-		) {
-			return [];
-		}
-
-		const start = recastLocToOffset(input, snapshot.declaration.loc.start);
-		const end = recastLocToOffset(input, snapshot.declaration.loc.end);
-		return [
-			{
-				start,
-				end,
-				replacement: printNodeWithSourceStyle({
-					input,
-					node: snapshot.declaration as unknown as AstNamedTypes.Node,
-					prettierConfigOverride: prettierConfig,
-					wrapColumn: null,
-				}),
-			},
-		];
-	});
-	const insertedImportEdits = getInsertImportSourceEdits({
-		ast,
-		input,
-		prettierConfigOverride: jsxFormattingConfig,
-		snapshots: importSnapshots,
-	});
-	const importEdits = [
-		...modifiedImportEdits,
-		...insertedImportEdits.filter((edit) =>
-			modifiedImportEdits.every(
-				(modified) => edit.end <= modified.start || edit.start >= modified.end,
-			),
-		),
-	];
-	const programStatementEdits = getProgramStatementSourceEdits({
+	const programEdits = getProgramSourceEdits({
 		ast,
 		input,
 		originalBody: originalProgramBody,
+		importSnapshots,
 		prettierConfigOverride: prettierConfig,
 	});
 	const output = applySourceEdits({
 		input,
-		edits: [
-			...programStatementEdits,
-			...importEdits,
-			...functionEdits,
-			...elementEdits,
-		],
+		edits: [...programEdits, ...functionEdits, ...elementEdits],
 	});
 
 	return {

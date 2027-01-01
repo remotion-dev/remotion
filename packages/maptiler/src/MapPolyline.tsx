@@ -15,7 +15,7 @@ import {
 	useDelayRender,
 } from 'remotion';
 import {delayMapRender} from './delay-map-render';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 import {useMapPremounting} from './use-map-premounting';
 
 export type MapPolylineFeature = {
@@ -205,13 +205,13 @@ const MapPolylineDrawing = ({
 	};
 
 	useEffect(() => {
-		if (!map || !optionsRef.current) {
+		if (!isMapActive(map) || !optionsRef.current) {
 			return;
 		}
 
 		const loadingHandle = delayRender(`Loading MapTiler polyline ${layerId}`);
 		let hasFinished = false;
-		let hasCancelled = false;
+		const controller = new AbortController();
 		const finish = () => {
 			if (hasFinished) {
 				return;
@@ -221,24 +221,18 @@ const MapPolylineDrawing = ({
 			continueRender(loadingHandle);
 		};
 
-		const removeLayers = (ids: MapPolylineLayerIds) => {
-			for (const id of [ids.polylineLayerId, ids.polylineOutlineLayerId]) {
-				if (id && map.getLayer(id)) {
-					map.removeLayer(id);
-				}
-			}
+		// The SDK adds local GeoJSON layers before resolving the promise with their IDs.
+		const previousLayers = new Set(map.getLayersOrder());
+		const pending = helpers.addPolyline(map, optionsRef.current, {
+			signal: controller.signal,
+		});
+		const addedLayers = map
+			.getLayersOrder()
+			.filter((id) => !previousLayers.has(id));
 
-			if (map.getSource(ids.polylineSourceId)) {
-				map.removeSource(ids.polylineSourceId);
-			}
-		};
-
-		helpers
-			.addPolyline(map, optionsRef.current)
+		pending
 			.then((ids) => {
-				if (hasCancelled) {
-					removeLayers(ids);
-					finish();
+				if (controller.signal.aborted) {
 					return;
 				}
 
@@ -250,21 +244,40 @@ const MapPolylineDrawing = ({
 			})
 			.catch((error) => {
 				finish();
-				if (!hasCancelled) {
+				if (!controller.signal.aborted) {
 					cancelRender(error);
 				}
 			});
 
 		return () => {
-			hasCancelled = true;
+			controller.abort();
 			map.off('idle', finish);
 			finish();
 			const ids = layerIdsRef.current;
-			if (ids) {
-				removeLayers(ids);
-				layerIdsRef.current = null;
-				map.triggerRepaint();
+			layerIdsRef.current = null;
+			if (!isMapActive(map)) {
+				return;
 			}
+
+			const layers = ids
+				? [ids.polylineLayerId, ids.polylineOutlineLayerId]
+				: addedLayers;
+			for (const id of layers) {
+				if (id && map.getLayer(id)) {
+					map.removeLayer(id);
+				}
+			}
+
+			if (layers.length > 0 && map.getSource(sourceId)) {
+				map.removeSource(sourceId);
+			}
+
+			delayMapRender({
+				continueRender,
+				delayRender,
+				label: `Removing MapTiler polyline ${layerId}`,
+				map,
+			});
 		};
 	}, [
 		applyPremountVisibility,
@@ -273,20 +286,22 @@ const MapPolylineDrawing = ({
 		delayRender,
 		layerId,
 		map,
+		sourceId,
 		structuralKey,
 		styleRevision,
 	]);
 
 	useEffect(() => {
-		if (!map || typeof data === 'string') {
+		if (!isMapActive(map) || typeof data === 'string') {
 			return;
 		}
 
 		const ids = layerIdsRef.current;
-		if (ids && map.getSource(ids.polylineSourceId)) {
-			(map.getSource(ids.polylineSourceId) as GeoJSONSource).setData(
-				revealData(data, progress),
-			);
+		const source = ids
+			? map.getSource<GeoJSONSource>(ids.polylineSourceId)
+			: null;
+		if (source) {
+			source.setData(revealData(data, progress));
 			return delayMapRender({
 				continueRender,
 				delayRender,
@@ -305,7 +320,7 @@ const MapPolylineDrawing = ({
 	]);
 
 	useEffect(() => {
-		if (!map) {
+		if (!isMapActive(map)) {
 			return;
 		}
 
@@ -448,6 +463,7 @@ export const MapPolyline = (props: MapPolylineProps) => {
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 	} = props;
 
 	const {
@@ -479,6 +495,7 @@ export const MapPolyline = (props: MapPolylineProps) => {
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

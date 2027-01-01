@@ -33,9 +33,9 @@ import {
 } from './composition-selector-drag-data';
 import {CompositionSelectorItem} from './CompositionSelectorItem';
 import {ContextMenuForTarget} from './ContextMenu';
+import {CompositionPanelFooter} from './ExplorerPanelFooter';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
-import {ExplorerQuickSwitcherTrigger} from './QuickSwitcher/ExplorerQuickSwitcherTrigger';
 import {getRootCompositionMenuItems} from './root-composition-menu-items';
 
 export const useCompositionNavigation = () => {
@@ -176,7 +176,7 @@ export const CompositionSelector: React.FC<{
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const connectionStatus = useContext(StudioServerConnectionCtx)
 		.previewServerState.type;
-	const getRootContextMenuItems = useCallback(() => {
+	const menuItems = useMemo(() => {
 		return getRootCompositionMenuItems({
 			connectionStatus,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
@@ -190,6 +190,10 @@ export const CompositionSelector: React.FC<{
 		setCompositionSortOrder,
 		setSelectedModal,
 	]);
+	const getRootContextMenuItems = useCallback(
+		() => menuItems.allItems,
+		[menuItems],
+	);
 	const [rootDragHovered, setRootDragHovered] = useState(false);
 	const [folderDropTarget, setFolderDropTarget] = useState<string | null>(null);
 	const listStyle = useMemo((): React.CSSProperties => {
@@ -407,12 +411,6 @@ export const CompositionSelector: React.FC<{
 				triggerRef={listRef}
 				getItems={getRootContextMenuItems}
 			/>
-			<ExplorerQuickSwitcherTrigger
-				mode="compositions"
-				showShortcut
-				tabIndex={tabIndex}
-				getActions={getRootContextMenuItems}
-			/>
 			<div
 				ref={listRef}
 				className="__remotion-vertical-scrollbar"
@@ -453,6 +451,10 @@ export const CompositionSelector: React.FC<{
 					<div data-composition-root-reorder-line style={rootReorderLine} />
 				) : null}
 			</div>
+			<CompositionPanelFooter
+				menuItems={menuItems}
+				sortOrder={compositionSortOrder}
+			/>
 		</div>
 	);
 };

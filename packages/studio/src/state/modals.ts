@@ -17,6 +17,8 @@ import type {
 	CompositionOrFolder,
 	ElementInstallExpectedFileState,
 	ElementInstallRequest,
+	InsertBasicCaptionsRequest,
+	EffectDefinition,
 	NodeWrapper,
 	PrecomposeJsxNodesRequest,
 	RenderDefaults,
@@ -38,6 +40,7 @@ import type {StaticFile} from '../api/get-static-files';
 import type {CompType} from '../components/NewComposition/DuplicateComposition';
 import type {QuickSwitcherMode} from '../components/QuickSwitcher/NoResults';
 import type {RenderType} from '../components/RenderModal/RenderModalAdvanced';
+import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
 
 export type WebRenderModalState = {
 	type: 'web-render';
@@ -74,6 +77,7 @@ export type ServerRenderRetrySettings = {
 	outName: string;
 	crf: number | null;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	disallowParallelEncoding: boolean;
 	sequenceImageFormat: VideoImageFormat | null;
 };
@@ -137,7 +141,6 @@ export type RenderModalState = {
 export type ConfirmationDialogState = {
 	type: 'confirmation-dialog';
 	id: string;
-	library: ElementLibraryModalState | null;
 	title: string;
 	message: React.ReactNode;
 	confirmLabel: string;
@@ -179,6 +182,7 @@ export type TranscriptionModalState = {
 		fileName: string;
 		nodePath: SequencePropsSubscriptionKey;
 		durationInFrames: number | null;
+		composition: InsertBasicCaptionsRequest['composition'];
 	} | null;
 };
 
@@ -206,19 +210,11 @@ export type ElementInstallPlan = {
 	readonly filePath: string;
 };
 
-export type ElementLibraryModalState = {
-	readonly type: 'element-library';
-	readonly name: string;
-	readonly url: string;
-};
-
 export type ElementInstallModalState = {
 	readonly type: 'element-install';
 	readonly currentPlan: ElementInstallPlan | null;
 	readonly missingPackages: string[];
 	readonly newPlan: ElementInstallPlan;
-	readonly library: ElementLibraryModalState | null;
-	readonly onCancel: () => void;
 	readonly onClose: () => void;
 	readonly request: ElementInstallRequest;
 	readonly sourceIsUnverified: boolean;
@@ -281,20 +277,6 @@ export type ModalState =
 	| {
 			type: 'input-props-override';
 	  }
-	| {
-			type: 'settings';
-			initialTab:
-				| 'apps'
-				| 'rendering'
-				| 'studio'
-				| 'packages'
-				| 'models'
-				| 'shortcuts'
-				| 'skills'
-				| 'updates'
-				| 'license';
-			initialPublicLicenseKey: string | null;
-	  }
 	| RenderModalState
 	| WebRenderModalState
 	| {
@@ -316,11 +298,13 @@ export type ModalState =
 	| {
 			type: 'fix-computed-value';
 			prop: string;
-			location: {
-				source: string;
-				line: number;
-				column: number;
-			};
+			location: CodePosition;
+	  }
+	| {
+			type: 'fix-computed-default-props';
+			compositionId: string;
+			reason: string;
+			location: CodePosition | null;
 	  }
 	| {
 			type: 'precompose-refactor';
@@ -329,7 +313,7 @@ export type ModalState =
 	  }
 	| {
 			type: 'precompose-name';
-			request: PrecomposeJsxNodesRequest;
+			request: Extract<PrecomposeJsxNodesRequest, {mode: 'check'}>;
 			suggestedCompositionId: string;
 			refactorTargets: PrecomposeRefactorTarget[];
 	  }
@@ -341,6 +325,12 @@ export type ModalState =
 			} | null;
 	  }
 	| {
+			type: 'create-effect';
+			query: string;
+			displayName: string | null;
+			location: ResolvedStackLocation | null;
+	  }
+	| {
 			type: 'reorder-composition';
 			item: CompositionOrFolder;
 			destination: CompositionDestination;
@@ -350,6 +340,7 @@ export type ModalState =
 	  }
 	| {
 			type: 'wrap-refactor';
+			effect: EffectDefinition | null;
 			displayName: string | null;
 			location: {
 				source: string;
@@ -381,7 +372,6 @@ export type ModalState =
 				fileTypes: {
 					extensions: string[];
 					description: string;
-					importLabel: string;
 				} | null;
 				onSelectFile: () => void;
 				onSelected: (asset: StaticFile) => void;
@@ -391,7 +381,6 @@ export type ModalState =
 				onSelected: (composition: _InternalTypes['AnyComposition']) => void;
 			} | null;
 	  }
-	| ElementLibraryModalState
 	| ElementInstallModalState
 	| AssetSelectionModalState
 	| TranscriptionModalState

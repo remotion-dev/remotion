@@ -1,3 +1,4 @@
+import {EditorInternals, serializeEditorRotation} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import type {CanUpdateSequencePropStatusStatic} from 'remotion';
 import type {
@@ -7,6 +8,7 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {axisRowStyle, rotationAxisStyle} from './timeline-axis-layout';
 import {
 	draggerStyle,
 	getTimelineDisplayDecimalPlaces,
@@ -15,24 +17,11 @@ import {
 } from './timeline-field-utils';
 import {formatTimelineRotationFieldValue} from './timeline-rotation-field-utils';
 import {
-	type CssRotationEuler,
 	parseCssRotationToEuler,
-	serializeCssRotation,
-	serializeCssRotationFromEuler,
+	type ParsedRotationEuler,
 } from './timeline-rotation-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const containerStyle: React.CSSProperties = {
-	alignItems: 'center',
-	display: 'flex',
-	gap: 4,
-};
-
-const compactDraggerStyle: React.CSSProperties = {
-	paddingLeft: 2,
-	paddingRight: 2,
-};
 
 const ROTATION_LABELS = ['X', 'Y', 'Z'] as const;
 
@@ -53,7 +42,7 @@ export const TimelineRotationField: React.FC<{
 }) => {
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const [dragValue, setDragValue] = useState<number | null>(null);
-	const [dragRotation, setDragRotation] = useState<CssRotationEuler | null>(
+	const [dragRotation, setDragRotation] = useState<ParsedRotationEuler | null>(
 		null,
 	);
 	const transform3DMode = useContext(Transform3DModeContext);
@@ -74,6 +63,18 @@ export const TimelineRotationField: React.FC<{
 		: typeof effectiveValue === 'number'
 			? effectiveValue
 			: 0;
+
+	const savedRotation = useMemo(
+		(): ParsedRotationEuler =>
+			isCssRotation
+				? parseCssRotationToEuler(String(propStatus.codeValue ?? '0deg'))
+				: [
+						0,
+						0,
+						typeof propStatus.codeValue === 'number' ? propStatus.codeValue : 0,
+					],
+		[isCssRotation, propStatus.codeValue],
+	);
 
 	const configuredStep =
 		field.fieldSchema.type === 'rotation-css' ||
@@ -102,13 +103,16 @@ export const TimelineRotationField: React.FC<{
 	const serializeValue = useCallback(
 		(value: number) =>
 			isCssRotation
-				? serializeCssRotation(value, Math.max(6, decimalPlaces))
+				? serializeEditorRotation({
+						degrees: value,
+						decimalPlaces: Math.max(6, decimalPlaces),
+					})
 				: normalizeTimelineNumber(value),
 		[decimalPlaces, isCssRotation],
 	);
 	const serializeRotation = useCallback(
-		(rotation: CssRotationEuler) =>
-			serializeCssRotationFromEuler({
+		(rotation: ParsedRotationEuler) =>
+			EditorInternals.serializeRotationFromEuler({
 				rotation,
 				decimalPlaces: Math.max(6, decimalPlaces),
 			}),
@@ -134,9 +138,12 @@ export const TimelineRotationField: React.FC<{
 	const onValueChangeEnd = useCallback(
 		(newVal: number) => {
 			markEdit();
-			const newValue = serializeValue(newVal);
-			if (newValue !== propStatus.codeValue) {
-				finishEdit(onSave(newValue), () => {
+			if (
+				newVal !== savedRotation[2] ||
+				savedRotation[0] !== 0 ||
+				savedRotation[1] !== 0
+			) {
+				finishEdit(onSave(serializeValue(newVal)), () => {
 					setDragValue(null);
 					onDragEnd('commit');
 				});
@@ -145,7 +152,7 @@ export const TimelineRotationField: React.FC<{
 				onDragEnd('cancel');
 			}
 		},
-		[propStatus, onSave, onDragEnd, serializeValue, markEdit, finishEdit],
+		[savedRotation, onSave, onDragEnd, serializeValue, markEdit, finishEdit],
 	);
 
 	const onTextChange = useCallback(
@@ -200,14 +207,15 @@ export const TimelineRotationField: React.FC<{
 				number,
 			];
 			nextRotation[rotationIndex] = newValue;
-			const newRotation = serializeRotation(nextRotation);
 			const clearDragState: TimelineFieldOnDragEnd = (reason) => {
 				setDragRotation(null);
 				onDragEnd(reason);
 			};
 
-			if (newRotation !== propStatus.codeValue) {
-				finishEdit(onSave(newRotation), () => clearDragState('commit'));
+			if (nextRotation.some((value, i) => value !== savedRotation[i])) {
+				finishEdit(onSave(serializeRotation(nextRotation)), () =>
+					clearDragState('commit'),
+				);
 			} else {
 				clearDragState('cancel');
 			}
@@ -217,7 +225,7 @@ export const TimelineRotationField: React.FC<{
 			dragRotation,
 			onDragEnd,
 			onSave,
-			propStatus.codeValue,
+			savedRotation,
 			serializeRotation,
 			markEdit,
 			finishEdit,
@@ -279,14 +287,14 @@ export const TimelineRotationField: React.FC<{
 
 	if (show3D) {
 		return (
-			<span style={containerStyle}>
+			<span style={axisRowStyle}>
 				{ROTATION_LABELS.map((rotationLabel, rotationIndex) => (
 					<InputDragger
 						key={rotationLabel}
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={(dragRotation ?? cssRotation)[rotationIndex]}
-						buttonStyle={compactDraggerStyle}
+						buttonStyle={rotationAxisStyle}
 						status="ok"
 						small
 						onValueChange={(newValue) =>

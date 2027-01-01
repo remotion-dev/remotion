@@ -32,7 +32,7 @@ export const renderVideo = async ({
     throw new Error("The render response has no body.");
   }
 
-  let render: { renderId: string; bucketName: string } | null = null;
+  let renderId: string | null = null;
   const decoder = new TextDecoder();
   let buffer = "";
   try {
@@ -50,7 +50,7 @@ export const renderVideo = async ({
         buffer = buffer.slice(newline + 1);
         const event = JSON.parse(line) as RenderStreamEvent;
         if (event.type === "started") {
-          render = { renderId: event.renderId, bucketName: event.bucketName };
+          renderId = event.renderId;
         }
         onEvent(event);
         if (event.type === "done" || event.type === "error") {
@@ -67,7 +67,7 @@ export const renderVideo = async ({
     reader.releaseLock();
   }
 
-  if (!render) {
+  if (!renderId) {
     throw new Error(
       "The connection ended before a render ID was received. The render may still be running.",
     );
@@ -75,8 +75,7 @@ export const renderVideo = async ({
 
   while (true) {
     const event = await getProgress({
-      id: render.renderId,
-      bucketName: render.bucketName,
+      id: renderId,
     });
     onEvent(event);
     if (event.type === "done" || event.type === "error") {

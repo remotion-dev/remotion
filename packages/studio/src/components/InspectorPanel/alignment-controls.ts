@@ -1,3 +1,5 @@
+import {roundToDecimalPlaces} from '../Timeline/timeline-field-utils';
+
 export type AlignmentDirection =
 	| 'left'
 	| 'center-h'
@@ -6,26 +8,23 @@ export type AlignmentDirection =
 	| 'center-v'
 	| 'bottom';
 
-export const computeAlignedTranslate = ({
+export const computeAlignmentDelta = ({
 	direction,
 	elementRect,
 	compositionRect,
-	currentTranslateX,
-	currentTranslateY,
-	scale,
+	scaleX,
+	scaleY,
+	start,
 }: {
 	readonly direction: AlignmentDirection;
 	readonly elementRect: DOMRect;
 	readonly compositionRect: DOMRect;
-	readonly currentTranslateX: number;
-	readonly currentTranslateY: number;
-	readonly scale: number;
-}): {x: number; y: number} => {
+	readonly scaleX: number;
+	readonly scaleY: number;
+	readonly start: {readonly x: number; readonly y: number};
+}): {deltaX: number; deltaY: number} => {
 	let deltaX = 0;
 	let deltaY = 0;
-
-	// Note: elementRect and compositionRect are in screen space (pixels).
-	// We divide by scale to convert back to composition space.
 
 	switch (direction) {
 		case 'left':
@@ -59,7 +58,13 @@ export const computeAlignedTranslate = ({
 	}
 
 	return {
-		x: currentTranslateX + deltaX / scale,
-		y: currentTranslateY + deltaY / scale,
+		deltaX:
+			deltaX === 0
+				? 0
+				: roundToDecimalPlaces(start.x + deltaX / scaleX, 3) - start.x,
+		deltaY:
+			deltaY === 0
+				? 0
+				: roundToDecimalPlaces(start.y + deltaY / scaleY, 3) - start.y,
 	};
 };

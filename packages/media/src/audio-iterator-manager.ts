@@ -14,6 +14,7 @@ import {
 } from './audio/audio-preview-iterator';
 import {getScheduledTime} from './audio/get-scheduled-time';
 import {pitchShiftAudioIterator} from './audio/pitch-shift';
+import {rampAudioIterator} from './audio/ramp-audio';
 import {
 	processNext,
 	StaleWaiterError,
@@ -25,6 +26,7 @@ import {
 	makeLoopingIterator,
 	type AudioBufferSlice,
 } from './make-iterator-with-priming';
+import type {MediaTiming} from './media-timing';
 import type {Nonce} from './nonce-manager';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 
@@ -70,6 +72,7 @@ export const anchorToContinuousTime = ({
 };
 
 export const audioIteratorManager = ({
+	getTiming,
 	audioTrack,
 	delayPlaybackHandleIfNotPremounting,
 	sharedAudioContext,
@@ -84,6 +87,7 @@ export const audioIteratorManager = ({
 	drawDebugOverlay,
 	onError,
 }: {
+	getTiming: () => MediaTiming | null;
 	audioTrack: InputAudioTrack;
 	delayPlaybackHandleIfNotPremounting: () => DelayPlaybackIfNotPremounting;
 	sharedAudioContext: SharedAudioContextForMediaPlayer;
@@ -125,6 +129,7 @@ export const audioIteratorManager = ({
 	let currentAnchor: AudioIteratorAnchor | null = null;
 	let audioIteratorsCreated = 0;
 	let totalAudioScheduledInSeconds = 0;
+	let isPrebuffering = false;
 	let currentDelayHandle: {unblock: () => void} | null = null;
 
 	const unblockCurrentDelayHandle = () => {
@@ -134,12 +139,27 @@ export const audioIteratorManager = ({
 		}
 	};
 
+	const updatePlaybackHold = () => {
+		if (isPrebuffering && !muted && currentVolume > 0) {
+			currentDelayHandle ??= delayPlaybackHandleIfNotPremounting();
+		} else {
+			unblockCurrentDelayHandle();
+		}
+	};
+
 	const destroyIterator = () => {
-		audioBufferIterator?.destroy();
-		audioBufferIterator = null;
+		if (audioBufferIterator) {
+			audioBufferIterator.destroy();
+			audioBufferIterator = null;
+			// An outstanding read may never settle. Let sibling clips finish
+			// unmounting before the queue picks the next live iterator.
+			queueMicrotask(processNext);
+		}
+
 		// The anchor and seek describe this decoder's media timeline.
 		currentAnchor = null;
 		currentSeek = null;
+		isPrebuffering = false;
 		unblockCurrentDelayHandle();
 	};
 
@@ -195,7 +215,7 @@ export const audioIteratorManager = ({
 			return;
 		}
 
-		const startTime = getStartTime();
+		const startTime = getTiming() ? 0 : getStartTime();
 		const sequenceEndTime = getSequenceEndTimestamp();
 
 		// Skip chunks entirely outside the range
@@ -278,7 +298,7 @@ export const audioIteratorManager = ({
 					mediaTimestamp: guessedNextTimestamp,
 					targetTime,
 					currentTime,
-					sequenceStartTime: getStartTime(),
+					sequenceStartTime: getTiming() ? 0 : getStartTime(),
 				});
 
 				// Always finish the initial prebuffer, even for future or very slow clips.
@@ -394,45 +414,68 @@ export const audioIteratorManager = ({
 			return;
 		}
 
+		const timing = getTiming();
+		const sourceStart = timing
+			? getStartTime() +
+				timing.positionAt(
+					unloopedStartFromSecond * timing.fps,
+					getMediaEndTimestamp(),
+				).sourceFrame /
+					timing.fps
+			: startFromSecond;
 		const maximumTimestamp =
-			loop || currentToneFrequency !== 1
+			timing || loop || currentToneFrequency !== 1
 				? getMediaEndTimestamp()
 				: Math.min(getMediaEndTimestamp(), getSequenceEndTimestamp());
-		if (startFromSecond >= maximumTimestamp) {
+		if (sourceStart >= maximumTimestamp) {
 			return;
 		}
 
 		audioBufferIterator?.destroy();
 		unblockCurrentDelayHandle();
 
-		const delayHandle = delayPlaybackHandleIfNotPremounting();
-		currentDelayHandle = delayHandle;
-
 		currentAnchor = {
 			unloopedStartInSeconds: unloopedStartFromSecond,
 			mediaStartInSeconds: startFromSecond,
 		};
 
-		const maximumContinuousTimestamp =
-			startFromSecond + getSequenceDurationInSeconds() * playbackRate;
-		const unshiftedSource = loop
-			? makeLoopingIterator({
-					audioSink,
-					seekTimeInSeconds: startFromSecond,
-					loopStartInSeconds: getStartTime(),
-					segmentEndInSeconds: maximumTimestamp,
-					maximumContinuousTimestamp,
+		const maximumContinuousTimestamp = timing
+			? Infinity
+			: startFromSecond + getSequenceDurationInSeconds() * playbackRate;
+		const controller = new AbortController();
+		const openSource = (start: number) =>
+			loop
+				? makeLoopingIterator({
+						signal: controller.signal,
+						audioSink,
+						seekTimeInSeconds: start,
+						loopStartInSeconds: getStartTime(),
+						segmentEndInSeconds: maximumTimestamp,
+						maximumContinuousTimestamp,
+					})
+				: makeIteratorWithPriming({
+						signal: controller.signal,
+						audioSink,
+						timeToSeek: start,
+						maximumTimestamp,
+					});
+		const source = timing
+			? rampAudioIterator({
+					openSource,
+					trimStart: getStartTime(),
+					signal: controller.signal,
+					start: unloopedStartFromSecond,
+					sourceStart,
+					mediaDuration: getMediaEndTimestamp(),
+					getTiming,
+					globalPitch: currentToneFrequency,
 				})
-			: makeIteratorWithPriming({
-					audioSink,
-					timeToSeek: startFromSecond,
-					maximumTimestamp,
+			: pitchShiftAudioIterator({
+					iterator: openSource(sourceStart),
+					toneFrequency: currentToneFrequency,
 				});
-		const source = pitchShiftAudioIterator({
-			iterator: unshiftedSource,
-			toneFrequency: currentToneFrequency,
-		});
 		const iterator = makeAudioIterator({
+			controller,
 			startFromSecond,
 			iterator: source,
 			unscheduleAudioNode,
@@ -465,16 +508,17 @@ export const audioIteratorManager = ({
 		});
 		audioIteratorsCreated++;
 		audioBufferIterator = iterator;
+		isPrebuffering = true;
+		updatePlaybackHold();
 
 		let bufferedUntil = startFromSecond;
-		let hasUnblockedPlayback = false;
-		const unblockPlayback = () => {
-			if (hasUnblockedPlayback) {
+		const finishPrebuffering = () => {
+			if (audioBufferIterator !== iterator || !isPrebuffering) {
 				return;
 			}
 
-			hasUnblockedPlayback = true;
-			delayHandle.unblock();
+			isPrebuffering = false;
+			unblockCurrentDelayHandle();
 		};
 
 		proceedScheduling({
@@ -495,15 +539,11 @@ export const audioIteratorManager = ({
 				// horizon before enough chunks are queued:
 				// https://github.com/remotion-dev/remotion/issues/9394
 				if (hasEnoughAudioToStartPlayback(bufferedDuration)) {
-					unblockPlayback();
+					finishPrebuffering();
 				}
 			},
-			onDestroyed: () => {
-				unblockPlayback();
-			},
-			onDone: () => {
-				unblockPlayback();
-			},
+			onDestroyed: finishPrebuffering,
+			onDone: finishPrebuffering,
 			currentTime: sharedAudioContext.audioContext.currentTime,
 			startFromSecond,
 			getAudioContextCurrentTimeMockedInTest,
@@ -680,23 +720,19 @@ export const audioIteratorManager = ({
 		seek,
 		getAudioIteratorsCreated: () => audioIteratorsCreated,
 		getTotalAudioScheduledInSeconds: () => totalAudioScheduledInSeconds,
-		setMuted: (newMuted: boolean) => {
-			if (muted === newMuted) {
-				return;
-			}
-
+		setAudioState: (newMuted: boolean, volume: number) => {
+			const muteChanged = muted !== newMuted;
 			muted = newMuted;
-			gainNode.gain.value = muted ? 0 : currentVolume;
-			if (muted) {
-				destroyIterator();
-			}
-
-			// An unmute at the same frame still needs a fresh iterator.
-			currentSeek = null;
-		},
-		setVolume: (volume: number) => {
 			currentVolume = Math.max(0, volume);
 			gainNode.gain.value = muted ? 0 : currentVolume;
+			if (muteChanged && muted) {
+				destroyIterator();
+			} else if (muteChanged) {
+				// An unmute at the same frame still needs a fresh iterator.
+				currentSeek = null;
+			}
+
+			updatePlaybackHold();
 		},
 		setToneFrequency: (newToneFrequency: number) => {
 			currentToneFrequency = newToneFrequency;

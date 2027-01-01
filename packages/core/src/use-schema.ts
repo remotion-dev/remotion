@@ -12,8 +12,15 @@ import type {
 	InteractivitySchema,
 	InteractivitySchemaField,
 } from './interactivity-schema.js';
-import {interpolateKeyframedStatus} from './interpolate-keyframed-status.js';
-import type {ExtrapolateType, InterpolateOutputOption} from './interpolate.js';
+import {
+	interpolateKeyframedStatus,
+	prepareNumericKeyframedStatus,
+} from './interpolate-keyframed-status.js';
+import type {
+	ExtrapolateType,
+	InterpolateOutputOption,
+	InterpolateOutputType,
+} from './interpolate.js';
 import type {
 	CanUpdateSequencePropsResponse,
 	SequencePropsSubscriptionKey,
@@ -28,6 +35,8 @@ export type CanUpdateSequencePropStatusStatic<Numeric = number> = {
 	keyframePlaybackRateAdjustment?: Numeric;
 	/** False when the source frame clock cannot be represented by the Studio. */
 	canKeyframe?: false;
+	/** Why keyframes cannot be added, if the Studio explains it. */
+	keyframeUnavailableReason?: 'outside-component-function';
 	numericExpression?: VideoConfigNumericExpression;
 };
 
@@ -140,10 +149,13 @@ export type CanUpdateSequencePropStatusInterpolationFunction =
 
 export type CanUpdateSequencePropStatusComputed = {
 	status: 'computed';
+	/** An explicit global Infinity on durationInFrames inherits the parent duration. */
+	isUnboundedDuration?: true;
 };
 
 export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	status: 'keyframed';
+	readonly keyframeSyntax: 'expression' | 'frame-callback';
 	interpolationFunction: CanUpdateSequencePropStatusInterpolationFunction;
 	/**
 	 * Subtracted after applying keyframePlaybackRateAdjustment to the controlled
@@ -159,6 +171,7 @@ export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	clamping: CanUpdateSequencePropStatusClamping;
 	posterize: number | undefined;
 	output: InterpolateOutputOption | undefined;
+	outputType: InterpolateOutputType | null;
 };
 
 export type CanUpdateSequencePropStatusFalse =
@@ -329,7 +342,39 @@ export const computeEffectiveSchemaValuesDotNotation = ({
 		}
 
 		let value: unknown;
-		if (status === null) {
+		const override = overrideValues[key];
+		const authoredCallback =
+			field?.type === 'number' && field.keyframeSyntax === 'frame-callback';
+		const callbackStatus =
+			override?.type === 'keyframed' ? override.status : status;
+		if (
+			isKeyframedStatus(callbackStatus) &&
+			(callbackStatus.keyframeSyntax === 'frame-callback' ||
+				(authoredCallback && override?.type === 'keyframed'))
+		) {
+			const original = currentValue[key];
+			if (override?.type === 'static') {
+				value = override.value;
+			} else if (
+				authoredCallback ||
+				(key === 'volume' && typeof original === 'function')
+			) {
+				const curve = prepareNumericKeyframedStatus({
+					status: callbackStatus,
+					forceSpringAllowTail: null,
+				});
+				value =
+					curve === null
+						? original
+						: (callbackFrame: number) =>
+								curve(callbackFrame) ??
+								(typeof original === 'function'
+									? original(callbackFrame)
+									: original);
+			} else {
+				value = original;
+			}
+		} else if (status === null) {
 			// Without a source status (for example outside the Studio), an
 			// override still previews on top of the runtime value.
 			const dragOverride = resolveDragOverrideValue({

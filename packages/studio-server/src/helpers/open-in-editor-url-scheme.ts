@@ -13,6 +13,7 @@ const getVsCodeUrlScheme = (editor: Editor): string | null => {
 		case 'vscodium':
 		case 'VSCodium.exe':
 			return 'vscodium';
+		case 'grok-build':
 		case 'cursor':
 		case 'Cursor.exe':
 			return 'cursor';

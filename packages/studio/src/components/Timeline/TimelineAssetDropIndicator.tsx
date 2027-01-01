@@ -1,9 +1,8 @@
-import React, {useContext} from 'react';
+import React, {useContext, useImperativeHandle, useRef} from 'react';
 import {Internals} from 'remotion';
 import {RULER_COLOR} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
-import {TimelineAssetDropFrameContext} from './timeline-asset-drop-context';
-import {sliderAreaRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
 const indicator: React.CSSProperties = {
@@ -17,28 +16,44 @@ const indicator: React.CSSProperties = {
 };
 
 export const TimelineAssetDropIndicator: React.FC = () => {
-	const frame = useContext(TimelineAssetDropFrameContext);
+	const {sliderAreaRef, updateAssetDropFrame} = useTimelineRefs();
+	const ref = useRef<HTMLDivElement>(null);
 	const timelineWidth = useContext(TimelineWidthContext);
 	const videoConfig = Internals.useUnsafeVideoConfig();
 
-	if (frame === null || timelineWidth === null || videoConfig === null) {
-		return null;
-	}
+	useImperativeHandle(
+		updateAssetDropFrame,
+		() => (frame) => {
+			const line = ref.current;
+			if (!line) {
+				return;
+			}
 
-	const width = sliderAreaRef.current?.clientWidth ?? timelineWidth;
-	const left = getXPositionOfItemInTimelineImperatively(
-		frame,
-		videoConfig.durationInFrames,
-		width,
+			if (frame === null || timelineWidth === null || videoConfig === null) {
+				if (!line.hidden) {
+					line.hidden = true;
+				}
+
+				return;
+			}
+
+			const left = getXPositionOfItemInTimelineImperatively(
+				frame,
+				videoConfig.durationInFrames,
+				sliderAreaRef.current?.clientWidth ?? timelineWidth,
+			);
+			line.style.transform = `translateX(${left - 0.5}px)`;
+			line.hidden = false;
+		},
+		[sliderAreaRef, timelineWidth, videoConfig],
 	);
 
 	return (
 		<div
+			ref={ref}
+			hidden
 			data-timeline-asset-drop-indicator="true"
-			style={{
-				...indicator,
-				transform: `translateX(${left - 0.5}px)`,
-			}}
+			style={indicator}
 		/>
 	);
 };

@@ -6,7 +6,13 @@ import {
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
 
-type TimingOperation = 'move' | 'trim-start' | 'trim-end' | 'slip-source';
+type TimingOperation =
+	| 'move'
+	| 'move-marker'
+	| 'resize-marker'
+	| 'trim-start'
+	| 'trim-end'
+	| 'slip-source';
 type PendingTimingEdit = {
 	id: number;
 	operation: TimingOperation;
@@ -28,8 +34,7 @@ export const commitTimelineTimingEdit = async ({
 	movedKeyframes,
 	clientId,
 	operation,
-	undoLabel,
-	redoLabel,
+	actionLabel,
 }: {
 	preview: ReturnType<typeof createCanvasDragPreview>;
 	changes: SaveSequencePropChange[];
@@ -38,8 +43,7 @@ export const commitTimelineTimingEdit = async ({
 	>[0]['movedKeyframes'];
 	clientId: string;
 	operation: TimingOperation;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 }): Promise<{success: true} | {success: false; reason: string}> => {
 	const id = nextId++;
 	const nodes = [
@@ -80,6 +84,7 @@ export const commitTimelineTimingEdit = async ({
 		};
 
 		const response = await saveSequencePropsWithResult({
+			effectChanges: null,
 			addedKeyframes: null,
 			changes: changes.map(resolve),
 			movedKeyframes:
@@ -91,8 +96,7 @@ export const commitTimelineTimingEdit = async ({
 						},
 			setPropStatuses: preview.setPropStatuses,
 			clientId,
-			undoLabel,
-			redoLabel,
+			actionLabel,
 		});
 		if (response && !response.canUpdate) {
 			throw new Error('The layer could not be updated. Try the edit again.');
@@ -103,12 +107,14 @@ export const commitTimelineTimingEdit = async ({
 	} catch (error) {
 		preview.fail();
 		const cause = error instanceof Error ? error.message : String(error);
-		const action =
-			operation === 'move'
-				? 'move clip'
-				: operation === 'slip-source'
-					? 'adjust source start'
-					: 'resize clip';
+		const action = {
+			move: 'move clip',
+			'move-marker': 'move marker',
+			'resize-marker': 'resize marker',
+			'trim-start': 'resize clip',
+			'trim-end': 'resize clip',
+			'slip-source': 'adjust source start',
+		}[operation];
 		const reason =
 			/^(Failed to fetch|fetch failed|NetworkError when attempting to fetch resource\.?)$/i.test(
 				cause,

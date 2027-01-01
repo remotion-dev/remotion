@@ -1,6 +1,7 @@
 import fs, {existsSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {inspect} from 'node:util';
 import type {
 	BundlerOverrideFn,
@@ -13,6 +14,7 @@ import type {
 	Browser,
 	BrowserExecutable,
 	CancelSignal,
+	CaptionTrack,
 	ChromeMode,
 	ChromiumOptions,
 	Codec,
@@ -50,16 +52,18 @@ import type {_InternalTypes} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {defaultBrowserDownloadProgress} from '../browser-download-bar';
 import {chalk} from '../chalk';
+import type {CommandLineFor} from '../command-flags';
 import {ConfigInternals} from '../config';
 import {getAndValidateAbsoluteOutputFile} from '../get-cli-options';
 import {getCompositionWithDimensionOverride} from '../get-composition-with-dimension-override';
 import {getCrfForCodec} from '../get-crf-for-codec';
 import {getOutputFilename} from '../get-filename';
+import {getRenderDefaults} from '../get-render-defaults';
 import {makeHyperlink} from '../hyperlinks/make-link';
 import {Log} from '../log';
 import {makeOnDownload} from '../make-on-download';
 import {handleOnArtifact} from '../on-artifact';
-import {parsedCli, quietFlagProvided} from '../parsed-cli';
+import {quietFlagProvided} from '../parsed-cli';
 import {
 	LABEL_WIDTH,
 	createOverwriteableCliOutput,
@@ -73,6 +77,7 @@ import {getUserPassedOutputLocation} from '../user-passed-output-location';
 import {addLogToAggregateProgress} from './add-log-to-aggregate-progress';
 
 export const renderVideoFlow = async ({
+	commandLine,
 	remotionRoot,
 	fullEntryPoint,
 	indent,
@@ -131,17 +136,15 @@ export const renderVideoFlow = async ({
 	binariesDirectory,
 	forSeamlessAacConcatenation,
 	separateAudioTo,
+	captionsTo,
 	publicPath,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
-	audioLatencyHint,
 	imageSequencePattern,
 	mediaCacheSizeInBytes,
 	preferredEffectBackend,
 	rspack,
-	askAIEnabled,
-	keyboardShortcutsEnabled,
 	shouldCache,
 	sampleRate,
 	bundlerOverride,
@@ -150,6 +153,7 @@ export const renderVideoFlow = async ({
 	licenseKey,
 	isProduction,
 }: {
+	commandLine: CommandLineFor<'render'>;
 	remotionRoot: string;
 	fullEntryPoint: string;
 	entryPointReason: string;
@@ -208,17 +212,15 @@ export const renderVideoFlow = async ({
 	binariesDirectory: string | null;
 	forSeamlessAacConcatenation: boolean;
 	separateAudioTo: string | null;
+	captionsTo: string | null;
 	publicPath: string | null;
 	metadata: Record<string, string> | null;
 	hardwareAcceleration: HardwareAccelerationOption;
 	chromeMode: ChromeMode;
-	audioLatencyHint: AudioContextLatencyCategory | null;
 	imageSequencePattern: string | null;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	rspack: boolean;
-	askAIEnabled: boolean;
-	keyboardShortcutsEnabled: boolean;
 	shouldCache: boolean;
 	sampleRate: number;
 	bundlerOverride: BundlerOverrideFn | null;
@@ -232,6 +234,24 @@ export const renderVideoFlow = async ({
 		setting: 'concurrency',
 		checkIfValidForCurrentMachine: true,
 	});
+
+	if (captionsTo !== null && !captionsTo.toLowerCase().endsWith('.json')) {
+		throw new Error('--captions-to expects a .json file path.');
+	}
+
+	const absoluteCaptionsTo =
+		captionsTo === null
+			? null
+			: getAndValidateAbsoluteOutputFile(captionsTo, overwrite, logLevel);
+	const existingCaptionsFile =
+		absoluteCaptionsTo === null
+			? undefined
+			: fs.lstatSync(absoluteCaptionsTo, {throwIfNoEntry: false});
+	if (existingCaptionsFile && !existingCaptionsFile.isFile()) {
+		throw new Error(
+			`--captions-to must point to a file: ${absoluteCaptionsTo}`,
+		);
+	}
 
 	let bundlingProgress: BundlingState | null = null;
 	let renderingProgress: RenderingProgressInput | null = null;
@@ -265,7 +285,7 @@ export const renderVideoFlow = async ({
 		indent,
 		onProgress: updateBrowserProgress,
 		logLevel,
-		quiet: quietFlagProvided(),
+		quiet: quietFlagProvided(commandLine),
 	});
 	try {
 		await RenderInternals.internalEnsureBrowser({
@@ -274,6 +294,7 @@ export const renderVideoFlow = async ({
 			logLevel,
 			onBrowserDownload,
 			chromeMode,
+			preferRequestedVersion: false,
 		});
 	} catch (err) {
 		updateBrowserProgress({
@@ -361,6 +382,8 @@ export const renderVideoFlow = async ({
 
 	const {urlOrBundle, cleanup: cleanupBundle} = await bundleOnCliOrTakeServeUrl(
 		{
+			getRenderDefaults: () =>
+				getRenderDefaults(logLevel, commandLine, 'video'),
 			fullPath: fullEntryPoint,
 			remotionRoot,
 			publicDir,
@@ -377,16 +400,13 @@ export const renderVideoFlow = async ({
 				);
 			},
 			quietProgress: updatesDontOverwrite,
-			quietFlag: quietFlagProvided(),
+			quietFlag: quietFlagProvided(commandLine),
 			outDir: null,
 			// Not needed for render
 			gitSource: null,
 			bufferStateDelayInMilliseconds: null,
 			maxTimelineTracks: null,
 			publicPath,
-			audioLatencyHint,
-			askAIEnabled,
-			keyboardShortcutsEnabled,
 			rspack,
 			shouldCache,
 			bundlerOverride,
@@ -469,17 +489,19 @@ export const renderVideoFlow = async ({
 		compositionId,
 	});
 
+	const outputLocation = BrowserSafeApis.options.outputOption.getValue({
+		commandLine,
+	});
 	const {value: codec, source: codecReason} =
 		BrowserSafeApis.options.videoCodecOption.getValue(
-			{
-				commandLine: parsedCli,
-			},
+			{commandLine},
 			{
 				configFile: ConfigInternals.getOutputCodecOrUndefined() ?? null,
 				downloadName: null,
 				outName: getUserPassedOutputLocation(
 					argsAfterComposition,
 					outputLocationFromUI,
+					outputLocation.value,
 				),
 				uiCodec,
 				compositionCodec: config.defaultCodec,
@@ -487,7 +509,7 @@ export const renderVideoFlow = async ({
 		);
 
 	const resolvedSampleRate = BrowserSafeApis.options.sampleRateOption.getValue(
-		{commandLine: parsedCli},
+		{commandLine},
 		config.defaultSampleRate,
 	).value;
 
@@ -502,6 +524,7 @@ export const renderVideoFlow = async ({
 	});
 
 	const relativeOutputLocation = getOutputFilename({
+		output: outputLocation,
 		imageSequence: shouldOutputImageSequence,
 		compositionName: compositionId,
 		compositionDefaultOutName: config.defaultOutName,
@@ -559,6 +582,16 @@ export const renderVideoFlow = async ({
 
 	const absoluteSeparateAudioTo =
 		separateAudioTo === null ? null : path.resolve(separateAudioTo);
+	if (
+		absoluteCaptionsTo !== null &&
+		(absoluteCaptionsTo === absoluteOutputFile ||
+			absoluteCaptionsTo === absoluteSeparateAudioTo)
+	) {
+		throw new Error(
+			'--captions-to must be different from the other render outputs.',
+		);
+	}
+
 	const exists = existsSync(absoluteOutputFile);
 	const audioExists = absoluteSeparateAudioTo
 		? existsSync(absoluteSeparateAudioTo)
@@ -582,7 +615,7 @@ export const renderVideoFlow = async ({
 	};
 
 	const imageFormat = BrowserSafeApis.options.videoImageFormatOption.getValue(
-		{commandLine: parsedCli},
+		{commandLine},
 		{
 			codec: shouldOutputImageSequence ? undefined : codec,
 			uiVideoImageFormat: uiImageFormat,
@@ -619,6 +652,39 @@ export const renderVideoFlow = async ({
 		}
 	};
 
+	const writeCaptions = ({captions}: CaptionTrack) => {
+		if (captionsTo === null || absoluteCaptionsTo === null) {
+			return;
+		}
+
+		fs.mkdirSync(path.dirname(absoluteCaptionsTo), {recursive: true});
+		const json = `${JSON.stringify(captions, null, 2)}\n`;
+		fs.writeFileSync(absoluteCaptionsTo, json, {
+			flag: overwrite ? 'w' : 'wx',
+		});
+		if (captions.length === 0) {
+			Log.warn(
+				{indent, logLevel},
+				'No captions were collected. Wrote an empty array.',
+			);
+		}
+
+		const link = makeHyperlink({
+			url: pathToFileURL(absoluteCaptionsTo).href,
+			text: captionsTo,
+			fallback: captionsTo,
+		});
+		Log.info(
+			{indent, logLevel},
+			chalk.blue(
+				`${(existingCaptionsFile ? '○' : '+').padEnd(LABEL_WIDTH)} ${link}`,
+			),
+			chalk.gray(
+				`${captions.length} ${captions.length === 1 ? 'caption' : 'captions'}`,
+			),
+		);
+	};
+
 	if (shouldOutputImageSequence) {
 		fs.mkdirSync(absoluteOutputFile, {
 			recursive: true,
@@ -637,7 +703,7 @@ export const renderVideoFlow = async ({
 
 		Log.verbose({indent, logLevel}, 'Output dir', outputDir);
 
-		await RenderInternals.internalRenderFrames({
+		const {captionTrack} = await RenderInternals.internalRenderFrames({
 			imageFormat,
 			serializedInputPropsWithCustomSchema,
 			onFrameUpdate: (rendered) => {
@@ -719,6 +785,7 @@ export const renderVideoFlow = async ({
 			updateRenderProgress({newline: true, printToConsole: true});
 		}
 
+		writeCaptions(captionTrack);
 		Log.info(
 			{indent, logLevel},
 			chalk.blue(
@@ -736,10 +803,10 @@ export const renderVideoFlow = async ({
 		codec,
 	};
 
-	const {slowestFrames} = await RenderInternals.internalRenderMedia({
+	const result = await RenderInternals.internalRenderMedia({
 		proResBitsPerMacroblock:
 			BrowserSafeApis.options.proResBitsPerMacroblockOption.getValue({
-				commandLine: parsedCli,
+				commandLine,
 			}).value,
 		outputLocation: absoluteOutputFile,
 		composition: {
@@ -762,14 +829,14 @@ export const renderVideoFlow = async ({
 		serializedInputPropsWithCustomSchema,
 		overwrite,
 		pixelFormat: BrowserSafeApis.options.pixelFormatOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 			{
 				uiPixelFormat: pixelFormat,
 				compositionDefaultPixelFormat: config.defaultPixelFormat,
 			},
 		).value,
 		proResProfile: BrowserSafeApis.options.proResProfileOption.getValue(
-			{commandLine: parsedCli},
+			{commandLine},
 			{
 				uiProResProfile: proResProfile,
 				compositionDefaultProResProfile: config.defaultProResProfile,
@@ -853,6 +920,7 @@ export const renderVideoFlow = async ({
 		updateRenderProgress({newline: true, printToConsole: true});
 	}
 
+	writeCaptions(result.captionTrack);
 	if (absoluteSeparateAudioTo) {
 		const relativeAudio = path.relative(process.cwd(), absoluteSeparateAudioTo);
 		const audioSize = fs.statSync(absoluteSeparateAudioTo).size;
@@ -875,7 +943,7 @@ export const renderVideoFlow = async ({
 	);
 
 	Log.verbose({indent, logLevel}, `Slowest frames:`);
-	slowestFrames.forEach(({frame, time}) => {
+	result.slowestFrames.forEach(({frame, time}) => {
 		Log.verbose({indent, logLevel}, `  Frame ${frame} (${time.toFixed(3)}ms)`);
 	});
 

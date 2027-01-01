@@ -29,6 +29,7 @@ test('metadata returned by an effect insertion supports the next edit before HMR
 		videoConfigValues: null,
 	};
 	const request: AddEffectRequest = {
+		wrapInHtmlInCanvas: null,
 		fileName,
 		sequenceNodePath,
 		effectName: 'scale',
@@ -56,6 +57,7 @@ test('metadata returned by an effect insertion supports the next edit before HMR
 				props: {},
 				effects: [],
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 			},
 		},
 	};
@@ -91,9 +93,9 @@ test('metadata returned by an effect insertion supports the next edit before HMR
 	const dispatched = await enqueueStudioSourceMutation(
 		'/api/save-effect-props',
 		save,
-		(body) => Promise.resolve(body),
+		(body, _guard, operationId) => Promise.resolve({body, operationId}),
 	);
-	expect(dispatched).toEqual(save);
+	expect(dispatched.body).toEqual(save);
 	expect(JSON.stringify(response)).toBe(original);
 
 	const unmarked = {
@@ -103,16 +105,19 @@ test('metadata returned by an effect insertion supports the next edit before HMR
 			nodePath: [...save.sequenceNodePath.nodePath],
 		},
 	};
-	await enqueueStudioSourceMutation('/api/undo', {}, () =>
-		Promise.resolve({
-			success: true,
-			sequenceProps: [
-				{
-					...update,
-					result: {...update.result, nodePath: unmarked.sequenceNodePath},
-				},
-			],
-		}),
+	await enqueueStudioSourceMutation(
+		'/api/undo',
+		{expectedEntryId: dispatched.operationId!},
+		() =>
+			Promise.resolve({
+				success: true,
+				sequenceProps: [
+					{
+						...update,
+						result: {...update.result, nodePath: unmarked.sequenceNodePath},
+					},
+				],
+			}),
 	);
 	expect(() =>
 		captureSourceRequest(unmarked, getPendingSequenceNodePathMutations()),

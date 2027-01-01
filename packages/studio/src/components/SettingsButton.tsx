@@ -1,46 +1,33 @@
-import React, {useCallback, useContext} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
+import React, {useCallback, useContext, useRef} from 'react';
+import {Internals} from 'remotion';
 import {LIGHT_TEXT, WARNING_COLOR} from '../helpers/colors';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {GearIcon} from '../icons/gear';
-import {SetSelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
+import {ContextMenuForTarget} from './ContextMenu';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
+import {navigationIconButtonStyle} from './layout';
 import {useUpdateStatus} from './UpdateStatusContext';
+import {useOpenSettings} from './use-open-settings';
 
-export const SettingsButton: React.FC<{
-	readonly showUpdates: boolean;
-}> = ({showUpdates}) => {
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {info, knownBugs} = useUpdateStatus();
-	const updateAvailable =
-		showUpdates &&
-		Boolean(info?.updateAvailable || info?.skillsUpdateAvailable);
-	const hasBugfixesAvailable =
-		showUpdates &&
-		Boolean(info?.updateAvailable && knownBugs && knownBugs.length > 0);
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
-	const canEditConfig = canEditStudioConfig({
-		isBrowserStudio,
-		previewServerConnected: previewServerState.type === 'connected',
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
+export const SettingsButton: React.FC = () => {
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsOpen = canvasContent?.type === 'settings';
+	const openSettings = useOpenSettings();
+	const {setLeftSidebarOverlayOpen} = useContext(SidebarContext);
+	const {updateNotification} = useUpdateStatus();
+	const triggerRef = useRef<HTMLDivElement>(null);
+	const showUpdate = updateNotification !== null;
+	const onClick = useCallback(() => {
+		if (settingsOpen) {
+			setLeftSidebarOverlayOpen(false);
+			return;
+		}
 
-	const openModal = useCallback(() => {
-		setSelectedModal({
-			type: 'settings',
-			initialTab: updateAvailable
-				? 'updates'
-				: canEditConfig
-					? 'studio'
-					: 'shortcuts',
-			initialPublicLicenseKey:
-				window.remotion_renderDefaults?.publicLicenseKey ?? null,
-		});
-	}, [canEditConfig, setSelectedModal, updateAvailable]);
+		openSettings(showUpdate ? 'updates' : null, null);
+	}, [openSettings, settingsOpen, setLeftSidebarOverlayOpen, showUpdate]);
 
 	const renderGearIcon: RenderInlineAction = useCallback((color) => {
 		return <GearIcon color={color} width={16} height={16} />;
@@ -66,21 +53,46 @@ export const SettingsButton: React.FC<{
 		);
 	}, []);
 
+	const hasBugfixesAvailable = updateNotification?.type === 'bugfixes';
 	const label = hasBugfixesAvailable
 		? 'Bugfixes available'
-		: updateAvailable
+		: showUpdate
 			? 'Update available'
 			: 'Settings';
 
 	return (
-		<ActionTooltip label={label} shortcut={null} delay={800} dismissOnClick>
-			<InlineAction
-				variant={null}
-				onClick={openModal}
-				renderAction={updateAvailable ? renderUpdateIcon : renderGearIcon}
-				unhoveredColor={hasBugfixesAvailable ? WARNING_COLOR : LIGHT_TEXT}
-				aria-label={label}
-			/>
-		</ActionTooltip>
+		<div ref={triggerRef} style={{display: 'flex'}}>
+			<ActionTooltip label={label} shortcut={null} delay={800} dismissOnClick>
+				<InlineAction
+					variant={null}
+					className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+					style={navigationIconButtonStyle}
+					onClick={onClick}
+					renderAction={showUpdate ? renderUpdateIcon : renderGearIcon}
+					unhoveredColor={hasBugfixesAvailable ? WARNING_COLOR : LIGHT_TEXT}
+					aria-label="Settings"
+					aria-description={showUpdate ? label : undefined}
+					aria-pressed={settingsOpen}
+				/>
+			</ActionTooltip>
+			{updateNotification === null ? null : (
+				<ContextMenuForTarget
+					triggerRef={triggerRef}
+					getItems={() => [
+						{
+							type: 'item',
+							id: 'hide-until-tomorrow',
+							label: 'Hide until tomorrow',
+							onClick: updateNotification.hideUntilTomorrow,
+							value: 'hide-until-tomorrow',
+							keyHint: null,
+							leftItem: null,
+							quickSwitcherLabel: null,
+							subMenu: null,
+						},
+					]}
+				/>
+			)}
+		</div>
 	);
 };

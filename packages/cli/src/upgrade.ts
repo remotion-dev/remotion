@@ -240,14 +240,15 @@ export const upgradeCommand = async ({
 	}
 
 	if (catalogPackages.length > 0 && packagesWithVersions.length === 0) {
+		const command = ['install', ...args];
 		Log.info(
 			{indent: false, logLevel},
-			chalk.gray(`$ ${manager.manager} install`),
+			chalk.gray(`$ ${manager.manager} ${command.join(' ')}`),
 		);
 
 		await runPackageManagerCommand({
 			manager: manager.manager,
-			command: ['install'],
+			command,
 			logLevel,
 		});
 	}

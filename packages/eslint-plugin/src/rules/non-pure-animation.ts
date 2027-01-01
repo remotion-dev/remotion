@@ -55,6 +55,11 @@ export default createRule<Options, MessageIds>({
 	create: (context) => {
 		return {
 			Property: (node) => {
+				// Destructured bindings like `const {filter} = props` are not styles
+				if (node.parent?.type === 'ObjectPattern') {
+					return;
+				}
+
 				let propertyName: string | undefined;
 
 				if (node.key.type === 'Identifier') {

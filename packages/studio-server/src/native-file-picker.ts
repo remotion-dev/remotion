@@ -1,7 +1,7 @@
-import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process';
+import {execFile, spawn, type ChildProcess} from 'node:child_process';
 import {existsSync, statSync} from 'node:fs';
 import type {IncomingMessage} from 'node:http';
-import type {Socket} from 'node:net';
+import {RenderInternals} from '@remotion/renderer';
 import type {PickOpenTimelineRequest} from '@remotion/studio-shared';
 
 export const supportsNativeFilePicker = (request: IncomingMessage): boolean => {
@@ -18,17 +18,11 @@ export const supportsNativeFilePicker = (request: IncomingMessage): boolean => {
 };
 
 let pickerOpen = false;
-let prewarmEnabled = false;
 type NativeFilePickerResult = {
 	path: string | null;
 	directory: string | null;
 };
-type MacPicker = {
-	child: ChildProcessWithoutNullStreams;
-	result: Promise<NativeFilePickerResult>;
-};
-let preparedMacPicker: MacPicker | null = null;
-let activeMacPicker: MacPicker | null = null;
+let activeMacPicker: ChildProcess | null = null;
 
 const parsePickerResult = (output: string): NativeFilePickerResult => {
 	const result: unknown = JSON.parse(output);
@@ -46,16 +40,15 @@ const parsePickerResult = (output: string): NativeFilePickerResult => {
 	return {path: result.path, directory: result.directory};
 };
 
-const createMacPicker = (initialDirectory: string): MacPicker => {
-	const script = `function run(argv) {
+const macFilePickerScript = `function run(argv) {
   ObjC.import('AppKit');
   var app = $.NSApplication.sharedApplication;
   app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   var panel = $.NSOpenPanel.openPanel;
   panel.allowsMultipleSelection = false;
   panel.canCreateDirectories = false;
-  panel.directoryURL = $.NSURL.fileURLWithPath(argv[0]);
-  var request = null;
+  var request = JSON.parse(argv[0]);
+  panel.directoryURL = $.NSURL.fileURLWithPath(request.directory);
   var positioned = false;
   ObjC.registerSubclass({
     name: 'RemotionFilePickerPositioner',
@@ -64,7 +57,7 @@ const createMacPicker = (initialDirectory: string): MacPicker => {
       'positionPanel:': {
         types: ['void', ['id']],
         implementation: function() {
-          if (positioned || !request || !request.position) return;
+          if (positioned || !request.position) return;
           positioned = true;
           try {
             var screens = $.NSScreen.screens;
@@ -98,13 +91,9 @@ const createMacPicker = (initialDirectory: string): MacPicker => {
   var positioner = $.RemotionFilePickerPositioner.alloc.init;
   $.NSNotificationCenter.defaultCenter.addObserverSelectorNameObject(positioner, 'positionPanel:', $.NSWindowDidBecomeKeyNotification, panel);
 
-  var data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
-  if (data.length === 0) return JSON.stringify({path: null, directory: null});
-  request = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding)));
   panel.title = request.type === 'timeline' ? 'Import OpenTimeline' : 'Locate timeline media';
   panel.canChooseFiles = request.type === 'timeline';
   panel.canChooseDirectories = request.type === 'media-directory';
-  if (request.directory !== argv[0]) panel.directoryURL = $.NSURL.fileURLWithPath(request.directory);
   if (request.type === 'timeline') panel.allowedFileTypes = $(['otio']);
   if (request.position) panel.alphaValue = 0;
   app.activateIgnoringOtherApps(true);
@@ -116,73 +105,9 @@ const createMacPicker = (initialDirectory: string): MacPicker => {
       ? selected : ObjC.unwrap(panel.directoryURL.path)
   });
 }`;
-	const child = spawn(
-		'/usr/bin/osascript',
-		['-l', 'JavaScript', '-e', script, initialDirectory],
-		{stdio: ['pipe', 'pipe', 'pipe']},
-	);
-	const stdout: Uint8Array[] = [];
-	const stderr: Uint8Array[] = [];
-	const onExit = () => child.kill();
-	process.once('exit', onExit);
-	const result = new Promise<NativeFilePickerResult>((resolve, reject) => {
-		const onError = (error: Error) => {
-			child.kill();
-			reject(error);
-		};
-
-		child.stdout.on('data', (data: Uint8Array) =>
-			stdout.push(Uint8Array.from(data)),
-		);
-		child.stderr.on('data', (data: Uint8Array) =>
-			stderr.push(Uint8Array.from(data)),
-		);
-		child.on('error', onError);
-		child.stdin.on('error', onError);
-		child.on('close', (code) => {
-			process.off('exit', onExit);
-			if (preparedMacPicker?.child === child) preparedMacPicker = null;
-			if (code !== 0) {
-				reject(
-					new Error(
-						Buffer.concat(stderr).toString('utf8').trim() ||
-							`File picker exited with code ${code}`,
-					),
-				);
-				return;
-			}
-
-			try {
-				resolve(parsePickerResult(Buffer.concat(stdout).toString('utf8')));
-			} catch (error) {
-				reject(error);
-			}
-		});
-	});
-	result.catch(() => undefined);
-	return {child, result};
-};
-
-export const prewarmNativeFilePicker = (initialDirectory: string): void => {
-	if (process.platform !== 'darwin') return;
-	prewarmEnabled = true;
-	if (preparedMacPicker || pickerOpen) return;
-	preparedMacPicker = createMacPicker(initialDirectory);
-	preparedMacPicker.child.unref();
-	for (const stream of [
-		preparedMacPicker.child.stdin,
-		preparedMacPicker.child.stdout,
-		preparedMacPicker.child.stderr,
-	]) {
-		(stream as Socket).unref();
-	}
-};
 
 export const closeNativeFilePicker = (): void => {
-	prewarmEnabled = false;
-	preparedMacPicker?.child.kill();
-	activeMacPicker?.child.kill();
-	preparedMacPicker = null;
+	activeMacPicker?.kill();
 };
 
 export const openNativeFilePicker = async ({
@@ -203,48 +128,65 @@ export const openNativeFilePicker = async ({
 	if (pickerOpen) throw new Error('A file picker is already open.');
 	if (signal.aborted) throw new Error('File selection was cancelled.');
 	pickerOpen = true;
-	let nextDirectory = initialDirectory;
 	try {
 		const directory =
 			existsSync(initialDirectory) && statSync(initialDirectory).isDirectory()
 				? initialDirectory
 				: process.cwd();
 		if (process.platform === 'darwin') {
-			const picker = preparedMacPicker ?? createMacPicker(directory);
-			preparedMacPicker = null;
-			activeMacPicker = picker;
-			picker.child.ref();
-			for (const stream of [
-				picker.child.stdin,
-				picker.child.stdout,
-				picker.child.stderr,
-			]) {
-				(stream as Socket).ref();
-			}
-
-			try {
-				const result = await new Promise<NativeFilePickerResult>(
-					(resolve, reject) => {
-						const onAbort = () => {
-							picker.child.kill();
-							reject(new Error('File selection was cancelled.'));
-						};
-
-						signal.addEventListener('abort', onAbort, {once: true});
-						picker.result.then(resolve, reject).finally(() => {
-							signal.removeEventListener('abort', onAbort);
-						});
+			let childClosed: Promise<void> | null = null;
+			const output = new Promise<string>((resolve, reject) => {
+				const child = execFile(
+					'/usr/bin/osascript',
+					[
+						'-l',
+						'JavaScript',
+						'-e',
+						macFilePickerScript,
+						JSON.stringify({type, directory, position}),
+					],
+					{signal},
+					(error, stdout, stderr) => {
 						if (signal.aborted) {
-							onAbort();
-							return;
+							reject(new Error('File selection was cancelled.'));
+						} else if (error) {
+							reject(
+								new Error(
+									stderr.trim() ||
+										`File picker exited with ${error.signal ?? error.code}`,
+								),
+							);
+						} else {
+							resolve(stdout);
 						}
-
-						picker.child.stdin.end(JSON.stringify({type, directory, position}));
 					},
 				);
-				nextDirectory = result.directory ?? directory;
-				return result;
+				activeMacPicker = child;
+				childClosed = new Promise<void>((onClose) =>
+					child.once('close', onClose),
+				);
+			});
+			process.once('exit', closeNativeFilePicker);
+			const sigterm = RenderInternals.registerTerminationSignalHandler(
+				'SIGTERM',
+				closeNativeFilePicker,
+			);
+			const sighup = RenderInternals.registerTerminationSignalHandler(
+				'SIGHUP',
+				closeNativeFilePicker,
+			);
+			try {
+				if (sigterm.alreadyReceived || sighup.alreadyReceived) {
+					closeNativeFilePicker();
+				}
+
+				return parsePickerResult(await output);
 			} finally {
+				// execFile can report an aborted request before the child closes.
+				await childClosed;
+				process.off('exit', closeNativeFilePicker);
+				sigterm.unregister();
+				sighup.unregister();
 				activeMacPicker = null;
 			}
 		}
@@ -359,6 +301,5 @@ try {
 		});
 	} finally {
 		pickerOpen = false;
-		if (prewarmEnabled) prewarmNativeFilePicker(nextDirectory);
 	}
 };

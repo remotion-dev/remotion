@@ -1,6 +1,8 @@
 import type {ComponentType, LazyExoticComponent} from 'react';
 import React from 'react';
 import type {AnyZodObject} from './any-zod-type.js';
+import type {PitchChange} from './audio/streaming-pitch-shifter.js';
+import type {LoopVolumeCurveBehavior} from './audio/use-audio-frame.js';
 import type {CalculateMetadataFunction} from './Composition.js';
 import type {DownloadBehavior} from './download-behavior.js';
 import type {EffectDefinition} from './effects/effect-types.js';
@@ -83,6 +85,7 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	  }
 	| {
 			type: 'video';
@@ -92,6 +95,7 @@ type EnhancedTSequenceData =
 			mediaFrameAtSequenceZero: number | null;
 			playbackRate: number;
 			frozenMediaFrame: number | null;
+			loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	  }
 	| {
 			type: 'image';
@@ -122,8 +126,12 @@ export type SequenceControls = SequenceRegistrationControls & {
 };
 
 export type TSequence = {
-	/** This sequence's clock multiplier; ancestor rates are applied by the timeline. */
+	/** Constant multipliers are separate from a curve, so rates never get applied twice. */
 	sequencePlaybackRate: number;
+	readonly playbackRateCurve: {
+		readonly rate: (frame: number) => number;
+		readonly behavior: LoopVolumeCurveBehavior;
+	} | null;
 	from: number;
 	trimBefore: number | null;
 	duration: number;
@@ -133,6 +141,12 @@ export type TSequence = {
 	readonly canInferDuration?: boolean | null;
 	/** Full scene duration in the parent clock, before container clipping. */
 	readonly unclippedDuration?: number | null;
+	/** Set by `<Marker>`: a point in time shown on the timeline ruler, not a clip. */
+	readonly marker: {
+		readonly color: string;
+		readonly durationInFrames: number;
+		readonly children: string | null;
+	} | null;
 	id: string;
 	displayName: string;
 	documentationLink: string | null;
@@ -140,7 +154,10 @@ export type TSequence = {
 	showInTimeline: boolean;
 	timelineOrder: number | null;
 	timelineTrack?: TimelineTrackItem;
-	loopDisplay: LoopDisplay | undefined;
+	// The first visible pass may end before the source wraps.
+	loopDisplay:
+		| (LoopDisplay & {readonly sourceDurationInFrames: number})
+		| undefined;
 	getStack: () => string | null;
 	/** Read the committed child clock without updating timeline metadata each frame. */
 	getCurrentFrame?: (() => number) | null;
@@ -178,6 +195,15 @@ export type InlineAudioAsset = {
 	startInVideo: number | null;
 	timestamp: number;
 	duration: number;
+	pitchCurve: {
+		changes: readonly PitchChange[] | null;
+		context: {
+			changes: readonly PitchChange[] | null;
+			frame: number;
+			audio: number[] | Int16Array;
+			toneFrequency: number;
+		}[];
+	} | null;
 	toneFrequency: number;
 };
 
@@ -202,7 +228,37 @@ export type ArtifactAsset = {
 	downloadBehavior: DownloadBehavior | null;
 } & DiscriminatedArtifact;
 
-export type TRenderAsset = AudioOrVideoAsset | ArtifactAsset | InlineAudioAsset;
+export type CaptionFragment = {
+	caption: {
+		text: string;
+		startMs: number;
+		endMs: number;
+		timestampMs: number | null;
+		confidence: number | null;
+		pageBreakAfter?: boolean;
+	};
+	index: number;
+	origin: number;
+	playbackRate: number;
+	localStart: number;
+	localEnd: number;
+	startFrame: number;
+	endFrame: number;
+	timestampFrame: number | null;
+};
+
+export type CaptionsAsset = {
+	type: 'captions';
+	id: string;
+	frame: number;
+	fragments: CaptionFragment[];
+};
+
+export type TRenderAsset =
+	| AudioOrVideoAsset
+	| ArtifactAsset
+	| InlineAudioAsset
+	| CaptionsAsset;
 
 export const compositionsRef = React.createRef<{
 	getCompositions: () => AnyComposition[];

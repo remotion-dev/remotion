@@ -4,89 +4,56 @@ title: 'Different segments at different speeds'
 crumb: 'Snippets'
 ---
 
-If you have a video and want to show different sections of the video at different speeds, use the following snippet.
+Give each segment its own [`<Video>`](/docs/media/video) with inline [timing props](/docs/timing).
+A [`<Track>`](/docs/track) keeps all four clips on one row in [Remotion Studio](/docs/studio/interactivity), where you can edit each clip independently.
+
+This example plays a 10-second video in 8.5 seconds. Set the [composition](/docs/composition) to `fps={30}` and `durationInFrames={255}`.
 
 ```tsx twoslash title="SegmentSpeeds.tsx"
 import {Video} from '@remotion/media';
-import React from 'react';
-import {AbsoluteFill, Series} from 'remotion';
+import {Track} from 'remotion';
 
-const src = 'https://remotion.media/video.mp4';
-
-const segments = [
-  {
-    duration: 60,
-    speed: 0.5,
-  },
-  {
-    duration: 60,
-    speed: 1,
-  },
-  {
-    duration: 120,
-    speed: 2,
-  },
-  {
-    duration: 60,
-    speed: 4,
-  },
-];
-
-type AccumulatedSegment = {
-  start: number;
-  passedVideoTime: number;
-  end: number;
-  speed: number;
-};
-
-export const accumulateSegments = () => {
-  const accumulatedSegments: AccumulatedSegment[] = [];
-  let accumulatedDuration = 0;
-  let accumulatedPassedVideoTime = 0;
-
-  for (const segment of segments) {
-    const duration = segment.duration / segment.speed;
-    accumulatedSegments.push({
-      end: accumulatedDuration + duration,
-      speed: segment.speed,
-      start: accumulatedDuration,
-      passedVideoTime: accumulatedPassedVideoTime,
-    });
-
-    accumulatedPassedVideoTime += segment.duration;
-    accumulatedDuration += duration;
-  }
-
-  return accumulatedSegments;
-};
-
-const accumulatedSegments = accumulateSegments();
-
-export const DIFFERENT_SEGMENTS_AT_DIFFERENT_SPEEDS_DURATION = Math.ceil(
-  accumulatedSegments[accumulatedSegments.length - 1].end,
+export const SpeedSegments = () => (
+  <Track name="Video">
+    <Video
+      name="Half speed"
+      src="https://remotion.media/video.mp4"
+      from={0}
+      trimBefore={0}
+      durationInFrames={60}
+      playbackRate={0.5}
+    />
+    <Video
+      name="Normal speed"
+      src="https://remotion.media/video.mp4"
+      from={120}
+      trimBefore={60}
+      durationInFrames={60}
+      playbackRate={1}
+    />
+    <Video
+      name="Double speed"
+      src="https://remotion.media/video.mp4"
+      from={180}
+      trimBefore={120}
+      durationInFrames={120}
+      playbackRate={2}
+    />
+    <Video
+      name="Quadruple speed"
+      src="https://remotion.media/video.mp4"
+      from={240}
+      trimBefore={240}
+      durationInFrames={60}
+      playbackRate={4}
+    />
+  </Track>
 );
-
-export const SpeedSegments: React.FC = () => {
-  return (
-    <AbsoluteFill style={{backgroundColor: 'black'}}>
-      <Series>
-        {accumulatedSegments.map((segment) => (
-          <Series.Sequence
-            key={segment.start}
-            durationInFrames={segment.end - segment.start}
-          >
-            <Video
-              src={src}
-              trimBefore={segment.passedVideoTime}
-              playbackRate={segment.speed}
-            />
-          </Series.Sequence>
-        ))}
-      </Series>
-    </AbsoluteFill>
-  );
-};
 ```
+
+`trimBefore` and `durationInFrames` select a range in the source video. `from` places that range on the composition timeline.
+
+At half speed, the first 60 source frames take 120 timeline frames. The second clip therefore starts at `from={120}` and resumes the source at `trimBefore={60}`.
 
 ## See also
 

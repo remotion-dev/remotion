@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import type {_InternalTypes, TSequence} from 'remotion';
 import {getTimelineMediaStartFrame} from '../components/Timeline/get-timeline-media-start-frame';
 
@@ -34,7 +34,7 @@ const withoutKeyframeDisplayOffset = <
 	);
 
 test('Should calculate timeline with no sequences', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [],
@@ -43,7 +43,7 @@ test('Should calculate timeline with no sequences', () => {
 });
 
 test('Should calculate a basic timeline', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -59,6 +59,7 @@ test('Should calculate a basic timeline', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -68,6 +69,7 @@ test('Should calculate a basic timeline', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 		],
@@ -93,12 +95,15 @@ test('Should calculate a basic timeline', () => {
 				controls: null,
 				loopDisplay: undefined,
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				type: 'sequence',
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
+				timelineClock: null,
 				frozenFrame: null,
 			},
 		},
@@ -106,7 +111,7 @@ test('Should calculate a basic timeline', () => {
 });
 
 test('Should follow order of nesting', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -122,6 +127,7 @@ test('Should follow order of nesting', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -131,6 +137,7 @@ test('Should follow order of nesting', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 			{
@@ -149,11 +156,13 @@ test('Should follow order of nesting', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 		],
@@ -179,11 +188,14 @@ test('Should follow order of nesting', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
+				timelineClock: null,
 				frozenFrame: null,
 			},
 			depth: 0,
@@ -204,6 +216,7 @@ test('Should follow order of nesting', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -213,6 +226,8 @@ test('Should follow order of nesting', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
+				timelineClock: null,
 				frozenFrame: null,
 			},
 			depth: 1,
@@ -221,7 +236,7 @@ test('Should follow order of nesting', () => {
 });
 
 test('Should inherit loop display from parent for media tracks', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -229,6 +244,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 				displayName: 'Loop',
 				documentationLink: null,
@@ -241,6 +257,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -248,6 +265,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 				controls: null,
 				loopDisplay: {
 					durationInFrames: 100,
+					sourceDurationInFrames: 100,
 					numberOfTimes: 3,
 					startOffset: -50,
 				},
@@ -264,6 +282,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 				timelineOrder: null,
 				type: 'video',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -274,11 +293,13 @@ test('Should inherit loop display from parent for media tracks', () => {
 				muted: false,
 				startMediaFrom: 0,
 				playbackRate: 1,
+				loopVolumeCurveBehavior: 'repeat',
 				frozenMediaFrame: null,
 				mediaFrameAtSequenceZero: null,
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 		],
@@ -286,6 +307,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 
 	expect(calculated[1].sequence.loopDisplay).toEqual({
 		durationInFrames: 100,
+		sourceDurationInFrames: 100,
 		numberOfTimes: 3,
 		startOffset: -50,
 		phaseOffsetInFrames: 0,
@@ -294,7 +316,7 @@ test('Should inherit loop display from parent for media tracks', () => {
 });
 
 test('Should calculate sequence frame offset for negative from values', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -310,6 +332,7 @@ test('Should calculate sequence frame offset for negative from values', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -319,6 +342,7 @@ test('Should calculate sequence frame offset for negative from values', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 		],
@@ -330,7 +354,7 @@ test('Should calculate sequence frame offset for negative from values', () => {
 });
 
 test('Should calculate sequence frame offset for trimBefore values', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -346,6 +370,7 @@ test('Should calculate sequence frame offset for trimBefore values', () => {
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -355,6 +380,7 @@ test('Should calculate sequence frame offset for trimBefore values', () => {
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 		],
@@ -365,7 +391,7 @@ test('Should calculate sequence frame offset for trimBefore values', () => {
 });
 
 test('Should account for a parent Sequence trimBefore in video thumbnails', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const calculated = calculate({
 		overrideIdsToNodePaths: {},
 		sequences: [
@@ -381,6 +407,7 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 				timelineOrder: null,
 				type: 'sequence',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -390,6 +417,7 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
 			},
 			{
@@ -404,6 +432,7 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 				timelineOrder: null,
 				type: 'video',
 				getStack,
+				marker: null,
 				refForOutline: null,
 				isInsideSeries: false,
 				premountDisplay: null,
@@ -413,7 +442,9 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 				effects: [],
 				effectRuntimeValues: null,
 				sequencePlaybackRate: 1,
+				playbackRateCurve: null,
 				frozenFrame: null,
+				loopVolumeCurveBehavior: 'repeat',
 				frozenMediaFrame: null,
 				mediaFrameAtSequenceZero: 0,
 				src: 'https://remotion.media/video.mp4',
@@ -440,7 +471,7 @@ test('Should account for a parent Sequence trimBefore in video thumbnails', () =
 });
 
 test('Should hide descendants of sequences with connected compositions', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const LinkedChild = () => null;
 	const makeSequence = ({
 		id,
@@ -461,6 +492,7 @@ test('Should hide descendants of sequences with connected compositions', () => {
 		effectRuntimeValues: null,
 		from: 0,
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		frozenFrame: null,
 		getStack,
 		id,
@@ -470,6 +502,7 @@ test('Should hide descendants of sequences with connected compositions', () => {
 		parent,
 		postmountDisplay: null,
 		premountDisplay: null,
+		marker: null,
 		refForOutline: null,
 		showInTimeline: true,
 		singleChildComponent,

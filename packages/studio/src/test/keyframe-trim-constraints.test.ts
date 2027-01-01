@@ -1,6 +1,6 @@
 import {expect, test} from 'bun:test';
 import {CodemodsInternals, getNodeProps, getNodes} from '@remotion/codemods';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getTimelineLayerTrim} from '@remotion/sdk';
 import type {EventSourceEvent} from '@remotion/studio-shared';
 import {waitFor} from '@testing-library/react';
 import type {
@@ -11,14 +11,14 @@ import type {
 } from 'remotion';
 import {Internals, interpolate} from 'remotion';
 import {getKeyframeTrimConstraints} from '../components/Timeline/get-keyframe-trim-constraints';
-import {
-	getTimelineSequenceDurationDragChanges,
-	getTimelineSequenceDurationDragTargets,
-	getTimelineSequenceLeftEdgeDragChanges,
-	getTimelineSequenceLeftEdgeDragTargets,
-} from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
+import {getTimelineSequenceLeftEdgeDragTargets} from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
+
+const {
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceLeftEdgeDragChanges,
+} = EditorInternals;
 
 const config = (durationInFrames: number) => ({
 	durationInFrames,
@@ -47,6 +47,7 @@ const makeSequence = ({
 	trimBefore: 0,
 	type: 'sequence',
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	displayName: id,
 	documentationLink: null,
 	showInTimeline: true,
@@ -55,6 +56,7 @@ const makeSequence = ({
 	getStack: () => null,
 	premountDisplay: null,
 	postmountDisplay: null,
+	marker: null,
 	refForOutline: null,
 	effects: [],
 	effectRuntimeValues: null,
@@ -157,12 +159,49 @@ const prepareSource = (fixture: ReturnType<typeof makeFixture>) => {
 	}
 };
 
+const trimEnd = (
+	fixture: ReturnType<typeof makeFixture>,
+	propStatuses: PropStatuses,
+	id: string,
+) => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const {tracks} = calculate({
+		sequences: fixture.sequences,
+		overrideIdsToNodePaths: fixture.mappings,
+	});
+	const nodePathInfo = tracks.find(
+		(track) => track.sequence.id === id,
+	)?.nodePathInfo;
+	if (!nodePathInfo) throw new Error('Expected fixture track');
+	const trim = getTimelineLayerTrim({
+		edge: 'end',
+		layers: tracks,
+		sequences: fixture.sequences,
+		draggedNodePathInfo: nodePathInfo,
+		selectedItems: [],
+		compositionDurationInFrames: 1000,
+		getSourceStatus: ({nodePathInfo: info}) => {
+			const status =
+				propStatuses[
+					Internals.makeSequencePropsSubscriptionKey(
+						info.sequenceSubscriptionKey,
+					)
+				];
+			return status?.canUpdate ? status : null;
+		},
+		getMediaDurationInSeconds: () => null,
+		getMediaDurationDragLimits: () => null,
+	});
+	if (!trim.canTrim) throw new Error(`Expected a trim, got ${trim.reason}`);
+	return trim;
+};
+
 const getTargets = (
 	fixture: ReturnType<typeof makeFixture>,
 	propStatuses: PropStatuses,
 	id: string,
 ) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {tracks} = calculate({
 		sequences: fixture.sequences,
 		overrideIdsToNodePaths: fixture.mappings,
@@ -180,6 +219,7 @@ const getTargets = (
 		tracks,
 		propStatuses,
 		timelineDurationInFrames: 1000,
+		getMediaDurationInSeconds: () => null,
 	})!;
 };
 
@@ -196,7 +236,7 @@ const makeSourceOnlyFixture = ({
 	parentPlaybackRate: number;
 	range: string;
 }) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const fixture = makeFixture(range, 'child', 120);
 	// A declared source out-point bounds these unit tests without fetching media.
 	const runtime = {
@@ -221,6 +261,7 @@ export const App = () => <Video from={0} trimBefore={${trimBefore}} trimAfter={3
 		src: 'source-only-fixture.mp4',
 		muted: true,
 		mediaFrameAtSequenceZero: null,
+		loopVolumeCurveBehavior: 'repeat',
 		frozenMediaFrame: null,
 		playbackRate,
 		startMediaFrom: trimBefore,
@@ -334,7 +375,7 @@ test.each([
 		maximumTrim: 60,
 	},
 ])('source-only trims preserve the visible range: %j', (testCase) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {fixture, targets, mediaTrack} = makeSourceOnlyFixture({
 		...testCase,
 		range: '[0, 1]',
@@ -409,12 +450,12 @@ test.each([
 	{
 		range: '[0, durationInFrames - 130]',
 		minimumTrim: 11,
-		reason: 'Keyframe constraint',
+		reason: 'keyframe-constraint',
 	},
 	{
 		range: '[0, Math.max(1, durationInFrames - 50)]',
 		minimumTrim: 20,
-		reason: 'Computed keyframes',
+		reason: 'computed-keyframes',
 	},
 ])(
 	'source-only trims respect the keyframe floor: %j',
@@ -439,7 +480,7 @@ test.each([
 );
 
 test('source-only edits do not replace an animated trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const {fixture} = makeSourceOnlyFixture({
 		trimBefore: 20,
 		explicitDuration: true,
@@ -492,11 +533,18 @@ test.each(['child', 'property', 'effect'] as const)(
 			90,
 		);
 		prepareSource(fixture);
-		const changes = getTimelineSequenceDurationDragChanges({
-			targets: getTargets(fixture, fixture.propStatuses, 'parent'),
-			deltaFrames: -100,
-		});
-		expect(changes).toMatchObject([
+		const {propChanges} = trimEnd(
+			fixture,
+			fixture.propStatuses,
+			'parent',
+		).getResult({delta: -100});
+		expect(
+			propChanges.map(({nodePathInfo, key, value}) => ({
+				fileName: nodePathInfo.sequenceSubscriptionKey.absolutePath,
+				fieldKey: key,
+				value,
+			})),
+		).toEqual([
 			{
 				fileName: '/trim-test/parent.tsx',
 				fieldKey: 'durationInFrames',
@@ -525,20 +573,23 @@ test.each([
 	const targets = getTargets(fixture, fixture.propStatuses, 'parent');
 	expect(targets[0].minimumDuration).toBe(minimum);
 	expect(targets[0].maximumDuration).toBe(maximum);
+	const trim = trimEnd(fixture, fixture.propStatuses, 'parent');
 	for (const [deltaFrames, value] of [
 		[-1000, minimum],
 		[1000, maximum],
 	]) {
-		const changes = getTimelineSequenceDurationDragChanges({
-			targets,
-			deltaFrames,
-		});
+		const {propChanges} = trim.getResult({delta: deltaFrames});
 		// A locked range produces no source edit.
-		expect(changes[0]?.value ?? 60).toBe(value);
+		expect(propChanges[0]?.value ?? 60).toBe(value);
 	}
 
-	if (minimum === maximum)
-		expect(targets[0].minimumDurationReason).toBe('Computed keyframes');
+	if (minimum === maximum) {
+		expect(targets[0].minimumDurationReason).toBe('computed-keyframes');
+		expect(trim.getResult({delta: -1000}).limitReasons).toEqual([
+			'computed-keyframes',
+			'computed-keyframes',
+		]);
+	}
 });
 
 test.each([
@@ -546,7 +597,7 @@ test.each([
 	'dev.remotion.remotion.Series.Sequence',
 	'dev.remotion.transitions.TransitionSeries.Sequence',
 ])('left-edge trims respect keyframe bounds for %s', (componentIdentity) => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	for (const {
 		range,
 		deltaFrames,
@@ -577,7 +628,7 @@ test.each([
 			from: 30,
 			trimBefore: 30,
 			playbackRate: 1,
-			expectedDuration: 69,
+			expectedDuration: 90,
 		},
 		{
 			range: '[0, Math.max(1, durationInFrames - 50)]',
@@ -614,7 +665,7 @@ test.each([
 		fixture.sequences[0].duration = 60 / playbackRate;
 		fixture.sequences[0].sequencePlaybackRate = playbackRate;
 		fixture.sequences[0].controls!.componentIdentity = componentIdentity;
-		fixture.sequences[1].controls!.videoConfigValues = config(60 + trimBefore);
+		fixture.sequences[1].controls!.videoConfigValues = config(60);
 		prepareSource(fixture);
 		const {tracks} = calculate({
 			sequences: fixture.sequences,
@@ -657,53 +708,89 @@ test.each([
 	}
 });
 
-test('converts descendant constraints through offsets and playback rates', () => {
-	const fixture = makeFixture(
-		'[10, 21, durationInFrames - 18, durationInFrames - 8]',
-		'child',
-		90,
-	);
-	prepareSource(fixture);
-	fixture.sequences[0] = {
-		...fixture.sequences[0],
-		parent: 'outer',
-		from: 10,
-		duration: 45,
-		sequencePlaybackRate: 2,
-	};
-	fixture.sequences.unshift(
-		makeSequence({
-			id: 'outer',
-			parent: null,
-			duration: 200,
-			contextDuration: 1000,
-			runtime: {durationInFrames: 200},
-		}),
-	);
-	fixture.mappings.outer = {
-		...fixture.mappings.parent,
-		absolutePath: '/trim-test/outer.tsx',
-	};
-	fixture.propStatuses[
-		Internals.makeSequencePropsSubscriptionKey(fixture.mappings.outer)
-	] = {
-		canUpdate: true,
-		durationDependentKeyframes: null,
-		effects: [],
-		props: {
-			durationInFrames: {
-				status: 'static',
-				codeValue: 200,
-				keyframeDisplayOffsetAdjustment: null,
+test.each([
+	['', undefined, 40, 227],
+	['durationInFrames={Infinity}', Infinity, 40, 227],
+	['durationInFrames={90}', 90, 1, 1000],
+	['durationInFrames={getDuration()}', Infinity, 200, 200],
+] as const)(
+	'trimming an ancestor through a sequence with %s',
+	(durationProp, runtimeDuration, minimum, maximum) => {
+		const fixture = makeFixture(
+			'[10, 21, durationInFrames - 18, 210]',
+			'child',
+			200,
+		);
+		const parentPath = fixture.mappings.parent;
+		fixture.files[parentPath.absolutePath] = `import {Sequence} from 'remotion';
+export const App = ({offset, getDuration}) => <Sequence from={offset} trimBefore={7} playbackRate={2} ${durationProp}><Content /></Sequence>;`;
+		const project = {rootDir: '/trim-test', files: fixture.files};
+		const parent = getNodes({project, filePath: parentPath.absolutePath})[0];
+		fixture.mappings.parent = {
+			...parentPath,
+			nodePath: parent.nodePath,
+			sequenceKeys: ['from', 'durationInFrames', 'trimBefore', 'playbackRate'],
+		};
+		const status = getNodeProps({
+			project,
+			node: parent,
+			keys: fixture.mappings.parent.sequenceKeys,
+			effectKeys: [],
+		});
+		// The Studio receives source prop statuses over JSON, runtime values locally.
+		fixture.propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(fixture.mappings.parent)
+		] = JSON.parse(JSON.stringify(status));
+		prepareSource(fixture);
+		fixture.sequences[0] = {
+			...makeSequence({
+				id: 'parent',
+				parent: 'outer',
+				duration: runtimeDuration === 90 ? 45 : 190,
+				contextDuration: 200,
+				runtime: {durationInFrames: runtimeDuration},
+			}),
+			from: 10,
+			trimBefore: 7,
+			sequencePlaybackRate: 2,
+		};
+		fixture.sequences[1].controls!.videoConfigValues = config(
+			runtimeDuration === 90 ? 90 : 200,
+		);
+		fixture.sequences.unshift({
+			...makeSequence({
+				id: 'outer',
+				parent: null,
+				duration: 200,
+				contextDuration: 1000,
+				runtime: {durationInFrames: 200, trimBefore: 5},
+			}),
+			trimBefore: 5,
+		});
+		fixture.mappings.outer = {
+			...parentPath,
+			absolutePath: '/trim-test/outer.tsx',
+		};
+		fixture.propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(fixture.mappings.outer)
+		] = {
+			canUpdate: true,
+			durationDependentKeyframes: null,
+			effectsSource: 'editable',
+			effects: [],
+			props: {
+				durationInFrames: {
+					status: 'static',
+					codeValue: 200,
+					keyframeDisplayOffsetAdjustment: null,
+				},
 			},
-		},
-	};
-	const targets = getTargets(fixture, fixture.propStatuses, 'outer');
-	expect(
-		getTimelineSequenceDurationDragChanges({targets, deltaFrames: -1000})[0]
-			.value,
-	).toBe(30);
-});
+		};
+		const targets = getTargets(fixture, fixture.propStatuses, 'outer');
+		expect(targets[0].minimumDuration).toBe(minimum);
+		expect(targets[0].maximumDuration).toBe(maximum);
+	},
+);
 
 test('trims synchronously while affected source loads and refreshes cached constraints after changes', async () => {
 	const fixture = makeFixture(

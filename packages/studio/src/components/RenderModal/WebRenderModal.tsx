@@ -16,7 +16,7 @@ import {ShortcutHint} from '../../error-overlay/remotion-overlay/ShortcutHint';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {getDownloadFilename} from '../../helpers/download-blob';
-import {canEditStudioConfig} from '../../helpers/settings-tab-availability';
+import {canUseLocalStudioServer} from '../../helpers/settings-tab-availability';
 import {AudioIcon} from '../../icons/audio';
 import {CertificateIcon} from '../../icons/certificate';
 import {FileIcon} from '../../icons/file';
@@ -25,17 +25,16 @@ import {GearIcon} from '../../icons/gear';
 import {InputPropsIcon} from '../../icons/input-props';
 import type {WebRenderModalState} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {ModalHeader} from '../ModalHeader';
 import {DismissableModal} from '../NewComposition/DismissableModal';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {RenderQueueContext} from '../RenderQueue/context';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {VerticalTab} from '../Tabs/vertical';
+import {useOpenSettings} from '../use-open-settings';
 import {DataEditor} from './DataEditor';
 import {getStringBeforeSuffix} from './get-string-before-suffix';
 import {hasInvalidOutputDotSegment} from './out-name-checker';
@@ -181,7 +180,8 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 }) => {
 	const context = useContext(ResolvedCompositionContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openSettings = useOpenSettings();
+	const openRenderQueue = useOpenRenderQueue();
 	const {addClientStillJob, addClientVideoJob} = useContext(RenderQueueContext);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	if (!context) {
@@ -217,13 +217,13 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 				: (initialRenderType ?? (isVideo ? 'video' : 'still')),
 	);
 	const [tab, setTab] = useState<TabType>('general');
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
+	const browserStudioOperations = getBrowserStudioOperations();
 	const downloadOutput =
 		window.remotion_isReadOnlyStudio ||
-		isBrowserStudio ||
+		browserStudioOperations !== null ||
 		previewServerState.type !== 'connected';
-	const canEditConfig = canEditStudioConfig({
-		isBrowserStudio,
+	const canEditLicense = canUseLocalStudioServer({
+		browserStudioOperations,
 		previewServerConnected: previewServerState.type === 'connected',
 		readOnlyStudio: window.remotion_isReadOnlyStudio,
 	});
@@ -526,7 +526,6 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 					mediaCacheSizeInBytes,
 					preferredEffectBackend,
 					logLevel,
-					licenseKey: publicLicenseKey,
 					scale,
 					allowHtmlInCanvas,
 				},
@@ -566,9 +565,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 			);
 		}
 
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
+		openRenderQueue();
 		setSelectedModal(null);
 	}, [
 		renderMode,
@@ -580,7 +577,7 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 		resolvedComposition.durationInFrames,
 		resolvedComposition.defaultProps,
 		resolvedComposition.id,
-		setSidebarCollapsedState,
+		openRenderQueue,
 		downloadOutput,
 		outName,
 		imageFormat,
@@ -620,7 +617,10 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 					autoFocus
 					onClick={onAddToQueue}
 					style={buttonStyle}
-					disabled={!outnameValidation.valid}
+					disabled={
+						!outnameValidation.valid ||
+						(renderMode === 'video' && encodableVideoCodecs.length === 0)
+					}
 				>
 					Render {renderMode}
 					<ShortcutHint keyToPress="↵" cmdOrCtrl />
@@ -697,18 +697,12 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 					>
 						Other
 					</VerticalTab>
-					{canEditConfig ? (
+					{canEditLicense ? (
 						<VerticalTab
 							draggable={false}
 							style={horizontalTab}
 							selected={false}
-							onClick={() =>
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'license',
-									initialPublicLicenseKey: publicLicenseKey,
-								})
-							}
+							onClick={() => openSettings('license', publicLicenseKey)}
 							renderIcon={(color) => (
 								<div style={iconContainer}>
 									<CertificateIcon color={color} style={icon} />
@@ -749,11 +743,6 @@ const WebRenderModal: React.FC<WebRenderModalProps> = ({
 							setDefaultProps={setInputProps}
 							unresolvedComposition={unresolvedComposition}
 							propsEditType="input-props"
-							canSaveDefaultProps={{
-								canUpdate: false,
-								reason: 'render dialogue',
-								determined: false,
-							}}
 						/>
 					) : tab === 'picture' ? (
 						<WebRenderModalPicture

@@ -1,3 +1,4 @@
+import {LicensingInternals} from '@remotion/licensing';
 import {Audio, Video} from '@remotion/media';
 import {Input} from 'mediabunny';
 import {useEffect} from 'react';
@@ -5,12 +6,9 @@ import {staticFile} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
-import * as telemetry from '../send-telemetry-event';
 import '../symbol-dispose';
 
-vi.mock('../send-telemetry-event', {spy: true});
-
-test('should be able to cancel renderMediaOnWeb()', async (t) => {
+test('cancels renderMediaOnWeb() without reporting a failed render', async (t) => {
 	if (t.task.file.projectName === 'webkit') {
 		t.skip();
 		return;
@@ -20,7 +18,8 @@ test('should be able to cancel renderMediaOnWeb()', async (t) => {
 		return <Video src={staticFile('video.mp4')} />;
 	};
 
-	const disposeSpy = vi.spyOn(Input.prototype, 'dispose');
+	using disposeSpy = vi.spyOn(Input.prototype, 'dispose');
+	using usage = vi.spyOn(LicensingInternals, 'internalRegisterUsageEvent');
 	const controller = new AbortController();
 
 	const prom = renderMediaOnWeb({
@@ -42,12 +41,9 @@ test('should be able to cancel renderMediaOnWeb()', async (t) => {
 		},
 	});
 
-	try {
-		await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
-		expect(disposeSpy).toHaveBeenCalled();
-	} finally {
-		disposeSpy.mockRestore();
-	}
+	await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
+	expect(disposeSpy).toHaveBeenCalled();
+	expect(usage).not.toHaveBeenCalled();
 });
 
 test('should render successfully after aborting during media extraction', async (t) => {
@@ -120,7 +116,8 @@ test('should render successfully after aborting during media extraction', async 
 	expect((await result.getBlob()).size).toBeGreaterThan(0);
 });
 
-test('should be able to cancel renderStillOnWeb()', async () => {
+test('cancels renderStillOnWeb() without reporting a failed render', async () => {
+	using usage = vi.spyOn(LicensingInternals, 'internalRegisterUsageEvent');
 	const Component: React.FC = () => {
 		return null;
 	};
@@ -144,79 +141,7 @@ test('should be able to cancel renderStillOnWeb()', async () => {
 
 	controller.abort();
 	await expect(prom).rejects.toThrow('renderStillOnWeb() was cancelled');
-});
-
-test('should not send failed telemetry when renderMediaOnWeb() is aborted', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	vi.mocked(telemetry.sendUsageEvent).mockClear();
-
-	const Component: React.FC = () => {
-		return null;
-	};
-
-	const controller = new AbortController();
-
-	const prom = renderMediaOnWeb({
-		licenseKey: 'free-license',
-		composition: {
-			component: Component,
-			id: 'abort-telemetry-test',
-			width: 400,
-			height: 400,
-			fps: 30,
-			durationInFrames: 200,
-		},
-		signal: controller.signal,
-		inputProps: {},
-	});
-
-	await new Promise((resolve) => {
-		setTimeout(resolve, 200);
-	});
-
-	controller.abort();
-	await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
-
-	expect(vi.mocked(telemetry.sendUsageEvent).mock.calls.length).toBe(0);
-});
-
-test('should not send failed telemetry when renderStillOnWeb() is aborted', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	vi.mocked(telemetry.sendUsageEvent).mockClear();
-
-	const Component: React.FC = () => {
-		return null;
-	};
-
-	const controller = new AbortController();
-
-	const prom = renderStillOnWeb({
-		licenseKey: 'free-license',
-		frame: 0,
-		composition: {
-			component: Component,
-			id: 'abort-telemetry-test',
-			width: 400,
-			height: 400,
-			fps: 30,
-			durationInFrames: 200,
-		},
-		signal: controller.signal,
-		inputProps: {},
-	});
-
-	controller.abort();
-	await expect(prom).rejects.toThrow('renderStillOnWeb() was cancelled');
-
-	expect(vi.mocked(telemetry.sendUsageEvent).mock.calls.length).toBe(0);
+	expect(usage).not.toHaveBeenCalled();
 });
 
 test.for(['error', 'cancel'] as const)(
@@ -242,6 +167,22 @@ test.for(['error', 'cancel'] as const)(
 				return closeFinished;
 			},
 		});
+		const {flush} = VideoEncoder.prototype;
+		let startFlush!: () => void;
+		let finishFlush!: () => void;
+		const flushStarted = new Promise<void>((resolve) => {
+			startFlush = resolve;
+		});
+		const flushReleased = new Promise<void>((resolve) => {
+			finishFlush = resolve;
+		});
+		const flushSpy = vi
+			.spyOn(VideoEncoder.prototype, 'flush')
+			.mockImplementation(function (this: VideoEncoder) {
+				startFlush();
+				return flushReleased.then(() => flush.call(this));
+			});
+		let framesSeen = 0;
 		const error = new Error('Deliberate frame failure');
 		let settled = false;
 		const result = renderMediaOnWeb({
@@ -259,6 +200,11 @@ test.for(['error', 'cancel'] as const)(
 			outputWritable,
 			signal: controller.signal,
 			onFrame: (frame) => {
+				// Let two frames reach the encoder before triggering cleanup.
+				if (++framesSeen < 3) {
+					return frame;
+				}
+
 				if (mode === 'error') {
 					frame.close();
 					throw error;
@@ -279,12 +225,20 @@ test.for(['error', 'cancel'] as const)(
 		);
 
 		try {
-			await closeStarted;
+			const first = await Promise.race([
+				closeStarted.then(() => 'stream closed'),
+				flushStarted.then(() => 'encoder flush'),
+				result.then(() => 'render settled'),
+			]);
+			expect(first).toBe('stream closed');
 			// Let render rejection settle if cleanup was started without being awaited.
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			expect(settled).toBe(false);
 		} finally {
+			finishFlush();
 			finishClose();
+			await result;
+			flushSpy.mockRestore();
 		}
 
 		const reason = await result;
@@ -298,3 +252,49 @@ test.for(['error', 'cancel'] as const)(
 		}
 	},
 );
+
+test('removes the temporary file when cancelled at final progress', async (t) => {
+	if (t.task.file.projectName === 'webkit') {
+		t.skip();
+		return;
+	}
+
+	const root = await navigator.storage.getDirectory();
+	const opened = vi.spyOn(FileSystemDirectoryHandle.prototype, 'getFileHandle');
+	try {
+		const controller = new AbortController();
+		const result = renderMediaOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				component: () => null,
+				id: 'abort-at-final-progress',
+				width: 64,
+				height: 64,
+				fps: 30,
+				durationInFrames: 1,
+			},
+			inputProps: {},
+			container: 'webm',
+			videoCodec: 'vp8',
+			outputTarget: 'web-fs',
+			signal: controller.signal,
+			onProgress: ({encodedFrames}) => {
+				if (encodedFrames === 1) {
+					controller.abort();
+				}
+			},
+		});
+		await expect(result).rejects.toThrow('renderMediaOnWeb() was cancelled');
+		expect(controller.signal.aborted).toBe(true);
+		const created = opened.mock.calls.filter(
+			([name, options]) =>
+				name.startsWith('__remotion_render:') && options?.create,
+		);
+		expect(created).toHaveLength(1);
+		await expect(root.getFileHandle(created[0][0])).rejects.toMatchObject({
+			name: 'NotFoundError',
+		});
+	} finally {
+		opened.mockRestore();
+	}
+});

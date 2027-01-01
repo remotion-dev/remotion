@@ -16,6 +16,7 @@ const params = {
 	logLevel: 'error' as const,
 	includeAudio: true,
 	includeVideo: true,
+	allowVideoFrame: false,
 	loop: false,
 	audioStreamIndex: null,
 	trimAfter: undefined,
@@ -24,7 +25,12 @@ const params = {
 	maxCacheSize: 1024,
 	credentials: undefined,
 	mediaCache: {
-		sinkManager: {getSink: () => Promise.resolve({formatDetectionError: null})},
+		sinkManager: {
+			acquireSink: () => ({
+				sink: Promise.resolve({formatDetectionError: null}),
+				[Symbol.dispose]: () => {},
+			}),
+		},
 	} as unknown as MediaCache,
 };
 

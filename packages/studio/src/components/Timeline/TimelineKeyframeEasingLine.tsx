@@ -1,10 +1,9 @@
-import {canvasKeyframeEasingPresets} from '@remotion/sdk';
+import {editorKeyframeEasingPresets} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_TEXT, WHITE_ALPHA_10} from '../../helpers/colors';
-import {formatContextForAgents} from '../../helpers/format-file-location';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -12,23 +11,22 @@ import {ContextMenuForTarget} from '../ContextMenu';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {EasingPresetPreview} from './EasingEditorModal';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
-import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	TIMELINE_MARQUEE_ITEM_ATTR,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineEasingSelection,
 	useTimelineMarqueeSelectableItem,
 } from './TimelineSelection';
-import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {
 	getEasingSelections,
 	type TimelineEasingValue,
+	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
-import {useTimelineEasingKeyframeDrag} from './use-timeline-keyframe-drag';
+import {useKeyframeCopyContextMenu} from './use-keyframe-copy-context-menu';
+import {useTimelineKeyframeDrag} from './use-timeline-keyframe-drag';
 
 const hitTargetHeight = 12;
 const lineHeight = 2;
@@ -90,13 +88,17 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 > = ({fromFrame, toFrame, nodePathInfo, segmentIndex, style}) => {
 	const calculateTimeline = useTimelineCalculator();
 	const buttonRef = useRef<HTMLButtonElement>(null);
-	const {selected, onSelect, selectable, selectionItem} =
-		useTimelineEasingSelection({
-			nodePathInfo,
-			fromFrame,
-			toFrame,
-			segmentIndex,
-		});
+	const selection = useTimelineEasingSelection({
+		nodePathInfo,
+		fromFrame,
+		toFrame,
+		segmentIndex,
+	});
+	const {selected, onSelect, selectable, selectionItem} = selection;
+	const {isEasingDragging} = useTimelineKeyframeDragState();
+	const highlighted =
+		isEasingDragging({nodePathInfo, fromFrame, toFrame}) ?? selected;
+	const getCopyContextItems = useKeyframeCopyContextMenu(selection);
 	useTimelineMarqueeSelectableItem(selectionItem, buttonRef, null);
 	const interactiveStyle = useMemo(
 		() => ({
@@ -110,7 +112,10 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 	const propStatusesRef = useContext(
 		Internals.VisualModePropStatusesRefContext,
 	);
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
 	);
@@ -130,13 +135,16 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 			}
 
 			const promise = updateSelectedTimelineEasings({
-				selections: getTargetSelections(),
-				tracks: calculateTimeline({
-					sequences: sequencesRef.current,
-					overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-				}).tracks,
-				propStatuses: propStatusesRef.current,
-				setPropStatuses,
+				updates: getSelectedEasingUpdates({
+					selections: getTargetSelections(),
+					tracks: calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
+					propStatuses: propStatusesRef.current,
+				}),
+				setters,
+				getSnapshot,
 				clientId: previewServerState.clientId,
 				easing,
 			});
@@ -149,55 +157,25 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 			previewServerState,
 			propStatusesRef,
 			sequencesRef,
-			setPropStatuses,
+			setters,
+			getSnapshot,
 		],
 	);
 
 	const getContextMenuItems = useCallback(
 		(event: MouseEvent): ComboboxValue[] | false => {
-			if (!selectable) {
+			const copyContextItems = getCopyContextItems(event);
+			if (!copyContextItems) {
 				return false;
 			}
 
-			if (!selected) {
-				onSelect({
-					shiftKey: event.shiftKey,
-					toggleKey: event.metaKey || event.ctrlKey,
-				});
-			}
-
-			const field = parseKeyframeFieldFromNodePath(nodePathInfo.auxiliaryKeys);
-			const track = findTrackForNodePathInfo({
-				tracks: calculateTimeline({
-					sequences: sequencesRef.current,
-					overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-				}).tracks,
-				nodePathInfo,
-			});
-			const stack = track?.sequence.getStack() ?? null;
-
 			return [
-				getCopyContextForAgentsMenuItem({
-					contextForAgents:
-						field === null || stack === null
-							? null
-							: async () => {
-									const location = await getOriginalLocationFromStack(
-										stack,
-										'sequence',
-									);
-									return formatContextForAgents({
-										location,
-										name: `${field.type === 'effect' ? 'Effect property' : 'Property'} "${field.fieldKey}", easing from frame ${fromFrame} to ${toFrame}`,
-										root: window.remotion_cwd,
-									});
-								},
-				}),
+				...copyContextItems,
 				{
 					type: 'divider',
 					id: 'copy-context-for-agents-divider',
 				},
-				...canvasKeyframeEasingPresets.map((preset) => ({
+				...editorKeyframeEasingPresets.map((preset) => ({
 					type: 'item' as const,
 					id: preset.id,
 					keyHint: null,
@@ -220,26 +198,14 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 				})),
 			];
 		},
-		[
-			calculateTimeline,
-			fromFrame,
-			nodePathInfo,
-			onSelect,
-			overrideIdToNodePathMappingsRef,
-			previewServerState.type,
-			selectable,
-			selected,
-			sequencesRef,
-			toFrame,
-			updateEasing,
-		],
+		[getCopyContextItems, previewServerState.type, updateEasing],
 	);
 
-	const onPointerDown = useTimelineEasingKeyframeDrag({
+	const onPointerDown = useTimelineKeyframeDrag({
+		item: selectionItem,
 		onSelect,
 		selectable,
 		selected,
-		selectionItem,
 	});
 
 	return (
@@ -252,7 +218,7 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 				aria-label={`Select easing from frame ${fromFrame} to ${toFrame}`}
 				onPointerDown={selectable ? onPointerDown : undefined}
 			>
-				<TimelineKeyframeEasingLineVisual selected={selected} />
+				<TimelineKeyframeEasingLineVisual selected={highlighted} />
 			</button>
 			<ContextMenuForTarget
 				triggerRef={buttonRef}

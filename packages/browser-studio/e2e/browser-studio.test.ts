@@ -85,7 +85,7 @@ test('selects a composition inserted from the Add composition dialog', async ({
 	const studio = page.frameLocator('iframe');
 	const composition = studio.locator('[data-compname="MyComp"]');
 	await expect(composition).toBeVisible();
-	await studio.getByRole('button', {name: 'More composition actions'}).click();
+	await studio.getByRole('button', {name: 'New composition or folder'}).click();
 	await studio
 		.getByRole('button', {name: 'New composition...', exact: true})
 		.click();
@@ -239,24 +239,29 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				'MyComp / template-blank - Remotion Studio',
 				{timeout: 5000},
 			);
-			await studio.locator('button:has(svg[viewBox="0 0 415 426"])').click();
+			const remotionMenu = studio.getByRole('button', {
+				name: 'Remotion',
+				exact: true,
+			});
+			await remotionMenu.click();
 			const popupPromise = page.waitForEvent('popup');
 			await studio.getByText('About Remotion', {exact: true}).click();
 			const popup = await popupPromise;
 			await popup.waitForLoadState('domcontentloaded');
 			expect(popup.url()).toBe('https://remotion.dev/');
 			await popup.close();
-			await studio.getByRole('button', {name: 'File', exact: true}).click();
-			const fileMenu = studio
-				.locator('[data-remotion-menu-tree-id]')
-				.filter({hasText: 'New composition...'});
-			await expect(fileMenu).toBeVisible();
-			await expect(
-				fileMenu.getByText('New folder...', {exact: true}),
-			).toBeVisible();
-			await expect(
-				fileMenu.getByText('Import OpenTimeline...', {exact: true}),
-			).toBeVisible();
+			await remotionMenu.click();
+			await studio.getByRole('button', {name: 'File', exact: true}).hover();
+			for (const name of [
+				'New composition...',
+				'New folder...',
+				'Import OpenTimeline...',
+			]) {
+				await expect(
+					studio.getByRole('button', {name, exact: true}),
+				).toBeVisible();
+			}
+
 			await expect(
 				studio.getByRole('button', {
 					name: 'Open in File Manager',
@@ -265,7 +270,10 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			).toHaveCount(0);
 			await page.keyboard.press('Escape');
 
-			await studio.getByRole('button', {name: /Search/}).click();
+			const quickSwitcherButton = studio.getByRole('button', {
+				name: 'Quick Switcher',
+			});
+			await quickSwitcherButton.click();
 			const quickSwitcher = studio.getByRole('dialog');
 			const quickSwitcherInput = quickSwitcher.getByRole('textbox');
 			await quickSwitcherInput.fill('> Settings');
@@ -273,37 +281,60 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				quickSwitcher.getByText('Settings...', {exact: true}),
 			).toBeVisible();
 			await quickSwitcher.getByText('Settings...', {exact: true}).click();
-			const settings = studio.getByRole('dialog');
-			await expect(
-				settings.getByRole('button', {name: 'Shortcuts', exact: true}),
-			).toBeVisible();
+			const settings = studio.getByRole('region', {name: 'Settings'});
+			const configSource = () =>
+				page.evaluate(
+					() =>
+						window.__browserStudioProject.files['/project/remotion.config.ts'],
+				);
+			await settings.getByRole('button', {name: 'Studio', exact: true}).click();
+			await settings.getByRole('checkbox', {name: 'High contrast'}).check();
+			await expect.poll(configSource).toContain('Config.setHighContrast(true)');
+			await settings
+				.getByRole('button', {name: 'Defaults', exact: true})
+				.click();
+			await settings
+				.getByRole('button', {name: 'Default still image format'})
+				.click();
+			await studio.getByText('WEBP', {exact: true}).click();
+			await expect
+				.poll(configSource)
+				.toMatch(/Config\.setStillImageFormat\(['"]webp['"]\)/);
+			await settings
+				.getByRole('button', {name: 'Shortcuts', exact: true})
+				.click();
 			await expect(
 				settings.getByRole('button', {name: 'Packages', exact: true}),
 			).toBeVisible();
-			for (const hiddenTab of [
-				'Defaults',
-				'Studio',
-				'Skills',
-				'Apps',
-				'License',
-			]) {
+			for (const hiddenTab of ['Skills', 'Apps', 'License', 'Updates']) {
 				await expect(
 					settings.getByRole('button', {name: hiddenTab, exact: true}),
 				).toHaveCount(0);
 			}
 
-			await expect(
-				settings.getByText('Keyboard shortcuts', {exact: true}),
-			).toHaveCount(0);
+			const shortcuts = settings.getByRole('checkbox', {
+				name: 'Keyboard shortcuts',
+			});
+			await shortcuts.uncheck();
+			await expect
+				.poll(configSource)
+				.toContain('Config.setKeyboardShortcutsEnabled(false)');
+			await shortcuts.check();
+			await expect
+				.poll(configSource)
+				.not.toContain('Config.setKeyboardShortcutsEnabled(');
 			await expect(
 				settings.getByRole('list', {name: 'Playback', exact: true}),
 			).toBeVisible();
 			await expect(
-				settings.getByText('Changes save to', {exact: true}),
-			).toHaveCount(0);
-			await studio.locator('body').press('Escape');
+				settings.getByText('remotion.config.ts', {exact: true}),
+			).toBeVisible();
+			await studio.getByRole('button', {name: 'Close Settings tab'}).click();
+			await expect(studio.locator('html')).toHaveAttribute(
+				'data-remotion-high-contrast',
+			);
 
-			await studio.getByRole('button', {name: /Search/}).click();
+			await quickSwitcherButton.click();
 			const secondQuickSwitcher = studio.getByRole('dialog');
 			const secondQuickSwitcherInput = secondQuickSwitcher.getByRole('textbox');
 			await secondQuickSwitcherInput.fill('> Restart Studio Server');
@@ -326,18 +357,19 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 			const downloadPromise = page.waitForEvent('download');
 			await studio.getByRole('button', {name: 'Render still'}).click();
 			const download = await downloadPromise;
-			expect(download.suggestedFilename()).toBe('MyComp.png');
+			expect(download.suggestedFilename()).toBe('MyComp.webp');
 			await expect(
 				studio.getByRole('button', {name: 'Download', exact: true}),
 			).toBeVisible();
 			await expect(
 				studio.getByRole('button', {name: 'Remove', exact: true}),
 			).toHaveCount(0);
-			const inspector = studio
-				.getByRole('button', {name: 'Composition', exact: true})
-				.last();
-			await expect(inspector).toBeVisible();
-			await inspector.click();
+			await studio
+				.getByRole('button', {name: 'Compositions', exact: true})
+				.click();
+			await expect(
+				studio.getByRole('heading', {name: 'Composition', exact: true}),
+			).toBeVisible();
 			await studio.getByRole('button', {name: 'Add Solid'}).click();
 			const solid = studio.locator(
 				'[data-timeline-marquee-item][aria-label="<Solid>"]',
@@ -409,7 +441,14 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				)
 				.toContain('id="测试"');
 
-			await studio.getByRole('button', {name: /^Undo/}).click();
+			const undo = studio.getByRole('button', {name: 'Undo', exact: true});
+			const redo = studio.getByRole('button', {name: 'Redo', exact: true});
+			const tooltip = studio.getByRole('tooltip');
+			await undo.hover();
+			await expect(
+				tooltip.getByText('Undo Composition Duplication', {exact: true}),
+			).toBeVisible();
+			await undo.click();
 			await expect.poll(() => new URL(page.url()).search).toBe('?/MyComp');
 			await expect
 				.poll(() =>
@@ -424,7 +463,11 @@ test('loads remotion.new, opens external links, and can add, delete, and duplica
 				)
 				.not.toContain('id="测试"');
 
-			await studio.getByRole('button', {name: /^Redo/}).click();
+			await redo.hover();
+			await expect(
+				tooltip.getByText('Redo Composition Duplication', {exact: true}),
+			).toBeVisible();
+			await redo.click();
 			await expect
 				.poll(() => new URL(page.url()).search)
 				.toBe('?/%E6%B5%8B%E8%AF%95');
@@ -555,7 +598,7 @@ test('loads remotion.new from one immutable release artifact set', async ({
 	expect(remoteRemotionRequests).toEqual([]);
 });
 
-test('stores, reclaims, ranges, and downloads imported OPFS files', async ({
+test('stores, reclaims, ranges, and downloads imported OPFS files and project config', async ({
 	page,
 }) => {
 	const rawFiles: Record<string, string> = {
@@ -568,6 +611,14 @@ test('stores, reclaims, ranges, and downloads imported OPFS files', async ({
 		}),
 		'public/pixel.svg':
 			'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>',
+		'library.ts': "export const team: string = 'Design';",
+		'remotion.config.ts': `import {Config} from '@remotion/cli/config';
+import {enableSkia} from '@remotion/skia/enable';
+import {enableTailwind} from '@remotion/tailwind-v4';
+import {team} from './library';
+Config.overrideBundlerConfig((config, context) => enableSkia(enableTailwind(config), context));
+Config.addElementLibrary({url: 'https://example.com/design', displayName: <string>team + ' Elements'});
+`,
 		'src/index.ts':
 			"import {registerRoot} from 'remotion'; import {Root} from './Root'; registerRoot(Root);",
 		'src/Root.tsx': `import {AbsoluteFill, Composition, Img, staticFile} from 'remotion';
@@ -666,11 +717,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 	});
 	expect(rangeResult).toEqual({body: '<svg', status: 206});
 
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.writeStaticFile({
+	const temporaryHistoryEntryId = await studioFrame.evaluate(async () => {
+		const operations = window.remotion_browserStudio;
+		await operations.writeStaticFile({
 			contents: new TextEncoder().encode('temporary').buffer,
 			filePath: 'temporary.txt',
 		});
+		return operations.getSourceHistory().undo.at(-1)!.id;
 	});
 	await expect
 		.poll(() =>
@@ -692,10 +745,10 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 					| undefined
 			)?.key,
 	);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
-		await window.remotion_browserStudio.redo();
-	});
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
+		await window.remotion_browserStudio.redo({expectedEntryId});
+	}, temporaryHistoryEntryId);
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -708,13 +761,13 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 			),
 		)
 		.toBe(temporaryKey);
-	await studioFrame.evaluate(async () => {
-		await window.remotion_browserStudio.undo();
+	await studioFrame.evaluate(async (expectedEntryId) => {
+		await window.remotion_browserStudio.undo({expectedEntryId});
 		await window.remotion_browserStudio.writeStaticFile({
 			contents: new TextEncoder().encode('kept').buffer,
 			filePath: 'kept.txt',
 		});
-	});
+	}, temporaryHistoryEntryId);
 	const retainedKeys = await page.evaluate(() => {
 		const publicFiles = window.__browserStudioProject.publicFiles as
 			| Record<string, {key?: string}>
@@ -756,11 +809,28 @@ export const Root = () => <Composition id="OpfsComp" component={OpfsComposition}
 		.toEqual(retainedKeys.toSorted());
 	expect(retainedKeys).not.toContain(temporaryKey);
 
+	await studio.getByRole('button', {name: 'Browse Elements'}).click();
+	await expect(
+		studio.getByRole('button', {name: 'Design Elements', exact: true}),
+	).toBeVisible();
+	await studio.getByRole('button', {name: 'Add library…'}).click();
+	const dialog = studio.getByRole('dialog', {name: 'Add Element Library'});
+	await dialog.getByLabel('Name').fill('Motion Elements');
+	await dialog.getByLabel('URL').fill('https://example.com/motion');
+	await dialog.getByRole('button', {name: 'Add library'}).click();
+	await expect(dialog).toBeHidden();
+	await expect(
+		studio.getByRole('button', {name: 'Motion Elements', exact: true}),
+	).toBeVisible();
+
 	const archiveBytes = await studioFrame.evaluate(async () => {
 		const {data} = await window.remotion_browserStudio.downloadProject();
 		return Array.from(data);
 	});
 	const archive = unzipSync(new Uint8Array(archiveBytes));
+	const config = strFromU8(archive['remotion.config.ts']);
+	expect(config).toContain(rawFiles['remotion.config.ts'].trim());
+	expect(config).toContain('https://example.com/motion');
 	expect(strFromU8(archive['public/pixel.svg'])).toBe(
 		rawFiles['public/pixel.svg'],
 	);
@@ -999,18 +1069,8 @@ test('drops assets onto canvas and Tracks and moves clips with undo and redo', a
 		studio.getByRole('group', {name: 'framer.webm', exact: true}),
 	).toBeVisible();
 	await expect
-		.poll(() =>
-			page.evaluate(() =>
-				window.__browserStudioProject.files[
-					'/project/src/Composition.tsx'
-				].includes('staticFile("framer.webm")'),
-			),
-		)
-		.toBe(true);
-	const finalSource = await readComposition();
-	expect(finalSource.indexOf('staticFile("framer.webm")')).toBeLessThan(
-		finalSource.lastIndexOf('</Track>'),
-	);
+		.poll(readComposition)
+		.toMatch(/<Track\b[^>]*>\s*<Video\b[^>]*staticFile\("framer\.webm"\)/);
 	await page.screenshot({path: test.info().outputPath('track-drop.png')});
 
 	await addTrack();
@@ -1024,6 +1084,7 @@ test('drops assets onto canvas and Tracks and moves clips with undo and redo', a
 					track: null,
 					element: {
 						type: 'component',
+						supportsTiming: true,
 						componentName: 'Sequence',
 						importName: 'Sequence',
 						importPath: 'remotion',
@@ -1215,21 +1276,27 @@ test('previews effects and chains edits while browser persistence is delayed', a
 			remotion_browserStudio: BrowserStudioOperations;
 			__releaseEffectPersistence: () => void;
 		};
-		const {effects: effectOperations} = studioWindow.remotion_browserStudio;
-		if (!effectOperations)
-			throw new Error('remotion.new effect editing is unavailable');
-		const {duplicateEffects: duplicate} = effectOperations;
+		const operations = studioWindow.remotion_browserStudio;
+		const {withHistoryId} = operations;
 		let first = true;
 		const gate = new Promise<void>((resolve) => {
 			studioWindow.__releaseEffectPersistence = resolve;
 		});
-		effectOperations.duplicateEffects = async (params) => {
-			if (first) {
-				first = false;
-				await gate;
-			}
+		operations.withHistoryId = (id) => {
+			const scoped = withHistoryId(id);
+			if (!scoped.effects)
+				throw new Error('remotion.new effect editing is unavailable');
+			const {duplicateEffects} = scoped.effects;
+			scoped.effects.duplicateEffects = async (params) => {
+				if (first) {
+					first = false;
+					await gate;
+				}
 
-			return duplicate(params);
+				return duplicateEffects(params);
+			};
+
+			return scoped;
 		};
 	});
 	const effects = studio.getByRole('region', {name: 'Effects', exact: true});
@@ -1307,6 +1374,18 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	const studio = page.frameLocator('iframe');
 	await expect(studio.locator('[data-compname="MyComp"]')).toBeVisible();
 	await waitForBrowserStudioOperations(studio);
+	const expandRightSidebar = studio.getByRole('button', {
+		name: 'Expand right sidebar',
+	});
+	if (await expandRightSidebar.isVisible()) await expandRightSidebar.click();
+	const solid = studio.locator(
+		'[data-timeline-marquee-item][aria-label="<Solid>"]',
+	);
+	await studio.getByRole('button', {name: 'Add Solid', exact: true}).click();
+	await expect(solid).toBeVisible();
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+
 	await studio.locator('body').evaluate(() => {
 		(
 			window as typeof window & {
@@ -1315,7 +1394,8 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 		).__browserStudioInstallPreservedIframe = true;
 	});
 
-	await studio.getByRole('button', {name: 'Tools', exact: true}).click();
+	await studio.getByRole('button', {name: 'Remotion', exact: true}).click();
+	await studio.getByRole('button', {name: 'Tools', exact: true}).hover();
 	await studio.getByText('Install package...', {exact: true}).click();
 	await expect(studio.getByText('Settings', {exact: true})).toBeVisible();
 	await expect(studio.getByText('Packages', {exact: true})).toBeVisible();
@@ -1324,29 +1404,24 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	await expect(
 		studio.getByText('Installed package successfully.'),
 	).toBeVisible();
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-					__browserStudioRemotionVersion: string;
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBe(
-			await page.evaluate(
-				() =>
-					(
-						window as typeof window & {
-							__browserStudioRemotionVersion: string;
-						}
-					).__browserStudioRemotionVersion,
-			),
-		);
+	const installedVersion = () =>
+		page.evaluate(() => {
+			const {__browserStudioProject} = window as typeof window & {
+				__browserStudioProject: {files: Record<string, string>};
+			};
+			const manifest = JSON.parse(
+				__browserStudioProject.files['/project/package.json'],
+			) as {
+				dependencies: Record<string, string>;
+			};
+			return manifest.dependencies['@remotion/google-fonts'];
+		});
+	const remotionVersion = await page.evaluate(
+		() =>
+			(window as typeof window & {__browserStudioRemotionVersion: string})
+				.__browserStudioRemotionVersion,
+	);
+	await expect.poll(installedVersion).toBe(remotionVersion);
 	expect(
 		await studio.locator('body').evaluate(
 			() =>
@@ -1359,34 +1434,12 @@ test('installs packages without a server API and preserves undo, redo, and HMR',
 	).toBe(true);
 
 	await studio.getByRole('button', {name: /^Done/}).click();
-	await page.keyboard.press('ControlOrMeta+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeUndefined();
-	await page.keyboard.press('ControlOrMeta+Shift+Z');
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				const browserWindow = window as typeof window & {
-					__browserStudioProject: {files: Record<string, string>};
-				};
-				const packageJson = JSON.parse(
-					browserWindow.__browserStudioProject.files['/project/package.json'],
-				) as {dependencies: Record<string, string>};
-				return packageJson.dependencies['@remotion/google-fonts'];
-			}),
-		)
-		.toBeDefined();
+	await studio.getByRole('button', {name: 'Redo', exact: true}).click();
+	await expect(solid).toBeVisible();
+	expect(await installedVersion()).toBe(remotionVersion);
+	await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+	await expect(solid).toHaveCount(0);
+	expect(await installedVersion()).toBe(remotionVersion);
 	expect(studioApiRequests).toEqual([]);
 });
 
@@ -1737,7 +1790,7 @@ export const LinkedElement = () => <Rect width={320} height={180} fill="red" />;
 		).__browserStudioInstallPreservedIframe = true;
 	});
 	await expect(
-		studio.getByRole('button', {name: 'New composition'}),
+		studio.getByRole('button', {name: 'New composition', exact: true}),
 	).toHaveAttribute('aria-pressed', 'true');
 	await studio.getByRole('button', {name: /^Install/}).click();
 	await expect
@@ -2009,14 +2062,17 @@ test('clears hover backgrounds even if pointer leave events are lost', async ({
 		.toBe('rgba(0, 0, 0, 0)');
 
 	// Menubar items must reset as well
-	const fileMenu = studio.getByRole('button', {name: 'File', exact: true});
-	await fileMenu.hover();
+	const remotionMenu = studio.getByRole('button', {
+		name: 'Remotion',
+		exact: true,
+	});
+	await remotionMenu.hover();
 	await expect
-		.poll(() => getBackgroundColor(fileMenu))
+		.poll(() => getBackgroundColor(remotionMenu))
 		.toBe('rgba(255, 255, 255, 0.06)');
 
 	await neutralArea.hover();
 	await expect
-		.poll(() => getBackgroundColor(fileMenu))
+		.poll(() => getBackgroundColor(remotionMenu))
 		.toBe('rgba(0, 0, 0, 0)');
 });

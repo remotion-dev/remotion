@@ -1,7 +1,18 @@
 import React from 'react';
-import {FAIL_COLOR} from '../helpers/colors';
+import {
+	FAIL_COLOR,
+	LIGHT_TEXT,
+	TRANSPARENT,
+	WHITE,
+	WHITE_ALPHA_15,
+} from '../helpers/colors';
+import {
+	FOCUS_VISIBLE_ONLY_CLASS_NAME,
+	HOVERABLE_CLASS_NAME,
+	hoverableStyle,
+} from '../helpers/hoverable';
 import {CheckCircleFilled} from '../icons/check-circle-filled';
-import {InspectorQuickAction} from './InspectorPanel/common';
+import {COMPACT_CONTROL_ROW_HEIGHT} from './layout';
 
 const LICENSE_KEY_LENGTH = 55;
 const LICENSE_KEY_PREFIX = 'rm_pub_';
@@ -70,51 +81,73 @@ export const fetchLicenseKeyDetails = async (
 	return response.json();
 };
 
-const actionStyle: React.CSSProperties = {
-	cursor: 'pointer',
-	marginLeft: 0,
-	marginRight: 0,
-	width: '100%',
+export const licenseLinkProps: {
+	readonly className: string;
+	readonly style: React.CSSProperties;
+} = {
+	className: `${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`,
+	style: {
+		...hoverableStyle({
+			idleBackground: TRANSPARENT,
+			hoverBackground: TRANSPARENT,
+			idleColor: LIGHT_TEXT,
+			hoverColor: WHITE,
+		}),
+		fontFamily: 'sans-serif',
+		lineHeight: 1.5,
+		textDecoration: 'underline',
+		textUnderlineOffset: 3,
+		cursor: 'default',
+	},
 };
 
-const actionContent: React.CSSProperties = {
+const detailRow: React.CSSProperties = {
 	alignItems: 'center',
-	color: 'inherit',
 	display: 'flex',
-	fontFamily: 'sans-serif',
-	fontSize: 13,
-	gap: 8,
-	lineHeight: '18px',
-	minWidth: 0,
-	width: '100%',
+	flexWrap: 'wrap',
+	gap: '6px 16px',
+	minHeight: COMPACT_CONTROL_ROW_HEIGHT,
 };
 
-const actionText: React.CSSProperties = {
-	color: 'inherit',
+const licenseStatus: React.CSSProperties = {
+	alignItems: 'center',
+	display: 'flex',
+	flex: '1 1 220px',
+	gap: 8,
+	minWidth: 0,
+};
+
+const licenseActions: React.CSSProperties = {
+	alignItems: 'center',
+	display: 'flex',
+	gap: 16,
+	marginLeft: 'auto',
+};
+
+const skeletonBar: React.CSSProperties = {
+	backgroundColor: WHITE_ALPHA_15,
+	borderRadius: 3,
+	height: 10,
+};
+
+const detailText: React.CSSProperties = {
+	color: LIGHT_TEXT,
 	flex: 1,
 	fontFamily: 'sans-serif',
-	fontSize: 13,
-	lineHeight: '18px',
+	lineHeight: 1.5,
 	minWidth: 0,
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-	whiteSpace: 'nowrap',
+	overflowWrap: 'anywhere',
 };
 
-const actionLabel: React.CSSProperties = {
+const projectNameStyle: React.CSSProperties = {
 	color: 'inherit',
-	flexShrink: 0,
-	fontFamily: 'sans-serif',
-	fontSize: 13,
-	lineHeight: '18px',
-};
-
-const inactiveLicenseText: React.CSSProperties = {
-	...actionText,
-	color: FAIL_COLOR,
+	fontFamily: 'inherit',
+	fontWeight: 'bold',
+	lineHeight: 'inherit',
 };
 
 const iconStyle: React.CSSProperties = {
+	fill: LIGHT_TEXT,
 	width: 14,
 	height: 14,
 	flexShrink: 0,
@@ -132,50 +165,66 @@ const ErrorIcon: React.FC = () => {
 };
 
 export const LicenseKeyDetailsDisplay: React.FC<{
-	readonly details: LicenseKeyDetails;
-}> = ({details}) => {
-	const projectUrl = `${PRO_HOST}/projects/${details.projectSlug}`;
-	const usageUrl = `${projectUrl}/usage#client-renders-usage`;
+	readonly details: LicenseKeyDetails | null;
+	readonly changeLink: React.ReactNode;
+}> = ({details, changeLink}) => {
+	const actions = (
+		<div style={licenseActions}>
+			{details ? (
+				<a
+					{...licenseLinkProps}
+					href={`${PRO_HOST}/projects/${details.projectSlug}`}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label="Manage Company License"
+				>
+					Manage
+				</a>
+			) : (
+				<span
+					className="__remotion-license-skeleton"
+					style={{...skeletonBar, width: 44}}
+				/>
+			)}
+			{changeLink}
+		</div>
+	);
+
+	if (details === null) {
+		return (
+			<div style={detailRow}>
+				<div
+					role="status"
+					aria-label="Loading license key details"
+					className="__remotion-license-skeleton"
+					style={licenseStatus}
+				>
+					<span style={{...skeletonBar, ...iconStyle, borderRadius: '50%'}} />
+					<span style={{...skeletonBar, flex: 1, maxWidth: 240}} />
+				</div>
+				{actions}
+			</div>
+		);
+	}
+
 	const hasActiveLicense = hasActiveCompanyLicense(details);
 
 	return (
-		<div>
-			<InspectorQuickAction
-				disabled={false}
-				onClick={() => window.open(usageUrl, '_blank', 'noopener,noreferrer')}
-				renderIcon={(color) => (
-					<CheckCircleFilled style={{...iconStyle, fill: color}} />
+		<div style={detailRow}>
+			<div style={licenseStatus}>
+				{hasActiveLicense ? (
+					<CheckCircleFilled style={iconStyle} />
+				) : (
+					<ErrorIcon />
 				)}
-				style={actionStyle}
-				aria-label="View license usage"
-			>
-				<span style={actionContent}>
-					<span style={actionText}>Belongs to {details.projectName}</span>
-					<span style={actionLabel}>View usage</span>
+				<span style={detailText}>
+					<strong style={projectNameStyle}>{details.projectName}</strong>{' '}
+					{hasActiveLicense
+						? 'has an active Company License.'
+						: 'has no active Company License.'}
 				</span>
-			</InspectorQuickAction>
-			<InspectorQuickAction
-				disabled={false}
-				onClick={() => window.open(projectUrl, '_blank', 'noopener,noreferrer')}
-				renderIcon={(color) =>
-					hasActiveLicense ? (
-						<CheckCircleFilled style={{...iconStyle, fill: color}} />
-					) : (
-						<ErrorIcon />
-					)
-				}
-				style={actionStyle}
-				aria-label="Manage Company License"
-			>
-				<span style={actionContent}>
-					<span style={hasActiveLicense ? actionText : inactiveLicenseText}>
-						{hasActiveLicense
-							? 'Active Company License'
-							: 'No active Company License'}
-					</span>
-					<span style={actionLabel}>Manage</span>
-				</span>
-			</InspectorQuickAction>
+			</div>
+			{actions}
 		</div>
 	);
 };

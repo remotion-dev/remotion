@@ -6,6 +6,7 @@ import {optimisticUpdateForPropStatuses} from '../optimistic-update-for-prop-sta
 test('optimisticUpdateForPropStatuses should return the correct response', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.opacity': {
@@ -25,6 +26,7 @@ test('optimisticUpdateForPropStatuses should return the correct response', () =>
 
 	expect(updated).toEqual({
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.opacity': {
@@ -44,6 +46,7 @@ test('optimisticUpdateForPropStatuses should return the correct response', () =>
 	});
 	expect(layout).toEqual({
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			layout: {
@@ -59,6 +62,7 @@ test('optimisticUpdateForPropStatuses should return the correct response', () =>
 test('optimisticUpdateForPropStatuses should use undefined for removed default values', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			name: {
@@ -80,6 +84,7 @@ test('optimisticUpdateForPropStatuses should use undefined for removed default v
 
 	expect(updated).toEqual({
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			name: {

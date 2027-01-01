@@ -1,14 +1,17 @@
-import {forceFlagProvided} from '../args';
+import type {LambdaCommandLine} from '../args';
 import {yesOrNo} from './yes-or-no';
+
+export const forceFlagProvided = (commandLine: LambdaCommandLine) =>
+	commandLine.f || commandLine.force || commandLine.yes || commandLine.y;
 
 export const confirmCli = async ({
 	delMessage,
-	allowForceFlag,
+	commandLine,
 }: {
 	delMessage: string;
-	allowForceFlag: boolean;
+	commandLine: LambdaCommandLine;
 }): Promise<boolean> => {
-	if (allowForceFlag && forceFlagProvided) {
+	if (forceFlagProvided(commandLine)) {
 		return true;
 	}
 

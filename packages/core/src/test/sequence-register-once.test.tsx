@@ -459,7 +459,7 @@ test('Sequence registers its documentation link', () => {
 				registeredSequences.push(sequence);
 			}}
 		>
-			<Sequence _remotionInternalDocumentationLink="https://www.remotion.dev/docs/img">
+			<Sequence documentationLink="https://www.remotion.dev/docs/img">
 				hi
 			</Sequence>
 		</SequenceTestWrapper>,
@@ -470,22 +470,35 @@ test('Sequence registers its documentation link', () => {
 	);
 });
 
-test('Sequence registers its wrapper element for Studio outlines', () => {
+test('Sequence uses its wrapper for Studio outlines unless refForOutline is supplied', () => {
 	const registeredSequences: TSequence[] = [];
 	const ref = React.createRef<HTMLDivElement>();
+	const innerRef = React.createRef<HTMLSpanElement>();
 
-	render(
+	const renderSequence = (
+		refForOutline: React.RefObject<Element | null> | null,
+	) => (
 		<SequenceTestWrapper
 			onRegisterSequence={(sequence) => {
 				registeredSequences.push(sequence);
 			}}
 		>
-			<Sequence ref={ref}>hi</Sequence>
-		</SequenceTestWrapper>,
+			<Sequence ref={ref} refForOutline={refForOutline}>
+				<span ref={innerRef}>hi</span>
+			</Sequence>
+		</SequenceTestWrapper>
 	);
 
+	const {rerender} = render(renderSequence(null));
 	expect(registeredSequences[0]?.refForOutline?.current?.tagName).toBe('DIV');
 	expect(registeredSequences[0]?.refForOutline?.current).toBe(ref.current);
+
+	rerender(renderSequence(innerRef));
+	expect(registeredSequences.at(-1)?.refForOutline).toBe(innerRef);
+	expect(innerRef.current?.parentElement).toBe(ref.current);
+
+	rerender(renderSequence(null));
+	expect(registeredSequences.at(-1)?.refForOutline?.current).toBe(ref.current);
 });
 
 test('Sequence ignores outlineRef and outlines its wrapper', () => {
@@ -784,6 +797,7 @@ test('Series.Sequence timing overrides cascade to later sequences', async () => 
 		propStatuses: {
 			[subscriptionKey]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable' as const,
 				canUpdate: true as const,
 				props: {
 					durationInFrames: {
@@ -1210,6 +1224,7 @@ test('Video media registration accounts for its own negative from', () => {
 				durationInFrames={50}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>
@@ -1238,6 +1253,7 @@ test('Video media registration keeps trimBefore at sequence frame zero', () => {
 				durationInFrames={47}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({startMediaFrom: 31}),
 				}}
 			/>
@@ -1260,6 +1276,7 @@ test('Video media registration keeps trimBefore at sequence frame zero', () => {
 				durationInFrames={47}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({startMediaFrom: 41}),
 				}}
 			/>
@@ -1289,6 +1306,7 @@ test('Video media registration accounts for Sequence trimBefore', () => {
 				durationInFrames={50}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>
@@ -1318,6 +1336,7 @@ test('Video media registration stores frozen media frame', () => {
 				freeze={12}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({
 						startMediaFrom: 5,
 						playbackRate: 2,
@@ -1352,6 +1371,7 @@ test('Video media registration keeps frozen frame sequence-local for negative fr
 				freeze={12}
 				_remotionInternalIsMedia={{
 					type: 'video',
+					loopVolumeCurveBehavior: 'repeat',
 					data: makeMediaInTimelineData({startMediaFrom: 5}),
 				}}
 			/>
@@ -1710,6 +1730,7 @@ test('Imperative sequence refs update without rerendering ref-only consumers', a
 			registerSequence({id: 'imperative-sequence'} as TSequence);
 			setPropStatuses(nodePath, () => ({
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [],

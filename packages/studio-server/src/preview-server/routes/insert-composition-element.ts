@@ -4,6 +4,7 @@ import {addElement} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {
+	getHistoryInsertionLabel,
 	isUrl,
 	type InsertCompositionElementRequest,
 	type InsertCompositionElementResponse,
@@ -92,6 +93,21 @@ const validateElement = (
 		return;
 	}
 
+	if (element.type === 'marker') {
+		if (element.name !== null && typeof element.name !== 'string') {
+			throw new Error('Marker name must be a string');
+		}
+
+		if (
+			element.color !== null &&
+			(typeof element.color !== 'string' || element.color.trim() === '')
+		) {
+			throw new Error('Marker color must be a non-empty string');
+		}
+
+		return;
+	}
+
 	if (element.type === 'solid') {
 		validateDimension('width', element.width);
 		validateDimension('height', element.height);
@@ -133,11 +149,22 @@ const validateElement = (
 			validateDimension('height', element.dimensions.height);
 		}
 
-		if (element.durationInFrames !== null) {
-			validateDimension('durationInFrames', element.durationInFrames);
+		const {durationInFrames} = element;
+		if (
+			durationInFrames !== null &&
+			(!Number.isFinite(durationInFrames) || durationInFrames <= 0)
+		) {
+			throw new Error('durationInFrames must be a positive number');
 		}
 
 		return;
+	}
+
+	if (
+		(element.type === 'component' || element.type === 'composition') &&
+		typeof element.supportsTiming !== 'boolean'
+	) {
+		throw new Error('supportsTiming must be a boolean');
 	}
 
 	if (element.type === 'component') {
@@ -161,6 +188,10 @@ const validateElement = (
 	}
 
 	if (element.type === 'composition') {
+		if (typeof element.supportsLayout !== 'boolean') {
+			throw new Error('supportsLayout must be a boolean');
+		}
+
 		if (typeof element.compositionId !== 'string' || !element.compositionId) {
 			throw new Error('Unsupported composition ID');
 		}
@@ -198,6 +229,10 @@ const validateElement = (
 const getElementLabel = (element: InsertableCompositionElement) => {
 	if (element.type === 'track') {
 		return '<Track>';
+	}
+
+	if (element.type === 'marker') {
+		return '<Marker>';
 	}
 
 	if (element.type === 'text') {
@@ -352,10 +387,7 @@ export const insertCompositionElementHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Added ${elementLabel}`,
-					redoMessage: `↪️  Added ${elementLabel}`,
-				},
+				actionLabel: getHistoryInsertionLabel(element),
 				entryType: 'insert-composition-element',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

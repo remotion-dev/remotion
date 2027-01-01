@@ -1,4 +1,4 @@
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
@@ -32,7 +32,6 @@ import {
 	type SchemaFieldInfo,
 } from '../../helpers/timeline-layout';
 import {useRuntimeValues} from '../../helpers/use-runtime-values';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {InputDragger} from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useDeleteKeyframes} from '../Timeline/call-delete-keyframe';
@@ -40,13 +39,18 @@ import {callMoveKeyframes} from '../Timeline/call-move-keyframe';
 import {finishKeyframePreview} from '../Timeline/finish-keyframe-preview';
 import {
 	getKeyframeDisplayOffset,
-	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
+import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from '../Timeline/sequence-keyframe-timing';
 import {TimelineEffectPropValue} from '../Timeline/TimelineEffectPropItem';
 import {
 	getTimelineSelectionFromNodePathInfo,
+	getTimelineSelectionKey,
 	useTimelineSelection,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineSelection,
@@ -68,11 +72,10 @@ import {
 	detailsWithInlineAction,
 	keyframeEditorRow,
 	keyframeEditorValue,
-	selectedContainer,
 } from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
-const {canEditKeyframeEasing} = CanvasInternals;
+const {canEditKeyframeEasing} = EditorInternals;
 
 type KeyframeEditorDetails =
 	| {
@@ -214,10 +217,12 @@ export const KeyframeInspector: React.FC<{
 				sequenceFields?.find(
 					(candidate) => candidate.key === keyframeField.fieldKey,
 				) ?? null;
-			const sequencePropStatus =
-				Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-					keyframeField.fieldKey
-				] ?? null;
+			const sequencePropStatus = getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				keyframeField.fieldKey,
+				getLayerKeyframeTiming(track.sequence),
+			);
 
 			if (!sequenceField || sequencePropStatus?.status !== 'keyframed') {
 				return null;
@@ -274,10 +279,12 @@ export const KeyframeInspector: React.FC<{
 			nodePath,
 			effectIndex: keyframeField.effectIndex,
 		});
-		const effectPropStatus =
+		const effectPropStatus = withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
 				? (effectStatus.props[keyframeField.fieldKey] ?? null)
-				: null;
+				: null,
+			getLayerKeyframeTiming(track.sequence),
+		);
 
 		if (!effectField || effectPropStatus?.status !== 'keyframed') {
 			return null;
@@ -321,6 +328,29 @@ export const KeyframeInspector: React.FC<{
 		runtimeValues,
 		selection,
 		track,
+	]);
+
+	const missingKeyframe =
+		details !== null &&
+		!details.propStatus.keyframes.some(
+			(point) => point.frame === details.sourceFrame,
+		);
+	useEffect(() => {
+		// Undo or a source edit can remove a selected point while leaving the curve.
+		if (!missingKeyframe || parentSelection === null) return;
+		const current = currentSelection.current.selectedItems;
+		if (
+			current.length === 1 &&
+			getTimelineSelectionKey(current[0]) === getTimelineSelectionKey(selection)
+		) {
+			selectItems([parentSelection]);
+		}
+	}, [
+		currentSelection,
+		missingKeyframe,
+		parentSelection,
+		selectItems,
+		selection,
 	]);
 
 	const cancelFrameEdit = useCallback(() => {
@@ -400,7 +430,11 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
+			if (
+				!Number.isFinite(toFrame) ||
+				displayFrame === selection.frame ||
+				toFrame === details.sourceFrame
+			) {
 				cancelFrameEdit();
 				return;
 			}
@@ -440,7 +474,11 @@ export const KeyframeInspector: React.FC<{
 				keyframePlaybackRate: details.keyframePlaybackRate,
 				propStatus: details.propStatus,
 			});
-			if (displayFrame === selection.frame || toFrame === details.sourceFrame) {
+			if (
+				!Number.isFinite(toFrame) ||
+				displayFrame === selection.frame ||
+				toFrame === details.sourceFrame
+			) {
 				cancelFrameEdit();
 				return;
 			}
@@ -491,7 +529,9 @@ export const KeyframeInspector: React.FC<{
 					clientId: previewServerState.clientId,
 				});
 			})
-				.then((response) => preview.acknowledgeKeyframes(response.results))
+				.then((response) =>
+					preview.acknowledgeKeyframes(response.results, null),
+				)
 				.catch((error) => {
 					finishKeyframePreview({
 						preview,
@@ -586,12 +626,12 @@ export const KeyframeInspector: React.FC<{
 		],
 	);
 
-	if (details === null || track === null) {
+	if (details === null || track === null || missingKeyframe) {
 		return <InspectorMessage>Keyframe unavailable</InspectorMessage>;
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<SequenceInspectorSections track={track} selection={null} />
 			<InspectorBackAction
 				disabled={parentSelection === null}
@@ -606,22 +646,20 @@ export const KeyframeInspector: React.FC<{
 					field: details.field.fieldSchema,
 					propStatus: details.propStatus,
 				})}
-				keyframes={details.propStatus.keyframes.map((keyframe) => ({
-					...keyframe,
-					frame:
-						keyframe.frame /
-							getKeyframePlaybackRate(
-								details.propStatus,
-								details.keyframePlaybackRate,
-							) +
-						details.keyframeDisplayOffset,
-				}))}
+				keyframes={getEditorKeyframes({
+					track: {
+						keyframeDisplayOffset: track.keyframeDisplayOffset,
+						keyframePlaybackRate: details.keyframePlaybackRate,
+					},
+					propStatus: details.propStatus,
+				})}
 				nodePathInfo={selection.nodePathInfo}
 			/>
 			<div style={detailsWithInlineAction}>
 				<div style={detailsBeforeInlineAction}>
 					<InspectorDetailRow label="Frame">
 						<InputDragger
+							name="Frame"
 							onValueChangeCancel={cancelFrameEdit}
 							type="number"
 							value={draftFrame}
@@ -647,6 +685,7 @@ export const KeyframeInspector: React.FC<{
 										field={details.field}
 										fileName={details.fileName}
 										nodePath={details.nodePath}
+										nodePathInfo={selection.nodePathInfo}
 										schema={details.schema}
 										propStatus={details.propStatus}
 										sourceFrame={details.sourceFrame}
@@ -655,6 +694,7 @@ export const KeyframeInspector: React.FC<{
 									<TimelineEffectPropValue
 										field={details.field}
 										nodePath={details.nodePath}
+										nodePathInfo={selection.nodePathInfo}
 										validatedLocation={details.validatedLocation}
 										sourceFrame={details.sourceFrame}
 										runtimeValueStore={null}
@@ -674,6 +714,6 @@ export const KeyframeInspector: React.FC<{
 					</InspectorQuickAction>
 				</InspectorQuickActionsSection>
 			</div>
-		</div>
+		</>
 	);
 };

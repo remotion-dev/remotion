@@ -1,24 +1,35 @@
 import {parseLengthPercentage, splitAtTopLevel} from './background-image-rect';
-import type {LinearGradientInfo} from './parse-linear-gradient';
-import {parseLinearGradient} from './parse-linear-gradient';
+import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
+import {parseImageSource} from './parse-image-source';
 
-type LinearGradientMaskImageInfo = {
-	type: 'linear-gradient';
-	gradientInfo: LinearGradientInfo;
+type GradientMaskImageInfo = {
+	type: 'gradient';
+	value: string;
 };
 
 export type UrlMaskImageInfo = {
 	type: 'url';
 	src: string;
+	density: number;
 	maskSize: string;
 	maskRepeat: string;
 	maskPosition: string;
+	maskOrigin: string;
+	usesCustomBox: boolean;
+	colorScheme: string;
 };
 
-type SingleMaskImageInfo = LinearGradientMaskImageInfo | UrlMaskImageInfo;
+type SingleMaskImageInfo =
+	| GradientMaskImageInfo
+	| {type: 'luminance-url'; src: string; density: number}
+	| UrlMaskImageInfo
+	| {type: 'svg-mask'; resource: SVGMaskElement | null};
 type MaskLayerStyle = Pick<
 	CSSStyleDeclaration,
-	| 'maskComposite'
+	| 'colorScheme'
+	| 'padding'
+	| 'borderWidth'
+	| 'borderRadius'
 	| 'maskSize'
 	| 'maskPosition'
 	| 'maskRepeat'
@@ -27,12 +38,18 @@ type MaskLayerStyle = Pick<
 	| 'maskMode'
 >;
 export type MaskImageInfo =
-	| SingleMaskImageInfo
+	| UrlMaskImageInfo
 	| {
 			type: 'layers';
-			layers: (UrlMaskImageInfo | null)[];
+			hasLuminanceGradientAndImage: boolean;
+			layers: (SingleMaskImageInfo | null)[];
 			style: MaskLayerStyle;
+			composite: string;
 	  };
+
+export const isGradientMask = (mask: MaskImageInfo | null) =>
+	mask?.type === 'layers' &&
+	mask.layers.every((layer) => layer?.type === 'gradient');
 
 export const getMaskImageValue = (
 	computedStyle: CSSStyleDeclaration,
@@ -47,75 +64,6 @@ export const getMaskImageValue = (
 	}
 
 	return value;
-};
-
-export const parseUrlFunction = (value: string): string | null => {
-	const trimmed = value.trim();
-	if (!trimmed.toLowerCase().startsWith('url(')) {
-		return null;
-	}
-
-	let index = 4;
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	const quote =
-		trimmed[index] === '"' || trimmed[index] === "'" ? trimmed[index] : null;
-	if (quote) {
-		index++;
-	}
-
-	let url = '';
-	let closedQuote = quote === null;
-	for (; index < trimmed.length; index++) {
-		const char = trimmed[index];
-		if (char === '\\') {
-			const next = trimmed[index + 1];
-			if (next === undefined) {
-				return null;
-			}
-
-			url += next;
-			index++;
-			continue;
-		}
-
-		if (quote && char === quote) {
-			closedQuote = true;
-			index++;
-			break;
-		}
-
-		if (!quote && char === ')') {
-			break;
-		}
-
-		url += char;
-	}
-
-	if (!closedQuote) {
-		return null;
-	}
-
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	if (trimmed[index] !== ')') {
-		return null;
-	}
-
-	index++;
-	while (/\s/.test(trimmed[index] ?? '')) {
-		index++;
-	}
-
-	if (index !== trimmed.length) {
-		return null;
-	}
-
-	return url.trim();
 };
 
 const getMaskProperty = ({
@@ -133,6 +81,40 @@ const getMaskProperty = ({
 
 const normalizeCssValue = (value: string) =>
 	value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
+	normalizeCssValue(
+		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
+	);
+
+export const isSingleAxisRepeat = (repeat: string) =>
+	['repeat-x', 'repeat-y', 'repeat no-repeat', 'no-repeat repeat'].includes(
+		repeat,
+	);
+
+export const needsCssTiling = (repeat: string) =>
+	/round|space/.test(repeat) || isSingleAxisRepeat(repeat);
+
+export const isBoxClippedTiledMask = (
+	info: Extract<MaskImageInfo, {type: 'layers'}>,
+) => {
+	if (
+		!info.layers.some(
+			(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
+		)
+	)
+		return false;
+
+	// SVG mask regions can reveal descendants beyond the border box, even
+	// with mask-clip: border-box. Chromium clips the mixed HTML mask to
+	// the box but paints the extra padding inside a foreignObject.
+	const clips = splitAtTopLevel(info.style.maskClip, ',');
+	return info.layers.every((layer, index) =>
+		layer?.type === 'svg-mask'
+			? /Chrome\/|Chromium\//.test(navigator.userAgent)
+			: clips[index % clips.length] !== 'no-clip',
+	);
+};
 
 const validateUrlMaskImageStyle = (
 	computedStyle: CSSStyleDeclaration,
@@ -159,9 +141,7 @@ const validateUrlMaskImageStyle = (
 			layer,
 		}),
 	);
-	const maskMode = normalizeCssValue(
-		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
-	);
+	const maskMode = getMaskMode(computedStyle, layer);
 	const maskOrigin = normalizeCssValue(
 		getMaskProperty({
 			standard: computedStyle.maskOrigin,
@@ -196,61 +176,83 @@ const validateUrlMaskImageStyle = (
 					value.includes('(') ||
 					(parseLengthPercentage(value)?.value ?? -1) >= 0,
 			));
+	const axes = maskRepeat.split(' ');
+	const supportedRepeat =
+		maskRepeat === 'repeat-x' ||
+		maskRepeat === 'repeat-y' ||
+		(axes.length <= 2 &&
+			axes.every((axis) =>
+				['repeat', 'no-repeat', 'space', 'round'].includes(axis),
+			));
+	const boxes = ['border-box', 'padding-box', 'content-box'];
 	const unsupportedProperties = [
 		!isSupportedSize ? `mask-size: ${maskSize}` : null,
 		!isSupportedPosition ? `mask-position: ${maskPosition}` : null,
-		![
-			'repeat',
-			'no-repeat',
-			'repeat-x',
-			'repeat-y',
-			'repeat no-repeat',
-			'no-repeat repeat',
-			'repeat repeat',
-			'no-repeat no-repeat',
-		].includes(maskRepeat)
-			? `mask-repeat: ${maskRepeat}`
-			: null,
-		maskMode !== '' && maskMode !== 'alpha' && maskMode !== 'match-source'
+		!supportedRepeat ? `mask-repeat: ${maskRepeat}` : null,
+		!['', 'alpha', 'match-source', 'luminance'].includes(maskMode)
 			? `mask-mode: ${maskMode}`
 			: null,
-		maskOrigin !== 'border-box' ? `mask-origin: ${maskOrigin}` : null,
-		maskClip !== 'border-box' ? `mask-clip: ${maskClip}` : null,
+		!boxes.includes(maskOrigin) ? `mask-origin: ${maskOrigin}` : null,
+		maskClip !== 'no-clip' && !boxes.includes(maskClip)
+			? `mask-clip: ${maskClip}`
+			: null,
 	].filter((property): property is string => property !== null);
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling, pixel/percentage/CSS-math mask positioning, the border box as origin and clip, and alpha semantics. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and border-box, padding-box or content-box as origin and clip, plus no-clip for mask-clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
 
-	return {maskSize, maskRepeat, maskPosition};
+	// destination-in only reads alpha. Use CSS to convert luminance to alpha first.
+	if (maskMode === 'luminance') return {type: 'luminance-url'} as const;
+	return {
+		type: 'url',
+		maskSize,
+		maskRepeat,
+		maskPosition,
+		maskOrigin,
+		colorScheme: computedStyle.colorScheme,
+		usesCustomBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
+	} as const;
 };
 
 const parseSingleMaskImage = (
 	maskImageValue: string,
 	computedStyle: CSSStyleDeclaration,
 	layer: number,
+	element: Element,
 ): SingleMaskImageInfo => {
-	const url = parseUrlFunction(maskImageValue);
-	if (url !== null) {
+	const source = parseImageSource(maskImageValue, window.devicePixelRatio);
+	if (source !== null) {
+		const {url, density} = source;
 		if (!url) {
 			throw new Error('mask-image: url() must contain a URL');
 		}
 
+		const id = getLocalSvgFragmentId(url, element);
+		if (id !== null && maskImageValue.startsWith('image-set('))
+			throw new Error('Unsupported mask-image fragment in image-set()');
+		if (id !== null) {
+			const resource = getFragmentTarget(element, id);
+			return {
+				type: 'svg-mask',
+				resource: resource instanceof SVGMaskElement ? resource : null,
+			};
+		}
+
 		return {
-			type: 'url',
 			src: new URL(url, document.baseURI).href,
+			density,
 			...validateUrlMaskImageStyle(computedStyle, layer),
 		};
 	}
 
-	const gradientInfo = /^\s*linear-gradient\(/i.test(maskImageValue)
-		? parseLinearGradient(maskImageValue)
-		: null;
-	if (gradientInfo) {
-		return {type: 'linear-gradient', gradientInfo};
+	if (
+		/^\s*(repeating-)?(linear|radial|conic)-gradient\(/i.test(maskImageValue)
+	) {
+		return {type: 'gradient', value: maskImageValue.trim()};
 	}
 
 	if (maskImageValue.trim().toLowerCase().startsWith('url(')) {
@@ -262,22 +264,72 @@ const parseSingleMaskImage = (
 	throw new Error(`Unsupported mask-image layer: ${maskImageValue}`);
 };
 
+export const getMaskComposite = (style: CSSStyleDeclaration) => {
+	if (CSS.supports('mask-composite', style.maskComposite))
+		return style.maskComposite;
+	// WebKit can leave empty entries in the standard list for legacy operators.
+	const legacy = style.getPropertyValue('-webkit-mask-composite');
+	if (CSS.supports('-webkit-mask-composite', legacy)) return legacy;
+	throw new Error(
+		`Unsupported mask-composite value: ${style.maskComposite}. Use add, subtract, intersect, or exclude.`,
+	);
+};
+
+export const applyMaskComposite = (target: HTMLElement, composite: string) => {
+	if (CSS.supports('mask-composite', composite)) {
+		target.style.maskComposite = composite;
+	} else {
+		// Chromium serializes WebkitMaskComposite as an invalid unprefixed
+		// declaration. Keep the prefix in the SVG by writing this attribute last.
+		target.setAttribute(
+			'style',
+			target.style.cssText + '; -webkit-mask-composite: ' + composite + ';',
+		);
+	}
+};
+
 export const parseMaskImage = (
 	value: string,
 	computedStyle: CSSStyleDeclaration,
+	element: Element,
 ): MaskImageInfo | null => {
 	const images = splitAtTopLevel(value, ',');
-	if (images.length === 1) return parseSingleMaskImage(value, computedStyle, 0);
-	if (!CSS.supports('mask-composite', computedStyle.maskComposite)) {
-		throw new Error(
-			`Unsupported mask-composite value: ${computedStyle.maskComposite}. Use add, subtract, intersect, or exclude.`,
-		);
-	}
-
+	const layers = images.map((image, index) =>
+		image === 'none'
+			? null
+			: parseSingleMaskImage(image, computedStyle, index, element),
+	);
+	// CanvasPattern softens the clipped edge of single-axis repeats.
+	// Let CSS size round tiles and distribute space between tiles, including
+	// the mask-position fallback when fewer than two tiles fit.
+	if (
+		layers.length === 1 &&
+		layers[0]?.type === 'url' &&
+		!layers[0].usesCustomBox &&
+		!needsCssTiling(layers[0].maskRepeat)
+	)
+		return layers[0];
+	// Gradients and multiple layers are drawn by the browser's own CSS masking.
 	return {
 		type: 'layers',
+		// Resolve the repeated mode list at the original index, including none layers.
+		hasLuminanceGradientAndImage:
+			layers.some((layer) => layer?.type === 'luminance-url') &&
+			layers.some(
+				(layer, index) =>
+					layer?.type === 'gradient' &&
+					getMaskMode(computedStyle, index) === 'luminance',
+			),
+		composite: getMaskComposite(computedStyle),
 		style: {
-			maskComposite: computedStyle.maskComposite,
+			padding: computedStyle.padding,
+			colorScheme: computedStyle.colorScheme,
+			borderWidth: computedStyle.borderWidth,
+			// The content has its outer radius already. Only the inner clip
+			// needs the radius to compute the inset curves.
+			borderRadius: /(content|padding)-box/.test(computedStyle.maskClip)
+				? computedStyle.borderRadius
+				: '0px',
 			maskSize: computedStyle.maskSize,
 			maskPosition: computedStyle.maskPosition,
 			maskRepeat: computedStyle.maskRepeat,
@@ -285,39 +337,6 @@ export const parseMaskImage = (
 			maskClip: computedStyle.maskClip,
 			maskMode: computedStyle.maskMode,
 		},
-		layers: images.map((image, index) => {
-			if (image === 'none') return null;
-			const parsed = parseSingleMaskImage(image, computedStyle, index);
-			if (parsed.type !== 'url')
-				throw new Error(
-					'Multiple mask-image layers require raster URL or none sources',
-				);
-			return parsed;
-		}),
+		layers,
 	};
-};
-
-const elementHasUrlMaskImage = (element: Element) => {
-	const value = getMaskImageValue(getComputedStyle(element));
-	return value
-		? splitAtTopLevel(value, ',').some((layer) =>
-				layer.toLowerCase().startsWith('url('),
-			)
-		: false;
-};
-
-export const containsUrlMaskImage = (element: HTMLElement) => {
-	if (elementHasUrlMaskImage(element)) {
-		return true;
-	}
-
-	const children = element.querySelectorAll('*');
-	for (let index = 0; index < children.length; index++) {
-		const child = children[index];
-		if (elementHasUrlMaskImage(child)) {
-			return true;
-		}
-	}
-
-	return false;
 };

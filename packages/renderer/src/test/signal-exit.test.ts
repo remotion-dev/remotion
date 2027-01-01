@@ -44,7 +44,7 @@ const signalWorker = async ({
 	mode,
 	signal,
 }: {
-	mode: 'no-listener' | 'once' | 'prepend-once';
+	mode: 'no-listener' | 'once' | 'prepend-once' | 'cancel-still';
 	signal: 'SIGTERM' | 'SIGHUP';
 }) => {
 	await ensureBrowser();
@@ -106,6 +106,22 @@ for (const signal of ['SIGTERM', 'SIGHUP'] as const) {
 		30_000,
 	);
 }
+
+test.skipIf(isWindows)(
+	'SIGTERM lets a listener cancel renderStill() and close a shared browser',
+	async () => {
+		const result = await signalWorker({
+			mode: 'cancel-still',
+			signal: 'SIGTERM',
+		});
+
+		expect(result.stdout).toContain('caught: renderStill() got cancelled\n');
+		expect(result).toMatchObject({code: 0, signal: null});
+		expect(result.stdout).toContain('browser closed\n');
+		expect(result.chromeExited).toBe(true);
+	},
+	30_000,
+);
 
 for (const mode of ['once', 'prepend-once'] as const) {
 	test.skipIf(isWindows)(

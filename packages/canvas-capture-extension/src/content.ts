@@ -188,6 +188,7 @@ export const startContent = () => {
 			font-weight: 600;
 			line-height: 16px;
 			pointer-events: none;
+			user-select: none;
 			white-space: nowrap;
 		}
 		.capture-dimensions-source {
@@ -1823,9 +1824,7 @@ export const startContent = () => {
 			if (
 				event.button !== 0 ||
 				controlsDrag ||
-				!(event.target instanceof uiWindow.Element) ||
-				event.target.closest('button') ||
-				controlsEncodingError.contains(event.target)
+				(event.target !== controls && event.target !== controlsActions)
 			) {
 				return;
 			}

@@ -32,7 +32,7 @@ enables the feature for its isolated browser. To choose another executable:
 CHROME_EXECUTABLE='/path/to/chrome' bun packages/brand/scripts/aura-code/capture.ts
 ```
 
-The existing `template-vibe-code` Monaco dependency and `web-renderer` Playwright
+The existing `template-sdk-starter` Monaco dependency and `web-renderer` Playwright
 dependency are reused. No CDN, extension installation, or personal browser
 profile is needed.
 
@@ -46,8 +46,7 @@ chapter duplication.
 
 - `chapters` shows a close view of the homepage's `WhatsNew.tsx` example. `sample.ts`
   imports its actual code from `packages/promo-pages/src/components/homepage/studio-handoff/editor-code.ts`,
-  then adapts durations to inline expressions using `useVideoConfig().fps` and
-  the audio path to `staticFile('score.wav')`.
+  then adapts durations to inline expressions using `useVideoConfig().fps`.
 - `duplicate` starts with that same source, scrolled to the chapter block.
   Monaco's native `expandLineSelection` action runs at source frames 0, 8, 16,
   24, 32, and 40, selecting the six-line Intro block immediately from the start.

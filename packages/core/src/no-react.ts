@@ -1,16 +1,40 @@
+import {validateAudioContextMode} from './audio/audio-context-mode.js';
+import {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+} from './audio/pitch-block.js';
+import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
+import {getLoopDisplaySegments} from './get-loop-display-segments.js';
+import {createCaptionCollector} from './merge-captions.js';
+export type {CaptionTrack} from './merge-captions.js';
+import {
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+} from './playback-rate.js';
+export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
 import type {
 	ArtifactAsset,
 	AudioOrVideoAsset as InternalAudioOrVideoAsset,
+	CaptionsAsset,
 	InlineAudioAsset,
 } from './CompositionManager';
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {DEFAULT_SEQUENCE_ACTIVITY_LIMIT} from './sequence-activity-defaults.js';
-export type {ArtifactAsset, InlineAudioAsset} from './CompositionManager';
+export type {
+	ArtifactAsset,
+	CaptionFragment,
+	CaptionsAsset,
+	InlineAudioAsset,
+} from './CompositionManager';
 
 // Older consumers can still supply assets without a pitch preference.
 export type AudioOrVideoAsset = Omit<
@@ -20,7 +44,11 @@ export type AudioOrVideoAsset = Omit<
 	preservePitch?: boolean | null;
 };
 
-export type TRenderAsset = AudioOrVideoAsset | ArtifactAsset | InlineAudioAsset;
+export type TRenderAsset =
+	| AudioOrVideoAsset
+	| ArtifactAsset
+	| InlineAudioAsset
+	| CaptionsAsset;
 export type {DownloadBehavior} from './download-behavior';
 export {
 	assertValidInterpolateEasingOption,
@@ -58,10 +86,12 @@ import {
 	startFontLoad,
 } from './font-face-registry';
 import {
+	DATE_TOKEN,
 	deserializeJSONWithSpecialTypes,
+	FILE_TOKEN,
 	serializeJSONWithSpecialTypes,
-} from './input-props-serialization';
-import {DATE_TOKEN, FILE_TOKEN} from './input-props-serialization.js';
+	UNDEFINED_TOKEN,
+} from './input-props-serialization.js';
 import {sequenceSchema} from './interactivity-schema';
 import {colorNames, processColor} from './interpolate-colors';
 import {proResProfileOptions} from './prores-profile';
@@ -70,6 +100,7 @@ import {truthy} from './truthy';
 import {ENABLE_V5_BREAKING_CHANGES} from './v5-flag';
 import {validateFrame} from './validate-frame';
 import {validateSelectedFrames} from './validate-selected-frames';
+import {validateArtifactFilename} from './validation/validate-artifact';
 import {validateCodec} from './validation/validate-default-codec';
 import {validateDefaultAndInputProps} from './validation/validate-default-props';
 import {validateDimension} from './validation/validate-dimensions';
@@ -79,6 +110,17 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	createCaptionCollector,
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+	StreamingPitchShifter,
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+	getLoopDisplaySegments,
+	validateAudioContextMode,
 	validatePreferredEffectBackend,
 	DEFAULT_PREMOUNT_IN_SECONDS,
 	DEFAULT_STUDIO_PREMOUNT_IN_SECONDS,
@@ -86,6 +128,7 @@ export const NoReactInternals = {
 	validateDefaultPremountInSeconds,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 	processColor,
 	truthy,
 	validateFps,
@@ -94,6 +137,7 @@ export const NoReactInternals = {
 	validateDefaultAndInputProps,
 	validateFrame,
 	validateSelectedFrames,
+	validateArtifactFilename,
 	serializeJSONWithSpecialTypes,
 	bundleName: 'bundle.js',
 	bundleMapName: 'bundle.js.map',
@@ -111,6 +155,7 @@ export const NoReactInternals = {
 	colorNames,
 	DATE_TOKEN,
 	FILE_TOKEN,
+	UNDEFINED_TOKEN,
 	validateCodec,
 	proResProfileOptions,
 	findPropsToDelete,

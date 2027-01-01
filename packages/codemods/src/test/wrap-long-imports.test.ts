@@ -33,11 +33,13 @@ test('wraps an extended import that exceeds printWidth like Prettier', () => {
 	const output = insertIntoComposition({
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 30},
 		}).withChild(
 			createElement({
 				component: 'Img',
+				supportsTiming: true,
 				importPath: 'remotion',
 				props: {src: staticFileValue('logo.png')},
 			}),
@@ -112,6 +114,7 @@ test('adds specifiers to an already wrapped import on their own lines', () => {
 	const output = insertIntoComposition({
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 30},
 		}),
@@ -176,6 +179,7 @@ test('counts a trailing block comment towards printWidth like Prettier', () => {
 	const output = insertIntoComposition({
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 30},
 		}),

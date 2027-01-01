@@ -109,7 +109,7 @@ const hasNamespaceSpecifier = (importDeclaration: ImportDeclaration) => {
 	);
 };
 
-const addNamedImport = ({
+export const addNamedImport = ({
 	ast,
 	importedName,
 	sourcePath,

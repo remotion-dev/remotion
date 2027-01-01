@@ -5,10 +5,7 @@ import {
 } from '@jridgewell/trace-mapping';
 import {Internals} from 'remotion';
 import {getOriginalPosition} from '../../../error-overlay/react-overlay/utils/get-source-map';
-import {
-	getLocationOfFunctionCall,
-	getLocationOfSequence,
-} from '../../../helpers/get-location-of-sequence';
+import {getLocationOfSequence} from '../../../helpers/get-location-of-sequence';
 import {hasSourceOnlyRemappings} from '../../../helpers/sequence-node-path-mutations';
 
 const traceMapCache: Partial<Record<string, TraceMap>> = {};
@@ -18,6 +15,14 @@ const sourceMapFilesCache = new WeakMap<TraceMap, Record<string, string>>();
 
 export const compiledSourceFrame =
 	'\n    at remotionCompiledSource (remotion-source-sha256:';
+
+// Identifies the build of the file that a stack was rendered from.
+export const getCompiledSourceOfStack = (
+	stack: string | null,
+): string | null => {
+	const index = stack?.lastIndexOf(compiledSourceFrame) ?? -1;
+	return stack && index !== -1 ? stack.slice(index) : null;
+};
 
 export const getSequenceLocationStack = (
 	stack: string | null,
@@ -130,14 +135,8 @@ export const getSourceMapFilesForSource = (
 	return files;
 };
 
-export const getOriginalLocationFromStack = async (
-	stack: string,
-	type: 'sequence' | 'visual-control',
-) => {
-	const location =
-		type === 'sequence'
-			? getLocationOfSequence(stack)
-			: getLocationOfFunctionCall(stack, 'visualControl');
+export const getOriginalLocationFromStack = async (stack: string) => {
+	const location = getLocationOfSequence(stack);
 
 	if (!location) {
 		return null;

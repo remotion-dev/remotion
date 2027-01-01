@@ -5,24 +5,15 @@ import type {
 	StudioKeyboardShortcutAction,
 	StudioKeyboardShortcuts,
 } from '@remotion/studio-shared';
-import React, {
-	useCallback,
-	useContext,
-	useEffect,
-	useMemo,
-	useState,
-} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
 	BLACK_ALPHA_60,
-	BORDER_WHITE_ALPHA_12,
+	DIVIDER_BORDER,
 	INPUT_BACKGROUND,
 	LIGHT_TEXT,
 	TRANSPARENT,
 	WHITE,
 } from '../helpers/colors';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
 import {CaretDown} from '../icons/caret';
 import {Checkbox} from './Checkbox';
@@ -42,8 +33,10 @@ import {KeyboardShortcutLabel} from './KeyboardShortcutLabel';
 import {Spacing} from './layout';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {ValidationMessage} from './NewComposition/ValidationMessage';
-import {label, optionRow, rightRow} from './RenderModal/layout';
+import {rightRow} from './RenderModal/layout';
+import {getSettingDomId} from './settings-catalog';
 import {useSettings} from './SettingsContext';
+import {SettingsRow} from './SettingsRow';
 import {useAutoSaveConfig} from './use-auto-save-config';
 
 const container: React.CSSProperties = {
@@ -56,8 +49,9 @@ const container: React.CSSProperties = {
 
 const dividerLabel: React.CSSProperties = {
 	...sectionHeader,
+	lineHeight: '16px',
 	margin: 0,
-	padding: '4px 16px',
+	padding: '4px 16px 0',
 };
 
 const shortcutSectionTitle: React.CSSProperties = {
@@ -67,7 +61,7 @@ const shortcutSectionTitle: React.CSSProperties = {
 
 const shortcutRow: React.CSSProperties = {
 	alignItems: 'center',
-	borderBottom: BORDER_WHITE_ALPHA_12,
+	borderBottom: DIVIDER_BORDER,
 	columnGap: 4,
 	display: 'grid',
 	gridTemplateColumns: 'minmax(0, 1fr) minmax(76px, max-content) 14px',
@@ -133,7 +127,7 @@ const chordButton: React.CSSProperties = {
 	alignItems: 'center',
 	background: TRANSPARENT,
 	border: 0,
-	cursor: 'pointer',
+	cursor: 'default',
 	display: 'flex',
 	font: 'inherit',
 	margin: 0,
@@ -167,10 +161,11 @@ const ShortcutChords: React.FC<{
 		return <span style={emptyShortcut}>Unassigned</span>;
 	}
 
+	const uniqueChords = new Map(values.map((keys) => [keys.join('-'), keys]));
 	return (
 		<span style={chords}>
-			{values.map((keys, chordIndex) => (
-				<React.Fragment key={keys.join('-')}>
+			{Array.from(uniqueChords, ([id, keys], chordIndex) => (
+				<React.Fragment key={id}>
 					{chordIndex > 0 ? <span style={alternative}>or</span> : null}
 					<span style={chord}>
 						{keys.map((keyboardKey) => (
@@ -185,16 +180,16 @@ const ShortcutChords: React.FC<{
 	);
 };
 
-export const KeyboardShortcutsSettings: React.FC = () => {
-	const {error: settingsError, revision, studioRuntimeConfig} = useSettings();
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const canEdit = canEditStudioConfig({
-		isBrowserStudio,
-		previewServerConnected: previewServerState.type === 'connected',
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
-	const [enabled, setEnabled] = useState(true);
+export const KeyboardShortcutsSettings: React.FC<{
+	readonly enabled: boolean;
+	readonly setEnabled: (enabled: boolean) => void;
+}> = ({enabled, setEnabled}) => {
+	const {
+		error: settingsError,
+		revision,
+		studioRuntimeConfig,
+		canEditConfig: canEdit,
+	} = useSettings();
 	const [configuredShortcuts, setConfiguredShortcuts] =
 		useState<StudioKeyboardShortcuts>({});
 	const [enabledEdited, setEnabledEdited] = useState(false);
@@ -213,10 +208,6 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 			return;
 		}
 
-		setEnabled(
-			studioRuntimeConfig.configFileStudioSettings?.keyboardShortcutsEnabled !==
-				false,
-		);
 		setConfiguredShortcuts(studioRuntimeConfig.keyboardShortcuts ?? {});
 		setEnabledEdited(false);
 		setShortcutsEdited(false);
@@ -230,7 +221,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 			setEnabled(event.target.checked);
 			setEnabledEdited(true);
 		},
-		[],
+		[setEnabled],
 	);
 
 	const updates = useMemo((): ConfigUpdate[] => {
@@ -280,16 +271,16 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 			{canEdit ? (
 				<>
 					<p style={dividerLabel}>General</p>
-					<label style={optionRow}>
-						<div style={label}>Keyboard shortcuts</div>
+					<SettingsRow settingId="keyboardShortcutsEnabled">
 						<div style={rightRow}>
 							<Checkbox
+								inputId="remotion-setting-keyboardShortcutsEnabled-control"
 								checked={enabled}
 								name="keyboard-shortcuts"
 								onChange={onEnabledChange}
 							/>
 						</div>
-					</label>
+					</SettingsRow>
 				</>
 			) : null}
 			{visibleShortcutGroups.map((group, groupIndex) => (
@@ -358,7 +349,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 														},
 													]
 												: []),
-											...(configuredShortcuts[shortcut.actionId] !== null
+											...(shortcutValues.length > 0
 												? [
 														{
 															id: 'disable-shortcut',
@@ -384,6 +375,8 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 							return (
 								<div
 									key={shortcut.action}
+									id={getSettingDomId(`shortcut-${shortcut.action}`)}
+									tabIndex={-1}
 									role="listitem"
 									style={
 										groupIndex === displayedShortcutGroups.length - 1 &&
@@ -480,6 +473,7 @@ export const KeyboardShortcutsSettings: React.FC = () => {
 											</span>
 											<span style={actionCell}>
 												<InlineDropdown
+													placement="cursor"
 													renderAction={(color) => <CaretDown color={color} />}
 													aria-label={`Actions for ${shortcut.action}`}
 													values={shortcutMenuItems}

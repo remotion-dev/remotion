@@ -45,13 +45,13 @@ type ClientRenderJobBase = {
 	startedAt: number;
 	compositionId: string;
 	outName: string;
+	deletedOutputLocation: boolean;
 	downloadOutput: boolean;
 	inputProps: Record<string, unknown>;
 	delayRenderTimeout: number;
 	mediaCacheSizeInBytes: number | null;
 	preferredEffectBackend: PreferredEffectBackend;
 	logLevel: LogLevel;
-	licenseKey: string | null;
 	scale: number;
 	allowHtmlInCanvas: boolean;
 };
@@ -64,6 +64,7 @@ export type ClientStillRenderJob = ClientRenderJobBase & {
 
 export type ClientVideoRenderJob = ClientRenderJobBase & {
 	type: 'client-video';
+	licenseKey: string | null;
 	container: WebRendererContainer;
 	videoCodec: WebRendererVideoCodec | null;
 	audioCodec: WebRendererAudioCodec;

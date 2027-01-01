@@ -8,44 +8,29 @@ import React, {
 	useState,
 } from 'react';
 import {Internals, useVideoConfig} from 'remotion';
-import {
-	getTimelineWidth,
-	getTimelineZoom,
-} from '../../helpers/get-timeline-max-zoom';
+import {persistFrameForVideo} from '../../helpers/persist-frame';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
-import {TimelineZoomCtx} from '../../state/timeline-zoom';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
-import {setCurrentFrame} from './imperative-state';
-import {
-	scrollableRef,
-	sliderAreaRef,
-	timelineVerticalScroll,
-} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import type {
 	TimelineEdgeAutoScroller,
 	TimelineEdgeScrollDirections,
 } from './timeline-scroll-logic';
-import {
-	getFrameFromX,
-	getFrameWhileScrollingLeft,
-	getFrameWhileScrollingRight,
-	getScrollPositionForCursorOnLeftEdge,
-	getScrollPositionForCursorOnRightEdge,
-	getTimelineContentWidth,
-	scrollToTimelineXOffset,
-	startTimelineEdgeAutoScroll,
-} from './timeline-scroll-logic';
+import {getFrameFromX} from './timeline-scroll-logic';
 import {TIMELINE_SCRUBBER_ATTR} from './TimelineSelection';
-import {redrawTimelineSliderFast} from './TimelineSlider';
 import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
+import {
+	TimelineViewportWidthContext,
+	TimelineWidthContext,
+} from './TimelineWidthProvider';
 
 const inner: React.CSSProperties = {
 	overflowY: 'auto',
@@ -68,52 +53,25 @@ const style: React.CSSProperties = {
 	position: 'absolute',
 };
 
-const getClientXWithScroll = (x: number) => {
-	return x + (scrollableRef.current?.scrollLeft as number);
-};
-
 export const TimelineDragHandler: React.FC = () => {
-	const video = Internals.useUnsafeVideoConfig();
-	const timelineSize = PlayerInternals.useElementSize(scrollableRef, {
-		triggerOnWindowResize: true,
-		shouldApplyCssTransforms: true,
-	});
+	const {sliderAreaRef} = useTimelineRefs();
 
-	const {zoom: zoomMap} = useContext(TimelineZoomCtx);
+	const video = Internals.useUnsafeVideoConfig();
+	const timelineWidth = useContext(TimelineWidthContext);
 	const {canvasContent, currentAssetMetadata} = useContext(
 		Internals.CompositionManager,
 	);
-	const videoId = video?.id;
 
 	const containerStyle: React.CSSProperties = useMemo(() => {
-		if (!canvasContent) {
-			return {};
-		}
-
-		const durationInFrames = video?.durationInFrames ?? 1;
-		const zoom = getTimelineZoom({
-			durationInFrames,
-			timelineViewportWidth:
-				timelineSize?.width ?? scrollableRef.current?.clientWidth ?? 0,
-			zoom: videoId ? (zoomMap[videoId] ?? null) : null,
-		});
 		return {
 			...container,
-			width: getTimelineWidth({durationInFrames, zoom}),
+			width: timelineWidth ?? undefined,
 			height: TIMELINE_TIME_INDICATOR_HEIGHT,
 		};
-	}, [
-		canvasContent,
-		timelineSize?.width,
-		video?.durationInFrames,
-		videoId,
-		zoomMap,
-	]);
+	}, [timelineWidth]);
 
 	const hasPlayableContent =
-		canvasContent?.type === 'composition' ||
-		(canvasContent?.type === 'asset' &&
-			currentAssetMetadata?.asset === canvasContent.asset);
+		canvasContent?.type === 'composition' || currentAssetMetadata !== null;
 	if (!hasPlayableContent) {
 		return null;
 	}
@@ -130,15 +88,36 @@ export const TimelineDragHandler: React.FC = () => {
 };
 
 const TimelineDragHandlerInner: React.FC = () => {
+	const {
+		scrollableRef,
+		getTimelineContentWidth,
+		getFrameWhileScrollingLeft,
+		getFrameWhileScrollingRight,
+		getScrollPositionForCursorOnLeftEdge,
+		getScrollPositionForCursorOnRightEdge,
+		setCurrentFrame,
+		scrollToTimelineXOffset,
+		redrawTimelineSliderFast,
+		startTimelineEdgeAutoScroll,
+		timelineVerticalScroll,
+	} = useTimelineRefs();
+
+	const getTimelineX = useCallback(
+		(clientX: number) => {
+			const scrollable = scrollableRef.current;
+			return (
+				clientX +
+				(scrollable?.scrollLeft ?? 0) -
+				(scrollable?.getBoundingClientRect().left ?? 0)
+			);
+		},
+		[scrollableRef],
+	);
+
 	const videoConfig = useVideoConfig();
-	const size = PlayerInternals.useElementSize(scrollableRef, {
-		triggerOnWindowResize: true,
-		shouldApplyCssTransforms: true,
-	});
+	const viewportWidth = useContext(TimelineViewportWidthContext);
 	const {isHighestContext} = useZIndex();
 	const seekFrame = Internals.Timeline.useTimelineSeekFrame();
-
-	const left = size?.left ?? 0;
 
 	const [dragging, setDragging] = useState<
 		| {
@@ -179,7 +158,7 @@ const TimelineDragHandlerInner: React.FC = () => {
 			forceSpecificCursor('default');
 
 			const frame = getFrameFromX({
-				clientX: getClientXWithScroll(e.clientX) - left,
+				clientX: getTimelineX(e.clientX),
 				durationInFrames: videoConfig.durationInFrames,
 				// Composition switches render before the new timeline width is
 				// committed. Read the live width when seeking, not during render.
@@ -197,7 +176,15 @@ const TimelineDragHandlerInner: React.FC = () => {
 			e.currentTarget.setPointerCapture?.(e.pointerId);
 			pause();
 		},
-		[isHighestContext, videoConfig, left, seek, isPlaying, pause],
+		[
+			isHighestContext,
+			videoConfig,
+			seek,
+			isPlaying,
+			pause,
+			getTimelineX,
+			getTimelineContentWidth,
+		],
 	);
 
 	const onEdgeScrollTick = useCallback(
@@ -238,7 +225,18 @@ const TimelineDragHandlerInner: React.FC = () => {
 			redrawTimelineSliderFast.current?.draw(nextFrame);
 			seek(nextFrame);
 		},
-		[videoConfig, seek],
+		[
+			videoConfig,
+			seek,
+			getTimelineContentWidth,
+			getFrameWhileScrollingLeft,
+			getFrameWhileScrollingRight,
+			getScrollPositionForCursorOnLeftEdge,
+			getScrollPositionForCursorOnRightEdge,
+			setCurrentFrame,
+			scrollToTimelineXOffset,
+			redrawTimelineSliderFast,
+		],
 	);
 
 	const onPointerMoveScrubbing = useCallback(
@@ -262,7 +260,7 @@ const TimelineDragHandlerInner: React.FC = () => {
 			}
 
 			const frame = getFrameFromX({
-				clientX: getClientXWithScroll(e.clientX) - left,
+				clientX: getTimelineX(e.clientX),
 				durationInFrames: videoConfig.durationInFrames,
 				width: getTimelineContentWidth(),
 				extrapolate: 'clamp',
@@ -270,7 +268,13 @@ const TimelineDragHandlerInner: React.FC = () => {
 
 			seek(frame);
 		},
-		[videoConfig, dragging.dragging, left, seek],
+		[
+			videoConfig,
+			dragging.dragging,
+			seek,
+			getTimelineX,
+			getTimelineContentWidth,
+		],
 	);
 
 	const onPointerUpScrubbing = useCallback(
@@ -292,7 +296,7 @@ const TimelineDragHandlerInner: React.FC = () => {
 			});
 
 			const frame = getFrameFromX({
-				clientX: getClientXWithScroll(e.clientX) - left,
+				clientX: getTimelineX(e.clientX),
 				durationInFrames: videoConfig.durationInFrames,
 				width: getTimelineContentWidth(),
 				extrapolate: 'clamp',
@@ -304,7 +308,7 @@ const TimelineDragHandlerInner: React.FC = () => {
 				}
 
 				const newObj = {...c, [videoConfig.id]: frame};
-				Internals.persistCurrentFrame(newObj);
+				persistFrameForVideo(videoConfig.id, frame);
 				return newObj;
 			});
 
@@ -312,7 +316,14 @@ const TimelineDragHandlerInner: React.FC = () => {
 				play();
 			}
 		},
-		[dragging, left, play, videoConfig, seekFrame],
+		[
+			dragging,
+			play,
+			videoConfig,
+			seekFrame,
+			getTimelineX,
+			getTimelineContentWidth,
+		],
 	);
 
 	const onPointerCancelScrubbing = useCallback(() => {
@@ -370,6 +381,7 @@ const TimelineDragHandlerInner: React.FC = () => {
 		onPointerCancelScrubbing,
 		onPointerMoveScrubbing,
 		onPointerUpScrubbing,
+		startTimelineEdgeAutoScroll,
 	]);
 
 	const ref = useRef<HTMLDivElement>(null);
@@ -393,12 +405,12 @@ const TimelineDragHandlerInner: React.FC = () => {
 		return () => {
 			current.removeEventListener('scroll', onScroll);
 		};
-	}, []);
+	}, [timelineVerticalScroll]);
 
 	return (
 		<div
 			ref={ref}
-			style={{...style, minWidth: size?.width ?? 0}}
+			style={{...style, minWidth: viewportWidth ?? 0}}
 			onPointerDown={onPointerDown}
 		>
 			<div style={inner} className={VERTICAL_SCROLLBAR_CLASSNAME} />

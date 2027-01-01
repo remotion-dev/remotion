@@ -2,8 +2,8 @@ import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {clamp, hsvToRgb} from '../../helpers/color-conversion';
 import {
 	BORDER_WHITE_2PX,
-	COLOR_PICKER_ALPHA_TRANSPARENT,
 	COLOR_PICKER_HANDLE_SHADOW,
+	TRANSPARENT,
 } from '../../helpers/colors';
 import {
 	isPointerSessionRelease,
@@ -65,7 +65,7 @@ export const AlphaSlider: React.FC<{
 	const gradientStyle: React.CSSProperties = useMemo(() => {
 		return {
 			...innerStyle,
-			background: `linear-gradient(to right, ${COLOR_PICKER_ALPHA_TRANSPARENT}, ${opaqueColor})`,
+			background: `linear-gradient(to right, ${TRANSPARENT}, ${opaqueColor})`,
 		};
 	}, [opaqueColor]);
 

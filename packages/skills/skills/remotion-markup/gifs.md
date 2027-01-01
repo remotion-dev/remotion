@@ -67,7 +67,7 @@ Control how the image fills its container with the `fit` prop:
 
 ## Playback speed
 
-Use `playbackRate` to control the animation speed:
+Use a numeric `playbackRate` for constant speed or a [callback for speed ramps](timing-props.md#speed-ramps).
 
 ```tsx
 // 2x speed

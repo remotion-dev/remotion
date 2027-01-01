@@ -1,9 +1,9 @@
-import {useMemo, useRef} from 'react';
+import {useContext, useMemo, useRef} from 'react';
 import React, {useCallback} from 'react';
 import {WHITE_ALPHA_30} from '../../../helpers/colors';
 import {Spacing} from '../../layout';
 import {RemotionInput} from '../../NewComposition/RemInput';
-import {Fieldset} from './Fieldset';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	zodSafeParse,
@@ -61,11 +61,17 @@ export const ZodDateEditor: React.FC<{
 	readonly onRemove: null | (() => void);
 	readonly mayPad: boolean;
 }> = ({jsonPath, value, setValue, schema, onRemove, mayPad}) => {
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const valueOnFocus = useRef(value.getTime());
 	const onChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
 		(e) => {
 			// React does not support e.target.valueAsDate :(
-			setValue(() => new Date(e.target.value), {shouldSave: false});
+			const date = new Date(e.target.value);
+			if (Number.isNaN(date.getTime())) {
+				return;
+			}
+
+			setValue(() => date, {shouldSave: false});
 		},
 		[setValue],
 	);
@@ -99,6 +105,7 @@ export const ZodDateEditor: React.FC<{
 			/>
 			<div style={fullWidth}>
 				<RemotionInput
+					readOnly={readOnly}
 					aria-label={jsonPath.join('.')}
 					value={formatDate(value)}
 					type="datetime-local"

@@ -7,7 +7,10 @@ import type {
 	InteractivePremountProps,
 } from '../Interactive.js';
 
-type CanvasImageSequenceProps = Omit<InteractiveBaseProps, 'playbackRate'> &
+type CanvasImageSequenceProps = Omit<
+	InteractiveBaseProps,
+	'playbackRate' | 'loopBehavior'
+> &
 	InteractiveCropProps &
 	InteractivePremountProps;
 
@@ -15,6 +18,10 @@ export type CanvasImageCanvasProps = Omit<
 	React.CanvasHTMLAttributes<HTMLCanvasElement>,
 	'children' | 'height' | 'onError' | 'width'
 >;
+
+export type CanvasImagePrivateProps = {
+	readonly _remotionInternalDocumentationLink?: string;
+};
 
 export type CanvasImageProps = CanvasImageSequenceProps &
 	CanvasImageCanvasProps & {
@@ -33,10 +40,6 @@ export type CanvasImageProps = CanvasImageSequenceProps &
 		readonly maxRetries?: number;
 		readonly delayRenderRetries?: number;
 		readonly delayRenderTimeoutInMilliseconds?: number;
-		/**
-		 * @deprecated For internal use only.
-		 */
-		readonly _remotionInternalDocumentationLink?: string;
 		/**
 		 * @deprecated For internal use only.
 		 */

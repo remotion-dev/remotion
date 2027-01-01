@@ -4,9 +4,9 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 # Run on an EC2 M4 Mac with macOS 26 and Command Line Tools 26.6.
 # The capture patch, GN args, and CLT support helper are required local inputs.
-CHROMIUM_VERSION=158.0.8127.2
-CHROMIUM_COMMIT=681cd621e82e606d7536eae8ea2576afb3c7d65c
-DEPOT_TOOLS_COMMIT=3218cfc968b246bf2498fd13f707851a0b1cd408
+CHROMIUM_VERSION=159.0.8154.112
+CHROMIUM_COMMIT=320e043c27115e490236803d38a3bac84239eff5
+DEPOT_TOOLS_COMMIT=4f03b64de807e57fa0c1168cb3e272237bc21511
 source_dir="${CODEBUILD_SRC_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 build_root="${REMOTION_BUILD_ROOT:-$source_dir/.build}"
 artifact_dir="$source_dir/artifacts"
@@ -150,6 +150,7 @@ if [ ! -f "$build_root/dependencies-ready" ]; then
   gclient runhooks
   touch "$build_root/dependencies-ready"
 fi
+grep -Fq "LASTCHANGE=$CHROMIUM_COMMIT" build/util/LASTCHANGE
 
 echo 'Enabling prototype CLT support in this disposable checkout.'
 export REMOTION_ALLOW_COMMAND_LINE_TOOLS=1
@@ -221,6 +222,7 @@ autoninja -C out/Remotion -j "$jobs" "${capture_targets[@]}"
 
 echo "Building headless_shell with $jobs jobs."
 autoninja -C out/Remotion -j "$jobs" headless_shell
+grep -Fq "$CHROMIUM_COMMIT" out/Remotion/gen/base/version_info/version_info_values.h
 buildtools/mac/gn desc out/Remotion //headless:headless_shell runtime_deps \
   > "$artifact_dir/runtime-deps.txt"
 out/Remotion/headless_shell --version | tee "$artifact_dir/browser-version.txt"

@@ -7,24 +7,17 @@ const PictureInPictureTransitionInner: React.FC = () => {
 	return (
 		<>
 			<Interactive.Div
-				name="Scene B"
+				name="Landscape"
 				style={{
-					alignItems: 'center',
-					color: '#ffffff',
 					display: 'flex',
-					fontFamily: 'sans-serif',
-					fontSize: 240,
-					fontWeight: 900,
 					inset: 0,
-					justifyContent: 'center',
 					position: 'absolute',
-					textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
 				}}
 			>
 				<Img
 					alt=""
-					name="Scene B background"
-					src="https://remotion.media/transition-bg-pink.jpg"
+					name="Landscape background"
+					src="https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg"
 					style={{
 						height: '100%',
 						objectFit: 'cover',
@@ -32,7 +25,6 @@ const PictureInPictureTransitionInner: React.FC = () => {
 						width: '100%',
 					}}
 				/>
-				<div style={{position: 'relative'}}>B</div>
 			</Interactive.Div>
 
 			<Interactive.Div
@@ -92,9 +84,8 @@ const PictureInPictureTransitionInner: React.FC = () => {
 					extrapolateLeft: 'clamp',
 					extrapolateRight: 'clamp',
 				})}
-				name="Scene A"
+				name="Building"
 				style={{
-					alignItems: 'center',
 					borderRadius: interpolate(frame, [15, 50], [0, 48], {
 						easing: [
 							Easing.spring({
@@ -109,13 +100,8 @@ const PictureInPictureTransitionInner: React.FC = () => {
 						extrapolateLeft: 'clamp',
 						extrapolateRight: 'clamp',
 					}),
-					color: '#ffffff',
 					display: 'flex',
-					fontFamily: 'sans-serif',
-					fontSize: 240,
-					fontWeight: 900,
 					height: '100%',
-					justifyContent: 'center',
 					overflow: 'hidden',
 					position: 'absolute',
 					scale: interpolate(frame, [15, 50], [1, 0.38], {
@@ -132,7 +118,6 @@ const PictureInPictureTransitionInner: React.FC = () => {
 						extrapolateLeft: 'clamp',
 						extrapolateRight: 'clamp',
 					}),
-					textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
 					transformOrigin: 'top left',
 					translate: interpolate(frame, [15, 50], ['0px 0px', '1363px 23px'], {
 						easing: [
@@ -154,8 +139,8 @@ const PictureInPictureTransitionInner: React.FC = () => {
 			>
 				<Img
 					alt=""
-					name="Scene A background"
-					src="https://remotion.media/transition-bg-blue.jpg"
+					name="Building background"
+					src="https://remotion.media/transitions/blue-building-e770c8714b1c.jpg"
 					style={{
 						height: '100%',
 						objectFit: 'cover',
@@ -163,7 +148,6 @@ const PictureInPictureTransitionInner: React.FC = () => {
 						width: '100%',
 					}}
 				/>
-				<div style={{position: 'relative'}}>A</div>
 			</Interactive.Div>
 		</>
 	);

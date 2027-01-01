@@ -1,17 +1,17 @@
 import {getTimelineNaturalMediaDuration} from './get-timeline-natural-media-duration';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {isVideoWithLastFrameHold} from './is-video-with-last-frame-hold';
 import type {MediaMetadata} from './use-media-metadata';
 
 export const getTimelineTrackOverlapError = (
-	timeline: readonly TimelineTrackData[],
+	timeline: readonly EditorLayer[],
 	durationInFrames: number,
 	fps: number,
 	mediaMetadata: ReadonlyMap<string, MediaMetadata | null>,
 ): Error | null => {
 	const tracks = new Map<
 		string,
-		{sequence: TimelineTrackData['sequence']; from: number; end: number}[]
+		{sequence: EditorLayer['sequence']; from: number; end: number}[]
 	>();
 	for (const {sequence} of timeline) {
 		if (

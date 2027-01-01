@@ -1,7 +1,8 @@
-import {useMemo, useRef} from 'react';
+import {useContext, useMemo, useRef} from 'react';
 import React, {useCallback} from 'react';
 import {InputDragger} from '../../NewComposition/InputDragger';
-import {Fieldset} from './Fieldset';
+import {RemotionInput} from '../../NewComposition/RemInput';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	getZodNumberMaximum,
@@ -30,6 +31,7 @@ export const ZodNumberEditor: React.FC<{
 	readonly mayPad: boolean;
 }> = ({jsonPath, value, schema, setValue, onRemove, mayPad}) => {
 	const valueOnFocus = useRef(value);
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const hasUnsavedChanges = useRef(false);
 	const onFocus: React.FocusEventHandler<HTMLInputElement> = useCallback(() => {
 		if (!hasUnsavedChanges.current) {
@@ -88,27 +90,38 @@ export const ZodNumberEditor: React.FC<{
 				description={getUserFacingDescription(schema)}
 			/>
 			<div style={fullWidth}>
-				<InputDragger
-					name={jsonPath.join('.')}
-					onValueChangeCancel={() => {
-						hasUnsavedChanges.current = false;
-						setValue(() => valueOnFocus.current, {shouldSave: false});
-					}}
-					type={'number'}
-					value={value}
-					style={fullWidth}
-					status={zodValidation.success ? 'ok' : 'error'}
-					placeholder={jsonPath.join('.')}
-					onTextChange={onTextChange}
-					onValueChange={onNumberChange}
-					onValueChangeEnd={onNumberChangeEnd}
-					onFocus={onFocus}
-					min={getZodNumberMinimum(schema)}
-					max={getZodNumberMaximum(schema)}
-					step={getZodNumberStep(schema)}
-					rightAlign={false}
-					small
-				/>
+				{readOnly ? (
+					<RemotionInput
+						aria-label={jsonPath.join('.')}
+						readOnly
+						value={value}
+						status={zodValidation.success ? 'ok' : 'error'}
+						rightAlign={false}
+						small
+					/>
+				) : (
+					<InputDragger
+						name={jsonPath.join('.')}
+						onValueChangeCancel={() => {
+							hasUnsavedChanges.current = false;
+							setValue(() => valueOnFocus.current, {shouldSave: false});
+						}}
+						type={'number'}
+						value={value}
+						style={fullWidth}
+						status={zodValidation.success ? 'ok' : 'error'}
+						placeholder={jsonPath.join('.')}
+						onTextChange={onTextChange}
+						onValueChange={onNumberChange}
+						onValueChangeEnd={onNumberChangeEnd}
+						onFocus={onFocus}
+						min={getZodNumberMinimum(schema)}
+						max={getZodNumberMaximum(schema)}
+						step={getZodNumberStep(schema)}
+						rightAlign={false}
+						small
+					/>
+				)}
 				<ZodFieldValidation path={jsonPath} zodValidation={zodValidation} />
 			</div>
 		</Fieldset>

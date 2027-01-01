@@ -31,6 +31,7 @@ import {
 	type InspectorQuickActionProps,
 } from '../InspectorPanel/common';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {usePanelActions} from '../panel-menu-items';
 import {useStaticFiles} from '../use-static-files';
 import {
 	getTimelineAssetLinkInfo,
@@ -203,10 +204,12 @@ export const TimelineAssetField: React.FC<TimelineAssetFieldProps> = ({
 		() => isTimelineAssetMissing({linkInfo: assetLinkInfo, staticFiles}),
 		[assetLinkInfo, staticFiles],
 	);
+	const {openItem} = usePanelActions();
 	const {getContextMenuItems: getLocalAssetContextMenuItems} =
 		useAssetContextMenuItems({
 			relativePath: localAssetPath,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
+			openItem,
 		});
 	const inlineSourceAction = useMemo(() => {
 		if (typeof effectiveValue === 'string') {

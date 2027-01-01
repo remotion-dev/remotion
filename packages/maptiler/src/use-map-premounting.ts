@@ -1,6 +1,6 @@
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
-import {MapTilerContext} from './MapTilerContext';
+import {isMapActive, MapTilerContext} from './MapTilerContext';
 
 // Generated layers have no DOM element to hide. Also apply this immediately
 // after asynchronous layer creation, using the latest sequence state.
@@ -14,7 +14,7 @@ export const useMapPremounting = (getLayerIds: () => string[]) => {
 	layerIdsRef.current = getLayerIds;
 
 	const applyPremountVisibility = useCallback(() => {
-		if (!map || !map.style) {
+		if (!isMapActive(map)) {
 			return;
 		}
 

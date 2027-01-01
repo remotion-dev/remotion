@@ -1,10 +1,11 @@
 import {execFile, spawn} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {existsSync, realpathSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
 import type {DefaultCodingAgent, LogLevel} from '@remotion/renderer';
 import {defaultCodingAgentIds, RenderInternals} from '@remotion/renderer';
+import {getAntigravityDeepLink} from './antigravity';
 import {getRunningProcesses, isAppRunning} from './running-processes';
 
 const execFilePromise = promisify(execFile);
@@ -156,16 +157,16 @@ const codingAgentDefinitions = {
 		],
 	},
 	cursor: {
-		name: 'Cursor',
-		nameWithType: 'Cursor Agent',
+		name: 'Grok Build',
+		nameWithType: 'Grok Build Agent',
 		darwin: {
 			bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
-			applicationNames: ['Cursor.app'],
+			applicationNames: ['Grok Build.app', 'Cursor.app'],
 		},
 		linux: [
 			{
 				paths: (context) => getLinuxCommandPaths(context, 'cursor'),
-				commands: ['cursor'],
+				commands: ['grok-build', 'cursor'],
 				launchMode: 'direct',
 			},
 			{
@@ -181,7 +182,12 @@ const codingAgentDefinitions = {
 			{
 				paths: (context) =>
 					getWindowsEnvironmentPaths(context, ['cursor', 'Cursor.exe']),
-				commands: ['Cursor.exe', 'cursor.cmd'],
+				commands: [
+					'grok-build.exe',
+					'grok-build.cmd',
+					'Cursor.exe',
+					'cursor.cmd',
+				],
 				launchMode: 'direct',
 			},
 			{
@@ -238,6 +244,54 @@ const codingAgentDefinitions = {
 			},
 		],
 	},
+	antigravity: {
+		name: 'Antigravity',
+		nameWithType: 'Antigravity',
+		darwin: {
+			bundleIdentifiers: ['com.google.antigravity'],
+			applicationNames: ['Antigravity.app'],
+		},
+		linux: [
+			{
+				paths: (context) => [
+					'/opt/antigravity/antigravity',
+					...getLinuxCommandPaths(context, 'antigravity'),
+				],
+				commands: ['antigravity'],
+				launchMode: 'direct',
+			},
+			{
+				paths: (context) => getLinuxCommandPaths(context, 'agy'),
+				commands: ['agy'],
+				launchMode: 'terminal',
+			},
+		],
+		win32: [
+			{
+				paths: (context) =>
+					getWindowsEnvironmentPaths(context, [
+						'antigravity',
+						'Antigravity.exe',
+					]),
+				commands: ['Antigravity.exe'],
+				launchMode: 'direct',
+			},
+			{
+				paths: (context) => [
+					path.win32.join(
+						context.env.LOCALAPPDATA ??
+							path.win32.join(context.homeDirectory, 'AppData', 'Local'),
+						'agy',
+						'bin',
+						'agy.exe',
+					),
+					...getWindowsCommandPaths(context, 'agy'),
+				],
+				commands: ['agy.exe', 'agy.cmd'],
+				launchMode: 'terminal',
+			},
+		],
+	},
 } satisfies Record<DefaultCodingAgent, CodingAgentDefinition>;
 
 const linuxTerminalDefinitions: readonly LinuxTerminalDefinition[] = [
@@ -282,7 +336,22 @@ const defaultDiscoveryContext: CodingAgentDiscoveryContext = {
 	platform: process.platform,
 	env: process.env,
 	homeDirectory: homedir(),
-	pathExists: existsSync,
+	pathExists: (filePath) => {
+		if (
+			process.platform === 'linux' &&
+			path.basename(filePath) === 'antigravity'
+		) {
+			// The legacy Antigravity IDE installs a command with the same name.
+			try {
+				const directory = path.dirname(realpathSync(filePath));
+				return existsSync(path.join(directory, 'resources', 'app.asar'));
+			} catch {
+				return false;
+			}
+		}
+
+		return existsSync(filePath);
+	},
 	findMacApplications,
 };
 
@@ -376,22 +445,28 @@ export const discoverAvailableCodingAgents = async (
 				],
 			);
 
-			for (const applicationPath of new Set([
-				...discoveredApplications,
-				...knownApplications,
-			])) {
-				if (context.pathExists(applicationPath)) {
-					installedCodingAgents.push({
-						applicationPath,
-						id,
-						launchMode: 'direct',
-						name: id === 'codex' ? 'ChatGPT' : definition.name,
-						nameWithType: id === 'codex' ? 'ChatGPT' : definition.nameWithType,
-						platform,
-						terminal: null,
-					});
-					break;
-				}
+			const appBundle = [...discoveredApplications, ...knownApplications].find(
+				(bundle) => context.pathExists(bundle),
+			);
+			const applicationPath =
+				appBundle ??
+				(id === 'cursor'
+					? findExecutable({
+							paths: [],
+							commands: ['grok-build', 'cursor'],
+							context,
+						})
+					: null);
+			if (applicationPath) {
+				installedCodingAgents.push({
+					applicationPath,
+					id,
+					launchMode: 'direct',
+					name: id === 'codex' ? 'ChatGPT' : definition.name,
+					nameWithType: id === 'codex' ? 'ChatGPT' : definition.nameWithType,
+					platform,
+					terminal: null,
+				});
 			}
 
 			continue;
@@ -464,18 +539,33 @@ export const getRunningCodingAgents = async (
 		.map((agent) => agent.id);
 };
 
-export const getCodingAgentLaunchCommand = ({
+export const getCodingAgentLaunchCommand = async ({
 	codingAgent,
 	projectPath,
+	prompt,
 }: {
 	codingAgent: InstalledCodingAgent;
 	projectPath: string;
-}): {command: string; args: string[]; cwd: string | null} => {
+	prompt: string | null;
+}): Promise<{command: string; args: string[]; cwd: string | null}> => {
 	if (codingAgent.platform === 'darwin') {
 		switch (codingAgent.id) {
+			case 'antigravity':
+				return {
+					command: 'open',
+					args: [
+						'-a',
+						codingAgent.applicationPath,
+						await getAntigravityDeepLink(projectPath, prompt),
+					],
+					cwd: null,
+				};
 			case 'codex': {
 				const deepLink = new URL('codex://new');
 				deepLink.searchParams.set('path', projectPath);
+				if (prompt !== null) {
+					deepLink.searchParams.set('prompt', prompt);
+				}
 
 				return {
 					command: 'open',
@@ -486,20 +576,31 @@ export const getCodingAgentLaunchCommand = ({
 
 			case 'cursor':
 				return {
-					command: path.posix.join(
-						codingAgent.applicationPath,
-						'Contents/Resources/app/bin/cursor',
-					),
+					command: codingAgent.applicationPath.endsWith('.app')
+						? path.posix.join(
+								codingAgent.applicationPath,
+								'Contents/Resources/app/bin/cursor',
+							)
+						: codingAgent.applicationPath,
 					args: ['--glass', '--suppress-popups-on-startup', projectPath],
 					cwd: null,
 				};
 			case 'copilot':
-			case 'claude-code':
+			case 'claude-code': {
+				if (codingAgent.id === 'claude-code' && prompt !== null) {
+					const deepLink = new URL('claude://code/new');
+					deepLink.searchParams.set('folder', projectPath);
+					deepLink.searchParams.set('q', prompt);
+					return {command: 'open', args: [deepLink.toString()], cwd: null};
+				}
+
 				return {
 					command: 'open',
 					args: ['-a', codingAgent.applicationPath, projectPath],
 					cwd: null,
 				};
+			}
+
 			default: {
 				const invalidId: never = codingAgent.id;
 				throw new Error(`Unknown coding agent: ${invalidId}`);
@@ -508,6 +609,14 @@ export const getCodingAgentLaunchCommand = ({
 	}
 
 	if (codingAgent.launchMode === 'direct') {
+		if (codingAgent.id === 'antigravity') {
+			return {
+				command: codingAgent.applicationPath,
+				args: [await getAntigravityDeepLink(projectPath, prompt)],
+				cwd: null,
+			};
+		}
+
 		return {
 			command: codingAgent.applicationPath,
 			args:
@@ -587,13 +696,13 @@ export const getCodingAgentLaunchCommand = ({
 	}
 };
 
-type CodingAgentLaunchCommand = ReturnType<
-	typeof getCodingAgentLaunchCommand
+type CodingAgentLaunchCommand = Awaited<
+	ReturnType<typeof getCodingAgentLaunchCommand>
 > & {
 	waitForExit: boolean;
 };
 
-export const getCodingAgentLaunchCommands = ({
+export const getCodingAgentLaunchCommands = async ({
 	codingAgent,
 	projectPath,
 	prompt,
@@ -601,68 +710,31 @@ export const getCodingAgentLaunchCommands = ({
 	codingAgent: InstalledCodingAgent;
 	projectPath: string;
 	prompt: string | null;
-}): readonly CodingAgentLaunchCommand[] => {
+}): Promise<readonly CodingAgentLaunchCommand[]> => {
 	const defaultCommand = {
-		...getCodingAgentLaunchCommand({codingAgent, projectPath}),
+		...(await getCodingAgentLaunchCommand({codingAgent, projectPath, prompt})),
 		waitForExit: false,
 	};
 
 	if (
 		prompt === null ||
 		codingAgent.platform !== 'darwin' ||
-		codingAgent.id === 'copilot'
+		codingAgent.id !== 'cursor'
 	) {
 		return [defaultCommand];
 	}
 
-	switch (codingAgent.id) {
-		case 'codex': {
-			const deepLink = new URL('codex://new');
-			deepLink.searchParams.set('path', projectPath);
-			deepLink.searchParams.set('prompt', prompt);
-			return [
-				{
-					command: 'open',
-					args: [deepLink.toString()],
-					cwd: null,
-					waitForExit: false,
-				},
-			];
-		}
-
-		case 'cursor': {
-			const deepLink = new URL('cursor://anysphere.cursor-deeplink/prompt');
-			deepLink.searchParams.set('text', prompt);
-			return [
-				{...defaultCommand, waitForExit: true},
-				{
-					command: 'open',
-					args: [deepLink.toString()],
-					cwd: null,
-					waitForExit: false,
-				},
-			];
-		}
-
-		case 'claude-code': {
-			const deepLink = new URL('claude://code/new');
-			deepLink.searchParams.set('folder', projectPath);
-			deepLink.searchParams.set('q', prompt);
-			return [
-				{
-					command: 'open',
-					args: [deepLink.toString()],
-					cwd: null,
-					waitForExit: false,
-				},
-			];
-		}
-
-		default: {
-			const invalidId: never = codingAgent.id;
-			throw new Error(`Unknown coding agent: ${invalidId}`);
-		}
-	}
+	const deepLink = new URL('cursor://anysphere.cursor-deeplink/prompt');
+	deepLink.searchParams.set('text', prompt);
+	return [
+		{...defaultCommand, waitForExit: true},
+		{
+			command: 'open',
+			args: [deepLink.toString()],
+			cwd: null,
+			waitForExit: false,
+		},
+	];
 };
 
 export const launchCodingAgent = async ({
@@ -676,7 +748,7 @@ export const launchCodingAgent = async ({
 	logLevel: LogLevel;
 	prompt: string | null;
 }): Promise<boolean> => {
-	const commands = getCodingAgentLaunchCommands({
+	const commands = await getCodingAgentLaunchCommands({
 		codingAgent,
 		projectPath,
 		prompt,
@@ -685,12 +757,20 @@ export const launchCodingAgent = async ({
 	for (const {command, args, cwd, waitForExit} of commands) {
 		const success = await new Promise<boolean>((resolve) => {
 			try {
-				const child = spawn(command, args, {
+				const options = {
 					cwd: cwd ?? undefined,
 					detached: !waitForExit,
 					shell: false,
-					stdio: 'ignore',
-				});
+					stdio: 'ignore' as const,
+				};
+				const child =
+					process.platform === 'win32' && command.toLowerCase().endsWith('.cmd')
+						? RenderInternals.execa(command, args, {
+								...options,
+								cleanup: false,
+								reject: false,
+							})
+						: spawn(command, args, options);
 				child.once('error', (error) => {
 					RenderInternals.Log.error(
 						{indent: false, logLevel},

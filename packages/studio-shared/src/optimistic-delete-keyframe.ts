@@ -5,7 +5,7 @@ import {
 } from 'remotion';
 import {updateSourcePropStatus} from './update-source-prop-status';
 
-const getEasingIndexToRemove = ({
+export const getEasingIndexToRemove = ({
 	removedKeyframeIndex,
 	keyframeCountBeforeRemoval,
 }: {

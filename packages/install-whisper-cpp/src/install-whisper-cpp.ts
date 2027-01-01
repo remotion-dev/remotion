@@ -6,6 +6,12 @@ import path from 'path';
 import {downloadFile} from './download';
 import {compareVersions} from './utils';
 
+// When replacing this ZIP, run bun run update-checksums --whisper-sha256=<verified SHA-256>.
+export const hostedWhisper = {
+	version: '1.5.5',
+	url: 'https://remotion-ffmpeg-binaries.s3.eu-central-1.amazonaws.com/whisper-bin-x64-1-5-5.zip',
+};
+
 const getIsSemVer = (str: string) => {
 	return /^[\d]{1}\.[\d]{1,2}\.+/.test(str);
 };
@@ -67,8 +73,8 @@ const installForWindows = async ({
 	}
 
 	const url =
-		version === '1.5.5'
-			? 'https://remotion-ffmpeg-binaries.s3.eu-central-1.amazonaws.com/whisper-bin-x64-1-5-5.zip'
+		version === hostedWhisper.version
+			? hostedWhisper.url
 			: `https://github.com/ggerganov/whisper.cpp/releases/download/v${version}/whisper-bin-x64.zip`;
 
 	const filePath = path.join(process.cwd(), 'whisper-bin-x64.zip');

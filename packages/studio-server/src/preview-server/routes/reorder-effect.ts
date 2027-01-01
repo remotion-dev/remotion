@@ -5,6 +5,7 @@ import type {
 	ReorderEffectRequest,
 	ReorderEffectResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -86,10 +87,7 @@ export const reorderEffectHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Reordering of ${effectLabel}`,
-					redoMessage: `↪️  Reordering of ${effectLabel}`,
-				},
+				actionLabel: `${getHistoryEffectLabel(fromIndices.length, effectLabel)} Reorder`,
 				entryType: 'reorder-effect',
 				suppressHmrOnFileRestore: sourceUnchanged,
 				nodePathRemappings: result.nodePathRemappings,

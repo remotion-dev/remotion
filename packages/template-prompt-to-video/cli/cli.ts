@@ -86,9 +86,20 @@ class ContentFS {
 
 async function generateStory(options: GenerateOptions) {
   try {
-    let apiKey = options.apiKey || process.env.OPENAI_API_KEY;
+    const openRouterApiKey =
+      options.apiKey ||
+      options.elevenlabsApiKey ||
+      process.env.OPENAI_API_KEY ||
+      process.env.ELEVENLABS_API_KEY
+        ? null
+        : (process.env.OPENROUTER_API_KEY ?? null);
+    const useOpenRouter = Boolean(openRouterApiKey);
+    let apiKey =
+      openRouterApiKey || options.apiKey || process.env.OPENAI_API_KEY;
     let elevenlabsApiKey =
-      options.elevenlabsApiKey || process.env.ELEVENLABS_API_KEY;
+      openRouterApiKey ||
+      options.elevenlabsApiKey ||
+      process.env.ELEVENLABS_API_KEY;
 
     if (!apiKey) {
       const response = await prompts({
@@ -161,7 +172,7 @@ async function generateStory(options: GenerateOptions) {
     };
 
     const storySpinner = ora("Generating story...").start();
-    setApiKey(apiKey!);
+    setApiKey(apiKey!, useOpenRouter);
     const storyRes = await openaiStructuredCompletion(
       getGenerateStoryPrompt(title!, topic!),
       StoryScript,

@@ -69,12 +69,10 @@ export function puppeteerEvaluateWithCatchAndTimeout<ReturnType>({
 			pageFunction,
 			timeoutInMilliseconds,
 		}),
-	]).then((data) => {
+	]).finally(() => {
 		if (timeout !== null) {
 			clearTimeout(timeout);
 		}
-
-		return data;
 	});
 }
 

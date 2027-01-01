@@ -1,3 +1,4 @@
+import {getEditorKeyframeValueChange, getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -15,12 +16,8 @@ import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-sou
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {getPointerSessionCancellationVersion} from '../../helpers/escape-cancelable-pointer-session';
-import {
-	formatContextForAgents,
-	formatFileLocation,
-} from '../../helpers/format-file-location';
+import {formatFileLocation} from '../../helpers/format-file-location';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {openSourceInEditor} from '../../helpers/open-in-editor';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {EffectSchemaFieldInfo} from '../../helpers/timeline-layout';
 import {useRuntimeStoreValue} from '../../helpers/use-runtime-values';
@@ -28,15 +25,22 @@ import {ContextMenu} from '../ContextMenu';
 import {getAnnotateWithChatGPTMenuItems} from '../get-annotate-with-chatgpt-menu-item';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {useSettings} from '../SettingsContext';
-import {useEditorOpening} from '../use-default-editor-info';
 import {callAddEffectKeyframe} from './call-add-keyframe';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {
 	getKeyframeLocalFrame,
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
+import {
+	withKeyframeTiming,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
 import {
@@ -56,6 +60,7 @@ import {
 	useTimelineRowContainsSelection,
 	useTimelineRowSelection,
 } from './TimelineSelection';
+import {useTimelinePropertySource} from './use-timeline-property-source';
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -63,29 +68,6 @@ const isKeyframedStatus = (
 	status: CanUpdateSequencePropStatus,
 ): status is CanUpdateSequencePropStatusKeyframed => {
 	return status.status === 'keyframed';
-};
-
-const isResettableStatus = ({
-	status,
-	defaultValue,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-}) => {
-	if (defaultValue === undefined) {
-		return false;
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
 const TimelineComputedEffectPropValue: React.FC<{
@@ -109,10 +91,18 @@ const TimelineComputedEffectPropValue: React.FC<{
 export const TimelineEffectPropValue: React.FC<{
 	readonly field: EffectSchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly validatedLocation: CodePosition;
 	readonly sourceFrame: number;
 	readonly runtimeValueStore: RuntimeValueStore | null;
-}> = ({field, nodePath, validatedLocation, sourceFrame, runtimeValueStore}) => {
+}> = ({
+	field,
+	nodePath,
+	nodePathInfo,
+	validatedLocation,
+	sourceFrame,
+	runtimeValueStore,
+}) => {
 	Internals.useOptimisticEffects(nodePath);
 	const {setEffectDragOverrides, clearEffectDragOverrides, setPropStatuses} =
 		useContext(Internals.VisualModeSettersContext);
@@ -265,13 +255,26 @@ export const TimelineEffectPropValue: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
+			const change = getEditorKeyframeValueChange({
+				nodePathInfo,
+				effectIndex: field.effectIndex,
+				schema: field.effectSchema,
+				key: field.key,
+				propStatus,
+				sourceFrame: frame,
+				value,
+			});
+			if (change === null) {
+				return Promise.reject(new Error('Cannot save'));
+			}
+
 			return callAddEffectKeyframe({
 				fileName: validatedLocation.source,
 				nodePath,
 				effectIndex: field.effectIndex,
 				fieldKey: field.key,
-				sourceFrame: frame,
-				value,
+				sourceFrame: change.operation.frame,
+				value: change.operation.value,
 				schema: field.effectSchema,
 				setPropStatuses,
 				clientId,
@@ -283,6 +286,8 @@ export const TimelineEffectPropValue: React.FC<{
 			field.effectSchema,
 			field.key,
 			nodePath,
+			nodePathInfo,
+			propStatus,
 			setPropStatuses,
 			validatedLocation,
 		],
@@ -308,8 +313,20 @@ export const TimelineEffectPropValue: React.FC<{
 			);
 		}
 
-		if (effectStatus.reason === 'not-call-expression') {
+		if (
+			effectStatus.reason === 'not-call-expression' ||
+			effectStatus.reason === 'effects-not-inline'
+		) {
 			return <UnsupportedStatus label="not inline" formattedValue={false} />;
+		}
+
+		if (effectStatus.reason === 'overridden-by-spread') {
+			return (
+				<UnsupportedStatus
+					label="overridden by spread"
+					formattedValue={false}
+				/>
+			);
 		}
 
 		if (effectStatus.reason === 'not-found') {
@@ -393,6 +410,7 @@ export const TimelineEffectPropValue: React.FC<{
 const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 	readonly field: EffectSchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly validatedLocation: CodePosition;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
@@ -402,6 +420,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 }> = ({
 	field,
 	nodePath,
+	nodePathInfo,
 	validatedLocation,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
@@ -418,6 +437,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 		<TimelineEffectPropValue
 			field={field}
 			nodePath={nodePath}
+			nodePathInfo={nodePathInfo}
 			validatedLocation={validatedLocation}
 			sourceFrame={getKeyframeSourceFrame({
 				displayFrame: timelinePosition,
@@ -431,6 +451,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 };
 
 export const TimelineEffectPropItem: React.FC<{
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: EffectSchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -442,6 +463,7 @@ export const TimelineEffectPropItem: React.FC<{
 	readonly revealInInspector: boolean;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -453,6 +475,8 @@ export const TimelineEffectPropItem: React.FC<{
 	revealInInspector,
 	runtimeValueStore,
 }) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	Internals.useOptimisticEffects(nodePath);
 	const annotationTarget = useRef<HTMLDivElement>(null);
@@ -463,9 +487,13 @@ export const TimelineEffectPropItem: React.FC<{
 	const markupSkillAvailable = Boolean(
 		markupSkill?.installedInProject || markupSkill?.installedGlobally,
 	);
-	const {canOpenInEditor, defaultEditorId} = useEditorOpening(
-		previewServerState.type === 'connected',
-	);
+	const {getContextForAgents, onPropertyDoubleClick} =
+		useTimelinePropertySource({
+			effectIndex: field.effectIndex,
+			location: validatedLocation,
+			previewServerConnected: previewServerState.type === 'connected',
+			property: field.key,
+		});
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
 	const {getEffectDragOverrides} = useContext(
@@ -485,10 +513,12 @@ export const TimelineEffectPropItem: React.FC<{
 		effectIndex: field.effectIndex,
 	});
 
-	const propStatus =
+	const propStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[field.key] ?? null)
-			: null;
+			: null,
+		keyframeTiming,
+	);
 	const resolvedKeyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus,
 		keyframeDisplayOffset,
@@ -501,7 +531,11 @@ export const TimelineEffectPropItem: React.FC<{
 	}, [getEffectDragOverrides, nodePath, field.effectIndex, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema: field.effectSchema,
 			key: field.key,
@@ -519,7 +553,8 @@ export const TimelineEffectPropItem: React.FC<{
 				fieldKey={field.key}
 				propStatus={propStatus}
 				nodePath={nodePath}
-				fileName={validatedLocation.source}
+				validatedLocation={validatedLocation}
+				keyframeTiming={keyframeTiming}
 				keyframeDisplayOffset={keyframeDisplayOffset}
 				keyframePlaybackRate={keyframePlaybackRate}
 				defaultValue={field.fieldSchema.default}
@@ -531,75 +566,73 @@ export const TimelineEffectPropItem: React.FC<{
 			/>
 		) : null;
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const reset = useMemo(
+		() =>
+			getEditorPropReset({
+				target: 'effect',
+				schema: field.effectSchema,
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+			}),
+		[field.effectSchema, field.fieldSchema, field.key, propStatus],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-		});
-	}, [field.fieldSchema.default, propStatus]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
-	const canShowReset =
-		canPerformReset && field.fieldSchema.default !== undefined;
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected'
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
-
-		saveEffectProp({
-			type: 'value',
-			fileName: validatedLocation.source,
-			nodePath,
-			effectIndex: field.effectIndex,
-			fieldKey: field.key,
-			value: field.fieldSchema.default,
-			defaultValue,
-			schema: field.effectSchema,
-			setPropStatuses,
-			clientId: previewServerState.clientId,
-		});
+		for (const update of reset.updates) {
+			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+				update,
+				null,
+			);
+			saveEffectProp({
+				type: 'value',
+				fileName: validatedLocation.source,
+				nodePath,
+				effectIndex: field.effectIndex,
+				fieldKey,
+				value,
+				defaultValue,
+				schema: field.effectSchema,
+				setPropStatuses,
+				clientId: previewServerState.clientId,
+			});
+		}
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.effectIndex,
 		field.effectSchema,
-		field.fieldSchema.default,
-		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		setPropStatuses,
 		validatedLocation.source,
 	]);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [
 			getCopyContextForAgentsMenuItem({
-				contextForAgents: formatContextForAgents({
-					location: validatedLocation,
-					name: `Effect property "${field.key}"`,
-					root: window.remotion_cwd,
-				}),
+				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: field.fieldSchema.default,
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			...getAnnotateWithChatGPTMenuItems({
 				id: 'annotate-effect-property',
@@ -630,7 +663,7 @@ export const TimelineEffectPropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
@@ -638,40 +671,23 @@ export const TimelineEffectPropItem: React.FC<{
 			},
 		];
 	}, [
-		canShowReset,
+		canReset,
+		dragOverrideValue,
 		field.effectIndex,
+		field.fieldSchema.default,
 		field.key,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
 		markupSkillAvailable,
+		getContextForAgents,
 		nodePath,
 		onReset,
+		propStatus,
+		runtimeValueStore,
 		selection,
 		validatedLocation,
+		getCurrentFrame,
 	]);
-
-	const onPropertyDoubleClick = useCallback<
-		React.MouseEventHandler<HTMLDivElement>
-	>(
-		(event) => {
-			if (!canOpenInEditor || !defaultEditorId) {
-				return;
-			}
-
-			event.stopPropagation();
-			openSourceInEditor({
-				editorId: defaultEditorId,
-				originalPosition: validatedLocation,
-				property: field.key,
-				effectIndex: field.effectIndex,
-			}).catch(() => undefined);
-		},
-		[
-			canOpenInEditor,
-			defaultEditorId,
-			field.key,
-			field.effectIndex,
-			validatedLocation,
-		],
-	);
 
 	const row = (
 		<TimelineRowChrome
@@ -697,6 +713,7 @@ export const TimelineEffectPropItem: React.FC<{
 				<TimelineEffectPropValueAtCurrentFrame
 					field={field}
 					nodePath={nodePath}
+					nodePathInfo={nodePathInfo}
 					validatedLocation={validatedLocation}
 					keyframeDisplayOffset={resolvedKeyframeDisplayOffset}
 					keyframePlaybackRate={keyframePlaybackRate}

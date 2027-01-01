@@ -1,4 +1,5 @@
 import type {Caption} from '@remotion/captions';
+import {getEffectAddition} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -12,9 +13,9 @@ import {Internals, type TSequence} from 'remotion';
 import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
-import {NO_HOVER_BACKGROUND_STYLE} from '../helpers/hoverable';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {projectEffectSequence} from '../helpers/optimistic-effect-projection';
 import {
@@ -45,6 +46,10 @@ import {
 	isSmartCollapsibleInspectorGroup,
 } from './InspectorPanel/inspector-section-collapse';
 import {LevelsEditor} from './InspectorPanel/LevelsEditor';
+import {
+	sectionHeaderActionIcon,
+	sectionHeaderActionStyle,
+} from './InspectorPanel/styles';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from './Menu/is-menu-item';
 import {
@@ -53,7 +58,6 @@ import {
 	getBorderRadiusConversionChanges,
 } from './Timeline/border-radius-representation';
 import {requestFocusInspectorField} from './Timeline/focus-inspector-field';
-import {getCurrentFps, getCurrentFrame} from './Timeline/imperative-state';
 import {saveSequenceProps} from './Timeline/save-sequence-prop';
 import {
 	getTimelineAssetLinkInfo,
@@ -61,6 +65,7 @@ import {
 	openTimelineAssetLink,
 	splitRemoteSourceForMiddleEllipsis,
 } from './Timeline/timeline-asset-link';
+import {useTimelineRefs} from './Timeline/timeline-refs';
 import {
 	AssetSelectionContext,
 	type InspectorSourceAction,
@@ -91,17 +96,6 @@ const container: React.CSSProperties = {
 	flexDirection: 'column',
 	fontFamily: 'Arial, Helvetica, sans-serif',
 	fontSize: 12,
-};
-
-const sectionHeaderActionStyle: React.CSSProperties = {
-	...NO_HOVER_BACKGROUND_STYLE,
-	marginRight: -6,
-};
-
-const sectionHeaderActionIcon: React.CSSProperties = {
-	flexShrink: 0,
-	height: 12,
-	width: 12,
 };
 
 const transform3DToggleIcon: React.CSSProperties = {
@@ -341,6 +335,8 @@ export const InspectorSequenceSection: React.FC<{
 	sequenceFrameOffset,
 	renderTransformControls,
 }) => {
+	const {getCurrentFrame, getCurrentFps} = useTimelineRefs();
+
 	const projectedSequence = projectEffectSequence(
 		sequence,
 		nodePathInfo.sequenceSubscriptionKey,
@@ -852,6 +848,7 @@ export const InspectorSequenceSection: React.FC<{
 			requestFocusInspectorField({
 				fieldKey: 'children',
 				nodePath: nodePathInfo.sequenceSubscriptionKey,
+				block: 'center',
 			})
 		) {
 			consumeInspectorRevealRequest(inspectorRevealRequest.token);
@@ -945,6 +942,7 @@ export const InspectorSequenceSection: React.FC<{
 			sequenceFrom,
 			sequencePlaybackRate,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 	useEffect(() => {
@@ -985,6 +983,7 @@ export const InspectorSequenceSection: React.FC<{
 		selectedItems,
 		sequenceKey,
 		setAdditionalSectionExpanded,
+		getCurrentFps,
 	]);
 
 	const revealPendingCaption = useCallback(() => {
@@ -1013,9 +1012,29 @@ export const InspectorSequenceSection: React.FC<{
 		revealPendingCaption();
 	}, [inlineCaptions, revealPendingCaption]);
 
-	const showEffectsSection = nodePathInfo.supportsEffects || hasEffects;
+	const canApplyEffects = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: null,
+	}).canAdd;
+	const showEffectsSection = canApplyEffects || hasEffects;
+	const effectAddition = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: getEffectsSource(
+			propStatuses,
+			nodePathInfo.sequenceSubscriptionKey,
+		),
+	});
+	const addEffectLabel = effectAddition.canAdd
+		? 'Add effect'
+		: effectAddition.reason === 'effects-not-inline'
+			? 'Effects can only be added to an inline array in the code'
+			: effectAddition.reason === 'overridden-by-spread'
+				? 'Effects cannot be added because a spread after them may override them'
+				: 'Add effect';
 	const canAddEffect =
-		nodePathInfo.supportsEffects &&
+		effectAddition.canAdd &&
 		previewServerState.type === 'connected' &&
 		isStudioInteractivityEnabled() &&
 		Boolean(validatedLocation.source);
@@ -1048,12 +1067,12 @@ export const InspectorSequenceSection: React.FC<{
 
 		saveSequenceProps({
 			changes,
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
 			clientId: previewServerState.clientId,
-			undoLabel: 'Change border radius representation',
-			redoLabel: 'Change border radius representation again',
+			actionLabel: 'Border Radius Mode Change',
 		});
 	}, [
 		borderRadiusConversion,
@@ -1129,8 +1148,8 @@ export const InspectorSequenceSection: React.FC<{
 		<CollapsibleInspectorSectionHeader
 			action={
 				<ActionTooltip
-					label="Add effect"
-					shortcut={selectEffectsShortcut}
+					label={addEffectLabel}
+					shortcut={effectAddition.canAdd ? selectEffectsShortcut : null}
 					delay={800}
 					dismissOnClick
 				>
@@ -1245,6 +1264,7 @@ export const InspectorSequenceSection: React.FC<{
 						}
 						keyframeDisplayOffset={keyframeDisplayOffset}
 						keyframePlaybackRate={keyframePlaybackRate}
+						keyframeTiming={row.node.keyframeTiming}
 					/>
 				) : null}
 			</div>

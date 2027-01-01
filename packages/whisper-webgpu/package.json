@@ -1,6 +1,6 @@
 {
 	"name": "@remotion/whisper-webgpu",
-	"version": "4.0.545",
+	"version": "4.0.553",
 	"description": "Transcribe audio in the browser using Whisper and WebGPU",
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
@@ -28,13 +28,14 @@
 		"onnxruntime-node": "catalog:"
 	},
 	"peerDependencies": {
-		"@huggingface/transformers": "4.2.0"
+		"@huggingface/transformers": "4.4.0"
 	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
 			"module": "./dist/esm/index.mjs",
-			"import": "./dist/esm/index.mjs"
+			"import": "./dist/esm/index.mjs",
+			"node": "./dist/esm/index.mjs"
 		},
 		"./package.json": "./package.json"
 	},

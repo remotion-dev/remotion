@@ -36,7 +36,10 @@ import {
 	getReadOnlySourceNodePath,
 	getReadOnlySourceSnapshot,
 } from './sequence-props-snapshot';
-import {computeEffectPropStatus} from './sequence-props/can-update-effect-props';
+import {
+	computeEffectPropStatus,
+	getEffectsSource,
+} from './sequence-props/can-update-effect-props';
 import {getCssShorthandForLonghand} from './sequence-props/css-shorthand-properties';
 import {getAstNodePath} from './sequence-props/get-ast-node-path';
 import {toImportAgnosticNodePath} from './sequence-props/import-agnostic-node-path';
@@ -47,9 +50,15 @@ import {
 } from './sequence-props/jsx-component-identity';
 import {JsxElementNotFoundAtLocationError} from './sequence-props/jsx-element-not-found-at-location-error';
 import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyframe-interpolation-function';
+import {
+	getLinearTimingDurationLiteral,
+	getLinearTimingEasing,
+	transitionComponentIdentity,
+} from './sequence-props/linear-timing-options';
 import {parseBorderRadiusShorthand} from './sequence-props/parse-border-radius-shorthand';
 import {parseKeyframeEasingExpression} from './sequence-props/parse-keyframe-easing-expression';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
+import {getStaticStringValue} from './sequence-props/static-string-value';
 import {parseVideoConfigNumericExpression} from './sequence-props/video-config-numeric-expression';
 import {
 	getVideoConfigIdentifiers,
@@ -98,10 +107,10 @@ const getSpecialValueCall = (node: Expression): SpecialValueCall | null => {
 		if (
 			call.callee.type === 'Identifier' &&
 			call.callee.name === 'staticFile' &&
-			call.arguments.length === 1 &&
-			call.arguments[0].type === 'StringLiteral'
+			call.arguments.length === 1
 		) {
-			return {type: 'static-file', value: call.arguments[0].value};
+			const value = getStaticStringValue(call.arguments[0]);
+			return value === null ? null : {type: 'static-file', value};
 		}
 
 		return null;
@@ -112,10 +121,10 @@ const getSpecialValueCall = (node: Expression): SpecialValueCall | null => {
 		if (
 			newExpr.callee.type === 'Identifier' &&
 			newExpr.callee.name === 'Date' &&
-			newExpr.arguments.length === 1 &&
-			newExpr.arguments[0].type === 'StringLiteral'
+			newExpr.arguments.length === 1
 		) {
-			return {type: 'date', value: newExpr.arguments[0].value};
+			const value = getStaticStringValue(newExpr.arguments[0]);
+			return value === null ? null : {type: 'date', value};
 		}
 
 		return null;
@@ -141,8 +150,12 @@ export const isStaticValue = (
 	}
 
 	switch (node.type) {
-		case 'NumericLiteral':
+		case 'Identifier':
+			return options.allowSpecialValues && node.name === 'undefined';
 		case 'StringLiteral':
+		case 'TemplateLiteral':
+			return getStaticStringValue(node) !== null;
+		case 'NumericLiteral':
 		case 'BooleanLiteral':
 		case 'NullLiteral':
 			return true;
@@ -167,6 +180,9 @@ export const isStaticValue = (
 			return (node as ObjectExpression).properties.every(
 				(prop) =>
 					prop.type === 'ObjectProperty' &&
+					(!prop.computed ||
+						prop.key.type === 'StringLiteral' ||
+						prop.key.type === 'NumericLiteral') &&
 					isStaticValue((prop as ObjectProperty).value as Expression, options),
 			);
 		default:
@@ -190,8 +206,10 @@ export const extractStaticValue = (
 	}
 
 	switch (node.type) {
-		case 'NumericLiteral':
 		case 'StringLiteral':
+		case 'TemplateLiteral':
+			return getStaticStringValue(node) ?? undefined;
+		case 'NumericLiteral':
 		case 'BooleanLiteral':
 			return (node as {value: unknown}).value;
 		case 'NullLiteral':
@@ -362,6 +380,7 @@ const getInterpolationMetadata = (
 	clamping: PropClamping;
 	posterize: PropPosterize;
 	output: PropOutput;
+	outputType: InterpolateOutputType | null;
 } | null => {
 	const segments = Math.max(0, keyframeCount - 1);
 	const defaultClamping: PropClamping =
@@ -379,6 +398,7 @@ const getInterpolationMetadata = (
 		clamping: defaultClamping,
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 
 	const optionsArg = callExpression.arguments[3];
@@ -394,6 +414,7 @@ const getInterpolationMetadata = (
 	let {clamping}: {clamping: PropClamping} = defaults;
 	let posterize: PropPosterize;
 	let {output}: {output: PropOutput} = defaults;
+	let outputType: InterpolateOutputType | null = null;
 
 	for (const property of optionsArg.properties) {
 		if (property.type !== 'ObjectProperty' || property.computed) {
@@ -476,10 +497,8 @@ const getInterpolationMetadata = (
 		}
 
 		if (key === 'outputType') {
-			if (
-				interpolationFunction !== 'interpolate' ||
-				getInterpolateOutputType(value) === null
-			) {
+			outputType = getInterpolateOutputType(value);
+			if (interpolationFunction !== 'interpolate' || outputType === null) {
 				return null;
 			}
 
@@ -494,6 +513,7 @@ const getInterpolationMetadata = (
 		clamping,
 		posterize,
 		output,
+		outputType,
 	};
 };
 
@@ -910,13 +930,17 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 	adjustment: SourceNumericValue;
 	playbackRateAdjustment: SourceNumericValue;
 	canKeyframe: boolean;
+	keyframeUnavailableReason: 'outside-component-function' | null;
 } | null => {
 	const functionPath = findEnclosingFunctionPath(jsxPath);
 
 	if (!functionPath) {
-		// Module-level JSX still has editable static props. There is no local
-		// frame clock to adjust; keyframe insertion validates its own hook scope.
-		return {adjustment: 0, playbackRateAdjustment: 1, canKeyframe: true};
+		return {
+			adjustment: 0,
+			playbackRateAdjustment: 1,
+			canKeyframe: false,
+			keyframeUnavailableReason: 'outside-component-function',
+		};
 	}
 
 	let current: recast.types.NodePath | null = jsxPath;
@@ -932,15 +956,31 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 					name: 'loop',
 					defaultValue: false,
 				});
-				if (loop === null) {
+				const {attributes} = currentNode.openingElement;
+				if (
+					loop === null ||
+					attributes.some((attr) => attr.type === 'JSXSpreadAttribute')
+				) {
 					return null;
 				}
 
-				if (loop) {
+				// A ramp has no single adjustment for an outer frame hook. Keep
+				// literal child props editable without treating unknown offsets as ramps.
+				const ramp = attributes.some(
+					(attr) =>
+						attr.type === 'JSXAttribute' &&
+						attr.name.type === 'JSXIdentifier' &&
+						attr.name.name === 'playbackRate' &&
+						attr.value?.type === 'JSXExpressionContainer' &&
+						(attr.value.expression.type === 'ArrowFunctionExpression' ||
+							attr.value.expression.type === 'FunctionExpression'),
+				);
+				if (loop || ramp) {
 					return {
 						adjustment: 0,
 						playbackRateAdjustment: 1,
 						canKeyframe: false,
+						keyframeUnavailableReason: null,
 					};
 				}
 			}
@@ -955,7 +995,9 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 		ast,
 		videoConfigValues,
 	});
-	return result ? {...result, canKeyframe: true} : null;
+	return result
+		? {...result, canKeyframe: true, keyframeUnavailableReason: null}
+		: null;
 };
 
 type ResolvedCurrentFrameExpression = {
@@ -1141,11 +1183,13 @@ const getInterpolationKeyframes = (
 	videoConfigValues: VideoConfigIdentifierValues,
 ):
 	| {
+			keyframeSyntax: KeyframedPropStatus['keyframeSyntax'];
 			keyframes: PropKeyframes;
 			easing: PropEasing;
 			clamping: PropClamping;
 			posterize: PropPosterize;
 			output: PropOutput;
+			outputType: InterpolateOutputType | null;
 			interpolationFunction: PropInterpolationFunction;
 			keyframeDisplayOffsetAdjustment: SourceNumericValue | null;
 			keyframePlaybackRateAdjustment: SourceNumericValue;
@@ -1173,7 +1217,7 @@ const getInterpolationKeyframes = (
 			ast,
 			videoConfigValues,
 		);
-		if (!interpolation) {
+		if (!interpolation || interpolation.keyframeSyntax === 'frame-callback') {
 			return undefined;
 		}
 
@@ -1184,6 +1228,22 @@ const getInterpolationKeyframes = (
 				value: String(keyframe.value),
 			})),
 		};
+	}
+
+	let callbackParameter: string | null = null;
+	if (node.type === 'ArrowFunctionExpression') {
+		const [parameter] = node.params;
+		if (
+			node.async ||
+			node.params.length !== 1 ||
+			parameter.type !== 'Identifier' ||
+			node.body.type !== 'CallExpression'
+		) {
+			return undefined;
+		}
+
+		callbackParameter = parameter.name;
+		node = node.body;
 	}
 
 	if (node.type !== 'CallExpression') {
@@ -1217,11 +1277,21 @@ const getInterpolationKeyframes = (
 		return undefined;
 	}
 
-	const frameDisplayOffset = getCurrentFrameDisplayOffsetAdjustment({
-		node: frameArg as Expression,
-		ast,
-		videoConfigValues,
-	});
+	if (
+		callbackParameter !== null &&
+		(frameArg.type !== 'Identifier' || frameArg.name !== callbackParameter)
+	) {
+		return undefined;
+	}
+
+	const frameDisplayOffset =
+		callbackParameter === null
+			? getCurrentFrameDisplayOffsetAdjustment({
+					node: frameArg as Expression,
+					ast,
+					videoConfigValues,
+				})
+			: {hasEnclosingElement: false, adjustment: 0, playbackRateAdjustment: 1};
 	if (frameDisplayOffset === null) {
 		return undefined;
 	}
@@ -1275,12 +1345,15 @@ const getInterpolationKeyframes = (
 	}
 
 	return {
+		keyframeSyntax:
+			callbackParameter === null ? 'expression' : 'frame-callback',
 		interpolationFunction,
 		keyframes,
 		easing: metadata.easing,
 		clamping: metadata.clamping,
 		posterize: metadata.posterize,
 		output: metadata.output,
+		outputType: metadata.outputType,
 		keyframePlaybackRateAdjustment: frameDisplayOffset.playbackRateAdjustment,
 		keyframeDisplayOffsetAdjustment: frameDisplayOffset.hasEnclosingElement
 			? frameDisplayOffset.adjustment
@@ -1300,6 +1373,7 @@ export const getComputedStatus = (
 
 	return {
 		status: 'keyframed',
+		keyframeSyntax: interpolation.keyframeSyntax,
 		interpolationFunction: interpolation.interpolationFunction,
 		keyframeDisplayOffsetAdjustment:
 			interpolation.keyframeDisplayOffsetAdjustment,
@@ -1314,6 +1388,7 @@ export const getComputedStatus = (
 		clamping: interpolation.clamping,
 		posterize: interpolation.posterize,
 		output: interpolation.output,
+		outputType: interpolation.outputType,
 	};
 };
 
@@ -1492,6 +1567,17 @@ const getPropsStatus = (
 			};
 			if (expression.type === 'JSXEmptyExpression') {
 				props[name] = computedStatus();
+				continue;
+			}
+
+			if (
+				name === 'durationInFrames' &&
+				expression.type === 'Identifier' &&
+				expression.name === 'Infinity' &&
+				findNodePath(ast, expression)?.scope.lookup('Infinity') === null
+			) {
+				// Keep the runtime value: JSON would serialize a static Infinity as null.
+				props[name] = {status: 'computed', isUnboundedDuration: true};
 				continue;
 			}
 
@@ -2314,10 +2400,11 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		throw new JsxElementNotFoundAtLocationError();
 	}
 
+	const actualIdentity = getJsxComponentIdentity({ast, jsxElement});
 	if (
 		!jsxComponentIdentitiesMatch({
 			expected: componentIdentity,
-			actual: getJsxComponentIdentity({ast, jsxElement}),
+			actual: actualIdentity,
 		})
 	) {
 		throw new JsxElementIdentityMismatchError();
@@ -2331,6 +2418,26 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		assetKeys,
 		videoConfigValues: videoConfigIdentifierValues,
 	});
+	if (
+		actualIdentity === transitionComponentIdentity &&
+		keys.includes('durationInFrames')
+	) {
+		const duration = getLinearTimingDurationLiteral(jsxPath);
+		filteredProps.durationInFrames = duration
+			? staticStatus(duration.value, null)
+			: computedStatus();
+	}
+
+	if (
+		actualIdentity === transitionComponentIdentity &&
+		keys.includes('easing')
+	) {
+		const option = getLinearTimingEasing(jsxPath);
+		filteredProps.easing = option
+			? staticStatus(option.easing, null)
+			: computedStatus();
+	}
+
 	const effectsStatuses = computeEffectsForJsx({
 		ast,
 		jsxElement,
@@ -2355,7 +2462,15 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		}
 
 		if (!defaultKeyframeDisplayOffsetAdjustment.canKeyframe) {
-			return {...status, canKeyframe: false};
+			return defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason ===
+				null
+				? {...status, canKeyframe: false}
+				: {
+						...status,
+						canKeyframe: false,
+						keyframeUnavailableReason:
+							defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason,
+					};
 		}
 
 		if (
@@ -2407,6 +2522,7 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 					}
 				: effectStatus,
 		),
+		effectsSource: getEffectsSource(jsxElement.attributes),
 	};
 };
 

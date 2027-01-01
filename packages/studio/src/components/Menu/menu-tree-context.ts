@@ -1,4 +1,8 @@
-import {createContext} from 'react';
+import {createContext, useContext, useEffect} from 'react';
+import {
+	getActiveStudioDialog,
+	StudioDialogContext,
+} from '../../state/studio-dialog';
 
 let nextMenuTreeId = 0;
 
@@ -11,4 +15,59 @@ export const isNodeInMenuTree = (node: Node, menuTreeId: number) => {
 	return (
 		element?.closest(`[data-remotion-menu-tree-id="${menuTreeId}"]`) !== null
 	);
+};
+
+export const useDismissMenuOnOutsidePointerDown = ({
+	enabled,
+	menuTreeId,
+	onHide,
+}: {
+	readonly enabled: boolean;
+	readonly menuTreeId: number;
+	readonly onHide: () => void;
+}) => {
+	const dialog = useContext(StudioDialogContext);
+	useEffect(() => {
+		if (!enabled) {
+			return;
+		}
+
+		const shouldDismiss = (target: Node) =>
+			getActiveStudioDialog() === dialog &&
+			!isNodeInMenuTree(target, menuTreeId);
+
+		const dismissWithoutClickThrough = (event: PointerEvent) => {
+			if (event.button !== 0 || !shouldDismiss(event.target as Node)) {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopPropagation();
+			event.stopImmediatePropagation();
+			onHide();
+		};
+
+		// Iframe pointer events don't bubble to the parent window.
+		const onWindowBlur = () => {
+			const {activeElement} = document;
+			if (
+				activeElement instanceof HTMLIFrameElement &&
+				shouldDismiss(activeElement)
+			) {
+				onHide();
+			}
+		};
+
+		window.addEventListener('pointerdown', dismissWithoutClickThrough, true);
+		window.addEventListener('blur', onWindowBlur);
+
+		return () => {
+			window.removeEventListener('blur', onWindowBlur);
+			window.removeEventListener(
+				'pointerdown',
+				dismissWithoutClickThrough,
+				true,
+			);
+		};
+	}, [dialog, enabled, menuTreeId, onHide]);
 };

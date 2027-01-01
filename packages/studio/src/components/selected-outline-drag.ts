@@ -1,112 +1,86 @@
 import {
-	CanvasInternals,
-	type CanvasOutlineDragChange,
-	type CanvasOutlineKeyframedDragChange,
-	type CanvasOutlineStaticDragChange,
+	EditorInternals,
+	parseEditorTranslate,
+	serializeEditorTranslate,
+	type ParsedTranslate,
+	type ParsedRotation,
 } from '@remotion/sdk';
-import type {
-	CanUpdateSequencePropStatus,
-	DragOverrideValue,
-	GetDragOverrides,
-	InteractivitySchema,
-} from 'remotion';
-import {Internals} from 'remotion';
-import {NoReactInternals} from 'remotion/no-react';
 import {
 	clamp,
 	type OutlinePoint,
 	type SelectedOutline,
 } from './selected-outline-geometry';
-import {
-	midpoint,
-	vectorBetween,
-	vectorLength,
-} from './selected-outline-measurement';
 import type {
 	SelectedOutlineCropDragTarget,
 	SelectedOutlineCropFieldKey,
 	SelectedOutlineCropHandle,
-	SelectedOutlineRotationDragState,
-	SelectedOutlineRotationDragTarget,
-	SelectedOutlineScaleDragState,
-	SelectedOutlineScaleDragTarget,
 	SelectedOutlineTarget,
 	SelectedOutlineTransformOriginDragTarget,
 } from './selected-outline-types';
 import {
 	cropFieldKeys,
-	rotateFieldKey,
-	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
 } from './selected-outline-types';
 import {getUvHandlePosition, type UvCoordinate} from './selected-outline-uv';
 import type {AddSequenceKeyframeChange} from './Timeline/call-add-keyframe';
-import {
-	getKeyframeLocalFrame,
-	getKeyframeSourceFrame,
-	resolveKeyframeSourceFrame,
-} from './Timeline/get-timeline-keyframes';
+import {resolveKeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 import type {SaveSequencePropChange} from './Timeline/save-sequence-prop';
-import {
-	getTimelineDisplayDecimalPlaces,
-	roundToDecimalPlaces,
-} from './Timeline/timeline-field-utils';
-import {
-	parseCssRotationToDegrees,
-	parseCssRotationToEuler,
-	serializeCssRotation,
-	serializeCssRotationFromEuler,
-	type ParsedCssRotation,
-} from './Timeline/timeline-rotation-utils';
-import {
-	parseTranslate,
-	serializeTranslate,
-	type ParsedTranslate,
-} from './Timeline/timeline-translate-utils';
-import {getLinkedScale} from './Timeline/TimelineScaleField';
+import {roundToDecimalPlaces} from './Timeline/timeline-field-utils';
 import {
 	parseTransformOrigin,
 	parsedTransformOriginToUv,
 	serializeTransformOrigin,
 } from './Timeline/transform-origin-utils';
 
-export const getSelectedOutlineActiveSchema = ({
-	schema,
-	currentRuntimeValueDotNotation,
-	dragOverrides,
-	propStatus,
-	frame,
-}: {
-	readonly schema: InteractivitySchema;
-	readonly currentRuntimeValueDotNotation: Record<string, unknown>;
-	readonly dragOverrides: Record<string, DragOverrideValue>;
-	readonly propStatus: Record<string, CanUpdateSequencePropStatus> | undefined;
-	readonly frame: number | null;
-}): InteractivitySchema => {
-	const {merged: valuesDotNotation} =
-		Internals.computeEffectiveSchemaValuesDotNotation({
-			schema,
-			currentValue: currentRuntimeValueDotNotation,
-			overrideValues: dragOverrides,
-			propStatus,
-			frame,
-		});
-
-	return Internals.flattenActiveSchema(schema, (key) => valuesDotNotation[key]);
-};
-
 // Moving outlines is shared with @remotion/sdk; the Studio adds scale,
 // rotation, crop and transform-origin editing on top.
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearCanvasOutlineDragOverrides: clearSelectedOutlineDragOverrides,
-}: typeof CanvasInternals = CanvasInternals;
+	getSelectedOutlineActiveSchema,
+	getSelectedOutlineScaleDragChanges,
+	getSelectedOutlineScaleDragStates,
+	getSelectedOutlineScaleDragValues,
+	getSelectedOutline3DRotationDragValues,
+	getSelectedOutlineRotationDragChanges,
+	getSelectedOutlineRotationDragStates,
+	getSelectedOutlineRotationDragValues,
+	selectedOutlineRotationSnapStepDegrees,
+	snapSelectedOutlineRotationDeltaDegrees,
+}: typeof EditorInternals = EditorInternals;
 
-export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
-export type SelectedOutlineKeyframedDragChange =
-	CanvasOutlineKeyframedDragChange;
-export type SelectedOutlineDragChange = CanvasOutlineDragChange;
+export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
+export type {CanvasOutlineEdge as SelectedOutlineScaleEdge} from '@remotion/sdk';
+
+export const getScaleCursor = (normal: OutlinePoint): string => {
+	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
+	const normalizedDegrees = ((degrees % 180) + 180) % 180;
+	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
+
+	if (snappedDegrees === 0 || snappedDegrees === 180) {
+		return 'ew-resize';
+	}
+
+	if (snappedDegrees === 45) {
+		return 'nwse-resize';
+	}
+
+	if (snappedDegrees === 90) {
+		return 'ns-resize';
+	}
+
+	return 'nesw-resize';
+};
+
+export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
+	readonly type: 'static';
+};
+export type SelectedOutlineKeyframedDragChange = AddSequenceKeyframeChange & {
+	readonly type: 'keyframed';
+};
+export type SelectedOutlineDragChange =
+	| SelectedOutlineStaticDragChange
+	| SelectedOutlineKeyframedDragChange;
 
 export type SelectedOutlineCropValues = Record<
 	SelectedOutlineCropFieldKey,
@@ -316,422 +290,6 @@ export const getSelectedOutlineCropDragChanges = ({
 	return changes;
 };
 
-export type SelectedOutlineScaleEdge = 'top' | 'right' | 'bottom' | 'left';
-
-type SelectedOutlineScaleEdgeInfo = {
-	readonly axis: 'x' | 'y';
-	readonly cursor: string;
-	readonly end: OutlinePoint;
-	readonly extent: number;
-	readonly normal: OutlinePoint;
-	readonly start: OutlinePoint;
-};
-
-const getScaleCursor = (normal: OutlinePoint): string => {
-	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
-	const normalizedDegrees = ((degrees % 180) + 180) % 180;
-	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
-
-	if (snappedDegrees === 0 || snappedDegrees === 180) {
-		return 'ew-resize';
-	}
-
-	if (snappedDegrees === 45) {
-		return 'nwse-resize';
-	}
-
-	if (snappedDegrees === 90) {
-		return 'ns-resize';
-	}
-
-	return 'nesw-resize';
-};
-
-export const getSelectedOutlineScaleEdgeInfo = (
-	points: SelectedOutline['points'],
-	edge: SelectedOutlineScaleEdge,
-): SelectedOutlineScaleEdgeInfo | null => {
-	const [tl, tr, br, bl] = points;
-	const edgePoints = {
-		top: {start: tl, end: tr, oppositeStart: bl, oppositeEnd: br},
-		right: {start: tr, end: br, oppositeStart: tl, oppositeEnd: bl},
-		bottom: {start: bl, end: br, oppositeStart: tl, oppositeEnd: tr},
-		left: {start: tl, end: bl, oppositeStart: tr, oppositeEnd: br},
-	}[edge];
-	const edgeMidpoint = midpoint(edgePoints.start, edgePoints.end);
-	const oppositeMidpoint = midpoint(
-		edgePoints.oppositeStart,
-		edgePoints.oppositeEnd,
-	);
-	const outward = vectorBetween(oppositeMidpoint, edgeMidpoint);
-	const length = vectorLength(outward);
-
-	if (length < 0.001) {
-		return null;
-	}
-
-	return {
-		axis: edge === 'left' || edge === 'right' ? 'x' : 'y',
-		cursor: getScaleCursor(outward),
-		end: edgePoints.end,
-		extent: length,
-		normal: {x: outward.x / length, y: outward.y / length},
-		start: edgePoints.start,
-	};
-};
-
-export const getSelectedOutlineScaleDragStates = ({
-	dragTargets,
-	getDragOverrides,
-	timelinePosition,
-}: {
-	readonly dragTargets: readonly SelectedOutlineScaleDragTarget[];
-	readonly getDragOverrides: GetDragOverrides;
-	readonly timelinePosition: number;
-}): SelectedOutlineScaleDragState[] => {
-	return dragTargets.map((target) => {
-		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			scaleFieldKey
-		];
-		const sourceFrame = getKeyframeSourceFrame({
-			displayFrame: timelinePosition,
-			keyframeDisplayOffset: target.keyframeDisplayOffset,
-			keyframePlaybackRate: target.keyframePlaybackRate,
-			propStatus: target.propStatus,
-		});
-		const effectiveValue = Internals.getEffectiveVisualModeValue({
-			propStatus: target.propStatus,
-			dragOverrideValue,
-			defaultValue: target.fieldDefault,
-			frame: getKeyframeLocalFrame(sourceFrame, target.propStatus),
-			shouldResortToDefaultValueIfUndefined: true,
-		});
-		const [startX, startY, startZ] =
-			NoReactInternals.parseScaleValue(effectiveValue);
-
-		return {
-			defaultValue:
-				target.fieldDefault !== undefined
-					? JSON.stringify(target.fieldDefault)
-					: null,
-			key: Internals.makeSequencePropsSubscriptionKey(target.nodePath),
-			sourceFrame,
-			startX,
-			startY,
-			startZ,
-			target,
-		};
-	});
-};
-
-export const getSelectedOutlineScaleDragValues = ({
-	axis,
-	dragStates,
-	scaleFactor,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly dragStates: readonly SelectedOutlineScaleDragState[];
-	readonly scaleFactor: number;
-}): Map<string, number | string> => {
-	return new Map(
-		dragStates.map((dragState) => {
-			const min = dragState.target.fieldSchema.min ?? -Infinity;
-			const max = dragState.target.fieldSchema.max ?? Infinity;
-			const decimalPlaces = getTimelineDisplayDecimalPlaces({
-				defaultDecimalPlaces: 3,
-				step: dragState.target.fieldSchema.step,
-			});
-			const baseX = dragState.startX;
-			const baseY = dragState.startY;
-			const newValue = (axis === 'x' ? baseX : baseY) * scaleFactor;
-			const [rawX, rawY] = dragState.target.linked
-				? getLinkedScale({
-						axis,
-						newValue,
-						baseX,
-						baseY,
-						min,
-						max,
-					})
-				: axis === 'x'
-					? [clamp(newValue, min, max), baseY]
-					: [baseX, clamp(newValue, min, max)];
-			const x = roundToDecimalPlaces(rawX, decimalPlaces);
-			const y = roundToDecimalPlaces(rawY, decimalPlaces);
-
-			return [
-				dragState.key,
-				NoReactInternals.serializeScaleValue([x, y, dragState.startZ]),
-			];
-		}),
-	);
-};
-
-export const getSelectedOutlineScaleDragChanges = ({
-	dragStates,
-	lastValues,
-}: {
-	readonly dragStates: readonly SelectedOutlineScaleDragState[];
-	readonly lastValues: ReadonlyMap<string, number | string>;
-}): SelectedOutlineDragChange[] => {
-	const changes: SelectedOutlineDragChange[] = [];
-
-	for (const dragState of dragStates) {
-		const value = lastValues.get(dragState.key);
-		if (value === undefined) {
-			continue;
-		}
-
-		if (dragState.target.propStatus.status === 'keyframed') {
-			const startValue = NoReactInternals.serializeScaleValue([
-				dragState.startX,
-				dragState.startY,
-				dragState.startZ,
-			]);
-			if (value === startValue) {
-				continue;
-			}
-
-			changes.push({
-				type: 'keyframed',
-				fileName: dragState.target.nodePath.absolutePath,
-				nodePath: dragState.target.nodePath,
-				fieldKey: scaleFieldKey,
-				sourceFrame: dragState.sourceFrame,
-				value,
-				schema: dragState.target.schema,
-			});
-			continue;
-		}
-
-		const stringifiedValue = JSON.stringify(value);
-		const shouldSave =
-			stringifiedValue !==
-				JSON.stringify(dragState.target.propStatus.codeValue) &&
-			!(
-				dragState.defaultValue === stringifiedValue &&
-				dragState.target.propStatus.codeValue === undefined
-			);
-
-		if (!shouldSave) {
-			continue;
-		}
-
-		changes.push({
-			type: 'static',
-			fileName: dragState.target.nodePath.absolutePath,
-			nodePath: dragState.target.nodePath,
-			fieldKey: scaleFieldKey,
-			value,
-			defaultValue: dragState.defaultValue,
-			schema: dragState.target.schema,
-		});
-	}
-
-	return changes;
-};
-
-export const getSelectedOutlineRotationDragStates = ({
-	dragTargets,
-	getDragOverrides,
-	timelinePosition,
-}: {
-	readonly dragTargets: readonly SelectedOutlineRotationDragTarget[];
-	readonly getDragOverrides: GetDragOverrides;
-	readonly timelinePosition: number;
-}): SelectedOutlineRotationDragState[] => {
-	return dragTargets.map((target) => {
-		const dragOverrideValue = (getDragOverrides(target.nodePath) ?? {})[
-			rotateFieldKey
-		];
-		const sourceFrame = getKeyframeSourceFrame({
-			displayFrame: timelinePosition,
-			keyframeDisplayOffset: target.keyframeDisplayOffset,
-			keyframePlaybackRate: target.keyframePlaybackRate,
-			propStatus: target.propStatus,
-		});
-		const effectiveValue = Internals.getEffectiveVisualModeValue({
-			propStatus: target.propStatus,
-			dragOverrideValue,
-			defaultValue: target.fieldDefault,
-			frame: getKeyframeLocalFrame(sourceFrame, target.propStatus),
-			shouldResortToDefaultValueIfUndefined: true,
-		});
-		const startValue = String(effectiveValue ?? '0deg');
-
-		return {
-			defaultValue:
-				target.fieldDefault !== undefined
-					? JSON.stringify(target.fieldDefault)
-					: null,
-			key: Internals.makeSequencePropsSubscriptionKey(target.nodePath),
-			sourceFrame,
-			startDegrees: parseCssRotationToDegrees(startValue),
-			startRotation: parseCssRotationToEuler(startValue),
-			startValue,
-			target,
-		};
-	});
-};
-
-export const getSelectedOutline3DRotationDragValues = ({
-	dragStates,
-	rotationXDeltaDegrees,
-	rotationYDeltaDegrees,
-}: {
-	readonly dragStates: readonly SelectedOutlineRotationDragState[];
-	readonly rotationXDeltaDegrees: number;
-	readonly rotationYDeltaDegrees: number;
-}): Map<string, string> => {
-	return new Map(
-		dragStates.map((dragState) => {
-			const decimalPlaces = Math.max(
-				6,
-				getTimelineDisplayDecimalPlaces({
-					defaultDecimalPlaces: 1,
-					step: dragState.target.fieldSchema.step,
-				}),
-			);
-			const {startRotation} = dragState;
-
-			return [
-				dragState.key,
-				serializeCssRotationFromEuler({
-					rotation: [
-						startRotation[0] + rotationXDeltaDegrees,
-						startRotation[1] + rotationYDeltaDegrees,
-						startRotation[2],
-					],
-					decimalPlaces,
-				}),
-			];
-		}),
-	);
-};
-
-export const getSelectedOutlineRotationDragValues = ({
-	dragStates,
-	rotationDeltaDegrees,
-}: {
-	readonly dragStates: readonly SelectedOutlineRotationDragState[];
-	readonly rotationDeltaDegrees: number;
-}): Map<string, string> => {
-	return new Map(
-		dragStates.map((dragState) => {
-			const decimalPlaces = getTimelineDisplayDecimalPlaces({
-				defaultDecimalPlaces: 1,
-				step: dragState.target.fieldSchema.step,
-			});
-			const {startRotation} = dragState;
-			if (dragState.target.transform3DMode) {
-				return [
-					dragState.key,
-					serializeCssRotationFromEuler({
-						rotation: [
-							startRotation[0],
-							startRotation[1],
-							startRotation[2] + rotationDeltaDegrees,
-						],
-						decimalPlaces: Math.max(6, decimalPlaces),
-					}),
-				];
-			}
-
-			return [
-				dragState.key,
-				serializeCssRotation(
-					dragState.startDegrees + rotationDeltaDegrees,
-					decimalPlaces,
-				),
-			];
-		}),
-	);
-};
-
-export const selectedOutlineRotationSnapStepDegrees = 15;
-
-export const snapSelectedOutlineRotationDeltaDegrees = ({
-	dragStates,
-	rotationDeltaDegrees,
-}: {
-	readonly dragStates: readonly SelectedOutlineRotationDragState[];
-	readonly rotationDeltaDegrees: number;
-}) => {
-	const anchor = dragStates[0];
-	if (anchor === undefined) {
-		return rotationDeltaDegrees;
-	}
-
-	const startDegrees = anchor.startRotation[2];
-	return (
-		Math.round(
-			(startDegrees + rotationDeltaDegrees) /
-				selectedOutlineRotationSnapStepDegrees,
-		) *
-			selectedOutlineRotationSnapStepDegrees -
-		startDegrees
-	);
-};
-
-export const getSelectedOutlineRotationDragChanges = ({
-	dragStates,
-	lastValues,
-}: {
-	readonly dragStates: readonly SelectedOutlineRotationDragState[];
-	readonly lastValues: ReadonlyMap<string, string>;
-}): SelectedOutlineDragChange[] => {
-	const changes: SelectedOutlineDragChange[] = [];
-
-	for (const dragState of dragStates) {
-		const value = lastValues.get(dragState.key);
-		if (value === undefined) {
-			continue;
-		}
-
-		if (dragState.target.propStatus.status === 'keyframed') {
-			const {startValue} = dragState;
-			if (value === startValue) {
-				continue;
-			}
-
-			changes.push({
-				type: 'keyframed',
-				fileName: dragState.target.nodePath.absolutePath,
-				nodePath: dragState.target.nodePath,
-				fieldKey: rotateFieldKey,
-				sourceFrame: dragState.sourceFrame,
-				value,
-				schema: dragState.target.schema,
-			});
-			continue;
-		}
-
-		const stringifiedValue = JSON.stringify(value);
-		const shouldSave =
-			value !== dragState.target.propStatus.codeValue &&
-			!(
-				dragState.defaultValue === stringifiedValue &&
-				dragState.target.propStatus.codeValue === undefined
-			);
-
-		if (!shouldSave) {
-			continue;
-		}
-
-		changes.push({
-			type: 'static',
-			fileName: dragState.target.nodePath.absolutePath,
-			nodePath: dragState.target.nodePath,
-			fieldKey: rotateFieldKey,
-			value,
-			defaultValue: dragState.defaultValue,
-			schema: dragState.target.schema,
-		});
-	}
-
-	return changes;
-};
-
 export const compensateTranslateForTransformOrigin = ({
 	startTranslate,
 	deltaOrigin,
@@ -740,7 +298,7 @@ export const compensateTranslateForTransformOrigin = ({
 }: {
 	readonly startTranslate: readonly [number, number];
 	readonly deltaOrigin: readonly [number, number];
-	readonly rotation: ParsedCssRotation;
+	readonly rotation: ParsedRotation;
 	readonly scale: readonly [number, number, number];
 }): readonly [number, number] => {
 	const [rawAxisX, rawAxisY, rawAxisZ] = rotation.axis;
@@ -852,21 +410,23 @@ export const getSelectedOutlineTransformOriginDragChanges = ({
 		return {staticChanges, keyframedChanges};
 	}
 
-	const nextTranslate = parseTranslate(translate);
+	const nextTranslate = parseEditorTranslate(translate);
 	const deltaTranslateX = nextTranslate[0] - startTranslate[0];
 	const deltaTranslateY = nextTranslate[1] - startTranslate[1];
 	for (const keyframe of target.translatePropStatus.keyframes) {
-		const keyframeTranslate = parseTranslate(String(keyframe.value));
+		const keyframeTranslate = parseEditorTranslate(String(keyframe.value));
 		keyframedChanges.push({
 			fileName: target.nodePath.absolutePath,
 			nodePath: target.nodePath,
 			fieldKey: translateFieldKey,
 			sourceFrame: keyframe.frame,
-			value: serializeTranslate([
-				keyframeTranslate[0] + deltaTranslateX,
-				keyframeTranslate[1] + deltaTranslateY,
-				keyframeTranslate[2],
-			]),
+			value: serializeEditorTranslate({
+				translate: [
+					keyframeTranslate[0] + deltaTranslateX,
+					keyframeTranslate[1] + deltaTranslateY,
+					keyframeTranslate[2],
+				],
+			}),
 			schema: target.schema,
 		});
 	}

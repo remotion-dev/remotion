@@ -3,7 +3,10 @@ import {findProjectFile} from './internals';
 import {type NodeReference} from './node-references';
 import {findJsxElementAtNodePath} from './sequence-props';
 import {getReadOnlySourceSnapshot} from './sequence-props-snapshot';
-import {findEffectsAttr} from './sequence-props/can-update-effect-props';
+import {
+	findEffectsAttr,
+	getEffectsSource,
+} from './sequence-props/can-update-effect-props';
 
 export type EffectReference = NodeReference & {effectIndex: number};
 
@@ -22,29 +25,18 @@ export const getEffectSource = ({
 		throw new Error('Could not find the JSX node');
 	}
 
-	const attr = findEffectsAttr(jsx.attributes);
-	const lastSpread = jsx.attributes
-		.map((attribute) => attribute.type === 'JSXSpreadAttribute')
-		.lastIndexOf(true);
-	if (
-		lastSpread !== -1 &&
-		attr !== null &&
-		jsx.attributes.indexOf(attr) < lastSpread
-	) {
+	const effectsSource = getEffectsSource(jsx.attributes);
+	if (effectsSource === 'overridden-by-spread') {
 		throw new Error(
 			'Cannot edit effects that may be overridden by a JSX spread',
 		);
 	}
 
-	const value = attr?.value;
-	if (
-		attr &&
-		(value?.type !== 'JSXExpressionContainer' ||
-			value.expression.type !== 'ArrayExpression')
-	) {
+	if (effectsSource === 'effects-not-inline') {
 		throw new Error('Effects must be an inline array');
 	}
 
+	const value = findEffectsAttr(jsx.attributes)?.value;
 	const length =
 		value?.type === 'JSXExpressionContainer' &&
 		value.expression.type === 'ArrayExpression'

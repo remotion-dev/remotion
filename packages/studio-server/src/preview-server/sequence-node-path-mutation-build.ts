@@ -102,7 +102,7 @@ export const trackSequenceNodePathMutationBuilds = (
 				};
 				state.order = next;
 				files.set(file, state);
-				// Precompose broadcasts after writing; most structural edits broadcast first.
+				// Precompose and history replays broadcast after the source writes.
 				const written = writesThisTurn.get(file);
 				if (written !== undefined)
 					queueMicrotask(() => {

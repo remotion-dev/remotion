@@ -193,13 +193,31 @@ export class CanvasPool {
 			}
 
 			case 'webgl2': {
+				const messages: string[] = [];
+				const onCreationError = (event: Event) => {
+					const {statusMessage} = event as WebGLContextEvent;
+					if (event.isTrusted && statusMessage) {
+						messages.push(statusMessage);
+					}
+				};
+
+				canvas.addEventListener('webglcontextcreationerror', onCreationError);
 				const ctx = canvas.getContext('webgl2', {
 					premultipliedAlpha: true,
 					alpha: true,
 					preserveDrawingBuffer: true,
 				});
+				canvas.removeEventListener(
+					'webglcontextcreationerror',
+					onCreationError,
+				);
 				if (!ctx) {
-					throw createWebGL2ContextError('effects');
+					const error = createWebGL2ContextError('effects');
+					if (messages.length > 0) {
+						error.message += ` Browser reported "${messages.join(' | ')}".`;
+					}
+
+					throw error;
 				}
 
 				canvas.addEventListener('webglcontextlost', () => {

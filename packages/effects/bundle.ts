@@ -68,6 +68,7 @@ const effectEntrypoints = [
 	'src/radial-wipe.ts',
 	'src/rain-fall.ts',
 	'src/region-blur.ts',
+	'src/repeating-linear-gradient.ts',
 	'src/rings.ts',
 	'src/saturation.ts',
 	'src/scanlines.ts',

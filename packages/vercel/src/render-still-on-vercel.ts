@@ -1,6 +1,11 @@
+import {LicensingInternals} from '@remotion/licensing';
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
-import {REMOTION_SANDBOX_BUNDLE_DIR} from './internals/add-bundle';
+import {
+	getSandboxOutputPath,
+	REMOTION_SANDBOX_BUNDLE_DIR,
+	SANDBOX_DIR,
+} from './internals/sandbox-paths';
 import type {
 	ChromiumOptions,
 	LogLevel,
@@ -14,7 +19,7 @@ export async function renderStillOnVercel({
 	compositionId,
 	inputProps,
 	onProgress,
-	outputFile = '/tmp/still.png',
+	outputFile: requestedOutputFile = '/tmp/still.png',
 	frame = 0,
 	imageFormat = 'png',
 	jpegQuality = 80,
@@ -28,7 +33,6 @@ export async function renderStillOnVercel({
 	preferredEffectBackend,
 	offthreadVideoThreads,
 	licenseKey,
-	isProduction,
 }: {
 	sandbox: Sandbox;
 	compositionId: string;
@@ -47,16 +51,23 @@ export async function renderStillOnVercel({
 	mediaCacheSizeInBytes?: number | null;
 	preferredEffectBackend?: PreferredEffectBackend;
 	offthreadVideoThreads?: number | null;
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
 	licenseKey?: string | null;
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
 	isProduction?: boolean;
 }): Promise<{sandboxFilePath: string; contentType: string}> {
-	const serveUrl = `/vercel/sandbox/${REMOTION_SANDBOX_BUNDLE_DIR}`;
+	LicensingInternals.logDeprecatedStillRenderLicenseKey({
+		licenseKey: licenseKey ?? null,
+		api: 'renderStillOnVercel()',
+		option: 'licenseKey',
+		logLevel,
+	});
 
 	const renderConfig = {
-		serveUrl,
+		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
-		output: outputFile,
+		output: requestedOutputFile,
 		frame,
 		imageFormat,
 		jpegQuality,
@@ -69,14 +80,16 @@ export async function renderStillOnVercel({
 		mediaCacheSizeInBytes: mediaCacheSizeInBytes ?? null,
 		preferredEffectBackend: preferredEffectBackend ?? 'auto',
 		offthreadVideoThreads: offthreadVideoThreads ?? null,
-		licenseKey: licenseKey ?? null,
-		isProduction: isProduction ?? null,
+		// Older sandbox scripts use null to skip usage reporting.
+		licenseKey: null,
+		isProduction: null,
 		chromeMode: 'headless-shell',
 		browserExecutable: null,
 		binariesDirectory: null,
 	};
 
 	const renderCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['render-still.mjs', JSON.stringify(renderConfig)],
 		detached: true,
@@ -114,5 +127,8 @@ export async function renderStillOnVercel({
 		throw new Error(`Render still failed: ${stderr} ${stdout}`);
 	}
 
-	return {sandboxFilePath: outputFile, contentType};
+	return {
+		sandboxFilePath: getSandboxOutputPath(sandbox, requestedOutputFile),
+		contentType,
+	};
 }

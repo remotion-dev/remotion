@@ -1,7 +1,14 @@
-import type {CanvasContent} from 'remotion';
 import {staticFile} from 'remotion';
 import {addAssetCacheBust} from './add-asset-cache-bust';
-import {getPreviewFileType} from './get-preview-file-type';
+import {getStaticAsset} from './detect-asset';
+import {
+	getAssetPreviewType,
+	getCanvasFileName,
+	getPreviewFileType,
+	type AssetFileType,
+	type FileContent,
+} from './get-preview-file-type';
+import {getTabKey} from './get-tab-key';
 import type {Dimensions} from './is-current-selected-still';
 import {getEncodedOutputPath} from './output-path';
 import {
@@ -17,16 +24,6 @@ export const getRenderOutputSrc = (path: string): string => {
 	return remotion_outputsBase + getEncodedOutputPath(path);
 };
 
-const getSrcFromCanvasContent = (
-	canvasContent: CanvasContent & {type: 'asset' | 'output'},
-) => {
-	if (canvasContent.type === 'asset') {
-		return staticFile(canvasContent.asset);
-	}
-
-	return getRenderOutputSrc(canvasContent.path);
-};
-
 export type AssetMetadata =
 	| {
 			type: 'not-found';
@@ -37,9 +34,10 @@ export type AssetMetadata =
 	  }
 	| {
 			type: 'found';
+			fileType: AssetFileType;
 			size: number;
 			dimensions: Dimensions | 'none' | null;
-			fetchedAt: number;
+			src: string;
 			mediaMetadata: MediaMetadata | null;
 	  };
 
@@ -47,11 +45,10 @@ export const getAssetPreviewMetadata = ({
 	canvasContent,
 	metadata,
 }: {
-	canvasContent: CanvasContent;
+	canvasContent: FileContent;
 	metadata: AssetMetadata;
 }) => {
 	if (
-		canvasContent.type !== 'asset' ||
 		metadata.type !== 'found' ||
 		metadata.mediaMetadata === null ||
 		!Number.isFinite(metadata.mediaMetadata.duration) ||
@@ -60,7 +57,7 @@ export const getAssetPreviewMetadata = ({
 		return null;
 	}
 
-	const fileType = getPreviewFileType(canvasContent.asset);
+	const {fileType} = metadata;
 	if (fileType !== 'audio' && fileType !== 'video') {
 		return null;
 	}
@@ -81,11 +78,9 @@ export const getAssetPreviewMetadata = ({
 			: getMediaDurationInFrames(duration, fps);
 
 	return {
-		asset: canvasContent.asset,
-		src: addAssetCacheBust({
-			src: staticFile(canvasContent.asset),
-			fetchedAt: metadata.fetchedAt,
-		}),
+		content: canvasContent,
+		id: getTabKey(canvasContent),
+		src: metadata.src,
 		width: dimensions.width,
 		height: dimensions.height,
 		fps,
@@ -100,39 +95,43 @@ export const getAssetPreviewMetadata = ({
 	};
 };
 
-export const getAssetMetadata = async (
-	canvasContent: CanvasContent,
-	addTime: boolean,
-): Promise<AssetMetadata> => {
-	if (canvasContent.type === 'output-blob') {
-		return {
-			type: 'found',
-			size: canvasContent.sizeInBytes,
-			dimensions: {width: canvasContent.width, height: canvasContent.height},
-			fetchedAt: Date.now(),
-			mediaMetadata: null,
-		};
-	}
-
-	if (canvasContent.type === 'composition') {
-		throw new Error('cannot get dimensions for composition');
-	}
-
+export const getAssetMetadata = async ({
+	canvasContent,
+	addTime,
+	signal,
+}: {
+	canvasContent: FileContent;
+	addTime: boolean;
+	signal: AbortSignal;
+}): Promise<AssetMetadata> => {
 	try {
-		const src = getSrcFromCanvasContent(canvasContent);
-		const listedStaticFile =
-			canvasContent.type === 'asset'
-				? window.remotion_staticFiles.find(
-						(file) => file.name === canvasContent.asset && file.src === src,
-					)
-				: null;
-		let size = listedStaticFile?.sizeInBytes ?? null;
+		let src: string;
+		let size: number | null = null;
+		if (canvasContent.type === 'output-blob') {
+			const blob = await canvasContent.getBlob();
+			signal.throwIfAborted();
+			src = URL.createObjectURL(blob);
+			signal.addEventListener('abort', () => URL.revokeObjectURL(src), {
+				once: true,
+			});
+			size = canvasContent.sizeInBytes;
+		} else if (canvasContent.type === 'asset') {
+			src = staticFile(canvasContent.asset);
+			const file = window.remotion_staticFiles.find(
+				(f) => f.name === canvasContent.asset && f.src === src,
+			);
+			size = file?.sizeInBytes ?? null;
+		} else {
+			src = getRenderOutputSrc(canvasContent.path);
+		}
+
 		let fetchedAt = Date.now();
 
 		if (size === null) {
 			const file = await fetch(src, {
 				method: 'HEAD',
 				cache: 'no-store',
+				signal,
 			});
 
 			if (file.status === 404) {
@@ -160,12 +159,20 @@ export const getAssetMetadata = async (
 
 		const srcWithTime = addTime ? addAssetCacheBust({fetchedAt, src}) : src;
 
-		const fileType = getPreviewFileType(
-			canvasContent.type === 'asset' ? canvasContent.asset : src,
-		);
+		const detected =
+			canvasContent.type === 'asset'
+				? await getStaticAsset(canvasContent.asset)
+				: null;
+		signal.throwIfAborted();
+		const fileType =
+			canvasContent.type === 'asset'
+				? getAssetPreviewType(canvasContent.asset, detected?.assetType ?? null)
+				: getPreviewFileType(getCanvasFileName(canvasContent));
 
 		if (fileType === 'video' || fileType === 'audio') {
-			const mediaMetadata = await getMediaMetadata(srcWithTime);
+			const mediaMetadata = detected
+				? detected.mediaMetadata
+				: await getMediaMetadata(srcWithTime);
 			if (mediaMetadata === null) {
 				throw new Error(`Could not read media metadata for ${src}`);
 			}
@@ -174,10 +181,22 @@ export const getAssetMetadata = async (
 			const height = mediaMetadata.height ?? 1080;
 			return {
 				type: 'found',
+				fileType,
 				size,
 				dimensions: {width, height},
-				fetchedAt,
+				src: srcWithTime,
 				mediaMetadata,
+			};
+		}
+
+		if (canvasContent.type === 'output-blob') {
+			return {
+				type: 'found',
+				fileType,
+				size,
+				dimensions: {width: canvasContent.width, height: canvasContent.height},
+				src,
+				mediaMetadata: null,
 			};
 		}
 
@@ -187,9 +206,10 @@ export const getAssetMetadata = async (
 				img.onload = () => {
 					resolve({
 						type: 'found',
+						fileType,
 						size,
 						dimensions: {width: img.width, height: img.height},
-						fetchedAt,
+						src: srcWithTime,
 						mediaMetadata: null,
 					});
 				};
@@ -205,9 +225,10 @@ export const getAssetMetadata = async (
 
 		return {
 			type: 'found',
+			fileType,
 			dimensions: 'none',
 			size,
-			fetchedAt,
+			src: srcWithTime,
 			mediaMetadata: null,
 		};
 	} catch (err) {

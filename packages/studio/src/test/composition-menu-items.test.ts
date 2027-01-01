@@ -328,8 +328,8 @@ test('interactive composition context menus list GitHub as an alternative', () =
 				installedCodingAgents: [
 					{
 						id: 'cursor',
-						name: 'Cursor',
-						nameWithType: 'Cursor Agent',
+						name: 'Grok Build',
+						nameWithType: 'Grok Build Agent',
 					},
 				],
 				installedGitClients: [],
@@ -340,7 +340,7 @@ test('interactive composition context menus list GitHub as an alternative', () =
 				runningEditors: null,
 				installedEditors: [
 					{id: 'vscode', name: 'Code', nameWithType: 'Code'},
-					{id: 'cursor', name: 'Cursor', nameWithType: 'Cursor Editor'},
+					{id: 'cursor', name: 'Grok Build', nameWithType: 'Grok Build Editor'},
 				],
 			},
 			onConfigureApps: () => undefined,
@@ -397,10 +397,10 @@ test('interactive composition context menus list GitHub as an alternative', () =
 		() => undefined,
 	);
 	expect(searchResults.map((result) => result.title)).toContain(
-		'Composition: Open in Cursor',
+		'Composition: Open in Grok Build',
 	);
 	expect(searchResults.map((result) => result.title)).toContain(
-		'Component: Open in Cursor',
+		'Component: Open in Grok Build',
 	);
 
 	const mobileSearchResults = makeSearchResults(
@@ -432,6 +432,6 @@ test('interactive composition context menus list GitHub as an alternative', () =
 		() => undefined,
 	);
 	expect(mobileSearchResults.map((result) => result.title)).toContain(
-		'Composition: Open in Cursor',
+		'Composition: Open in Grok Build',
 	);
 });

@@ -48,50 +48,62 @@ test('in preview, should properly buffer and draw frames', async (t) => {
 		getEffects: () => [],
 		getEffectChainState: () => null,
 		maxCanvasSinkFrameSize: null,
+		getCatchesUp: () => false,
+		getIsPlaying: () => false,
 	});
 
 	const nonceManager = makeNonceManager();
 
-	await manager.startVideoIterator(0, nonceManager.createAsyncOperation());
+	await manager.startVideoIterator({
+		localFrame: 0,
+		time: 0,
+		nonce: nonceManager.createAsyncOperation(),
+		seekRevision: 0,
+		catchUp: false,
+	});
 	await manager.seek({
+		localFrame: 0.9,
 		newTime: 0.03,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
+		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 30,
 		newTime: 1,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
+		seekRevision: 0,
 	});
 	await manager.seek({
+		localFrame: 60,
 		newTime: 2,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
+		seekRevision: 0,
 	});
 
 	const iteratorsCreated = manager.getVideoIteratorsCreated();
 	expect(iteratorsCreated).toBe(1);
 
 	await manager.seek({
+		localFrame: 135,
 		newTime: 4.5,
-		continuousPlayback: null,
+		continuousPlayback: false,
 		nonce: nonceManager.createAsyncOperation(),
 		fps: 30,
-		playbackRate: 1,
 		isPlaying: false,
+		seekRevision: 0,
 	});
 
-	const iteratorsCreated2 = manager.getVideoIteratorsCreated();
-	expect(iteratorsCreated2).toBe(2);
+	// The 4.5s seek still uses the first keyframe, which starts at 4.045s.
+	expect(manager.getVideoIteratorsCreated()).toBe(1);
 
 	manager.destroy();
 });
@@ -108,6 +120,7 @@ test('same goes for audio', async () => {
 	}
 
 	const manager = audioIteratorManager({
+		getTiming: () => null,
 		getIsPlaying: () => true,
 		audioTrack,
 		delayPlaybackHandleIfNotPremounting: () => ({

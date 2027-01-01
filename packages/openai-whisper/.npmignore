@@ -1,6 +1,6 @@
 dist/test
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 .env
 .turbo
 src

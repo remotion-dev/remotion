@@ -7,7 +7,7 @@ import {
 import {
 	createElement,
 	staticFileValue,
-	type CodemodElement,
+	CodemodElement,
 } from './codemod-element';
 import type {CodemodValue} from './codemod-value';
 import {formatTranslateValue} from './insert-jsx-element';
@@ -54,21 +54,73 @@ const toCodemodValue = (value: unknown): CodemodValue => {
 	return value as CodemodValue;
 };
 
+export const createMarkerElement = ({
+	from,
+	durationInFrames,
+	name,
+	children,
+	color,
+}: {
+	from: number;
+	durationInFrames: number;
+	name: string | null;
+	children: string | null;
+	color: string | null;
+}) => {
+	if (typeof from !== 'number' || !Number.isFinite(from)) {
+		throw new Error('from must be a finite number');
+	}
+
+	if (!Number.isInteger(durationInFrames) || durationInFrames < 1) {
+		throw new Error('durationInFrames must be a positive integer');
+	}
+
+	if (name !== null && typeof name !== 'string') {
+		throw new Error('name must be a string or null');
+	}
+
+	if (children !== null && typeof children !== 'string') {
+		throw new Error('children must be a string or null');
+	}
+
+	if (color !== null && (typeof color !== 'string' || color.trim() === '')) {
+		throw new Error('color must be a non-empty string or null');
+	}
+
+	return createElement({
+		component: 'Marker',
+		supportsTiming: false,
+		importPath: 'remotion',
+		children: children ? [children] : [],
+		props: {
+			from,
+			...(durationInFrames === 1 ? {} : {durationInFrames}),
+			...(name === null ? {} : {name}),
+			...(color === null ? {} : {color}),
+		},
+	});
+};
+
 /**
- * Translates a Studio insertion request for text, a solid, asset or component into
- * an element for `addElement()`. SVG markup and compositions keep using the
- * dedicated insertion pipeline.
+ * Translates a Studio insertion request for text, a solid, asset, component or
+ * marker into an element for `addElement()`. SVG markup and compositions keep using
+ * the dedicated insertion pipeline.
  */
 export const createElementFromInsertable = ({
 	element,
 	from,
 	wrapInSequence,
+	trackTiming,
 }: {
-	element: InsertableCompositionElement;
+	element: InsertableCompositionElement | CodemodElement;
 	from: number | null;
 	wrapInSequence: InsertableSequenceWrapper | null;
+	trackTiming: {from: number; durationInFrames: number} | null;
 }): CodemodElement => {
-	if (element.type === 'svg' || element.type === 'composition') {
+	if (
+		!(element instanceof CodemodElement) &&
+		(element.type === 'svg' || element.type === 'composition')
+	) {
 		throw new Error(`Cannot describe a ${element.type} as an element`);
 	}
 
@@ -76,44 +128,54 @@ export const createElementFromInsertable = ({
 		throw new Error('from must be a non-negative integer');
 	}
 
+	const position = element instanceof CodemodElement ? null : element.position;
 	if (
-		element.position !== null &&
-		(!Number.isFinite(element.position.x) ||
-			!Number.isFinite(element.position.y))
+		position !== null &&
+		(!Number.isFinite(position.x) || !Number.isFinite(position.y))
 	) {
 		throw new Error('Position must be finite');
 	}
 
-	// A timed solid gets its own Sequence; other elements carry `from` themselves
-	// unless the caller asks for a wrapper.
-	const sequence =
-		element.type === 'solid' && from !== null
-			? {
-					dimensions: null,
-					durationInFrames: null,
-					from,
-					name: null,
-					position: element.position,
-				}
-			: wrapInSequence;
-	const positioned = sequence === null;
+	const needsTimingWrapper =
+		'supportsTiming' in element &&
+		!element.supportsTiming &&
+		(from !== null || trackTiming !== null);
+	const positioned = wrapInSequence === null && !needsTimingWrapper;
+	const timing: Record<string, number> = from === null ? {} : {from};
 
 	let inner: CodemodElement;
-	if (element.type === 'track') {
+	if (element instanceof CodemodElement) {
+		inner =
+			from !== null && element.supportsTiming
+				? element.withProp('from', from)
+				: element;
+	} else if (element.type === 'track') {
 		inner = createElement({
 			component: 'Track',
+			supportsTiming: true,
 			importPath: 'remotion',
-			props: from === null ? {} : {from},
+			props: timing,
+		});
+	} else if (element.type === 'marker') {
+		inner = createMarkerElement({
+			from: from ?? 0,
+			durationInFrames: element.durationInFrames ?? 1,
+			name: element.name,
+			children: element.children,
+			color: element.color,
 		});
 	} else if (element.type === 'solid') {
 		inner = createElement({
 			component: 'Solid',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {
 				width: element.width,
 				height: element.height,
 				color: 'gray',
-				style: getPositionStyle(element.position),
+				...(trackTiming === null ? {} : {name: 'Solid'}),
+				...timing,
+				...(positioned ? {style: getPositionStyle(element.position)} : {}),
 			},
 		});
 	} else if (element.type === 'text') {
@@ -131,11 +193,12 @@ export const createElementFromInsertable = ({
 
 		inner = createElement({
 			component: 'Interactive.Div',
+			supportsTiming: true,
 			importPath: 'remotion',
 			importName: 'Interactive',
 			props: {
 				name: 'Text',
-				...(from === null ? {} : {from}),
+				...timing,
 				style: {
 					...(positioned ? getPositionStyle(element.position) : {}),
 					fontFamily: 'sans-serif',
@@ -156,15 +219,19 @@ export const createElementFromInsertable = ({
 				: element.dimensions;
 		inner = createElement({
 			...assetComponents[element.assetType],
+			supportsTiming: true,
 			props: {
 				src:
 					element.srcType === 'remote'
 						? element.src
 						: staticFileValue(element.src),
+				...(trackTiming === null
+					? {}
+					: {name: element.src.split('/').pop() ?? element.src}),
 				...(element.assetType !== 'image' && element.durationInFrames !== null
 					? {durationInFrames: element.durationInFrames}
 					: {}),
-				...(from === null ? {} : {from}),
+				...timing,
 				...(positioned && element.assetType !== 'audio'
 					? {
 							style: {
@@ -181,7 +248,7 @@ export const createElementFromInsertable = ({
 		const props: Record<string, CodemodValue> = Object.fromEntries(
 			element.props.map((prop) => [prop.name, toCodemodValue(prop.value)]),
 		);
-		if (from !== null) {
+		if (from !== null && element.supportsTiming) {
 			props.from = from;
 		}
 
@@ -194,6 +261,7 @@ export const createElementFromInsertable = ({
 
 		inner = createElement({
 			component: element.componentName,
+			supportsTiming: element.supportsTiming,
 			importName: element.importName,
 			importPath: element.importPath,
 			props: positioned
@@ -216,12 +284,36 @@ export const createElementFromInsertable = ({
 		});
 	}
 
+	if (
+		trackTiming &&
+		inner.supportsTiming &&
+		!inner.props.loop &&
+		(inner.props.playbackRate ?? 1) === 1
+	) {
+		return inner.withProps(trackTiming);
+	}
+
+	let sequence = wrapInSequence;
+	if (sequence === null && (trackTiming || needsTimingWrapper)) {
+		sequence = {
+			dimensions: null,
+			durationInFrames: trackTiming?.durationInFrames ?? null,
+			from: trackTiming?.from ?? from,
+			name:
+				trackTiming && element instanceof CodemodElement
+					? element.component
+					: null,
+			position: needsTimingWrapper ? position : null,
+		};
+	}
+
 	if (sequence === null) {
 		return inner;
 	}
 
 	return createElement({
 		component: 'Sequence',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {
 			...(sequence.from === null ? {} : {from: sequence.from}),

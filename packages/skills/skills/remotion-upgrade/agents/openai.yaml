@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-upgrade'
-  short_description: 'Upgrade Remotion and related dependencies'
+  short_description: 'Upgrade Remotion and skills'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'

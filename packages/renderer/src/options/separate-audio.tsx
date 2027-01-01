@@ -2,7 +2,7 @@ import type {AnyRemotionOption} from './option';
 
 const DEFAULT = null;
 
-const cliFlag = 'separate-audio-to';
+const cliFlag = 'separate-audio-to' as const;
 
 export const separateAudioOption = {
 	cliFlag,

@@ -1,0 +1,82 @@
+.comparison {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: 8px;
+	user-select: none;
+}
+
+.image {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.divider {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: white;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.label {
+	position: absolute;
+	bottom: 8px;
+	border-radius: 4px;
+	padding: 2px 8px;
+	background: rgb(0 0 0 / 55%);
+	color: white;
+	font-size: 0.75rem;
+	pointer-events: none;
+}
+
+.slider {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: ew-resize;
+}
+
+.comparison:has(.slider:focus-visible) {
+	outline: 2px solid var(--ifm-color-primary);
+	outline-offset: 2px;
+}
+
+.samples {
+	display: flex;
+	gap: 8px;
+	margin: 8px 0 16px;
+}
+
+.sample {
+	width: 96px;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border: 0;
+	border-radius: 4px;
+	padding: 0;
+	background: transparent;
+	opacity: 0.6;
+}
+
+.sample[aria-pressed='true'] {
+	opacity: 1;
+	outline: 2px solid var(--ifm-color-primary);
+	outline-offset: 1px;
+}
+
+.sample img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}

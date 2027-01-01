@@ -2,21 +2,24 @@ import {CliInternals} from '@remotion/cli';
 import {LambdaClientInternals, getSites} from '@remotion/lambda-client';
 import type {LogLevel} from '@remotion/renderer';
 import {deleteSite} from '../../../api/delete-site';
-import {parsedLambdaCli} from '../../args';
+import type {LambdaCommandLine} from '../../args';
 import {getAwsRegion} from '../../get-aws-region';
 import {confirmCli} from '../../helpers/confirm';
 import {Log} from '../../log';
 
 export const SITES_RMALL_COMMAND = 'rmall';
 
-export const sitesRmallSubcommand = async (logLevel: LogLevel) => {
-	const region = getAwsRegion();
+export const sitesRmallSubcommand = async (
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
+	const region = getAwsRegion(commandLine);
 	const deployedSites = await getSites({
 		region,
 	});
 
 	const bucketName =
-		parsedLambdaCli['force-bucket-name'] ??
+		commandLine['force-bucket-name'] ??
 		(
 			await LambdaClientInternals.internalGetOrCreateBucket({
 				region,
@@ -35,7 +38,7 @@ export const sitesRmallSubcommand = async (logLevel: LogLevel) => {
 				delMessage: `Site ${site.id} in bucket ${
 					site.bucketName
 				} (${CliInternals.formatBytes(site.sizeInBytes)}): Delete? (Y/n)`,
-				allowForceFlag: true,
+				commandLine,
 			}))
 		) {
 			continue;

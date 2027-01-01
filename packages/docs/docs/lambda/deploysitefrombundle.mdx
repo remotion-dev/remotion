@@ -37,7 +37,7 @@ console.log(serveUrl, siteName);
 The bundle directory is read but not modified or deleted.
 
 :::caution
-Deploy only trusted artifacts. Symbolic links to files are followed and the target contents are uploaded. Symbolic links to directories are rejected.
+Deploy only trusted artifacts. Symbolic links to files are followed and the target contents are uploaded. Symbolic links to directories, broken symbolic links, and symbolic link cycles are rejected.
 :::
 
 The bundle must be relocatable. Bundles created using `npx remotion bundle` from v4.0.497 are relocatable by default.
@@ -170,6 +170,7 @@ The number of files that were already identical on S3.
 
 ## See also
 
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/lambda/src/api/deploy-site-from-bundle.ts)
 - [`deploySite()`](/docs/lambda/deploysite)
 - [`bundle()`](/docs/bundle)
 - [`npx remotion bundle`](/docs/cli/bundle)

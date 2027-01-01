@@ -1,7 +1,7 @@
 ---
 image: https://remotion.media/docs/generated/articles-docs-studio-open-in-editor.png
 title: Setting the default code editor
-sidebar_label: Opening in code editor
+sidebar_label: Open in code editor
 crumb: 'Remotion Studio'
 ---
 
@@ -91,6 +91,18 @@ At least one item must include `%TARGET_PATH%`. Remotion replaces these placehol
 | `%TARGET_PATH%`   | Absolute source file or project directory path. Windows editors launched through WSL receive a relative path. |
 | `%LINE_NUMBER%`   | One-based source line.                                                                                        |
 | `%COLUMN_NUMBER%` | One-based source column.                                                                                      |
+
+## Double-click action<AvailableFrom v="4.0.546" />
+
+By default, double-clicking something in Remotion Studio opens the item's source in the preferred code editor.
+To customize this, open Settings → Apps and choose a **Double-click action**:
+
+- **Open in coding agent** opens the preferred installed agent. Agents that accept a prompt receive the item's name and source location. Choose the coding agent in Settings → Apps.
+- [**Copy context for agents**](/docs/studio/referencing-items) copies text such as `Title in src/Intro.tsx:24` to the clipboard.
+
+Some exceptions: 
+- Double-clicking a [connected composition](/docs/composing) opens its timeline.  
+- Double-clicking editable text on the canvas selects it in the Inspector.  
 
 ## See also
 

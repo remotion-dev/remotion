@@ -16,11 +16,13 @@ import {NoReactInternals} from 'remotion/no-react';
 import {createBrowserStudioOperations} from '../browser-studio-operations';
 import {createBlankTemplateProject} from '../templates/blank';
 import type {VirtualProject} from '../types';
+import {replayLastHistoryEntry} from './replay-last-history-entry';
 
 const {basicCaptionsElementSource} = CodemodsInternals;
 
 const solid = createElement({
 	component: 'Solid',
+	supportsTiming: true,
 	importPath: 'remotion',
 	props: {
 		width: 1280,
@@ -108,6 +110,7 @@ test('adds a Solid at a timeline frame', () => {
 			project,
 			element: createElement({
 				component: 'Sequence',
+				supportsTiming: true,
 				importPath: 'remotion',
 				props: {
 					from: 42,
@@ -342,16 +345,25 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 
 test('splits video audio and inserts captions with remappings and undo', async () => {
 	const fileName = '/project/src/Composition.tsx';
+	const registrationFile = '/project/src/Root.tsx';
+	const registrationSource = `import {Composition} from 'remotion';
+import {Component} from './Composition';
+export const Root = () => <Composition id="Main" component={Component} width={1280} height={720} fps={30} durationInFrames={90} />;`;
 	const initialSource = `import {Video} from '@remotion/media';
-export const Component = () => <Video src="video.mp4" from={10} durationInFrames={20} volume={0.5} style={{opacity: 0.5}} />;`;
+import {Punch} from './Punch';
+export const Component = () => <Punch><Video src="video.mp4" from={10} durationInFrames={20} volume={0.5} style={{opacity: 0.5}} /></Punch>;`;
 	let currentProject: VirtualProject = {
 		rootDir: '/project',
 		entryPoint: '/project/src/index.tsx',
 		files: {
 			'/project/src/index.tsx': `import {registerRoot} from 'remotion';
-import {Root} from './Composition';
+import {Root} from './Root';
 registerRoot(Root);`,
 			[fileName]: initialSource,
+			[registrationFile]: registrationSource,
+			'/project/src/Punch.tsx': `import {Interactive} from 'remotion';
+const PunchInner = ({children}) => <div>{children}</div>;
+export const Punch = Interactive.create({Component: PunchInner, layout: 'none'});`,
 		},
 	};
 	const operations = createBrowserStudioOperations({
@@ -368,8 +380,8 @@ registerRoot(Root);`,
 	operations.subscribeToEvent((event) => events.push(event));
 	const subscription = await operations.subscribeToSequenceProps({
 		fileName: 'src/Composition.tsx',
-		line: 2,
-		column: 31,
+		line: 3,
+		column: 38,
 		nodePath: null,
 		componentIdentity: 'dev.remotion.media.Video',
 		keys: ['from', 'durationInFrames'],
@@ -390,6 +402,7 @@ registerRoot(Root);`,
 		throw new Error(result.reason);
 	}
 
+	expect(operations.getSourceHistory().undoLabel).toBe('Audio Separation');
 	const output = currentProject.files[fileName];
 	const singleLine = output.replace(/\s+/g, ' ');
 	expect(output).toContain(`import {Video, Audio} from '@remotion/media';`);
@@ -408,7 +421,7 @@ registerRoot(Root);`,
 		},
 	]);
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(currentProject.files[fileName]).toBe(initialSource);
 
@@ -417,6 +430,11 @@ registerRoot(Root);`,
 		fileName: 'src/Composition.tsx',
 		nodePath: subscription.nodePath.nodePath,
 		durationInFrames: 20,
+		composition: {
+			fileName: registrationFile,
+			existingCompositionIds: ['Main', 'CaptionedVideo'],
+			metadata: {width: 1280, height: 720, fps: 30, durationInFrames: 120},
+		},
 		captions: [
 			{
 				text: ' Hello',
@@ -441,6 +459,15 @@ registerRoot(Root);`,
 		'<BasicCaptions captions={[',
 	);
 	expect(currentProject.files[fileName]).toContain("text: ' Hello'");
+	expect(currentProject.files[fileName]).toContain(
+		'const CaptionedVideo = Interactive.create({',
+	);
+	expect(currentProject.files[fileName]).toContain(
+		'export const CaptionedVideo',
+	);
+	expect(currentProject.files[registrationFile].replace(/\s+/g, ' ')).toContain(
+		'<Composition id="CaptionedVideo2" component={CaptionedVideo} durationInFrames={120} fps={30} width={1280} height={720} />',
+	);
 	expect(events).toContainEqual({
 		type: 'sequence-node-paths-remapped',
 		mutation: captionsResult.nodePathMutation,
@@ -475,6 +502,11 @@ registerRoot(Root);`,
 		fileName: 'src/Composition.tsx',
 		nodePath: currentSubscription.nodePath.nodePath,
 		durationInFrames: 20,
+		composition: {
+			fileName: registrationFile,
+			existingCompositionIds: ['Main', 'CaptionedVideo', 'CaptionedVideo2'],
+			metadata: {width: 1280, height: 720, fps: 30, durationInFrames: 120},
+		},
 		captions: [
 			{
 				text: ' Again',
@@ -496,13 +528,14 @@ registerRoot(Root);`,
 	expect(
 		currentProject.files[fileName].match(/<BasicCaptions\b/g),
 	).toHaveLength(2);
-	expect((await operations.undo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(currentProject.files[localElementPath]).toBe(customizedSource);
 	expect(
 		currentProject.files[fileName].match(/<BasicCaptions\b/g),
 	).toHaveLength(1);
-	expect((await operations.undo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(currentProject.files[fileName]).toBe(initialSource);
+	expect(currentProject.files[registrationFile]).toBe(registrationSource);
 	expect(
 		currentProject.files['/project/src/basic-captions.element.tsx'],
 	).toBeUndefined();
@@ -707,13 +740,13 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Update from',
-		redoLabel: 'Update from again',
+		actionLabel: 'Update from',
 	});
-	expect(saveResult.canUpdate).toBe(true);
+	expect(saveResult).toMatchObject({canUpdate: true, nodePathMutation: null});
 	expect(currentProject.files[fileName]).toContain('from={15}');
 	const update = events.findLast(
 		(
@@ -732,13 +765,13 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 		codeValue: 15,
 		keyframeDisplayOffsetAdjustment: null,
 	});
-	expect(await operations.undo()).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
 		nodePathMutation: null,
 		route: null,
 	});
 	expect(currentProject.files[fileName]).toContain('from={10}');
-	expect(await operations.redo()).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'redo')).toEqual({
 		success: true,
 		nodePathMutation: null,
 		route: null,
@@ -771,18 +804,29 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				},
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Paste property',
-		redoLabel: 'Reapply property paste',
+		actionLabel: 'Paste property',
 	});
 	expect(currentProject.files[fileName]).toContain(
 		"rotate: interpolate(frame, [0, 30], ['0deg', '90deg'])",
 	);
-	expect(await operations.undo()).toEqual({
+	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
-		nodePathMutation: null,
+		nodePathMutation: expect.objectContaining({
+			files: expect.arrayContaining([
+				{
+					absolutePath: fileName,
+					remappings: expect.arrayContaining([
+						expect.objectContaining({
+							newNodePath: subscription.nodePath.nodePath,
+						}),
+					]),
+				},
+			]),
+		}),
 		route: null,
 	});
 	expect(currentProject.files[fileName]).not.toContain('style={{rotate:');
@@ -972,10 +1016,10 @@ registerRoot(Root);`,
 		},
 	]);
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(currentProject.files[fileName]).toBe(initialContents);
-	const redoResult = await operations.redo();
+	const redoResult = await replayLastHistoryEntry(operations, 'redo');
 	expect(redoResult.success).toBe(true);
 	expect(currentProject.files[fileName]).toContain(
 		'<Sequence from={15} durationInFrames={15} trimBefore={5} />',
@@ -1000,9 +1044,9 @@ const makeOperationsForProject = (project: VirtualProject) => {
 test('wraps JSX as an undoable virtual project mutation', async () => {
 	const fileName = '/project/src/Composition.tsx';
 	const compositionId = 'MyComp';
-	const initialContents = `import {AbsoluteFill} from 'remotion';
+	const initialContents = `import {Sequence} from 'remotion';
 
-export const Component = () => <AbsoluteFill><div /></AbsoluteFill>;`;
+export const Component = ({portrait}: {portrait: boolean}) => <Sequence width={portrait ? 1080 : 960} height={portrait ? 960 : 1080}><div /></Sequence>;`;
 	const project: VirtualProject = {
 		rootDir: '/project',
 		entryPoint: fileName,
@@ -1010,19 +1054,19 @@ export const Component = () => <AbsoluteFill><div /></AbsoluteFill>;`;
 	};
 	const {operations, getProject} = makeOperationsForProject(project);
 	const nodePath = getNodes({project, filePath: fileName}).find(
-		({tagName}) => tagName === 'AbsoluteFill',
+		({tagName}) => tagName === 'Sequence',
 	)?.nodePath;
 	if (!nodePath) {
-		throw new Error('Expected an AbsoluteFill node');
+		throw new Error('Expected a Sequence node');
 	}
 
 	const result = await operations.wrapNode({
+		mode: 'edit',
 		fileName,
 		compositionId,
 		nodePath,
-		wrapper: 'Sequence',
-		width: null,
-		height: null,
+		wrapper: 'HtmlInCanvasMotionBlur',
+		measuredSize: null,
 		timing: null,
 	});
 	expect(result).toMatchObject({
@@ -1032,17 +1076,23 @@ export const Component = () => <AbsoluteFill><div /></AbsoluteFill>;`;
 				compositionId,
 				absolutePath: fileName,
 				nodePath: getNodes({project: getProject(), filePath: fileName}).find(
-					({tagName}) => tagName === 'Sequence',
+					({tagName}) => tagName === 'HtmlInCanvasMotionBlur',
 				)?.nodePath,
 			},
 		},
 	});
-	expect(getProject().files[fileName]).toContain('<Sequence>');
-	expect(getProject().files[fileName]).toContain('<AbsoluteFill>');
-	expect(await operations.undo()).toMatchObject({success: true});
+	expect(getProject().files[fileName]).toContain('@remotion/motion-blur');
+	const wrapped = getProject().files[fileName];
+	expect(wrapped.match(/width=\{portrait \? 1080 : 960\}/g)).toHaveLength(2);
+	expect(wrapped.match(/height=\{portrait \? 960 : 1080\}/g)).toHaveLength(2);
+	expect(await replayLastHistoryEntry(operations, 'undo')).toMatchObject({
+		success: true,
+	});
 	expect(getProject().files[fileName]).toBe(initialContents);
-	expect(await operations.redo()).toMatchObject({success: true});
-	expect(getProject().files[fileName]).toContain('<Sequence>');
+	expect(await replayLastHistoryEntry(operations, 'redo')).toMatchObject({
+		success: true,
+	});
+	expect(getProject().files[fileName]).toBe(wrapped);
 });
 
 test('duplicates a JSX sequence as an undoable project mutation', async () => {
@@ -1127,9 +1177,13 @@ registerRoot(Root);`,
 		mutation: result.nodePathMutation,
 	});
 
-	expect(await operations.undo()).toMatchObject({success: true});
+	expect(await replayLastHistoryEntry(operations, 'undo')).toMatchObject({
+		success: true,
+	});
 	expect(getProject().files[fileName]).toBe(initialContents);
-	expect(await operations.redo()).toMatchObject({success: true});
+	expect(await replayLastHistoryEntry(operations, 'redo')).toMatchObject({
+		success: true,
+	});
 	expect(getProject().files[fileName]).toContain('name="first-copy"');
 });
 
@@ -1168,8 +1222,9 @@ registerRoot(Root);`,
 	const {operations, getProject} = makeOperationsForProject(project);
 	const precompose = (
 		nodePath: SequenceNodePath,
-		name: {compositionId: string; componentName: string} | null,
-		dryRun: boolean,
+		action:
+			| {mode: 'check'}
+			| {mode: 'edit'; name: {compositionId: string; componentName: string}},
 	) =>
 		operations.precomposeJsxNodes({
 			nodes: [{fileName: 'src/Composition.tsx', nodePath}],
@@ -1177,27 +1232,25 @@ registerRoot(Root);`,
 			compositionId: 'MyComp',
 			existingCompositionIds: ['MyComp'],
 			metadata: {width: 1280, height: 720, fps: 30, durationInFrames: 60},
-			name,
-			dryRun,
+			...action,
 		});
 
-	expect(await precompose(dynamic.nodePath, null, true)).toMatchObject({
+	expect(await precompose(dynamic.nodePath, {mode: 'check'})).toMatchObject({
 		success: true,
 		canPrecompose: false,
 		invalidName: false,
 	});
-	expect(await precompose(chartTitle.nodePath, null, true)).toMatchObject({
+	expect(await precompose(chartTitle.nodePath, {mode: 'check'})).toMatchObject({
 		success: true,
 		canPrecompose: true,
 		invalidName: false,
 		newCompositionId: 'ChartTitle',
 	});
 	expect(
-		await precompose(
-			chartTitle.nodePath,
-			{compositionId: 'title', componentName: 'Title'},
-			false,
-		),
+		await precompose(chartTitle.nodePath, {
+			mode: 'edit',
+			name: {compositionId: 'title', componentName: 'Title'},
+		}),
 	).toMatchObject({
 		success: true,
 		canPrecompose: false,
@@ -1208,11 +1261,10 @@ registerRoot(Root);`,
 	expect(getProject().files[fileName]).toBe(initialContents);
 
 	expect(
-		await precompose(
-			chartTitle.nodePath,
-			{compositionId: 'chart-title', componentName: 'ChartTitle'},
-			false,
-		),
+		await precompose(chartTitle.nodePath, {
+			mode: 'edit',
+			name: {compositionId: 'chart-title', componentName: 'ChartTitle'},
+		}),
 	).toMatchObject({
 		success: true,
 		canPrecompose: true,
@@ -1282,16 +1334,25 @@ export const Comp = () => {
 	).rejects.toThrow('Cannot move keyframe at frame 99: not found');
 	expect(getProject().files[fileName]).toBe(failedContents);
 
-	const sequenceResult = await operations.keyframes.addSequenceKeyframe({
-		fileName: 'src/Comp.tsx',
-		nodePath: subscription.nodePath,
-		key: 'style.opacity',
-		frame: 5,
-		value: '0.25',
-		schema: NoReactInternals.sequenceSchema,
+	const sequenceResult = await operations.keyframes.addKeyframes({
+		sequenceKeyframes: [
+			{
+				fileName: 'src/Comp.tsx',
+				nodePath: subscription.nodePath,
+				key: 'style.opacity',
+				frame: 5,
+				value: '0.25',
+				schema: NoReactInternals.sequenceSchema,
+			},
+		],
+		effectKeyframes: [],
+		paste: null,
 		clientId: 'browser-studio',
 	});
-	expect(sequenceResult.canUpdate).toBe(true);
+	expect(sequenceResult.results[0].props['style.opacity']).toMatchObject({
+		status: 'keyframed',
+		keyframes: [{frame: 0}, {frame: 5}, {frame: 20}],
+	});
 	expect(getProject().files[fileName]).toContain(
 		'opacity: interpolate(frame, [0, 5, 20], [0, 0.25, 1])',
 	);
@@ -1299,6 +1360,7 @@ export const Comp = () => {
 	await operations.saveSequenceProps({
 		edits: [],
 		captionPatches: [],
+		effectEdits: null,
 		addedKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',
@@ -1311,13 +1373,14 @@ export const Comp = () => {
 		],
 		movedKeyframes: null,
 		clientId: 'browser-studio',
-		undoLabel: 'Remove opacity keyframe',
-		redoLabel: 'Add opacity keyframe',
+		actionLabel: 'Add opacity keyframe',
 	});
 	expect(getProject().files[fileName]).toContain(
 		'opacity: interpolate(frame, [0, 5, 8, 20], [0, 0.25, 0.4, 1])',
 	);
-	expect(await operations.undo()).toMatchObject({success: true});
+	expect(await replayLastHistoryEntry(operations, 'undo')).toMatchObject({
+		success: true,
+	});
 	expect(getProject().files[fileName]).toBe(beforeQueuedSave);
 
 	const effectResult = await operations.keyframes.addEffectKeyframe({
@@ -1331,6 +1394,7 @@ export const Comp = () => {
 		clientId: 'browser-studio',
 	});
 	expect(effectResult).toMatchObject({canUpdate: true, effectIndex: 0});
+	expect(operations.getSourceHistory().undoLabel).toBe('Keyframe Addition');
 	expect(getProject().files[fileName]).toContain(
 		'amount: interpolate(frame, [0, 10, 20], [0.2, 0.5, 0.8])',
 	);
@@ -1370,10 +1434,12 @@ export const Comp = () => {
 	]);
 	expect(moved.results[0].props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 6}, {frame: 20}],
 	});
 	expect(moved.results[1].props.amount).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 12}, {frame: 20}],
 	});
 
@@ -1382,7 +1448,7 @@ export const Comp = () => {
 		'[0, 12, 20], [0.2, 0.5, 0.8]',
 	);
 
-	await operations.keyframes.batchUpdateKeyframeSettings({
+	const eased = await operations.keyframes.batchUpdateKeyframeSettings({
 		sequenceKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',
@@ -1412,6 +1478,20 @@ export const Comp = () => {
 		],
 		clientId: 'browser-studio',
 	});
+	expect(eased.results[0].props['style.opacity']).toMatchObject({
+		status: 'keyframed',
+		easing: [{type: 'bezier', x1: 0.42}, expect.anything()],
+	});
+	expect(eased.results[1].props.amount).toMatchObject({
+		status: 'keyframed',
+		easing: [{type: 'bezier', x2: 0.58}, expect.anything()],
+	});
+	expect(eased.results[0].sourceVersion).toMatchObject({
+		revision: expect.any(Number),
+	});
+	expect(eased.results[1].sourceVersion).toEqual(
+		eased.results[0].sourceVersion,
+	);
 	expect(getProject().files[fileName]).toContain(
 		'Easing.bezier(0.42, 0, 1, 1)',
 	);
@@ -1444,16 +1524,20 @@ export const Comp = () => {
 	});
 	expect(deleted.results[0].props['style.opacity']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 20}],
 	});
 	expect(deleted.results[1].props.amount).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [{frame: 0}, {frame: 20}],
 	});
 
 	expect(getProject().files[fileName]).not.toContain('[0, 6, 20]');
 	expect(getProject().files[fileName]).not.toContain('[0, 12, 20]');
-	expect(await operations.undo()).toMatchObject({success: true});
+	expect(await replayLastHistoryEntry(operations, 'undo')).toMatchObject({
+		success: true,
+	});
 	expect(getProject().files[fileName]).toBe(beforeDelete);
 });
 
@@ -1476,7 +1560,7 @@ test('renames a composition by resolving the file from the composition id', asyn
 		'id="RenamedComp"',
 	);
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(getProject().files['/project/src/Composition.tsx']).toContain(
 		'id="MyComp"',
@@ -1572,7 +1656,7 @@ test('creates a composition with a component file in the root file', async () =>
 		reason: 'Cannot create src/FreshComp.tsx because it already exists',
 	});
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(getProject().files['/project/src/FreshComp.tsx']).toBeUndefined();
 	expect(getProject().files['/project/src/Root.tsx']).not.toContain(
@@ -1644,7 +1728,7 @@ test('imports a Canvas Capture as an interactive composition', async () => {
 	expect(rootFile).toContain('width={1920}');
 	expect(rootFile).toContain('height={1080}');
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(getProject().files['/project/src/CanvasComp.tsx']).toBeUndefined();
 	expect(getProject().files['/project/src/Root.tsx']).not.toContain(
@@ -1761,9 +1845,9 @@ export const Root = () => {
 	expect(files[destinationFile]).toContain(
 		"import MyComponent from '../Video';",
 	);
-	expect((await operations.undo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(getProject().files).toEqual(initialFiles);
-	expect((await operations.redo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(true);
 	expect(getProject().files).toEqual(files);
 });
 
@@ -1869,7 +1953,7 @@ export const Root=()=> <Composition id="MyComp" component={Component} durationIn
 		mutation: result.nodePathMutation,
 	});
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(getProject().files[fileName]).toBe(initialContents);
 });
@@ -1918,7 +2002,7 @@ export const Root = () => {
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(
 		`defaultProps={{title: 'Updated', count: 2}}`,
 	);
@@ -1926,7 +2010,7 @@ export const Root = () => {
 		events.some((event) => event.type === 'default-props-updatable-changed'),
 	).toBe(true);
 
-	const undoResult = await operations.undo();
+	const undoResult = await replayLastHistoryEntry(operations, 'undo');
 	expect(undoResult.success).toBe(true);
 	expect(getProject().files[fileName]).toContain(
 		`defaultProps={{title: 'Hello', count: 1}}`,
@@ -1943,6 +2027,74 @@ export const Root = () => {
 		reason: 'Could not find composition "Unknown"',
 		stack: expect.any(String),
 	});
+});
+
+test('edits default props in the file that registered the composition, not in an unused file with the same ID', async () => {
+	const makeComposition = (
+		title: string,
+	) => `import {Composition} from 'remotion';
+
+const Title = (props: {title: string}) => null;
+
+export const Main = () => (
+	<Composition
+		id="Main"
+		component={Title}
+		defaultProps={{title: '${title}'}}
+		durationInFrames={60}
+		fps={30}
+		width={1280}
+		height={720}
+	/>
+);
+`;
+	const {operations, getProject} = makeOperationsForProject({
+		rootDir: '/project',
+		entryPoint: '/project/src/index.ts',
+		files: {
+			'/project/src/index.ts': `import {registerRoot} from 'remotion';
+import {Root} from './Root';
+registerRoot(Root);
+`,
+			'/project/src/Root.tsx': `import {Main} from './Video';
+
+export const Root = () => <Main />;
+`,
+			'/project/src/Archive.tsx': makeComposition('Old'),
+			'/project/src/Video.tsx': makeComposition('Hello'),
+		},
+	});
+	const symbolicatedStack = {
+		originalFileName: '/project/src/Video.tsx',
+		originalLineNumber: 6,
+		originalColumnNumber: 1,
+		originalFunctionName: 'Main',
+		originalScriptCode: null,
+	};
+
+	const subscription = await operations.subscribeToDefaultProps({
+		clientId: 'browser-studio',
+		compositionId: 'Main',
+		symbolicatedStack,
+	});
+	expect(subscription).toEqual({
+		canUpdate: true,
+		currentDefaultProps: {title: 'Hello'},
+	});
+
+	const result = await operations.updateDefaultProps({
+		compositionId: 'Main',
+		defaultProps: JSON.stringify({title: 'World'}),
+		enumPaths: [],
+		symbolicatedStack,
+	});
+	expect(result).toEqual({success: true, nodePathMutation: null});
+	expect(getProject().files['/project/src/Video.tsx']).toContain(
+		`defaultProps={{title: 'World'}}`,
+	);
+	expect(getProject().files['/project/src/Archive.tsx']).toBe(
+		makeComposition('Old'),
+	);
 });
 
 test('formats wrapped default props with spaces', async () => {
@@ -1984,7 +2136,7 @@ export const Root = () => (
 		symbolicatedStack: null,
 	});
 
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(`defaultProps={{
       title: 'A sufficiently long title to wrap the default props object',
       count: 2,
@@ -2004,14 +2156,14 @@ test('adds missing composition defaultProps and restores them through undo and r
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	const updatedFiles = getProject().files;
 	expect(updatedFiles['/project/src/Composition.tsx']).toContain(
 		'title: "Hello"',
 	);
-	expect((await operations.undo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'undo')).success).toBe(true);
 	expect(getProject().files).toEqual(initialFiles);
-	expect((await operations.redo()).success).toBe(true);
+	expect((await replayLastHistoryEntry(operations, 'redo')).success).toBe(true);
 	expect(getProject().files).toEqual(updatedFiles);
 });
 
@@ -2116,6 +2268,7 @@ export const Comp = () => (
 
 	const {effects} = operations;
 	const addResult = await effects.addEffect({
+		wrapInHtmlInCanvas: null,
 		fileName: 'src/Comp.tsx',
 		sequenceNodePath,
 		effectName: 'tint',
@@ -2128,6 +2281,7 @@ export const Comp = () => (
 	}
 
 	acceptReceipt(addResult.nodePathMutation);
+	expect(operations.getSourceHistory().undoLabel).toBe('Tint Effect Addition');
 	expect(addResult).toMatchObject({
 		success: true,
 		nodePathMutation: {mutationId: expect.any(String)},
@@ -2257,6 +2411,8 @@ export const Comp = () => (
 	});
 	expect(editResult).toMatchObject({
 		canUpdate: true,
+		sequenceNodePath,
+		nodePathMutation: null,
 		effectIndex: 1,
 		props: {amount: {status: 'static', codeValue: 0.5}},
 	});
@@ -2291,13 +2447,58 @@ export const Comp = () => (
 			},
 		],
 		clientId: 'browser-studio',
-		undoLabel: 'Undo effect edits',
-		redoLabel: 'Redo effect edits',
+		actionLabel: 'Update effect props',
 	});
+	expect(multipleEditResult.nodePathMutation).toBeNull();
 	expect(multipleEditResult.results[0]?.status).toMatchObject({
 		canUpdate: true,
 		props: {amount: {status: 'static', codeValue: 0.25}},
 	});
+
+	const amountEdit = {
+		type: 'value' as const,
+		fileName: 'src/Comp.tsx',
+		sequenceNodePath,
+		effectIndex: 2,
+		key: 'amount',
+	};
+	const resetToNullDefault = {
+		...amountEdit,
+		value: null,
+		defaultValue: null,
+		schema: {
+			amount: {type: 'number', default: null, hiddenFromList: false},
+		} satisfies InteractivitySchema,
+	};
+	const setAmount = {
+		...amountEdit,
+		value: '0.25',
+		defaultValue: '1',
+		schema: effectSchema,
+	};
+	await effects.saveEffectProps({
+		...resetToNullDefault,
+		clientId: 'browser-studio',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveMultipleEffectProps({
+		edits: [setAmount],
+		clientId: 'browser-studio',
+		actionLabel: 'Update effect props',
+	});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
+	await effects.saveMultipleEffectProps({
+		edits: [resetToNullDefault],
+		clientId: 'browser-studio',
+		actionLabel: 'Reset effect props',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveEffectProps({...setAmount, clientId: 'browser-studio'});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
 
 	events.length = 0;
 	const beforePaste = currentProject.files[fileName];
@@ -2339,7 +2540,7 @@ export const Comp = () => (
 	);
 	const afterPaste = currentProject.files[fileName];
 	const pathAfterPaste = sequenceNodePath.nodePath;
-	const undoPaste = await operations.undo();
+	const undoPaste = await replayLastHistoryEntry(operations, 'undo');
 	if (!undoPaste.success) {
 		throw new Error(undoPaste.reason);
 	}
@@ -2347,7 +2548,7 @@ export const Comp = () => (
 	acceptReceipt(undoPaste.nodePathMutation);
 	expect(currentProject.files[fileName]).toBe(beforePaste);
 	expect(sequenceNodePath.nodePath).toEqual(pathBeforePaste);
-	const redoPaste = await operations.redo();
+	const redoPaste = await replayLastHistoryEntry(operations, 'redo');
 	if (!redoPaste.success) {
 		throw new Error(redoPaste.reason);
 	}
@@ -2370,14 +2571,14 @@ export const Comp = () => (
 
 	acceptReceipt(deleted.nodePathMutation);
 	expect(currentProject.files[fileName].indexOf('tint({')).toBe(-1);
-	const undoDelete = await operations.undo();
+	const undoDelete = await replayLastHistoryEntry(operations, 'undo');
 	if (!undoDelete.success) {
 		throw new Error(undoDelete.reason);
 	}
 
 	acceptReceipt(undoDelete.nodePathMutation);
 	expect(currentProject.files[fileName]).toBe(afterPaste);
-	const redoDelete = await operations.redo();
+	const redoDelete = await replayLastHistoryEntry(operations, 'redo');
 	if (!redoDelete.success) {
 		throw new Error(redoDelete.reason);
 	}
@@ -2421,7 +2622,7 @@ export const Comp = () => (
 	expect(currentProject).toBe(afterClear);
 	expect(sourceMutationIds).toHaveLength(changesAfterClear);
 	expect(events).toEqual([]);
-	const undoClear = await operations.undo();
+	const undoClear = await replayLastHistoryEntry(operations, 'undo');
 	if (!undoClear.success) {
 		throw new Error(undoClear.reason);
 	}
@@ -2445,6 +2646,7 @@ export const Comp = () => (
 	});
 	expect(
 		await effects.addEffect({
+			wrapInHtmlInCanvas: null,
 			fileName: 'src/Comp.tsx',
 			sequenceNodePath,
 			effectName: 'unsafe',

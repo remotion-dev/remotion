@@ -21,18 +21,14 @@ import {Internals, type _InternalTypes} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {
 	CURRENT_COLOR,
-	LIGHT_TEXT,
 	TIMELINE_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_06,
 } from '../helpers/colors';
+import {getRelativeFileLocation} from '../helpers/format-file-location';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
 	HOVER_GROUP_CLASS_NAME,
-	hoverableStyle,
 } from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
 import {
@@ -53,65 +49,33 @@ import {
 import {CompositionContextButton} from './CompositionContextButton';
 import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
+import {
+	explorerRowIconStyle,
+	explorerRowLabelStyle,
+	getExplorerRowPadding,
+	getExplorerRowStyle,
+} from './explorer-row-style';
 import {getFolderMenuItems} from './folder-menu-items';
-import {COMPACT_CONTROL_ROW_HEIGHT, Row} from './layout';
+import {Row} from './layout';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
 import type {ComboboxValue} from './NewComposition/ComboBox';
+import {usePanelActions} from './panel-menu-items';
 import {SidebarRenderButton} from './SidebarRenderButton';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from './use-open-in-menu-apps';
 
-const itemStyle: React.CSSProperties = {
-	paddingRight: 2,
-	fontSize: 13,
-	display: 'flex',
-	textDecoration: 'none',
-	cursor: 'default',
-	alignItems: 'center',
-	marginBottom: 1,
-	marginLeft: 8,
-	marginRight: 4,
-	appearance: 'none',
-	border: 'none',
-	borderRadius: 4,
-	width: 'calc(100% - 12px)',
-	textAlign: 'left',
-	height: COMPACT_CONTROL_ROW_HEIGHT,
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-};
-
 const rowControlStyle: React.CSSProperties = {
 	appearance: 'none',
 	border: 'none',
-	borderRadius: 4,
+	borderRadius: 'inherit',
 	display: 'flex',
 	alignItems: 'center',
 	flex: 1,
-	gap: 8,
 	minWidth: 0,
 	height: '100%',
-	paddingTop: 5,
-	paddingBottom: 5,
 	paddingRight: 0,
 	cursor: 'default',
 	textDecoration: 'none',
-};
-
-const labelStyle: React.CSSProperties = {
-	textAlign: 'left',
-	textDecoration: 'none',
-	fontSize: 13,
-	flex: 1,
-	whiteSpace: 'nowrap',
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-};
-
-const iconStyle: React.CSSProperties = {
-	width: 18,
-	height: 18,
-	flexShrink: 0,
 };
 
 const reorderWrapper: React.CSSProperties = {
@@ -350,21 +314,10 @@ export const CompositionSelectorItem: React.FC<{
 		});
 	}, [compositionId, selected]);
 
-	const style: React.CSSProperties = useMemo(() => {
-		const idleBackground = selected ? WHITE_ALPHA_06 : TRANSPARENT;
-		return {
-			...itemStyle,
-			...hoverableStyle({
-				idleBackground,
-				hoverBackground: WHITE_ALPHA_06,
-				idleColor: selected ? WHITE : LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
-		};
-	}, [selected]);
+	const style = useMemo(() => getExplorerRowStyle(selected), [selected]);
 
 	const controlStyle = useMemo((): React.CSSProperties => {
-		return {...rowControlStyle, paddingLeft: 12 + level * 11};
+		return {...rowControlStyle, ...getExplorerRowPadding(level)};
 	}, [level]);
 
 	const reorderLineStyle = useMemo((): React.CSSProperties | null => {
@@ -381,17 +334,23 @@ export const CompositionSelectorItem: React.FC<{
 		};
 	}, [canReorder, dropPosition]);
 
+	const {openBeside, openItem} = usePanelActions();
 	const onClick = useCallback(
 		(evt: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
 			evt.preventDefault();
 			if (item.type === 'composition') {
+				if (evt.altKey) {
+					openBeside({type: 'composition', compositionId: item.composition.id});
+					return;
+				}
+
 				markCompositionSidebarScrollFromRowClick(item.composition.id);
 				selectComposition(item.composition, true);
 			} else {
 				toggleFolder(item.folderName, item.parentName);
 			}
 		},
-		[item, selectComposition, toggleFolder],
+		[item, selectComposition, toggleFolder, openBeside],
 	);
 
 	const onKeyDown = useCallback(
@@ -412,23 +371,29 @@ export const CompositionSelectorItem: React.FC<{
 		() =>
 			item.sourceFileRemaps.reduce<string | null>(
 				(file, remap) => (file === remap.from ? remap.to : file),
-				resolvedLocation?.source ?? null,
+				getRelativeFileLocation({
+					location: resolvedLocation,
+					root: window.remotion_cwd,
+				})?.filename ?? null,
 			),
-		[item.sourceFileRemaps, resolvedLocation?.source],
+		[item.sourceFileRemaps, resolvedLocation],
 	);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (item.type === 'composition') {
-			return getCompositionContextMenuItems({
-				closeMenu: noop,
-				composition: item.composition,
-				connectionStatus,
-				includeCompositionManagementItems: true,
-				openInApps,
-				resolvedLocation,
-				setSelectedModal,
-				readOnlyStudio: window.remotion_isReadOnlyStudio,
-			});
+			return [
+				openItem({type: 'composition', compositionId: item.composition.id}),
+				...getCompositionContextMenuItems({
+					closeMenu: noop,
+					composition: item.composition,
+					connectionStatus,
+					includeCompositionManagementItems: true,
+					openInApps,
+					resolvedLocation,
+					setSelectedModal,
+					readOnlyStudio: window.remotion_isReadOnlyStudio,
+				}),
+			];
 		}
 
 		return getFolderMenuItems({
@@ -441,38 +406,49 @@ export const CompositionSelectorItem: React.FC<{
 			setSelectedModal,
 			readOnlyStudio: window.remotion_isReadOnlyStudio,
 		});
-	}, [connectionStatus, item, openInApps, resolvedLocation, setSelectedModal]);
+	}, [
+		connectionStatus,
+		item,
+		openInApps,
+		resolvedLocation,
+		setSelectedModal,
+		openItem,
+	]);
 
+	const canOrganize =
+		!window.remotion_isReadOnlyStudio && connectionStatus === 'connected';
 	const onItemDragStart = useCallback(
 		(event: DragEvent<HTMLElement>) => {
-			if (window.remotion_isReadOnlyStudio) {
-				event.preventDefault();
-				return;
+			setIsDragging(true);
+			event.dataTransfer.effectAllowed = canOrganize ? 'copyMove' : 'copy';
+			let dragSourceFile = sourceFile;
+			if (canOrganize) {
+				if (item.type === 'composition' && dragSourceFile === null) {
+					dragSourceFile =
+						getBrowserStudioOperations()?.getCompositionFile(
+							item.composition.id,
+						) ?? null;
+				}
+
+				const itemDescriptor = itemToDescriptor(item);
+				activeDragRef.current = {
+					item: itemDescriptor,
+					parentFolderPath,
+				};
+				const selectorDragData = makeCompositionSelectorDragData({
+					item: itemDescriptor,
+					sourceFile: dragSourceFile,
+				});
+				event.dataTransfer.setData(
+					selectorDragData.mimeType,
+					selectorDragData.payload,
+				);
 			}
 
-			const itemDescriptor = itemToDescriptor(item);
-			activeDragRef.current = {
-				item: itemDescriptor,
-				parentFolderPath,
-			};
-			setIsDragging(true);
-			event.dataTransfer.effectAllowed = 'copyMove';
-			const selectorDragData = makeCompositionSelectorDragData({
-				item: itemDescriptor,
-				sourceFile,
-			});
-			event.dataTransfer.setData(
-				selectorDragData.mimeType,
-				selectorDragData.payload,
-			);
-
 			if (item.type === 'composition') {
-				const browserStudioOperations = getBrowserStudioOperations();
 				const compositionDragData = makeCompositionDragData({
-					compositionFile:
-						browserStudioOperations === null
-							? sourceFile
-							: browserStudioOperations.getCompositionFile(item.composition.id),
+					...Internals.getCompositionCapabilities(item.composition.component),
+					compositionFile: canOrganize ? dragSourceFile : null,
 					compositionId: item.composition.id,
 					width: item.composition.width ?? null,
 					height: item.composition.height ?? null,
@@ -484,7 +460,7 @@ export const CompositionSelectorItem: React.FC<{
 				);
 			}
 		},
-		[activeDragRef, item, parentFolderPath, sourceFile],
+		[activeDragRef, canOrganize, item, parentFolderPath, sourceFile],
 	);
 	const onItemDragEnd = useCallback(() => {
 		activeDragRef.current = null;
@@ -880,7 +856,7 @@ export const CompositionSelectorItem: React.FC<{
 							<div
 								style={style}
 								className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
-								draggable={!window.remotion_isReadOnlyStudio}
+								draggable={canOrganize}
 								onDragStart={onItemDragStart}
 								onDragEnd={onItemDragEnd}
 							>
@@ -896,16 +872,16 @@ export const CompositionSelectorItem: React.FC<{
 								>
 									{item.expanded ? (
 										<ExpandedFolderIcon
-											style={iconStyle}
+											style={explorerRowIconStyle}
 											color={CURRENT_COLOR}
 										/>
 									) : (
 										<CollapsedFolderIcon
 											color={CURRENT_COLOR}
-											style={iconStyle}
+											style={explorerRowIconStyle}
 										/>
 									)}
-									<span style={labelStyle}>{item.folderName}</span>
+									<span style={explorerRowLabelStyle}>{item.folderName}</span>
 								</div>
 								<CompositionContextButton
 									getItems={getContextMenuItems}
@@ -964,7 +940,7 @@ export const CompositionSelectorItem: React.FC<{
 					<div
 						style={style}
 						className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
-						draggable={!window.remotion_isReadOnlyStudio}
+						draggable
 						onDragStart={onItemDragStart}
 						onDragEnd={onItemDragEnd}
 					>
@@ -982,9 +958,9 @@ export const CompositionSelectorItem: React.FC<{
 							<CompositionOrStillIcon
 								composition={item.composition}
 								color={CURRENT_COLOR}
-								style={iconStyle}
+								style={explorerRowIconStyle}
 							/>
-							<span style={labelStyle}>{item.composition.id}</span>
+							<span style={explorerRowLabelStyle}>{item.composition.id}</span>
 						</a>
 						<CompositionContextButton
 							getItems={getContextMenuItems}

@@ -13,10 +13,10 @@ Use TransitionSeries to animate between multiple scenes or clips.
 
 ```tsx
 <Sequence from={0} durationInFrames={60}>
-  <SceneA />
+  <BuildingScene />
 </Sequence>
 <Sequence from={60} durationInFrames={60}>
-  <SceneB />
+  <LandscapeScene />
 </Sequence>
 ```
 
@@ -28,14 +28,14 @@ import { fade } from "@remotion/transitions/fade";
 
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneA />
+    <BuildingScene />
   </TransitionSeries.Sequence>
   <TransitionSeries.Transition
     presentation={fade()}
     timing={linearTiming({ durationInFrames: 15 })}
   />
   <TransitionSeries.Sequence durationInFrames={60}>
-    <SceneB />
+    <LandscapeScene />
   </TransitionSeries.Sequence>
 </TransitionSeries>;
 ```
@@ -89,8 +89,8 @@ const scene2Opacity = interpolate(
   { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
 );
 
-<AbsoluteFill style={{ opacity: scene1Opacity }}><SceneA /></AbsoluteFill>
-<AbsoluteFill style={{ opacity: scene2Opacity }}><SceneB /></AbsoluteFill>
+<AbsoluteFill style={{ opacity: scene1Opacity }}><BuildingScene /></AbsoluteFill>
+<AbsoluteFill style={{ opacity: scene2Opacity }}><LandscapeScene /></AbsoluteFill>
 ```
 
 ## Timing Options

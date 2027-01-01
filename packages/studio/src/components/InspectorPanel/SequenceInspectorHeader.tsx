@@ -2,7 +2,7 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {formatContextForAgents} from '../../helpers/format-file-location';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import type {SourceLocationTarget} from '../../helpers/open-in-editor';
 import {BookIcon} from '../../icons/book';
 import {ReactIcon} from '../../icons/react';
@@ -37,7 +37,7 @@ type SequenceInspectorSourceLocation = {
 };
 
 export const useSequenceInspectorSourceLocation = (
-	track: TimelineTrackData,
+	track: EditorLayer,
 ): SequenceInspectorSourceLocation => {
 	const {location: originalLocation} = useSequenceSourceLocation(
 		track.sequence,
@@ -67,7 +67,7 @@ export const useSequenceInspectorSourceLocation = (
 
 export const SequenceInspectorHeader: React.FC<{
 	readonly sourceLocation: SequenceInspectorSourceLocation;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly selection: SequenceSectionSelection | null;
 }> = ({sourceLocation, track, selection}) => {
 	const [isEditing, setIsEditing] = useState(false);
@@ -166,7 +166,7 @@ export const SequenceInspectorHeader: React.FC<{
 };
 
 export const SequenceInspectorDuplicationSection: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({track}) => {
 	const numberOfInstances =
 		track.nodePathInfo?.numberOfSequencesWithThisNodePath ?? 0;
@@ -200,7 +200,7 @@ export const SequenceInspectorDuplicationSection: React.FC<{
 };
 
 export const SequenceInspectorSections: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly selection: SequenceSectionSelection | null;
 }> = ({track, selection}) => {
 	const sourceLocation = useSequenceInspectorSourceLocation(track);

@@ -1,16 +1,10 @@
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import type {JobProgressCallback, RenderJob} from '@remotion/studio-server';
 import {convertEntryPointToServeUrl} from '../convert-entry-point-to-serve-url';
-import {parsedCli} from '../parsed-cli';
 import {renderStillFlow} from '../render-flows/still';
 import type {StudioRenderJobFixedConfig} from './studio-render-job-fixed-config';
 
-const {
-	askAIOption,
-	keyboardShortcutsOption,
-	browserExecutableOption,
-	bundleCacheOption,
-} = BrowserSafeApis.options;
+const {browserExecutableOption, bundleCacheOption} = BrowserSafeApis.options;
 
 export const processStill = async ({
 	job,
@@ -27,25 +21,23 @@ export const processStill = async ({
 	addCleanupCallback: (label: string, cb: () => void) => void;
 	fixedConfig: StudioRenderJobFixedConfig;
 }) => {
+	const {commandLine} = fixedConfig;
 	if (job.type !== 'still') {
 		throw new Error('Expected still job');
 	}
 
 	const browserExecutable = browserExecutableOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
-	const askAIEnabled = askAIOption.getValue({commandLine: parsedCli}).value;
-	const keyboardShortcutsEnabled = keyboardShortcutsOption.getValue({
-		commandLine: parsedCli,
-	}).value;
 	const shouldCache = bundleCacheOption.getValue({
-		commandLine: parsedCli,
+		commandLine,
 	}).value;
 
 	const fullEntryPoint = convertEntryPointToServeUrl(entryPoint);
 
 	await renderStillFlow({
+		commandLine,
 		remotionRoot,
 		browser: 'chrome',
 		browserExecutable,
@@ -80,17 +72,12 @@ export const processStill = async ({
 		binariesDirectory: job.binariesDirectory,
 		publicPath: null,
 		chromeMode: job.chromeMode,
-		audioLatencyHint: null,
 		mediaCacheSizeInBytes: job.mediaCacheSizeInBytes,
 		preferredEffectBackend: job.preferredEffectBackend,
-		askAIEnabled,
-		keyboardShortcutsEnabled,
 		rspack: fixedConfig.rspack,
 		shouldCache,
 		bundlerOverride: fixedConfig.bundlerOverride,
 		rspackOverride: fixedConfig.rspackOverride,
 		webpackOverride: fixedConfig.webpackOverride,
-		licenseKey: job.licenseKey,
-		isProduction: null,
 	});
 };

@@ -121,6 +121,7 @@ const MapOverlayInner: FC<MapOverlayProps> = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -170,6 +171,7 @@ const MapOverlayInner: FC<MapOverlayProps> = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

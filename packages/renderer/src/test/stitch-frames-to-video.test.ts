@@ -288,3 +288,46 @@ test(
 	},
 	{timeout: 15_000},
 );
+
+test('A failed stitch cleans up the temporary assets', async () => {
+	const downloadMap = makeDownloadMap(48000);
+
+	const failure = await stitchFramesToVideo({
+		assetsInfo: {
+			assets: [
+				{
+					frame: 0,
+					audioAndVideoAssets: [],
+					artifactAssets: [],
+					inlineAudioAssets: [],
+				},
+			],
+			chunkLengthInSeconds: 1,
+			downloadMap,
+			firstFrameIndex: 0,
+			forSeamlessAacConcatenation: false,
+			imageSequenceName: path.join(downloadMap.assetDir, 'frame-%d.png'),
+			trimLeftOffset: 0,
+			trimRightOffset: 0,
+		},
+		// A muted audio codec has nothing to stitch, so stitching throws
+		codec: 'mp3',
+		force: true,
+		fps: 1,
+		height: 128,
+		muted: true,
+		outputLocation: path.join(downloadMap.assetDir, 'output.mp3'),
+		width: 128,
+	}).catch((err: Error) => err);
+
+	expect(failure).toBeInstanceOf(Error);
+	expect((failure as Error).message).toContain('neither audio nor video');
+
+	const leftBehind = fs.existsSync(downloadMap.assetDir);
+	if (leftBehind) {
+		downloadMap.allowCleanup();
+		cleanDownloadMap(downloadMap);
+	}
+
+	expect(leftBehind).toBe(false);
+});

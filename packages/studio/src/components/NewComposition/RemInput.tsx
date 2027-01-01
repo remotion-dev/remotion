@@ -11,9 +11,10 @@ import {
 	BLACK_ALPHA_60,
 	FAIL_COLOR,
 	INPUT_BACKGROUND,
-	SELECTED_BACKGROUND,
+	LIGHT_TEXT,
 	WARNING_COLOR,
 	WHITE,
+	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {INPUT_HOVER_CLASS_NAME} from '../../helpers/hoverable';
 import {useZIndex} from '../../state/z-index';
@@ -65,7 +66,7 @@ export const getInputBorderColor = ({
 		: status === 'error'
 			? FAIL_COLOR
 			: isFocused
-				? SELECTED_BACKGROUND
+				? WHITE_ALPHA_15
 				: `var(--remotion-studio-input-hover-border, ${BLACK_ALPHA_60})`;
 
 const RemInputForwardRef: React.ForwardRefRenderFunction<
@@ -80,13 +81,14 @@ const RemInputForwardRef: React.ForwardRefRenderFunction<
 		return {
 			backgroundColor: INPUT_BACKGROUND,
 			...inputBaseStyle,
+			...(props.readOnly ? {color: LIGHT_TEXT} : null),
 			...(small ? compactInputStyle : null),
 			width: '100%',
 			borderColor: getInputBorderColor({isFocused, status}),
 			textAlign: rightAlign ? 'right' : 'left',
 			...(props.style ?? {}),
 		};
-	}, [isFocused, rightAlign, props.style, small, status]);
+	}, [isFocused, rightAlign, props.readOnly, props.style, small, status]);
 
 	useImperativeHandle(ref, () => {
 		return inputRef.current as HTMLInputElement;
@@ -116,7 +118,11 @@ const RemInputForwardRef: React.ForwardRefRenderFunction<
 			ref={inputRef}
 			tabIndex={tabIndex}
 			{...props}
-			className={`${INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`}
+			className={
+				props.readOnly
+					? props.className
+					: `${INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`
+			}
 			style={style}
 		/>
 	);

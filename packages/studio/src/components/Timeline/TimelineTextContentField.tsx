@@ -1,5 +1,11 @@
 import {parsePath} from '@remotion/paths';
-import React, {useCallback, useRef, useState} from 'react';
+import React, {
+	useContext,
+	useCallback,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
 	SequencePropsSubscriptionKey,
@@ -10,6 +16,7 @@ import type {
 	TimelineFieldOnDragValueChange,
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
+import {ActivePanelContext} from '../../state/editor-panels';
 import {RemTextarea} from '../NewComposition/RemTextarea';
 import {
 	registerCommitPendingInspectorField,
@@ -58,6 +65,7 @@ export const TimelineTextContentField: React.FC<{
 	onSave,
 	propStatus,
 }) => {
+	const active = useContext(ActivePanelContext);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const [valid, setValid] = useState(true);
 	const currentValue = String(effectiveValue ?? '');
@@ -82,6 +90,13 @@ export const TimelineTextContentField: React.FC<{
 	if (!draftRef.current.dirty) {
 		draftRef.current.value = currentValue;
 	}
+
+	useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (input && !draftRef.current.dirty && input.value !== currentValue) {
+			input.value = currentValue;
+		}
+	}, [currentValue]);
 
 	const commitPending = useCallback(() => {
 		if (!draftRef.current.dirty) {
@@ -117,13 +132,19 @@ export const TimelineTextContentField: React.FC<{
 		return true;
 	}, [field.typeName]);
 
+	useLayoutEffect(() => {
+		return () => {
+			commitPending();
+		};
+	}, [commitPending]);
+
 	const setInputRef = useCallback(
 		(element: HTMLTextAreaElement | null) => {
-			if (element === null && inputRef.current !== null) {
-				commitPending();
+			inputRef.current = element;
+			if (!active) {
+				return;
 			}
 
-			inputRef.current = element;
 			registerFocusInspectorFieldElement({
 				element,
 				fieldKey: field.key,
@@ -135,7 +156,7 @@ export const TimelineTextContentField: React.FC<{
 				nodePath,
 			});
 		},
-		[commitPending, field.key, nodePath],
+		[active, commitPending, field.key, nodePath],
 	);
 
 	const onChange = useCallback(
@@ -173,7 +194,6 @@ export const TimelineTextContentField: React.FC<{
 
 	return (
 		<RemTextarea
-			key={String(propStatus.codeValue ?? '')}
 			ref={setInputRef}
 			indentWithTab={false}
 			status={valid ? 'ok' : 'error'}

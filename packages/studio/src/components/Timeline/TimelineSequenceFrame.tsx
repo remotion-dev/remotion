@@ -1,5 +1,5 @@
+import type {EditorLayer} from '@remotion/sdk';
 import React from 'react';
-import type {TSequence} from 'remotion';
 import {useCurrentFrame} from 'remotion';
 import {CURRENT_COLOR, WHITE} from '../../helpers/colors';
 import {SnowflakeIcon} from '../../icons/snowflake';
@@ -25,7 +25,7 @@ const snowflakeStyle: React.CSSProperties = {
 };
 
 export const TimelineSequenceFrame: React.FC<{
-	readonly s: TSequence;
+	readonly s: EditorLayer['sequence'];
 	readonly sequenceFrameOffset: number;
 	readonly displayDurationInFrames: number;
 	readonly paddingLeft: number;
@@ -42,6 +42,7 @@ export const TimelineSequenceFrame: React.FC<{
 	const frame = useCurrentFrame();
 	const relativeFrame = frame - s.from;
 	const sequenceFrame =
+		s.timelineClock?.local?.toLocal(frame) ??
 		relativeFrame * s.sequencePlaybackRate + sequenceFrameOffset;
 	const roundedFrame = Math.round(sequenceFrame * 100) / 100;
 	const isInRange =

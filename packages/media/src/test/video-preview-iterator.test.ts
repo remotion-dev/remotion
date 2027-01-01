@@ -2,6 +2,11 @@ import type {WrappedCanvas} from 'mediabunny';
 import {expect, test} from 'vitest';
 import {createVideoIterator} from '../video/video-preview-iterator';
 
+const noPrefetch = {
+	prefetch: () => {},
+	stopPrefetch: () => null,
+};
+
 const makeFrame = ({
 	timestamp,
 	duration,
@@ -24,11 +29,11 @@ test('preview iterator uses next frame timestamp instead of reported duration', 
 	];
 
 	const iterator = await createVideoIterator(0, {
-		destroy: () => undefined,
 		makeIteratorOrUsePrewarmed: () => {
 			let index = 0;
 
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -39,7 +44,6 @@ test('preview iterator uses next frame timestamp instead of reported duration', 
 				},
 			};
 		},
-		prewarmIteratorForLooping: () => undefined,
 	});
 
 	try {
@@ -68,9 +72,9 @@ test('preview iterator does not trust reported duration without a next timestamp
 	let pendingWaits = 0;
 
 	const iterator = await createVideoIterator(0, {
-		destroy: () => undefined,
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++];
@@ -91,18 +95,18 @@ test('preview iterator does not trust reported duration without a next timestamp
 				},
 			};
 		},
-		prewarmIteratorForLooping: () => undefined,
 	});
 
 	try {
 		const result = await iterator.tryToSatisfySeek(1.5, {
 			onWait: () => undefined,
-			pendingFrameBehavior: 'restart-iterator',
+			pendingFrameBehavior: () => Promise.resolve(false),
 			shouldContinue: () => true,
 		});
 
-		expect(result.type).toBe('not-satisfied');
-		expect(pendingWaits).toBe(0);
+		expect(result.type).toBe('satisfied');
+		expect(result.type === 'satisfied' && result.frame.timestamp).toBe(1);
+		expect(pendingWaits).toBe(1);
 	} finally {
 		iterator.destroy();
 	}
@@ -113,11 +117,12 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 	const timelineFps = 30;
 	let frameIndex = 0;
 	let pendingWaits = 0;
+	let keyframeLookups = 0;
 
 	const iterator = await createVideoIterator(0, {
-		destroy: () => undefined,
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -140,13 +145,15 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 				},
 			};
 		},
-		prewarmIteratorForLooping: () => undefined,
 	});
 
 	try {
 		const result = await iterator.tryToSatisfySeek(1 / timelineFps, {
 			onWait: () => undefined,
-			pendingFrameBehavior: 'wait',
+			pendingFrameBehavior: () => {
+				keyframeLookups++;
+				return Promise.resolve(true);
+			},
 			shouldContinue: () => true,
 		});
 
@@ -156,6 +163,7 @@ test('preview iterator waits through high-FPS frames for a sequential timeline s
 
 		expect(result.frame.timestamp).toBe(8 / sourceFps);
 		expect(pendingWaits).toBe(9);
+		expect(keyframeLookups).toBe(1);
 	} finally {
 		iterator.destroy();
 	}
@@ -170,9 +178,9 @@ test('preview iterator supports frames longer than one timeline step', async () 
 	];
 
 	const iterator = await createVideoIterator(0, {
-		destroy: () => undefined,
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = frames[index++] ?? null;
@@ -190,7 +198,6 @@ test('preview iterator supports frames longer than one timeline step', async () 
 				},
 			};
 		},
-		prewarmIteratorForLooping: () => undefined,
 	});
 
 	try {
@@ -218,9 +225,9 @@ test('preview iterator stops decoding when a seek is superseded', async () => {
 	let shouldContinue = true;
 
 	const iterator = await createVideoIterator(0, {
-		destroy: () => undefined,
 		makeIteratorOrUsePrewarmed: () => {
 			return {
+				...noPrefetch,
 				closeIterator: () => Promise.resolve(),
 				next: () => {
 					const frame = makeFrame({
@@ -244,7 +251,6 @@ test('preview iterator stops decoding when a seek is superseded', async () => {
 				},
 			};
 		},
-		prewarmIteratorForLooping: () => undefined,
 	});
 
 	try {
@@ -273,8 +279,8 @@ test('preview iterator closes the underlying iterator if the first frame fails',
 
 	await expect(
 		createVideoIterator(0, {
-			destroy: () => undefined,
 			makeIteratorOrUsePrewarmed: () => ({
+				...noPrefetch,
 				closeIterator: () => {
 					closed++;
 					return Promise.reject(failure);
@@ -284,7 +290,6 @@ test('preview iterator closes the underlying iterator if the first frame fails',
 					wait: () => Promise.reject(failure),
 				}),
 			}),
-			prewarmIteratorForLooping: () => undefined,
 		}),
 	).rejects.toBe(failure);
 

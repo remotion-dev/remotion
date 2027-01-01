@@ -1,11 +1,7 @@
 import {expect, test} from 'bun:test';
-import type {RouteWithSrc} from '@vercel/routing-utils';
-import {config} from '../../vercel';
+import {getHostRoutes} from './get-host-routes';
 
-const sourceRoutes = config.routes?.filter(
-	(route): route is RouteWithSrc =>
-		'src' in route && typeof route.src === 'string',
-);
+const sourceRoutes = getHostRoutes('www.remotion.dev');
 
 test('redirects the legacy sitemap URL to the sitemap index', () => {
 	const redirect = sourceRoutes?.find(

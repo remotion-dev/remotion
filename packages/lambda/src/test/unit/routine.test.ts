@@ -1,9 +1,11 @@
 import {expect, spyOn, test} from 'bun:test';
+import fs from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {ServerlessRoutines} from '@remotion/lambda-client';
 import {VERSION} from 'remotion/version';
 import * as readFile from '../../../../lambda-client/src/read-file';
 import {routine} from '../../functions';
-import * as cleanTmpdir from '../../functions/helpers/clean-tmpdir';
 import * as currentFunctionName from '../../functions/helpers/get-current-function-name';
 import * as currentMemorySize from '../../functions/helpers/get-current-memory-size';
 import * as currentRegion from '../../functions/helpers/get-current-region';
@@ -11,11 +13,9 @@ import {ResponseStream} from '../../functions/streaming/response-stream';
 
 test('Lambda context is normalized while preserving storage ownership', async () => {
 	const previousFlag = process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
-	// Replace Lambda's filesystem and runtime environment, keeping dispatch and
-	// progress handling real. The real cleanup deletes the Lambda /tmp directory.
-	const cleanup = spyOn(cleanTmpdir, 'deleteTmpDir').mockImplementation(
-		() => undefined,
-	);
+	const fixture = fs.mkdtempSync(join(tmpdir(), 'remotion-lambda-routine-'));
+	const scratch = join(fixture, 'scratch');
+	const outside = join(fixture, 'outside');
 	const region = spyOn(
 		currentRegion,
 		'getCurrentRegionInFunction',
@@ -41,18 +41,26 @@ test('Lambda context is normalized while preserving storage ownership', async ()
 	};
 
 	try {
+		fs.mkdirSync(scratch);
+		fs.mkdirSync(outside);
+		fs.writeFileSync(join(outside, 'sentinel'), 'keep');
+		fs.symlinkSync(outside, join(scratch, 'link'), 'junction');
+		fs.writeFileSync(join(scratch, 'old-render'), 'remove');
 		const infoStream = new ResponseStream();
 		await routine(
 			{type: ServerlessRoutines.info, logLevel: 'error'},
 			infoStream,
 			context,
+			scratch,
 		);
 		expect(JSON.parse(infoStream.getBufferedData().toString())).toEqual({
 			type: 'success',
 			version: VERSION,
 		});
 		expect(infoStream.writableEnded).toBe(true);
-		expect(process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA).toBe('true');
+		expect(fs.readdirSync(scratch)).toEqual([]);
+		expect(fs.readFileSync(join(outside, 'sentinel'), 'utf8')).toBe('keep');
+		expect(process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA).toBe(previousFlag);
 
 		await expect(
 			routine(
@@ -67,6 +75,7 @@ test('Lambda context is normalized while preserving storage ownership', async ()
 				},
 				new ResponseStream(),
 				context,
+				null,
 			),
 		).rejects.toBe(storageError);
 		expect(read).toHaveBeenCalledWith(
@@ -77,20 +86,16 @@ test('Lambda context is normalized while preserving storage ownership', async ()
 			}),
 		);
 	} finally {
-		cleanup.mockRestore();
 		region.mockRestore();
 		memory.mockRestore();
 		name.mockRestore();
 		read.mockRestore();
-		if (previousFlag === undefined) {
-			delete process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
-		} else {
-			process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA = previousFlag;
-		}
+		fs.rmSync(fixture, {recursive: true, force: true});
 	}
 });
 
 test('buffered routines serialize exceptions and end the response', async () => {
+	const previousFlag = process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA;
 	for (const type of [
 		ServerlessRoutines.info,
 		ServerlessRoutines.start,
@@ -110,6 +115,7 @@ test('buffered routines serialize exceptions and end the response', async () => 
 				invokedFunctionArn: '',
 				getRemainingTimeInMillis: () => 120_000,
 			},
+			null,
 		);
 
 		expect(responseStream.writableEnded).toBe(true);
@@ -129,4 +135,6 @@ test('buffered routines serialize exceptions and end the response', async () => 
 			'Error: Lambda function unexpectedly does not have context.invokedFunctionArn',
 		);
 	}
+
+	expect(process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA).toBe(previousFlag);
 });

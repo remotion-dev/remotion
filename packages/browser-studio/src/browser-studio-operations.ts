@@ -52,6 +52,11 @@ import {
 	assetCompositionComponent,
 	emptyCompositionComponent,
 	getAllSchemaKeys,
+	getHistoryEffectLabel,
+	getHistoryFieldLabel,
+	getHistoryInsertionLabel,
+	getHistoryItemLabel,
+	getHistoryKeyframeLabel,
 	getRequiredPackageForEffectImportPath,
 	getRequiredPackageForInsertableElement,
 	type BrowserStudioEffectOperations,
@@ -66,6 +71,7 @@ import {
 	type InsertElementResponse,
 	type InsertCompositionElementRequest,
 	type NewCompositionOptions,
+	type SaveMultipleEffectPropsEdit,
 	type SequenceNodePathRemapping,
 	type SourceFileVersion,
 	type SubscribeToSequencePropsRequest,
@@ -83,9 +89,12 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {createBrowserStudioConfigController} from './browser-studio-config-controller';
 import {
 	createBrowserStudioProjectController,
 	getCanonicalPublicFiles,
+	getProjectConfigPath,
+	getProjectPackageJsonPath,
 } from './browser-studio-project-controller';
 import {makeBrowserStudioProjectArchive} from './download-project';
 import {
@@ -182,15 +191,12 @@ const getNodePathMutationFiles = (result: CodemodNodeResult) =>
 		absolutePath,
 		remappings: result.nodePathRemappings
 			.filter(({filePath}) => filePath === absolutePath)
-			.map(
-				({oldNodePath, newNodePath, oldJsxName, newJsxName, effectsOnly}) => ({
-					...(effectsOnly ? {effectsOnly} : {}),
-					oldNodePath,
-					newNodePath,
-					oldJsxName,
-					newJsxName,
-				}),
-			),
+			.map(({oldNodePath, newNodePath, oldJsxName, newJsxName}) => ({
+				oldNodePath,
+				newNodePath,
+				oldJsxName,
+				newJsxName,
+			})),
 	}));
 
 const getStructuredError = (error: unknown) => ({
@@ -216,7 +222,12 @@ const runBrowserCompositionEdit = (
 	}
 };
 
-export type BrowserStudioOperationsController = BrowserStudioOperations & {
+export type BrowserStudioOperationsController = Omit<
+	BrowserStudioOperations,
+	'withHistoryId'
+> & {
+	withHistoryId: (id: string) => BrowserStudioOperationsController;
+	config: ReturnType<typeof createBrowserStudioConfigController>;
 	clearPendingHmrEvent: () => void;
 	emitEvent: (event: EventSourceEvent) => void;
 	resetHistory: () => void;
@@ -585,11 +596,7 @@ const addDependenciesToProject = ({
 		return project;
 	}
 
-	const root = project.rootDir.replace(/\/$/, '');
-	const packageJsonPath =
-		Object.keys(project.files).find(
-			(file) => file.replaceAll('\\', '/') === `${root}/package.json`,
-		) ?? `${root}/package.json`;
+	const packageJsonPath = getProjectPackageJsonPath(project);
 	const existing = project.files[packageJsonPath];
 	const parsed = existing
 		? (JSON.parse(existing) as Record<string, unknown>)
@@ -612,7 +619,7 @@ const addDependenciesToProject = ({
 	};
 };
 
-export const createBrowserStudioOperations = ({
+const createBrowserStudioSession = ({
 	dependencyVersions,
 	getStaticFiles,
 	getProject,
@@ -634,9 +641,15 @@ export const createBrowserStudioOperations = ({
 		sourceMutationId: string | null,
 	) => void;
 	resolveDependencies: ResolveElementDependencies | null;
-}): BrowserStudioOperationsController => {
+}) => {
 	let pendingInitialElement = initialElement;
-	const defaultPropsSubscriptions = new Map<string, Set<string>>();
+	const defaultPropsSubscriptions = new Map<
+		string,
+		{
+			clients: Set<string>;
+			symbolicatedStack: SymbolicatedStackFrame | null;
+		}
+	>();
 	const lastDefaultPropsResults = new Map<string, string>();
 	const sequencePropsSubscriptions = new Map<
 		string,
@@ -697,21 +710,203 @@ export const createBrowserStudioOperations = ({
 			);
 		},
 	});
-	const commitCompositionEdit = ({
-		fileName,
-		project: _project,
+	const config = createBrowserStudioConfigController({
+		getProject,
+		emitEvent: controller.emitEvent,
+		writeConfig: (path, contents) => {
+			const project = getProject();
+			controller.applyNonUndoableChange({
+				...project,
+				files: {...project.files, [path]: contents},
+			});
+			return sourceFileStates.get(path)?.version ?? null;
+		},
+	});
+	const getDefaultPropsStatus = (compositionId: string) =>
+		getCanUpdateDefaultPropsForProject({
+			compositionId,
+			project: getProject(),
+			symbolicatedStack:
+				defaultPropsSubscriptions.get(compositionId)?.symbolicatedStack ?? null,
+		});
+
+	refreshDefaultPropsSubscriptions = () => {
+		for (const compositionId of defaultPropsSubscriptions.keys()) {
+			const result = getDefaultPropsStatus(compositionId);
+			const serialized = JSON.stringify(result);
+			if (lastDefaultPropsResults.get(compositionId) === serialized) {
+				continue;
+			}
+
+			lastDefaultPropsResults.set(compositionId, serialized);
+			controller.emitEvent({
+				type: 'default-props-updatable-changed',
+				compositionId,
+				result,
+			});
+		}
+	};
+
+	refreshSequencePropsSubscriptions = (
+		project,
+		sourceVersions,
+		onlyRestoredFiles,
+	) => {
+		for (const subscription of sequencePropsSubscriptions.values()) {
+			const {request, result} = subscription;
+			if (onlyRestoredFiles) {
+				// Opposite edits can cancel before the iframe receives a refresh.
+				const path = result.nodePath.absolutePath;
+				const version = sourceVersions.get(path);
+				if (
+					!version ||
+					version === subscription.sourceVersion ||
+					project.files[path] !== subscription.fileContents
+				)
+					continue;
+			}
+
+			try {
+				const absolutePath = onlyRestoredFiles
+					? result.nodePath.absolutePath
+					: findProjectFile({filePath: request.fileName, project});
+				const nextStatus = computeSequencePropsStatusFromContent({
+					fileContents: project.files[absolutePath],
+					includeSourceLocation: true,
+					nodePath: result.nodePath.nodePath,
+					componentIdentity: request.componentIdentity,
+					keys: request.keys,
+					assetKeys: request.assetKeys,
+					effects: request.effects,
+				});
+				const nextEffectChain = nextStatus.effects
+					.map((effect) => (effect.canUpdate ? effect.callee : false))
+					.join(',');
+				if (nextEffectChain !== subscription.effectChain) {
+					continue;
+				}
+
+				subscription.fileContents = project.files[absolutePath];
+				subscription.sourceVersion = sourceVersions.get(absolutePath) ?? null;
+				controller.emitEvent({
+					type: 'sequence-props-updated',
+					fileName: request.fileName,
+					nodePath: result.nodePath,
+					result: nextStatus,
+					sourceVersion: subscription.sourceVersion,
+				});
+			} catch (error) {
+				if (
+					error instanceof JsxElementNotFoundAtLocationError ||
+					error instanceof JsxElementIdentityMismatchError
+				) {
+					controller.emitEvent({
+						type: 'lost-node-path',
+						fileName: request.fileName,
+						line: request.line,
+						column: request.column,
+						sourceVersion:
+							sourceVersions.get(result.nodePath.absolutePath) ?? null,
+					});
+				}
+			}
+		}
+	};
+
+	return {
+		config,
+		controller,
+		captureSourceVersions,
+		defaultPropsSubscriptions,
+		dependencyVersions,
+		getDefaultPropsStatus,
+		getProject,
+		lastDefaultPropsResults,
+		resolveDependencies,
+		sequencePropsSubscriptions,
+		sourceFileStates,
+		consumeInitialElement: () => {
+			const value = pendingInitialElement;
+			pendingInitialElement = null;
+			return value === null
+				? null
+				: {
+						element: {
+							...value.payload.element,
+							durationInFrames: value.payload.element.durationInFrames ?? null,
+							installationMode: value.payload.element.installationMode ?? null,
+							isCaptionStyle: value.payload.element.isCaptionStyle ?? false,
+						},
+						sourceOrigin: value.sourceOrigin,
+					};
+		},
+		resetHistory: () => {
+			const project = getProject();
+			const changedFiles = new Set([
+				...sourceFileStates.keys(),
+				...Object.keys(project.files),
+			]);
+			for (const file of [...changedFiles]) {
+				if (sourceFileStates.get(file)?.content === project.files[file])
+					changedFiles.delete(file);
+			}
+
+			const sourceVersions = captureSourceVersions(project);
+			for (const fileName of changedFiles) {
+				controller.emitEvent({
+					type: 'external-source-changed',
+					resetUndoHistory: true,
+					fileName,
+					sourceVersion: sourceVersions.get(fileName) ?? {
+						sessionId: sourceVersionSessionId,
+						revision: ++sourceRevision,
+					},
+				});
+			}
+
+			controller.resetHistory();
+			refreshDefaultPropsSubscriptions();
+			refreshSequencePropsSubscriptions(project, sourceVersions, false);
+		},
+	};
+};
+
+const createBoundBrowserStudioOperations = (
+	session: ReturnType<typeof createBrowserStudioSession>,
+	historyId: string | null,
+	withHistoryId: BrowserStudioOperationsController['withHistoryId'],
+): BrowserStudioOperationsController => {
+	const {
+		controller,
+		captureSourceVersions,
+		defaultPropsSubscriptions,
+		dependencyVersions,
+		getDefaultPropsStatus,
+		getProject,
+		lastDefaultPropsResults,
+		resolveDependencies,
+		sequencePropsSubscriptions,
+		sourceFileStates,
+	} = session;
+	const applyMutation = (
+		mutation: Parameters<typeof controller.applyMutation>[0],
+	) => controller.applyMutation(mutation, historyId);
+	const writeStaticFile: BrowserStudioOperations['writeStaticFile'] = (
+		request,
+	) => controller.writeStaticFile(request, historyId);
+	const commitCodemodEdit = ({
+		actionLabel,
 		result,
 		undoRedoNavigation,
 	}: {
-		fileName: string;
-		project: VirtualProject;
+		actionLabel: string;
 		result: CodemodNodeResult;
 		undoRedoNavigation: UndoRedoNavigation | null;
 	}) => {
-		return controller.applyMutation({
+		return applyMutation({
+			actionLabel,
 			undoRedoNavigation,
 			timelineSelection: null,
-			fileName,
 			nodePathMutationFiles: getNodePathMutationFiles(result),
 			mutate: (current) => applyCodemodChanges(current, result.changes),
 		});
@@ -723,52 +918,24 @@ export const createBrowserStudioOperations = ({
 	) => {
 		let nextProject = project;
 		const pathsByFile = new Map<string, SequenceNodePathRemapping[]>();
-		const currentPath = (absolutePath: string, original: SequenceNodePath) => {
-			const key = JSON.stringify(original);
-			const mapping = pathsByFile
-				.get(absolutePath)
-				?.find(({oldNodePath}) => JSON.stringify(oldNodePath) === key);
-			if (mapping?.newNodePath === null)
-				throw new Error('The JSX node was removed');
-			return mapping?.newNodePath ?? original;
-		};
+		const currentPath = (absolutePath: string, original: SequenceNodePath) =>
+			CodemodsInternals.getRemappedNodePath(
+				original,
+				pathsByFile.get(absolutePath) ?? [],
+			);
 
 		const applyEdit = (result: CodemodNodeResult) => {
 			nextProject = applyCodemodChanges(nextProject, result.changes);
 			for (const {absolutePath, remappings} of getNodePathMutationFiles(
 				result,
 			)) {
-				const previous = pathsByFile.get(absolutePath);
-				if (!previous) {
-					pathsByFile.set(absolutePath, remappings);
-					continue;
-				}
-
-				// The caller and history refer to the original source, whereas each
-				// codemod receives the project after all preceding edits.
-				const following = new Map(
-					remappings
-						.filter(({oldNodePath}) => oldNodePath !== null)
-						.map((entry) => [JSON.stringify(entry.oldNodePath), entry]),
+				pathsByFile.set(
+					absolutePath,
+					CodemodsInternals.composeSequenceNodePathRemappings(
+						pathsByFile.get(absolutePath) ?? [],
+						remappings,
+					),
 				);
-				const remaining = new Set(remappings);
-				const composed = previous.map((entry) => {
-					const next =
-						entry.newNodePath === null
-							? null
-							: following.get(JSON.stringify(entry.newNodePath));
-					if (!next) return entry;
-					remaining.delete(next);
-					return {
-						...entry,
-						newNodePath: next.newNodePath,
-						newJsxName:
-							next.newJsxName === undefined
-								? entry.newJsxName
-								: next.newJsxName,
-					};
-				});
-				pathsByFile.set(absolutePath, [...composed, ...remaining]);
 			}
 		};
 
@@ -779,30 +946,27 @@ export const createBrowserStudioOperations = ({
 			applyEdit,
 			getProject: () => nextProject,
 			finish: (includeSourceLocations: boolean) => {
-				const files = [...pathsByFile].map(([absolutePath, paths]) => ({
-					absolutePath,
-					remappings:
-						includeSourceLocations &&
-						project.files[absolutePath] !== nextProject.files[absolutePath]
-							? getKeyframeSourceLocationRemappings({
-									input: project.files[absolutePath],
-									output: nextProject.files[absolutePath],
-									remappings: paths,
-								})
-							: paths,
-				}));
-				const pathsMoved = files.some(({remappings}) =>
-					remappings.some(
-						({oldNodePath, newNodePath}) =>
-							JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
-					),
+				const mutationFiles = [...pathsByFile].flatMap(
+					([absolutePath, remappings]) => {
+						const input = project.files[absolutePath];
+						const output = nextProject.files[absolutePath];
+						if (input === output) return [];
+						const paths =
+							CodemodsInternals.getStructuralSourceLocationRemappings({
+								input,
+								output,
+								remappings,
+							}) ??
+							(includeSourceLocations
+								? getKeyframeSourceLocationRemappings({
+										input,
+										output,
+										remappings,
+									}).filter((entry) => entry.sourceLocations)
+								: []);
+						return paths.length ? [{absolutePath, remappings: paths}] : [];
+					},
 				);
-				const mutationFiles = pathsMoved
-					? files
-					: files.flatMap(({absolutePath, remappings}) => {
-							const moved = remappings.filter((entry) => entry.sourceLocations);
-							return moved.length ? [{absolutePath, remappings: moved}] : [];
-						});
 				return {
 					project: nextProject,
 					nodePathMutationFiles: mutationFiles.length ? mutationFiles : null,
@@ -813,7 +977,7 @@ export const createBrowserStudioOperations = ({
 							? nextProject
 							: applyCodemodChanges(
 									current,
-									files.map(({absolutePath}) => ({
+									[...pathsByFile.keys()].map((absolutePath) => ({
 										filePath: absolutePath,
 										previousContents: project.files[absolutePath],
 										nextContents: nextProject.files[absolutePath],
@@ -1006,13 +1170,13 @@ export const createBrowserStudioOperations = ({
 	};
 
 	const commitKeyframeMutations = ({
+		actionLabel,
 		includeChangedProps,
-		label,
 		sequenceMutations,
 		effectMutations,
 	}: {
+		actionLabel: string;
 		includeChangedProps: boolean;
-		label: string;
 		sequenceMutations: SequenceKeyframeMutation[];
 		effectMutations: EffectKeyframeMutation[];
 	}) => {
@@ -1026,10 +1190,10 @@ export const createBrowserStudioOperations = ({
 			? getKeyframeMutationResults(result)
 			: [];
 		let keyframeResults: KeyframeMutationResult[] = [];
-		controller.applyMutation({
+		const nodePathMutation = applyMutation({
+			actionLabel,
 			undoRedoNavigation: null,
 			timelineSelection: null,
-			fileName: label,
 			mutate: (current) => {
 				// Stamp the committed snapshot before notifications can start another edit.
 				const committed = result.commit(current);
@@ -1046,7 +1210,7 @@ export const createBrowserStudioOperations = ({
 			},
 			nodePathMutationFiles: result.nodePathMutationFiles,
 		});
-		return {...result, keyframeResults};
+		return {...result, keyframeResults, nodePathMutation};
 	};
 
 	const getSequenceKeyframeResponse = ({
@@ -1109,29 +1273,6 @@ export const createBrowserStudioOperations = ({
 		);
 	};
 
-	const getDefaultPropsStatus = (compositionId: string) =>
-		getCanUpdateDefaultPropsForProject({
-			compositionId,
-			project: getProject(),
-		});
-
-	refreshDefaultPropsSubscriptions = () => {
-		for (const compositionId of defaultPropsSubscriptions.keys()) {
-			const result = getDefaultPropsStatus(compositionId);
-			const serialized = JSON.stringify(result);
-			if (lastDefaultPropsResults.get(compositionId) === serialized) {
-				continue;
-			}
-
-			lastDefaultPropsResults.set(compositionId, serialized);
-			controller.emitEvent({
-				type: 'default-props-updatable-changed',
-				compositionId,
-				result,
-			});
-		}
-	};
-
 	const getSequencePropsSubscription = (
 		project: VirtualProject,
 		request: SubscribeToSequencePropsRequest,
@@ -1157,72 +1298,6 @@ export const createBrowserStudioOperations = ({
 				success: false,
 				status: {canUpdate: false, reason: 'error'},
 			};
-		}
-	};
-
-	refreshSequencePropsSubscriptions = (
-		project,
-		sourceVersions,
-		onlyRestoredFiles,
-	) => {
-		for (const subscription of sequencePropsSubscriptions.values()) {
-			const {request, result} = subscription;
-			if (onlyRestoredFiles) {
-				// Opposite edits can cancel before the iframe receives a refresh.
-				const path = result.nodePath.absolutePath;
-				const version = sourceVersions.get(path);
-				if (
-					!version ||
-					version === subscription.sourceVersion ||
-					project.files[path] !== subscription.fileContents
-				)
-					continue;
-			}
-
-			try {
-				const absolutePath = onlyRestoredFiles
-					? result.nodePath.absolutePath
-					: findProjectFile({filePath: request.fileName, project});
-				const nextStatus = computeSequencePropsStatusFromContent({
-					fileContents: project.files[absolutePath],
-					includeSourceLocation: true,
-					nodePath: result.nodePath.nodePath,
-					componentIdentity: request.componentIdentity,
-					keys: request.keys,
-					assetKeys: request.assetKeys,
-					effects: request.effects,
-				});
-				const nextEffectChain = nextStatus.effects
-					.map((effect) => (effect.canUpdate ? effect.callee : false))
-					.join(',');
-				if (nextEffectChain !== subscription.effectChain) {
-					continue;
-				}
-
-				subscription.fileContents = project.files[absolutePath];
-				subscription.sourceVersion = sourceVersions.get(absolutePath) ?? null;
-				controller.emitEvent({
-					type: 'sequence-props-updated',
-					fileName: request.fileName,
-					nodePath: result.nodePath,
-					result: nextStatus,
-					sourceVersion: subscription.sourceVersion,
-				});
-			} catch (error) {
-				if (
-					error instanceof JsxElementNotFoundAtLocationError ||
-					error instanceof JsxElementIdentityMismatchError
-				) {
-					controller.emitEvent({
-						type: 'lost-node-path',
-						fileName: request.fileName,
-						line: request.line,
-						column: request.column,
-						sourceVersion:
-							sourceVersions.get(result.nodePath.absolutePath) ?? null,
-					});
-				}
-			}
 		}
 	};
 
@@ -1343,6 +1418,89 @@ export const createBrowserStudioOperations = ({
 					})),
 				};
 
+	const saveEffectPropEdits = (
+		edits: SaveMultipleEffectPropsEdit[],
+		actionLabel: string,
+	) => {
+		if (edits.length === 0) {
+			throw new Error('No effect prop edits to save');
+		}
+
+		const project = getProject();
+		const source = createSequenceSourceEdit(project, null);
+		const targets = new Map<
+			string,
+			{absolutePath: string; edit: SaveMultipleEffectPropsEdit}
+		>();
+		for (const edit of edits) {
+			const absolutePath = findProjectFile({filePath: edit.fileName, project});
+			const defaultValue =
+				edit.defaultValue === null ? null : JSON.parse(edit.defaultValue);
+			source.applyEdit(
+				updateEffectPropsCodemod({
+					project: source.getProject(),
+					effect: {
+						filePath: absolutePath,
+						nodePath: source.currentPath(
+							absolutePath,
+							edit.sequenceNodePath.nodePath,
+						),
+						effectIndex: edit.effectIndex,
+					},
+					schema: edit.schema,
+					updates: [
+						edit.type === 'effect-param'
+							? {key: edit.key, defaultValue, effectParam: edit.effectParam}
+							: {
+									key: edit.key,
+									defaultValue,
+									value:
+										edit.value === null ? undefined : JSON.parse(edit.value),
+								},
+					],
+				}),
+			);
+			targets.set(
+				JSON.stringify([
+					edit.fileName,
+					edit.sequenceNodePath.nodePath,
+					edit.effectIndex,
+				]),
+				{absolutePath, edit},
+			);
+		}
+
+		const finished = source.finish(false);
+		const results = [...targets.values()].map(({absolutePath, edit}) => {
+			const sequenceNodePath = {
+				...edit.sequenceNodePath,
+				nodePath: source.currentPath(
+					absolutePath,
+					edit.sequenceNodePath.nodePath,
+				),
+			};
+			return {
+				fileName: edit.fileName,
+				sequenceNodePath,
+				status: getEffectStatus({
+					effectIndex: edit.effectIndex,
+					fileName: edit.fileName,
+					project: finished.project,
+					schema: edit.schema,
+					sequenceNodePath,
+				}),
+			};
+		});
+		const nodePathMutation = applyMutation({
+			actionLabel,
+			undoRedoNavigation: null,
+			timelineSelection: null,
+			nodePathMutationFiles: finished.nodePathMutationFiles,
+			mutate: finished.commit,
+		});
+		return {results, nodePathMutation};
+	};
+
 	const effectOperations: BrowserStudioEffectOperations = {
 		addEffect: async (request) => {
 			try {
@@ -1368,15 +1526,16 @@ export const createBrowserStudioOperations = ({
 					props: request.effectConfig,
 					importPath: request.effectImportPath,
 					importName: request.effectName,
+					wrapInHtmlInCanvas: request.wrapInHtmlInCanvas,
 					node: {
 						filePath: absolutePath,
 						nodePath: request.sequenceNodePath.nodePath,
 					},
 				});
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = applyMutation({
+					actionLabel: `${getHistoryEffectLabel(1, result.editDetails[0].effectLabel)} Addition`,
 					undoRedoNavigation: null,
 					timelineSelection: null,
-					fileName: absolutePath,
 					nodePathMutationFiles: getNodePathMutationFiles(result),
 					mutate: (current) =>
 						applyCodemodChanges(
@@ -1417,12 +1576,13 @@ export const createBrowserStudioOperations = ({
 							item.type === 'single-effect' ? item.effectIndex : null,
 					})),
 				});
-				const nodePathMutation = controller.applyMutation({
+				const effectLabels = result.editDetails.flatMap(
+					(edit) => edit.effectLabels,
+				);
+				const nodePathMutation = commitCodemodEdit({
+					actionLabel: `${getHistoryEffectLabel(effectLabels.length, effectLabels[0])} Deletion`,
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: result.changes.map(({filePath}) => filePath).join(', '),
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1450,12 +1610,10 @@ export const createBrowserStudioOperations = ({
 						effectIndex: item.effectIndex,
 					})),
 				});
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					actionLabel: `${getHistoryEffectLabel(request.length, result.editDetails[0].effectLabels[0])} Duplication`,
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: result.changes.map(({filePath}) => filePath).join(', '),
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Effect duplication did not produce source mappings');
@@ -1510,10 +1668,15 @@ export const createBrowserStudioOperations = ({
 					insertAtIndices: request.insertAtIndices,
 					mode: request.type === 'effects-replacing' ? 'replace' : 'append',
 				});
-				const nodePathMutation = controller.applyMutation({
+				if (result.changes.length === 0) {
+					controller.applyNonUndoableChange(project);
+					return {success: true, nodePathMutation: null};
+				}
+
+				const nodePathMutation = applyMutation({
+					actionLabel: `${getHistoryEffectLabel(request.effects.length, result.editDetails[0].effectLabels[0] ?? null)} Paste`,
 					undoRedoNavigation: null,
 					timelineSelection: null,
-					fileName: absolutePath,
 					nodePathMutationFiles: getNodePathMutationFiles(result),
 					mutate: (current) =>
 						applyCodemodChanges(
@@ -1542,12 +1705,10 @@ export const createBrowserStudioOperations = ({
 					})),
 					toIndex: request.toIndex,
 				});
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					actionLabel: `${getHistoryEffectLabel(request.fromIndices.length, result.editDetails[0].effectLabel)} Reorder`,
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: absolutePath,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1559,131 +1720,21 @@ export const createBrowserStudioOperations = ({
 			}
 		},
 		saveEffectProps: async (request) => {
-			const project = getProject();
-			const absolutePath = findProjectFile({
-				filePath: request.fileName,
-				project,
-			});
-			const result = updateEffectPropsCodemod({
-				project,
-				effect: {
-					filePath: absolutePath,
-					nodePath: request.sequenceNodePath.nodePath,
-					effectIndex: request.effectIndex,
-				},
-				schema: request.schema,
-				updates: [
-					request.type === 'effect-param'
-						? {
-								defaultValue:
-									request.defaultValue === null
-										? null
-										: JSON.parse(request.defaultValue),
-								effectParam: request.effectParam,
-								key: request.key,
-							}
-						: {
-								defaultValue:
-									request.defaultValue === null
-										? null
-										: JSON.parse(request.defaultValue),
-								key: request.key,
-								value: JSON.parse(request.value),
-							},
-				],
-			});
-			const nextProject = applyCodemodChanges(project, result.changes);
-			controller.applyMutation({
-				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: absolutePath,
-				nodePathMutationFiles: null,
-				mutate: () => nextProject,
-			});
-			return getEffectStatus({
-				effectIndex: request.effectIndex,
-				fileName: request.fileName,
-				project: nextProject,
-				schema: request.schema,
-				sequenceNodePath: request.sequenceNodePath,
-			});
-		},
-		saveMultipleEffectProps: async (request) => {
-			if (request.edits.length === 0) {
-				throw new Error('No effect prop edits to save');
-			}
-
-			const project = getProject();
-			let nextProject = project;
-			for (const edit of request.edits) {
-				const absolutePath = findProjectFile({
-					filePath: edit.fileName,
-					project,
-				});
-				const result = updateEffectPropsCodemod({
-					project: nextProject,
-					effect: {
-						filePath: absolutePath,
-						nodePath: edit.sequenceNodePath.nodePath,
-						effectIndex: edit.effectIndex,
-					},
-					schema: edit.schema,
-					updates: [
-						edit.type === 'effect-param'
-							? {
-									defaultValue:
-										edit.defaultValue === null
-											? null
-											: JSON.parse(edit.defaultValue),
-									effectParam: edit.effectParam,
-									key: edit.key,
-								}
-							: {
-									defaultValue:
-										edit.defaultValue === null
-											? null
-											: JSON.parse(edit.defaultValue),
-									key: edit.key,
-									value: JSON.parse(edit.value),
-								},
-					],
-				});
-				nextProject = applyCodemodChanges(nextProject, result.changes);
-			}
-
-			controller.applyMutation({
-				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: request.undoLabel,
-				nodePathMutationFiles: null,
-				mutate: () => nextProject,
-			});
-			const targets = [
-				...new Map(
-					request.edits.map((edit) => [
-						JSON.stringify([
-							edit.fileName,
-							edit.sequenceNodePath.nodePath,
-							edit.effectIndex,
-						]),
-						edit,
-					]),
-				).values(),
-			];
+			const reset =
+				request.type === 'value' && request.value === request.defaultValue;
+			const {results, nodePathMutation} = saveEffectPropEdits(
+				[request],
+				`Effect ${getHistoryFieldLabel(request.key)} ${reset ? 'Reset' : 'Change'}`,
+			);
+			const {status, sequenceNodePath} = results[0];
 			return {
-				results: targets.map((edit) => ({
-					fileName: edit.fileName,
-					sequenceNodePath: edit.sequenceNodePath,
-					status: getEffectStatus({
-						effectIndex: edit.effectIndex,
-						fileName: edit.fileName,
-						project: nextProject,
-						schema: edit.schema,
-						sequenceNodePath: edit.sequenceNodePath,
-					}),
-				})),
+				...status,
+				sequenceNodePath,
+				nodePathMutation,
 			};
 		},
+		saveMultipleEffectProps: async (request) =>
+			saveEffectPropEdits(request.edits, request.actionLabel),
 	};
 
 	const packageInstallation: BrowserStudioPackageInstallationOperations = {
@@ -1695,18 +1746,12 @@ export const createBrowserStudioOperations = ({
 
 				const installedDependencies =
 					await resolveElementDependencies(dependencies);
-				const project = getProject();
-				const nextProject = addDependenciesToProject({
-					dependencies: installedDependencies,
-					project,
-				});
-				controller.applyMutation({
-					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: 'Install packages',
-					mutate: () => nextProject,
-					nodePathMutationFiles: null,
-				});
+				controller.applyNonUndoableChange(
+					addDependenciesToProject({
+						dependencies: installedDependencies,
+						project: getProject(),
+					}),
+				);
 
 				return {success: true};
 			} catch (error) {
@@ -1731,12 +1776,10 @@ export const createBrowserStudioOperations = ({
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `${getHistoryItemLabel(nodes.length, result.editDetails[0].nodeLabels[0])} Deletion`,
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: result.changes.map(({filePath}) => filePath).join(', '),
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not delete JSX nodes');
@@ -1768,12 +1811,10 @@ export const createBrowserStudioOperations = ({
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `${getHistoryItemLabel(nodes.length, result.editDetails[0].nodeLabels[0])} Duplication`,
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: result.changes.map(({filePath}) => filePath).join(', '),
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not duplicate JSX node');
@@ -1792,20 +1833,16 @@ export const createBrowserStudioOperations = ({
 		}
 	};
 
-	const unwrapNode: BrowserStudioOperations['unwrapNode'] = ({
-		fileName,
-		compositionId,
-		nodePath,
-		dryRun,
-	}) => {
+	const unwrapNode: BrowserStudioOperations['unwrapNode'] = (request) => {
 		try {
+			const {fileName, nodePath} = request;
 			const project = getProject();
 			const filePath = findProjectFile({project, filePath: fileName});
 			const canUnwrap = canUnwrapNode({
 				input: project.files[filePath],
 				nodePath,
 			});
-			if (dryRun) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canUnwrap,
@@ -1815,13 +1852,17 @@ export const createBrowserStudioOperations = ({
 
 			const result = unwrapNodeCodemod({project, node: {filePath, nodePath}});
 			const {childNodePath} = result;
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = applyMutation({
+				actionLabel: 'Wrapper Removal',
 				undoRedoNavigation: null,
 				timelineSelection:
 					childNodePath === null
 						? null
-						: {compositionId, absolutePath: filePath, nodePath: childNodePath},
-				fileName,
+						: {
+								compositionId: request.compositionId,
+								absolutePath: filePath,
+								nodePath: childNodePath,
+							},
 				mutate: (current) => applyCodemodChanges(current, result.changes),
 				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
@@ -1835,23 +1876,16 @@ export const createBrowserStudioOperations = ({
 		}
 	};
 
-	const wrapNode: BrowserStudioOperations['wrapNode'] = ({
-		fileName,
-		compositionId,
-		nodePath,
-		wrapper,
-		width,
-		height,
-		timing,
-	}) => {
+	const wrapNode: BrowserStudioOperations['wrapNode'] = (request) => {
 		try {
+			const {fileName, nodePath} = request;
 			const project = getProject();
 			const filePath = findProjectFile({project, filePath: fileName});
 			const eligibility = canWrapNode({
 				input: project.files[filePath],
 				nodePath,
 			});
-			if (wrapper === null) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					...eligibility,
@@ -1859,22 +1893,21 @@ export const createBrowserStudioOperations = ({
 				});
 			}
 
+			const {compositionId, wrapper, measuredSize, timing} = request;
 			const result = wrapNodeCodemod({
 				project,
 				node: {filePath, nodePath},
+				measuredSize,
 				wrapper: createElement({
 					component: wrapper,
+					supportsTiming: true,
 					importPath:
 						wrapper === 'HtmlInCanvasMotionBlur'
 							? '@remotion/motion-blur'
 							: 'remotion',
 					props:
 						wrapper === 'HtmlInCanvas' || wrapper === 'HtmlInCanvasMotionBlur'
-							? {
-									width: width ?? 0,
-									height: height ?? 0,
-									...(timing ?? {}),
-								}
+							? (timing ?? {})
 							: {},
 				}),
 			});
@@ -1882,7 +1915,8 @@ export const createBrowserStudioOperations = ({
 				result.nodePathRemappings.find(
 					(remapping) => remapping.oldNodePath === null,
 				)?.newNodePath ?? null;
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = applyMutation({
+				actionLabel: `${wrapper} Wrap`,
 				undoRedoNavigation: null,
 				timelineSelection:
 					insertedNodePath !== null
@@ -1892,7 +1926,6 @@ export const createBrowserStudioOperations = ({
 								nodePath: insertedNodePath,
 							}
 						: null,
-				fileName,
 				mutate: (current) => applyCodemodChanges(current, result.changes),
 				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
@@ -1906,16 +1939,17 @@ export const createBrowserStudioOperations = ({
 		}
 	};
 
-	const precomposeJsxNodes: BrowserStudioOperations['precomposeJsxNodes'] = ({
-		nodes,
-		dryRun,
-		compositionFile,
-		compositionId,
-		metadata,
-		existingCompositionIds,
-		name,
-	}) => {
+	const precomposeJsxNodes: BrowserStudioOperations['precomposeJsxNodes'] = (
+		request,
+	) => {
 		try {
+			const {
+				nodes,
+				compositionFile,
+				compositionId,
+				metadata,
+				existingCompositionIds,
+			} = request;
 			if (nodes.length === 0) {
 				throw new Error('No JSX sequences were selected');
 			}
@@ -1941,7 +1975,7 @@ export const createBrowserStudioOperations = ({
 				compositionId,
 				metadata,
 				existingCompositionIds,
-				name,
+				name: request.mode === 'edit' ? request.name : null,
 			};
 			let result: ReturnType<typeof precomposeJsxNodesCodemod>;
 			try {
@@ -1958,7 +1992,7 @@ export const createBrowserStudioOperations = ({
 				});
 			}
 
-			if (dryRun) {
+			if (request.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					canPrecompose: true,
@@ -1969,17 +2003,16 @@ export const createBrowserStudioOperations = ({
 				});
 			}
 
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel:
+					nodes.length === 1
+						? 'Item Precomposition'
+						: 'Multi-Item Precomposition',
+				result,
 				undoRedoNavigation: {
 					undoRoute: `/${compositionId}`,
 					redoRoute: `/${result.newCompositionId}`,
 				},
-				timelineSelection: null,
-				fileName: result.changes
-					.map(({filePath: changed}) => changed)
-					.join(', '),
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not pre-compose selected sequences');
@@ -2020,10 +2053,10 @@ export const createBrowserStudioOperations = ({
 				absolutePath: string;
 				sourceVersion: SourceFileVersion | null;
 			}[] = [];
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = applyMutation({
+				actionLabel: `${getHistoryItemLabel(sequences.length, result.editDetails[0].nodeLabels[0])} Split`,
 				undoRedoNavigation: null,
 				timelineSelection: null,
-				fileName: result.changes.map(({filePath}) => filePath).join(', '),
 				mutate: (current) => {
 					const updated = applyCodemodChanges(current, result.changes);
 					const versions = captureSourceVersions(updated);
@@ -2073,9 +2106,8 @@ export const createBrowserStudioOperations = ({
 				compositionFile: absolutePath,
 				options: request.options,
 			});
-			const nodePathMutation = commitCompositionEdit({
-				fileName: absolutePath,
-				project,
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Composition Creation',
 				result,
 				undoRedoNavigation: request.undoRedoNavigation,
 			});
@@ -2101,9 +2133,8 @@ export const createBrowserStudioOperations = ({
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						fileName: absolutePath,
-						project,
+					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Composition Rename',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2128,9 +2159,8 @@ export const createBrowserStudioOperations = ({
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						fileName: absolutePath,
-						project,
+					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Composition Deletion',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2161,9 +2191,8 @@ export const createBrowserStudioOperations = ({
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						fileName: absolutePath,
-						project,
+					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Composition Metadata Change',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2191,9 +2220,8 @@ export const createBrowserStudioOperations = ({
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					fileName: absolutePath,
-					project,
+				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Composition Move',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2219,9 +2247,8 @@ export const createBrowserStudioOperations = ({
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					fileName: absolutePath,
-					project,
+				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Folder Creation',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2248,9 +2275,8 @@ export const createBrowserStudioOperations = ({
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					fileName: absolutePath,
-					project,
+				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Folder Rename',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2276,9 +2302,8 @@ export const createBrowserStudioOperations = ({
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					fileName: absolutePath,
-					project,
+				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Folder Deletion',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2306,9 +2331,8 @@ export const createBrowserStudioOperations = ({
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					fileName: absolutePath,
-					project,
+				nodePathMutation: commitCodemodEdit({
+					actionLabel: 'Folder Move',
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2337,12 +2361,10 @@ export const createBrowserStudioOperations = ({
 					? {position: 'inside', timings: request.timings}
 					: {position: request.position}),
 			});
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: `${getHistoryItemLabel(sourceNodePaths.length, result.editDetails[0].sequenceLabel)} Reorder`,
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: absolutePath,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not reorder sequence');
@@ -2359,40 +2381,10 @@ export const createBrowserStudioOperations = ({
 	};
 
 	const keyframes: BrowserStudioKeyframeOperations = {
-		addSequenceKeyframe: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				label: `${request.key} keyframe`,
-				sequenceMutations: [
-					{
-						fileName: request.fileName,
-						nodePath: request.nodePath,
-						schema: request.schema,
-						updates: [
-							{
-								key: request.key,
-								operation: {
-									type: 'add',
-									frame: request.frame,
-									value: JSON.parse(request.value),
-								},
-							},
-						],
-					},
-				],
-				effectMutations: [],
-			});
-			const mutation = result.appliedSequenceMutations[0];
-			if (!mutation) {
-				throw new Error('Could not add sequence keyframe');
-			}
-
-			return getSequenceKeyframeResponse({mutation, project: result.project});
-		},
 		addEffectKeyframe: async (request) => {
 			const result = commitKeyframeMutations({
+				actionLabel: 'Keyframe Addition',
 				includeChangedProps: false,
-				label: `${request.key} effect keyframe`,
 				sequenceMutations: [],
 				effectMutations: [
 					{
@@ -2452,35 +2444,6 @@ export const createBrowserStudioOperations = ({
 				});
 			}
 
-			const getUpdates = (
-				points: readonly {key: string; frame: number; value: string}[],
-			): SourceKeyframeUpdate[] => {
-				if (paste !== null) {
-					return [
-						{
-							key: points[0].key,
-							operation: {
-								type: 'paste',
-								...paste,
-								keyframes: points.map((point) => ({
-									displayFrame: point.frame,
-									value: JSON.parse(point.value),
-								})),
-							},
-						},
-					];
-				}
-
-				return points.map((point) => ({
-					key: point.key,
-					operation: {
-						type: 'add',
-						frame: point.frame,
-						value: JSON.parse(point.value),
-					},
-				}));
-			};
-
 			const sequences =
 				paste === null
 					? sequenceKeyframes.map((point) => [point])
@@ -2493,36 +2456,41 @@ export const createBrowserStudioOperations = ({
 					: effectKeyframes.length > 0
 						? [effectKeyframes]
 						: [];
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel: `${getHistoryKeyframeLabel(count)} ${paste === null ? 'Addition' : 'Paste'}`,
 				includeChangedProps: true,
-				label:
-					paste === null
-						? `${sequenceKeyframes.length + effectKeyframes.length} keyframes`
-						: 'Paste keyframes',
 				sequenceMutations: sequences.map((points) => ({
 					fileName: points[0].fileName,
 					nodePath: points[0].nodePath,
 					schema: points[0].schema,
-					updates: getUpdates(points),
+					updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+						points,
+						paste,
+					),
 				})),
 				effectMutations: effects.map((points) => ({
 					fileName: points[0].fileName,
 					sequenceNodePath: points[0].sequenceNodePath,
 					effectIndex: points[0].effectIndex,
 					schema: points[0].schema,
-					updates: getUpdates(points),
+					updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+						points,
+						paste,
+					),
 				})),
 			});
 			return {
 				success: true,
-				nodePathMutation: null,
+				nodePathMutation: result.nodePathMutation,
 				results: result.keyframeResults,
 			};
 		},
 		deleteKeyframes: async ({sequenceKeyframes, effectKeyframes}) => {
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel: `${getHistoryKeyframeLabel(count)} Deletion`,
 				includeChangedProps: true,
-				label: `${sequenceKeyframes.length + effectKeyframes.length} keyframes`,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
 					nodePath: keyframe.nodePath,
@@ -2560,9 +2528,10 @@ export const createBrowserStudioOperations = ({
 			return {success: true, results: result.keyframeResults};
 		},
 		moveKeyframes: async ({sequenceKeyframes, effectKeyframes}) => {
+			const count = sequenceKeyframes.length + effectKeyframes.length;
 			const result = commitKeyframeMutations({
+				actionLabel: `${getHistoryKeyframeLabel(count)} Move`,
 				includeChangedProps: true,
-				label: `${sequenceKeyframes.length + effectKeyframes.length} keyframes`,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
 					nodePath: keyframe.nodePath,
@@ -2605,56 +2574,14 @@ export const createBrowserStudioOperations = ({
 			});
 			return {success: true, results: result.keyframeResults};
 		},
-		updateSequenceKeyframeSettings: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				label: `${request.key} keyframe settings`,
-				sequenceMutations: [
-					{
-						fileName: request.fileName,
-						nodePath: request.nodePath,
-						schema: request.schema,
-						updates: [{key: request.key, operation: request.settings}],
-					},
-				],
-				effectMutations: [],
-			});
-			const mutation = result.appliedSequenceMutations[0];
-			if (!mutation) {
-				throw new Error('Could not update sequence keyframe settings');
-			}
-
-			return getSequenceKeyframeResponse({mutation, project: result.project});
-		},
-		updateEffectKeyframeSettings: async (request) => {
-			const result = commitKeyframeMutations({
-				includeChangedProps: false,
-				label: `${request.key} effect keyframe settings`,
-				sequenceMutations: [],
-				effectMutations: [
-					{
-						fileName: request.fileName,
-						sequenceNodePath: request.sequenceNodePath,
-						effectIndex: request.effectIndex,
-						schema: request.schema,
-						updates: [{key: request.key, operation: request.settings}],
-					},
-				],
-			});
-			const mutation = result.appliedEffectMutations[0];
-			if (!mutation) {
-				throw new Error('Could not update effect keyframe settings');
-			}
-
-			return getEffectKeyframeResponse({mutation, project: result.project});
-		},
 		batchUpdateKeyframeSettings: async ({
 			sequenceKeyframes,
 			effectKeyframes,
 		}) => {
-			commitKeyframeMutations({
-				includeChangedProps: false,
-				label: `${sequenceKeyframes.length + effectKeyframes.length} keyframe settings`,
+			const count = sequenceKeyframes.length + effectKeyframes.length;
+			const result = commitKeyframeMutations({
+				actionLabel: `${getHistoryKeyframeLabel(count)} Settings Change`,
+				includeChangedProps: true,
 				sequenceMutations: sequenceKeyframes.map((keyframe) => ({
 					fileName: keyframe.fileName,
 					nodePath: keyframe.nodePath,
@@ -2669,7 +2596,7 @@ export const createBrowserStudioOperations = ({
 					updates: [{key: keyframe.key, operation: keyframe.settings}],
 				})),
 			});
-			return {success: true};
+			return {success: true, results: result.keyframeResults};
 		},
 	};
 
@@ -2704,9 +2631,8 @@ export const createBrowserStudioOperations = ({
 				});
 				return {
 					success: true,
-					nodePathMutation: commitCompositionEdit({
-						fileName: absolutePath,
-						project,
+					nodePathMutation: commitCodemodEdit({
+						actionLabel: 'Composition Duplication',
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2715,10 +2641,12 @@ export const createBrowserStudioOperations = ({
 		};
 
 	const updateDefaultProps: BrowserStudioOperations['updateDefaultProps'] =
-		async ({compositionId, defaultProps, enumPaths}) => {
+		async ({compositionId, defaultProps, enumPaths, symbolicatedStack}) => {
 			try {
 				const project = getProject();
-				const compositionFile = getCompositionFile({compositionId, project});
+				const compositionFile =
+					symbolicatedStack?.originalFileName ??
+					getCompositionFile({compositionId, project});
 				if (compositionFile === null) {
 					throw new Error(`Could not find composition "${compositionId}"`);
 				}
@@ -2734,15 +2662,26 @@ export const createBrowserStudioOperations = ({
 					defaultProps: JSON.parse(defaultProps),
 					enumPaths,
 				});
-				controller.applyMutation({
+				const input = project.files[absolutePath];
+				const remappings =
+					CodemodsInternals.getStructuralSourceLocationRemappings({
+						input,
+						output: result.changes[0]?.nextContents ?? input,
+						remappings: result.nodePathRemappings.map(
+							({filePath: _file, ...remapping}) => remapping,
+						),
+					});
+				const nodePathMutation = applyMutation({
+					actionLabel: 'Default Props Change',
 					undoRedoNavigation: null,
 					timelineSelection: null,
-					fileName: absolutePath,
-					nodePathMutationFiles: null,
+					nodePathMutationFiles: remappings
+						? [{absolutePath, remappings}]
+						: null,
 					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 
-				return {success: true};
+				return {success: true, nodePathMutation};
 			} catch (error) {
 				return {
 					success: false,
@@ -2761,12 +2700,10 @@ export const createBrowserStudioOperations = ({
 					project,
 					node: {filePath: absolutePath, nodePath},
 				});
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					actionLabel: 'Audio Separation',
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					fileName: absolutePath,
-					mutate: (current) => applyCodemodChanges(current, result.changes),
-					nodePathMutationFiles: getNodePathMutationFiles(result),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Could not split video from audio');
@@ -2787,6 +2724,7 @@ export const createBrowserStudioOperations = ({
 		nodePath,
 		captions,
 		durationInFrames,
+		composition,
 	}) => {
 		try {
 			const project = getProject();
@@ -2796,13 +2734,13 @@ export const createBrowserStudioOperations = ({
 				node: {filePath: absolutePath, nodePath},
 				captions,
 				durationInFrames,
+				composition,
+				importPath: null,
 			});
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Basic Captions Insertion',
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: absolutePath,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not insert Basic captions');
@@ -2837,12 +2775,10 @@ export const createBrowserStudioOperations = ({
 					},
 				],
 			});
-			const nodePathMutation = controller.applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				actionLabel: 'Video Background Removal',
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				fileName: absolutePath,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not replace video source');
@@ -2880,7 +2816,8 @@ export const createBrowserStudioOperations = ({
 					wrapInSequence: null,
 				});
 				const {changes} = result;
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = applyMutation({
+					actionLabel: getHistoryInsertionLabel(request.element),
 					undoRedoNavigation: null,
 					timelineSelection:
 						result.insertedNodePath === null
@@ -2890,7 +2827,6 @@ export const createBrowserStudioOperations = ({
 									compositionId: request.compositionId,
 									nodePath: result.insertedNodePath,
 								},
-					fileName: result.filePath,
 					mutate: (current) =>
 						applyCodemodChanges(
 							addDependenciesToProject({
@@ -2932,30 +2868,27 @@ export const createBrowserStudioOperations = ({
 
 	return {
 		supportsOpenTimelineImport: true,
+		config: session.config,
+		get configFileName() {
+			return getProjectConfigPath(getProject()).split('/').pop()!;
+		},
+		get updateConfig() {
+			return session.config.updateConfig;
+		},
 		addComposition,
 		addFolder: addFolderOperation,
-		consumeInitialElement: () => {
-			const value = pendingInitialElement;
-			pendingInitialElement = null;
-			return value === null
-				? null
-				: {
-						element: {
-							...value.payload.element,
-							durationInFrames: value.payload.element.durationInFrames ?? null,
-							installationMode: value.payload.element.installationMode ?? null,
-							isCaptionStyle: value.payload.element.isCaptionStyle ?? false,
-						},
-						sourceOrigin: value.sourceOrigin,
-					};
-		},
+		consumeInitialElement: session.consumeInitialElement,
 		deleteNodes,
-		deleteStaticFile: controller.deleteStaticFile,
+		deleteStaticFile: (request) =>
+			controller.deleteStaticFile(request, historyId),
+		discardRedoHistory: controller.discardRedoHistory,
+		getSourceHistory: controller.getSourceHistory,
+		withHistoryId,
 		downloadRemoteAsset: (request) =>
 			downloadRemoteAssetInBrowserStudio({
 				getProject,
 				request,
-				writeStaticFile: controller.writeStaticFile,
+				writeStaticFile,
 			}),
 		downloadProject: () =>
 			makeBrowserStudioProjectArchive({
@@ -3198,6 +3131,7 @@ export const createBrowserStudioOperations = ({
 										: []),
 								],
 								type: 'component',
+								supportsTiming: componentOwnsSequence,
 							},
 							from: componentOwnsSequence ? request.from : null,
 						},
@@ -3261,10 +3195,13 @@ export const createBrowserStudioOperations = ({
 					);
 				}
 
-				const nodePathMutation = controller.applyMutation({
+				const nodePathMutation = applyMutation({
+					actionLabel:
+						request.newComposition === null
+							? `${element.displayName} Insertion`
+							: `${element.displayName} Installation`,
 					undoRedoNavigation: request.undoRedoNavigation,
 					timelineSelection: null,
-					fileName: insertion.filePath,
 					mutate: () => nextProject,
 					nodePathMutationFiles: [
 						{
@@ -3319,15 +3256,16 @@ export const createBrowserStudioOperations = ({
 		renameComposition: renameCompositionOperation,
 		renameFolder: renameFolderOperation,
 		redo: async (request) => {
-			const result = await controller.redo();
+			const result = await controller.redo(request, historyId);
 			return result.success
 				? {
 						...result,
-						...updateSequencePropsForEffectEdit(request?.sequenceProps ?? []),
+						...updateSequencePropsForEffectEdit(request.sequenceProps ?? []),
 					}
 				: result;
 		},
-		renameStaticFile: controller.renameStaticFile,
+		renameStaticFile: (request) =>
+			controller.renameStaticFile(request, historyId),
 		reorderSequence,
 		saveSequenceProps: async (request) => {
 			const project = getProject();
@@ -3398,11 +3336,45 @@ export const createBrowserStudioOperations = ({
 			}));
 			const hasKeyframes =
 				sequenceMutations.length > 0 || effectMutations.length > 0;
-			if (propResult === null && !hasKeyframes) {
+			const effectEdits = request.effectEdits ?? [];
+			if (propResult === null && !hasKeyframes && effectEdits.length === 0) {
 				throw new Error('No sequence prop edits to save');
 			}
 
 			const source = createSequenceSourceEdit(project, propResult);
+			for (const edit of effectEdits) {
+				const absolutePath = findProjectFile({
+					filePath: edit.fileName,
+					project,
+				});
+				const defaultValue =
+					edit.defaultValue === null ? null : JSON.parse(edit.defaultValue);
+				source.applyEdit(
+					updateEffectPropsCodemod({
+						project: source.getProject(),
+						effect: {
+							filePath: absolutePath,
+							nodePath: source.currentPath(
+								absolutePath,
+								edit.sequenceNodePath.nodePath,
+							),
+							effectIndex: edit.effectIndex,
+						},
+						schema: edit.schema,
+						updates: [
+							edit.type === 'effect-param'
+								? {defaultValue, effectParam: edit.effectParam, key: edit.key}
+								: {
+										defaultValue,
+										key: edit.key,
+										value:
+											edit.value === null ? undefined : JSON.parse(edit.value),
+									},
+						],
+					}),
+				);
+			}
+
 			const result = hasKeyframes
 				? mutateKeyframesInProject({
 						source,
@@ -3411,67 +3383,37 @@ export const createBrowserStudioOperations = ({
 					})
 				: {...source.finish(false), appliedSequenceMutations: []};
 
-			const firstTarget = request.edits[0] ?? request.captionPatches?.[0];
-			controller.applyMutation({
+			const nodePathMutation = applyMutation({
+				actionLabel: request.actionLabel,
 				undoRedoNavigation: null,
 				timelineSelection: null,
-				fileName:
-					firstTarget?.fileName ??
-					sequenceMutations[0]?.fileName ??
-					'Keyframes',
-				nodePathMutationFiles: hasKeyframes
-					? result.nodePathMutationFiles
-					: null,
+				nodePathMutationFiles: result.nodePathMutationFiles,
 				mutate: result.commit,
 			});
-			if (result.propsResponse) {
-				return result.propsResponse;
-			}
-
 			const firstSequenceMutation = result.appliedSequenceMutations[0];
-			return firstSequenceMutation
-				? getSequenceKeyframeResponse({
-						mutation: firstSequenceMutation,
-						project: result.project,
-					})
-				: {canUpdate: true, props: {}, results: []};
+			const response =
+				result.propsResponse ??
+				(firstSequenceMutation
+					? getSequenceKeyframeResponse({
+							mutation: firstSequenceMutation,
+							project: result.project,
+						})
+					: {canUpdate: true as const, props: {}, results: []});
+			return {...response, nodePathMutation};
 		},
-		resetHistory: () => {
-			const project = getProject();
-			const changedFiles = new Set([
-				...sourceFileStates.keys(),
-				...Object.keys(project.files),
-			]);
-			for (const file of [...changedFiles]) {
-				if (sourceFileStates.get(file)?.content === project.files[file])
-					changedFiles.delete(file);
-			}
-
-			const sourceVersions = captureSourceVersions(project);
-			for (const fileName of changedFiles) {
-				controller.emitEvent({
-					type: 'external-source-changed',
-					resetUndoHistory: true,
-					fileName,
-					sourceVersion: sourceVersions.get(fileName) ?? {
-						sessionId: sourceVersionSessionId,
-						revision: ++sourceRevision,
-					},
-				});
-			}
-
-			controller.resetHistory();
-			refreshDefaultPropsSubscriptions();
-			refreshSequencePropsSubscriptions(project, sourceVersions, false);
-		},
+		resetHistory: session.resetHistory,
 		splitVideoFromAudio,
 		insertBasicCaptions,
 		replaceVideoSource,
-		subscribeToDefaultProps: ({clientId, compositionId}) => {
+		subscribeToDefaultProps: ({clientId, compositionId, symbolicatedStack}) => {
 			const clients =
-				defaultPropsSubscriptions.get(compositionId) ?? new Set<string>();
+				defaultPropsSubscriptions.get(compositionId)?.clients ??
+				new Set<string>();
 			clients.add(clientId);
-			defaultPropsSubscriptions.set(compositionId, clients);
+			defaultPropsSubscriptions.set(compositionId, {
+				clients,
+				symbolicatedStack,
+			});
 			const result = getDefaultPropsStatus(compositionId);
 			lastDefaultPropsResults.set(compositionId, JSON.stringify(result));
 			return Promise.resolve(result);
@@ -3522,16 +3464,16 @@ export const createBrowserStudioOperations = ({
 		updateSequencePropsSubscription: (request) =>
 			Promise.resolve(updateSequencePropsSubscription(request)),
 		undo: async (request) => {
-			const result = await controller.undo();
+			const result = await controller.undo(request, historyId);
 			return result.success
 				? {
 						...result,
-						...updateSequencePropsForEffectEdit(request?.sequenceProps ?? []),
+						...updateSequencePropsForEffectEdit(request.sequenceProps ?? []),
 					}
 				: result;
 		},
 		unsubscribeFromDefaultProps: ({clientId, compositionId}) => {
-			const clients = defaultPropsSubscriptions.get(compositionId);
+			const clients = defaultPropsSubscriptions.get(compositionId)?.clients;
 			clients?.delete(clientId);
 			if (clients?.size === 0) {
 				defaultPropsSubscriptions.delete(compositionId);
@@ -3557,6 +3499,17 @@ export const createBrowserStudioOperations = ({
 		updateDefaultProps,
 		updateCompositionMetadata: updateCompositionMetadataOperation,
 		unwrapFolder: unwrapFolderOperation,
-		writeStaticFile: controller.writeStaticFile,
+		writeStaticFile,
 	};
+};
+
+export const createBrowserStudioOperations = (
+	input: Parameters<typeof createBrowserStudioSession>[0],
+): BrowserStudioOperationsController => {
+	const session = createBrowserStudioSession(input);
+	const withHistoryId = (
+		id: string | null,
+	): BrowserStudioOperationsController =>
+		createBoundBrowserStudioOperations(session, id, withHistoryId);
+	return withHistoryId(null);
 };

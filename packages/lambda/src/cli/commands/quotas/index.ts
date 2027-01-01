@@ -1,6 +1,7 @@
 import {CliInternals} from '@remotion/cli';
 import {BINARY_NAME} from '@remotion/lambda-client/constants';
 import type {LogLevel} from '@remotion/renderer';
+import type {LambdaCommandLine} from '../../args';
 import {QUOTAS_COMMAND} from '../command-names';
 import {INCREASE_SUBCOMMAND, quotasIncreaseCommand} from './increase';
 import {quotasListCommand} from './list';
@@ -29,13 +30,17 @@ const printHelp = (logLevel: LogLevel) => {
 	);
 };
 
-export const quotasCommand = (args: string[], logLevel: LogLevel) => {
+export const quotasCommand = (
+	args: string[],
+	logLevel: LogLevel,
+	commandLine: LambdaCommandLine,
+) => {
 	if (args.filter(Boolean).length === 0) {
-		return quotasListCommand(logLevel);
+		return quotasListCommand(logLevel, commandLine);
 	}
 
 	if (args[0] === INCREASE_SUBCOMMAND) {
-		return quotasIncreaseCommand(logLevel, null);
+		return quotasIncreaseCommand(logLevel, null, commandLine);
 	}
 
 	CliInternals.Log.error(

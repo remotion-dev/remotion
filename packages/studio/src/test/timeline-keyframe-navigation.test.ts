@@ -13,6 +13,7 @@ test('timeline keyframe controls visibility follows property selection or keyfra
 	};
 	const keyframedStatus: CanUpdateSequencePropStatus = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 10, value: 1}],
@@ -20,6 +21,7 @@ test('timeline keyframe controls visibility follows property selection or keyfra
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const computedStatus: CanUpdateSequencePropStatus = {status: 'computed'};
 
@@ -68,6 +70,7 @@ test('keyframe navigation visibility follows property selection or keyframed sta
 	};
 	const keyframedStatus: CanUpdateSequencePropStatus = {
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 10, value: 1}],
@@ -75,6 +78,7 @@ test('keyframe navigation visibility follows property selection or keyframed sta
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const computedStatus: CanUpdateSequencePropStatus = {status: 'computed'};
 

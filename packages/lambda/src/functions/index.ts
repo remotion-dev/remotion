@@ -5,6 +5,7 @@ import {
 	type OrError,
 	type ServerlessPayload,
 } from '@remotion/lambda-client';
+import {cleanTmpDir} from './helpers/clean-tmpdir';
 import {setCurrentRequestId, stopLeakDetection} from './helpers/leak-detection';
 import {streamifyResponse} from './helpers/streamify-response';
 import {innerHandler} from './inner-routine';
@@ -22,6 +23,7 @@ export const routine = async (
 	params: ServerlessPayload,
 	responseStream: ResponseStream,
 	context: LambdaRequestContext,
+	scratchDirectory: string | null,
 ): Promise<void> => {
 	const responseWriter = streamWriter(responseStream);
 	// An outward stream is an observer, never the lifetime of the render.
@@ -35,7 +37,6 @@ export const routine = async (
 		params.type === ServerlessRoutines.compositions;
 
 	try {
-		process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA = 'true';
 		setCurrentRequestId(context.awsRequestId);
 		stopLeakDetection();
 		if (!context?.invokedFunctionArn) {
@@ -47,6 +48,10 @@ export const routine = async (
 		const expectedBucketOwner = context.invokedFunctionArn.split(':')[4];
 		if (!expectedBucketOwner) {
 			throw new Error('Expected current user ID');
+		}
+
+		if (scratchDirectory !== null) {
+			cleanTmpDir(scratchDirectory);
 		}
 
 		await innerHandler({
@@ -89,4 +94,13 @@ export const routine = async (
 	}
 };
 
-export const handler = streamifyResponse(routine);
+export const handler = streamifyResponse(
+	(
+		params: ServerlessPayload,
+		responseStream: ResponseStream,
+		context: LambdaRequestContext,
+	) => {
+		process.env.__RESERVED_IS_INSIDE_REMOTION_LAMBDA = 'true';
+		return routine(params, responseStream, context, '/tmp');
+	},
+);

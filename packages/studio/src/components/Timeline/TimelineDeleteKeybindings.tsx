@@ -7,8 +7,8 @@ import {useKeybinding} from '../../helpers/use-keybinding';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {duplicateSelectedTimelineItems} from './duplicate-selected-timeline-item';
-import {getCurrentFrame} from './imperative-state';
 import {splitSelectedTimelineItems} from './split-selected-timeline-item';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
@@ -16,6 +16,8 @@ import {
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 
 const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const keybindings = useKeybinding();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const calculateTimeline = useTimelineCalculator();
@@ -38,7 +40,12 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 		const deleteKey = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'deleteSelection',
-			callback: () => deleteTimelineItems(null),
+			callback: (event) => {
+				const [item] = currentSelection.current.getSnapshot().selectedItems;
+				if (event.repeat && item?.type === 'marker') return;
+
+				deleteTimelineItems(null);
+			},
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -59,6 +66,7 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 				const duplicatePromise = duplicateSelectedTimelineItems({
 					selections: selectedItems,
 					confirm,
+					propStatuses: propStatusesRef.current,
 				});
 
 				if (duplicatePromise === null) {
@@ -117,6 +125,7 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 		propStatusesRef,
 		previewServerState,
 		sequencesRef,
+		getCurrentFrame,
 	]);
 
 	return null;

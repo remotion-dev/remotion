@@ -1,13 +1,18 @@
 import type React from 'react';
 import {
+	DIVIDER_COLOR,
 	BACKGROUND,
-	INTERACTIVE_TEXT,
 	LIGHT_TEXT,
-	LINE_COLOR,
+	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_40,
 } from '../../helpers/colors';
-import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
+import {NO_HOVER_BACKGROUND_STYLE} from '../../helpers/hoverable';
+import {fixLinkStyle} from '../fix-link-style';
+import {
+	INSPECTOR_CONTROL_PADDING,
+	INSPECTOR_PANEL_HORIZONTAL_PADDING,
+} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 
 export const container: React.CSSProperties = {
@@ -37,7 +42,7 @@ export const inspectorOverviewSection: React.CSSProperties = {
 };
 
 export const sequenceHeaderDivider: React.CSSProperties = {
-	backgroundColor: LINE_COLOR,
+	backgroundColor: DIVIDER_COLOR,
 	flexShrink: 0,
 	height: 1,
 	margin: '4px 0',
@@ -61,23 +66,27 @@ export const inspectorSectionBody: React.CSSProperties = {
 	paddingBottom: 8,
 };
 
-export const sequenceHeaderSubtitle: React.CSSProperties = {
-	alignSelf: 'flex-start',
-	backgroundColor: BACKGROUND,
-	border: 'none',
-	color: LIGHT_TEXT,
-	display: 'inline-flex',
-	fontFamily: 'sans-serif',
+export const sectionTitle: React.CSSProperties = {
+	display: 'block',
+	flex: 1,
+	fontFamily: 'Arial, Helvetica, sans-serif',
 	fontSize: 12,
-	lineHeight: '18px',
+	fontWeight: 'bold',
+	lineHeight: '16px',
 	margin: 0,
-	maxWidth: '100%',
 	minWidth: 0,
 	overflow: 'hidden',
-	padding: 0,
+	padding: '4px 0',
 	textAlign: 'left',
 	textOverflow: 'ellipsis',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
 	whiteSpace: 'nowrap',
+};
+
+export const staticSectionTitle: React.CSSProperties = {
+	...sectionTitle,
+	color: WHITE_ALPHA_40,
 };
 
 export const sectionHeaderRow: React.CSSProperties = {
@@ -88,32 +97,63 @@ export const sectionHeaderRow: React.CSSProperties = {
 	minWidth: 0,
 };
 
+export const sectionHeaderActionStyle: React.CSSProperties = {
+	...NO_HOVER_BACKGROUND_STYLE,
+	cursor: 'default',
+	marginRight: -INSPECTOR_CONTROL_PADDING,
+};
+
+export const sectionHeaderActionIcon: React.CSSProperties = {
+	flexShrink: 0,
+	height: 12,
+	width: 12,
+};
+
 export const sectionHeaderEnd: React.CSSProperties = {
 	alignItems: 'center',
 	display: 'flex',
 	flexShrink: 0,
 };
 
-export const defaultPropsWarningContainer: React.CSSProperties = {
-	alignItems: 'flex-start',
+const defaultPropsPadding = `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px 8px`;
+
+const computedDefaultPropsText: React.CSSProperties = {
+	fontFamily: 'sans-serif',
+	fontSize: 12,
+	lineHeight: 1.5,
+};
+
+export const computedDefaultPropsRow: React.CSSProperties = {
+	marginTop: 8,
+	padding: defaultPropsPadding,
 	display: 'flex',
-	flexDirection: 'column',
-	gap: 8,
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px 8px`,
+	alignItems: 'center',
+	gap: 6,
+};
+
+export const computedDefaultPropsIcon: React.CSSProperties = {
+	width: 10,
+	height: 10,
+	flexShrink: 0,
+	fill: WARNING_COLOR,
+};
+
+export const computedDefaultPropsLabel: React.CSSProperties = {
+	...computedDefaultPropsText,
+	color: LIGHT_TEXT,
+	flex: 1,
+};
+
+export const computedDefaultPropsFix: React.CSSProperties = {
+	...computedDefaultPropsText,
+	...fixLinkStyle,
 };
 
 export const defaultPropsWarningMessages: React.CSSProperties = {
+	padding: defaultPropsPadding,
 	display: 'flex',
 	flexDirection: 'column',
 	gap: 8,
-};
-
-export const resolveLinkStyle: React.CSSProperties = {
-	color: INTERACTIVE_TEXT,
-	fontFamily: 'sans-serif',
-	fontSize: 12,
-	textDecoration: 'underline',
-	whiteSpace: 'nowrap',
 };
 
 export const selectedContainer: React.CSSProperties = {

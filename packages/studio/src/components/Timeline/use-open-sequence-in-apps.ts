@@ -3,6 +3,7 @@ import type {EditorPickerId} from '@remotion/studio-shared';
 import {useCallback, useContext, useMemo} from 'react';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
+import {formatContextForAgents} from '../../helpers/format-file-location';
 import {
 	getDefaultOpenInTarget,
 	openGitSource,
@@ -11,12 +12,29 @@ import {
 	openInCodingAgent as launchCodingAgent,
 	openOriginalPositionInEditor,
 } from '../../helpers/open-in-editor';
+import {getSourceDoubleClickHandler} from '../get-source-double-click-handler';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {useSettings} from '../SettingsContext';
 import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
 } from '../use-default-editor-info';
 import {useSequenceSourceLocation} from './use-sequence-source-location';
+
+export const openSequenceInCodingAgent = async (
+	codingAgentId: DefaultCodingAgent,
+	codingAgentName: string,
+	contextForAgents: string | null,
+) => {
+	try {
+		const response = await launchCodingAgent(codingAgentId, contextForAgents);
+		if (!response.success) {
+			showNotification(`Could not open ${codingAgentName}`, 2000);
+		}
+	} catch (err) {
+		showNotification((err as Error).message, 2000);
+	}
+};
 
 export const useOpenSequenceInApps = (
 	sequence: TSequence,
@@ -35,14 +53,12 @@ export const useOpenSequenceInApps = (
 		editorInfo,
 	} = useEditorOpening(previewConnected);
 	const codingAgentInfo = useDefaultCodingAgentInfo(canConfigureApps);
+	const {doubleClickAction} = useSettings();
 	const canOpenInEditor = useMemo(
 		() => Boolean(editorAvailable && originalLocation),
 		[editorAvailable, originalLocation],
 	);
 	const defaultOpenInTarget = getDefaultOpenInTarget({canOpenInEditor});
-	const canOpenSource =
-		defaultOpenInTarget !== null && originalLocation !== null;
-
 	const openInEditor = useCallback(
 		async (editorId: EditorPickerId | null) => {
 			const resolvedEditorId = editorId ?? defaultEditorId;
@@ -58,50 +74,46 @@ export const useOpenSequenceInApps = (
 		},
 		[canOpenInEditor, defaultEditorId, originalLocation],
 	);
-	const openSource = useCallback(() => {
+	const getSequenceSourceDoubleClickHandler = useCallback(() => {
 		if (!originalLocation) {
-			return;
+			return null;
 		}
 
-		if (defaultOpenInTarget === 'editor') {
-			openInEditor(null);
-			return;
-		}
-
-		if (defaultOpenInTarget === 'git-source') {
-			openGitSource({folder: false, location: originalLocation});
-		}
-	}, [defaultOpenInTarget, openInEditor, originalLocation]);
-	const openInCodingAgent = useCallback(
-		async (
-			codingAgentId: DefaultCodingAgent,
-			codingAgentName: string,
-			contextForAgents: string | null,
-		) => {
-			try {
-				const response = await launchCodingAgent(
-					codingAgentId,
-					contextForAgents,
-				);
-				if (!response.success) {
-					showNotification(`Could not open ${codingAgentName}`, 2000);
-				}
-			} catch (err) {
-				showNotification((err as Error).message, 2000);
-			}
-		},
-		[],
-	);
+		return getSourceDoubleClickHandler({
+			codingAgentInfo,
+			doubleClickAction,
+			getContextForAgents: () =>
+				formatContextForAgents({
+					location: originalLocation,
+					name:
+						sequence.displayName ||
+						sequence.controls?.componentName ||
+						'Sequence',
+					root: window.remotion_cwd,
+				}),
+			openSource:
+				defaultOpenInTarget === 'editor'
+					? () => openInEditor(null)
+					: defaultOpenInTarget === 'git-source'
+						? () => openGitSource({folder: false, location: originalLocation})
+						: null,
+		});
+	}, [
+		codingAgentInfo,
+		defaultOpenInTarget,
+		doubleClickAction,
+		openInEditor,
+		originalLocation,
+		sequence,
+	]);
 
 	return {
-		canOpenSource,
+		getSequenceSourceDoubleClickHandler,
 		canOpenInEditor,
-		canConfigureApps,
 		codingAgentInfo,
 		editorInfo,
-		openInCodingAgent,
+		openInCodingAgent: openSequenceInCodingAgent,
 		openInEditor,
-		openSource,
 		originalLocation,
 	};
 };

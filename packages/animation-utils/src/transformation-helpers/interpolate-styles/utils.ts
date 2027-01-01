@@ -41,7 +41,7 @@ const matchers: ColorMatchers = {
 };
 
 const namedColors = new Set(Object.keys(NoReactInternals.colorNames));
-const numberUnitRegex = /^(-?\d+(?:\.\d+)?)([a-zA-Z%]*)$/;
+const numberUnitRegex = /^([+-]?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?)([a-zA-Z%]*)$/;
 const functionGlobalRegex = /([a-zA-Z-][a-zA-Z0-9-]*)\(([^)]+)\)/g;
 
 const getColorMatchers = (): ColorMatchers => matchers;
@@ -85,7 +85,7 @@ type ClassifiedValue = {
 
 const classifyArg = (val: string): ClassifiedValue => {
 	const c0 = val.charCodeAt(0);
-	if ((c0 >= 48 && c0 <= 57) || c0 === 45) {
+	if ((c0 >= 48 && c0 <= 57) || c0 === 45 || c0 === 43 || c0 === 46) {
 		const match = numberUnitRegex.exec(val);
 		if (match) {
 			const number = Number(match[1]);
@@ -148,7 +148,7 @@ const classifyNonFunctionPart = (token: string): ClassifiedValue => {
 		if (namedColors.has(token)) return {color: token};
 	}
 
-	if ((c0 >= 48 && c0 <= 57) || c0 === 45) {
+	if ((c0 >= 48 && c0 <= 57) || c0 === 45 || c0 === 43 || c0 === 46) {
 		const match = numberUnitRegex.exec(token);
 		if (match) {
 			const number = Number(match[1]);

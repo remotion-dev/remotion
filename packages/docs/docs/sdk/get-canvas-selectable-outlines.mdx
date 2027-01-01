@@ -1,0 +1,111 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-selectable-outlines.png
+title: getCanvasSelectableOutlines()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasSelectableOutlines()
+
+Returns the [layers](/docs/sdk/layers) that can get an [outline](/docs/sdk/outlines) on the canvas. Pass the result to [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines) to measure them.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This component lists the layers that can get an outline at a frame:
+
+```tsx twoslash title="OutlinedLayerNames.tsx"
+// @moduleResolution: bundler
+import React, {useSyncExternalStore} from 'react';
+import {getCanvasSelectableOutlines, getEditorSequenceNodePathInfo, type EditorController} from '@remotion/sdk';
+
+export const OutlinedLayerNames: React.FC<{
+  controller: EditorController;
+  frame: number;
+}> = ({controller, frame}) => {
+  const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
+  const outlines = getCanvasSelectableOutlines({
+    layers,
+    frame,
+    // Resolves the node paths like <Canvas> does
+    resolveSequenceNodePathInfo: ({track}) => getEditorSequenceNodePathInfo(track),
+  });
+
+  return (
+    <ul>
+      {outlines.map((outline) => (
+        <li key={outline.key}>{outline.sequence.displayName}</li>
+      ))}
+    </ul>
+  );
+};
+```
+
+A layer can get an outline if all of these are true:
+
+- It is shown in the timeline. A layer with [`showInTimeline={false}`](/docs/sequence#showintimeline) has none, but its children can have one.
+- It has an element to measure. Audio and layers with `layout="none"` outside of a [`<Canvas>`](/docs/sdk/canvas) with the interaction `'select'` have none, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
+- It has a node path, see [`resolveSequenceNodePathInfo`](#resolvesequencenodepathinfo).
+
+With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `getCanvasSelectableOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer can get an outline there.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers of `controller.layers.getSnapshot()` of the [`EditorController`](/docs/sdk/create-editor-controller).
+
+### frame
+
+Only return the layers that are visible at this frame, not those that are premounted or postmounted. Pass `null` to return the layers of every frame, for example to pass them to [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines), which checks the frame itself.
+
+### resolveSequenceNodePathInfo
+
+The same function as [`resolveSequenceNodePathInfo`](/docs/sdk/canvas#resolvesequencenodepathinfo) of the `<Canvas>`. A layer for which it returns `null` gets no outline.
+
+Pass `null` to use the `nodePathInfo` of each layer. A layer whose node path is not registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths) then gets no outline. To outline it like the `<Canvas>` does by default, pass `({track}) => getEditorSequenceNodePathInfo(track)` with [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info).
+
+## Return value
+
+An array with one `CanvasSelectableOutline` object for every layer that can get an outline, sorted by depth, so that parents come before their children. Each object has the following properties:
+
+### key
+
+Identifies the outline. The same source code rendered twice has two keys.
+
+### nodePathInfo
+
+The node path of the layer, from `resolveSequenceNodePathInfo`.
+
+### registeredNodePathInfo
+
+The `nodePathInfo` of the layer, or `null` if its node path is not registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+### sequence
+
+The `sequence` of the layer.
+
+### depth
+
+How deep the layer is nested, `0` for a layer at the top.
+
+### keyframeDisplayOffset
+
+### keyframePlaybackRate
+
+The `keyframeDisplayOffset` and `keyframePlaybackRate` of the layer.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering={false} serverSideRendering player studio="" />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/outline-targets.ts)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)
+- [Outlines](/docs/sdk/outlines)
+- [Layers](/docs/sdk/layers)

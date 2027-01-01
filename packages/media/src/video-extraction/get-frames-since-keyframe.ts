@@ -1,7 +1,13 @@
-import type {InputFormat} from 'mediabunny';
+import type {
+	InputAudioTrack,
+	InputFormat,
+	Source,
+	SourceRequest,
+} from 'mediabunny';
 import {
 	ALL_FORMATS,
 	AudioSampleSink,
+	CustomPathedSource,
 	EncodedPacketSink,
 	Input,
 	MATROSKA,
@@ -15,14 +21,19 @@ import {canBrowserUseWebGl2} from '../browser-can-use-webgl2';
 import {getDurationOrCompute} from '../get-duration-or-compute';
 import {resolveAudioTrack} from '../helpers/resolve-audio-track';
 import {isNetworkError} from '../is-type-of-error';
-import {getMaxSourceCacheSize} from '../max-cache-size';
+import {
+	getMaxSourceCacheSize,
+	getMaxSourceCacheSizeFromBudget,
+} from '../max-cache-size';
 import {makeOfflineMediaFetch} from '../offline-media-fetch';
 import type {MediaRequestInit} from '../request-init';
-import {resolveRequestInit} from '../request-init';
+import {normalizeMediaHeaders, resolveRequestInit} from '../request-init';
 import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-timestamps';
 
 type VideoSinks = {
 	sampleSink: VideoSampleSink;
+	isProRes: boolean;
+	packetSink: EncodedPacketSink;
 	timeResolution: number;
 };
 
@@ -47,18 +58,50 @@ export type VideoSinkResult =
 	| 'unknown-container-format'
 	| 'network-error';
 
-export const makeSinks = (
-	src: string,
-	logLevel: LogLevel,
-	credentials: RequestCredentials | undefined,
-	requestInit?: MediaRequestInit,
-	onOfflineWait: ((waiting: boolean) => void) | null = null,
-) => {
+export const makeSinks = ({
+	src,
+	maxCacheSize,
+	logLevel,
+	credentials,
+	requestInit,
+	onOfflineWait,
+	onReadCacheBytesChanged,
+}: {
+	src: string;
+	maxCacheSize: number;
+	logLevel: LogLevel;
+	credentials: RequestCredentials | undefined;
+	requestInit: MediaRequestInit | undefined;
+	onOfflineWait: ((waiting: boolean) => void) | null;
+	onReadCacheBytesChanged: ((change: number) => void) | null;
+}) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
-	const input = new Input({
-		formats: ALL_FORMATS,
-		source: new UrlSource(src, {
+
+	const windowLimit = getMaxSourceCacheSize(logLevel);
+
+	// A blob URL can be an HLS playlist with remote segments. Apply the smaller
+	// web render budget only to the blob. If a segment server ignores Range,
+	// Mediabunny cannot reread evicted bytes when the video loops or seeks.
+	const rootLimit = src.startsWith('blob:')
+		? Math.min(windowLimit, getMaxSourceCacheSizeFromBudget(maxCacheSize))
+		: windowLimit;
+	const getSourceLimit = (isRoot: boolean) =>
+		isRoot ? rootLimit : windowLimit;
+
+	const makeUrlSource = ({path, isRoot}: SourceRequest) => {
+		let init = resolvedRequestInit;
+		if (!isRoot && init?.headers) {
+			// UrlSource normally strips the root byte range from HLS requests.
+			init = {
+				...init,
+				headers: normalizeMediaHeaders(init.headers)?.filter(
+					([name]) => name !== 'range',
+				),
+			};
+		}
+
+		return new UrlSource(path, {
 			fetchFn: recovery.fetchFn,
 			handleUnhandledError: (error) => {
 				Internals.Log.warn(
@@ -67,10 +110,55 @@ export const makeSinks = (
 					error,
 				);
 			},
-			maxCacheSize: getMaxSourceCacheSize(logLevel),
-			...(resolvedRequestInit ? {requestInit: resolvedRequestInit} : undefined),
-		}),
+			maxCacheSize: getSourceLimit(isRoot),
+			requestInit: init,
+		});
+	};
+
+	// UrlSource would pass the root's cache limit to every HLS segment.
+	const input = new Input({
+		formats: ALL_FORMATS,
+		source:
+			rootLimit < windowLimit
+				? new CustomPathedSource(src, makeUrlSource)
+				: makeUrlSource({path: src, isRoot: true}),
 	});
+	let readCacheBytes = 0;
+	let disposed = false;
+	if (onReadCacheBytesChanged) {
+		const adjust = (change: number) => {
+			if (!disposed) {
+				readCacheBytes += change;
+				onReadCacheBytesChanged(change);
+			}
+		};
+
+		// Mediabunny owns the read cache. Bound the estimate for each resource by
+		// its existing limit and observe child sources as they load, including HLS.
+		const observed = new WeakSet<Source>();
+		const released = new FinalizationRegistry<{bytes: number}>(({bytes}) => {
+			adjust(-bytes);
+		});
+		input.on('source', ({source, isRoot}) => {
+			if (observed.has(source)) {
+				return;
+			}
+
+			observed.add(source);
+			const limit = getSourceLimit(isRoot);
+			const estimate = {bytes: 0};
+			released.register(source, estimate);
+			source.on('read', ({start, end}) => {
+				const next = Math.min(limit, estimate.bytes + end - start);
+				const change = next - estimate.bytes;
+				if (change > 0) {
+					estimate.bytes = next;
+					adjust(change);
+				}
+			});
+		});
+	}
+
 	const releaseSinks: (() => void)[] = [];
 	const getSinks = async () => {
 		let format: InputFormat | null = null;
@@ -147,6 +235,8 @@ export const makeSinks = (
 
 			return {
 				sampleSink,
+				isProRes: (await videoTrack.getCodec()) === 'prores',
+				packetSink,
 				timeResolution: await videoTrack.getTimeResolution(),
 			};
 		};
@@ -161,11 +251,27 @@ export const makeSinks = (
 			return videoSinksPromise;
 		};
 
-		// audioSinksPromise is now a record indexed by audio track index
-		const audioSinksPromise: Record<
-			number,
-			Promise<AudioSinkResult> | undefined
+		const audioSinksPromise: Partial<
+			Record<number | 'default', Promise<AudioSinkResult>>
 		> = {};
+
+		const createAudioSinks = async (
+			audioTrack: InputAudioTrack,
+		): Promise<AudioSinkResult> => {
+			const canDecode = await audioTrack.canDecode();
+
+			if (!canDecode) {
+				return 'cannot-decode-audio';
+			}
+
+			const sampleSink = new AudioSampleSink(audioTrack);
+			releaseSinks.push(Internals.registerMediabunnySink(input));
+			return {
+				sampleSink,
+				sampleRate: await audioTrack.getSampleRate(),
+				numberOfChannels: await audioTrack.getNumberOfChannels(),
+			};
+		};
 
 		const getAudioSinks = async (
 			index: number | null,
@@ -193,23 +299,17 @@ export const makeSinks = (
 				return 'no-audio-track';
 			}
 
-			const canDecode = await audioTrack.canDecode();
-
-			if (!canDecode) {
-				return 'cannot-decode-audio';
+			if (index === null) {
+				const resolvedIndex = audioTracks.indexOf(audioTrack);
+				audioSinksPromise[resolvedIndex] ??= createAudioSinks(audioTrack);
+				return audioSinksPromise[resolvedIndex];
 			}
 
-			const sampleSink = new AudioSampleSink(audioTrack);
-			releaseSinks.push(Internals.registerMediabunnySink(input));
-			return {
-				sampleSink,
-				sampleRate: await audioTrack.getSampleRate(),
-				numberOfChannels: await audioTrack.getNumberOfChannels(),
-			};
+			return createAudioSinks(audioTrack);
 		};
 
 		const getAudioSinksPromise = (index: number | null) => {
-			const keyIndex = index === null ? -1 : index;
+			const keyIndex = index ?? 'default';
 			if (audioSinksPromise[keyIndex]) {
 				return audioSinksPromise[keyIndex];
 			}
@@ -233,8 +333,15 @@ export const makeSinks = (
 	return {
 		promise: getSinks(),
 		dispose: () => {
+			if (disposed) {
+				return;
+			}
+
+			disposed = true;
+			onReadCacheBytesChanged?.(-readCacheBytes);
+
 			recovery.dispose();
-			input.dispose();
+			Internals.disposeMediabunnyInput(input, logLevel, '@remotion/media');
 			for (const release of releaseSinks) {
 				release();
 			}

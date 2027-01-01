@@ -20,20 +20,23 @@ recording. Do not modify the composition just to obtain a trace.
    completed history, preserving any active episode. Read `get_diagnostics` for a
    counter baseline. Optionally call `reset_buffering_handles_created` with `{}`
    to reset that creation count without changing active handles or other counters.
-3. Use `select_composition`, `seek_to_frame`, `play`, and `pause` to reproduce the
-   reported range. Start early enough to include premounting and loading.
+3. Read `get_workspace` and choose the target panel. Use `open_tab` with
+   `type: "composition"` and `compositionId`, then `seek_to_frame`, `play` and `pause`.
+   Supply `panelId` on each call when two panels are open. Start early enough to
+   include premounting and loading.
 4. Call `get_buffering_events` with `{"limit": 20}` and `get_diagnostics` with `{}`.
    Inspect the recorded frames, durations, handle stacks, media sources, and owner
    locations. `owners` runs from the nearest layer through its ancestors.
 5. Call `reveal_buffering_handle` with the returned `eventId` and `handleId`.
-   This pauses, switches to the recorded composition, seeks to the event's start
-   frame, and selects the owner in the timeline and Inspector. Check `get_selection`
-   and `get_playback_state` to confirm. The panel's **Reveal** button does the same.
+   This pauses the originating panel, seeks to the event's start frame and selects
+   the owner in the timeline and Inspector. If the view is gone or has changed,
+   supply a destination `panelId` to open the recorded composition there. Check
+   `get_selection` and `get_playback_state` with the returned `panelId`.
 6. When finished, call `set_buffering_tracing` with `{"enabled": false}`. Tracing
    remains enabled if the panel is still open. Report the composition, frame,
    source location, media URL, duration, and evidence for the cause.
 
-See the [WebMCP tool schemas](../../../packages/docs/docs/ai/webmcp.mdx) for exact
+See the [WebMCP tool schemas](../../../packages/docs/docs/agents/webmcp.mdx) for exact
 inputs, outputs, and availability. These tools work in regular, detached, deployed,
 and remotion.new. Reveal requires a selectable composition timeline; it reports
 an error if a record, composition, or matching layer no longer exists.

@@ -4,7 +4,6 @@ import {getOriginalLocationFromStack} from '../components/Timeline/TimelineStack
 test('resolves compiler-provided Studio source locations', async () => {
 	const location = await getOriginalLocationFromStack(
 		'Error\n    at remotionOriginalSource (studio-original://%2Fproject%2Fsrc%2FVideo.tsx:12:4)',
-		'sequence',
 	);
 
 	expect(location).toEqual({

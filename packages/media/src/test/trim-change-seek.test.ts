@@ -3,6 +3,8 @@ import {MediaPlayer} from '../media-player';
 
 test('setTrimRange should atomically update trims when paused', async () => {
 	const player = new MediaPlayer({
+		getLocalFrame: null,
+		ramp: null,
 		canvas: null,
 		src: '/bigbuckbunny.mp4',
 		logLevel: 'error',
@@ -29,10 +31,12 @@ test('setTrimRange should atomically update trims when paused', async () => {
 		getEffects: () => [],
 		getEffectChainState: () => null,
 		maxCanvasSinkFrameSize: null,
+		pauseWhenBuffering: true,
+		catchUpOnStart: null,
 		onError: null,
 	});
 
-	await player.initialize(0, false, 1);
+	await player.initialize(0, false, 1, null);
 
 	const initialFrames = player.videoIteratorManager!.getFramesRendered();
 	await player.setTrimRange(30, 90, 0);

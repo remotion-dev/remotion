@@ -36,6 +36,7 @@ test('a static shorthand can be converted to individual corners', () => {
 
 	const initial: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			[BORDER_RADIUS_SHORTHAND_KEY]: {
@@ -223,6 +224,7 @@ test('unequal, keyframed, and computed radii cannot be converted', () => {
 		getBorderRadiusConversion({
 			'style.borderRadius': {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [{frame: 0, value: 0}],
@@ -230,6 +232,7 @@ test('unequal, keyframed, and computed radii cannot be converted', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toBe(null);

@@ -121,8 +121,10 @@ for (const skillName of readdirSync(skillsRoot)) {
 const pluginManifestPaths = [
 	path.join('agent-plugin', 'plugin.json'),
 	path.join('agent-plugin', '.codex-plugin', 'plugin.json'),
+	path.join('antigravity-plugin', '.antigravity-plugin', 'plugin.json'),
 	path.join('claude-code-plugin', '.claude-plugin', 'plugin.json'),
 	path.join('kimi-code-plugin', '.kimi-plugin', 'plugin.json'),
+	path.join('minimax-code-plugin', '.minimax-plugin', 'plugin.json'),
 ];
 for (const pluginManifestPath of pluginManifestPaths) {
 	const manifestPath = path.join(process.cwd(), 'packages', pluginManifestPath);
@@ -172,6 +174,15 @@ execSync('bun i', {
 
 if (!noCommit) {
 	execSync('git add .', {stdio: 'inherit'});
+	if (process.argv.includes('--sign-windows')) {
+		execSync('python3 scripts/sign-windows.py prepare-compositor', {
+			stdio: 'inherit',
+		});
+		execSync('git add -- packages/compositor/ffmpeg/windows-x64-signed.zip', {
+			stdio: 'inherit',
+		});
+	}
+
 	execSync(`git commit --allow-empty -m "v${version}"`, {stdio: 'inherit'});
 	execSync(`git tag -d v${version} 2>/dev/null || true`, {
 		stdio: 'inherit',

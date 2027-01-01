@@ -13,10 +13,13 @@ import {
 import type {HotMiddlewareMessage} from '@remotion/studio-shared';
 import {getStudioEntryPoints} from '@remotion/studio-shared/studio-entry-points';
 import {BROWSER_STUDIO_TRANSFORMERS_PACKAGE} from './browser-studio-import-map';
+import {compileBrowserStudioConfig} from './compile-browser-studio-config';
 import {browserStudioDependencyVersions} from './dependency-versions';
 import {studioRenderEntryExternal} from './dev/studio-render-entry-external';
 import type {
 	BrowserStudioCompileInput,
+	BrowserStudioConfigRequest,
+	BrowserStudioRemotionPackageSource,
 	BrowserStudioDependencyResolution,
 	BrowserStudioError,
 	BrowserStudioWorkerCompileRequest,
@@ -32,6 +35,7 @@ import {
 } from './workspace-package-exports';
 
 type CompilerSession = {
+	remotionPackageSource: BrowserStudioRemotionPackageSource | null;
 	compiler: BrowserCompiler;
 	initialCompiled: boolean;
 	input: BrowserStudioCompileInput;
@@ -455,6 +459,7 @@ const startCompiler = async (
 	const {compiler, resolvedUrls, resolvedVersions} =
 		await createCompiler(request);
 	const session: CompilerSession = {
+		remotionPackageSource: request.remotionPackageSource,
 		compiler,
 		initialCompiled: false,
 		input: {
@@ -518,8 +523,42 @@ let messages: Promise<void> = Promise.resolve();
 
 self.addEventListener(
 	'message',
-	(event: MessageEvent<BrowserStudioWorkerCompileRequest>) => {
+	(
+		event: MessageEvent<
+			BrowserStudioWorkerCompileRequest | BrowserStudioConfigRequest
+		>,
+	) => {
 		messages = messages.then(async () => {
+			if (event.data.type === 'compile-config') {
+				const {port, path, contents} = event.data;
+				try {
+					if (!compilerSession) {
+						throw new Error('Browser Studio is not initialized.');
+					}
+
+					const {resolvedUrls, resolvedVersions, remotionPackageSource} =
+						compilerSession;
+					port.postMessage(
+						await compileBrowserStudioConfig({
+							contents,
+							path,
+							resolvedUrls,
+							resolvedVersions,
+							remotionPackageSource,
+						}),
+					);
+				} catch (err) {
+					port.postMessage({
+						error: err instanceof Error ? err.message : String(err),
+						dependencies: [],
+					});
+				} finally {
+					port.close();
+				}
+
+				return;
+			}
+
 			try {
 				if (event.data.type === 'init') {
 					await startCompiler(event.data);

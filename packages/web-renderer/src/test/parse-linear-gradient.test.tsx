@@ -124,3 +124,28 @@ describe('parseLinearGradient', () => {
 		expect(parseLinearGradient('radial-gradient(red, blue)')).toBeNull();
 	});
 });
+
+describe('premultiplied color stops', () => {
+	const red = 'rgba(255, 0, 0, 0.5)';
+	const blue = 'rgba(0, 0, 255, 0.5)';
+	const faint = 'rgba(0, 0, 255, 0.25)';
+	const gradient = (...stops: string[]) =>
+		resolveColorStops(
+			parseLinearGradient('linear-gradient(90deg, ' + stops.join(', ') + ')')!
+				.colorStops,
+			100,
+		);
+	test('checks adjacent stops beyond the first pair', () => {
+		expect(gradient(red, blue, 'rgba(255, 0, 0, 0.25)')).toContainEqual({
+			position: 0.75,
+			color: `rgba(85, 0, 170, ${96 / 255})`,
+		});
+		expect(gradient(red, blue, faint)).toHaveLength(3);
+	});
+	test('leaves equal alpha, constant color and fully transparent endpoints unsplit', () => {
+		expect(gradient(red, blue)).toHaveLength(2);
+		expect(gradient(blue, faint)).toHaveLength(2);
+		expect(gradient(red, 'rgba(0, 0, 255, 0)')).toHaveLength(2);
+		expect(gradient(red, 'rgb(0, 0, 255)').length).toBeGreaterThan(2);
+	});
+});

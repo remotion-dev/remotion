@@ -45,7 +45,7 @@ export const deleteEffects = <Project extends CodemodProject>({
 			nodePathRemappings: getUnchangedStructureRemappings({
 				input,
 				output,
-			}).map((remapping) => ({...remapping, effectsOnly: true as const})),
+			}),
 		};
 	});
 	return {

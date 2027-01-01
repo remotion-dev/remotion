@@ -3,10 +3,12 @@ import React, {
 	useCallback,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from 'react';
+import {flushSync} from 'react-dom';
 import {
 	BLACK_ALPHA_60,
 	TRANSPARENT,
@@ -16,28 +18,31 @@ import {useMobileLayout} from '../../helpers/mobile-layout';
 import {observeHover} from '../../helpers/observe-hover';
 import {getStudioKeyboardShortcutsEnabled} from '../../helpers/studio-runtime-config';
 import {useKeybinding} from '../../helpers/use-keybinding';
+import {
+	getActiveStudioDialog,
+	getDialogTabStops,
+	StudioDialogContext,
+} from '../../state/studio-dialog';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {getNextMenuTreeId, MenuTreeContext} from '../Menu/menu-tree-context';
 import {MenuDivider} from '../Menu/MenuDivider';
-import type {MenuId} from '../Menu/MenuItem';
 import {MenuSectionHeader} from '../Menu/MenuSectionHeader';
 import type {SubMenuActivated} from '../Menu/MenuSubItem';
 import {MenuSubItem} from '../Menu/MenuSubItem';
 import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
-	MENU_VERTICAL_PADDING,
+	MENU_BORDER_WIDTH,
+	MENU_PADDING,
+	menuItemStyle,
 } from '../Menu/styles';
 import type {ComboboxValue} from './ComboBox';
 import {findTypeaheadMenuItem} from './menu-typeahead';
 
-const BORDER_SIZE = 1;
-
 const container: React.CSSProperties = {
-	paddingTop: MENU_VERTICAL_PADDING,
-	paddingBottom: MENU_VERTICAL_PADDING,
-	border: `${BORDER_SIZE}px solid ${BLACK_ALPHA_60}`,
-	marginLeft: 0 - BORDER_SIZE,
+	paddingBlock: MENU_PADDING,
+	border: `${MENU_BORDER_WIDTH}px solid ${BLACK_ALPHA_60}`,
+	borderRadius: 'inherit',
 	overflowY: 'auto',
 	overflowX: 'hidden',
 	scrollbarGutter: 'auto',
@@ -46,19 +51,19 @@ const container: React.CSSProperties = {
 };
 
 export const MenuContent: React.FC<{
+	readonly menuTrigger: HTMLElement | null;
 	readonly values: readonly ComboboxValue[];
 	readonly onHide: () => void;
-	readonly onNextMenu: () => void;
 	readonly onPreviousMenu: () => void;
 	readonly leaveLeftSpace: boolean;
 	readonly preselectIndex: false | number;
 	readonly topItemCanBeUnselected: boolean;
 	readonly fixedHeight: number | null;
 }> = ({
+	menuTrigger,
 	onHide,
 	values,
 	preselectIndex,
-	onNextMenu,
 	onPreviousMenu,
 	leaveLeftSpace,
 	topItemCanBeUnselected,
@@ -66,6 +71,69 @@ export const MenuContent: React.FC<{
 }) => {
 	const keybindings = useKeybinding();
 	const containerRef = useRef<HTMLDivElement>(null);
+	const dialog = useContext(StudioDialogContext);
+
+	useLayoutEffect(() => {
+		const menu = containerRef.current;
+		if (!dialog || !menu) {
+			return;
+		}
+
+		const previousFocus = dialog.ownerDocument.activeElement;
+		menu.focus({preventScroll: true});
+		return () => {
+			if (!dialog.open || !menu.contains(dialog.ownerDocument.activeElement)) {
+				return;
+			}
+
+			const returnTo =
+				previousFocus instanceof HTMLElement &&
+				previousFocus.closest('[data-remotion-menu-tree-id]')
+					? previousFocus
+					: menuTrigger;
+			returnTo?.focus({preventScroll: true});
+		};
+	}, [dialog, menuTrigger]);
+
+	useLayoutEffect(() => {
+		if (!dialog || !keybindings.isHighestContext) {
+			return;
+		}
+
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (
+				(event.key !== 'Tab' && event.key !== 'Escape') ||
+				event.defaultPrevented ||
+				event.ctrlKey ||
+				event.altKey ||
+				event.metaKey ||
+				event.isComposing ||
+				getActiveStudioDialog() !== dialog
+			) {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopPropagation();
+			flushSync(onHide);
+			const stops = getDialogTabStops(dialog);
+			const triggerIndex = menuTrigger ? stops.indexOf(menuTrigger) : -1;
+			let nextFocus;
+			if (event.key === 'Escape') {
+				nextFocus = stops[triggerIndex] ?? stops[0];
+			} else if (event.shiftKey) {
+				nextFocus = stops[triggerIndex - 1] ?? stops[stops.length - 1];
+			} else {
+				nextFocus = stops[triggerIndex + 1] ?? stops[0];
+			}
+
+			nextFocus?.focus({preventScroll: true});
+		};
+
+		dialog.addEventListener('keydown', onKeyDown, true);
+		return () => dialog.removeEventListener('keydown', onKeyDown, true);
+	}, [dialog, keybindings.isHighestContext, menuTrigger, onHide]);
+
 	const inheritedMenuTreeId = useContext(MenuTreeContext);
 	const [localMenuTreeId] = useState(getNextMenuTreeId);
 	const menuTreeId = inheritedMenuTreeId ?? localMenuTreeId;
@@ -86,7 +154,7 @@ export const MenuContent: React.FC<{
 
 	const [selectedItem, setSelectedItem] = useState<string | null>(
 		typeof preselectIndex === 'number' && preselectIndex >= 0
-			? (values[preselectIndex].id as string)
+			? values[preselectIndex].id
 			: null,
 	);
 
@@ -125,12 +193,12 @@ export const MenuContent: React.FC<{
 				(v, i) => i < index && isItemSelectable(v),
 			);
 			if (previousItems.length > 0) {
-				return previousItems[previousItems.length - 1].id as MenuId;
+				return previousItems[previousItems.length - 1].id;
 			}
 
 			const firstSelectable = values.find((v) => isItemSelectable(v));
 			if (firstSelectable) {
-				return firstSelectable.id as MenuId;
+				return firstSelectable.id;
 			}
 
 			throw new Error('could not find previous item');
@@ -190,7 +258,7 @@ export const MenuContent: React.FC<{
 
 	const onArrowRight = useCallback(() => {
 		if (selectedItem === null) {
-			return onNextMenu();
+			return;
 		}
 
 		const item = values.find((i) => i.id === selectedItem);
@@ -199,7 +267,7 @@ export const MenuContent: React.FC<{
 		}
 
 		if (item.type === 'custom') {
-			return onNextMenu();
+			return;
 		}
 
 		if (item.type !== 'item') {
@@ -207,11 +275,11 @@ export const MenuContent: React.FC<{
 		}
 
 		if (!item.subMenu) {
-			return onNextMenu();
+			return;
 		}
 
 		setSubMenuActivated('without-mouse');
-	}, [onNextMenu, selectedItem, values]);
+	}, [selectedItem, values]);
 
 	const onTypeahead = useCallback(
 		(event: KeyboardEvent) => {
@@ -275,7 +343,9 @@ export const MenuContent: React.FC<{
 		}
 
 		const onKeyDown = (event: KeyboardEvent) => {
-			onTypeahead(event);
+			if (getActiveStudioDialog() === dialog) {
+				onTypeahead(event);
+			}
 		};
 
 		window.addEventListener('keydown', onKeyDown);
@@ -283,7 +353,7 @@ export const MenuContent: React.FC<{
 			window.removeEventListener('keydown', onKeyDown);
 			clearTypeahead();
 		};
-	}, [clearTypeahead, keybindings.isHighestContext, onTypeahead]);
+	}, [clearTypeahead, dialog, keybindings.isHighestContext, onTypeahead]);
 
 	useEffect(() => {
 		return () => {
@@ -368,7 +438,6 @@ export const MenuContent: React.FC<{
 	}, [
 		keybindings,
 		onEscape,
-		onNextMenu,
 		onPreviousMenu,
 		onArrowDown,
 		onArrowUp,
@@ -425,6 +494,7 @@ export const MenuContent: React.FC<{
 		<MenuTreeContext.Provider value={menuTreeId}>
 			<div
 				ref={containerRef}
+				tabIndex={dialog ? -1 : undefined}
 				data-remotion-menu-tree-id={menuTreeId}
 				style={containerWithHeight}
 				className={VERTICAL_SCROLLBAR_CLASSNAME}
@@ -445,6 +515,7 @@ export const MenuContent: React.FC<{
 							<div
 								key={item.id}
 								style={{
+									...menuItemStyle,
 									backgroundColor:
 										item.id === selectedItem ? WHITE_ALPHA_06 : TRANSPARENT,
 								}}
@@ -467,6 +538,7 @@ export const MenuContent: React.FC<{
 					return (
 						<MenuSubItem
 							key={item.id}
+							menuTrigger={menuTrigger}
 							selected={item.id === selectedItem}
 							onActionChosen={onClick}
 							onItemSelected={onItemSelected}
@@ -477,7 +549,6 @@ export const MenuContent: React.FC<{
 							leftItem={item.leftItem}
 							subMenu={item.subMenu}
 							onQuitMenu={onHide}
-							onNextMenu={onNextMenu}
 							subMenuActivated={subMenuActivated}
 							setSubMenuActivated={setSubMenuActivated}
 							disabled={item.disabled}

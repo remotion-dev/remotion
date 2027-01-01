@@ -21,6 +21,10 @@ import {
 	getKeyframeSourceFrame,
 } from '../Timeline/get-timeline-keyframes';
 import {saveEffectProp} from '../Timeline/save-effect-prop';
+import {
+	withKeyframeTiming,
+	type LayerKeyframeTiming,
+} from '../Timeline/sequence-keyframe-timing';
 import {EffectHistogram} from './EffectHistogram';
 import {
 	LevelsControl,
@@ -36,6 +40,7 @@ export const LevelsEditor: React.FC<{
 	readonly runtimeValueStore: RuntimeValueStore | null;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly multipleInstances: boolean;
 }> = ({
 	nodePath,
@@ -45,6 +50,7 @@ export const LevelsEditor: React.FC<{
 	runtimeValueStore,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
+	keyframeTiming,
 	multipleInstances,
 }) => {
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
@@ -75,9 +81,12 @@ export const LevelsEditor: React.FC<{
 	});
 	const overrides = getEffectDragOverrides(nodePath, effectIndex);
 	const getStatus = (key: string) =>
-		effectStatus.type === 'can-update-effect'
-			? (effectStatus.props[key] ?? null)
-			: null;
+		withKeyframeTiming(
+			effectStatus.type === 'can-update-effect'
+				? (effectStatus.props[key] ?? null)
+				: null,
+			keyframeTiming,
+		);
 	const getDefaultValue = (key: string) => {
 		const fieldSchema = schema[key];
 		return fieldSchema?.type === 'hidden' ? undefined : fieldSchema?.default;

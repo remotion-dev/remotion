@@ -15,9 +15,13 @@ import {
 	getRootFileForProject,
 } from './internals';
 import {
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 } from './node-references';
+import {resolveOpenTimelineMedia} from './open-timeline/generate';
 import {getJsxSourceLocation} from './recast-loc-to-offset';
 import {RegistrationRequiresRefactorError} from './registration-requires-refactor-error';
 import {resolveCompositionImportFile} from './resolve-composition-import-file';
@@ -26,12 +30,18 @@ import {
 	computeSequencePropsStatusFromContent,
 	computeSequencePropsSubscriptionFromContent,
 } from './sequence-props';
-import {computeEffectPropsStatusesFromContent} from './sequence-props/can-update-effect-props';
+import {
+	computeEffectPropsStatusesFromContent,
+	hasUnlistedParams,
+} from './sequence-props/can-update-effect-props';
 import {getDurationDependentKeyframesFromContent} from './sequence-props/duration-dependent-keyframes';
+import {getGoogleFontImports} from './sequence-props/google-font-loads';
 import {JsxElementIdentityMismatchError} from './sequence-props/jsx-component-identity';
 import {JsxElementNotFoundAtLocationError} from './sequence-props/jsx-element-not-found-at-location-error';
 import {getKeyframeInterpolationFunctionForCallee} from './sequence-props/keyframe-interpolation-function';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
+import {updateConfigFile, validateConfigUpdates} from './update-config';
+import {getKeyframeUpdatesForAddRequest} from './update-keyframes';
 import {validateKeyframePasteTiming} from './validate-keyframe-paste-timing';
 
 export {
@@ -169,7 +179,24 @@ export type {
 	CodemodResult,
 } from './codemod-project';
 export {applyCodemodChanges} from './codemod-project';
+export {
+	addGoogleFontLoad,
+	getGoogleFontLoads,
+	removeUnusedGoogleFontLoads,
+	type AddGoogleFontLoadOptions,
+	type CodemodGoogleFontLoad,
+	type GetGoogleFontLoadsOptions,
+	type RemoveUnusedGoogleFontLoadsOptions,
+} from './google-fonts';
 export {deleteNodes, type DeleteNodesOptions} from './delete-nodes';
+export {addMarker, type AddMarkerOptions} from './add-marker';
+export {
+	getMarkers,
+	type CodemodMarker,
+	type GetMarkersOptions,
+} from './get-markers';
+export {updateMarker, type UpdateMarkerOptions} from './update-marker';
+export {deleteMarkers, type DeleteMarkersOptions} from './delete-markers';
 export {canUnwrapNode, unwrapNode, type UnwrapNodeOptions} from './unwrap-node';
 export {canWrapNode, wrapNode, type WrapNodeOptions} from './wrap-node';
 export {
@@ -199,6 +226,7 @@ export type {
 	ResolvedCompositionComponent,
 	ResolvedCompositionComponentWithFile,
 } from './insert-jsx-element';
+export type {EffectClipboardParam as ClipboardParam} from '@remotion/studio-shared';
 export type {InsertableSequenceWrapper} from './insertable-element';
 export type {
 	RemovedProp,
@@ -211,6 +239,7 @@ export const CodemodsInternals = {
 	resolveCompositionImportFile,
 	RegistrationRequiresRefactorError,
 	computeEffectPropsStatusesFromContent,
+	hasUnlistedParams,
 	getDurationDependentKeyframesFromContent,
 	JsxElementIdentityMismatchError,
 	JsxElementNotFoundAtLocationError,
@@ -227,25 +256,28 @@ export const CodemodsInternals = {
 	getCompositionFile,
 	getCompositionsInSource,
 	getFolderFile,
+	getGoogleFontImports,
 	getJsxSourceLocation,
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 	getKeyframeInterpolationFunctionForCallee,
 	getRootFileForProject,
 	getStaticNumericValue,
 	resolveNodePathsFromLocations,
+	resolveOpenTimelineMedia,
+	updateConfigFile,
+	validateConfigUpdates,
 	validateKeyframePasteTiming,
+	getKeyframeUpdatesForAddRequest,
 };
 
 export {
 	addCanvasCaptureComposition,
 	type AddCanvasCaptureCompositionOptions,
 } from './add-canvas-capture-composition';
-export {
-	updateVisualControls,
-	type UpdateVisualControlsOptions,
-	type UpdateVisualControlsResult,
-} from './update-visual-controls';
 export {
 	generateOpenTimelineComposition,
 	type GenerateOpenTimelineCompositionOptions,

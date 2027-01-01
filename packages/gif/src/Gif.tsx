@@ -24,17 +24,20 @@ import {
 import {getGifDurationInSeconds} from './get-gif-duration-in-seconds';
 import {GifForDevelopment} from './GifForDevelopment';
 import {GifForRendering} from './GifForRendering';
-import type {RemotionGifProps} from './props';
+import type {GifLoopBehavior, RemotionGifProps} from './props';
 import {getGifCacheKey} from './request-init';
 import {resolveGifSource} from './resolve-gif-source';
 
 const {useMemoizedEffectDefinitions, useMemoizedEffects} = Internals;
 
-export type GifProps = InteractiveBaseProps &
+export type GifProps = Omit<InteractiveBaseProps, 'loopBehavior'> &
 	InteractiveCropProps &
 	InteractivePremountProps &
 	InteractiveTransformProps &
-	RemotionGifProps & {
+	Omit<RemotionGifProps, 'loopBehavior'> & {
+		readonly loopBehavior?:
+			| GifLoopBehavior
+			| InteractiveBaseProps['loopBehavior'];
 		readonly effects?: EffectsProp;
 	};
 
@@ -57,6 +60,11 @@ export const gifSchema: InteractivitySchema = {
 	...Interactive.cropSchema,
 } as const satisfies InteractivitySchema;
 
+type GifInnerProps = GifProps & {
+	readonly controls?: SequenceControls | undefined;
+	readonly motionBlur: ReturnType<typeof Internals.useMotionBlurCanvas>;
+};
+
 const GifInner = ({
 	src,
 	width,
@@ -65,7 +73,7 @@ const GifInner = ({
 	onError,
 	fit,
 	playbackRate,
-	loopBehavior,
+	loopBehavior: behavior = 'loop',
 	id,
 	delayRenderTimeoutInMilliseconds,
 	requestInit,
@@ -84,14 +92,11 @@ const GifInner = ({
 	motionBlur,
 	effects = [],
 	effectsOutputSize,
-	ref,
 	...sequenceProps
-}: GifProps & {
-	readonly controls?: SequenceControls | undefined;
-	readonly ref?: React.Ref<HTMLCanvasElement>;
-	readonly motionBlur: ReturnType<typeof Internals.useMotionBlurCanvas>;
-}) => {
+}: GifInnerProps) => {
 	const env = useRemotionEnvironment();
+	const isCallbackBehavior = behavior === 'repeat' || behavior === 'extend';
+	const loopBehavior = isCallbackBehavior ? 'loop' : behavior;
 	const isMedia = useMemo(
 		() => ({
 			type: 'image' as const,
@@ -100,12 +105,33 @@ const GifInner = ({
 				loopBehavior:
 					loopBehavior === 'unmount-after-finish'
 						? ('clear-after-finish' as const)
-						: (loopBehavior ?? 'loop'),
+						: loopBehavior,
 				requestInit: requestInit ?? null,
 			},
 		}),
 		[src, loopBehavior, requestInit],
 	);
+	const frame = Internals.useAbsoluteTimelinePosition();
+	const previous = useRef<{
+		src: string;
+		frame: number;
+		loopBehavior: GifLoopBehavior;
+	} | null>(null);
+	useLayoutEffect(() => {
+		const last = previous.current;
+		if (
+			last !== null &&
+			last.src === isMedia.src &&
+			last.frame !== frame &&
+			last.loopBehavior !== loopBehavior
+		) {
+			throw new Error(
+				`The \`loopBehavior\` prop of <Gif> must not change over time, but it changed from ${last.loopBehavior} to ${loopBehavior} between frame ${last.frame} and frame ${frame}.`,
+			);
+		}
+
+		previous.current = {src: isMedia.src, frame, loopBehavior};
+	}, [frame, isMedia.src, loopBehavior]);
 	const {
 		effectivePostmountFor,
 		effectivePremountFor,
@@ -167,15 +193,15 @@ const GifInner = ({
 
 	const inner = !motionBlur.primary ? (
 		<canvas
-			ref={ref}
+			ref={motionBlur.canvasRef}
 			width={width}
 			height={height}
 			style={{width, height, ...croppedStyle}}
 		/>
 	) : env.isRendering ? (
-		<GifForRendering {...gifProps} ref={ref} />
+		<GifForRendering {...gifProps} ref={motionBlur.canvasRef} />
 	) : (
-		<GifForDevelopment {...gifProps} ref={ref} />
+		<GifForDevelopment {...gifProps} ref={motionBlur.canvasRef} />
 	);
 
 	return (
@@ -184,9 +210,10 @@ const GifInner = ({
 				layout="none"
 				from={from ?? 0}
 				playbackRate={playbackRate}
+				loopBehavior={isCallbackBehavior ? behavior : 'repeat'}
 				durationInFrames={durationInFrames}
 				name="<Gif>"
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/gif/gif"
+				documentationLink="https://www.remotion.dev/docs/gif/gif"
 				controls={controls}
 				_remotionInternalEffects={memoizedEffectDefinitions}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
@@ -202,13 +229,7 @@ const GifInner = ({
 	);
 };
 
-const GifWithIntrinsicDuration = (
-	props: GifProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-		readonly motionBlur: ReturnType<typeof Internals.useMotionBlurCanvas>;
-	},
-) => {
+const GifWithIntrinsicDuration = (props: GifInnerProps) => {
 	const {fps} = useVideoConfig();
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 	const {src, requestInit, trimBefore} = props;
@@ -282,12 +303,10 @@ const GifWithIntrinsicDuration = (
 	return <GifInner {...props} durationInFrames={duration.durationInFrames} />;
 };
 
-const GifComponent = (
-	props: GifProps & {
-		readonly controls?: SequenceControls | undefined;
-		readonly ref?: React.Ref<HTMLCanvasElement>;
-	},
-) => {
+const GifComponent: React.ForwardRefRenderFunction<
+	HTMLCanvasElement,
+	GifProps & {readonly controls?: SequenceControls | undefined}
+> = (props, ref) => {
 	const videoEnabled = Internals.useVideoEnabled();
 	const parentSequence = useContext(Internals.SequenceContext);
 	const sourceStack = props.controls
@@ -333,7 +352,7 @@ const GifComponent = (
 			resolvedSrc: resolveGifSource(props.src),
 			requestInit: props.requestInit,
 		}),
-		forwardedRef: props.ref ?? null,
+		forwardedRef: ref,
 		onVideoFrame: null,
 	});
 	if (!videoEnabled) {
@@ -344,7 +363,6 @@ const GifComponent = (
 		return (
 			<GifInner
 				{...props}
-				ref={motionBlur.canvasRef}
 				motionBlur={motionBlur}
 				loop={false}
 				durationInFrames={props.loop ? undefined : props.durationInFrames}
@@ -362,19 +380,16 @@ const GifComponent = (
 			<GifWithIntrinsicDuration
 				{...props}
 				key={`${cacheKey}-${props.trimBefore ?? 0}`}
-				ref={motionBlur.canvasRef}
 				motionBlur={motionBlur}
 			/>
 		);
 	}
 
-	return (
-		<GifInner {...props} ref={motionBlur.canvasRef} motionBlur={motionBlur} />
-	);
+	return <GifInner {...props} motionBlur={motionBlur} />;
 };
 
 export const Gif = Interactive.withSchema({
-	Component: GifComponent,
+	Component: React.forwardRef(GifComponent),
 	componentName: '<Gif>',
 	componentIdentity: 'dev.remotion.gif.Gif',
 	schema: gifSchema,

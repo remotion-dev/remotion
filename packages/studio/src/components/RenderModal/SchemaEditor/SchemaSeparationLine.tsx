@@ -1,8 +1,8 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {
+	DIVIDER_BORDER,
 	BACKGROUND,
 	LIGHT_TEXT,
-	LINE_COLOR,
 	WHITE,
 } from '../../../helpers/colors';
 import {Plus} from '../../../icons/plus';
@@ -13,21 +13,14 @@ import {
 import {Spacing} from '../../layout';
 import {fieldSetText} from '../layout';
 import {createZodValues} from './create-zod-values';
+import {SchemaReadOnlyContext} from './Fieldset';
 import type {AnyZodSchema} from './zod-schema-type';
 import {getArrayElement} from './zod-schema-type';
 
 export const VERTICAL_GUIDE_HEIGHT = 24;
 
-const line: React.CSSProperties = {
-	borderBottom: '1px solid ' + LINE_COLOR,
-};
-
-export const SchemaSeparationLine: React.FC = () => {
-	return <div style={line} />;
-};
-
 const arraySeparationLine: React.CSSProperties = {
-	borderBottom: '1px solid ' + LINE_COLOR,
+	borderBottom: DIVIDER_BORDER,
 	marginTop: -VERTICAL_GUIDE_HEIGHT / 2,
 	pointerEvents: 'none',
 	width: '100%',
@@ -45,6 +38,7 @@ export const SchemaArrayItemSeparationLine: React.FC<{
 	readonly isLast: boolean;
 }> = ({onChange, index, schema, isLast, showAddButton}) => {
 	const [outerHovered, setOuterHovered] = useState(false);
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const [innerHovered, setInnerHovered] = useState(false);
 
 	const zodTypes = useZodTypesIfPossible();
@@ -126,7 +120,7 @@ export const SchemaArrayItemSeparationLine: React.FC<{
 					alignItems: 'flex-end',
 				}}
 			>
-				{showAddButton && (
+				{showAddButton && !readOnly && (
 					<div
 						style={dynamicAddButtonStyle}
 						onPointerEnter={onOuterMouseEnter}

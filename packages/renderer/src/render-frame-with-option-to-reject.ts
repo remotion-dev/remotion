@@ -31,7 +31,6 @@ export const renderFrameWithOptionToReject = async ({
 	reject,
 	width,
 	height,
-	compId,
 	attempt,
 	stoppedSignal,
 	indent,
@@ -70,7 +69,6 @@ export const renderFrameWithOptionToReject = async ({
 	reject: (err: Error) => void;
 	width: number;
 	height: number;
-	compId: string;
 	attempt: number;
 	stoppedSignal: {stopped: boolean};
 	timeoutInMilliseconds: number;
@@ -160,7 +158,6 @@ export const renderFrameWithOptionToReject = async ({
 			videoEnabled,
 			audioEnabled: !muted,
 			page,
-			composition: compId,
 			timeoutInMilliseconds,
 			indent,
 			logLevel,
@@ -370,7 +367,7 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		for (const renderAsset of compressedAssets) {
-			downloadAndMapAssetsToFileUrl({
+			const download = downloadAndMapAssetsToFileUrl({
 				renderAsset,
 				onDownload,
 				downloadMap,
@@ -379,9 +376,14 @@ export const renderFrameWithOptionToReject = async ({
 				binariesDirectory,
 				cancelSignalForAudioAnalysis: cancelSignal,
 				shouldAnalyzeAudioImmediately: true,
-			}).catch((err) => {
-				onError(makeAssetDownloadError({src: renderAsset.src, error: err}));
-			});
+			})
+				.catch((err) => {
+					onError(makeAssetDownloadError({src: renderAsset.src, error: err}));
+				})
+				.finally(() => {
+					assetIndex.pendingDownloads.delete(download);
+				});
+			assetIndex.pendingDownloads.add(download);
 		}
 
 		for (const renderAsset of inlineAudioAssets) {
@@ -396,6 +398,7 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		if (!assetsOnly) {
+			assetIndex.captions.addFrame(index, frame, collectedAssets);
 			framesRenderedObj.count++;
 			onFrameUpdate?.(
 				framesRenderedObj.count,

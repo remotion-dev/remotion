@@ -1,6 +1,7 @@
 import {execSync} from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import {getAutoconfEnv} from './autoconf.mjs';
 import {PREFIX} from './const.mjs';
 
 export const enableFdkAac = async (isWindows) => {
@@ -36,6 +37,7 @@ export const enableFdkAac = async (isWindows) => {
 			.join(' '),
 		{
 			cwd: 'fdk-aac-free-2.0.0',
+			env: getAutoconfEnv(),
 			stdio: 'inherit',
 		},
 	);

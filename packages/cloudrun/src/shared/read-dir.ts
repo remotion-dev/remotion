@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {getEtagOfFile} from './get-etag';
+import {toPosixPath} from './to-posix-path';
 
 // Function to recursively read a directory and return a list of files
 // with their etags and file names
@@ -28,14 +29,14 @@ export async function readDirectory({
 			continue;
 		}
 
+		const relative = toPosixPath(path.relative(originalDir, filePath));
+
 		if (fs.lstatSync(filePath).isSymbolicLink()) {
 			const realPath = fs.realpathSync(filePath);
 
-			etags[path.relative(originalDir, filePath)] =
-				await getEtagOfFile(realPath);
+			etags[relative] = await getEtagOfFile(realPath);
 		} else {
-			etags[path.relative(originalDir, filePath)] =
-				await getEtagOfFile(filePath);
+			etags[relative] = await getEtagOfFile(filePath);
 		}
 	}
 

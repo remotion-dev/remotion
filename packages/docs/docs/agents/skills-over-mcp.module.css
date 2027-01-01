@@ -1,0 +1,11 @@
+.compatibility li {
+	position: relative;
+	list-style: none;
+}
+
+.compatibility li > [aria-hidden='true']:first-child {
+	position: absolute;
+	inset-inline-end: calc(100% + 0.4em);
+	top: 0.5lh;
+	transform: translateY(-50%);
+}

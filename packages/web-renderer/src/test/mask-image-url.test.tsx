@@ -2,9 +2,15 @@ import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {makeNativeGrid} from './expect-native-pixels';
+import {maskImageSvg} from './fixtures/background-image-svg';
 import {legacyMaskComposites} from './fixtures/mask-image-legacy-composite';
 import '../symbol-dispose';
-import {unsupportedMaskImages} from './fixtures/mask-image-unsupported';
+import {
+	maskImageSets,
+	maskImageSet,
+	maskImageSetScene,
+} from './fixtures/mask-image-set';
 import {maskImageUrl} from './fixtures/mask-image-url';
 import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -198,58 +204,159 @@ test('loads a PNG URL containing gradient syntax through the raster loader', asy
 	}
 });
 
-// KINO-7771 / PR13129: computed legacy keywords must not silently become add.
-for (const {composition, composite} of legacyMaskComposites) {
-	test(`preserves normalized or rejects ${composition.id}`, async (t) => {
-		if (!CSS.supports('-webkit-mask-composite', composite)) {
-			t.skip();
+// Computed legacy keywords must survive SVG serialization.
+test('preserves supported legacy mask composite operators', async (t) => {
+	const cases = legacyMaskComposites.filter(({composite}) =>
+		CSS.supports('-webkit-mask-composite', composite),
+	);
+	if (!cases.length) {
+		t.skip();
+		return;
+	}
+
+	// Keep the transparent backdrop so the comparison includes the alpha channel.
+	const composition = makeNativeGrid(
+		{
+			columns: cases.length,
+			cases: cases.map((entry) => ({composition: entry.composition, frame: 0})),
+		},
+		'transparent',
+	);
+	const native = await captureNativeReference(composition);
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const comparison = await compareNativePixels(
+		native,
+		await actual.blob({format: 'png'}),
+	);
+	expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(0);
+});
+
+const renderMask = async (composition: typeof maskImageSet, frame: number) => {
+	const result = await renderStillOnWeb({
+		composition,
+		frame,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	return result.blob({format: 'png'});
+};
+
+for (const {composition, maskImage, reference} of maskImageSets) {
+	test(composition.id, async (t) => {
+		if (!CSS.supports('mask-image', maskImage)) return t.skip();
+		const actual = renderMask(composition, 0);
+		if (!reference) {
+			await expect(actual).rejects.toThrow(
+				composition.id.includes('cross-origin')
+					? /same-origin/
+					: /Unsupported mask-image/,
+			);
 			return;
 		}
 
-		const probe = document.createElement('div');
-		probe.style.setProperty('-webkit-mask-composite', composite);
-		document.body.appendChild(probe);
-		const computed = getComputedStyle(probe).maskComposite;
-		probe.remove();
-		const options = {
-			composition,
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		};
-		if (CSS.supports('mask-composite', computed)) {
-			const native = await captureNativeReference(composition);
-			const actual = await (
-				await renderStillOnWeb(options)
-			).blob({format: 'png'});
-			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
-		} else {
-			await expect(renderStillOnWeb(options)).rejects.toThrow(
-				'Unsupported mask-composite value:',
-			);
-		}
+		const rendered = await actual;
+		const expected = await renderMask(
+			{
+				...composition,
+				component: () => (
+					<AbsoluteFill
+						style={{backgroundColor: 'red', maskImage: reference}}
+					/>
+				),
+			},
+			0,
+		);
+		expect(
+			(await compareNativePixels(expected, rendered)).mismatchedPixels,
+		).toBe(0);
 	});
 }
 
-// KINO-7771: nested gradient text must not admit unsupported source functions.
-for (const {composition, maskImage} of unsupportedMaskImages) {
-	test(`rejects ${composition.id}`, async (t) => {
-		if (!CSS.supports('mask-image', maskImage)) {
-			t.skip();
-			return;
-		}
+test.for([0, 1])(
+	'renders a 2x mask with automatic or explicit sizing at frame %i',
+	async (frame, t) => {
+		if (!CSS.supports('mask-image', `image-set(url("${rasterMask}") 2x)`))
+			return t.skip();
+		const expected = await renderMask(maskImageSetScene(true), frame);
+		const rendered = await renderMask(maskImageSet, frame);
+		expect(
+			(await compareNativePixels(expected, rendered)).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
-		await expect(
-			renderStillOnWeb({
-				composition,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			}),
-		).rejects.toThrow(/mask-image/);
+test('uses SVG image alpha or luminance at the CSS mask size', async () => {
+	const {width, height} = maskImageSvg;
+	const reference = new OffscreenCanvas(width, height).getContext('2d')!;
+	reference.fillStyle = '#15243d';
+	reference.fillRect(0, 0, width, height);
+	reference.fillStyle = '#45cbaa';
+	for (const x of [0, 160]) {
+		reference.fillRect(x + 20, 20, 120, 40);
+		reference.fillRect(x + 20, 60, 40, 80);
+	}
+
+	// Black is opaque on the left but contributes no luminance on the right.
+	reference.fillRect(80, 80, 60, 60);
+	const result = await renderStillOnWeb({
+		composition: maskImageSvg,
+		frame: 0,
+		inputProps: maskImageSvg.defaultProps,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
 	});
-}
+	const png = await result.blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await reference.canvas.convertToBlob(), png))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('zero-width and zero-height SVG tiles hide the masked panel with round repetition', async () => {
+	const {src} = maskImageSvg.defaultProps;
+	const output = await renderStillOnWeb({
+		composition: {
+			...maskImageSvg,
+			component: () => (
+				<AbsoluteFill
+					style={{backgroundColor: '#15243d', flexDirection: 'row'}}
+				>
+					{['0px 8px', '8px 0%'].map((maskSize) => (
+						<div
+							key={maskSize}
+							style={{
+								width: 160,
+								backgroundColor: '#45cbaa',
+								maskImage: 'url("' + src + '")',
+								maskSize,
+								maskRepeat: 'round',
+							}}
+						/>
+					))}
+				</AbsoluteFill>
+			),
+		},
+		frame: 0,
+		inputProps: maskImageSvg.defaultProps,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const reference = new OffscreenCanvas(
+		maskImageSvg.width,
+		maskImageSvg.height,
+	).getContext('2d')!;
+	reference.fillStyle = '#15243d';
+	reference.fillRect(0, 0, maskImageSvg.width, maskImageSvg.height);
+	const result = await compareNativePixels(
+		await reference.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});

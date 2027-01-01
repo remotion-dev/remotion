@@ -12,11 +12,11 @@ import type {
 	SequenceControls,
 } from './CompositionManager.js';
 import {deleteNestedKey} from './delete-nested-key.js';
-import {getPropStatusesForSequenceStatus} from './effects/use-memoized-effects.js';
 import {
 	getStackForControls,
 	setStackForControls,
 } from './enable-sequence-stack-traces.js';
+import {getPropStatusesForSequenceStatus} from './evaluate-source-expressions.js';
 import {
 	flattenActiveSchema,
 	getFlatSchemaWithAllKeys,
@@ -219,13 +219,17 @@ export const EnableInteractivityProvider: React.FC<{
 export const withInteractivitySchema = <
 	S extends InteractivitySchema,
 	Props extends object,
->({
-	Component,
-	componentName,
-	componentIdentity = null,
-	schema,
-	supportsEffects,
-}: WithInteractivitySchemaOptions<S, Props>): React.ComponentType<Props> => {
+>(
+	{
+		Component,
+		componentName,
+		componentIdentity = null,
+		schema,
+		supportsEffects,
+	}: WithInteractivitySchemaOptions<S, Props>,
+	ComponentForRendering: typeof Component | null = null,
+): React.ComponentType<Props> => {
+	const RenderComponent = ComponentForRendering ?? Component;
 	// Schema is static for a component, so we move this outside
 	const schemaWithSequenceName = extendSchemaWithSequenceName(schema);
 	const flatSchema = getFlatSchemaWithAllKeys(schemaWithSequenceName);
@@ -253,14 +257,17 @@ export const withInteractivitySchema = <
 			!canUseRemotionHooks ||
 			disableInteractivity
 		) {
-			return React.createElement(Component, {
-				...cleanProps,
-				controls: null,
-				ref,
-			} as Props & {
-				controls: SequenceControls | undefined;
-				ref: typeof ref;
-			});
+			return React.createElement(
+				env.isRendering ? RenderComponent : Component,
+				{
+					...cleanProps,
+					controls: null,
+					ref,
+				} as Props & {
+					controls: SequenceControls | undefined;
+					ref: typeof ref;
+				},
+			);
 		}
 
 		// eslint-disable-next-line react-hooks/rules-of-hooks
@@ -351,15 +358,22 @@ export const withInteractivitySchema = <
 		const sequenceStatus = usePropStatusForNodePath(nodePath);
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const propStatus = useMemo(
-			() => getPropStatusesForSequenceStatus(sequenceStatus, videoConfigValues),
+			() =>
+				getPropStatusesForSequenceStatus(
+					sequenceStatus,
+					videoConfigValues,
+					true,
+				),
 			[sequenceStatus, videoConfigValues],
 		);
 		// Runtime props already update through their owner. Only overrides with
 		// keyframes need this wrapper to subscribe to the advancing clock.
 		const needsFrame = flatKeys.some(
 			(key) =>
-				propStatus?.[key]?.status === 'keyframed' ||
-				dragOverrides[key]?.type === 'keyframed',
+				(propStatus?.[key]?.status === 'keyframed' &&
+					propStatus[key].keyframeSyntax === 'expression') ||
+				(dragOverrides[key]?.type === 'keyframed' &&
+					dragOverrides[key].status.keyframeSyntax !== 'frame-callback'),
 		);
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const frame = useCurrentFrameWithOptionalSubscription(needsFrame);

@@ -1,8 +1,4 @@
-Issues and pull requests of all sorts are welcome! Please read the [contribution guide](https://remotion.dev/docs/contributing) before you start.
-
-## Getting started (Video)
-
-Watch the contributing video tutorial: [Click here](https://www.youtube.com/watch?v=tgBfJw2tET8)
+We welcome contributions to Remotion! Please read the [contribution guide](https://remotion.dev/docs/contributing) before you start. It lists the rules for contributors.
 
 ## Contribution guide
 

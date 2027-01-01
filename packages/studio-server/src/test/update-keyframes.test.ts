@@ -67,6 +67,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.rotate']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		keyframes: [
 			{frame: 30, value: '0deg'},
@@ -133,6 +134,7 @@ export const Example: React.FC = () => {
 		)['style.scale'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 2},
@@ -188,6 +190,7 @@ export const Example: React.FC = () => {
 		)['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 1, value: 0.35},
@@ -238,6 +241,7 @@ export const Example: React.FC = () => {
 		)['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: null,
 		keyframes: [
 			{frame: 0, value: 0.35},
@@ -281,6 +285,7 @@ export const Example: React.FC = () => {
 		})['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [
 			{frame: 0, value: 0.35},
 			{frame: 389, value: 1},
@@ -757,6 +762,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.scale']).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		easing: [{type: 'step1'}],
 	});
@@ -1359,6 +1365,7 @@ export const Example: React.FC = () => {
 	});
 	expect(status.props['style.translate']).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 44, value: '100px 20px'}],
@@ -1366,6 +1373,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: 'translate',
 	});
 });
 
@@ -1535,6 +1543,7 @@ export default CenteredSolid;
 	});
 	expect(status.props.width).toEqual({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframeDisplayOffsetAdjustment: 0,
 		interpolationFunction: 'interpolate',
 		keyframes: [{frame: 11, value: 240}],
@@ -1542,6 +1551,7 @@ export default CenteredSolid;
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 
@@ -1699,6 +1709,75 @@ test('updateSequenceKeyframes resorts keyframes when moving past an adjacent key
 	]);
 	expect(output).toContain(
 		'scale: interpolate(frame, [50, 75, 100], [3, 2, 4])',
+	);
+});
+
+test('updateSequenceKeyframes keeps the easing with its line when the line moves past a keyframe', () => {
+	const input = sequenceInput
+		.replace(
+			"import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';",
+			"import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';",
+		)
+		.replace(
+			'interpolate(frame, [0, 100], [2, 4])',
+			'interpolate(frame, [0, 20, 60, 100], [0, 30, 60, 100], {easing: [Easing.bezier(0.42, 0, 1, 1), Easing.linear, Easing.linear]})',
+		);
+	const {output} = updateSequenceKeyframes({
+		videoConfigValues: null,
+		input,
+		nodePath: lineColumnToNodePath(input, getLine(input, 'scale')),
+		updates: [
+			{
+				key: 'style.scale',
+				operation: {
+					type: 'move',
+					moves: [
+						{fromFrame: 0, toFrame: 70},
+						{fromFrame: 20, toFrame: 90},
+					],
+				},
+			},
+		],
+	});
+
+	expect(output).toContain(
+		'interpolate(frame, [60, 70, 90, 100], [60, 0, 30, 100], {',
+	);
+	expect(output).toContain(
+		'easing: [Easing.linear, Easing.bezier(0.42, 0, 1, 1), Easing.linear]',
+	);
+});
+
+test('updateSequenceKeyframes keeps the easing of a line that did not move when the last keyframe moves to the front', () => {
+	const input = sequenceInput
+		.replace(
+			"import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';",
+			"import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';",
+		)
+		.replace(
+			'interpolate(frame, [0, 100], [2, 4])',
+			'interpolate(frame, [0, 20, 60, 100], [0, 30, 60, 100], {easing: [Easing.bezier(0.1, 0, 1, 1), Easing.bezier(0.2, 0, 1, 1), Easing.bezier(0.3, 0, 1, 1)]})',
+		);
+	const {output} = updateSequenceKeyframes({
+		videoConfigValues: null,
+		input,
+		nodePath: lineColumnToNodePath(input, getLine(input, 'scale')),
+		updates: [
+			{
+				key: 'style.scale',
+				operation: {
+					type: 'move',
+					moves: [{fromFrame: 100, toFrame: 10}],
+				},
+			},
+		],
+	});
+
+	expect(output).toContain(
+		'interpolate(frame, [0, 10, 20, 60], [0, 100, 30, 60], {',
+	);
+	expect(output.replace(/\s+/g, ' ')).toContain(
+		'easing: [ Easing.bezier(0.1, 0, 1, 1), Easing.bezier(0.3, 0, 1, 1), Easing.bezier(0.2, 0, 1, 1) ]',
 	);
 });
 

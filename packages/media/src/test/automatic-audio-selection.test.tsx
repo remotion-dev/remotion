@@ -2,9 +2,11 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {ALL_FORMATS, BlobSource, Input} from 'mediabunny';
 import {createRef} from 'react';
 import {createRoot} from 'react-dom/client';
-import {expect, test, vi} from 'vitest';
+import {assert, expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
+import {getMaxVideoCacheSize} from '../max-cache-size';
 import {MediaPlayer} from '../media-player';
+import {makeSinks} from '../video-extraction/get-frames-since-keyframe';
 import {Video} from '../video/video';
 
 // Synthetic equivalent of #12433: genuinely encoded ALAC (unsupported by
@@ -110,4 +112,38 @@ const testVideoAudioSelection = async (initiallyMuted: boolean) => {
 test.each([false, true])(
 	'Video selects decodable audio (initiallyMuted=%s)',
 	testVideoAudioSelection,
+);
+
+test.each([
+	{
+		src: new URL('../../../remotion-media/ding.wav', import.meta.url).href,
+		index: 0,
+	},
+	{src: fixture, index: 1},
+])(
+	'shares the automatic extraction sink with resolved stream $index',
+	async ({src, index}) => {
+		const sinks = makeSinks({
+			src,
+			maxCacheSize: getMaxVideoCacheSize('error'),
+			logLevel: 'error',
+			credentials: undefined,
+			requestInit: undefined,
+			onOfflineWait: null,
+			onReadCacheBytesChanged: null,
+		});
+		try {
+			const {getAudio} = await sinks.promise;
+			const [automatic, explicit, invalid] = await Promise.all([
+				getAudio(null),
+				getAudio(index),
+				getAudio(-1),
+			]);
+			assert(typeof automatic === 'object' && typeof explicit === 'object');
+			expect(automatic.sampleSink).toBe(explicit.sampleSink);
+			expect(invalid).toBe('no-audio-track');
+		} finally {
+			sinks.dispose();
+		}
+	},
 );

@@ -2,22 +2,22 @@ import {
 	canMoveKeyframesWithoutCollisions,
 	moveKeyframesInPropStatus,
 } from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatusKeyframed,
-	DragOverrideValue,
-} from 'remotion';
+import type {CanUpdateSequencePropStatusKeyframed} from 'remotion';
 import {
+	getKeyframeAtDisplayFrameInRanges,
 	getKeyframePlaybackRate,
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
+import {getKeyframeRanges} from './keyframe-ranges';
+import type {EditorOptimisticValue} from './optimistic-value';
 
-export type CanvasKeyframeMove = {
+export type EditorKeyframeMove = {
 	readonly fromFrame: number;
 	readonly toFrame: number;
 };
 
 /** A keyframe that is moved along the timeline. */
-export type CanvasKeyframeMoveTarget = {
+export type EditorKeyframeMoveTarget = {
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
 	/** The keyframe in composition frames. */
 	readonly displayFrame: number;
@@ -49,24 +49,34 @@ export const getBoundedKeyframeDragDelta = ({
 };
 
 /** Converts a movement in composition frames into a move of the source keyframe. */
-export const getCanvasKeyframeMove = (
-	target: CanvasKeyframeMoveTarget,
+const getEditorKeyframeMove = (
+	target: EditorKeyframeMoveTarget,
 	delta: number,
-): CanvasKeyframeMove => ({
-	fromFrame: target.sourceFrame,
-	toFrame: resolveKeyframeSourceFrame(
-		target.sourceFrame +
-			delta *
-				getKeyframePlaybackRate(target.propStatus, target.keyframePlaybackRate),
-		target.propStatus,
-	),
-});
+): EditorKeyframeMove => {
+	const timing = getKeyframeRanges(target.propStatus);
+	const toFrame = timing
+		? (getKeyframeAtDisplayFrameInRanges(
+				target.displayFrame + delta,
+				timing(),
+				target.propStatus,
+			)?.frame ?? NaN)
+		: resolveKeyframeSourceFrame(
+				target.sourceFrame +
+					delta *
+						getKeyframePlaybackRate(
+							target.propStatus,
+							target.keyframePlaybackRate,
+						),
+				target.propStatus,
+			);
+	return {fromFrame: target.sourceFrame, toFrame};
+};
 
-export const getCanvasKeyframeMoves = (
-	targets: readonly CanvasKeyframeMoveTarget[],
+export const getEditorKeyframeMoves = (
+	targets: readonly EditorKeyframeMoveTarget[],
 	delta: number,
-): CanvasKeyframeMove[] => {
-	const moves = targets.map((target) => getCanvasKeyframeMove(target, delta));
+): EditorKeyframeMove[] => {
+	const moves = targets.map((target) => getEditorKeyframeMove(target, delta));
 	if (moves.length < 2) {
 		return moves;
 	}
@@ -87,12 +97,12 @@ export const getCanvasKeyframeMoves = (
  * moved keyframe exists and no two moved keyframes end up on the same frame.
  * A keyframe that is not moved and lies on a destination frame is replaced.
  */
-export const canMoveCanvasKeyframes = ({
+export const canMoveEditorKeyframes = ({
 	targets,
 	delta,
 }: {
 	/** Keyframes of the same prop. */
-	readonly targets: readonly CanvasKeyframeMoveTarget[];
+	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
 }): boolean => {
 	const [first] = targets;
@@ -100,19 +110,20 @@ export const canMoveCanvasKeyframes = ({
 		return true;
 	}
 
-	return canMoveKeyframesWithoutCollisions({
-		status: first.propStatus,
-		moves: getCanvasKeyframeMoves(targets, delta),
-	});
+	const moves = getEditorKeyframeMoves(targets, delta);
+	return (
+		moves.every((move) => Number.isFinite(move.toFrame)) &&
+		canMoveKeyframesWithoutCollisions({status: first.propStatus, moves})
+	);
 };
 
 /** The keyframed status of a prop after moving some of its keyframes. */
-export const getMovedCanvasKeyframeStatus = ({
+export const getMovedEditorKeyframeStatus = ({
 	targets,
 	delta,
 }: {
 	/** Keyframes of the same prop. */
-	readonly targets: readonly CanvasKeyframeMoveTarget[];
+	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
 }): CanUpdateSequencePropStatusKeyframed => {
 	const [first] = targets;
@@ -122,7 +133,7 @@ export const getMovedCanvasKeyframeStatus = ({
 
 	const moved = moveKeyframesInPropStatus({
 		status: first.propStatus,
-		moves: getCanvasKeyframeMoves(targets, delta),
+		moves: getEditorKeyframeMoves(targets, delta),
 	});
 	if (moved.status !== 'keyframed') {
 		throw new Error('Expected keyframed status');
@@ -131,14 +142,18 @@ export const getMovedCanvasKeyframeStatus = ({
 	return moved;
 };
 
-/** Previews moved keyframes through a drag override. */
-export const getMovedCanvasKeyframeOverride = ({
+/** Previews moved keyframes as an optimistic value. */
+export const getMovedEditorKeyframeOptimisticValue = ({
 	targets,
 	delta,
 }: {
-	readonly targets: readonly CanvasKeyframeMoveTarget[];
+	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
-}): DragOverrideValue => ({
-	type: 'keyframed',
-	status: getMovedCanvasKeyframeStatus({targets, delta}),
-});
+}): EditorOptimisticValue => {
+	// The timing of a layer is a function, which cannot be sent to an isolated preview.
+	const {keyframeRanges: _, ...status} = {
+		keyframeRanges: null,
+		...getMovedEditorKeyframeStatus({targets, delta}),
+	};
+	return {type: 'keyframed', status};
+};

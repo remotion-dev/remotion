@@ -11,9 +11,9 @@ import {setLiveEventsListener} from '../preview-server/live-events';
 import {deleteKeyframes} from '../preview-server/routes/delete-keyframes';
 import {
 	clearUndoStackForTests,
+	getSourceHistorySnapshot,
 	getUndoStack,
-	popRedo,
-	popUndo,
+	replaySourceHistory,
 } from '../preview-server/undo-stack';
 import {lineColumnToNodePath} from './test-utils';
 
@@ -135,15 +135,19 @@ test('deleteKeyframes batches sequence and effect deletes into one undo entry', 
 		expect(output).not.toContain('scale: 1');
 		expect(output).toContain('amount: 0.6');
 		expect(getUndoStack()).toHaveLength(1);
+		expect(getSourceHistorySnapshot().undoLabel).toBe(
+			'Multi-Keyframe Deletion',
+		);
 
-		expect(popUndo()).toEqual({
+		const entryId = getUndoStack().at(-1)!.id;
+		expect(replaySourceHistory('undo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
 
-		expect(popRedo()).toEqual({
+		expect(replaySourceHistory('redo', entryId)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,

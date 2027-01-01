@@ -1,4 +1,11 @@
-import {createRef, type ComponentType, type ReactNode} from 'react';
+import {
+	createRef,
+	useLayoutEffect,
+	useEffect,
+	useState,
+	type ComponentType,
+	type ReactNode,
+} from 'react';
 import {flushSync} from 'react-dom';
 import ReactDOM, {type Root, type RootOptions} from 'react-dom/client';
 import type {PreferredEffectBackend} from 'remotion';
@@ -13,6 +20,31 @@ import {
 } from './html-in-canvas';
 import type {TimeUpdaterRef} from './update-time';
 import {UpdateTime} from './update-time';
+
+export type WebRenderScope = DelayRenderScope & {
+	afterCommit: ((done: () => void) => void) | null;
+	errorHolder: ErrorHolder | null;
+};
+
+// Schedule a sibling update in the same root as the composition. A timer can
+// otherwise capture the previous frame after setState() and continueRender().
+const CommitObserver = ({scope}: {readonly scope: WebRenderScope}) => {
+	const [notify, setNotify] = useState<(() => void) | null>(null);
+	useLayoutEffect(() => {
+		scope.afterCommit = (done) => setNotify(() => done);
+		return () => {
+			scope.afterCommit = null;
+			// An uncaught render error can unmount the observer before it commits.
+			scope.remotion_onRenderReady?.();
+		};
+	}, [scope]);
+
+	useEffect(() => {
+		// Effects in the composition can still acquire a hold or cancel this frame.
+		if (notify) queueMicrotask(notify);
+	}, [notify]);
+	return null;
+};
 
 export type ErrorHolder = {
 	error: Error | null;
@@ -167,6 +199,8 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas,
 	pixelDensity,
 	sampleRate,
+	frameRange,
+	isSparseFrameRender,
 }: {
 	width: number;
 	height: number;
@@ -188,13 +222,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	useHtmlInCanvas: boolean;
 	pixelDensity: number;
 	sampleRate: number | null;
+	frameRange: readonly [number, number] | null;
+	isSparseFrameRender: boolean;
 }): {
-	delayRenderScope: DelayRenderScope;
+	delayRenderScope: WebRenderScope;
 	div: HTMLDivElement;
 	timeUpdater: React.RefObject<TimeUpdaterRef | null>;
-	collectAssets: React.RefObject<{
-		collectAssets: () => TRenderAsset[];
-	} | null>;
+	collectAssets: () => TRenderAsset[];
 	errorHolder: ErrorHolder;
 	htmlInCanvasContext: HtmlInCanvasContext | null;
 	[Symbol.dispose]: () => void;
@@ -229,33 +263,100 @@ export function createScaffold<Props extends Record<string, unknown>>({
 	const scaffoldClassName = `remotion-scaffold-${Math.random().toString(36).substring(2, 15)}`;
 	div.className = scaffoldClassName;
 
-	const cleanupCSS = Internals.CSSUtils.injectCSS(
+	const cleanupCSS = Internals.CSSUtils.injectRenderCSS(
 		Internals.CSSUtils.makeDefaultPreviewCSS(`.${scaffoldClassName}`, 'white'),
+		logLevel,
 	);
 
 	wrapper.appendChild(div);
 	document.body.appendChild(wrapper);
 
 	const htmlInCanvasContext = useHtmlInCanvas
-		? setupHtmlInCanvas({wrapper, div, width, height})
+		? setupHtmlInCanvas({wrapper, div, width, height, pixelDensity})
 		: null;
-	const updateFallbackScaffoldVisibility = () => {
-		if (htmlInCanvasContext) {
-			return;
-		}
-
+	const updateFallbackVisibility = () => {
 		// Chromium does not create paint records for a visibility:hidden subtree.
 		// Only expose the composition root when the DOM-composer fallback contains
 		// an <HtmlInCanvas>; keeping other scaffolds hidden avoids affecting canvas
 		// paint scheduling in compositions such as <ThreeCanvas>.
-		div.style.visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		const visibility = containsLayoutSubtreeCanvas(div) ? 'visible' : '';
+		if (div.style.visibility !== visibility) {
+			div.style.visibility = visibility;
+		}
 	};
 
-	const fallbackScaffoldObserver = htmlInCanvasContext
-		? null
-		: new MutationObserver(updateFallbackScaffoldVisibility);
+	const updateScaffold = () => {
+		if (htmlInCanvasContext) {
+			// Chromium can crash while compositing a hidden backface under an
+			// effect inside a drawable canvas, before drawElementImage() runs.
+			// Check after DOM updates, including while waiting for delayRender() (#14137).
+			const {layoutCanvas} = htmlInCanvasContext;
+			for (const node of div.querySelectorAll('*')) {
+				if (getComputedStyle(node).backfaceVisibility === 'hidden') {
+					if (div.parentElement === layoutCanvas) {
+						wrapper.moveBefore(div, layoutCanvas);
+					}
 
-	fallbackScaffoldObserver?.observe(div, {childList: true, subtree: true});
+					updateFallbackVisibility();
+
+					return;
+				}
+			}
+
+			if (div.parentElement !== layoutCanvas) {
+				div.style.visibility = '';
+				layoutCanvas.moveBefore(div, null);
+			}
+
+			return;
+		}
+
+		updateFallbackVisibility();
+	};
+
+	// The DOM composer temporarily rewrites transforms for each element.
+	// Coalesce those mutations before paint instead of scanning the entire tree
+	// after each individual measurement. Outside compose (including delayRender)
+	// keep checking immediately after each mutation batch.
+	let composing = false;
+	let pendingCheck: number | null = null;
+	const scaffoldObserver = new MutationObserver((records) => {
+		if (
+			!composing ||
+			records.some((record) => record.attributeName !== 'style')
+		) {
+			updateScaffold();
+			return;
+		}
+
+		if (pendingCheck === null) {
+			pendingCheck = requestAnimationFrame(() => {
+				pendingCheck = null;
+				updateScaffold();
+			});
+		}
+	});
+	if (htmlInCanvasContext) {
+		htmlInCanvasContext.beginDomComposition = () => {
+			composing = true;
+			return {
+				[Symbol.dispose]() {
+					composing = false;
+					if (pendingCheck !== null) {
+						cancelAnimationFrame(pendingCheck);
+						pendingCheck = null;
+						updateScaffold();
+					}
+				},
+			};
+		};
+	}
+
+	scaffoldObserver.observe(div, {
+		childList: true,
+		subtree: true,
+		attributes: Boolean(htmlInCanvasContext),
+	});
 
 	const errorHolder: ErrorHolder = {error: null};
 
@@ -263,7 +364,9 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		onUncaughtError: createUncaughtErrorHandler(errorHolder),
 	});
 
-	const delayRenderScope: DelayRenderScope = {
+	const delayRenderScope: WebRenderScope = {
+		afterCommit: null,
+		errorHolder,
 		remotion_renderReady: true,
 		remotion_delayRenderTimeouts: {},
 		remotion_puppeteerTimeout: delayRenderTimeoutInMilliseconds,
@@ -273,15 +376,16 @@ export function createScaffold<Props extends Record<string, unknown>>({
 
 	const timeUpdater = createRef<TimeUpdaterRef | null>();
 
-	const collectAssets = createRef<{
+	const assetCollector = createRef<{
 		collectAssets: () => TRenderAsset[];
 	}>();
-	const renderResourceManager = Internals.makeRenderResourceManager();
+	const renderResourceManager =
+		Internals.makeRenderResourceManager(isSparseFrameRender);
 
 	renderScaffold(root, {
 		current: (
 			<Internals.RenderResourceManagerContext.Provider
-				value={renderResourceManager}
+				value={{manager: renderResourceManager, frameRange}}
 			>
 				<Internals.PreferredEffectBackendContext.Provider
 					value={Internals.validatePreferredEffectBackend(
@@ -303,6 +407,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 							<Internals.DelayRenderContextType.Provider
 								value={delayRenderScope}
 							>
+								<CommitObserver scope={delayRenderScope} />
 								<Internals.CompositionManager.Provider
 									value={{
 										compositions: [
@@ -345,7 +450,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 								>
 									<Internals.PixelDensityContext.Provider value={pixelDensity}>
 										<Internals.RenderAssetManagerProvider
-											collectAssets={collectAssets}
+											collectAssets={assetCollector}
 										>
 											<UpdateTime
 												audioEnabled={audioEnabled}
@@ -372,7 +477,7 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			</Internals.RenderResourceManagerContext.Provider>
 		),
 	});
-	updateFallbackScaffoldVisibility();
+	updateScaffold();
 
 	return {
 		delayRenderScope,
@@ -380,10 +485,11 @@ export function createScaffold<Props extends Record<string, unknown>>({
 		errorHolder,
 		htmlInCanvasContext,
 		[Symbol.dispose]: () => {
-			fallbackScaffoldObserver?.disconnect();
+			scaffoldObserver.disconnect();
 			try {
 				root.unmount();
 			} finally {
+				Internals.disposeDelayRenderScope(delayRenderScope);
 				try {
 					renderResourceManager.dispose();
 				} finally {
@@ -398,6 +504,13 @@ export function createScaffold<Props extends Record<string, unknown>>({
 			}
 		},
 		timeUpdater,
-		collectAssets,
+		collectAssets: () => {
+			checkForError(errorHolder);
+			if (!assetCollector.current) {
+				throw new Error('The composition unmounted during frame capture.');
+			}
+
+			return assetCollector.current.collectAssets();
+		},
 	};
 }

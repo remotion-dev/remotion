@@ -1,4 +1,5 @@
 import type {InterpolateOutputOption} from './interpolate.js';
+import type {CanUpdateSequencePropStatusEasing} from './use-schema.js';
 
 export type HiddenFieldSchema = {
 	type: 'hidden';
@@ -16,6 +17,8 @@ export type NumberFieldSchema = {
 	hiddenFromList: boolean;
 	keyframable?: boolean;
 	defaultKeyframeOutput?: InterpolateOutputOption;
+	/** Author local callback keyframes instead of reading the React clock. */
+	keyframeSyntax?: 'frame-callback';
 };
 
 export type BooleanFieldSchema = {
@@ -221,6 +224,13 @@ export type CaptionsFieldSchema = {
 	keyframable: false;
 };
 
+export type TransitionEasingFieldSchema = {
+	type: 'transition-easing';
+	default: CanUpdateSequencePropStatusEasing;
+	description: string;
+	keyframable: false;
+};
+
 export type VisibleFieldSchema =
 	| NumberFieldSchema
 	| BooleanFieldSchema
@@ -239,6 +249,7 @@ export type VisibleFieldSchema =
 	| AssetFieldSchema
 	| ArrayFieldSchema
 	| CaptionsFieldSchema
+	| TransitionEasingFieldSchema
 	| EnumFieldSchema;
 
 export type InteractivitySchemaField = VisibleFieldSchema | HiddenFieldSchema;
@@ -676,7 +687,8 @@ const playbackRateField = {
 	step: 0.1,
 	description: 'Playback rate',
 	hiddenFromList: false,
-	keyframable: false,
+	keyframable: true,
+	keyframeSyntax: 'frame-callback',
 } as const satisfies InteractivitySchemaField;
 
 export const baseSchema = {

@@ -4,9 +4,18 @@ import {
 	type EventSourceEvent,
 	type SequenceNodePathMutation,
 } from '@remotion/studio-shared';
-import {useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 import {flushSync} from 'react-dom';
 import type {
+	OverrideIdToNodePaths,
 	SequenceNodePath,
 	SequencePropsStatusRemapping,
 	SequencePropsSubscriptionKey,
@@ -15,12 +24,15 @@ import {Internals} from 'remotion';
 import {FastRefreshContext} from '../../fast-refresh-context';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {markDuplicationSelectionMutationsApplied} from '../../helpers/duplicated-element-selection';
+import {subscribeToExternalSourceChanges} from '../../helpers/external-source-changes';
+import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {clearOptimisticEffectHistoryIfIdle} from '../../helpers/optimistic-effect-mutations';
 import {
 	reconcileOptimisticEffectPropStatuses,
 	clearIdleOptimisticEffectPropStatuses,
 } from '../../helpers/optimistic-effect-props';
 import {subscribeToPreviewServerEvents} from '../../helpers/preview-server-events';
+import {normalizeSourceFileName} from '../../helpers/rebase-source-request';
 import {remapOptimisticEffects} from '../../helpers/remap-optimistic-effects';
 import {
 	getInstalledSequenceNodePathMutationId,
@@ -32,43 +44,58 @@ import {
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
 import {
 	reconcileCanvasDragPreviewStatuses,
-	resetCanvasDragPreviewsForSourceSession,
+	resetCanvasDragPreviews,
 	remapCanvasDragPreviews,
 } from '../canvas-drag-preview';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
 import {deepEqual} from '../RenderModal/SchemaEditor/deep-equal';
-import {refreshSequencePropsSubscription} from './sequence-props-subscription-store';
+import {
+	hasSequencePropsFromEffectEdit,
+	invalidateSequencePropsLocations,
+	refreshSequencePropsSubscription,
+	retryCancelledSequencePropsUpdates,
+} from './sequence-props-subscription-store';
 import {useTimelineSelection} from './TimelineSelection';
 
-export const SequencePropsObserver = ({
-	remapCollapsedLayers,
-}: {
-	readonly remapCollapsedLayers: (
+type TimelineObserver = {
+	readonly nodes: OverrideIdToNodePaths;
+	readonly remap: (
 		mutations: SequenceNodePathMutation[],
-	) => void;
-}) => {
+		onlyWithoutFastRefresh: boolean,
+		refreshing: boolean,
+	) => SequencePropsStatusRemapping[];
+};
+
+type MountedTimelines = Set<React.RefObject<TimelineObserver>>;
+const TimelinesContext = createContext<MountedTimelines | null>(null);
+
+export const SequencePropsProvider: React.FC<{
+	readonly children: React.ReactNode;
+}> = ({children}) => {
+	const [timelines] = useState<MountedTimelines>(() => new Set());
+	return (
+		<TimelinesContext.Provider value={timelines}>
+			{children}
+			{isStudioInteractivityEnabled() ? (
+				<SourceUpdates timelines={timelines} />
+			) : null}
+		</TimelinesContext.Provider>
+	);
+};
+
+const SourceUpdates = ({timelines}: {readonly timelines: MountedTimelines}) => {
+	const getMountedNodes = useCallback(
+		() =>
+			Array.from(timelines).flatMap((timeline) =>
+				Object.entries(timeline.current.nodes),
+			),
+		[timelines],
+	);
 	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
 	const visualModeSetters = useContext(Internals.VisualModeSettersContext);
-	const {
-		remapPropStatuses,
-		setPropStatuses,
-		setPropStatusesBatch,
-		updateDragOverrides,
-		remapDragOverrideFields,
-		remapEffectDragOverrideFields,
-	} = visualModeSetters;
-	const propStatusesRef = useContext(
-		Internals.VisualModePropStatusesRefContext,
-	);
-	const {overrideIdToNodePathMappings} = useContext(
-		Internals.OverrideIdsToNodePathsGettersContext,
-	);
-	const overrideIdToNodePathMappingsRef = useRef(overrideIdToNodePathMappings);
-	overrideIdToNodePathMappingsRef.current = overrideIdToNodePathMappings;
-	const {setOverrideIdToNodePath} = useContext(
-		Internals.OverrideIdsToNodePathsSettersContext,
-	);
-	const {fastRefreshes} = useContext(FastRefreshContext);
+	const {setPropStatuses, setPropStatusesBatch, updateDragOverrides} =
+		visualModeSetters;
+	const fastRefreshes = useContext(FastRefreshContext);
 	const [fastRefreshStarts, setFastRefreshStarts] = useState(0);
 	const [sourceOnlyMutations, setSourceOnlyMutations] = useState(0);
 	const lastRefresh = useRef<{started: number; completed: number} | null>(null);
@@ -96,9 +123,7 @@ export const SequencePropsObserver = ({
 					const updates: Array<
 						Parameters<typeof setPropStatusesBatch>[0][number]
 					> = [];
-					for (const nodePath of Object.values(
-						overrideIdToNodePathMappingsRef.current,
-					)) {
+					for (const [, nodePath] of getMountedNodes()) {
 						if (nodePath.absolutePath !== file.absolutePath) continue;
 						const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
 						if (seen.has(key)) continue;
@@ -118,7 +143,7 @@ export const SequencePropsObserver = ({
 					setPropStatusesBatch(updates);
 				}
 			}),
-		[setPropStatusesBatch],
+		[getMountedNodes, setPropStatusesBatch],
 	);
 	useEffect(() => {
 		const finishEffectRefresh = (refreshed: boolean) => {
@@ -133,18 +158,31 @@ export const SequencePropsObserver = ({
 			effectMutationsToSettle.current = [];
 		};
 
+		let refreshedBuild: string | null = null;
 		const handleReactRefreshStarted = () => {
 			effectRefreshInProgress.current = true;
+			// The bundler also runs its own refresh after the one that installed a
+			// build. The source is the same then, so kept subscriptions stay kept.
+			const build =
+				typeof __webpack_hash__ === 'string' ? __webpack_hash__ : null;
 			refreshSequencePropsSubscription(null, {
 				type: 'refresh-start',
 				mutationId: getInstalledSequenceNodePathMutationId(),
+				sameBuild: build !== null && build === refreshedBuild,
 			});
-			// A refresh may install intermediate builds before their mutation receipt
-			// can settle. Preserve identity now, but read metadata only after settlement.
-			const preserved = new Set<string>();
-			const invalidated = new Set<string>();
+			refreshedBuild = build;
+			invalidateSequencePropsLocations();
+			// Studio edits say which nodes they move, replace or delete. Every other
+			// node of an edited file is still at its path, wherever its line is now,
+			// and keeps its subscription. A refresh may install intermediate builds
+			// before their mutation receipt can settle, so a node that was edited in
+			// place is only read again after settlement.
+			const editedFiles = new Set<string>();
+			const editedInPlace = new Set<string>();
+			const replaced = new Set<string>();
 			for (const mutation of getPendingSequenceNodePathMutations()) {
 				for (const file of mutation.files) {
+					editedFiles.add(file.absolutePath);
 					for (const remapping of file.remappings) {
 						const before = JSON.stringify([
 							file.absolutePath,
@@ -154,23 +192,26 @@ export const SequencePropsObserver = ({
 							file.absolutePath,
 							remapping.newNodePath,
 						]);
-						if (before === after && remapping.effectsOnly)
-							preserved.add(before);
-						else if (before !== after || !mutation.applyWithoutFastRefresh) {
-							invalidated.add(before);
-							invalidated.add(after);
-						}
+						if (
+							before !== after ||
+							(remapping.oldJsxName !== undefined &&
+								remapping.newJsxName !== undefined &&
+								remapping.oldJsxName !== remapping.newJsxName)
+						) {
+							replaced.add(before);
+							replaced.add(after);
+						} else if (!mutation.applyWithoutFastRefresh)
+							editedInPlace.add(before);
 					}
 				}
 			}
 
-			for (const [overrideId, node] of Object.entries(
-				overrideIdToNodePathMappingsRef.current,
-			)) {
+			for (const [overrideId, node] of getMountedNodes()) {
 				const key = JSON.stringify([node.absolutePath, node.nodePath]);
-				if (preserved.has(key) && !invalidated.has(key))
+				if (editedFiles.has(node.absolutePath) && !replaced.has(key))
 					refreshSequencePropsSubscription(overrideId, {
-						type: 'preserve-source',
+						type: 'keep',
+						updated: editedInPlace.has(key),
 					});
 			}
 
@@ -210,39 +251,38 @@ export const SequencePropsObserver = ({
 				handleReactRefreshStarted,
 			);
 		};
-	}, []);
-	const {migrateExpandedTracksForSubscriptionKey} = useContext(
-		ExpandedTracksSetterContext,
-	);
-	const {remapSelectionNodePaths} = useTimelineSelection();
+	}, [getMountedNodes]);
 	useEffect(
 		() =>
 			subscribeToPreviewServerEvents((event) => {
 				if (event.type === 'init')
-					resetCanvasDragPreviewsForSourceSession(
-						visualModeSetters,
-						event.sourceVersionSessionId,
-					);
+					resetCanvasDragPreviews(visualModeSetters, {
+						type: 'session',
+						sessionId: event.sourceVersionSessionId,
+					});
 			}),
 		[visualModeSetters],
 	);
-	useEffect(() => {
-		const handleEvent = (event: EventSourceEvent) => {
-			if (event.type === 'external-source-changed') {
-				for (const [overrideId, node] of Object.entries(
-					overrideIdToNodePathMappingsRef.current,
-				)) {
-					if (node.absolutePath === event.fileName) {
+	useEffect(
+		() =>
+			subscribeToExternalSourceChanges((file) => {
+				resetCanvasDragPreviews(visualModeSetters, {type: 'file', file});
+				invalidateSequencePropsLocations();
+				for (const [overrideId, node] of getMountedNodes()) {
+					if (normalizeSourceFileName(node.absolutePath, '') === file) {
+						// The watcher can report a change after React has already
+						// refreshed. Only React's refresh events can pause source reads.
 						refreshSequencePropsSubscription(overrideId, {
-							type: 'refresh-start',
-							mutationId: null,
+							type: 'source',
+							nodePath: null,
 						});
 					}
 				}
-
-				return;
-			}
-
+			}),
+		[getMountedNodes, visualModeSetters],
+	);
+	useEffect(() => {
+		const handleEvent = (event: EventSourceEvent) => {
 			if (event.type !== 'sequence-props-updated') {
 				return;
 			}
@@ -269,16 +309,7 @@ export const SequencePropsObserver = ({
 			reconcileOptimisticEffectPropStatuses(event.nodePath, result);
 		};
 
-		const unsubscribe = subscribeToEvent('sequence-props-updated', handleEvent);
-		const unsubscribeExternal = subscribeToEvent(
-			'external-source-changed',
-			handleEvent,
-		);
-
-		return () => {
-			unsubscribe();
-			unsubscribeExternal();
-		};
+		return subscribeToEvent('sequence-props-updated', handleEvent);
 	}, [setPropStatuses, subscribeToEvent, updateDragOverrides]);
 
 	useLayoutEffect(() => {
@@ -295,6 +326,10 @@ export const SequencePropsObserver = ({
 			return;
 		}
 
+		// Edited source gives locations another meaning, with or without a new
+		// build, and lets the reads go ahead that waited for these edits.
+		invalidateSequencePropsLocations();
+		retryCancelledSequencePropsUpdates();
 		effectMutationsToSettle.current.push(
 			...settled.map((mutation) => mutation.mutationId),
 		);
@@ -306,15 +341,55 @@ export const SequencePropsObserver = ({
 		markDuplicationSelectionMutationsApplied(settled, fastRefreshes);
 		if (mutations.length === 0) return;
 
-		remapCanvasDragPreviews(
-			{
-				updateDragOverrides,
-				remapDragOverrideFields,
-				remapEffectDragOverrideFields,
-			},
-			mutations,
-		);
 		for (const mutation of mutations) remapOptimisticEffects(mutation);
+
+		remapCanvasDragPreviews(visualModeSetters, mutations);
+		const remappings = Array.from(timelines).flatMap((timeline) =>
+			timeline.current.remap(
+				mutations,
+				onlyWithoutFastRefresh,
+				effectRefreshInProgress.current,
+			),
+		);
+		visualModeSetters.remapPropStatuses(remappings);
+	}, [
+		fastRefreshes,
+		fastRefreshStarts,
+		sourceOnlyMutations,
+		timelines,
+		visualModeSetters,
+	]);
+
+	return null;
+};
+
+export const SequencePropsObserver = ({
+	remapCollapsedLayers,
+}: {
+	readonly remapCollapsedLayers: (
+		mutations: SequenceNodePathMutation[],
+	) => void;
+}) => {
+	const timelines = useContext(TimelinesContext)!;
+	const propStatusesRef = useContext(
+		Internals.VisualModePropStatusesRefContext,
+	);
+	const {overrideIdToNodePathMappings} = useContext(
+		Internals.OverrideIdsToNodePathsGettersContext,
+	);
+	const {setOverrideIdToNodePath} = useContext(
+		Internals.OverrideIdsToNodePathsSettersContext,
+	);
+	const {migrateExpandedTracksForSubscriptionKey} = useContext(
+		ExpandedTracksSetterContext,
+	);
+	const {remapSelectionNodePaths} = useTimelineSelection();
+
+	const remap: TimelineObserver['remap'] = (
+		mutations,
+		onlyWithoutFastRefresh,
+		refreshing,
+	) => {
 		remapSelectionNodePaths(mutations);
 		remapCollapsedLayers(mutations);
 
@@ -371,10 +446,11 @@ export const SequencePropsObserver = ({
 			overrideId: string;
 			nodePath: SequencePropsSubscriptionKey | null;
 		}> = [];
+		const unmountingOverrideIds = new Set<string>();
 		const overrideIdsToRefresh = new Map<string, SequenceNodePath | null>();
 
 		for (const [overrideId, previousNodePath] of Object.entries(
-			overrideIdToNodePathMappingsRef.current,
+			overrideIdToNodePathMappings,
 		)) {
 			let {nodePath} = previousNodePath;
 			let sourceLocation: {line: number; column: number} | null = null;
@@ -383,7 +459,7 @@ export const SequencePropsObserver = ({
 			let runtimeNodePathExists = true;
 			let runtimeNodePathNeedsRefresh = false;
 			let invalidateStatus = false;
-			let metadataMutationId: string | null = null;
+			let updateMutationId: string | null = null;
 			let structuralRefresh = false;
 			const previousNodePathString = JSON.stringify(previousNodePath.nodePath);
 
@@ -414,11 +490,15 @@ export const SequencePropsObserver = ({
 					const runtimeNodePathWasUpdated = file.updatedPaths.has(
 						previousNodePathString,
 					);
-					const effectsOnly =
-						runtimeNodePathWasUpdated &&
-						runtimeNodePathSource?.effectsOnly === true &&
-						runtimeNodePathDestination?.effectsOnly === true;
-					if (effectsOnly) metadataMutationId = file.mutationId;
+					// The edit left the node at its path as the same component. Its
+					// subscription stays and reads the changed node.
+					const updatedInPlace =
+						!file.applyWithoutFastRefresh &&
+						runtimeNodePathSource !== undefined &&
+						runtimeNodePathSource === runtimeNodePathDestination &&
+						!runtimeNodePathWasInserted &&
+						replacementComponentMatches;
+					if (updatedInPlace) updateMutationId = file.mutationId;
 					else if (
 						!file.applyWithoutFastRefresh &&
 						(runtimeNodePathWasUpdated || runtimeNodePathWasInserted)
@@ -431,18 +511,23 @@ export const SequencePropsObserver = ({
 						runtimeNodePathNeedsRefresh =
 							runtimeNodePathExists &&
 							(runtimeNodePathWasInserted ||
-								(runtimeNodePathWasUpdated && !effectsOnly));
+								(runtimeNodePathWasUpdated && !updatedInPlace));
 					} else if (runtimeNodePathDestination) {
 						runtimeNodePathExists = true;
 						runtimeNodePathNeedsRefresh =
 							runtimeNodePathWasInserted || runtimeNodePathWasUpdated;
 					}
 
+					// A status from before the edit would override the new props, unless
+					// the edit itself returns the new status.
 					if (
 						!file.applyWithoutFastRefresh &&
-						!effectsOnly &&
 						runtimeNodePathExists &&
-						(runtimeNodePathWasInserted || runtimeNodePathWasUpdated)
+						(runtimeNodePathWasInserted || runtimeNodePathWasUpdated) &&
+						!(
+							updatedInPlace &&
+							hasSequencePropsFromEffectEdit(previousNodePath, file.mutationId)
+						)
 					) {
 						invalidateStatus = true;
 					}
@@ -496,21 +581,27 @@ export const SequencePropsObserver = ({
 				overrideId,
 				nodePath: runtimeNodePathExists ? previousNodePath : nextNodePath,
 			});
+			// Without Fast Refresh, React re-renders nothing and unmounts no one.
+			if (!runtimeNodePathExists && !onlyWithoutFastRefresh)
+				unmountingOverrideIds.add(overrideId);
 			if (
-				metadataMutationId &&
+				updateMutationId &&
 				!structuralRefresh &&
 				!nodePathChanged &&
 				!wasDeleted &&
 				runtimeNodePathExists
 			) {
 				refreshSequencePropsSubscription(overrideId, {
-					type: 'effects',
-					mutationId: metadataMutationId,
-					refreshing: effectRefreshInProgress.current,
+					type: 'update',
+					mutationId: updateMutationId,
+					refreshing,
 				});
 			} else if (
 				runtimeNodePathNeedsRefresh ||
-				(!wasDeleted && (nodePathChanged || !runtimeNodePathExists))
+				(!wasDeleted &&
+					(updateMutationId !== null ||
+						nodePathChanged ||
+						!runtimeNodePathExists))
 			) {
 				overrideIdsToRefresh.set(
 					overrideId,
@@ -521,14 +612,34 @@ export const SequencePropsObserver = ({
 			}
 		}
 
-		remapPropStatuses(statusRemappings);
-
+		// An instance that React unmounts follows its node until then, unless an
+		// instance that React keeps already renders that node. Two instances of
+		// one node would each reconcile their own effects into it, forever.
+		const nodeKey = ({absolutePath, nodePath}: SequencePropsSubscriptionKey) =>
+			JSON.stringify([absolutePath, nodePath]);
+		const keptNodes = new Set(
+			Object.entries(overrideIdToNodePathMappings)
+				.filter(([overrideId]) => !unmountingOverrideIds.has(overrideId))
+				.map(([, nodePath]) => nodeKey(nodePath)),
+		);
 		for (const event of overrideUpdates) {
+			if (
+				event.nodePath &&
+				unmountingOverrideIds.has(event.overrideId) &&
+				keptNodes.has(nodeKey(event.nodePath))
+			) {
+				event.nodePath = null;
+				overrideIdsToRefresh.set(event.overrideId, null);
+			}
+
 			setOverrideIdToNodePath(event.overrideId, event.nodePath);
 		}
 
 		for (const [overrideId, nodePath] of overrideIdsToRefresh) {
-			refreshSequencePropsSubscription(overrideId, {type: 'source', nodePath});
+			refreshSequencePropsSubscription(overrideId, {
+				type: 'source',
+				nodePath,
+			});
 		}
 
 		for (const event of statusRemappings) {
@@ -541,20 +652,22 @@ export const SequencePropsObserver = ({
 				event.nodePath,
 			);
 		}
-	}, [
-		fastRefreshes,
-		fastRefreshStarts,
-		sourceOnlyMutations,
-		migrateExpandedTracksForSubscriptionKey,
-		propStatusesRef,
-		remapSelectionNodePaths,
-		remapCollapsedLayers,
-		remapPropStatuses,
-		updateDragOverrides,
-		remapDragOverrideFields,
-		remapEffectDragOverrideFields,
-		setOverrideIdToNodePath,
-	]);
 
+		return statusRemappings;
+	};
+
+	const observer = useRef<TimelineObserver>({
+		nodes: overrideIdToNodePathMappings,
+		remap,
+	});
+	useLayoutEffect(() => {
+		observer.current = {nodes: overrideIdToNodePathMappings, remap};
+	});
+	useLayoutEffect(() => {
+		timelines.add(observer);
+		return () => {
+			timelines.delete(observer);
+		};
+	}, [timelines]);
 	return null;
 };

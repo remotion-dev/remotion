@@ -2,7 +2,7 @@ dist/test
 dist/bench
 src
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 bundle.ts
 .turbo
 eslint.config.mjs

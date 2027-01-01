@@ -105,11 +105,13 @@ export const replaceWithPrerenderedVideo = async ({
 				node,
 				element: createElement({
 					component: 'Video',
+					supportsTiming: true,
 					importPath: '@remotion/media',
 					props: {src: staticFileValue(src)},
 				}),
 			}),
-		label: 'Rendered and replaced scene',
+		actionLabel: 'Scene Render and Replacement',
+		logMessage: 'Rendered and replaced scene',
 		entryType: 'prerender',
 	});
 

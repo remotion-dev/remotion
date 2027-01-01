@@ -420,7 +420,7 @@ test('sampleRate cannot be changed dynamically', () => {
 	);
 });
 
-test('_experimentalKeepAudioContextAlive cannot be changed dynamically', () => {
+test('audioContextMode cannot be changed dynamically', () => {
 	const initial = (
 		<Player
 			compositionWidth={500}
@@ -437,14 +437,14 @@ test('_experimentalKeepAudioContextAlive cannot be changed dynamically', () => {
 			fps={30}
 			durationInFrames={500}
 			component={HelloWorld}
-			_experimentalKeepAudioContextAlive
+			audioContextMode="keep-alive"
 		/>
 	);
 
 	const {rerender} = render(initial);
 
 	expect(() => rerender(changed)).toThrow(
-		/`_experimentalKeepAudioContextAlive` cannot be changed dynamically/,
+		/`audioContextMode` cannot be changed dynamically/,
 	);
 });
 

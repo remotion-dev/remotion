@@ -1,33 +1,25 @@
 import React, {useContext, useEffect, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {BACKGROUND, LIGHT_TEXT} from '../../helpers/colors';
-import {getRenderJobOutputPath} from '../../helpers/output-path';
-import {Spacing} from '../layout';
+import {EXPLORER_CONTENT_PADDING_LEFT} from '../layout';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
 import {isCaptionJob} from './caption-job-types';
 import {CaptionQueueItem} from './CaptionQueueItem';
-import {isClientRenderJob, RenderQueueContext} from './context';
+import {RenderQueueContext} from './context';
+import {getRenderJobForOutput} from './get-render-job-for-output';
 import {RenderQueueItem} from './RenderQueueItem';
 import {isVideoMattingJob} from './video-matting-job-types';
 import {VideoMattingQueueItem} from './VideoMattingQueueItem';
 
-const errorExplanation: React.CSSProperties = {
+const sidebarExplanation: React.CSSProperties = {
 	fontSize: 13,
 	color: LIGHT_TEXT,
 	fontFamily: 'sans-serif',
 	lineHeight: 1.5,
 	userSelect: 'none',
-};
-
-const explainer: React.CSSProperties = {
-	display: 'flex',
-	flex: 1,
-	flexDirection: 'column',
-	padding: '0 12px',
-	justifyContent: 'center',
-	alignItems: 'center',
-	textAlign: 'center',
-	background: BACKGROUND,
+	padding: '8px 12px',
+	paddingLeft: EXPLORER_CONTENT_PADDING_LEFT,
+	textAlign: 'left',
 };
 
 const renderQueue: React.CSSProperties = {
@@ -71,47 +63,25 @@ export const RenderQueue: React.FC = () => {
 
 	const selectedJob = useMemo(() => {
 		if (!canvasContent) {
-			return -1;
+			return null;
 		}
 
 		if (
 			canvasContent.type === 'output' ||
 			canvasContent.type === 'output-blob'
 		) {
-			return allJobs.findIndex((job) => {
-				if (
-					isCaptionJob(job) ||
-					isVideoMattingJob(job) ||
-					job.status !== 'done'
-				) {
-					return false;
-				}
-
-				if (isClientRenderJob(job) && job.localOutput) {
-					return (
-						canvasContent.type === 'output-blob' &&
-						canvasContent.getBlob === job.localOutput.getBlob &&
-						canvasContent.displayName === job.outName
-					);
-				}
-
-				return (
-					canvasContent.type === 'output' &&
-					canvasContent.path === getRenderJobOutputPath(job)
-				);
-			});
+			return getRenderJobForOutput({jobs, canvasContent});
 		}
 
 		if (canvasContent.type === 'asset') {
-			for (let i = 0; i < allJobs.length; i++) {
-				const job = allJobs[i];
+			for (const job of allJobs) {
 				if (
 					isCaptionJob(job) &&
 					job.target === null &&
 					job.status === 'done' &&
 					canvasContent.asset === job.outName
 				) {
-					return i;
+					return job;
 				}
 
 				if (
@@ -119,22 +89,18 @@ export const RenderQueue: React.FC = () => {
 					job.status === 'done' &&
 					canvasContent.asset === job.outName
 				) {
-					return i;
+					return job;
 				}
 			}
 		}
 
-		return -1;
-	}, [allJobs, canvasContent]);
+		return null;
+	}, [allJobs, canvasContent, jobs]);
 
 	if (jobCount === 0) {
 		return (
-			<div style={explainer}>
-				<Spacing y={5} />
-				<div style={errorExplanation}>
-					Renders, transcriptions and background removal jobs will show up here.
-				</div>
-				<Spacing y={2} block />
+			<div style={sidebarExplanation}>
+				Renders, transcriptions and background removal jobs will show up here.
 			</div>
 		);
 	}
@@ -145,23 +111,23 @@ export const RenderQueue: React.FC = () => {
 			style={renderQueue}
 			className={['css-reset', VERTICAL_SCROLLBAR_CLASSNAME].join(' ')}
 		>
-			{allJobs.map((job, index) => {
+			{allJobs.map((job) => {
 				return isCaptionJob(job) ? (
 					<CaptionQueueItem
 						key={job.id}
 						job={job}
-						selected={selectedJob === index}
+						selected={selectedJob === job}
 					/>
 				) : isVideoMattingJob(job) ? (
 					<VideoMattingQueueItem
 						key={job.id}
 						job={job}
-						selected={selectedJob === index}
+						selected={selectedJob === job}
 					/>
 				) : (
 					<RenderQueueItem
 						key={job.id}
-						selected={selectedJob === index}
+						selected={selectedJob === job}
 						job={job}
 					/>
 				);

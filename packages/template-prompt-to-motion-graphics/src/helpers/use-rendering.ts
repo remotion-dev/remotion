@@ -12,7 +12,6 @@ export type State =
     }
   | {
       renderId: string;
-      bucketName: string;
       progress: number;
       status: "rendering";
     }
@@ -47,7 +46,6 @@ export const useRendering = (inputProps: z.infer<typeof CompositionProps>) => {
               setState({
                 status: "rendering",
                 renderId: event.renderId,
-                bucketName: event.bucketName,
                 progress: 0,
               });
               break;

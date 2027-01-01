@@ -11,13 +11,16 @@ import {Internals} from 'remotion';
 import type {BrowserComposition} from './get-browser-composition';
 
 export type BrowserCompositionSelection = {
-	readonly root: React.FC;
 	readonly compositionId: string;
 	readonly inputProps: Record<string, unknown>;
 };
 
-export type BrowserCompositionObserver = {
-	update: (selection: BrowserCompositionSelection) => void;
+type ObservedSelection = BrowserCompositionSelection & {
+	readonly root: React.FC;
+};
+
+type BrowserCompositionObserver = {
+	update: (selection: ObservedSelection) => void;
 	dispose: () => void;
 };
 
@@ -121,7 +124,7 @@ const ObserveMetadata: React.FC<{
 		const controller = new AbortController();
 		const defaultProps = composition.defaultProps ?? {};
 		try {
-			const config = Internals.resolveVideoConfig({
+			const config = Internals.resolveVideoConfigWithMetadataOrCatch({
 				compositionId,
 				compositionWidth: composition.width ?? null,
 				compositionHeight: composition.height ?? null,
@@ -133,11 +136,20 @@ const ObserveMetadata: React.FC<{
 				signal: controller.signal,
 				schema: composition.schema ?? null,
 			});
-			Promise.resolve(config).then(
-				(videoConfig) => {
+			if (config.type === 'error') {
+				throw config.error;
+			}
+
+			Promise.resolve(config.result).then(
+				({videoConfig, metadataSource}) => {
 					if (!controller.signal.aborted) {
 						onChange(
-							{...videoConfig, component: composition.component},
+							{
+								...videoConfig,
+								component: composition.component,
+								schema: composition.schema ?? null,
+								metadataSource,
+							},
 							revision,
 						);
 					}
@@ -167,7 +179,7 @@ const ObserveMetadata: React.FC<{
 };
 
 const ObserveComposition: React.FC<
-	BrowserCompositionSelection & {
+	ObservedSelection & {
 		readonly revision: number;
 		readonly onChange: (
 			composition: BrowserComposition,

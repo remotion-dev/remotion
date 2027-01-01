@@ -50,6 +50,7 @@ export const usePendingSequenceDeletions = () => {
 };
 
 export const OptimisticSequenceDeletion = {
+	getSnapshot: () => snapshot,
 	register: (stack: string | null, node: Node | null) => {
 		if (stack === null || node === null) {
 			return;

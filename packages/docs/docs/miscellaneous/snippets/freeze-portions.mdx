@@ -5,94 +5,54 @@ sidebar_label: Freeze a portion
 crumb: 'Snippets'
 ---
 
-With the following snippet, two portions of a sequence are frozen and resumed afterwards from the point they were paused.
+To freeze, and then resume some content, we recommend that you use a [`<Series>`](/docs/series) combined with the [`freeze`](/docs/series#freeze) and [`trimBefore`](/docs/series#trimbefore) props.
+
+In this example, the counter pauses at `0` for 25 frames and at `30` for 50 frames.
 
 ```tsx twoslash title="FreezePortion.tsx"
-import React, {useMemo} from 'react';
-import {Interactive, useCurrentFrame} from 'remotion';
+import {Series, useCurrentFrame} from 'remotion';
 
-const CounterInner: React.FC = () => {
-  return (
-    <div
-      style={{
-        alignItems: 'center',
-        color: 'white',
-        display: 'flex',
-        fontSize: 60,
-        height: '100%',
-        justifyContent: 'center',
-      }}
+const Counter = () => (
+  <div
+    style={{
+      display: 'grid',
+      height: '100%',
+      placeItems: 'center',
+      color: 'white',
+      fontSize: 60,
+    }}
+  >
+    {useCurrentFrame()}
+  </div>
+);
+
+export const FreezePortion = () => (
+  <Series>
+    <Series.Sequence
+      durationInFrames={25}
+      freeze={0}
     >
-      {useCurrentFrame()}
-    </div>
-  );
-};
-
-export const Counter = Interactive.create({
-  Component: CounterInner,
-  layout: 'absolute-fill',
-});
-
-const FREEZES = [
-  {
-    frame: 0,
-    durationInFrames: 25,
-  },
-  {
-    frame: 30,
-    durationInFrames: 50,
-  },
-];
-
-const getFreezes = () => {
-  let summedUpFreezes = 0;
-  const freezeFrames = [];
-  for (const freeze of FREEZES) {
-    freezeFrames.push({
-      start: summedUpFreezes + freeze.frame,
-      durationInFrames: freeze.durationInFrames,
-      from: summedUpFreezes,
-      frame: freeze.frame,
-    });
-    summedUpFreezes += freeze.durationInFrames;
-  }
-  return freezeFrames;
-};
-
-export const FreezePortion: React.FC = () => {
-  const freezes = useMemo(() => {
-    return getFreezes();
-  }, []);
-  const frame = useCurrentFrame();
-
-  const nextFreeze = freezes.find(
-    (freeze) => frame < freeze.start + freeze.durationInFrames,
-  );
-  const activeFreeze = freezes.find(
-    (freeze) =>
-      frame >= freeze.start && frame < freeze.start + freeze.durationInFrames,
-  );
-
-  const from = useMemo(() => {
-    if (activeFreeze) {
-      return activeFreeze.from;
-    }
-
-    if (nextFreeze) {
-      return nextFreeze.from;
-    }
-
-    return (
-      freezes[freezes.length - 1].from +
-      freezes[freezes.length - 1].durationInFrames
-    );
-  }, [activeFreeze, freezes, nextFreeze]);
-
-  return (
-    <Counter
-      from={from}
-      freeze={activeFreeze ? activeFreeze.frame : null}
-    />
-  );
-};
+      <Counter />
+    </Series.Sequence>
+    <Series.Sequence
+      durationInFrames={30}
+    >
+      <Counter />
+    </Series.Sequence>
+    <Series.Sequence
+      durationInFrames={50}
+      freeze={30}
+    >
+      <Counter />
+    </Series.Sequence>
+    <Series.Sequence
+      durationInFrames={45}
+      trimBefore={30}
+    >
+      <Counter />
+    </Series.Sequence>
+  </Series>
+);
 ```
+
+To keep counting until the composition ends, set `durationInFrames={Infinity}` on the last [`<Series.Sequence>`](/docs/series#durationinframes).

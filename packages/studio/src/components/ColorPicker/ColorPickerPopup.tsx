@@ -7,7 +7,7 @@ import {
 	type Hsva,
 } from '../../helpers/color-conversion';
 import {
-	BACKGROUND_HEX,
+	BACKGROUND,
 	BORDER_BLACK_ALPHA_60,
 	COLOR_PICKER_POPUP_SHADOW,
 	CURRENT_COLOR,
@@ -34,7 +34,7 @@ const POPUP_PADDING = 12;
 const popupShellStyle: React.CSSProperties = {
 	width: POPUP_WIDTH,
 	padding: POPUP_PADDING,
-	background: BACKGROUND_HEX,
+	background: BACKGROUND,
 	border: BORDER_BLACK_ALPHA_60,
 	borderRadius: 4,
 	boxShadow: COLOR_PICKER_POPUP_SHADOW,

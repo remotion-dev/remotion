@@ -158,7 +158,9 @@ if (stripTool) {
 		remotionLibDir,
 		(fileName) =>
 			isWindows
-				? fileName.endsWith('.dll')
+				? fileName.endsWith('.dll') &&
+					// Stripping these two vendor files removes their Authenticode signatures.
+					!['msvcr100.dll', 'zlib1.dll'].includes(fileName)
 				: fileName.endsWith('.dylib') || fileName.includes('.so'),
 		stripTool,
 		stripArgs,

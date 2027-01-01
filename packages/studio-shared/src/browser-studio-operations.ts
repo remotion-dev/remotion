@@ -7,8 +7,6 @@ import type {
 	AddFolderRequest,
 	AddKeyframesRequest,
 	AddKeyframesResponse,
-	AddSequenceKeyframeRequest,
-	AddSequenceKeyframeResponse,
 	BatchUpdateKeyframeSettingsRequest,
 	BatchUpdateKeyframeSettingsResponse,
 	CompositionComponentInfoRequest,
@@ -89,13 +87,14 @@ import type {
 	UpdateDefaultPropsRequest,
 	UpdateDefaultPropsResponse,
 	UpdateCompositionMetadataRequest,
-	UpdateEffectKeyframeSettingsRequest,
-	UpdateEffectKeyframeSettingsResponse,
-	UpdateSequenceKeyframeSettingsRequest,
-	UpdateSequenceKeyframeSettingsResponse,
+	UpdateConfigRequest,
+	UpdateConfigResponse,
 	UnwrapFolderRequest,
 } from './api-requests';
-import type {EventSourceEvent} from './event-source-event';
+import type {
+	EventSourceEvent,
+	SourceHistorySnapshot,
+} from './event-source-event';
 
 export type WriteStaticFileRequest = {
 	contents: string | ArrayBuffer;
@@ -107,9 +106,6 @@ export type BrowserStudioKeyframeOperations = {
 		request: AddEffectKeyframeRequest,
 	) => Promise<AddEffectKeyframeResponse>;
 	addKeyframes: (request: AddKeyframesRequest) => Promise<AddKeyframesResponse>;
-	addSequenceKeyframe: (
-		request: AddSequenceKeyframeRequest,
-	) => Promise<AddSequenceKeyframeResponse>;
 	batchUpdateKeyframeSettings: (
 		request: BatchUpdateKeyframeSettingsRequest,
 	) => Promise<BatchUpdateKeyframeSettingsResponse>;
@@ -119,12 +115,6 @@ export type BrowserStudioKeyframeOperations = {
 	moveKeyframes: (
 		request: MoveKeyframesRequest,
 	) => Promise<MoveKeyframesResponse>;
-	updateEffectKeyframeSettings: (
-		request: UpdateEffectKeyframeSettingsRequest,
-	) => Promise<UpdateEffectKeyframeSettingsResponse>;
-	updateSequenceKeyframeSettings: (
-		request: UpdateSequenceKeyframeSettingsRequest,
-	) => Promise<UpdateSequenceKeyframeSettingsResponse>;
 };
 
 export type BrowserStudioEffectOperations = {
@@ -164,6 +154,10 @@ export type BrowserStudioPackageInstallationOperations = {
 };
 
 export type BrowserStudioOperations = {
+	readonly configFileName: string;
+	updateConfig:
+		| ((input: UpdateConfigRequest) => Promise<UpdateConfigResponse>)
+		| null;
 	supportsOpenTimelineImport: boolean;
 	consumeInitialElement: () => {
 		element: InstallableElement;
@@ -232,7 +226,13 @@ export type BrowserStudioOperations = {
 	updateCompositionMetadata: (
 		request: UpdateCompositionMetadataRequest,
 	) => Promise<CompositionEditResponse>;
-	redo: (request?: RedoRequest) => Promise<RedoResponse>;
+	redo: (request: RedoRequest) => Promise<RedoResponse>;
+	getSourceHistory: () => SourceHistorySnapshot;
+	withHistoryId: (id: string) => BrowserStudioOperations;
+	discardRedoHistory: (request: {
+		sessionId: string;
+		expectedRevision: number;
+	}) => Promise<void>;
 	renameStaticFile: (
 		request: RenameStaticFileRequest,
 	) => Promise<RenameStaticFileResponse>;
@@ -264,7 +264,7 @@ export type BrowserStudioOperations = {
 		request: SubscribeToSequencePropsRequest,
 	) => Promise<SubscribeToSequencePropsResponse>;
 	subscribeToEvent: (listener: (event: EventSourceEvent) => void) => () => void;
-	undo: (request?: UndoRequest) => Promise<UndoResponse>;
+	undo: (request: UndoRequest) => Promise<UndoResponse>;
 	unsubscribeFromDefaultProps: (
 		request: UnsubscribeFromDefaultPropsRequest,
 	) => Promise<undefined>;

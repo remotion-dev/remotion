@@ -1,12 +1,9 @@
-import {useContext, useMemo} from 'react';
-import {SidebarContext} from '../state/sidebar';
+import {useCallback, useContext, useMemo} from 'react';
+import {SIDEBAR_RESPONSIVE_BREAKPOINTS, SidebarContext} from '../state/sidebar';
 import {useMobileLayout} from './mobile-layout';
-import {useBreakpoint} from './use-breakpoint';
+import {useBreakpoint, useWindowBreakpoint} from './use-breakpoint';
 
-export const SIDEBAR_RESPONSIVE_BREAKPOINTS = {
-	left: 1000,
-	right: 800,
-};
+export {SIDEBAR_RESPONSIVE_BREAKPOINTS} from '../state/sidebar';
 
 export const useResponsiveSidebarStatus = (
 	side: 'left' | 'right',
@@ -17,7 +14,9 @@ export const useResponsiveSidebarStatus = (
 		sidebarCollapsedStateRight,
 	} = useContext(SidebarContext);
 	const isMobileLayout = useMobileLayout();
-	const responsiveStatus = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS[side])
+	const inspectorNarrow = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	const leftNarrow = useWindowBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.left);
+	const responsiveStatus = (side === 'left' ? leftNarrow : inspectorNarrow)
 		? 'collapsed'
 		: 'expanded';
 	const collapsedState =
@@ -52,4 +51,39 @@ export const useResponsiveSidebarStatus = (
 		rightSidebarTemporaryExpansion,
 		side,
 	]);
+};
+
+export const useSetInspectorVisible = () => {
+	const {
+		rightSidebarTemporaryExpansion,
+		setRightSidebarTemporaryExpansion,
+		setSidebarCollapsedState,
+		sidebarCollapsedStateRight,
+	} = useContext(SidebarContext);
+	const narrow = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
+	return useCallback(
+		(visible: boolean) => {
+			if (
+				!visible &&
+				narrow &&
+				rightSidebarTemporaryExpansion &&
+				sidebarCollapsedStateRight === 'responsive'
+			) {
+				setRightSidebarTemporaryExpansion(false);
+				return;
+			}
+
+			setSidebarCollapsedState({
+				left: null,
+				right: visible ? 'expanded' : 'collapsed',
+			});
+		},
+		[
+			narrow,
+			rightSidebarTemporaryExpansion,
+			setRightSidebarTemporaryExpansion,
+			setSidebarCollapsedState,
+			sidebarCollapsedStateRight,
+		],
+	);
 };

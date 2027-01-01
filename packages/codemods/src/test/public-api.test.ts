@@ -9,6 +9,7 @@ import {
 
 const solid = createElement({
 	component: 'Solid',
+	supportsTiming: true,
 	importPath: 'remotion',
 	props: {width: 1280, height: 720, color: 'gray'},
 });
@@ -31,6 +32,7 @@ const addSolid = ({
 				? solid
 				: createElement({
 						component: 'Sequence',
+						supportsTiming: true,
 						importPath: 'remotion',
 						props: {from},
 						children: [solid],

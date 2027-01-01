@@ -29,6 +29,7 @@ import {
 import {AnimatedCaptionsComposition} from './CaptionsTester/AnimatedCaptionsComposition';
 import {ClassSerialization} from './ClassSerialization';
 import {ColorInterpolation} from './ColorInterpolation';
+import {CombinedCaptionedVideoExample} from './CombinedCaptionedVideoExample';
 import {
 	COMMITTED_HOLDS_DURATION,
 	COMMITTED_HOLDS_HEIGHT,
@@ -66,6 +67,7 @@ import {FreezePortion} from './FreezePortion/FreezePortion';
 import {GifEffectsTestbed} from './Gif/GifEffects';
 import {GoogleFontsCjk} from './GoogleFontsCjk/GoogleFontsCjk';
 import {Green} from './Green';
+import {GsapCompositions} from './Gsap/Compositions';
 import {HlsDemo} from './Hls/HlsDemo';
 import {
 	HlsMediaVideo,
@@ -91,6 +93,8 @@ import {
 	CrosswarpTransitionDocThumb,
 	DissolveTransitionDoc,
 	DissolveTransitionDocThumb,
+	DreamyZoomTransitionDoc,
+	DreamyZoomTransitionDocThumb,
 	FilmBurnTransitionDoc,
 	FilmBurnTransitionDocThumb,
 	HtmlInCanvasComplexText,
@@ -118,6 +122,7 @@ import {
 	ZoomInOutTransitionDocThumb,
 } from './HtmlInCanvas';
 import {HtmlInCanvasFallbackExample} from './HtmlInCanvas/fallback';
+import {GrowBoundsButton} from './HtmlInCanvas/grow-bounds-button';
 import {HugeImage} from './HugeImage';
 import {HugePayload, hugePayloadSchema} from './HugePayload';
 import {IntrinsicDurationLoopTestbed} from './IntrinsicDurationLoopTestbed';
@@ -198,7 +203,7 @@ import {TrackAudioIntrinsicDurationRepro} from './TrackAudioIntrinsicDurationRep
 import {AudioTransition} from './Transitions/AudioTransition';
 import {
 	BasicTransition,
-	BasicTransitionSceneB,
+	LandscapeWithProgress,
 } from './Transitions/BasicTransition';
 import {CustomTransition} from './Transitions/CustomTransition';
 import {
@@ -209,11 +214,7 @@ import {VariableGoogleFont} from './VariableGoogleFont/VariableGoogleFont';
 import {VideoOnCanvas} from './VideoOnCanvas';
 import {Greenscreen} from './VideoOnCanvas/greenscreen';
 import {VideoSpeed} from './VideoSpeed';
-import {
-	VideoTesting,
-	VideoTestingFrameAccuracy,
-	VideoTestingMediaFrameAccuracy,
-} from './VideoTesting';
+import {VideoTesting, VideoTestingFrameAccuracy} from './VideoTesting';
 import {VisualMode3D} from './VisualMode3D';
 import {WarpDemoOuter} from './WarpText';
 import {WarpDemo2} from './WarpText/demo2';
@@ -253,6 +254,7 @@ import {
 	issue10468DefaultProps,
 	issue5758DefaultProps,
 } from './AudioTesting/Issue10468';
+import {SpeedRampComposition} from './AudioTesting/SpeedRamp';
 import {VolumeHoldCurveComposition} from './AudioTesting/VolumeHoldCurve';
 import {BrowserTest} from './BrowserTest';
 import {
@@ -288,6 +290,7 @@ import {LayoutNoneOutlines} from './LayoutNoneOutlines';
 import {LightLeakExample} from './LightLeak';
 import {LightLeakAnimatedSize} from './LightLeak/AnimatedSize';
 import {LoopDisplayTestComp} from './LoopDisplayTest';
+import {LutsExample, lutsExampleDuration} from './Luts';
 import {MacCursorsExample} from './MacCursors';
 import {MediaTimelineTestbed} from './MediaTimelineTestbed';
 import {MixBlendMode} from './MixBlendMode/MixBlendMode';
@@ -355,7 +358,6 @@ import {NewVideoBufferStateComp} from './VideoInterruptedByForeignBuffer';
 import {VideoTestingPlayback} from './VideoTesting/playback';
 import {VideoTestingTrim} from './VideoTesting/trim';
 import {RemotionMediaVideoTexture} from './VideoTexture';
-import {VisualControls} from './VisualControls';
 import {AffineFrameClock} from './VisualModeTests/AffineFrameClock';
 import {ConstantMultiplication} from './VisualModeTests/ConstantMultiplication';
 import {FastUpdates} from './VisualModeTests/FastUpdates';
@@ -909,6 +911,7 @@ export const Index: React.FC = () => {
 				<Composition
 					id="ten-frame-tester"
 					component={TenFrameTester}
+					defaultProps={{accelerate: false}}
 					width={1080}
 					height={1080}
 					fps={30}
@@ -1194,14 +1197,6 @@ export const Index: React.FC = () => {
 						type: 'codec',
 					}}
 				/>
-				<Composition
-					id="video-testing-media-frame-accuracy"
-					component={VideoTestingMediaFrameAccuracy}
-					width={1080}
-					height={540}
-					fps={30}
-					durationInFrames={100}
-				/>
 			</Folder>
 			<Folder name="video-tests">
 				<Composition
@@ -1255,8 +1250,8 @@ export const Index: React.FC = () => {
 				<Composition
 					id="video-testing-frame-accuracy"
 					component={VideoTestingFrameAccuracy}
-					width={1080}
-					height={1080}
+					width={192}
+					height={128}
 					fps={30}
 					durationInFrames={100}
 				/>
@@ -1293,6 +1288,14 @@ export const Index: React.FC = () => {
 					durationInFrames={100}
 				/>
 				<Folder name="html-in-canvas">
+					<Composition
+						id="GrowBoundsButton"
+						component={GrowBoundsButton}
+						fps={30}
+						height={600}
+						width={960}
+						durationInFrames={120}
+					/>
 					<Composition
 						id="BouncingVideoMotionBlur"
 						component={BouncingVideoMotionBlur}
@@ -1440,6 +1443,22 @@ export const Index: React.FC = () => {
 					<Composition
 						id="zoom-blur-transition-doc-thumb"
 						component={ZoomBlurTransitionDocThumb}
+						fps={30}
+						height={280}
+						width={540}
+						durationInFrames={60}
+					/>
+					<Composition
+						id="dreamy-zoom-transition-doc"
+						component={DreamyZoomTransitionDoc}
+						fps={30}
+						height={1080}
+						width={1920}
+						durationInFrames={90}
+					/>
+					<Composition
+						id="dreamy-zoom-transition-doc-thumb"
+						component={DreamyZoomTransitionDocThumb}
 						fps={30}
 						height={280}
 						width={540}
@@ -1860,6 +1879,7 @@ export const Index: React.FC = () => {
 			</Folder>
 			<Folder name="audio-tests">
 				<VolumeHoldCurveComposition />
+				<SpeedRampComposition />
 				<Composition
 					id="complex-sounds"
 					component={ComplexSounds}
@@ -2048,96 +2068,7 @@ export const Index: React.FC = () => {
 					}}
 				/>
 			</Folder>
-			<Folder name="gsap">
-				<Composition
-					id="gsap-showcase"
-					lazyComponent={() => import('./Gsap/Showcase')}
-					durationInFrames={210}
-					fps={30}
-					width={1280}
-					height={720}
-				/>
-				<Composition
-					id="gsap-fps-24"
-					lazyComponent={() => import('./Gsap/OpacityFixture')}
-					durationInFrames={48}
-					fps={24}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-fps-30"
-					lazyComponent={() => import('./Gsap/OpacityFixture')}
-					durationInFrames={60}
-					fps={30}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-fps-60"
-					lazyComponent={() => import('./Gsap/OpacityFixture')}
-					durationInFrames={120}
-					fps={60}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-sequence"
-					lazyComponent={() => import('./Gsap/Sequence')}
-					durationInFrames={90}
-					fps={30}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-nested-sequence"
-					lazyComponent={() => import('./Gsap/NestedSequence')}
-					durationInFrames={100}
-					fps={30}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-surface"
-					lazyComponent={() => import('./Gsap/Surface')}
-					durationInFrames={75}
-					fps={30}
-					width={320}
-					height={180}
-				/>
-				<Composition
-					id="gsap-overlap"
-					lazyComponent={() => import('./Gsap/Overlap')}
-					durationInFrames={90}
-					fps={30}
-					width={320}
-					height={180}
-				/>
-				<Composition
-					id="gsap-same-property-overlap"
-					lazyComponent={() => import('./Gsap/SamePropertyOverlap')}
-					durationInFrames={60}
-					fps={30}
-					width={320}
-					height={120}
-				/>
-				<Composition
-					id="gsap-svg-root"
-					lazyComponent={() => import('./Gsap/SvgRoot')}
-					durationInFrames={60}
-					fps={30}
-					width={100}
-					height={100}
-				/>
-				<Composition
-					id="gsap-parity"
-					lazyComponent={() => import('./Gsap/ParityFixture')}
-					durationInFrames={90}
-					fps={30}
-					width={640}
-					height={300}
-				/>
-			</Folder>
+			<GsapCompositions />
 			<Folder name="lottie">
 				<Composition
 					id="cybertruck"
@@ -2552,8 +2483,8 @@ export const Index: React.FC = () => {
 					width={1920}
 				/>
 				<Composition
-					id="transition-scene-b"
-					component={BasicTransitionSceneB}
+					id="transition-landscape"
+					component={LandscapeWithProgress}
 					fps={30}
 					height={1080}
 					durationInFrames={30}
@@ -2870,16 +2801,6 @@ export const Index: React.FC = () => {
 					durationInFrames={900}
 				/>
 			</Folder>
-			<Folder name="visual-controls">
-				<Composition
-					id="visual-controls"
-					component={VisualControls}
-					width={1920}
-					height={2400}
-					fps={30}
-					durationInFrames={900}
-				/>
-			</Folder>
 			<Still id="whisper-web" component={WhisperWeb} width={800} height={800} />
 			<Composition
 				id="empty"
@@ -3092,6 +3013,14 @@ export const Index: React.FC = () => {
 				durationInFrames={120}
 			/>
 			<Composition
+				id="luts"
+				component={LutsExample}
+				width={1280}
+				height={720}
+				fps={30}
+				durationInFrames={lutsExampleDuration}
+			/>
+			<Composition
 				id="sfx"
 				component={SfxExample}
 				width={1080}
@@ -3242,6 +3171,14 @@ export const Index: React.FC = () => {
 				durationInFrames={300}
 			/>
 			<Folder name="VisualModeTests">
+				<Composition
+					id="captioned-video-combined"
+					component={CombinedCaptionedVideoExample}
+					width={1920}
+					height={1080}
+					fps={30}
+					durationInFrames={150}
+				/>
 				<Composition
 					id="keyframe-trim-testbed"
 					component={KeyframeTrimTestbed}

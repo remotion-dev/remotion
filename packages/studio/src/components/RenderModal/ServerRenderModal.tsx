@@ -47,10 +47,10 @@ import {PicIcon} from '../../icons/frame';
 import {GearIcon} from '../../icons/gear';
 import {GifIcon} from '../../icons/gif';
 import {InputPropsIcon} from '../../icons/input-props';
+import {TranscriptionIcon} from '../../icons/transcription';
 import {FilmIcon} from '../../icons/video';
 import type {ServerRenderRetrySettings} from '../../state/modals';
 import {SetSelectedModalContext} from '../../state/modals';
-import {SidebarContext} from '../../state/sidebar';
 import {Button} from '../Button';
 import {callApi} from '../call-api';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
@@ -59,13 +59,12 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {DismissableModal} from '../NewComposition/DismissableModal';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {optionsSidebarTabs} from '../options-sidebar-tabs';
-import {persistSelectedOptionsSidebarPanel} from '../OptionsPanel';
 import {
 	addSequenceRenderJob,
 	addStillRenderJob,
 	addVideoRenderJob,
 } from '../RenderQueue/actions';
+import {useOpenRenderQueue} from '../RenderQueue/use-open-render-queue';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {VerticalTab} from '../Tabs/vertical';
@@ -73,7 +72,10 @@ import {useCrfState} from './CrfSetting';
 import {DataEditor} from './DataEditor';
 import {getDefaultCodecs} from './get-default-codecs';
 import {getStringBeforeSuffix} from './get-string-before-suffix';
-import {isValidSeparateAudioName, validateOutnameGui} from './out-name-checker';
+import {
+	getSeparateOutputValidationMessage,
+	validateOutnameGui,
+} from './out-name-checker';
 import {
 	buttonStyle,
 	container,
@@ -90,6 +92,7 @@ import type {RenderType} from './RenderModalAdvanced';
 import {RenderModalAdvanced} from './RenderModalAdvanced';
 import {RenderModalAudio} from './RenderModalAudio';
 import {RenderModalBasic} from './RenderModalBasic';
+import {RenderModalCaptions} from './RenderModalCaptions';
 import {RenderModalEncoding, type QualityControl} from './RenderModalEncoding';
 import {RenderModalEnvironmentVariables} from './RenderModalEnvironmentVariables';
 import {RenderModalGif} from './RenderModalGif';
@@ -297,6 +300,9 @@ const RenderModal: React.FC<
 		useState<AudioCodec | null>(() => initialAudioCodec);
 	const [separateAudioTo, setSeparateAudioTo] = useState<string | null>(
 		retrySettings?.separateAudioTo ?? null,
+	);
+	const [captionsTo, setCaptionsTo] = useState<string | null>(
+		retrySettings?.captionsTo ?? null,
 	);
 
 	const [envVariables, setEnvVariables] = useState<[string, string][]>(() =>
@@ -610,10 +616,11 @@ const RenderModal: React.FC<
 		return null;
 	}, [customTargetVideoBitrate, qualityControlType]);
 
-	const {crf, maxCrf, minCrf, setCrf} = useCrfState(
+	const {crf, maxCrf, minCrf, setCrf} = useCrfState({
 		codec,
-		retrySettings?.crf ?? null,
-	);
+		defaultCrf: retrySettings === null ? renderDefaults.crf : null,
+		retryCrf: retrySettings?.crf ?? null,
+	});
 
 	const dispatchIfMounted: typeof dispatch = useCallback((payload) => {
 		if (isMounted.current === false) return;
@@ -786,13 +793,25 @@ const RenderModal: React.FC<
 		[setDefaultOutName],
 	);
 
-	const {setSidebarCollapsedState} = useContext(SidebarContext);
+	const openRenderQueue = useOpenRenderQueue();
+	const onSubmit = useCallback(() => {
+		dispatchIfMounted({type: 'submit'});
+	}, [dispatchIfMounted]);
+
+	const onJobAdded = useCallback(() => {
+		openRenderQueue();
+		setSelectedModal(null);
+	}, [openRenderQueue, setSelectedModal]);
+
+	const onJobRejected = useCallback(
+		(err: Error) => {
+			dispatchIfMounted({type: 'reject', message: err.message});
+		},
+		[dispatchIfMounted],
+	);
 
 	const onClickStill = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addStillRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
@@ -813,17 +832,13 @@ const RenderModal: React.FC<
 			offthreadVideoThreads,
 			mediaCacheSizeInBytes,
 			preferredEffectBackend,
-			licenseKey: renderDefaults.publicLicenseKey,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
 		stillImageFormat,
@@ -838,13 +853,11 @@ const RenderModal: React.FC<
 		offthreadVideoCacheSizeInBytes,
 		multiProcessOnLinux,
 		beepOnFinish,
-		setSelectedModal,
 		metadata,
 		chromeMode,
 		offthreadVideoThreads,
 		mediaCacheSizeInBytes,
 		preferredEffectBackend,
-		renderDefaults.publicLicenseKey,
 	]);
 
 	const [everyNthFrameSetting, setEveryNthFrameSetting] = useState(
@@ -866,21 +879,21 @@ const RenderModal: React.FC<
 		BrowserSafeApis.supportedAudioCodecs[codec].length > 0
 			? separateAudioTo
 			: null;
-	const separateAudioValidationMessage = useMemo(() => {
-		if (effectiveSeparateAudioTo === null) {
-			return null;
-		}
-
-		try {
-			isValidSeparateAudioName({
-				audioCodec,
-				separateAudioTo: effectiveSeparateAudioTo,
-			});
-			return null;
-		} catch (error) {
-			return (error as Error).message;
-		}
-	}, [audioCodec, effectiveSeparateAudioTo]);
+	const separateAudioValidationMessage =
+		effectiveSeparateAudioTo === null
+			? null
+			: getSeparateOutputValidationMessage({
+					outName: effectiveSeparateAudioTo,
+					expectedExtension:
+						BrowserSafeApis.getExtensionFromAudioCodec(audioCodec),
+				});
+	const captionsValidationMessage =
+		renderMode === 'still' || captionsTo === null
+			? null
+			: getSeparateOutputValidationMessage({
+					outName: captionsTo.toLowerCase(),
+					expectedExtension: 'json',
+				});
 
 	const availablePixelFormats = useMemo(() => {
 		return BrowserSafeApis.validPixelFormatsForCodec(codec);
@@ -897,10 +910,7 @@ const RenderModal: React.FC<
 	}, [availablePixelFormats, userPreferredPixelFormat]);
 
 	const onClickVideo = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addVideoRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
@@ -943,6 +953,7 @@ const RenderModal: React.FC<
 			repro,
 			forSeamlessAacConcatenation,
 			separateAudioTo: effectiveSeparateAudioTo,
+			captionsTo,
 			metadata,
 			hardwareAcceleration,
 			chromeMode,
@@ -953,15 +964,12 @@ const RenderModal: React.FC<
 			licenseKey: renderDefaults.publicLicenseKey,
 			prerenderTarget: null,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
 		videoImageFormat,
@@ -999,7 +1007,7 @@ const RenderModal: React.FC<
 		forSeamlessAacConcatenation,
 		gopSize,
 		effectiveSeparateAudioTo,
-		setSelectedModal,
+		captionsTo,
 		metadata,
 		hardwareAcceleration,
 		chromeMode,
@@ -1011,13 +1019,11 @@ const RenderModal: React.FC<
 	]);
 
 	const onClickSequence = useCallback(() => {
-		setSidebarCollapsedState({left: null, right: 'expanded'});
-		persistSelectedOptionsSidebarPanel('renders');
-		optionsSidebarTabs.current?.selectRendersPanel();
-		dispatchIfMounted({type: 'submit'});
+		onSubmit();
 		addSequenceRenderJob({
 			compositionId: resolvedComposition.id,
 			outName,
+			captionsTo,
 			imageFormat: sequenceImageFormat,
 			scale,
 			logLevel,
@@ -1041,17 +1047,15 @@ const RenderModal: React.FC<
 			preferredEffectBackend,
 			licenseKey: renderDefaults.publicLicenseKey,
 		})
-			.then(() => {
-				setSelectedModal(null);
-			})
-			.catch((err: Error) => {
-				dispatchIfMounted({type: 'reject', message: err.message});
-			});
+			.then(onJobAdded)
+			.catch(onJobRejected);
 	}, [
-		setSidebarCollapsedState,
-		dispatchIfMounted,
+		onSubmit,
+		onJobAdded,
+		onJobRejected,
 		resolvedComposition.id,
 		outName,
+		captionsTo,
 		sequenceImageFormat,
 		scale,
 		logLevel,
@@ -1068,7 +1072,6 @@ const RenderModal: React.FC<
 		multiProcessOnLinux,
 		beepOnFinish,
 		repro,
-		setSelectedModal,
 		metadata,
 		chromeMode,
 		offthreadVideoThreads,
@@ -1309,6 +1312,7 @@ const RenderModal: React.FC<
 			encodingMaxRate,
 			forSeamlessAacConcatenation,
 			separateAudioTo: effectiveSeparateAudioTo,
+			captionsTo,
 			colorSpace,
 			scale,
 			logLevel,
@@ -1385,6 +1389,7 @@ const RenderModal: React.FC<
 		scale,
 		sampleRate,
 		effectiveSeparateAudioTo,
+		captionsTo,
 		sequenceImageFormat,
 		startFrame,
 		stillImageFormat,
@@ -1396,6 +1401,7 @@ const RenderModal: React.FC<
 	const [commandCopiedAt, setCommandCopiedAt] = useState<number | null>(null);
 	const renderDisabled =
 		separateAudioValidationMessage !== null ||
+		captionsValidationMessage !== null ||
 		(!readOnlyStudio &&
 			(!outnameValidation.valid || state.type === 'submitting'));
 
@@ -1498,10 +1504,9 @@ const RenderModal: React.FC<
 					disabled={renderDisabled}
 					style={{
 						...buttonStyle,
-						backgroundColor:
-							outnameValidation.valid && separateAudioValidationMessage === null
-								? PRIMARY_BUTTON_BACKGROUND
-								: BLUE_DISABLED,
+						backgroundColor: renderDisabled
+							? BLUE_DISABLED
+							: PRIMARY_BUTTON_BACKGROUND,
 					}}
 				>
 					{readOnlyStudio
@@ -1524,7 +1529,7 @@ const RenderModal: React.FC<
 				</div>
 			) : null}
 			<div style={horizontalLayout}>
-				<div style={leftSidebar}>
+				<div style={leftSidebar} className={VERTICAL_SCROLLBAR_CLASSNAME}>
 					{shownTabs.includes('general') ? (
 						<VerticalTab
 							draggable={false}
@@ -1598,6 +1603,21 @@ const RenderModal: React.FC<
 							)}
 						>
 							GIF
+						</VerticalTab>
+					) : null}
+					{shownTabs.includes('captions') ? (
+						<VerticalTab
+							draggable={false}
+							style={horizontalTab}
+							selected={tab === 'captions'}
+							onClick={() => setTab('captions')}
+							renderIcon={(color) => (
+								<div style={iconContainer}>
+									<TranscriptionIcon color={color} style={icon} />
+								</div>
+							)}
+						>
+							Captions
 						</VerticalTab>
 					) : null}
 					{shownTabs.includes('encoding') ? (
@@ -1705,6 +1725,7 @@ const RenderModal: React.FC<
 							forSeamlessAacConcatenation={forSeamlessAacConcatenation}
 							setForSeamlessAacConcatenation={setForSeamlessAacConcatenation}
 							separateAudioTo={separateAudioTo}
+							separateAudioValidationMessage={separateAudioValidationMessage}
 							setSeparateAudioTo={setSeparateAudioTo}
 							outName={outName}
 							sampleRate={sampleRate}
@@ -1718,6 +1739,14 @@ const RenderModal: React.FC<
 							setEveryNthFrameSetting={setEveryNthFrameSetting}
 							setLimitNumberOfGifLoops={setLimitNumberOfGifLoops}
 							setNumberOfGifLoopsSetting={setNumberOfGifLoopsSetting}
+						/>
+					) : tab === 'captions' ? (
+						<RenderModalCaptions
+							renderMode={renderMode}
+							outName={outName}
+							captionsTo={captionsTo}
+							setCaptionsTo={setCaptionsTo}
+							validationMessage={captionsValidationMessage}
 						/>
 					) : tab === 'encoding' ? (
 						<RenderModalEncoding
@@ -1762,11 +1791,6 @@ const RenderModal: React.FC<
 							setDefaultProps={setInputProps}
 							unresolvedComposition={unresolvedComposition}
 							propsEditType="input-props"
-							canSaveDefaultProps={{
-								canUpdate: false,
-								reason: 'render dialogue',
-								determined: false,
-							}}
 						/>
 					) : (
 						<RenderModalAdvanced

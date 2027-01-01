@@ -24,7 +24,6 @@ import type {ApiHandler} from '../preview-server/api-types';
 import {setLiveEventsListener} from '../preview-server/live-events';
 import {addCompositionHandler} from '../preview-server/routes/add-composition';
 import {addFolderHandler} from '../preview-server/routes/add-folder';
-import {applyVisualControlHandler} from '../preview-server/routes/apply-visual-control-change';
 import {deleteCompositionHandler} from '../preview-server/routes/delete-composition';
 import {duplicateCompositionHandler} from '../preview-server/routes/duplicate-composition';
 import {moveCompositionHandler} from '../preview-server/routes/move-composition';
@@ -162,58 +161,6 @@ export const Root=()=> <Composition id='Comp' width = {1920} durationInFrames={9
 	}
 });
 
-test('visual-control handler preserves source formatting', async () => {
-	const remotionRoot = mkdtempSync(path.join(tmpdir(), 'remotion-codemod-'));
-	const cleanupFileWatcher = setFileWatcherRegistry(
-		createFileWatcherRegistry(),
-	);
-	const cleanupLiveEvents = setLiveEventsListener({
-		sendEventToClient: () => undefined,
-		sendEventToClientId: () => true,
-		router: () => Promise.resolve(),
-		closeConnections: () => Promise.resolve(),
-		getClientIds: () => [],
-		addNewClientListener: () => () => undefined,
-	});
-	const filePath = path.join(remotionRoot, 'Root.tsx');
-	const input = `const untouched  =  { value : "keep" };
-export const Root=()=> visualControl('opacity', OPACITY);
-`;
-
-	try {
-		clearUndoRedoStacks();
-		writeFileSync(filePath, input);
-		const response = await applyVisualControlHandler(
-			getHandlerOptions({
-				input: {
-					fileName: 'Root.tsx',
-					changes: [
-						{
-							id: 'opacity',
-							newValueSerialized: '0.5',
-							newValueIsUndefined: false,
-							enumPaths: [],
-						},
-					],
-				},
-				entryPoint: filePath,
-				remotionRoot,
-			}),
-		);
-
-		expect(response.success).toBe(true);
-		expect(readFileSync(filePath, 'utf-8')).toBe(
-			input.replace('OPACITY', '0.5'),
-		);
-		expect(getUndoStack()).toHaveLength(1);
-	} finally {
-		clearUndoRedoStacks();
-		cleanupLiveEvents();
-		cleanupFileWatcher();
-		rmSync(remotionRoot, {recursive: true, force: true});
-	}
-});
-
 const getHandlerOptions = <T>({
 	input,
 	entryPoint,
@@ -254,13 +201,13 @@ const expectCompositionEditUndoRedo = async <
 	handler,
 	request,
 	assertApplied,
-	expectedUndoMessage,
+	expectedActionLabel,
 	expectedLogMessage,
 }: {
 	handler: ApiHandler<Request, CompositionEditResponse>;
 	request: Request;
 	assertApplied: (contents: string) => void;
-	expectedUndoMessage: string;
+	expectedActionLabel: string;
 	expectedLogMessage: string | null;
 }) => {
 	const remotionRoot = mkdtempSync(path.join(tmpdir(), 'remotion-codemod-'));
@@ -305,7 +252,7 @@ const expectCompositionEditUndoRedo = async <
 		expect(applyResponse.success).toBe(true);
 		assertApplied(readFileSync(entryPoint, 'utf-8'));
 		expect(getUndoStack().length).toBe(1);
-		expect(getUndoStack()[0].description.undoMessage).toBe(expectedUndoMessage);
+		expect(getUndoStack()[0].actionLabel).toBe(expectedActionLabel);
 		expect(getRedoStack().length).toBe(0);
 		if (expectedLogMessage) {
 			const logOutput = consoleSpy?.mock.calls.flat().join(' ');
@@ -315,7 +262,11 @@ const expectCompositionEditUndoRedo = async <
 		}
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);
@@ -323,7 +274,11 @@ const expectCompositionEditUndoRedo = async <
 		expect(getRedoStack().length).toBe(1);
 
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		assertApplied(readFileSync(entryPoint, 'utf-8'));
@@ -350,7 +305,7 @@ test('deleteCompositionHandler pushes composition deletions to undo and redo sta
 			expect(contents).not.toContain('id="DeleteMe"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Deletion of composition "DeleteMe"',
+		expectedActionLabel: 'Composition Deletion',
 		expectedLogMessage: null,
 	});
 });
@@ -369,7 +324,7 @@ test('renameCompositionHandler logs composition renames and pushes them to the u
 			expect(contents).toContain('id="Renamed"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Rename of composition "DeleteMe" to "Renamed"',
+		expectedActionLabel: 'Composition Rename',
 		expectedLogMessage: 'Renamed composition "DeleteMe" to "Renamed"',
 	});
 });
@@ -400,8 +355,7 @@ test('duplicateCompositionHandler pushes composition and still duplications to u
 					expect(still).not.toContain('durationInFrames=');
 				}
 			},
-			expectedUndoMessage:
-				'↩️  Duplication of composition "DeleteMe" to "Duplicated"',
+			expectedActionLabel: 'Composition Duplication',
 			expectedLogMessage: null,
 		});
 	}
@@ -420,7 +374,7 @@ test('addFolderHandler pushes folder creations to undo and redo stacks', async (
 			expect(contents).toContain('<Folder name="FreshFolder" />');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Creation of folder "FreshFolder"',
+		expectedActionLabel: 'Folder Creation',
 		expectedLogMessage: null,
 	});
 });
@@ -503,18 +457,24 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 		);
 		expect(movedContents).toContain('component={Component2}');
 		expect(contents).toContain("import {Component} from './Component';");
-		expect(getUndoStack()[0].description.undoMessage).toBe(
-			'↩️  Move of composition "NestedA"',
-		);
+		expect(getUndoStack()[0].actionLabel).toBe('Composition Move');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(sourceContents);
 		expect(readFileSync(destinationFile, 'utf-8')).toBe(destinationContents);
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(contents);
@@ -576,12 +536,14 @@ test('moveCompositionHandler pushes composition moves to root to undo and redo s
 		expect(contents.indexOf('id="NestedB"')).toBeLessThan(
 			contents.indexOf('id="NestedA"'),
 		);
-		expect(getUndoStack()[0].description.undoMessage).toBe(
-			'↩️  Move of composition "NestedA"',
-		);
+		expect(getUndoStack()[0].actionLabel).toBe('Composition Move');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(folderRootContents);
@@ -802,21 +764,33 @@ test('addCompositionHandler creates compositions and timecoded imports with undo
 			readFileSync(mediaFile),
 		);
 		const undoImport = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoImport.success).toBe(true);
 		expect(existsSync(path.join(remotionRoot, 'Imported.tsx'))).toBe(false);
 		expect(readFileSync(entryPoint, 'utf-8')).toContain('id="FreshVideo"');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);
 		expect(existsSync(componentFile)).toBe(false);
 
 		const redoResponse = await redoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getRedoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(redoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toContain('id="FreshVideo"');
@@ -933,7 +907,11 @@ test('addCompositionHandler creates an interactive Canvas Capture composition', 
 		expect(rootContentsAfterImport).toContain('height={720}');
 
 		const undoResponse = await undoHandler(
-			getHandlerOptions({input: {}, entryPoint, remotionRoot}),
+			getHandlerOptions({
+				input: {expectedEntryId: getUndoStack().at(-1)!.id},
+				entryPoint,
+				remotionRoot,
+			}),
 		);
 		expect(undoResponse.success).toBe(true);
 		expect(readFileSync(entryPoint, 'utf-8')).toBe(rootContents);

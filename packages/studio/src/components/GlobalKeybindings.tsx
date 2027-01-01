@@ -1,3 +1,4 @@
+import {findEditorLayers} from '@remotion/sdk';
 import type {StudioKeyboardShortcutAction} from '@remotion/studio-shared';
 import type React from 'react';
 import {useCallback, useContext, useEffect} from 'react';
@@ -5,10 +6,9 @@ import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {useCanvasFileType} from '../helpers/detect-asset';
 import {pickColor} from '../helpers/pick-color';
 import {getStudioAskAIEnabled} from '../helpers/studio-runtime-config';
-import {timelineNodePathInfoToKey} from '../helpers/timeline-node-path-key';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {CheckerboardContext} from '../state/checkerboard';
 import {EditorShowGuidesContext} from '../state/editor-guides';
@@ -17,10 +17,10 @@ import {EditorShowPixelGridContext} from '../state/editor-pixel-grid';
 import {EditorShowRulersContext} from '../state/editor-rulers';
 import {EditorSnappingContext} from '../state/editor-snapping';
 import {SetSelectedModalContext} from '../state/modals';
+import {SidebarContext} from '../state/sidebar';
 import {Transform3DModeStateContext} from '../state/transform-3d-mode';
 import {askAiModalRef} from './AskAiModal';
 import {useCompositionNavigation} from './CompositionSelector';
-import {explorerSidebarTabs} from './ExplorerPanelRef';
 import {showNotification} from './Notifications/NotificationCenter';
 import {rotateFieldKey} from './selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
@@ -28,6 +28,7 @@ import {
 	getTimelineSequenceSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 } from './Timeline/TimelineSelection';
+import {useOpenSettings} from './use-open-settings';
 
 const sequencePropShortcuts = [
 	{action: 'selectTranslateProp', fieldKey: 'style.translate'},
@@ -46,7 +47,9 @@ const hasOwnProperty = (obj: object, key: string) =>
 export const GlobalKeybindings: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
+	const {selectedSidebarPanel} = useContext(SidebarContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setCheckerboard} = useContext(CheckerboardContext);
 	const {setEditorSnapping} = useContext(EditorSnappingContext);
@@ -60,10 +63,8 @@ export const GlobalKeybindings: React.FC = () => {
 		EditorShowGuidesContext,
 	);
 	const showGuides = canvasContent?.type === 'composition';
-	const showCanvasViewControls =
-		showGuides ||
-		(canvasContent?.type === 'asset' &&
-			getPreviewFileType(canvasContent.asset) === 'video');
+	const fileType = useCanvasFileType(canvasContent);
+	const showCanvasViewControls = showGuides || fileType === 'video';
 
 	useEffect(() => {
 		if (!showCanvasViewControls) return;
@@ -156,12 +157,10 @@ export const GlobalKeybindings: React.FC = () => {
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const track = timeline.find(
-				(candidate) =>
-					candidate.nodePathInfo !== null &&
-					timelineNodePathInfoToKey(candidate.nodePathInfo) ===
-						selectedTrackKey,
-			);
+			const [track] = findEditorLayers({
+				layers: timeline,
+				nodePathInfos: [selection.nodePathInfo],
+			});
 
 			if (!track?.sequence.controls) {
 				return false;
@@ -210,11 +209,7 @@ export const GlobalKeybindings: React.FC = () => {
 			return;
 		}
 
-		const renderButton = document.getElementById(
-			'render-modal-button',
-		) as HTMLDivElement;
-
-		renderButton.click();
+		document.getElementById('render-modal-button')?.click();
 	}, [video]);
 
 	useEffect(() => {
@@ -224,10 +219,7 @@ export const GlobalKeybindings: React.FC = () => {
 			callback: () => {
 				setSelectedModal({
 					type: 'quick-switcher',
-					mode:
-						explorerSidebarTabs.current?.getSelectedPanel() === 'assets'
-							? 'assets'
-							: 'compositions',
+					mode: selectedSidebarPanel === 'assets' ? 'assets' : 'compositions',
 					invocationTimestamp: Date.now(),
 					assetSelection: null,
 					compositionSelection: null,
@@ -340,14 +332,7 @@ export const GlobalKeybindings: React.FC = () => {
 		const questionMark = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'showKeyboardShortcuts',
-			callback: () => {
-				setSelectedModal({
-					type: 'settings',
-					initialTab: 'shortcuts',
-					initialPublicLicenseKey:
-						window.remotion_renderDefaults?.publicLicenseKey ?? null,
-				});
-			},
+			callback: () => openSettings('shortcuts', null),
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -403,7 +388,9 @@ export const GlobalKeybindings: React.FC = () => {
 	}, [
 		keybindings,
 		openRenderModal,
+		openSettings,
 		selectSequenceProp,
+		selectedSidebarPanel,
 		setCheckerboard,
 		setEditorSnapping,
 		setSelectedModal,

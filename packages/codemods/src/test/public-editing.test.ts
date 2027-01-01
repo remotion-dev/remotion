@@ -4,6 +4,7 @@ import {
 	addEffect,
 	addElement,
 	addFolder,
+	addMarker,
 	applyCodemodChanges,
 	createElement,
 	deleteComposition,
@@ -13,6 +14,7 @@ import {
 	duplicateComposition,
 	duplicateEffects,
 	duplicateNodes,
+	getMarkers,
 	getNodeProps,
 	getNodes,
 	moveComposition,
@@ -29,6 +31,7 @@ import {
 	updateCompositionMetadata,
 	updateEffectKeyframes,
 	updateEffectProps,
+	updateMarker,
 	updateNodeKeyframes,
 	updateNodeProps,
 	updateMultipleNodeProps,
@@ -75,6 +78,41 @@ const findNode = (
 	if (!node) throw new Error(`No ${tagName} in ${sourceFile}`);
 	return node;
 };
+
+test('round-trips a marker range and restores the one-frame default', () => {
+	const original = makeProject();
+	const added = addMarker({
+		project: original,
+		target: compositionTarget,
+		from: 15,
+		durationInFrames: 10,
+		name: 'Intro',
+		children: null,
+		color: null,
+		prettierConfigOverride: null,
+	});
+	const project = applyCodemodChanges(original, added.changes);
+	const [marker] = getMarkers({project, filePath});
+	expect(marker).toMatchObject({from: 15, durationInFrames: 10});
+	const update = {
+		project,
+		marker,
+		from: 19,
+		durationInFrames: null,
+		name: undefined,
+		children: undefined,
+		color: undefined,
+		prettierConfigOverride: null,
+	};
+	expect(() => updateMarker({...update, durationInFrames: 0})).toThrow();
+	const reset = updateMarker(update);
+	const singleFrame = applyCodemodChanges(project, reset.changes);
+	expect(getMarkers({project: singleFrame, filePath})[0]).toMatchObject({
+		from: 19,
+		durationInFrames: 1,
+		name: 'Intro',
+	});
+});
 
 test('discover, inspect, edit, animate, and remove JSX through the public API', () => {
 	const project = makeProject();
@@ -126,6 +164,7 @@ test('discover, inspect, edit, animate, and remove JSX through the public API', 
 		}).props['style.opacity'],
 	).toMatchObject({
 		status: 'keyframed',
+		keyframeSyntax: 'expression',
 		keyframes: [
 			{frame: 0, value: 0},
 			{frame: 30, value: 1},
@@ -160,6 +199,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 	const project = makeProject();
 	const image = createElement({
 		component: 'Img',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {
 			src: staticFileValue('photo.png'),
@@ -170,6 +210,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 		project,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 10, durationInFrames: 30},
 		}).withChild(image),
@@ -197,6 +238,7 @@ test('insert media and components, reorder copies, and delete nodes across files
 		project: afterMedia,
 		element: createElement({
 			component: 'Title',
+			supportsTiming: false,
 			importPath: './Title',
 			props: {text: 'A title'},
 		}),
@@ -461,6 +503,7 @@ test('add, duplicate, reorder, edit, animate, and delete effects', () => {
 	const project = makeProject();
 	const node = findNode(project, 'AbsoluteFill');
 	const first = addEffect({
+		wrapInHtmlInCanvas: null,
 		project,
 		node,
 		importName: 'blur',
@@ -469,6 +512,7 @@ test('add, duplicate, reorder, edit, animate, and delete effects', () => {
 	});
 	const afterFirst = applyCodemodChanges(project, first.changes);
 	const second = addEffect({
+		wrapInHtmlInCanvas: null,
 		project: afterFirst,
 		node: first.insertedEffect,
 		importName: 'tint',
@@ -570,6 +614,52 @@ test('add, duplicate, reorder, edit, animate, and delete effects', () => {
 	expect(project.files[filePath]).not.toContain('effects=');
 });
 
+test('effects that the codemods cannot change are reported as such', () => {
+	for (const [attributes, effectsSource, effects] of [
+		[
+			'effects={[invert({})]} {...rest}',
+			'overridden-by-spread',
+			['overridden-by-spread'],
+		],
+		['effects={shared}', 'effects-not-inline', ['effects-not-inline']],
+		['{...rest} effects={[invert({})]}', 'editable', [true]],
+		['{...rest}', 'editable', []],
+	] as const) {
+		const project = makeProject();
+		project.files[filePath] = `import {Solid} from 'remotion';
+import {invert} from '@remotion/effects/invert';
+const shared = [invert({})];
+export const Video = (rest) => <Solid ${attributes} />;
+`;
+		const node = findNode(project, 'Solid');
+		const props = getNodeProps({
+			project,
+			node,
+			keys: [],
+			effectKeys: effects.map(() => []),
+		});
+		expect(
+			props.effects.map((effect) => (effect.canUpdate ? true : effect.reason)),
+			attributes,
+		).toEqual([...effects]);
+		expect(props.effectsSource, attributes).toBe(effectsSource);
+		const add = () =>
+			addEffect({
+				wrapInHtmlInCanvas: null,
+				project,
+				node,
+				importName: 'blur',
+				importPath: '@remotion/effects/blur',
+				props: {radius: 1},
+			});
+		if (effectsSource === 'editable') {
+			expect(getChangedContents(add(), filePath)).toContain('blur(');
+		} else {
+			expect(add, attributes).toThrow();
+		}
+	}
+});
+
 test('reject unsupported expressions and invalid edits atomically', () => {
 	const project = makeProject();
 	project.files[filePath] =
@@ -622,6 +712,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	const project = makeProject();
 	const solid = createElement({
 		component: 'Solid',
+		supportsTiming: true,
 		importPath: 'remotion',
 		props: {width: 100, height: 100, color: 'gray'},
 	});
@@ -629,6 +720,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		project,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 15},
 			children: [solid],
@@ -657,8 +749,12 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	const div = nodes.find((node) => node.tagName === 'div')!;
 	const caption = createElement({
 		component: 'p',
+		supportsTiming: false,
 		props: {className: 'caption', 'data-testid': 'caption'},
-		children: ['Hello {world} & friends', {component: 'br'}],
+		children: [
+			'Hello {world} & friends',
+			{component: 'br', supportsTiming: false},
+		],
 	});
 	const inside = addElement({
 		project: afterInsert,
@@ -683,7 +779,11 @@ test('addElement returns remappings usable by public discovery and targets nodes
 	).toEqual(['br']);
 	const before = addElement({
 		project: afterInside,
-		element: createElement({component: 'span', children: ['first']}),
+		element: createElement({
+			component: 'span',
+			supportsTiming: false,
+			children: ['first'],
+		}),
 		target: {
 			type: 'before',
 			node: getNodes({project: afterInside, filePath}).find(
@@ -703,6 +803,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		)!,
 		wrapper: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 5, name: 'Wrapped'},
 		}),
@@ -714,7 +815,11 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		wrapNode({
 			project: afterBefore,
 			node: div,
-			wrapper: createElement({component: 'div', children: ['x']}),
+			wrapper: createElement({
+				component: 'div',
+				supportsTiming: false,
+				children: ['x'],
+			}),
 		}),
 	).toThrow('cannot have children');
 	// Canvas wrappers are validated even when they reuse an existing import.
@@ -724,10 +829,11 @@ test('addElement returns remappings usable by public discovery and targets nodes
 			node: div,
 			wrapper: createElement({
 				component: 'HtmlInCanvas',
+				supportsTiming: true,
 				props: {width: 0, height: 0},
 			}),
 		}),
-	).toThrow('positive integer dimensions');
+	).toThrow('inherits width and height');
 	const conflicting = {
 		rootDir: '/',
 		files: {
@@ -738,6 +844,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		project: conflicting,
 		element: createElement({
 			component: 'use',
+			supportsTiming: false,
 			props: {'xlink:href': 'a"b&amp;<c>', href: staticFileValue('x.png')},
 		}),
 		target: {
@@ -759,17 +866,28 @@ test('addElement returns remappings usable by public discovery and targets nodes
 		}),
 	).toThrow('already bound');
 	expect(() =>
-		createElement({component: 'div', importPath: 'remotion'}),
+		createElement({
+			component: 'div',
+			supportsTiming: false,
+			importPath: 'remotion',
+		}),
 	).toThrow('uppercase');
-	expect(() => createElement({component: '1Bad'})).toThrow('tag name');
 	expect(() =>
-		createElement({component: 'div', props: {'bad name': 1}}),
+		createElement({component: '1Bad', supportsTiming: false}),
+	).toThrow('tag name');
+	expect(() =>
+		createElement({
+			component: 'div',
+			supportsTiming: false,
+			props: {'bad name': 1},
+		}),
 	).toThrow('prop name');
 	expect(solid.withProp('width', 200).props.width).toBe(200);
 	expect(solid.props.width).toBe(100);
 	expect(solid.withoutProp('color').props).toEqual({width: 100, height: 100});
 	expect(JSON.parse(JSON.stringify(caption))).toEqual({
 		component: 'p',
+		supportsTiming: false,
 		importPath: null,
 		importName: null,
 		props: {className: 'caption', 'data-testid': 'caption'},
@@ -777,6 +895,7 @@ test('addElement returns remappings usable by public discovery and targets nodes
 			'Hello {world} & friends',
 			{
 				component: 'br',
+				supportsTiming: false,
 				importPath: null,
 				importName: null,
 				props: {},
@@ -792,11 +911,13 @@ test('nested copies return root references and insertion preserves relative keys
 		project: original,
 		element: createElement({
 			component: 'Sequence',
+			supportsTiming: true,
 			importPath: 'remotion',
 			props: {from: 0, durationInFrames: 60},
 			children: [
 				{
 					component: 'Video',
+					supportsTiming: true,
 					importPath: '@remotion/media',
 					props: {src: 'https://example.com/video.mp4'},
 				},
@@ -1016,5 +1137,28 @@ test('default prop enum serialization shares node lookup, insertion, and spread 
 				expect(project.files[compositionFile]).toBe(unsafeInput);
 			}
 		}
+	}
+});
+
+test('params that an effect gets from elsewhere are reported', () => {
+	for (const [params, hasUnlistedParams] of [
+		['{radius: 1}', false],
+		["{'radius': 1}", false],
+		['{...shared, radius: 1}', true],
+		['{radius: 1, quality: 2}', true],
+		['{[radius]: 1}', true],
+	] as const) {
+		const project = makeProject();
+		project.files[filePath] = `import {Solid} from 'remotion';
+import {blur} from '@remotion/effects/blur';
+export const Video = () => <Solid effects={[blur(${params})]} />;
+`;
+		const [effect] = getNodeProps({
+			project,
+			node: findNode(project, 'Solid'),
+			keys: [],
+			effectKeys: [['radius']],
+		}).effects;
+		expect(effect, params).toMatchObject({canUpdate: true, hasUnlistedParams});
 	}
 });

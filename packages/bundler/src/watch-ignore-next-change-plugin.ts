@@ -50,9 +50,11 @@ type NodeWatchFileSystem = {
 		aggregatedChanges: Set<string>;
 		aggregatedRemovals: Set<string>;
 	};
-	inputFileSystem: {
-		purge?: (item: string) => void;
-	};
+	inputFileSystem:
+		| {
+				purge?: (item: string) => void;
+		  }
+		| undefined;
 	watch: (
 		files: Iterable<string>,
 		directories: Iterable<string>,
@@ -356,6 +358,7 @@ export class WatchIgnoreNextChangePlugin {
 			}
 
 			const originalWatch = wfs.watch.bind(wfs);
+			const inputFileSystem = wfs.inputFileSystem ?? compiler.inputFileSystem;
 
 			const self = this;
 
@@ -581,7 +584,7 @@ export class WatchIgnoreNextChangePlugin {
 								const changes = args[0] as Set<string>;
 								const removals = args[1] as Set<string>;
 								watchpack.pause();
-								const fs = wfs.inputFileSystem;
+								const fs = inputFileSystem;
 								if (fs?.purge) {
 									for (const item of changes) {
 										fs.purge(item);
@@ -823,7 +826,7 @@ export class WatchIgnoreNextChangePlugin {
 							info.removals.add(file);
 						}
 
-						compiler.inputFileSystem?.purge?.(file);
+						inputFileSystem?.purge?.(file);
 					}
 
 					self.notifiedDirectoryContents = new Map(
@@ -845,7 +848,7 @@ export class WatchIgnoreNextChangePlugin {
 									timestamp: now,
 									safeTime: now,
 								});
-								compiler.inputFileSystem?.purge?.(dir);
+								inputFileSystem?.purge?.(dir);
 							}
 
 							self.notifiedDirectories.add(dir);

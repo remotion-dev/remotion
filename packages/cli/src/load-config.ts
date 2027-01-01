@@ -4,7 +4,6 @@ import {isMainThread} from 'node:worker_threads';
 import {BundlerInternals} from '@remotion/bundler';
 import {BrowserSafeApis} from '@remotion/renderer/client';
 import {Log} from './log';
-import {parsedCli} from './parsed-cli';
 
 export type PreparedConfigFile = {
 	code: string;
@@ -56,7 +55,10 @@ export const prepareConfigFile = async (
 	return {code, remotionRoot, resolved};
 };
 
-export const executeConfigFile = ({code, remotionRoot}: PreparedConfigFile) => {
+export const executeConfigFile = (
+	{code, remotionRoot}: PreparedConfigFile,
+	commandLine: Record<string, unknown>,
+) => {
 	let str = code;
 
 	const currentCwd = process.cwd();
@@ -84,7 +86,7 @@ export const executeConfigFile = ({code, remotionRoot}: PreparedConfigFile) => {
 				{
 					indent: false,
 					logLevel: BrowserSafeApis.options.logLevelOption.getValue({
-						commandLine: parsedCli,
+						commandLine,
 					}).value,
 				},
 				'Rspack is currently disabled in WebContainers. Falling back to Webpack.',
@@ -101,12 +103,13 @@ export const loadConfigFile = async (
 	remotionRoot: string,
 	configFileName: string,
 	isJavascript: boolean,
+	commandLine: Record<string, unknown>,
 ): Promise<PreparedConfigFile> => {
 	const prepared = await prepareConfigFile(
 		remotionRoot,
 		configFileName,
 		isJavascript,
 	);
-	executeConfigFile(prepared);
+	executeConfigFile(prepared, commandLine);
 	return prepared;
 };

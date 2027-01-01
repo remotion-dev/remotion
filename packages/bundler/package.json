@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/bundler"
 	},
 	"name": "@remotion/bundler",
-	"version": "4.0.545",
+	"version": "4.0.553",
 	"description": "Bundle Remotion compositions using Webpack",
 	"main": "dist/index.js",
 	"bugs": {
@@ -19,7 +19,7 @@
 	"author": "Jonny Burger <jonny@remotion.dev>",
 	"license": "SEE LICENSE IN LICENSE.md",
 	"dependencies": {
-		"@rspack/core": "2.3.0",
+		"@rspack/core": "2.4.0",
 		"@rspack/plugin-react-refresh": "2.0.2",
 		"css-loader": "7.1.4",
 		"esbuild": "0.28.1",

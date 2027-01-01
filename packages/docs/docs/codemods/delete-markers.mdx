@@ -1,0 +1,71 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-delete-markers.png
+title: 'deleteMarkers()'
+crumb: '@remotion/codemods'
+---
+
+# deleteMarkers()
+
+Deletes one or more [`<Marker>`](/docs/marker) elements identified by their references.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="delete-markers.ts"
+import {deleteMarkers, getMarkers, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const result = deleteMarkers({
+  project,
+  markers: getMarkers({project, filePath: 'src/Video.tsx'}),
+});
+
+console.log(result.changes);
+```
+
+This example clears all markers of a file.
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### markers
+
+The [`NodeReference`](/docs/codemods#node-references) of each `<Marker>` to delete, obtained from [`getMarkers()`](/docs/codemods/get-markers) or [`addMarker()`](/docs/codemods/add-marker). Markers may belong to different project files.
+
+The `Marker` import is kept.
+
+## Return value
+
+An object with the following properties.
+
+### changes
+
+An array describing each changed file with its `filePath`, `previousContents`, and `nextContents`.
+
+### nodePathRemappings
+
+File-qualified `{filePath, oldNodePath, newNodePath}` mappings for keeping node references after the edit. A `null` new path indicates removal. See [node references](/docs/codemods#node-references).
+
+## Errors
+
+Throws when a reference does not point to a `<Marker>`. Failed edits leave the input project unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/delete-markers.ts)
+- [`<Marker>`](/docs/marker)
+- [`getMarkers()`](/docs/codemods/get-markers)
+- [`addMarker()`](/docs/codemods/add-marker)
+- [`updateMarker()`](/docs/codemods/update-marker)
+- [`deleteNodes()`](/docs/codemods/delete-nodes)

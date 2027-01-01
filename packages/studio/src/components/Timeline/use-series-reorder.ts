@@ -1,4 +1,8 @@
-import {getCanvasSequenceReorderSelection} from '@remotion/sdk';
+import {
+	getTimelineSeriesReorderSources,
+	getTimelineSeriesReorderTarget,
+	type SequenceNodePathInfo,
+} from '@remotion/sdk';
 import type {ReorderSequencePosition} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {Internals} from 'remotion';
@@ -9,14 +13,9 @@ import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
-import {areSequenceNodesJsxSiblings} from './are-sequence-nodes-jsx-siblings';
 import type {TimelineTrackWithDisplayGroup} from './timeline-display-groups';
-import {scrollableRef} from './timeline-refs';
-import {
-	getTimelineContentWidth,
-	SCROLL_INCREMENT,
-	startTimelineEdgeAutoScroll,
-} from './timeline-scroll-logic';
+import {useTimelineRefs} from './timeline-refs';
+import {SCROLL_INCREMENT} from './timeline-scroll-logic';
 import {
 	isTimelineSelectionModifierEvent,
 	useCurrentTimelineSelectionStateAsRef,
@@ -27,6 +26,9 @@ const SERIES_REORDER_SEAM_SNAP_DISTANCE = 12;
 export const useSeriesReorder = (
 	items: readonly TimelineTrackWithDisplayGroup[],
 ) => {
+	const {getTimelineContentWidth, startTimelineEdgeAutoScroll, scrollableRef} =
+		useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const video = Internals.useVideo();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -63,54 +65,24 @@ export const useSeriesReorder = (
 			const itemId = clipElement?.closest<HTMLElement>(
 				'[data-timeline-track-item-id]',
 			)?.dataset.timelineTrackItemId;
-			const draggedItem = items.find((item) => item.sequence.id === itemId);
-			if (
-				!clipElement ||
-				!draggedItem?.nodePathInfo ||
-				draggedItem.sequence.controls?.componentIdentity !==
-					'dev.remotion.remotion.Series.Sequence'
-			) {
+			if (!clipElement || itemId === undefined) {
 				return;
 			}
 
-			const siblings = items.filter(
-				(item) =>
-					item.sequence.parent === draggedItem.sequence.parent &&
-					item.sequence.controls?.componentIdentity ===
-						'dev.remotion.remotion.Series.Sequence',
-			);
-			const sourceInfos = getCanvasSequenceReorderSelection({
-				draggedItem: {type: 'sequence', nodePathInfo: draggedItem.nodePathInfo},
+			const reorderSources = getTimelineSeriesReorderSources({
+				items,
+				draggedItemId: itemId,
 				selectedItems: currentSelection.current.selectedItems,
 			});
-			const sourceKeys = sourceInfos.map((info) =>
-				Internals.makeSequencePropsSubscriptionKey(
-					info.sequenceSubscriptionKey,
-				),
-			);
-			const sourceIndexes = sourceKeys.map((key) =>
-				siblings.findIndex(
-					(item) =>
-						item.nodePathInfo !== null &&
-						Internals.makeSequencePropsSubscriptionKey(
-							item.nodePathInfo.sequenceSubscriptionKey,
-						) === key,
-				),
-			);
-			const fileName =
-				draggedItem.nodePathInfo.sequenceSubscriptionKey.absolutePath;
+			if (!reorderSources.canReorder) {
+				return;
+			}
+
+			const {sources} = reorderSources;
+			const {siblings, sourceInfos, fileName} = sources;
 			const frameIncrement =
 				(timelineWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
-			if (
-				!Number.isFinite(frameIncrement) ||
-				frameIncrement <= 0 ||
-				sourceIndexes.some((index) => index === -1) ||
-				sourceInfos.some(
-					(info) =>
-						info.numberOfSequencesWithThisNodePath !== 1 ||
-						info.sequenceSubscriptionKey.absolutePath !== fileName,
-				)
-			) {
+			if (!Number.isFinite(frameIncrement) || frameIncrement <= 0) {
 				return;
 			}
 
@@ -126,16 +98,9 @@ export const useSeriesReorder = (
 			let previousUserSelect = '';
 			let previousWebkitUserSelect = '';
 			let dropTarget: {
-				item: TimelineTrackWithDisplayGroup | null;
+				target: SequenceNodePathInfo | null;
 				position: ReorderSequencePosition;
-				changesOrder: boolean;
 			} | null = null;
-			const candidates = siblings.flatMap((item, index) =>
-				sourceIndexes.includes(index) ? [] : [{item, index}],
-			);
-			const sources = siblings.filter((_, index) =>
-				sourceIndexes.includes(index),
-			);
 
 			const updateDropTarget = () => {
 				dropTarget = null;
@@ -174,51 +139,16 @@ export const useSeriesReorder = (
 				// the rest of the gesture, even if the pointer leaves the seam.
 				preview?.remove();
 				preview = null;
-				const insertionIndex =
-					seamIndex - sourceIndexes.filter((index) => index < seamIndex).length;
-				const reordered = candidates.map(({item}) => item);
-				reordered.splice(insertionIndex, 0, ...sources);
-				// Series only permits an unlimited duration on its final clip.
-				if (
-					reordered
-						.slice(0, -1)
-						.some(
-							(item) =>
-								item.sequence.controls?.runtimeValues.getSnapshot()
-									.durationInFrames === Infinity,
-						)
-				) {
+				const nextDropTarget = getTimelineSeriesReorderTarget({
+					sources,
+					seamIndex,
+				});
+				if (!nextDropTarget.canDrop) {
 					setDropIndicatorLeft(null);
 					return;
 				}
 
-				const changesOrder = reordered.some(
-					(item, index) => item !== siblings[index],
-				);
-				const next = candidates[insertionIndex];
-				const candidate = next ?? candidates.at(-1);
-				const candidateNodePathInfo = candidate?.item.nodePathInfo;
-				if (
-					changesOrder &&
-					(!candidateNodePathInfo ||
-						candidateNodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-						sourceInfos.some(
-							(info) =>
-								!areSequenceNodesJsxSiblings(
-									info.sequenceSubscriptionKey,
-									candidateNodePathInfo.sequenceSubscriptionKey,
-								),
-						))
-				) {
-					setDropIndicatorLeft(null);
-					return;
-				}
-
-				dropTarget = {
-					item: candidate?.item ?? null,
-					position: next ? 'before' : 'after',
-					changesOrder,
-				};
+				dropTarget = nextDropTarget;
 				setDropIndicatorLeft(seamLeft);
 			};
 
@@ -306,11 +236,7 @@ export const useSeriesReorder = (
 					setTimeout(() => {
 						suppressNextClick.current = false;
 					}, 0);
-					if (
-						!released ||
-						!dropTarget?.changesOrder ||
-						!dropTarget.item?.nodePathInfo
-					) {
+					if (!released || !dropTarget?.target) {
 						return;
 					}
 
@@ -319,8 +245,7 @@ export const useSeriesReorder = (
 						sourceNodePaths: sourceInfos.map(
 							(info) => info.sequenceSubscriptionKey,
 						),
-						targetNodePath:
-							dropTarget.item.nodePathInfo.sequenceSubscriptionKey,
+						targetNodePath: dropTarget.target.sequenceSubscriptionKey,
 						position: dropTarget.position,
 						clientId: previewServerState.clientId,
 					})
@@ -333,7 +258,15 @@ export const useSeriesReorder = (
 				},
 			});
 		},
-		[currentSelection, items, previewServerState, video],
+		[
+			currentSelection,
+			items,
+			previewServerState,
+			video,
+			getTimelineContentWidth,
+			scrollableRef,
+			startTimelineEdgeAutoScroll,
+		],
 	);
 	const onClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
 		if (suppressNextClick.current) {

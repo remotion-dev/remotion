@@ -1,6 +1,8 @@
 import {afterEach, expect, test} from 'bun:test';
 import {BrowserSafeApis} from '@remotion/renderer/client';
-import {parsedCli} from '../parsed-cli';
+import {getParsedCli} from '../parsed-cli';
+
+const parsedCli = getParsedCli();
 
 const {pixelFormatOption, proResProfileOption, videoImageFormatOption} =
 	BrowserSafeApis.options;

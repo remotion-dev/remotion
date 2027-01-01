@@ -1,5 +1,5 @@
 import {PlayerInternals} from '@remotion/player';
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {WHITE} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
@@ -8,14 +8,14 @@ import {HigherZIndex, useZIndex} from '../state/z-index';
 import {InlineAction, type InlineActionProps} from './InlineAction';
 import {
 	getNextMenuTreeId,
-	isNodeInMenuTree,
+	useDismissMenuOnOutsidePointerDown,
 	MenuTreeContext,
 } from './Menu/menu-tree-context';
-import {getPortal} from './Menu/portals';
 import {
 	MAX_MENU_WIDTH,
 	MAX_MOBILE_MENU_WIDTH,
 	fullScreenOverlay,
+	menuContainerTowardsBottom,
 	menuContainerTowardsTop,
 	outerPortal,
 } from './Menu/styles';
@@ -23,6 +23,8 @@ import type {ComboboxValue} from './NewComposition/ComboBox';
 import {MenuContent} from './NewComposition/MenuContent';
 
 // Some duplicate state with ContextMenu.tsx
+
+type DropdownPlacement = 'cursor' | 'top-left' | 'top-right' | 'bottom-right';
 
 type OpenState =
 	| {
@@ -42,19 +44,20 @@ const container: React.CSSProperties = {
 
 const InlineDropdownMenu = ({
 	triggerRef,
+	placement,
 	opened,
 	values,
 	menuTreeId,
-	currentZIndex,
 	onHide,
 }: {
 	readonly triggerRef: React.RefObject<HTMLDivElement | null>;
+	readonly placement: DropdownPlacement;
 	readonly opened: Extract<OpenState, {type: 'open'}>;
 	readonly values: ComboboxValue[];
 	readonly menuTreeId: number;
-	readonly currentZIndex: number;
 	readonly onHide: () => void;
 }) => {
+	const {getPortal} = useZIndex();
 	const size = PlayerInternals.useElementSize(triggerRef, {
 		triggerOnWindowResize: true,
 		shouldApplyCssTransforms: true,
@@ -81,6 +84,25 @@ const InlineDropdownMenu = ({
 	const portalStyle = useMemo(() => {
 		if (!size) {
 			return;
+		}
+
+		if (placement === 'bottom-right') {
+			const rightEdge = Math.max(MAX_MOBILE_MENU_WIDTH, size.left + size.width);
+			return {
+				...menuContainerTowardsBottom,
+				top: size.top + size.height + 4,
+				right: Math.max(0, size.windowSize.width - rightEdge),
+			};
+		}
+
+		if (placement !== 'cursor') {
+			return {
+				...menuContainerTowardsTop,
+				bottom: size.windowSize.height - size.top + 4,
+				...(placement === 'top-left'
+					? {left: size.left}
+					: {right: size.windowSize.width - size.left - size.width}),
+			};
 		}
 
 		const spaceToRight = size.windowSize.width - size.left;
@@ -112,7 +134,7 @@ const InlineDropdownMenu = ({
 						right: canOpenOnLeft ? size.windowSize.width - opened.left : 0,
 					}),
 		};
-	}, [opened, size, isMobileLayout, spaceToTop, spaceToBottom]);
+	}, [opened, placement, size, isMobileLayout, spaceToTop, spaceToBottom]);
 
 	if (!portalStyle) {
 		return null;
@@ -129,7 +151,9 @@ const InlineDropdownMenu = ({
 					>
 						<MenuTreeContext.Provider value={menuTreeId}>
 							<MenuContent
-								onNextMenu={noop}
+								menuTrigger={
+									triggerRef.current?.querySelector('button') ?? null
+								}
 								onPreviousMenu={noop}
 								values={values}
 								onHide={onHide}
@@ -143,38 +167,38 @@ const InlineDropdownMenu = ({
 				</HigherZIndex>
 			</div>
 		</div>,
-		getPortal(currentZIndex),
+		getPortal(),
 	);
 };
 
 export const InlineDropdown = ({
+	placement,
 	values,
 	getItems,
 	onOpenChange,
 	unhoveredColor,
 	...props
 }: Omit<InlineActionProps, 'onClick'> & {
+	readonly placement: DropdownPlacement;
 	readonly values?: ComboboxValue[];
-	readonly getItems?: () => ComboboxValue[];
+	readonly getItems?: () => ComboboxValue[] | Promise<ComboboxValue[]>;
 	readonly onOpenChange?: (open: boolean) => void;
 }) => {
 	const ref = useRef<HTMLDivElement>(null);
 	const [menuTreeId] = useState(getNextMenuTreeId);
 	const [opened, setOpened] = useState<OpenState>({type: 'not-open'});
 
-	const {currentZIndex} = useZIndex();
-
 	const onClick: React.MouseEventHandler<HTMLButtonElement> = useCallback(
-		(e) => {
+		async (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			const invocationValues = getItems?.() ?? values ?? [];
+			const keyboardBounds =
+				e.detail === 0 ? e.currentTarget.getBoundingClientRect() : null;
+			const items = getItems?.() ?? values ?? [];
+			const invocationValues = items instanceof Promise ? await items : items;
 			if (invocationValues.length === 0) {
 				return;
 			}
-
-			const keyboardBounds =
-				e.detail === 0 ? e.currentTarget.getBoundingClientRect() : null;
 
 			setOpened({
 				type: 'open',
@@ -196,36 +220,11 @@ export const InlineDropdown = ({
 		onOpenChange?.(false);
 	}, [onOpenChange]);
 
-	useEffect(() => {
-		if (opened.type === 'not-open') {
-			return;
-		}
-
-		const dismissWithoutClickThrough = (event: PointerEvent) => {
-			if (event.button !== 0) {
-				return;
-			}
-
-			const target = event.target as Node;
-			if (isNodeInMenuTree(target, menuTreeId)) {
-				return;
-			}
-
-			event.preventDefault();
-			event.stopPropagation();
-			event.stopImmediatePropagation();
-			onHide();
-		};
-
-		window.addEventListener('pointerdown', dismissWithoutClickThrough, true);
-		return () => {
-			window.removeEventListener(
-				'pointerdown',
-				dismissWithoutClickThrough,
-				true,
-			);
-		};
-	}, [menuTreeId, onHide, opened.type]);
+	useDismissMenuOnOutsidePointerDown({
+		enabled: opened.type === 'open',
+		menuTreeId,
+		onHide,
+	});
 
 	return (
 		<>
@@ -240,10 +239,10 @@ export const InlineDropdown = ({
 			{opened.type === 'open' ? (
 				<InlineDropdownMenu
 					triggerRef={ref}
+					placement={placement}
 					opened={opened}
 					values={opened.values ?? values ?? []}
 					menuTreeId={menuTreeId}
-					currentZIndex={currentZIndex}
 					onHide={onHide}
 				/>
 			) : null}

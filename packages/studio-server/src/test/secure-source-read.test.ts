@@ -4,11 +4,11 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {getFileSource} from '../helpers/get-file-source';
 
-test('Should not allow to read files outside of the project', () => {
-	expect(() => getFileSource(process.cwd(), '/etc/passwd')).toThrow(
+test('Should not allow to read files outside of the project', async () => {
+	await expect(() => getFileSource(process.cwd(), '/etc/passwd')).toThrow(
 		/Not allowed to open/,
 	);
-	expect(() => getFileSource(process.cwd(), '.env')).toThrow(
+	await expect(() => getFileSource(process.cwd(), '.env')).toThrow(
 		/Not allowed to open/,
 	);
 });

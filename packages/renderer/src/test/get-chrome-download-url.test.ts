@@ -1,9 +1,7 @@
 import {expect, test} from 'bun:test';
 import {getExpectedVersion} from '../browser/BrowserFetcher';
 import {
-	canUseRemotionMediaBinaries,
 	getChromeDownloadUrl,
-	isAmazonLinux2023,
 	TESTED_VERSION,
 } from '../browser/get-chrome-download-url';
 
@@ -15,7 +13,7 @@ test('downloads the Remotion Chromium fork by default on Apple Silicon', () => {
 			chromeMode: 'headless-shell',
 		}),
 	).toBe(
-		`https://remotion.media/chromium-headless-shell-mac-arm64-${TESTED_VERSION}.zip?clear`,
+		`https://remotion.media/chromium-headless-shell-mac-arm64-${TESTED_VERSION}.zip`,
 	);
 });
 
@@ -43,14 +41,14 @@ test('keeps Chrome for Testing on the official CDN', () => {
 	);
 });
 
-test('uses a distinct cache marker for the Remotion Apple Silicon build', () => {
+test('uses the Chrome version as the cache marker for both download hosts', () => {
 	expect(
 		getExpectedVersion({
 			platform: 'mac-arm64',
 			version: null,
 			chromeMode: 'headless-shell',
 		}),
-	).toBe(`${TESTED_VERSION}-remotion-v3`);
+	).toBe(TESTED_VERSION);
 	expect(
 		getExpectedVersion({
 			platform: 'mac-arm64',
@@ -64,9 +62,5 @@ test('uses a distinct cache marker for the Remotion Apple Silicon build', () => 
 			version: null,
 			chromeMode: 'headless-shell',
 		}),
-	).toBe(
-		canUseRemotionMediaBinaries() || isAmazonLinux2023()
-			? `${TESTED_VERSION}-remotion-v3`
-			: TESTED_VERSION,
-	);
+	).toBe(TESTED_VERSION);
 });

@@ -17,38 +17,15 @@ loadFont('normal', {
 type ProductCardProps = {
 	readonly count: number;
 	readonly index: number;
-	readonly label: string;
+	readonly scrollPosition: number;
 };
 
-const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
+const ProductCard: React.FC<ProductCardProps> = ({
+	count,
+	index,
+	scrollPosition,
+}) => {
 	const frame = useCurrentFrame();
-	const {durationInFrames: sequenceDurationInFrames} = useVideoConfig();
-	const cardDurationInFrames = Math.max(sequenceDurationInFrames, 53);
-	const lastProductIndex = Math.max(0, count - 1);
-	const rawScrollPosition = interpolate(
-		frame,
-		[24, cardDurationInFrames - 28],
-		[0, lastProductIndex],
-		{
-			extrapolateLeft: 'clamp',
-			extrapolateRight: 'clamp',
-		},
-	);
-	const transitionIndex = Math.min(
-		Math.floor(rawScrollPosition),
-		Math.max(0, lastProductIndex - 1),
-	);
-	const transitionProgress = interpolate(
-		rawScrollPosition - transitionIndex,
-		[0.18, 0.82],
-		[0, 1],
-		{
-			easing: Easing.inOut(Easing.cubic),
-			extrapolateLeft: 'clamp',
-			extrapolateRight: 'clamp',
-		},
-	);
-	const scrollPosition = transitionIndex + transitionProgress;
 	const unwrappedSlotPosition = index - scrollPosition;
 	const slotPosition =
 		count <= 2
@@ -111,20 +88,12 @@ const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
 				}}
 			>
 				<Interactive.Div
-					name="Card label"
+					name="Card photo"
 					style={{
-						alignItems: 'center',
-						color: '#ffffff',
 						display: 'flex',
-						fontFamily: 'sans-serif',
-						fontSize: 160,
-						fontWeight: 900,
 						height: '100%',
-						justifyContent: 'center',
-						letterSpacing: -8,
 						overflow: 'hidden',
 						position: 'relative',
-						textShadow: '0 4px 30px rgba(0, 0, 0, 0.55)',
 					}}
 				>
 					<Img
@@ -133,18 +102,17 @@ const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
 						showInTimeline={false}
 						src={
 							index === 1
-								? 'https://remotion.media/transition-bg-pink.jpg'
-								: 'https://remotion.media/transition-bg-blue.jpg'
+								? 'https://remotion.media/transitions/pink-landscape-e8c0d42d20bf.jpg'
+								: 'https://remotion.media/transitions/blue-building-e770c8714b1c.jpg'
 						}
 						style={{
-							filter: index === 2 ? 'hue-rotate(-65deg)' : 'none',
+							objectPosition: index === 2 ? 'right center' : 'center',
 							height: '100%',
 							objectFit: 'cover',
 							position: 'absolute',
 							width: '100%',
 						}}
 					/>
-					<div style={{position: 'relative'}}>{label}</div>
 				</Interactive.Div>
 			</div>
 		</div>
@@ -154,6 +122,24 @@ const ProductCard: React.FC<ProductCardProps> = ({count, index, label}) => {
 const ProductCollectionInner: React.FC = () => {
 	const frame = useCurrentFrame();
 	const {durationInFrames} = useVideoConfig();
+	const count = 3;
+	const rawScrollPosition = interpolate(
+		frame,
+		[24, durationInFrames - 28],
+		[0, count - 1],
+		{
+			extrapolateLeft: 'clamp',
+			extrapolateRight: 'clamp',
+		},
+	);
+	const transitionIndex = Math.min(Math.floor(rawScrollPosition), count - 2);
+	const scrollPosition =
+		transitionIndex +
+		interpolate(rawScrollPosition - transitionIndex, [0.18, 0.82], [0, 1], {
+			easing: Easing.inOut(Easing.cubic),
+			extrapolateLeft: 'clamp',
+			extrapolateRight: 'clamp',
+		});
 
 	return (
 		<Interactive.Div
@@ -205,9 +191,9 @@ const ProductCollectionInner: React.FC = () => {
 				willChange: 'transform, opacity',
 			}}
 		>
-			<ProductCard count={3} index={0} label="A" />
-			<ProductCard count={3} index={1} label="B" />
-			<ProductCard count={3} index={2} label="C" />
+			<ProductCard count={count} index={0} scrollPosition={scrollPosition} />
+			<ProductCard count={count} index={1} scrollPosition={scrollPosition} />
+			<ProductCard count={count} index={2} scrollPosition={scrollPosition} />
 		</Interactive.Div>
 	);
 };

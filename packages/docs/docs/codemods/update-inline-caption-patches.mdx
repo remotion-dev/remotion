@@ -4,9 +4,9 @@ title: 'updateInlineCaptionPatches()'
 crumb: '@remotion/codemods'
 ---
 
-# updateInlineCaptionPatches()<AvailableFrom v="4.0.544" />
+# updateInlineCaptionPatches()
 
-Changes selected fields in an inline captions array, or splits a caption, while preserving surrounding source formatting.
+Edits, splits or deletes captions in an inline array while preserving surrounding source formatting.
 
 :::warning
 
@@ -23,10 +23,10 @@ declare const node: NodeReference;
 const result = updateInlineCaptionPatches({
   project, node,
   patches: [{
+    type: 'update',
     index: 0,
     before: {text: 'Hello', startMs: 0, endMs: 1000, timestampMs: 0, confidence: null, pageBreakAfter: null},
     changes: {text: 'Hello world'},
-    insertAfter: null,
   }],
 });
 
@@ -47,6 +47,11 @@ The target [`NodeReference`](/docs/codemods#node-references).
 
 A nonempty array of `InlineCaptionPatch` objects.
 
+#### type
+
+Use `'update'` to edit a caption, `'split'` to split it into two captions, or `'delete'` to remove it.
+A deletion only needs `type`, `index` and `before`.
+
 #### index
 
 The zero-based caption index in the current array.
@@ -57,11 +62,11 @@ The expected caption before editing. Contains `text`, `startMs`, `endMs`, `times
 
 #### changes
 
-The caption fields to change. Unspecified fields keep their values.
+The fields to change on the original caption. Required for `'update'` and `'split'`. Unspecified fields keep their values.
 
 #### insertAfter
 
-A complete caption to insert after the edited caption, or `null`.
+The complete second caption. Required only for `'split'`.
 
 ## Return value
 
@@ -81,7 +86,7 @@ The caption node's reference after the edit.
 
 ### changedFields
 
-The changed field names for each patch, in input order.
+The changed field names for each patch, in input order. A deletion returns an empty array for that patch.
 
 ### editDetails
 

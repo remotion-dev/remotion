@@ -1,3 +1,4 @@
+import type {CanUpdateSequencePropsResponse} from './SequenceManager.js';
 import type {
 	CanUpdateSequencePropSource,
 	CanUpdateSequencePropStatus,
@@ -55,14 +56,18 @@ const evaluatedProps = new WeakMap<
 >();
 
 /** Resolve at the consumer, never in the shared source subscription cache. */
-export const evaluateSourcePropStatuses = (
+const resolveSourcePropStatuses = (
 	props: Record<string, CanUpdateSequencePropSource>,
 	config: VideoConfigValues | null,
+	includeCallbacks: boolean,
+	target: 'source' | 'studio',
 ): Record<string, CanUpdateSequencePropStatus> => {
 	const configKey =
-		config === null
+		target +
+		(includeCallbacks ? 'callback:' : '') +
+		(config === null
 			? ''
-			: `${config.durationInFrames}:${config.fps}:${config.width}:${config.height}`;
+			: `${config.durationInFrames}:${config.fps}:${config.width}:${config.height}`);
 	const cached =
 		evaluatedProps.get(props) ??
 		new Map<string, Record<string, CanUpdateSequencePropStatus>>();
@@ -73,6 +78,16 @@ export const evaluateSourcePropStatuses = (
 			Object.entries(props).map(([key, status]) => {
 				if (status.status === 'computed') {
 					return [key, status];
+				}
+
+				// Callback keyframes require the mounted media's clock. Consumers with
+				// only a video config must use the original callback at runtime.
+				if (
+					!includeCallbacks &&
+					status.status === 'keyframed' &&
+					status.keyframeSyntax === 'frame-callback'
+				) {
+					return [key, {status: 'computed'}];
 				}
 
 				const adjustment =
@@ -127,11 +142,61 @@ export const evaluateSourcePropStatuses = (
 					return [key, {status: 'computed'}];
 				}
 
-				return [key, {...status, ...timing, keyframes}];
+				return [
+					key,
+					{
+						...status,
+						keyframeSyntax: status.keyframeSyntax ?? 'expression',
+						...timing,
+						keyframes,
+					},
+				];
 			}),
 		);
+	const translate = result['style.translate'];
+	if (target === 'studio' && translate) {
+		if (
+			translate.status === 'static' &&
+			typeof translate.codeValue === 'string' &&
+			translate.codeValue.includes('%')
+		) {
+			result['style.translate'] = {...translate, canKeyframe: false};
+		} else if (
+			translate.status === 'keyframed' &&
+			translate.keyframes.some(
+				({value}) => typeof value === 'string' && value.includes('%'),
+			)
+		) {
+			result['style.translate'] = {status: 'computed'};
+		}
+	}
+
 	cached.set(configKey, result);
 	if (cached.size > 8) cached.delete(cached.keys().next().value!);
 	evaluatedProps.set(props, cached);
 	return result;
 };
+
+export const evaluateSourcePropStatuses = (
+	props: Record<string, CanUpdateSequencePropSource>,
+	config: VideoConfigValues | null,
+) => resolveSourcePropStatuses(props, config, false, 'source');
+
+export const evaluateSourcePropStatusesWithCallbacks = (
+	props: Record<string, CanUpdateSequencePropSource>,
+	config: VideoConfigValues | null,
+) => resolveSourcePropStatuses(props, config, true, 'source');
+
+export const getPropStatusesForSequenceStatus = (
+	status: CanUpdateSequencePropsResponse | null,
+	config: VideoConfigValues | null,
+	includeCallbacks: boolean,
+) =>
+	status?.canUpdate
+		? resolveSourcePropStatuses(
+				status.props,
+				config,
+				includeCallbacks,
+				'studio',
+			)
+		: undefined;

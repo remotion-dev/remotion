@@ -1,4 +1,5 @@
-import type {TimelineTrackData} from '@remotion/sdk';
+import {EditorInternals, getEditorSequenceActions} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import React, {
 	useCallback,
@@ -51,7 +52,6 @@ import {
 	TIMELINE_PADDING,
 } from '../../helpers/timeline-layout';
 import {useMediaMetadata} from '../../helpers/use-media-metadata';
-import {useRuntimeValueSelector} from '../../helpers/use-runtime-values';
 import {SnowflakeIcon} from '../../icons/snowflake';
 import {SetSelectedModalContext} from '../../state/modals';
 import {TimelineZoomActiveContext} from '../../state/timeline-zoom';
@@ -60,7 +60,9 @@ import {CompositionOrStillIcon} from '../CompositionOrStillIcon';
 import {useConfirmationDialog} from '../ConfirmationDialog';
 import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
+import {usePanelActions} from '../panel-menu-items';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
@@ -79,19 +81,21 @@ import {
 	TIMELINE_CHILD_TRANSITION_SEAM_Y,
 } from './get-timeline-scene-clip-path';
 import {getTimelineSequenceVisibleLayout} from './get-timeline-sequence-visible-layout';
-import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {getTimelineTrimHandleLayout} from './get-timeline-trim-handle-layout';
 import {getTimelineVolume} from './get-timeline-volume';
-import {getCurrentFrame} from './imperative-state';
 import {LoopedTimelineIndicator} from './LoopedTimelineIndicators';
 import {isSequenceSplitPending} from './pending-sequence-splits';
+import {
+	getStudioSequencePropStatus,
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
 } from './split-selected-timeline-item';
 import {getTimelineAssetLinkInfo} from './timeline-asset-link';
 import {timelineLeftEdgeCursor} from './timeline-left-edge-cursor';
-import {timelineLayerLayoutsRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {timelineRightEdgeCursor} from './timeline-right-edge-cursor';
 import {
 	PACKED_LABEL_BOTTOM,
@@ -115,6 +119,7 @@ import {
 	getMultiSelectedSequenceNodePathInfos,
 	getTimelineColor,
 	getTimelineSequenceSelectionKey,
+	getTimelineSelectionInteraction,
 	isTimelineSelectionModifierEvent,
 	TIMELINE_MARQUEE_ITEM_ATTR,
 	useIsPremountingSelected,
@@ -129,13 +134,7 @@ import {
 import {TimelineSequenceFrame} from './TimelineSequenceFrame';
 import {TimelineSequenceMountIndicator} from './TimelineSequenceMountIndicator';
 import {
-	canResizeTimelineSequenceDuration,
-	getTimelineSequenceEndField,
 	getTimelineSequenceMediaDurationDragLimits,
-	isCascadingSequence,
-	isTimelineSequenceDurationDraggable,
-	isTimelineSequenceLeftEdgeDraggable,
-	isTransitionSeriesSequence,
 	TimelineSequenceLeftEdgeDragHandle,
 	type TimelineSequenceLeftEdgeDragMode,
 	TimelineSequenceMediaDurationDragLimitsContext,
@@ -158,6 +157,13 @@ import {
 	useTimelineSequenceRegistry,
 } from './use-timeline-sequence-registry';
 
+const {
+	isCascadingSequence,
+	isTimelineSequenceDurationDraggable,
+	isTimelineSequenceLeftEdgeDraggable,
+	isTransitionSeriesSequence,
+} = EditorInternals;
+
 const NEGATIVE_START_BORDER_WIDTH = 1;
 const EDGE_DRAG_HIGHLIGHT_WIDTH = 12;
 // Leave room for a full 11px character before the label's 5px fade.
@@ -173,6 +179,12 @@ const transitionHeight =
 	TIMELINE_PACKED_TRACK_HEIGHT - transitionVerticalInset * 2;
 const transitionIconWidth = Math.round(transitionHeight * 1.5);
 const minTransitionAreaWidth = transitionIconWidth + 8;
+const transitionCutout = {
+	top: transitionVerticalInset,
+	height: transitionHeight,
+	radius: 4,
+	minWidth: minTransitionAreaWidth,
+};
 
 type TimelineEdgeHighlightEdge = 'left' | 'right' | 'source-only';
 
@@ -283,7 +295,7 @@ export const TimelineEdgeHighlightProvider: React.FC<{
 };
 
 type TimelineSequenceProps = {
-	readonly s: TimelineTrackData['sequence'];
+	readonly s: EditorLayer['sequence'];
 	readonly labelStartFrame: number | null;
 	readonly connectedCompositions: readonly _InternalTypes['AnyComposition'][];
 	readonly nodePathInfo: SequenceNodePathInfo | null;
@@ -352,7 +364,7 @@ const TimelineSequenceNegativeStart = React.memo(
 );
 
 const TimelineSequenceBar: React.FC<{
-	readonly s: TSequence;
+	readonly s: EditorLayer['sequence'];
 	readonly labelOffset: number;
 	readonly captionLabelBounds: {
 		readonly left: number;
@@ -457,10 +469,7 @@ const TimelineSequenceBar: React.FC<{
 			if (e.button === 0) {
 				e.stopPropagation();
 				if (isTimelineSelectionModifierEvent(e)) {
-					onSelect({
-						shiftKey: e.shiftKey,
-						toggleKey: e.metaKey || e.ctrlKey,
-					});
+					onSelect(getTimelineSelectionInteraction(e));
 					return;
 				}
 
@@ -611,14 +620,7 @@ const TimelineSequenceBar: React.FC<{
 					seamY: packed
 						? Number(style.height) / 2
 						: TIMELINE_CHILD_TRANSITION_SEAM_Y,
-					transitionCutout: packed
-						? {
-								top: transitionVerticalInset,
-								height: transitionHeight,
-								radius: 4,
-								minWidth: minTransitionAreaWidth,
-							}
-						: null,
+					transitionCutout: packed ? transitionCutout : null,
 					cropHeight: Number(style.height),
 				},
 				true,
@@ -657,7 +659,7 @@ const TimelineSequenceBar: React.FC<{
 				seamY: isPackedClip
 					? Number(style.height) / 2
 					: TIMELINE_CHILD_TRANSITION_SEAM_Y,
-				transitionCutout: null,
+				transitionCutout: isPackedClip ? transitionCutout : null,
 				cropHeight: Number(style.height),
 			},
 			true,
@@ -708,6 +710,10 @@ const TimelineSequenceBar: React.FC<{
 			background: TRANSPARENT,
 			opacity: 1,
 			pointerEvents: 'none',
+			// A shift-click would otherwise select text across layers, and the
+			// text selection would be copied instead of the selected layers.
+			userSelect: 'none',
+			WebkitUserSelect: 'none',
 		}),
 		[style],
 	);
@@ -1133,6 +1139,8 @@ const TimelineSequenceBar: React.FC<{
 };
 
 const useTimelineSequenceState = (props: TimelineSequenceProps) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {
 		s,
 		connectedCompositions,
@@ -1150,11 +1158,6 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const calculateTimeline = useTimelineCalculator();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const registryEntry = useTimelineSequenceRegistry(s.id);
-	const isTransitionInteraction =
-		isTransitionSeriesSequence(s) || s.timelineTrack?.role === 'transition';
-	const [transitionNeighbors, setTransitionNeighbors] =
-		useState<ReturnType<typeof getTimelineTransitionNeighbors>>(null);
-	const originalSequence = registryEntry?.sequence ?? null;
 	const overrideIdToNodePathMappingsRef = useContext(
 		OverrideIdToNodePathMappingsRefContext,
 	);
@@ -1171,20 +1174,10 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				affectedNodePaths: [nodePath],
 			});
 		}
-
-		if (!isTransitionInteraction) return;
-		setTransitionNeighbors(
-			getTimelineTransitionNeighbors({
-				sequenceId: s.id,
-				sequences: sequencesRef.current,
-			}),
-		);
 	}, [
-		isTransitionInteraction,
 		nodePath,
 		overrideIdToNodePathMappingsRef,
 		propStatusesRef,
-		s.id,
 		sequencesRef,
 	]);
 
@@ -1221,14 +1214,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		sequenceId: s.id,
 		enabled: isEdgeDragging,
 	});
-	const previousCascadingOverrideId =
-		registryEntry?.previousOverrideId ??
-		transitionNeighbors?.previous.controls?.overrideId ??
-		null;
-	const nextCascadingOverrideId =
-		registryEntry?.nextOverrideId ??
-		transitionNeighbors?.next.controls?.overrideId ??
-		null;
+	const previousCascadingOverrideId = registryEntry?.previousOverrideId ?? null;
+	const nextCascadingOverrideId = registryEntry?.nextOverrideId ?? null;
 	const previousTouchingSequence =
 		registryEntry?.previousTouchingSequence ?? null;
 	const nextTouchingSequence = registryEntry?.nextTouchingSequence ?? null;
@@ -1372,15 +1359,14 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: naturalMediaDuration;
 	const effectiveMaxMediaDuration = s.loopDisplay ? null : maxMediaDuration;
 
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
-		canOpenSource,
+		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
 		editorInfo,
 		openInCodingAgent,
 		openInEditor,
-		openSource,
 		originalLocation,
 	} = useOpenSequenceInApps(s, nodePath);
 	const validatedLocation = useMemo(() => {
@@ -1407,6 +1393,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1418,7 +1405,14 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			return volumeDragOverride.status;
 		}
 
-		const volumeStatus = propStatusesForOverride?.volume;
+		const volumeStatus = nodePath
+			? getStudioSequencePropStatus(
+					propStatuses,
+					nodePath,
+					'volume',
+					keyframeTiming,
+				)
+			: null;
 		if (volumeStatus?.status === 'static') {
 			return typeof volumeStatus.codeValue === 'number'
 				? volumeStatus.codeValue
@@ -1426,30 +1420,11 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [propStatusesForOverride?.volume, volumeDragOverride]);
-	const durationCanUpdate = Boolean(
-		isStudioInteractivityEnabled() &&
-		propStatusesForOverride?.durationInFrames?.status === 'static',
-	);
-	// Read the original rate before calculateTimeline applies ancestor rates.
-	const endField = useRuntimeValueSelector({
-		controls: s.controls,
-		selector: (runtimeValues) =>
-			getTimelineSequenceEndField({
-				sequence: originalSequence ?? s,
-				runtimeValues,
-			}),
-		isEqual: (first, second) =>
-			first.fieldKey === second.fieldKey &&
-			first.trimBefore === second.trimBefore &&
-			first.playbackRate === second.playbackRate,
+	}, [nodePath, propStatuses, volumeDragOverride, keyframeTiming]);
+	const sequenceActions = getEditorSequenceActions({
+		track: {sequence: s, nodePathInfo},
+		propStatuses: propStatusesForOverride ?? null,
 	});
-	const durationCanResize = Boolean(
-		isStudioInteractivityEnabled() &&
-		canResizeTimelineSequenceDuration({
-			status: propStatusesForOverride?.[endField.fieldKey],
-		}),
-	);
 	const fromCanUpdate = Boolean(
 		isStudioInteractivityEnabled() &&
 		propStatusesForOverride?.from?.status === 'static',
@@ -1472,6 +1447,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const getAssetContextMenu = useAssetTimelineContextMenu();
 	const selectComposition = useSelectComposition();
 	const confirm = useConfirmationDialog();
@@ -1488,9 +1464,10 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				return;
 			}
 
+			const onSourceDoubleClick = getSequenceSourceDoubleClickHandler();
 			const action = getSequenceDoubleClickAction({
 				button: e.button,
-				canOpenSource,
+				canOpenSource: onSourceDoubleClick !== null,
 				numberOfConnectedCompositions: connectedCompositions.length,
 				sequenceWasDragged:
 					dragAwareDoubleClick.consumePointerGestureWasDragged(),
@@ -1514,16 +1491,16 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				return;
 			}
 
-			openSource();
+			onSourceDoubleClick?.();
 		},
 		[
-			canOpenSource,
+			getSequenceSourceDoubleClickHandler,
 			connectedCompositions,
 			dragAwareDoubleClick,
-			openSource,
 			s,
 			selectComposition,
 			sequenceFrameOffset,
+			getCurrentFrame,
 		],
 	);
 	const onSequenceClick = useCallback(
@@ -1548,12 +1525,16 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		},
 		[dragAwareDoubleClick, onSelect, performSequenceDoubleClick, selectable],
 	);
-	const canDeleteFromSource = Boolean(nodePath && validatedLocation?.source);
 	const deleteDisabled =
-		!previewInteractive || !s.controls || !canDeleteFromSource;
+		!previewInteractive ||
+		!sequenceActions.canDelete ||
+		!validatedLocation?.source;
 	const isProgrammaticallyDuplicated =
 		(nodePathInfo?.numberOfSequencesWithThisNodePath ?? 1) > 1;
-	const duplicateDisabled = deleteDisabled || isProgrammaticallyDuplicated;
+	const duplicateDisabled =
+		!previewInteractive ||
+		!sequenceActions.canDuplicate ||
+		!validatedLocation?.source;
 	const disableInteractivityDisabled =
 		!previewInteractive ||
 		!s.showInTimeline ||
@@ -1605,6 +1586,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		selectedItems,
 		selectedSequenceNodePathInfos,
 		sequencesRef,
+		getCurrentFrame,
 	]);
 	const onDeleteSequenceFromSource = useCallback(() => {
 		if (
@@ -1671,7 +1653,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			}
 
 			if (selectable && !selected) {
-				onSelect({shiftKey: false, toggleKey: false});
+				onSelect({mode: 'replace'});
 			}
 
 			if (selectedSequenceNodePathInfos !== null) {
@@ -1748,22 +1730,14 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
 					openInCodingAgent,
 					openInEditor,
 					originalLocation,
+					getOpenInPanelItem: openItem,
 					selectAsset,
 					sequence: s,
 					sourceActions: isStudioInteractivityEnabled()
@@ -1785,7 +1759,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			getAssetContextMenu,
 			compositionManagerRef,
 			canOpenInEditor,
-			canConfigureApps,
+			onConfigureApps,
 			codingAgentInfo,
 			deleteDisabled,
 			disableInteractivityDisabled,
@@ -1813,6 +1787,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			previewServerState,
 			propStatusesForOverride,
 			s,
+			openItem,
 			selectAsset,
 			selectable,
 			selected,
@@ -1823,6 +1798,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			setPropStatuses,
 			setSelectedModal,
 			validatedLocation,
+			getCurrentFrame,
 		],
 	);
 	const {frozenFrame} = s;
@@ -1854,8 +1830,13 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				explicitDurationInFrames:
 					explicitDurationInFrames === null
 						? null
-						: explicitDurationInFrames / s.playbackRate,
-				naturalMediaDuration,
+						: s.timelineClock
+							? s.duration + s.from - cascadedStart
+							: explicitDurationInFrames / s.playbackRate,
+				naturalMediaDuration:
+					s.timelineClock && naturalMediaDuration === Infinity
+						? video.durationInFrames - s.from
+						: naturalMediaDuration,
 				timelineDurationInFrames: video.durationInFrames,
 			})
 		: null;
@@ -1884,10 +1865,9 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 	]);
 
 	const showRightEdgeDragHandle =
-		isTimelineSequenceDurationDraggable(s) &&
-		nodePath !== null &&
+		isStudioInteractivityEnabled() &&
+		sequenceActions.canTrimEnd &&
 		validatedLocation !== null &&
-		durationCanResize &&
 		(!isMedia || Boolean(s.loopDisplay) || mediaDurationDragLimits !== null);
 	const leftTrimStatuses = isCascadingSequence(s)
 		? [
@@ -1905,21 +1885,19 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		leftTrimStatuses.every(
 			(status) => status?.status === 'static' || status?.status === 'computed',
 		)
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const sourceTrimBlockedReason =
 		previewInteractive &&
 		propStatusesForOverride?.trimBefore?.status === 'computed'
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const showLeftEdgeDragHandle =
-		isTimelineSequenceLeftEdgeDraggable(s) &&
-		nodePath !== null &&
 		validatedLocation !== null &&
-		((isCascadingSequence(s)
-			? durationCanUpdate && trimBeforeCanUpdate
-			: fromCanUpdate && durationCanUpdate && trimBeforeCanUpdate) ||
-			leftTrimBlockedReason !== null);
+		((isStudioInteractivityEnabled() && sequenceActions.canTrimStart) ||
+			(isTimelineSequenceLeftEdgeDraggable(s) &&
+				nodePath !== null &&
+				leftTrimBlockedReason !== null));
 	const canRoll = (previous: TSequence | null, next: TSequence | null) => {
 		if (!previewInteractive || !previous || !next) return false;
 		return [previous, next].every((sequence) => {
@@ -1931,6 +1909,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				: null;
 			return Boolean(
 				path &&
+				!isTransitionSeriesSequence(sequence) &&
+				sequence.timelineTrack?.role !== 'transition' &&
 				!sequence.loopDisplay &&
 				isTimelineSequenceDurationDraggable(sequence) &&
 				sequence.frozenFrame === null &&
@@ -1945,10 +1925,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		});
 	};
 
-	const rollingEnabled = canRoll(
-		transitionNeighbors?.previous ?? previousTouchingSequence,
-		transitionNeighbors?.next ?? s,
-	);
+	const rollingEnabled = canRoll(previousTouchingSequence, s);
 	const nextRollingEnabled = canRoll(s, nextTouchingSequence);
 	const captionSource = useMemo((): TimelineCaptionSource | null => {
 		const key = Object.entries(s.controls?.schema ?? {}).find(
@@ -2048,6 +2025,8 @@ const TimelineSequenceLayoutInner: React.FC<{
 	readonly state: ReturnType<typeof useTimelineSequenceState>;
 	readonly windowWidth: number;
 }> = ({state, windowWidth}) => {
+	const {timelineLayerLayoutsRef} = useTimelineRefs();
+
 	const {
 		s,
 		labelStartFrame,
@@ -2174,18 +2153,15 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const timelineVolume = useMemo(() => {
-		// Hidden clips keep their source state mounted, but do not need a waveform.
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};
 		}
 
-		if (typeof waveformVolume === 'number' && Number.isFinite(waveformVolume)) {
-			return {type: 'constant' as const, value: Math.max(0, waveformVolume)};
-		}
-
 		return getTimelineVolume({
-			status: typeof waveformVolume === 'number' ? null : waveformVolume,
+			volume: waveformVolume,
+			keyframeTiming,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
@@ -2198,17 +2174,49 @@ const TimelineSequenceLayoutInner: React.FC<{
 		mediaVisible,
 		s.from,
 		s.loopDisplay?.startOffset,
+		keyframeTiming,
 		waveformVolume,
 	]);
+	const frameIncrement =
+		(windowWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {
-		return {
-			width: visibleLayout?.media?.width ?? 0,
-			marginLeft: visibleLayout?.media?.left ?? 0,
+		const media = visibleLayout?.media;
+		const mediaStyle: React.CSSProperties = {
+			width: media?.width ?? 0,
+			marginLeft: media?.left ?? 0,
 			height: hasTimelineTrackMediaLabel(s)
 				? getTimelineLayerHeight(s.type)
 				: '100%',
 		};
-	}, [s, visibleLayout]);
+		if (
+			!media ||
+			!s.timelineClock ||
+			!s.loopDisplay ||
+			(s.type !== 'video' && s.type !== 'image')
+		)
+			return mediaStyle;
+
+		// A child may only be present for part of each loop. Clip one
+		// filmstrip to those passes so they share the same canvas and decoder.
+		const start = s.from + s.loopDisplay.startOffset;
+		const passes = s.timelineClock.loopPasses();
+		const gaps: string[] = [];
+		for (let i = 1; i < passes.length; i++) {
+			const from = (passes[i - 1].end - start) * frameIncrement - media.offset;
+			if (from >= media.width) break;
+			const end = (passes[i].from - start) * frameIncrement - media.offset;
+			if (end <= 0 || end <= from) continue;
+			gaps.push(
+				`black ${from}px, transparent ${from}px ${end}px, black ${end}px`,
+			);
+		}
+
+		if (gaps.length) {
+			mediaStyle.maskImage = `linear-gradient(to right, ${gaps.join(', ')})`;
+		}
+
+		return mediaStyle;
+	}, [s, visibleLayout, frameIncrement]);
 	useLayoutEffect(() => {
 		if (
 			(maxMediaDuration === null && !s.loopDisplay) ||
@@ -2222,7 +2230,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 		return () => {
 			layouts.delete(s.id);
 		};
-	}, [maxMediaDuration, s.id, s.loopDisplay, visibleLayout]);
+	}, [
+		maxMediaDuration,
+		s.id,
+		s.loopDisplay,
+		visibleLayout,
+		timelineLayerLayoutsRef,
+	]);
 	const marqueeHorizontalBounds = useMemo(
 		() => ({cropLeft: visibleLayout?.cropLeft ?? 0, width}),
 		[visibleLayout?.cropLeft, width],
@@ -2259,8 +2273,6 @@ const TimelineSequenceLayoutInner: React.FC<{
 
 	const parentStart = parentVisibleStart;
 	const parentEnd = parentVisibleEnd ?? video.durationInFrames;
-	const frameIncrement =
-		(windowWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
 	const outgoingTransitionStart = isTransitionSeriesSequence(s)
 		? (sceneRange?.transitionOutStart ?? null)
 		: null;
@@ -2382,14 +2394,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 					pixelsPerFrame: frameIncrement,
 					height: packed ? layerHeight : (sceneClipHeight ?? layerHeight),
 					seamY: packed ? layerHeight / 2 : TIMELINE_CHILD_TRANSITION_SEAM_Y,
-					transitionCutout: packed
-						? {
-								top: transitionVerticalInset,
-								height: transitionHeight,
-								radius: 4,
-								minWidth: minTransitionAreaWidth,
-							}
-						: null,
+					transitionCutout: packed ? transitionCutout : null,
 					cropHeight: layerHeight,
 				},
 				true,
@@ -2534,19 +2539,32 @@ const TimelineSequenceLayoutInner: React.FC<{
 		return trimOutline;
 	}
 
+	const incomingTransitionEnd = isTransitionClip
+		? (sceneRange?.transitionInEnd ?? null)
+		: null;
+	const transitionEndOffset =
+		incomingTransitionEnd === null
+			? null
+			: Math.round(incomingTransitionEnd * frameIncrement) -
+				visibleLayout.marginLeft;
+	const mediaStartVisible = visibleLayout.media?.offset === 0;
+	const leftTrimHandleVisible =
+		mediaStartVisible ||
+		(transitionEndOffset !== null &&
+			transitionEndOffset >= 0 &&
+			transitionEndOffset < visibleLayout.width);
 	const showLeftActions = Boolean(
 		(showLeftEdgeDragHandle ||
 			secondaryLeftEdgeAction ||
 			(s.timelineTrack?.role === 'transition' && rollingEnabled)) &&
-		(s.timelineTrack?.role === 'transition' ||
-			visibleLayout.media?.offset === 0) &&
+		(s.timelineTrack?.role === 'transition' || leftTrimHandleVisible) &&
 		nodePathInfo &&
 		validatedLocation,
 	);
 	const leftTrimEnabled =
 		s.timelineTrack?.role !== 'transition' &&
 		showLeftEdgeDragHandle &&
-		visibleLayout.media?.offset === 0;
+		leftTrimHandleVisible;
 	const showRightActions = Boolean(
 		s.timelineTrack?.role !== 'transition' &&
 		showRightEdgeDragHandle &&
@@ -2558,12 +2576,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 	const leftEdgeOffset =
 		s.timelineTrack?.role === 'transition'
 			? 0
-			: (visibleLayout.media?.left ?? 0);
+			: (visibleLayout.media?.left ?? 0) - (visibleLayout.media?.offset ?? 0);
 	const rightEdgeOffset = transitionStartOffset ?? visibleLayout.width;
 	const trimHandleLayout = getTimelineTrimHandleLayout({
 		leftEdge: leftEdgeOffset,
+		incomingTransitionEnd: transitionEndOffset,
 		rightEdge: rightEdgeOffset,
-		rolling: showLeftActions && rollingEnabled,
+		rolling: showLeftActions && rollingEnabled && mediaStartVisible,
 		leftTrim: showLeftActions && leftTrimEnabled,
 		secondary: showLeftActions && secondaryLeftEdgeAction !== null,
 		rightTrim: showRightActions,
@@ -2629,9 +2648,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 			connectedComposition={connectedCompositions[0] ?? null}
 			activeTrimEdge={activeTrimEdge}
 			isAtTrimLimit={isAtTrimLimit}
-			leftTrimHighlight={
-				visibleLayout.media?.offset === 0 ? visibleLayout.media : null
-			}
+			leftTrimHighlight={leftTrimHandleVisible ? visibleLayout.media : null}
 			displayDurationInFrames={displayDurationInFrames}
 			selectionBounds={visibleLayout.media}
 			premount={visibleLayout.premount}
@@ -2676,6 +2693,11 @@ const TimelineSequenceLayoutInner: React.FC<{
 								sourceTrimBlockedReason={sourceTrimBlockedReason}
 								handleLayout={trimHandleLayout}
 								edgeOffset={leftEdgeOffset}
+								incomingTransitionEnd={
+									trimHandleLayout.leftTrim === transitionEndOffset
+										? incomingTransitionEnd
+										: null
+								}
 								edgeMode={
 									isTransitionSeriesSequence(s) ? 'head-trim' : 'self-trim'
 								}
@@ -2752,19 +2774,16 @@ const TimelineSequenceLayoutInner: React.FC<{
 						displayDurationInFrames={mediaDisplayDurationInFrames}
 						volume={timelineVolume}
 						playbackRate={s.playbackRate * s.sequencePlaybackRate}
-						loopDisplay={s.loopDisplay}
-						loopDisplayOffsetInFrames={s.loopDisplay?.phaseOffsetInFrames ?? 0}
+						timelineClock={s.timelineClock}
+						loopDisplay={s.timelineClock ? undefined : s.loopDisplay}
+						loopDisplayOffsetInFrames={
+							s.timelineClock ? 0 : (s.loopDisplay?.phaseOffsetInFrames ?? 0)
+						}
 					/>
 				</div>
 			) : null}
 			{s.type === 'video' && visibleLayout.media ? (
-				<div
-					style={{
-						height: hasTimelineTrackMediaLabel(s)
-							? getTimelineLayerHeight(s.type)
-							: '100%',
-					}}
-				>
+				<div style={mediaVisualizationStyle}>
 					<TimelineVideoInfo
 						src={s.src}
 						visualizationWidth={visibleLayout.media.width}
@@ -2774,11 +2793,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 						mediaFrameAtSequenceZero={mediaLoopStartFrame}
 						sequenceFrameOffset={0}
 						playbackRate={s.playbackRate * s.sequencePlaybackRate}
+						timelineClock={s.timelineClock}
 						volume={timelineVolume}
 						muted={s.muted}
-						marginLeft={visibleLayout.media.left}
-						loopDisplay={s.loopDisplay}
-						loopDisplayOffsetInFrames={s.loopDisplay?.phaseOffsetInFrames ?? 0}
+						loopDisplay={s.timelineClock ? undefined : s.loopDisplay}
+						loopDisplayOffsetInFrames={
+							s.timelineClock ? 0 : (s.loopDisplay?.phaseOffsetInFrames ?? 0)
+						}
 						frozenMediaFrame={s.frozenMediaFrame}
 						extendLastFrame={extendVideoLastFrame}
 					/>
@@ -2806,12 +2827,11 @@ const TimelineSequenceLayoutInner: React.FC<{
 			) : null}
 			{s.loopDisplay === undefined ? null : (
 				<LoopedTimelineIndicator
-					loops={s.loopDisplay.numberOfTimes}
-					phase={
-						s.loopDisplay.phaseOffsetInFrames / s.loopDisplay.durationInFrames
+					sequence={s}
+					pixelsPerFrame={frameIncrement}
+					visibleOffset={
+						visibleLayout.cropLeft - negativeStartWidth - (premountWidth ?? 0)
 					}
-					fullWidth={width}
-					visibleOffset={visibleLayout.cropLeft}
 					visibleWidth={visibleLayout.width}
 				/>
 			)}

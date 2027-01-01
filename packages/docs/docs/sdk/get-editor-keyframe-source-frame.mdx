@@ -1,0 +1,91 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-source-frame.png
+title: getEditorKeyframeSourceFrame()
+crumb: '@remotion/sdk'
+---
+
+# getEditorKeyframeSourceFrame()
+
+Converts a composition frame to the frame clock of a prop's `interpolate()` expression, in which keyframe operations are expressed.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="add-keyframe-at-playhead.ts"
+// @moduleResolution: bundler
+import {
+  getEditorKeyframeSourceFrame,
+  type EditorKeyframeChange,
+  type SequenceNodePathInfo,
+  type EditorLayer,
+} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+declare const nodePathInfo: SequenceNodePathInfo;
+declare const track: EditorLayer;
+declare const schema: InteractivitySchema;
+declare const propStatus: CanUpdateSequencePropStatus;
+declare const playhead: number;
+// ---cut---
+export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
+  nodePathInfo,
+  effectIndex: null,
+  key: 'style.opacity',
+  schema,
+  operation: {
+    type: 'add',
+    frame: getEditorKeyframeSourceFrame({
+      track,
+      propStatus,
+      frame: playhead,
+      schema,
+      key: 'style.opacity',
+    }),
+    value,
+  },
+});
+```
+
+The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startTimelineKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
+
+## Parameters
+
+An object with the following properties:
+
+### track
+
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For props such as `playbackRate={(f) => interpolate(f, ...)}`, the full layer maps the playhead to `f`, accounting for loops and [changes in playback speed](/docs/speed-ramps) in enclosing sequences.
+
+### propStatus
+
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
+
+### frame
+
+The composition frame to convert.
+
+### schema?
+
+The interactivity schema of the element or of the effect, the same one passed to [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle). Pass it with `key` so that a prop written as a static number into a frame callback, such as `playbackRate={1}` of a `<Video>`, gets the frame of the callback. Without them, a static prop gets the frame of the enclosing component, which differs from the frame at which `getEditorKeyframeToggle()` adds the first keyframe inside a loop.
+
+### key?
+
+The interactivity schema key in dot notation, for example `playbackRate` or `style.opacity`.
+
+## Return value
+
+The frame in the clock of the interpolation. For a frame callback, this is the argument passed to the callback. Multiple composition frames can map to the same callback frame across loops. The result is `NaN` outside the visible ranges of that layer.
+
+Check that the frame is finite before passing it as `frame` of an `add` or `remove` operation to [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframes.ts)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)

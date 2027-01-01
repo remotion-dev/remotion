@@ -83,21 +83,14 @@ export const TimelineNumberField: React.FC<{
 			: (configuredStep ?? 1);
 	const integerOnly =
 		field.fieldSchema.type === 'number' && field.fieldSchema.integer === true;
-	const inherited =
-		field.key === 'premountFor' &&
-		field.fieldSchema.default === undefined &&
-		propStatus.codeValue === undefined &&
-		dragValue === null;
 
 	const formatter = useCallback(
-		(v: number | string) => {
-			const formatted = formatTimelineFieldValueForDisplay({
+		(value: number | string) =>
+			formatTimelineFieldValueForDisplay({
 				fieldSchema: field.fieldSchema,
-				value: v,
-			});
-			return inherited ? `Default (${formatted})` : formatted;
-		},
-		[field.fieldSchema, inherited],
+				value,
+			}),
+		[field.fieldSchema],
 	);
 
 	return (

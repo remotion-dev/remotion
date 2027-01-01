@@ -4,17 +4,14 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {Internals, staticFile} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {CURRENT_COLOR, LIGHT_TEXT} from '../helpers/colors';
-import {formatMediaDuration} from '../helpers/format-media-duration';
+import {useDetectedAsset} from '../helpers/detect-asset';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
-import {getPreviewFileType} from '../helpers/get-preview-file-type';
+import {
+	getAssetPreviewType,
+	getPreviewFileType,
+} from '../helpers/get-preview-file-type';
 import {TIMELINE_FRAME_WIDTH_AT_MAX_ZOOM} from '../helpers/get-timeline-max-zoom';
 import {installRequiredPackages} from '../helpers/install-required-package';
-import {openInRemotionConvert} from '../helpers/open-in-remotion-convert';
-import {
-	renderHumanReadableAudioCodec,
-	renderHumanReadableVideoCodec,
-} from '../helpers/render-codec-label';
 import {
 	getUniqueCompositionName,
 	useCreateComposition,
@@ -24,7 +21,6 @@ import type {MediaMetadata} from '../helpers/use-media-metadata';
 import {useMediaMetadata} from '../helpers/use-media-metadata';
 import {BackgroundRemovalIcon} from '../icons/background-removal';
 import {ExpandedFolderIcon} from '../icons/folder';
-import {RemotionConvertIcon} from '../icons/remotion-convert';
 import {TranscriptionIcon} from '../icons/transcription';
 import {TrashIcon} from '../icons/trash';
 import {FilmIcon} from '../icons/video';
@@ -39,10 +35,15 @@ import {
 } from './InspectorLocationCopy';
 import {CollapsibleInspectorSection} from './InspectorPanel/CollapsibleInspectorSection';
 import {
-	InspectorDetailRow,
 	InspectorQuickAction,
 	InspectorQuickActionsSection,
 } from './InspectorPanel/common';
+import {ConvertQuickAction} from './InspectorPanel/ConvertQuickAction';
+import {
+	FileMetadataSection,
+	getFileMediaSections,
+	type FileMetadataDetail,
+} from './InspectorPanel/FileMetadataSection';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from './InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from './layout';
 import {getNewCompositionDefaults} from './NewComposition/get-new-composition-defaults';
@@ -61,33 +62,6 @@ const quickActionIconStyle: React.CSSProperties = {
 	display: 'block',
 	height: 18,
 	width: 18,
-};
-
-const convertArrowStyle: React.CSSProperties = {
-	display: 'inline-block',
-	height: 12,
-	marginLeft: 4,
-	verticalAlign: -2,
-	width: 12,
-};
-
-const assetMetadataStyle: React.CSSProperties = {
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px`,
-};
-
-const assetMetadataValueStyle: React.CSSProperties = {
-	color: LIGHT_TEXT,
-	fontFamily: 'sans-serif',
-	fontSize: 13,
-	lineHeight: '20px',
-};
-
-const assetEmptyStateStyle: React.CSSProperties = {
-	color: LIGHT_TEXT,
-	fontFamily: 'sans-serif',
-	fontSize: 12,
-	lineHeight: 1.4,
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px`,
 };
 
 export const getCurrentAssetMetadataSource = (assetName: string | null) => {
@@ -113,83 +87,8 @@ export const getCurrentAssetImageMetadataSource = (
 		: null;
 };
 
-const formatFps = (fps: number) => `${fps.toFixed(2)} FPS`;
-
-type CurrentAssetDetail = {
-	readonly label: string;
-	readonly value: string;
-};
-
-export const getCurrentAssetMediaSections = (mediaMetadata: MediaMetadata) => {
-	const hasVideo =
-		mediaMetadata.hasVideoTrack === true ||
-		mediaMetadata.width !== null ||
-		mediaMetadata.height !== null ||
-		mediaMetadata.videoCodec !== null ||
-		mediaMetadata.fps !== null ||
-		mediaMetadata.isHdr !== null;
-	const hasAudio =
-		mediaMetadata.hasAudioTrack === true ||
-		mediaMetadata.audioCodec !== null ||
-		mediaMetadata.sampleRate !== null;
-	const video: CurrentAssetDetail[] = [];
-	const audio: CurrentAssetDetail[] = [];
-
-	if (hasVideo) {
-		if (mediaMetadata.width !== null && mediaMetadata.height !== null) {
-			video.push({
-				label: 'Dimensions',
-				value: `${mediaMetadata.width} × ${mediaMetadata.height}`,
-			});
-		}
-
-		if (mediaMetadata.fps !== null) {
-			video.push({label: 'Frame rate', value: formatFps(mediaMetadata.fps)});
-		}
-
-		video.push({
-			label: 'Duration',
-			value: formatMediaDuration(mediaMetadata.duration),
-		});
-		video.push({
-			label: 'Codec',
-			value: renderHumanReadableVideoCodec(mediaMetadata.videoCodec),
-		});
-
-		if (mediaMetadata.isHdr !== null) {
-			video.push({
-				label: 'HDR',
-				value: mediaMetadata.isHdr ? 'Yes' : 'No',
-			});
-		}
-	}
-
-	if (hasAudio) {
-		audio.push({
-			label: 'Duration',
-			value: formatMediaDuration(mediaMetadata.duration),
-		});
-		audio.push({
-			label: 'Codec',
-			value: renderHumanReadableAudioCodec(mediaMetadata.audioCodec),
-		});
-
-		if (mediaMetadata.sampleRate !== null) {
-			audio.push({
-				label: 'Sample rate',
-				value: `${mediaMetadata.sampleRate} Hz`,
-			});
-		}
-	}
-
-	return {
-		audio:
-			hasAudio || (hasVideo && mediaMetadata.hasAudioTrack === false)
-				? audio
-				: null,
-		video: hasVideo ? video : null,
-	};
-};
+export const getCurrentAssetMediaSections = (mediaMetadata: MediaMetadata) =>
+	getFileMediaSections({mediaMetadata, showUnknownCodecs: true});
 
 export const AssetInfo: React.FC<{
 	readonly assetName: string | null;
@@ -203,7 +102,10 @@ export const AssetInfo: React.FC<{
 	const [isMakingComposition, setIsMakingComposition] = useState(false);
 	const [isEditingName, setIsEditingName] = useState(false);
 	const volumeMetadata =
-		currentAssetMetadata?.asset === assetName ? currentAssetMetadata : null;
+		currentAssetMetadata?.content.type === 'asset' &&
+		currentAssetMetadata.content.asset === assetName
+			? currentAssetMetadata
+			: null;
 	const connectionStatus = useContext(StudioServerConnectionCtx)
 		.previewServerState.type;
 	const browserStudioOperations = getBrowserStudioOperations();
@@ -215,24 +117,30 @@ export const AssetInfo: React.FC<{
 		staticFiles,
 	});
 
-	const sizeInBytes = useMemo(() => {
-		if (!assetName) {
-			return null;
-		}
-
-		const file = staticFiles.find((f) => f.name === assetName);
-		return file?.sizeInBytes ?? null;
-	}, [assetName, staticFiles]);
-
-	const src = getCurrentAssetMetadataSource(assetName);
-	const mediaMetadata = useMediaMetadata(src);
-	const imageSrc = getCurrentAssetImageMetadataSource(assetName);
-	const imageMetadata = useImageMetadata(imageSrc);
+	const file = useMemo(
+		() => staticFiles.find((f) => f.name === assetName) ?? null,
+		[assetName, staticFiles],
+	);
+	const sizeInBytes = file?.sizeInBytes ?? null;
+	const detected = useDetectedAsset(file);
+	const fileType = assetName
+		? getAssetPreviewType(assetName, detected?.assetType ?? null)
+		: null;
+	const src =
+		fileType === 'video' || fileType === 'audio'
+			? (file?.src ?? getCurrentAssetMetadataSource(assetName))
+			: null;
+	const fallbackMetadata = useMediaMetadata(file ? null : src);
+	const mediaMetadata = detected?.mediaMetadata ?? fallbackMetadata;
+	const imageSrc =
+		fileType === 'image'
+			? (file?.src ?? getCurrentAssetImageMetadataSource(assetName))
+			: null;
+	const imageMetadata = useImageMetadata(file && !detected ? null : imageSrc);
 	const mutationsDisabled =
 		browserStudioOperations === null &&
 		(readOnlyStudio || connectionStatus !== 'connected');
 	const fileName = assetName?.split('/').pop() ?? '';
-	const fileType = assetName ? getPreviewFileType(assetName) : null;
 	const assetContext = assetName ? `Asset: public/${assetName}` : null;
 	const defaultComposition = getNewCompositionDefaults(null, null);
 	const compositionFps =
@@ -402,13 +310,6 @@ export const AssetInfo: React.FC<{
 		},
 		[renameFile],
 	);
-	const onOpenConvert = useCallback(() => {
-		if (assetName === null) {
-			return;
-		}
-
-		openInRemotionConvert({relativePath: assetName});
-	}, [assetName]);
 	const onShowInFileManager = useCallback(() => {
 		if (assetName === null || !window.remotion_publicFolderExists) {
 			showNotification('Could not find the public folder', 2000);
@@ -432,7 +333,7 @@ export const AssetInfo: React.FC<{
 		);
 	}
 
-	const fileDetails: CurrentAssetDetail[] = [];
+	const fileDetails: FileMetadataDetail[] = [];
 	if (imageMetadata !== null) {
 		fileDetails.push({
 			label: 'Dimensions',
@@ -452,6 +353,24 @@ export const AssetInfo: React.FC<{
 	const mediaSections = mediaMetadata
 		? getCurrentAssetMediaSections(mediaMetadata)
 		: null;
+	const audioDetails = mediaSections?.audio;
+	if (audioDetails && audioDetails.length > 0 && src) {
+		audioDetails.push({
+			label: 'Average volume',
+			value: (
+				<AssetAudioVolume
+					key={volumeMetadata?.src ?? src}
+					src={volumeMetadata?.src ?? null}
+					waveformSampleRate={
+						volumeMetadata
+							? Math.ceil(volumeMetadata.fps * TIMELINE_FRAME_WIDTH_AT_MAX_ZOOM)
+							: null
+					}
+				/>
+			),
+		});
+	}
+
 	const fileManagerAvailable = browserStudioOperations === null;
 	const fileManagerDisabled =
 		window.remotion_publicFolderExists === null ||
@@ -504,74 +423,25 @@ export const AssetInfo: React.FC<{
 				</InspectorLocationCopy>
 			</InspectorInfoHeader>
 			{fileDetails.length > 0 ? (
-				<CollapsibleInspectorSection
-					bodyPaddingBottom={8}
-					collapsible
+				<FileMetadataSection
 					label="File"
 					sectionId="asset-file"
-				>
-					<div style={assetMetadataStyle}>
-						{fileDetails.map((detail) => (
-							<InspectorDetailRow key={detail.label} label={detail.label}>
-								<span style={assetMetadataValueStyle}>{detail.value}</span>
-							</InspectorDetailRow>
-						))}
-					</div>
-				</CollapsibleInspectorSection>
+					details={fileDetails}
+				/>
 			) : null}
-			{mediaSections && mediaSections.video ? (
-				<CollapsibleInspectorSection
-					bodyPaddingBottom={8}
-					collapsible
+			{mediaSections?.video ? (
+				<FileMetadataSection
 					label="Video"
 					sectionId="asset-video"
-				>
-					<div style={assetMetadataStyle}>
-						{mediaSections.video.map((detail) => (
-							<InspectorDetailRow key={detail.label} label={detail.label}>
-								<span style={assetMetadataValueStyle}>{detail.value}</span>
-							</InspectorDetailRow>
-						))}
-					</div>
-				</CollapsibleInspectorSection>
+					details={mediaSections.video}
+				/>
 			) : null}
-			{mediaSections && mediaSections.audio !== null ? (
-				<CollapsibleInspectorSection
-					bodyPaddingBottom={8}
-					collapsible={mediaSections.audio.length > 0}
+			{audioDetails ? (
+				<FileMetadataSection
 					label="Audio"
 					sectionId="asset-audio"
-				>
-					{mediaSections.audio.length === 0 ? (
-						<div style={assetEmptyStateStyle}>None</div>
-					) : (
-						<div style={assetMetadataStyle}>
-							{mediaSections.audio.map((detail) => (
-								<InspectorDetailRow key={detail.label} label={detail.label}>
-									<span style={assetMetadataValueStyle}>{detail.value}</span>
-								</InspectorDetailRow>
-							))}
-							{src ? (
-								<InspectorDetailRow label="Average volume">
-									<span style={assetMetadataValueStyle}>
-										<AssetAudioVolume
-											key={volumeMetadata?.src ?? src}
-											src={volumeMetadata?.src ?? null}
-											waveformSampleRate={
-												volumeMetadata
-													? Math.ceil(
-															volumeMetadata.fps *
-																TIMELINE_FRAME_WIDTH_AT_MAX_ZOOM,
-														)
-													: null
-											}
-										/>
-									</span>
-								</InspectorDetailRow>
-							) : null}
-						</div>
-					)}
-				</CollapsibleInspectorSection>
+					details={audioDetails}
+				/>
 			) : null}
 			<CollapsibleInspectorSection
 				bodyPaddingBottom={8}
@@ -622,34 +492,7 @@ export const AssetInfo: React.FC<{
 							Remove background
 						</InspectorQuickAction>
 					) : null}
-					{src ? (
-						<InspectorQuickAction
-							disabled={false}
-							onClick={onOpenConvert}
-							renderIcon={(color) => (
-								<RemotionConvertIcon
-									color={color}
-									style={quickActionIconStyle}
-								/>
-							)}
-						>
-							Convert
-							<svg
-								aria-hidden="true"
-								viewBox="0 0 16 16"
-								style={convertArrowStyle}
-							>
-								<path
-									d="M4 12 12 4M6 4h6v6"
-									fill="none"
-									stroke={CURRENT_COLOR}
-									strokeLinecap="round"
-									strokeLinejoin="round"
-									strokeWidth="1.5"
-								/>
-							</svg>
-						</InspectorQuickAction>
-					) : null}
+					{src ? <ConvertQuickAction src={src} /> : null}
 					<InspectorQuickAction
 						disabled={mutationsDisabled}
 						onClick={onDelete}

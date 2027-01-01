@@ -1,45 +1,32 @@
-export const TIMELINE_TRIM_LIMIT_REASONS = [
-	'Keyframe constraint',
-	'Computed keyframes',
-	'Computed value',
-	'Unknown media duration',
-	'Minimum duration',
-	'Transition limit',
-	'Source start',
-	'Source end',
-	'Parent edge',
-	'Composition edge',
-	'Adjacent clip',
-	'Content end',
-	'Trim limit',
-] as const;
+import type {TimelineTrimLimitReason} from '@remotion/sdk';
 
-export type TimelineTrimLimitReason =
-	(typeof TIMELINE_TRIM_LIMIT_REASONS)[number];
+export const timelineTrimLimitReasonTexts: Record<
+	TimelineTrimLimitReason,
+	string
+> = {
+	'keyframe-constraint': 'Keyframe constraint',
+	'computed-keyframes': 'Computed keyframes',
+	'computed-value': 'Computed value',
+	'unknown-media-duration': 'Unknown media duration',
+	'minimum-duration': 'Minimum duration',
+	'transition-limit': 'Transition limit',
+	'source-start': 'Source start',
+	'source-end': 'Source end',
+	'parent-edge': 'Parent edge',
+	'composition-edge': 'Composition edge',
+	'adjacent-clip': 'Adjacent clip',
+	'content-end': 'Content end',
+	'trim-limit': 'Trim limit',
+};
 
 export const getVisibleTimelineTrimLimitReason = (
 	reason: TimelineTrimLimitReason | null,
 ): TimelineTrimLimitReason | null => {
-	return reason === 'Keyframe constraint' ||
-		reason === 'Computed keyframes' ||
-		reason === 'Computed value' ||
-		reason === 'Unknown media duration' ||
-		reason === 'Transition limit'
+	return reason === 'keyframe-constraint' ||
+		reason === 'computed-keyframes' ||
+		reason === 'computed-value' ||
+		reason === 'unknown-media-duration' ||
+		reason === 'transition-limit'
 		? reason
 		: null;
-};
-
-export const getTimelineTrimLimitReason = (
-	value: number,
-	candidates: readonly (readonly [number, TimelineTrimLimitReason | null])[],
-): TimelineTrimLimitReason => {
-	return (
-		candidates.find(
-			([limit, reason]) =>
-				reason !== null &&
-				Number.isFinite(limit) &&
-				Math.abs(value - limit) <=
-					Number.EPSILON * Math.max(1, Math.abs(value), Math.abs(limit)) * 8,
-		)?.[1] ?? 'Trim limit'
-	);
 };

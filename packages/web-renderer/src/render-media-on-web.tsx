@@ -1,6 +1,7 @@
 import {
 	BufferTarget,
 	StreamTarget,
+	VideoSampleSource,
 	type MetadataTags,
 	type Quality,
 	type StreamTargetChunk,
@@ -8,6 +9,7 @@ import {
 import type {PreferredEffectBackend} from 'remotion';
 import type {CalculateMetadataFunction} from 'remotion';
 import {Internals, type LogLevel} from 'remotion';
+import {type CaptionTrack, NoReactInternals} from 'remotion/no-react';
 import {VERSION} from 'remotion/version';
 import type {z} from 'zod';
 import type {$ZodObject} from 'zod/v4/core';
@@ -18,14 +20,11 @@ import {createBackgroundKeepalive} from './background-keepalive';
 import {canUseWebFsWriter} from './can-use-webfs-target';
 import {createAudioSampleSource} from './create-audio-sample-source';
 import {checkForError, createScaffold} from './create-scaffold';
+import {getCapturePlan} from './drawing/capture-plan';
 import {getRealFrameRange, type FrameRange} from './frame-range';
-import {supportsNativeHtmlInCanvas} from './html-in-canvas';
 import type {InternalState} from './internal-state';
 import {makeInternalState} from './internal-state';
-import {
-	makeOutputWithCleanup,
-	makeVideoSampleSourceCleanup,
-} from './mediabunny-cleanups';
+import {makeOutputWithCleanup} from './mediabunny-cleanups';
 import type {
 	WebRendererAudioCodec,
 	WebRendererContainer,
@@ -41,6 +40,7 @@ import {
 	isAudioOnlyContainer,
 	type WebRendererVideoCodec,
 } from './mediabunny-mappings';
+import {createMp4AacTrack} from './mp4-aac-track';
 import type {WebRendererOutputTarget} from './output-target';
 import {
 	createPageResponsivenessController,
@@ -61,6 +61,11 @@ import {validateScale} from './validate-scale';
 import {validateVideoFrame, type OnFrameCallback} from './validate-video-frame';
 import {waitForReady} from './wait-for-ready';
 import {cleanupStaleOpfsFiles, createWebFsTarget} from './web-fs-target';
+import {
+	attachWebRendererController,
+	type RenderControls,
+	type WebRendererController,
+} from './web-renderer-controller';
 
 export type InputPropsIfHasProps<
 	Schema extends $ZodObject,
@@ -112,6 +117,8 @@ export type RenderMediaOnWebProgress = {
 
 export type RenderMediaOnWebResult = {
 	getBlob: () => Promise<Blob>;
+	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
+	captionTrack: CaptionTrack;
 	internalState: InternalState;
 };
 
@@ -124,7 +131,7 @@ export type WebRendererHardwareAcceleration =
 	| 'prefer-hardware'
 	| 'prefer-software';
 
-type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
+type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject, Controller> = {
 	delayRenderTimeoutInMilliseconds: number;
 	logLevel: LogLevel;
 	schema: Schema | undefined;
@@ -132,9 +139,10 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	videoCodec: WebRendererVideoCodec | null;
 	audioCodec: WebRendererAudioCodec | null;
-	audioBitrate: number | WebRendererQuality;
+	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
+	controller: Controller | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
 	hardwareAcceleration: WebRendererHardwareAcceleration;
 	keyframeIntervalInSeconds: number;
@@ -159,14 +167,14 @@ export type RenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	Partial<OptionalRenderMediaOnWebOptions<Schema>> &
+	Partial<OptionalRenderMediaOnWebOptions<Schema, WebRendererController>> &
 	InputPropsIfHasProps<Schema, Props>;
 
 type InternalRenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	OptionalRenderMediaOnWebOptions<Schema> &
+	OptionalRenderMediaOnWebOptions<Schema, RenderControls> &
 	InputPropsIfHasProps<Schema, Props>;
 
 // TODO: Validating inputs
@@ -188,6 +196,7 @@ const internalRenderMediaOnWeb = async <
 	audioBitrate,
 	container,
 	signal,
+	controller,
 	onProgress,
 	hardwareAcceleration,
 	keyframeIntervalInSeconds,
@@ -372,11 +381,17 @@ const internalRenderMediaOnWeb = async <
 		frameRange,
 	);
 
+	await Internals.CSSUtils.waitForRenderStyles(
+		delayRenderTimeoutInMilliseconds,
+		signal,
+	);
 	if (signal?.aborted) {
 		return Promise.reject(new Error('renderMediaOnWeb() was cancelled'));
 	}
 
 	using scaffold = createScaffold({
+		isSparseFrameRender: false,
+		frameRange: muted ? null : realFrameRange,
 		width: resolved.width,
 		height: resolved.height,
 		fps: resolved.fps,
@@ -408,29 +423,12 @@ const internalRenderMediaOnWeb = async <
 		htmlInCanvasContext,
 	} = scaffold;
 
-	if (allowHtmlInCanvas && !htmlInCanvasContext) {
-		if (!supportsNativeHtmlInCanvas()) {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
-				shouldWarn: false,
-			});
-		} else {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
-				shouldWarn: true,
-			});
-		}
-	} else if (!allowHtmlInCanvas) {
-		onHtmlInCanvasLayerOutcome({
-			native: false,
-			reason: 'allowHtmlInCanvas is false; using the built-in DOM composer.',
-			shouldWarn: false,
-		});
-	}
+	const setup = getCapturePlan(div, scale, {
+		type: 'setup',
+		allowHtmlInCanvas,
+		context: htmlInCanvasContext,
+	});
+	if (setup?.outcome) onHtmlInCanvasLayerOutcome(setup.outcome);
 
 	using internalState = makeInternalState({
 		signal,
@@ -469,8 +467,9 @@ const internalRenderMediaOnWeb = async <
 	};
 
 	const artifactsHandler = handleArtifacts();
+	const captions = NoReactInternals.createCaptionCollector(resolved, 1);
 
-	const webFsTarget =
+	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
 
 	const target = outputWritable
@@ -507,9 +506,11 @@ const internalRenderMediaOnWeb = async <
 			throw new Error('renderMediaOnWeb() was cancelled');
 		}
 
-		using videoSampleSource =
+		// Output owns the attached tracks. Closing them during unwinding
+		// would start a normal flush before Output.cancel() can force-close them.
+		const videoSampleSource =
 			videoEnabled && codec
-				? makeVideoSampleSourceCleanup({
+				? new VideoSampleSource({
 						codec: codecToMediabunnyCodec(codec),
 						bitrate:
 							typeof videoBitrate === 'number'
@@ -531,6 +532,13 @@ const internalRenderMediaOnWeb = async <
 						latencyMode: 'quality',
 						keyFrameInterval: keyframeIntervalInSeconds,
 						alpha: transparent ? 'keep' : 'discard',
+						onEncoderConfig: () => {
+							// A crop can resume after a sibling audio add failed and canceled
+							// the output, before the first video encoder has been initialized.
+							if (outputWithCleanup.output.state === 'canceled') {
+								throw new Error('The output has been canceled.');
+							}
+						},
 					})
 				: null;
 
@@ -542,30 +550,42 @@ const internalRenderMediaOnWeb = async <
 		const recentFrameTimings: number[] = [];
 
 		if (videoSampleSource) {
-			outputWithCleanup.output.addVideoTrack(
-				videoSampleSource.videoSampleSource,
-				{
-					// 1 packet per frame, + 33% buffer
-					// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
-					maximumPacketCount: Math.ceil(totalFrames * 1.33),
-					// Mediabunny passes this to `VideoEncoder` as `framerate` and uses it
-					// for the container timescale. Without it, Chromium assumes 30 fps.
-					frameRate: resolved.fps,
-				},
-			);
+			outputWithCleanup.output.addVideoTrack(videoSampleSource, {
+				// 1 packet per frame, + 33% buffer
+				// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
+				maximumPacketCount: Math.ceil(totalFrames * 1.33),
+				// Mediabunny passes this to `VideoEncoder` as `framerate` and uses it
+				// for the container timescale. Without it, Chromium assumes 30 fps.
+				frameRate: resolved.fps,
+			});
 		}
 
-		using audioSampleSource = createAudioSampleSource({
-			muted,
-			codec: finalAudioCodec
-				? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
-				: null,
-			bitrate: resolvedAudioBitrate,
-		});
+		await using mp4Aac =
+			container === 'mp4' && finalAudioCodec === 'aac'
+				? createMp4AacTrack({
+						bitrate: resolvedAudioBitrate,
+						sampleRate,
+						// Match the mixer's absolute sample boundaries for partial ranges.
+						sampleCount:
+							Math.round(
+								((realFrameRange[1] + 1) * sampleRate) / resolved.fps,
+							) - Math.round((realFrameRange[0] * sampleRate) / resolved.fps),
+					})
+				: null;
+		if (mp4Aac) await mp4Aac.start();
+		const audioSampleSource =
+			mp4Aac?.source ??
+			createAudioSampleSource({
+				muted,
+				codec: finalAudioCodec
+					? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
+					: null,
+				bitrate: resolvedAudioBitrate,
+			});
 
 		if (audioSampleSource) {
 			outputWithCleanup.output.addAudioTrack(
-				audioSampleSource.audioSampleSource,
+				mp4Aac?.packets ?? audioSampleSource,
 				{
 					// ~1 packet per 10ms, + 33% buffer; short AAC renders
 					// need room for encoder flush packets beyond their duration.
@@ -597,7 +617,8 @@ const internalRenderMediaOnWeb = async <
 			let audio: AudioData | null;
 			while ((audio = audioMixer.getReadyAudio())) {
 				try {
-					await addAudioSample(audio, audioSampleSource.audioSampleSource);
+					await addAudioSample(audio, audioSampleSource);
+					if (mp4Aac) await mp4Aac.drain();
 				} finally {
 					audio.close();
 				}
@@ -628,6 +649,16 @@ const internalRenderMediaOnWeb = async <
 		};
 
 		for (let frame = realFrameRange[0]; frame <= realFrameRange[1]; frame++) {
+			if (controller?.isPauseRequested()) {
+				throttledProgress?.flush();
+				const pauseStart = Date.now();
+				while (controller.isPauseRequested()) {
+					await controller.waitForResume();
+				}
+
+				timeOfLastFrame += Date.now() - pauseStart;
+			}
+
 			if (signal?.aborted) {
 				throw new Error('renderMediaOnWeb() was cancelled');
 			}
@@ -650,7 +681,10 @@ const internalRenderMediaOnWeb = async <
 			try {
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
+					// Cells can change their borders and opacity between frames.
+					internalState.uniformCellBorders = new WeakMap();
 					const layer = await createLayer({
+						cssFilterSurface: false,
 						element: div,
 						transparent,
 						scale,
@@ -663,11 +697,13 @@ const internalRenderMediaOnWeb = async <
 							? onHtmlInCanvasLayerOutcome
 							: undefined,
 						waitForPageResponsiveness,
+						onlyRoot: false,
 					});
 					internalState.addCreateFrameTime(
 						performance.now() - createFrameStart,
 					);
 					layerCanvas = layer.canvas;
+					internalState.rasterImageLoaderState.finishFrame();
 
 					if (signal?.aborted) {
 						throw new Error('renderMediaOnWeb() was cancelled');
@@ -725,7 +761,8 @@ const internalRenderMediaOnWeb = async <
 				throttledOnProgress?.(getProgressPayload());
 
 				const audioCombineStart = performance.now();
-				const assets = collectAssets.current!.collectAssets();
+				const assets = collectAssets();
+				captions.addFrame(frame - realFrameRange[0], frame, assets);
 				if (onArtifact) {
 					await artifactsHandler.handle({
 						imageData: layerCanvas,
@@ -755,10 +792,12 @@ const internalRenderMediaOnWeb = async <
 					encodingPromises.push(
 						addVideoSampleAndCloseFrame(
 							frameToEncode,
-							videoSampleSource.videoSampleSource,
+							videoSampleSource,
 							1 / resolved.fps,
 						),
 					);
+					// The pending add owns the frame even if the audio add rejects first.
+					frameToEncode = null;
 				}
 
 				encodingPromises.push(encodeReadyAudio());
@@ -780,6 +819,11 @@ const internalRenderMediaOnWeb = async <
 				await waitForPageResponsiveness();
 			} finally {
 				frameToEncode?.close();
+				if (layerCanvas) {
+					// Encoding and artifact handling are done with this frame's canvas.
+					layerCanvas.width = 0;
+					layerCanvas.height = 0;
+				}
 			}
 		}
 
@@ -788,25 +832,31 @@ const internalRenderMediaOnWeb = async <
 
 		await waitForPageResponsiveness();
 
-		videoSampleSource?.videoSampleSource.close();
-		audioSampleSource?.audioSampleSource.close();
+		videoSampleSource?.close();
+		audioSampleSource?.close();
+		if (mp4Aac) await mp4Aac.finish();
 		await outputWithCleanup.output.finalize();
+
+		if (signal?.aborted) {
+			throw new Error('renderMediaOnWeb() was cancelled');
+		}
 
 		Internals.Log.verbose(
 			{logLevel, tag: 'web-renderer'},
 			`Render timings: waitForReady=${internalState.getWaitForReadyTime().toFixed(2)}ms, createFrame=${internalState.getCreateFrameTime().toFixed(2)}ms, addSample=${internalState.getAddSampleTime().toFixed(2)}ms, audioMixing=${internalState.getAudioMixingTime().toFixed(2)}ms`,
 		);
 
+		const captionTrack = captions.getTrack();
 		if (outputWritable) {
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 
 			return {
+				captionTrack,
 				getBlob: () =>
 					Promise.reject(
 						new Error('getBlob() is unavailable when outputWritable is used'),
@@ -816,16 +866,16 @@ const internalRenderMediaOnWeb = async <
 		}
 
 		if (webFsTarget) {
+			await webFsTarget.close();
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 
-			await webFsTarget.close();
 			return {
+				captionTrack,
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();
 					return new Blob([file], {type: getMimeType(container)});
@@ -842,11 +892,11 @@ const internalRenderMediaOnWeb = async <
 			licenseKey: licenseKey ?? null,
 			succeeded: true,
 			apiName: 'renderMediaOnWeb',
-			isStill: false,
 			isProduction: isProduction ?? true,
 		});
 
 		return {
+			captionTrack,
 			getBlob: () => {
 				if (!target.buffer) {
 					throw new Error('The resulting buffer is empty');
@@ -864,7 +914,6 @@ const internalRenderMediaOnWeb = async <
 				succeeded: false,
 				licenseKey: licenseKey ?? null,
 				apiName: 'renderMediaOnWeb',
-				isStill: false,
 				isProduction: isProduction ?? true,
 			});
 		}
@@ -873,7 +922,7 @@ const internalRenderMediaOnWeb = async <
 	}
 };
 
-export const renderMediaOnWeb = <
+export const renderMediaOnWeb = async <
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 >(
@@ -883,9 +932,14 @@ export const renderMediaOnWeb = <
 	const codec =
 		options.videoCodec ?? getDefaultVideoCodecForContainer(container) ?? null;
 
-	return runWithRenderQueue({
+	using controller = options.controller
+		? attachWebRendererController(options.controller, options.signal ?? null)
+		: null;
+	const signal = controller?.signal ?? options.signal ?? null;
+
+	const result = await runWithRenderQueue({
 		queue: onlyOneMediaRenderAtATimeQueue,
-		signal: options.signal ?? null,
+		signal,
 		createCancellationError: () =>
 			new Error('renderMediaOnWeb() was cancelled'),
 		render: () =>
@@ -901,7 +955,8 @@ export const renderMediaOnWeb = <
 				audioCodec: options.audioCodec ?? null,
 				audioBitrate: options.audioBitrate ?? 'medium',
 				container,
-				signal: options.signal ?? null,
+				signal,
+				controller,
 				onProgress: options.onProgress ?? null,
 				hardwareAcceleration: options.hardwareAcceleration ?? 'no-preference',
 				keyframeIntervalInSeconds: options.keyframeIntervalInSeconds ?? 5,
@@ -922,4 +977,6 @@ export const renderMediaOnWeb = <
 				metadata: options.metadata ?? null,
 			}),
 	});
+
+	return result;
 };

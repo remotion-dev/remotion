@@ -32,19 +32,28 @@ const makeKey = () => {
 	return `remotion.time-all`;
 };
 
-export const persistCurrentFrame = (time: CurrentTimePerComposition) => {
-	localStorage.setItem(makeKey(), JSON.stringify(time));
+export const serializeTimelineState = (state: Record<string, unknown>) => {
+	return JSON.stringify(state, (key, value) =>
+		key.startsWith('output-blob:') ? undefined : value,
+	);
 };
 
-export const getInitialFrameState = () => {
-	const item = localStorage.getItem(makeKey()) ?? '{}';
-	const obj: CurrentTimePerComposition = JSON.parse(item);
-	return obj;
+export const persistCurrentFrame = (time: CurrentTimePerComposition) => {
+	localStorage.setItem(makeKey(), serializeTimelineState(time));
+};
+
+export const getInitialFrameState = (): CurrentTimePerComposition => {
+	try {
+		return JSON.parse(localStorage.getItem(makeKey()) ?? '{}');
+	} catch {
+		// Reading the storage throws in a document without one, such as a
+		// sandboxed iframe.
+		return {};
+	}
 };
 
 export const getFrameForComposition = (composition: string) => {
-	const item = localStorage.getItem(makeKey()) ?? '{}';
-	const obj: CurrentTimePerComposition = JSON.parse(item);
+	const obj = getInitialFrameState();
 
 	if (obj[composition] !== undefined) {
 		return Number(obj[composition]);

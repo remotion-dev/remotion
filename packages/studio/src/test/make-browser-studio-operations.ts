@@ -8,6 +8,7 @@ export const makeBrowserStudioOperations = (
 	overrides: Partial<BrowserStudioOperations>,
 ): BrowserStudioOperations => {
 	return {
+		configFileName: 'remotion.config.ts',
 		supportsOpenTimelineImport: false,
 		addComposition: () => unusedOperation('addComposition'),
 		addFolder: () => unusedOperation('addFolder'),
@@ -43,12 +44,9 @@ export const makeBrowserStudioOperations = (
 		keyframes: {
 			addEffectKeyframe: () => unusedOperation('keyframes'),
 			addKeyframes: () => unusedOperation('keyframes'),
-			addSequenceKeyframe: () => unusedOperation('keyframes'),
 			batchUpdateKeyframeSettings: () => unusedOperation('keyframes'),
 			deleteKeyframes: () => unusedOperation('keyframes'),
 			moveKeyframes: () => unusedOperation('keyframes'),
-			updateEffectKeyframeSettings: () => unusedOperation('keyframes'),
-			updateSequenceKeyframeSettings: () => unusedOperation('keyframes'),
 		},
 		packageInstallation: {
 			installPackages: () => unusedOperation('packageInstallation'),
@@ -57,6 +55,20 @@ export const makeBrowserStudioOperations = (
 		renameComposition: () => unusedOperation('renameComposition'),
 		renameFolder: () => unusedOperation('renameFolder'),
 		redo: () => unusedOperation('redo'),
+		getSourceHistory: () => ({
+			sessionId: 'test',
+			revision: 0,
+			lastEditRevision: 0,
+			lastEditId: null,
+			undo: [],
+			redo: [],
+			undoLabel: null,
+			redoLabel: null,
+		}),
+		withHistoryId() {
+			return this;
+		},
+		discardRedoHistory: () => unusedOperation('discardRedoHistory'),
 		renameStaticFile: () => unusedOperation('renameStaticFile'),
 		reorderSequence: () => unusedOperation('reorderSequence'),
 		saveSequenceProps: () => unusedOperation('saveSequenceProps'),
@@ -71,6 +83,7 @@ export const makeBrowserStudioOperations = (
 			unusedOperation('unsubscribeFromDefaultProps'),
 		unsubscribeFromSequenceProps: () =>
 			unusedOperation('unsubscribeFromSequenceProps'),
+		updateConfig: null,
 		updateDefaultProps: () => unusedOperation('updateDefaultProps'),
 		updateCompositionMetadata: () =>
 			unusedOperation('updateCompositionMetadata'),

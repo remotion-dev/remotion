@@ -3,7 +3,7 @@ import {Internals} from 'remotion';
 import {
 	BACKGROUND,
 	LIGHT_TEXT,
-	TIMELINE_TRACK_SEPARATOR,
+	DIVIDER_COLOR,
 	WHITE_ALPHA_15,
 } from '../../helpers/colors';
 import {resolveStudioColor} from '../../helpers/resolve-studio-color';
@@ -14,11 +14,14 @@ import {
 } from '../../helpers/timeline-layout';
 import {renderFrame} from '../../state/render-frame';
 import {TimeValue} from '../TimeValue';
-import {scrollableRef, timelineRulerRef} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {getFrameIncrementFromWidth} from './timeline-scroll-logic';
 import {TIMELINE_TICKS_BACKGROUND} from './TimelineSelection';
 import {TimelineTickFormatContext} from './TimelineTickFormatProvider';
-import {TimelineWidthContext} from './TimelineWidthProvider';
+import {
+	TimelineViewportWidthContext,
+	TimelineWidthContext,
+} from './TimelineWidthProvider';
 
 export const TIMELINE_TIME_INDICATOR_HEIGHT = 39;
 
@@ -27,7 +30,7 @@ const container: React.CSSProperties = {
 	position: 'absolute',
 	backgroundColor: TIMELINE_TICKS_BACKGROUND,
 	top: 0,
-	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${DIVIDER_COLOR}`,
 };
 
 const TICK_LABEL_FONT_SIZE = 12;
@@ -47,7 +50,7 @@ const timeValue: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
 	backgroundColor: BACKGROUND,
-	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${TIMELINE_TRACK_SEPARATOR}`,
+	borderBottom: `${TIMELINE_ITEM_BORDER_BOTTOM}px solid ${DIVIDER_COLOR}`,
 };
 
 export const TimelineTimePlaceholders: React.FC = () => {
@@ -55,16 +58,6 @@ export const TimelineTimePlaceholders: React.FC = () => {
 		<div style={timeValue}>
 			<TimeValue />
 		</div>
-	);
-};
-
-export const TimelineTimePadding: React.FC = () => {
-	return (
-		<div
-			style={{
-				height: TIMELINE_TIME_INDICATOR_HEIGHT,
-			}}
-		/>
 	);
 };
 
@@ -220,9 +213,10 @@ export const getTimelineTickScale = ({
 
 export const TimelineTimeIndicators: React.FC = () => {
 	const sliderTrack = useContext(TimelineWidthContext);
+	const viewportWidth = useContext(TimelineViewportWidthContext);
 	const video = Internals.useVideo();
 
-	if (sliderTrack === null) {
+	if (sliderTrack === null || viewportWidth === null) {
 		return null;
 	}
 
@@ -234,6 +228,7 @@ export const TimelineTimeIndicators: React.FC = () => {
 		<TimelineTimeIndicatorsInner
 			durationInFrames={video.durationInFrames}
 			fps={video.fps}
+			viewportWidth={viewportWidth}
 			windowWidth={sliderTrack}
 		/>
 	);
@@ -241,9 +236,12 @@ export const TimelineTimeIndicators: React.FC = () => {
 
 const TimelineTimeIndicatorsInner = React.memo<{
 	readonly windowWidth: number;
+	readonly viewportWidth: number;
 	readonly fps: number;
 	readonly durationInFrames: number;
-}>(({windowWidth, durationInFrames, fps}) => {
+}>(({windowWidth, viewportWidth, durationInFrames, fps}) => {
+	const {scrollableRef, timelineRulerRef} = useTimelineRefs();
+
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const {showFrames} = useContext(TimelineTickFormatContext);
 
@@ -282,15 +280,15 @@ const TimelineTimeIndicatorsInner = React.memo<{
 			const computedStyle = getComputedStyle(canvas);
 			const tickColor = resolveStudioColor(WHITE_ALPHA_15, computedStyle);
 			const labelColor = resolveStudioColor(LIGHT_TEXT, computedStyle);
-			const {clientWidth: width, scrollLeft} = scrollable;
+			const {scrollLeft} = scrollable;
 			const pixelRatio = getStudioPixelRatio();
-			const canvasWidth = Math.ceil(width * pixelRatio);
+			const canvasWidth = Math.ceil(viewportWidth * pixelRatio);
 			const canvasHeight = TIMELINE_TIME_INDICATOR_HEIGHT * pixelRatio;
 
 			if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
 				canvas.width = canvasWidth;
 				canvas.height = canvasHeight;
-				canvas.style.width = `${width}px`;
+				canvas.style.width = `${viewportWidth}px`;
 				canvas.style.height = `${TIMELINE_TIME_INDICATOR_HEIGHT}px`;
 			}
 
@@ -312,7 +310,9 @@ const TimelineTimeIndicatorsInner = React.memo<{
 			);
 			const lastFrame = Math.min(
 				durationInFrames - 1,
-				Math.ceil((scrollLeft + width - TIMELINE_PADDING) / frameInterval),
+				Math.ceil(
+					(scrollLeft + viewportWidth - TIMELINE_PADDING) / frameInterval,
+				),
 			);
 			const xForFrame = (frame: number) =>
 				Math.round(frameInterval * frame + TIMELINE_PADDING - scrollLeft) + 0.5;
@@ -398,26 +398,28 @@ const TimelineTimeIndicatorsInner = React.memo<{
 			draw();
 		};
 
-		const resizeObserver = new ResizeObserver(draw);
-
 		draw();
 		scrollable.addEventListener('scroll', onScroll);
-		resizeObserver.observe(scrollable);
 		return () => {
 			scrollable.removeEventListener('scroll', onScroll);
-			resizeObserver.disconnect();
 		};
-	}, [durationInFrames, fps, showFrames, windowWidth]);
+	}, [
+		durationInFrames,
+		fps,
+		showFrames,
+		viewportWidth,
+		windowWidth,
+		scrollableRef,
+	]);
 
 	const style: React.CSSProperties = useMemo(() => {
 		return {
 			...container,
-			width: windowWidth,
-			minWidth: '100%',
+			width: viewportWidth,
 			overflow: 'hidden',
 			pointerEvents: 'none',
 		};
-	}, [windowWidth]);
+	}, [viewportWidth]);
 
 	return (
 		<div ref={timelineRulerRef} data-timeline-ruler style={style}>

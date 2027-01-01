@@ -47,9 +47,6 @@ export const PreviewServerConnection: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const listeners = useRef<Listeners>([]);
-	const latestUndoRedoEvent = useRef<
-		Extract<EventSourceEvent, {type: 'undo-redo-stack-changed'}> | undefined
-	>(undefined);
 
 	const subscribeToEvent = useCallback(
 		(
@@ -57,9 +54,6 @@ export const PreviewServerConnection: React.FC<{
 			listener: (event: EventSourceEvent) => void,
 		) => {
 			listeners.current.push({type, listener});
-			if (type === 'undo-redo-stack-changed' && latestUndoRedoEvent.current) {
-				listener(latestUndoRedoEvent.current);
-			}
 
 			return () => {
 				listeners.current = listeners.current.filter(
@@ -88,6 +82,7 @@ export const PreviewServerConnection: React.FC<{
 			}
 
 			if (newEvent.type === 'config-file-changed') {
+				const {changeType} = newEvent;
 				window.remotion_renderDefaults = newEvent.renderDefaults;
 				window.remotion_studioConfig = newEvent.studioRuntimeConfig;
 				applyStudioHighContrast(
@@ -98,15 +93,10 @@ export const PreviewServerConnection: React.FC<{
 				const isOwnConfigChange =
 					newEvent.originatorClientId !== null &&
 					newEvent.originatorClientId === clientId.current;
-				setRestartRequired(newEvent.changeType === 'restart');
+				setRestartRequired(changeType === 'restart');
 
-				const shouldShowNotification =
-					!isOwnConfigChange || newEvent.changeType === 'reload';
-				if (shouldShowNotification) {
-					showNotification(
-						getConfigFileChangeMessage(newEvent.changeType),
-						4000,
-					);
+				if (!isOwnConfigChange || changeType === 'reload') {
+					showNotification(getConfigFileChangeMessage(changeType), 4000);
 				}
 			}
 
@@ -116,20 +106,6 @@ export const PreviewServerConnection: React.FC<{
 
 			if (newEvent.type === 'init') {
 				clientId.current = newEvent.clientId;
-				latestUndoRedoEvent.current = {
-					type: 'undo-redo-stack-changed',
-					undoFile: newEvent.undoFile,
-					redoFile: newEvent.redoFile,
-				};
-				listeners.current.forEach((l) => {
-					if (l.type === 'undo-redo-stack-changed') {
-						l.listener(latestUndoRedoEvent.current!);
-					}
-				});
-			}
-
-			if (newEvent.type === 'undo-redo-stack-changed') {
-				latestUndoRedoEvent.current = newEvent;
 			}
 
 			if (newEvent.type === 'render-queue-updated') {
@@ -157,11 +133,23 @@ export const PreviewServerConnection: React.FC<{
 			}
 
 			if (newEvent.type === 'new-public-folder') {
+				// Keep cached detection results for files that did not change.
+				const previous = new Map(
+					window.remotion_staticFiles.map((file) => [file.name, file]),
+				);
 				const payload: WatchRemotionStaticFilesPayload = {
-					files: newEvent.files,
+					files: newEvent.files.map((file) => {
+						const existing = previous.get(file.name);
+						return existing &&
+							existing.src === file.src &&
+							existing.lastModified === file.lastModified &&
+							existing.sizeInBytes === file.sizeInBytes
+							? existing
+							: file;
+					}),
 				};
 
-				window.remotion_staticFiles = newEvent.files;
+				window.remotion_staticFiles = payload.files;
 				window.remotion_publicFolderExists = newEvent.folderExists;
 
 				window.dispatchEvent(

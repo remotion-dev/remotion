@@ -18,12 +18,13 @@ import {
 } from './source-file-write-queue';
 
 export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
-	input: {fileName, compositionId, nodePath, wrapper, width, height, timing},
+	input,
 	remotionRoot,
 	logLevel,
 }) => {
 	return withSourceFileWriteQueue((): Promise<WrapNodeResponse> => {
 		try {
+			const {fileName, nodePath} = input;
 			const {absolutePath, fileRelativeToRoot} = resolveFileInsideProject({
 				remotionRoot,
 				fileName,
@@ -31,7 +32,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 			});
 			const fileContents = readFileSync(absolutePath, 'utf-8');
 			const eligibility = canWrapNode({input: fileContents, nodePath});
-			if (wrapper === null) {
+			if (input.mode !== 'edit') {
 				return Promise.resolve({
 					success: true,
 					...eligibility,
@@ -39,30 +40,21 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 				});
 			}
 
-			if (
-				!eligibility.canWrap ||
-				((wrapper === 'HtmlInCanvas' || wrapper === 'HtmlInCanvasMotionBlur') &&
-					!eligibility.canWrapHtmlInCanvas)
-			) {
-				throw new Error('This JSX element cannot be wrapped');
-			}
-
+			const {compositionId, wrapper, measuredSize, timing} = input;
 			const result = wrapNode({
 				project: {files: {[absolutePath]: fileContents}, rootDir: remotionRoot},
 				node: {filePath: absolutePath, nodePath},
+				measuredSize,
 				wrapper: createElement({
 					component: wrapper,
+					supportsTiming: true,
 					importPath:
 						wrapper === 'HtmlInCanvasMotionBlur'
 							? '@remotion/motion-blur'
 							: 'remotion',
 					props:
 						wrapper === 'HtmlInCanvas' || wrapper === 'HtmlInCanvasMotionBlur'
-							? {
-									width: width ?? 0,
-									height: height ?? 0,
-									...(timing ?? {}),
-								}
+							? (timing ?? {})
 							: {},
 				}),
 			});
@@ -107,10 +99,7 @@ export const wrapNodeHandler: ApiHandler<WrapNodeRequest, WrapNodeResponse> = ({
 				],
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Wrapping in ${wrapper}`,
-					redoMessage: `↪️  Wrapping in ${wrapper}`,
-				},
+				actionLabel: `${wrapper} Wrap`,
 				entryType: 'wrap-node',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

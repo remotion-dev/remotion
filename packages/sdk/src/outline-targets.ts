@@ -2,14 +2,15 @@ import type {RefObject} from 'react';
 import type {TSequence} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from './get-timeline-sequence-sort-key';
-import type {CanvasHover} from './hover';
+import type {EditorHover} from './hover';
 import {
-	getCanvasSequenceSelectionKey,
-	type CanvasSelectionItem,
+	getEditorSequenceSelectionKey,
+	isMarkerSelection,
+	type EditorSelectionItem,
 } from './selection';
-import type {CanvasSequenceNodePathResolver} from './sequence-node-path';
+import type {EditorSequenceNodePathResolver} from './sequence-node-path';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 
 export type CanvasSelectableOutline = {
@@ -19,7 +20,7 @@ export type CanvasSelectableOutline = {
 	readonly key: string;
 	/** The identity used for selection and hover, from the resolver. */
 	readonly nodePathInfo: SequenceNodePathInfo;
-	/** The source node registered with `setSequenceNodePaths()`, which overrides require. */
+	/** The source node registered with `setSequenceNodePaths()`, which optimistic values require. */
 	readonly registeredNodePathInfo: SequenceNodePathInfo | null;
 	readonly sequence: TSequence;
 };
@@ -30,7 +31,7 @@ export type CanvasOutlineLayoutTarget = CanvasSelectableOutline & {
 	readonly selected: boolean;
 	readonly containsSelection: boolean;
 	readonly showSelectedOutline: boolean;
-	readonly selection: Extract<CanvasSelectionItem, {type: 'sequence'}>;
+	readonly selection: Extract<EditorSelectionItem, {type: 'sequence'}>;
 };
 
 export const getCanvasVisibleOutlineTargets = <
@@ -49,17 +50,18 @@ export const getCanvasVisibleOutlineTargets = <
 	);
 };
 
-/** A null timeline position includes all registered, selectable instances. */
+/** The layers that can get an outline. A null frame includes all instances. */
 export const getCanvasSelectableOutlines = ({
-	tracks,
-	timelinePosition,
+	layers,
+	frame,
 	resolveSequenceNodePathInfo,
 }: {
-	readonly tracks: readonly TimelineTrackData[];
-	readonly timelinePosition: number | null;
-	readonly resolveSequenceNodePathInfo: CanvasSequenceNodePathResolver | null;
+	readonly layers: readonly EditorLayer[];
+	readonly frame: number | null;
+	/** Null uses the node path of each layer. */
+	readonly resolveSequenceNodePathInfo: EditorSequenceNodePathResolver | null;
 }): CanvasSelectableOutline[] => {
-	const selectableOutlines = tracks
+	const selectableOutlines = layers
 		.flatMap((track, index): CanvasSelectableOutline[] => {
 			const {sequence} = track;
 			if (!sequence.showInTimeline || sequence.refForOutline === null) {
@@ -69,7 +71,7 @@ export const getCanvasSelectableOutlines = ({
 			const nodePathInfo =
 				resolveSequenceNodePathInfo === null
 					? track.nodePathInfo
-					: resolveSequenceNodePathInfo(track, index);
+					: resolveSequenceNodePathInfo({track, index});
 			if (nodePathInfo === null || nodePathInfo.auxiliaryKeys.length !== 0) {
 				return [];
 			}
@@ -79,7 +81,7 @@ export const getCanvasSelectableOutlines = ({
 					depth: track.depth,
 					keyframeDisplayOffset: track.keyframeDisplayOffset,
 					keyframePlaybackRate: track.keyframePlaybackRate,
-					key: getCanvasSequenceSelectionKey(nodePathInfo),
+					key: getEditorSequenceSelectionKey(nodePathInfo),
 					nodePathInfo,
 					registeredNodePathInfo: track.nodePathInfo,
 					sequence,
@@ -88,31 +90,31 @@ export const getCanvasSelectableOutlines = ({
 		})
 		.sort((a, b) => a.depth - b.depth);
 
-	return timelinePosition === null
+	return frame === null
 		? selectableOutlines
 		: getCanvasVisibleOutlineTargets({
 				targets: selectableOutlines,
-				timelinePosition,
+				timelinePosition: frame,
 			});
 };
 
-export const getCanvasSelectedSequenceKeys = (
-	selectedItems: readonly CanvasSelectionItem[],
+export const getEditorSelectedSequenceKeys = (
+	selectedItems: readonly EditorSelectionItem[],
 ): Set<string> => {
 	return new Set(
 		selectedItems
 			.filter((item) => item.type === 'sequence')
-			.map((item) => getCanvasSequenceSelectionKey(item.nodePathInfo)),
+			.map((item) => getEditorSequenceSelectionKey(item.nodePathInfo)),
 	);
 };
 
-export const getCanvasSequenceKeysContainingSelection = (
-	selectedItems: readonly CanvasSelectionItem[],
+export const getEditorSequenceKeysContainingSelection = (
+	selectedItems: readonly EditorSelectionItem[],
 ): Set<string> => {
 	return new Set(
 		selectedItems
-			.filter((item) => item.type !== 'guide')
-			.map((item) => getCanvasSequenceSelectionKey(item.nodePathInfo)),
+			.filter((item) => item.type !== 'guide' && !isMarkerSelection(item))
+			.map((item) => getEditorSequenceSelectionKey(item.nodePathInfo)),
 	);
 };
 
@@ -264,7 +266,7 @@ export const getCanvasOutlineActivity = ({
 	readonly dragging: boolean;
 	readonly contextMenuOpen: boolean;
 	readonly hasSelection: boolean;
-	readonly hoveredSequence: CanvasHover | null;
+	readonly hoveredSequence: EditorHover | null;
 }) => {
 	const measureAllOutlines = canvasHovered || dragging || contextMenuOpen;
 	return {
@@ -273,9 +275,5 @@ export const getCanvasOutlineActivity = ({
 			hasSelection ||
 			hoveredSequence?.source === 'timeline',
 		measureAllOutlines,
-		hoveredTimelineNodePathKey:
-			hoveredSequence?.source === 'timeline'
-				? hoveredSequence.nodePathKey
-				: null,
 	};
 };

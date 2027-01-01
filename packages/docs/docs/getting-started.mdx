@@ -7,17 +7,26 @@ slug: /
 crumb: "Let's begin!"
 ---
 
-import {CreateWithChatGPTButton} from '../components/CreateWithChatGPTButton';
+import {ChatGPTLogo, ClaudeLogo, GrokBuildLogo} from '@remotion/promo-pages/dist/homepage/PromptAgentLogos.js';
+import {SkillIcon} from '@site/src/components/icons/skill';
+import styles from './getting-started.module.css';
 
-## Using ChatGPT
+## Using a plugin
 
-If you have the [ChatGPT desktop app](https://chatgpt.com/download/), it can create a complete Remotion project that you can edit, run, and render locally using the [Remotion plugin](/docs/ai/codex-plugin).
+Install the Remotion plugin for your coding agent to create a video from a prompt.
 
-<CreateWithChatGPTButton />
+<nav className={styles.plugins} aria-label="Remotion plugins">
 
-## Coding Agent Prompt
+- [<ClaudeLogo />Claude Code](/docs/agents/claude-code-plugin)
+- [<ChatGPTLogo />ChatGPT](/docs/agents/codex-plugin)
+- [<GrokBuildLogo />Grok Build](/docs/agents/grok-build-plugin)
+- [<SkillIcon />More agents](/docs/agents/plugins)
 
-Paste into a coding agent, such as Claude Code, Codex or OpenCode:
+</nav>
+
+## Coding agent prompt
+
+To start without a plugin, paste this prompt into a coding agent.
 
 > Ensure Node.js is installed.  
 > Install Remotion Skills: `npx -y skills@latest add remotion-dev/skills -g -y`  
@@ -32,10 +41,9 @@ npx remotion skills add
 npm run dev
 ```
 
-Creates a video in the `my-video` directory using the blank template and [Agent Skills](/docs/ai/skills), without TailwindCSS.
+Creates a video in the `my-video` directory using the blank template and [Agent Skills](/docs/agents/skills), without TailwindCSS.
 
-Planning to prompt a video using a coding agent?  
-Click [here](/docs/ai/coding-agents) for more detailed beginner instructions.
+Follow the [coding agent walkthrough](/docs/your-first-video) to preview and prompt your first video.
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
@@ -44,8 +52,6 @@ import TabItem from '@theme/TabItem';
 
 Choose the [template](/templates) that is most suitable for you.
 For your first project without a coding agent, we recommend the [Hello World](/templates/hello-world) template (`npx create-video@latest --hello-world`). The blank template renders an empty video until you add content.
-
-To build a service that renders videos from data, start with the [Render Server](/templates/render-server) template (`npx create-video@latest --render-server`) and see [Server-Side Rendering](/docs/ssr).
 
 ## Wizard
 
@@ -59,6 +65,7 @@ values={[
 { label: 'pnpm', value: 'pnpm', },
 { label: 'yarn', value: 'yarn', },
 { label: 'nub', value: 'nub', },
+{ label: 'vlt', value: 'vlt', },
 ]
 }>
 <TabItem value="npm">
@@ -92,15 +99,19 @@ nubx create-video@latest
 
   </TabItem>
 
+  <TabItem value="vlt">
+
+```bash title="Use vlt as the package manager"
+vlx create-video@latest
+```
+
+  </TabItem>
+
   <TabItem value="bun">
 
 ```bash title="Use Bun as the package manager and runtime"
 bun create video
 ```
-
-:::note
-Bun as a runtime is mostly supported. [Read more here](/docs/bun).
-:::
 
   </TabItem>
 </Tabs>
@@ -116,7 +127,7 @@ values={[
 }>
 <TabItem value="npm">
 
-After the project has been scaffolded, we recommend to open the project in your text editor and starting the [Remotion Studio](/docs/studio):
+Open the project in your text editor and [start the Remotion Studio](/docs/studio/start).
 
 ```bash
 npm run dev
@@ -131,7 +142,7 @@ After the project has been scaffolded, we recommend to open the project in your 
 npm run dev
 ```
 
-To start the [Remotion Studio](/docs/studio):
+[Start the Remotion Studio](/docs/studio/start) in a separate terminal.
 
 ```bash
 npm run remotion
@@ -148,7 +159,7 @@ Remotion templates include a recommended ESLint configuration. See [`@remotion/e
 
 ## System requirements
 
-To use Remotion, you need at least [Node](https://nodejs.org/en/download/) <MinNodeVersion /> or [Bun](https://bun.sh) <MinBunVersion />.  
+To use Remotion, you need at least [Node](https://nodejs.org/en/download/) <MinNodeVersion /> or [Bun](https://bun.com) <MinBunVersion />.  
 🍎 macOS 15 (Sequoia) or later is required. [Older versions are not supported.](https://github.com/remotion-dev/remotion/issues/7027)  
 🐧 [Linux distros need glibc 2.35 or later.](/docs/miscellaneous/linux-dependencies#glibc-requirements) Amazon Linux 2023 on ARM64 is supported with glibc 2.34. Amazon Linux 2023 on x64 is unsupported.
 They also need to [install some additional packages](/docs/miscellaneous/linux-dependencies).  

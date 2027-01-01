@@ -9,7 +9,6 @@ import {
 	ORIGINAL_ERROR_OVERLAY_E2E_FILE,
 	ORIGINAL_HOOK_ORDER_CHANGE_E2E_FILE,
 	ORIGINAL_LOST_NODE_PATH_E2E_FILE,
-	ORIGINAL_VISUAL_CONTROLS_FILE,
 	STUDIO_PORT,
 	STUDIO_URL,
 	e2eEntryPoint,
@@ -20,7 +19,6 @@ import {
 	lostNodePathE2eFile,
 	remotionBin,
 	rootFile,
-	visualControlsFile,
 } from './constants.mts';
 import {nodeFetch} from './node-fetch.mts';
 
@@ -53,13 +51,6 @@ export async function startStudio(): Promise<void> {
 		fs.writeFileSync(ORIGINAL_CONTENT_FILE, fs.readFileSync(rootFile, 'utf-8'));
 	}
 
-	if (!fs.existsSync(ORIGINAL_VISUAL_CONTROLS_FILE)) {
-		fs.writeFileSync(
-			ORIGINAL_VISUAL_CONTROLS_FILE,
-			fs.readFileSync(visualControlsFile, 'utf-8'),
-		);
-	}
-
 	if (!fs.existsSync(ORIGINAL_EFFECT_KEYFRAME_E2E_FILE)) {
 		fs.writeFileSync(
 			ORIGINAL_EFFECT_KEYFRAME_E2E_FILE,
@@ -90,10 +81,6 @@ export async function startStudio(): Promise<void> {
 
 	// Restore original files before starting
 	fs.writeFileSync(rootFile, fs.readFileSync(ORIGINAL_CONTENT_FILE, 'utf-8'));
-	fs.writeFileSync(
-		visualControlsFile,
-		fs.readFileSync(ORIGINAL_VISUAL_CONTROLS_FILE, 'utf-8'),
-	);
 	fs.writeFileSync(
 		effectKeyframeE2eFile,
 		fs.readFileSync(ORIGINAL_EFFECT_KEYFRAME_E2E_FILE, 'utf-8'),
@@ -226,13 +213,6 @@ export async function stopStudio(): Promise<void> {
 	// Restore original files
 	if (fs.existsSync(ORIGINAL_CONTENT_FILE)) {
 		fs.writeFileSync(rootFile, fs.readFileSync(ORIGINAL_CONTENT_FILE, 'utf-8'));
-	}
-
-	if (fs.existsSync(ORIGINAL_VISUAL_CONTROLS_FILE)) {
-		fs.writeFileSync(
-			visualControlsFile,
-			fs.readFileSync(ORIGINAL_VISUAL_CONTROLS_FILE, 'utf-8'),
-		);
 	}
 
 	if (fs.existsSync(ORIGINAL_EFFECT_KEYFRAME_E2E_FILE)) {

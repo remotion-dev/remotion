@@ -18,7 +18,7 @@ export const useCurrentFrameWithOptionalSubscription = (
 		}
 
 		throw new Error(
-			`useCurrentFrame() can only be called inside a component that was registered as a composition. See https://www.remotion.dev/docs/the-fundamentals#defining-compositions`,
+			`useCurrentFrame() can only be called inside a component that was registered as a composition. See https://www.remotion.dev/docs/compositions`,
 		);
 	}
 
@@ -28,6 +28,8 @@ export const useCurrentFrameWithOptionalSubscription = (
 	if (!subscribe) {
 		return 0;
 	}
+
+	if (context?.frameMapping) return context.frameMapping.toLocal(frame);
 
 	const contextOffset = context
 		? context.cumulatedFrom + context.relativeFrom

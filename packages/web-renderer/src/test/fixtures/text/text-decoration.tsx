@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const row: React.CSSProperties = {
 	fontFamily: 'Arial, sans-serif',
@@ -279,3 +279,128 @@ export const textDecorationWavy = {
 	fps: 30,
 	durationInFrames: 1,
 } as const;
+
+const UnderlineInk = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				color: '#213345',
+				font: '32px/48px Arial',
+				padding: '8px 16px',
+			}}
+		>
+			<div style={{textDecoration: 'underline'}}>
+				{frame === 0 ? 'playing jazz' : <div>playing jazz</div>}
+			</div>
+			<div dir="rtl" style={{textDecoration: 'underline'}}>
+				שלום (עולם)
+			</div>
+			<div style={{textDecoration: 'underline double'}}>
+				{frame === 0 ? (
+					'Fly high'
+				) : (
+					<>
+						Fly <strong>high</strong> today
+					</>
+				)}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const underlineInk = {
+	id: 'underline-ink',
+	width: 320,
+	height: 168,
+	fps: 30,
+	durationInFrames: 2,
+	component: UnderlineInk,
+} as const;
+
+const boundaryRows: [React.CSSProperties['display'], React.CSSProperties][] = [
+	['block', {display: 'inline-block'}],
+	['block', {display: 'inline-flex'}],
+	['block', {display: 'inline-grid'}],
+	['block', {display: 'inline-table'}],
+	['block', {position: 'absolute', left: 0, top: 0}],
+	['block', {position: 'fixed', left: 0, top: 180}],
+	['block', {float: 'left'}],
+	['block', {display: 'inline-block', textDecoration: 'underline blue 2px'}],
+	['block', {display: 'inline'}],
+	['block', {display: 'block'}],
+	['block', {position: 'relative'}],
+	['block', {display: 'flex'}],
+	['flex', {float: 'left'}],
+	['grid', {float: 'right'}],
+	['flex', {}],
+	['grid', {}],
+];
+
+export const decorationBoundaries = {
+	id: 'decoration-boundaries',
+	width: 112,
+	height: boundaryRows.length * 36,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				font: '24px/36px Arial',
+				color: '#162336',
+			}}
+		>
+			{boundaryRows.map(([display, style], index) => (
+				<div
+					key={JSON.stringify([display, style])}
+					style={{
+						position: 'relative',
+						height: 36,
+						display,
+						textDecoration: 'underline red 4px',
+						textUnderlineOffset: 3,
+						textDecorationSkipInk: 'none',
+					}}
+				>
+					<span style={style}>
+						<span>Title {index}</span>
+					</span>
+				</div>
+			))}
+		</AbsoluteFill>
+	),
+} as const;
+
+export const struckPrices = {
+	id: 'StruckPrices',
+	width: 320,
+	height: 168,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<div style={{background: 'white', position: 'absolute', inset: 0}}>
+			{(
+				[
+					[64, 'auto', 'Sale 50%'],
+					[40, '3px', 'was $129.00'],
+					[32, '12.5%', 'early bird'],
+				] as const
+			).map(([size, thickness, content]) => (
+				<div
+					key={size}
+					style={{
+						font: 'bold ' + size + 'px/' + (size + 8) + 'px Arial',
+						color: '#132847',
+						textAlign: 'center',
+						textDecoration: 'line-through #ff3050',
+						textDecorationThickness: thickness,
+					}}
+				>
+					{content}
+				</div>
+			))}
+		</div>
+	),
+};

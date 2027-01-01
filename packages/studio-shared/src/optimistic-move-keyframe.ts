@@ -3,6 +3,7 @@ import type {
 	CanUpdateSequencePropsResponse,
 	CanUpdateSequencePropStatus,
 } from 'remotion';
+import {getEasingIndexToRemove} from './optimistic-delete-keyframe';
 import {updateSourcePropStatus} from './update-source-prop-status';
 
 export type OptimisticKeyframeMove = {
@@ -42,6 +43,7 @@ const getMovedKeyframes = ({
 		{status: 'keyframed'}
 	>['keyframes'];
 	removedKeyframeIndexes: number[];
+	sortedKeyframeIndexes: number[];
 } | null => {
 	if (status.status !== 'keyframed') {
 		return null;
@@ -53,7 +55,11 @@ const getMovedKeyframes = ({
 	}
 
 	if (moveMap.size === 0) {
-		return {keyframes: status.keyframes, removedKeyframeIndexes: []};
+		return {
+			keyframes: status.keyframes,
+			removedKeyframeIndexes: [],
+			sortedKeyframeIndexes: status.keyframes.map((_, index) => index),
+		};
 	}
 
 	const frames = new Set(status.keyframes.map((keyframe) => keyframe.frame));
@@ -92,30 +98,45 @@ const getMovedKeyframes = ({
 		nextFrames.add(keyframe.frame);
 	}
 
+	const sortedKeyframeIndexes = nextKeyframes
+		.map((_, index) => index)
+		.sort((a, b) => nextKeyframes[a].frame - nextKeyframes[b].frame);
+
 	return {
-		keyframes: nextKeyframes.sort((a, b) => a.frame - b.frame),
+		keyframes: sortedKeyframeIndexes.map((index) => nextKeyframes[index]),
 		removedKeyframeIndexes,
+		sortedKeyframeIndexes,
 	};
 };
 
 const removeEasingForRemovedKeyframes = ({
 	easing,
+	keyframeCount,
 	removedKeyframeIndexes,
 }: {
 	easing: Extract<CanUpdateSequencePropStatus, {status: 'keyframed'}>['easing'];
+	keyframeCount: number;
 	removedKeyframeIndexes: number[];
 }) => {
 	const nextEasing = [...easing];
-	for (const removedKeyframeIndex of [...removedKeyframeIndexes].sort(
+	const sortedRemovedKeyframeIndexes = [...removedKeyframeIndexes].sort(
 		(a, b) => b - a,
-	)) {
+	);
+	for (const [
+		removalIndex,
+		removedKeyframeIndex,
+	] of sortedRemovedKeyframeIndexes.entries()) {
 		if (nextEasing.length === 0) {
 			break;
 		}
 
-		const easingIndexToRemove =
-			removedKeyframeIndex === 0 ? 0 : removedKeyframeIndex - 1;
-		nextEasing.splice(easingIndexToRemove, 1);
+		nextEasing.splice(
+			getEasingIndexToRemove({
+				removedKeyframeIndex,
+				keyframeCountBeforeRemoval: keyframeCount - removalIndex,
+			}),
+			1,
+		);
 	}
 
 	return nextEasing;
@@ -153,13 +174,35 @@ export const moveKeyframesInPropStatus = ({
 
 	const easing = removeEasingForRemovedKeyframes({
 		easing: status.easing,
+		keyframeCount: status.keyframes.length,
 		removedKeyframeIndexes: moved.removedKeyframeIndexes,
 	});
+
+	const {sortedKeyframeIndexes} = moved;
+	const keptSegmentIndexes = new Set(
+		sortedKeyframeIndexes.filter(
+			(keyframeIndex, sortedIndex) =>
+				sortedKeyframeIndexes[sortedIndex + 1] === keyframeIndex + 1,
+		),
+	);
+	const otherEasings = easing.filter(
+		(_, segmentIndex) => !keptSegmentIndexes.has(segmentIndex),
+	);
+	const sortedEasing =
+		easing.length === sortedKeyframeIndexes.length - 1
+			? sortedKeyframeIndexes
+					.slice(0, -1)
+					.map((keyframeIndex) =>
+						keptSegmentIndexes.has(keyframeIndex)
+							? easing[keyframeIndex]
+							: otherEasings.shift()!,
+					)
+			: easing;
 
 	return {
 		...status,
 		keyframes: moved.keyframes,
-		easing,
+		easing: sortedEasing,
 	};
 };
 

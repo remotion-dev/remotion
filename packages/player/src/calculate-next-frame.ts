@@ -1,25 +1,23 @@
 export const calculateNextFrame = ({
-	time,
+	elapsedFrames,
 	currentFrame: startFrame,
 	playbackSpeed,
-	fps,
 	actualLastFrame,
 	actualFirstFrame,
-	framesAdvanced,
+	previousElapsedFrames,
 	shouldLoop,
 }: {
-	time: number;
+	elapsedFrames: number;
 	currentFrame: number;
 	playbackSpeed: number;
-	fps: number;
 	actualFirstFrame: number;
 	actualLastFrame: number;
-	framesAdvanced: number;
+	previousElapsedFrames: number;
 	shouldLoop: boolean;
 }): {nextFrame: number; framesToAdvance: number; hasEnded: boolean} => {
-	const op = playbackSpeed < 0 ? Math.ceil : Math.floor;
 	const framesToAdvance =
-		op((time * playbackSpeed) / (1000 / fps)) - framesAdvanced;
+		(Math.floor(elapsedFrames) - Math.floor(previousElapsedFrames)) *
+		Math.sign(playbackSpeed);
 
 	const nextFrame = framesToAdvance + startFrame;
 	const isCurrentFrameOutside =

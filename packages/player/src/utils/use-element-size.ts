@@ -43,6 +43,50 @@ const getElement = (source: ElementSizeSource): HTMLElement | null => {
 	return source;
 };
 
+const readElementRect = (
+	element: HTMLElement,
+	shouldApplyCssTransforms: boolean,
+): {x: number; y: number; width: number; height: number} | null => {
+	const rect = element.getClientRects()[0];
+	if (!rect) {
+		return null;
+	}
+
+	if (shouldApplyCssTransforms) {
+		return rect;
+	}
+
+	const style = getComputedStyle(element);
+	const borderBox = style.boxSizing === 'border-box';
+	const rawWidth = parseFloat(style.width);
+	const rawHeight = parseFloat(style.height);
+	const width = Number.isFinite(rawWidth)
+		? rawWidth -
+			(borderBox
+				? (parseFloat(style.paddingLeft) || 0) +
+					(parseFloat(style.paddingRight) || 0) +
+					(parseFloat(style.borderLeftWidth) || 0) +
+					(parseFloat(style.borderRightWidth) || 0)
+				: 0)
+		: rect.width;
+	const height = Number.isFinite(rawHeight)
+		? rawHeight -
+			(borderBox
+				? (parseFloat(style.paddingTop) || 0) +
+					(parseFloat(style.paddingBottom) || 0) +
+					(parseFloat(style.borderTopWidth) || 0) +
+					(parseFloat(style.borderBottomWidth) || 0)
+				: 0)
+		: rect.height;
+
+	return {
+		x: rect.x,
+		y: rect.y,
+		width,
+		height,
+	};
+};
+
 export const useElementSize = (
 	source: ElementSizeSource,
 	options: {
@@ -56,16 +100,16 @@ export const useElementSize = (
 			return null;
 		}
 
-		const rect = element.getClientRects();
-		if (!rect[0]) {
+		const rect = readElementRect(element, options.shouldApplyCssTransforms);
+		if (!rect) {
 			return null;
 		}
 
 		return {
-			width: rect[0].width as number,
-			height: rect[0].height as number,
-			left: rect[0].x as number,
-			top: rect[0].y as number,
+			width: rect.width,
+			height: rect.height,
+			left: rect.x,
+			top: rect.y,
 			windowSize: {
 				height: window.innerHeight,
 				width: window.innerWidth,
@@ -138,8 +182,8 @@ export const useElementSize = (
 			return;
 		}
 
-		const rect = element.getClientRects();
-		if (!rect[0]) {
+		const rect = readElementRect(element, options.shouldApplyCssTransforms);
+		if (!rect) {
 			setSize(null);
 			return;
 		}
@@ -147,10 +191,10 @@ export const useElementSize = (
 		setSize((prevState) => {
 			const isSame =
 				prevState &&
-				prevState.width === rect[0].width &&
-				prevState.height === rect[0].height &&
-				prevState.left === rect[0].x &&
-				prevState.top === rect[0].y &&
+				prevState.width === rect.width &&
+				prevState.height === rect.height &&
+				prevState.left === rect.x &&
+				prevState.top === rect.y &&
 				prevState.windowSize.height === window.innerHeight &&
 				prevState.windowSize.width === window.innerWidth;
 			if (isSame) {
@@ -158,17 +202,17 @@ export const useElementSize = (
 			}
 
 			return {
-				width: rect[0].width as number,
-				height: rect[0].height as number,
-				left: rect[0].x as number,
-				top: rect[0].y as number,
+				width: rect.width,
+				height: rect.height,
+				left: rect.x,
+				top: rect.y,
 				windowSize: {
 					height: window.innerHeight,
 					width: window.innerWidth,
 				},
 			};
 		});
-	}, [source]);
+	}, [source, options.shouldApplyCssTransforms]);
 
 	useEffect(() => {
 		updateSize();

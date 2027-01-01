@@ -1,8 +1,9 @@
 import type * as Codemods from '@remotion/codemods';
-import {CanvasInternals} from '@remotion/sdk';
-import type {
-	PrepareOpenTimelineImportRequest,
-	PrepareOpenTimelineImportResponse,
+import {EditorInternals} from '@remotion/sdk';
+import {
+	getOpenTimelineFrameRate,
+	type PrepareOpenTimelineImportRequest,
+	type PrepareOpenTimelineImportResponse,
 } from '@remotion/studio-shared';
 import type {
 	ChangeEventHandler,
@@ -50,14 +51,13 @@ import {CompositionEditFooter} from './CompositionEditFooter';
 import {CompositionIdField} from './CompositionIdField';
 import {DismissableModal} from './DismissableModal';
 import {getNewCompositionDefaults} from './get-new-composition-defaults';
-import {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
 import {InputAndValidationContainer} from './InputAndValidationContainer';
 import {InputDragger} from './InputDragger';
 import {NewCompDuration} from './NewCompDuration';
 import {RemotionInput} from './RemInput';
 import {ValidationMessage} from './ValidationMessage';
 
-const {sortItemsByCommitOrder} = CanvasInternals;
+const {sortItemsByCommitOrder} = EditorInternals;
 
 type ClientTimelineGenerator = typeof Codemods.generateOpenTimelineComposition;
 

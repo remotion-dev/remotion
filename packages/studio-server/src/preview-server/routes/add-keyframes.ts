@@ -10,11 +10,11 @@ import type {
 	KeyframeMutationResult,
 	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
+import {getHistoryKeyframeLabel} from '@remotion/studio-shared';
 import {captureJsxNodePaths} from '../../codemods/get-node-path-remappings';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
-	type SourceKeyframeUpdate,
 } from '../../codemods/update-keyframes/update-keyframes';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
@@ -26,7 +26,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
-import {getKeyframeMutationResults} from './get-keyframe-mutation-results';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -86,58 +89,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	}
 
 	return [...groups.values()];
-};
-
-const getUpdates = (
-	keyframes: readonly Pick<AddSequenceKeyframe, 'key' | 'frame' | 'value'>[],
-	paste: AddKeyframesRequest['paste'],
-): SourceKeyframeUpdate[] => {
-	if (paste !== null) {
-		return [
-			{
-				key: keyframes[0].key,
-				operation: {
-					type: 'paste',
-					keyframeDisplayOffset: paste.keyframeDisplayOffset,
-					keyframePlaybackRate: paste.keyframePlaybackRate,
-					easing: paste.easing,
-					keyframes: keyframes.map((keyframe) => ({
-						displayFrame: keyframe.frame,
-						value: JSON.parse(keyframe.value),
-					})),
-				},
-			},
-		];
-	}
-
-	return keyframes.map((keyframe) => ({
-		key: keyframe.key,
-		operation: {
-			type: 'add',
-			frame: keyframe.frame,
-			value: JSON.parse(keyframe.value),
-		},
-	}));
-};
-
-const getBatchDescription = ({
-	totalKeyframes,
-	firstKeyframe,
-}: {
-	readonly totalKeyframes: number;
-	readonly firstKeyframe: {readonly key: string; readonly frame: number};
-}) => {
-	if (totalKeyframes === 1) {
-		return {
-			undoMessage: `↩️  ${firstKeyframe.key} keyframe removed at frame ${firstKeyframe.frame}`,
-			redoMessage: `↪️  ${firstKeyframe.key} keyframe added at frame ${firstKeyframe.frame}`,
-		};
-	}
-
-	return {
-		undoMessage: `↩️  ${totalKeyframes} keyframes removed`,
-		redoMessage: `↪️  ${totalKeyframes} keyframes added`,
-	};
 };
 
 export const addKeyframes = ({
@@ -256,9 +207,7 @@ export const addKeyframes = ({
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
 		const originalNodes = captureJsxNodePaths(fileContents);
-		const targets: Parameters<
-			typeof getKeyframeMutationResults
-		>[0]['targets'][number][] = [];
+		const targets: KeyframeMutationTarget[] = [];
 
 		// Keyframe codemods may wrap a concise arrow in a return statement.
 		// JSX nodes remain in order, but their node paths can all change.
@@ -294,7 +243,10 @@ export const addKeyframes = ({
 				nodePath: currentPathFor(firstSequenceKeyframe.nodePath.nodePath),
 				schema: firstSequenceKeyframe.schema,
 				videoConfigValues: firstSequenceKeyframe.nodePath.videoConfigValues,
-				updates: getUpdates(keyframeGroup, paste),
+				updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+					keyframeGroup,
+					paste,
+				),
 			});
 			output = result.output;
 			targets.push({
@@ -340,7 +292,10 @@ export const addKeyframes = ({
 				schema: firstEffectKeyframe.schema,
 				videoConfigValues:
 					firstEffectKeyframe.sequenceNodePath.videoConfigValues,
-				updates: getUpdates(keyframeGroup, paste),
+				updates: CodemodsInternals.getKeyframeUpdatesForAddRequest(
+					keyframeGroup,
+					paste,
+				),
 			});
 			output = result.output;
 			targets.push({
@@ -408,12 +363,6 @@ export const addKeyframes = ({
 		});
 	}
 
-	const [firstKeyframe] =
-		sequenceKeyframes.length > 0 ? sequenceKeyframes : effectKeyframes;
-	if (!firstKeyframe) {
-		throw new Error('No keyframes were specified for adding');
-	}
-
 	const filesWithRemappings = snapshots
 		.filter((snapshot) => snapshot.nodePathRemappings.length > 0)
 		.map((snapshot) => ({
@@ -429,7 +378,7 @@ export const addKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description: getBatchDescription({totalKeyframes, firstKeyframe}),
+		actionLabel: `${getHistoryKeyframeLabel(totalKeyframes)} ${paste === null ? 'Addition' : 'Paste'}`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? // Dead code for now: sequence props and effect props cannot be selected

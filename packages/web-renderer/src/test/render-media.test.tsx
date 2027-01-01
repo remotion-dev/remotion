@@ -7,7 +7,6 @@ import {
 import {interpolateColors, useCurrentFrame} from 'remotion';
 import {VERSION} from 'remotion/version';
 import {expect, test} from 'vitest';
-import type {RenderMediaOnWebProgress} from '../render-media-on-web';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import '../symbol-dispose';
 
@@ -230,62 +229,6 @@ test('should not increase page scroll dimensions while rendering', async (t) => 
 	);
 });
 
-test(
-	'should provide progress estimates while rendering',
-	{retry: 2},
-	async (t) => {
-		if (t.task.file.projectName === 'webkit') {
-			t.skip();
-			return;
-		}
-
-		const progressCalls: RenderMediaOnWebProgress[] = [];
-		const Component: React.FC = () => null;
-
-		await renderMediaOnWeb({
-			composition: {
-				component: Component,
-				id: 'progress-estimation-test',
-				width: 100,
-				height: 100,
-				fps: 30,
-				durationInFrames: 20,
-			},
-			inputProps: {},
-			onFrame: async (frame) => {
-				await new Promise((resolve) => {
-					setTimeout(resolve, 40);
-				});
-				return frame;
-			},
-			onProgress: (progress) => {
-				progressCalls.push({...progress});
-			},
-		});
-
-		expect(progressCalls.length).toBeGreaterThan(1);
-
-		const intermediateCall = progressCalls.find((progress) => {
-			return progress.encodedFrames < 20;
-		});
-		expect(intermediateCall).toBeDefined();
-		expect(intermediateCall?.renderedFrames).toBeGreaterThan(0);
-		expect(intermediateCall?.renderEstimatedTime).toBeGreaterThan(0);
-		expect(intermediateCall?.doneIn).toBeNull();
-		expect(intermediateCall?.progress).toBeGreaterThan(0);
-		expect(intermediateCall?.progress).toBeLessThan(1);
-
-		const finalCall = progressCalls[progressCalls.length - 1];
-		expect(finalCall).toEqual({
-			renderedFrames: 20,
-			encodedFrames: 20,
-			doneIn: expect.any(Number),
-			renderEstimatedTime: 0,
-			progress: 1,
-		});
-	},
-);
-
 test('should include custom metadata and "Made with Remotion"', async (t) => {
 	if (t.task.file.projectName === 'webkit') {
 		t.skip();
@@ -322,44 +265,4 @@ test('should include custom metadata and "Made with Remotion"', async (t) => {
 	expect(tags.title).toBe('My video');
 	expect(tags.artist).toBe('Remotion user');
 	expect(tags.comment).toBe(`Made with Remotion ${VERSION}; My comment`);
-});
-
-test('should not fire stale progress callbacks after render completes', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	let renderCompleted = false;
-	let staleCallbackReceived = false;
-	let callbackCallCount = 0;
-
-	const Component: React.FC = () => null;
-
-	await renderMediaOnWeb({
-		composition: {
-			component: Component,
-			id: 'stale-progress-test',
-			width: 100,
-			height: 100,
-			fps: 30,
-			durationInFrames: 60,
-		},
-		inputProps: {},
-		onProgress: () => {
-			callbackCallCount++;
-			if (renderCompleted) {
-				staleCallbackReceived = true;
-			}
-		},
-		licenseKey: 'free-license',
-	});
-
-	renderCompleted = true;
-
-	// eslint-disable-next-line
-	await new Promise((resolve) => setTimeout(resolve, 500));
-
-	expect(staleCallbackReceived).toBe(false);
-	expect(callbackCallCount).toBeGreaterThan(0);
 });

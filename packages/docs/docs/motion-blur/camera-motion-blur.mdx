@@ -10,8 +10,8 @@ import {CameraMotionBlurExample} from '../../components/CameraMotionBlurExample/
 # &lt;CameraMotionBlur&gt;<AvailableFrom v="3.2.39" />
 
 ```twoslash include example
-const RainbowSquare: React.FC = () => <div></div>
-// - RainbowSquare
+const BuildingPhoto: React.FC = () => <div></div>
+// - BuildingPhoto
 ```
 
 The `<CameraMotionBlur>` produces natural looking motion blur similar to what would be produced by
@@ -73,7 +73,7 @@ Recommended values: 5-10.
 ## Example usage
 
 ```tsx twoslash
-// @include: example-RainbowSquare
+// @include: example-BuildingPhoto
 // ---cut---
 import {CameraMotionBlur} from '@remotion/motion-blur';
 import {AbsoluteFill} from 'remotion';
@@ -88,7 +88,7 @@ export const MyComposition = () => {
           alignItems: 'center',
         }}
       >
-        <RainbowSquare />
+        <BuildingPhoto />
       </AbsoluteFill>
     </CameraMotionBlur>
   );

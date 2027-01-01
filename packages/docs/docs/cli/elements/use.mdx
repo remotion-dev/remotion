@@ -40,7 +40,7 @@ A URL that returns a JSON payload created with [`createElementPayload()`](/docs/
 
 ### `--composition`
 
-The ID of the composition to add the Element to.
+<Options id="composition" />
 
 If your project has a single composition, it is used. Otherwise, the command lets you select a composition. In a non-interactive shell, it fails and lists the composition IDs.
 
@@ -48,23 +48,25 @@ The command finds compositions in the source code. It supports [`<Composition>`]
 
 ### `--element`
 
-The slug of the Element to install, if the page contains several Elements.
+<Options id="element" />
 
 ### `--yes`
 
-Installs without asking for confirmation. Use it in scripts and when an agent runs the command. Also available as `-y`.
+<Options id="yes" />
 
 In a non-interactive shell, the command fails if `--yes` is not passed.
 
 ### `--overwrite`
 
-Replaces the Element's `.element.tsx` file if it already exists with different contents. Without this flag, the command fails and does not change any files.
+<Options id="element-overwrite" />
 
 If the existing file has the same contents, it is reused.
 
 ### `--dry-run`<AvailableFrom v="4.0.543" />
 
-Previews the Element, composition, source files, dependencies, and assets without installing packages or writing files. Does not ask for confirmation.
+<Options id="dry-run" />
+
+The preview includes the selected Element and composition and skips the confirmation prompt.
 
 ### `--package-manager`<AvailableFrom v="4.0.543" />
 

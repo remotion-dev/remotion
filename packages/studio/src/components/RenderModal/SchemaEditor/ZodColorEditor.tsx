@@ -1,8 +1,8 @@
-import React, {useCallback, useMemo, useRef} from 'react';
+import React, {useContext, useCallback, useMemo, useRef} from 'react';
 import {ColorPicker} from '../../ColorPicker/ColorPicker';
 import {Row, Spacing} from '../../layout';
 import {RemotionInput} from '../../NewComposition/RemInput';
-import {Fieldset} from './Fieldset';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	zodSafeParse,
@@ -25,6 +25,7 @@ export const ZodColorEditor: React.FC<{
 	readonly onRemove: null | (() => void);
 	readonly mayPad: boolean;
 }> = ({jsonPath, value, setValue, schema, onRemove, mayPad}) => {
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const valueOnFocus = useRef(value);
 	const localValue = useMemo(
 		() => zodSafeParse(schema, value),
@@ -82,6 +83,7 @@ export const ZodColorEditor: React.FC<{
 			<div style={fullWidth}>
 				<Row align="center">
 					<ColorPicker
+						disabled={readOnly}
 						value={value}
 						status={status}
 						onChange={onPickerChange}
@@ -92,6 +94,7 @@ export const ZodColorEditor: React.FC<{
 					/>
 					<Spacing x={1} block />
 					<RemotionInput
+						readOnly={readOnly}
 						aria-label={jsonPath.join('.')}
 						value={value}
 						status={status}

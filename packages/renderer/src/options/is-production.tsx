@@ -8,13 +8,20 @@ export const isProductionOption = {
 	name: 'Is production',
 	addedIn: '4.0.409',
 	cliFlag,
-	description: () => (
-		<>
-			Pass <code>false</code> for a development render so it is not counted as a
-			billable render in your Remotion account. Defaults to <code>true</code>.
-			Only has an effect when a license key is provided.
-		</>
-	),
+	description: (mode) =>
+		mode === 'cli' ? (
+			<>
+				CLI renders report non-billable development usage by default, including
+				on Lambda and Cloud Run. Pass <code>--is-production</code> to report a
+				production render. Only has an effect when a license key is provided.
+			</>
+		) : (
+			<>
+				Pass <code>false</code> for a development render so it is not counted as
+				a billable render in your Remotion account. Defaults to{' '}
+				<code>true</code>. Only has an effect when a license key is provided.
+			</>
+		),
 	ssrName: 'isProduction' as const,
 	docLink: 'https://www.remotion.dev/docs/options/is-production',
 	getValue: ({commandLine}) => {

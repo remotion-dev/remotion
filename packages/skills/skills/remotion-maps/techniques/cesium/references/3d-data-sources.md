@@ -10,9 +10,7 @@ Use MapTiler for both layers:
 CesiumJS renders the layers. MapTiler supplies the data. Replace `YOUR_API_KEY` in
 both `api.maptiler.com` URLs in `../assets/CesiumFlythrough.tsx` with a MapTiler key.
 
-Create a key:
-
-- https://cloud.maptiler.com/account/keys/
+If the user needs a key, direct them to their [MapTiler account](https://cloud.maptiler.com/account/keys/).
 
 Official documentation:
 
@@ -26,12 +24,9 @@ with imagery. Disable the Cesium globe and do not add MapTiler terrain or satell
 Replace `YOUR_API_KEY` in the `tile.googleapis.com` URL in
 `../assets/CesiumFlythrough.tsx` with a Google Map Tiles API key.
 
-Create and configure a key:
-
-- https://developers.google.com/maps/documentation/tile/get-api-key
-
-Enable the Map Tiles API in a billing-enabled Google Cloud project and restrict the key to that API.
-The application restriction must permit the local headless Remotion request.
+If the user needs a key, ask them to enable the Map Tiles API in a billing-enabled Google Cloud project.
+They can create a key under **Google Maps Platform → Keys & Credentials** and restrict it to the Map Tiles API.
+The application restriction must allow requests from the local headless Remotion browser.
 
 Official documentation:
 

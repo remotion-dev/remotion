@@ -16,14 +16,17 @@ export const getMissedFramesForCodecs = async () => {
 		'video-testing-frame-accuracy',
 	);
 	const cases = [
-		{codec: 'webm', type: 'normal', left: 0, top: 0},
-		{codec: 'webm', type: 'offthread', left: 540, top: 0},
-		{codec: 'mp4', type: 'normal', left: 0, top: 540},
-		{codec: 'mp4', type: 'offthread', left: 540, top: 540},
+		{codec: 'webm', type: 'normal'},
+		{codec: 'webm', type: 'offthread'},
+		{codec: 'webm', type: 'codec'},
+		{codec: 'mp4', type: 'normal'},
+		{codec: 'mp4', type: 'offthread'},
+		{codec: 'mp4', type: 'codec'},
 	] as const;
 	const missedFrames = {
-		webm: {normal: 0, offthread: 0},
-		mp4: {normal: 0, offthread: 0},
+		webm: {normal: 0, offthread: 0, codec: 0},
+		mp4: {normal: 0, offthread: 0, codec: 0},
+		fractionalTrim: 0,
 	};
 
 	for (let frame = 0; frame < 100; frame++) {
@@ -42,7 +45,9 @@ export const getMissedFramesForCodecs = async () => {
 			.raw()
 			.toBuffer({resolveWithObject: true});
 
-		for (const {codec, type, left, top} of cases) {
+		for (const [index, {codec, type}] of cases.entries()) {
+			const left = (index % 3) * (info.width / 3);
+			const top = Math.floor(index / 3) * (info.height / 2);
 			const offset = (top * info.width + left) * info.channels;
 			const actualColor = {
 				red: data.readUInt8(offset),
@@ -58,48 +63,23 @@ export const getMissedFramesForCodecs = async () => {
 				`${filename} (${codec} ${type})`,
 			);
 		}
-	}
-	RenderInternals.deleteDirectory(outputPath);
 
-	return missedFrames;
-};
-
-export const getMissedFramesForMediaCodecs = async () => {
-	const outputPath = await saveSequenceInTempDir(
-		'video-testing-media-frame-accuracy',
-	);
-	const cases = [
-		{codec: 'webm', left: 0},
-		{codec: 'mp4', left: 540},
-	] as const;
-	const missedFrames = {webm: 0, mp4: 0};
-
-	for (let frame = 0; frame < 100; frame++) {
-		const expectedColor = {
-			red: selectColor('red', frame),
-			green: selectColor('green', frame),
-			blue: selectColor('blue', frame),
-		};
-		const paddedIndex = String(frame).padStart(2, '0');
-		const filename = path.join(outputPath, `element-${paddedIndex}.png`);
-		const {data, info} = await sharp(filename)
-			.raw()
-			.toBuffer({resolveWithObject: true});
-
-		for (const {codec, left} of cases) {
-			const offset = left * info.channels;
-			const actualColor = {
-				red: data.readUInt8(offset),
-				green: data.readUInt8(offset + 1),
-				blue: data.readUInt8(offset + 2),
-			};
-
-			missedFrames[codec] = missedFrameChecker(
-				expectedColor,
-				actualColor,
-				missedFrames[codec],
-				frame,
-				`${filename} (${codec})`,
+		if (frame === 0) {
+			const offset = (info.width - 1) * info.channels;
+			missedFrames.fractionalTrim = missedFrameChecker(
+				{
+					red: selectColor('red', 20),
+					green: selectColor('green', 20),
+					blue: selectColor('blue', 20),
+				},
+				{
+					red: data.readUInt8(offset),
+					green: data.readUInt8(offset + 1),
+					blue: data.readUInt8(offset + 2),
+				},
+				missedFrames.fractionalTrim,
+				20,
+				`${filename} (mp4 offthread fractional trim)`,
 			);
 		}
 	}
@@ -180,53 +160,6 @@ export const getMissedFramesWithTrimApplied = async (
 			filename,
 		);
 	}
-	RenderInternals.deleteDirectory(outputPath);
-
-	return missedFrames;
-};
-
-export const getMissedFramesWithFractionalTrimApplied = async () => {
-	const outputPath = await fs.promises.mkdtemp(
-		path.join(os.tmpdir(), 'remotion-'),
-	);
-	const filename = path.join(outputPath, 'fractional-trim.png');
-
-	await execa(
-		'node_modules/.bin/remotion',
-		[
-			'still',
-			'./build',
-			'video-testing-mp4-offthread',
-			filename,
-			'--frame',
-			'0',
-			'--props',
-			JSON.stringify({trimBefore: 20.75}),
-		],
-		{
-			cwd: path.join(process.cwd(), '..', 'example'),
-		},
-	);
-
-	const img = await sharp(filename).raw().toBuffer();
-	const actualColor = {
-		red: img.readUInt8(0),
-		green: img.readUInt8(1),
-		blue: img.readUInt8(2),
-	};
-	const expectedColor = {
-		red: selectColor('red', 20),
-		green: selectColor('green', 20),
-		blue: selectColor('blue', 20),
-	};
-
-	const missedFrames = missedFrameChecker(
-		expectedColor,
-		actualColor,
-		0,
-		20,
-		filename,
-	);
 	RenderInternals.deleteDirectory(outputPath);
 
 	return missedFrames;

@@ -1,9 +1,14 @@
 import type {CanvasContent} from 'remotion';
-import {getRoute} from '../helpers/url-state';
+import {getRoute, getSpecialTab} from '../helpers/url-state';
 
 export const deriveCanvasContentFromRoute = (
 	route: string,
 ): CanvasContent | null => {
+	const specialTab = getSpecialTab(route);
+	if (specialTab) {
+		return specialTab;
+	}
+
 	const substrings = route.split('/').filter(Boolean);
 
 	// CJK-named composition IDs are not automatically reselected after page refresh

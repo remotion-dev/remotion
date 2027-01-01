@@ -1,8 +1,9 @@
-import React, {createRef, useContext} from 'react';
+import React, {useContext} from 'react';
 import {Internals} from 'remotion';
 import {BLACK_ALPHA_50} from '../../helpers/colors';
 import {getXPositionOfItemInTimelineImperatively} from '../../helpers/get-left-of-timeline-slider';
 import {useTimelineInOutFramePosition} from '../../state/in-out';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 
 const areaHighlight: React.CSSProperties = {
@@ -14,10 +15,9 @@ const areaHighlight: React.CSSProperties = {
 	pointerEvents: 'none',
 };
 
-export const inMarkerAreaRef = createRef<HTMLDivElement>();
-export const outMarkerAreaRef = createRef<HTMLDivElement>();
-
 export const TimelineInOutPointer: React.FC = () => {
+	const {inMarkerAreaRef, outMarkerAreaRef} = useTimelineRefs();
+
 	const {inFrame, outFrame} = useTimelineInOutFramePosition();
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const timelineWidth = useContext(TimelineWidthContext);

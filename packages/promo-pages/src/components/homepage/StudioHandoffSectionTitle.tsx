@@ -14,15 +14,22 @@ export const StudioHandoffSectionTitle: React.FC<{
 			className="cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
 			style={{font: 'inherit', color: 'inherit'}}
 		>
-			<span
-				className="min-[900px]:text-[var(--handoff-label-color,var(--subtitle))]"
-				style={
-					{
-						'--handoff-label-color': `var(--make-videos-${mode}-color)`,
-					} as React.CSSProperties
-				}
-			>
-				Make videos
+			<span className="inline-grid min-[900px]:text-[var(--subtitle)]">
+				<span style={{gridArea: '1 / 1'}}>Make videos</span>
+				{/* Browsers repaint text on every frame of a color animation, but
+				    not while a layer's opacity animates. */}
+				<span
+					aria-hidden
+					data-handoff-highlight={mode}
+					className="hidden min-[900px]:block text-[var(--text-color)]"
+					style={{
+						gridArea: '1 / 1',
+						opacity: 0,
+						willChange: 'opacity',
+					}}
+				>
+					Make videos
+				</span>
 			</span>{' '}
 			<br className="hidden min-[900px]:block" />
 			{mode}

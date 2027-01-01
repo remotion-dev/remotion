@@ -74,6 +74,10 @@ export const getCachedMediaMetadata = (src: string) => {
 	return cache.get(src) ?? null;
 };
 
+export const getCachedMediaDurationInSeconds = (src: string) => {
+	return cache.get(src)?.duration ?? null;
+};
+
 const safeCall = async <T>(fn: () => Promise<T>): Promise<T | null> => {
 	try {
 		return await fn();
@@ -119,7 +123,12 @@ const acquireMetadataInput = (src: string) => {
 
 				return {
 					resource: createdInput,
-					dispose: () => createdInput.dispose(),
+					dispose: () =>
+						Internals.disposeMediabunnyInput(
+							createdInput,
+							'info',
+							'@remotion/studio',
+						),
 				};
 			},
 		});
@@ -310,43 +319,30 @@ export const getMediaMetadata = (
 	return request;
 };
 
-export const getRenderOutputVideoClock = async (
-	src: string,
-	signal: AbortSignal,
-) => {
-	const metadata = await getMediaMetadata(src);
-	const clock = getMediaPreviewClock(metadata);
-	const timing = clock.videoTiming;
-	if (
-		!metadata ||
-		!timing ||
-		timing.durationInFrames !== null ||
-		signal.aborted
-	)
-		return clock;
-
+export const probeMediaTracks = async (src: string) => {
 	const lease = acquireMetadataInput(src);
-	if (!lease) return clock;
-	signal.addEventListener('abort', lease.release, {once: true});
+	if (!lease) {
+		return null;
+	}
+
 	try {
-		const end = await safeCall(() =>
-			lease.getOrCreateValue('studio-output-video-end', async () => {
-				const track = await lease.resource.getPrimaryVideoTrack();
-				return track ? track.computeDuration({skipLiveWait: true}) : null;
-			}),
-		);
-		const durationInFrames = getVideoFrameCount(
-			end === null ? null : end - timing.startTime,
-			clock.fps,
-			timing.frameRateIsConstant,
-		);
-		if (durationInFrames === null || signal.aborted) return clock;
-		const updated = {...metadata, videoTiming: {...timing, durationInFrames}};
-		cache.set(src, updated);
-		writeMediaMetadataToPersistentCache({src, mediaMetadata: updated});
-		return getMediaPreviewClock(updated);
+		const tracks = await safeCall(() => lease.resource.getTracks());
+		if (!tracks) {
+			return null;
+		}
+
+		const assetType = tracks.some((track) => track.isVideoTrack())
+			? 'video'
+			: tracks.some((track) => track.isAudioTrack())
+				? 'audio'
+				: null;
+		if (assetType === null) {
+			return null;
+		}
+
+		// Keep the input alive so the metadata lookup can reuse the parsed tracks.
+		return {assetType, mediaMetadata: await getMediaMetadata(src)} as const;
 	} finally {
-		signal.removeEventListener('abort', lease.release);
 		lease.release();
 	}
 };

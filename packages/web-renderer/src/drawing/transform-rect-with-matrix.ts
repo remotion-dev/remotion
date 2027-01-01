@@ -17,6 +17,18 @@ export function transformDOMRect({
 	const transformedBottomLeft = bottomLeft.matrixTransform(matrix);
 	const transformedBottomRight = bottomRight.matrixTransform(matrix);
 
+	// A corner behind the viewer makes the projection unbounded
+	if (
+		[
+			transformedTopLeft,
+			transformedTopRight,
+			transformedBottomLeft,
+			transformedBottomRight,
+		].some((point) => point.w <= 0)
+	) {
+		return new DOMRect(-1e9, -1e9, 2e9, 2e9);
+	}
+
 	// Find the bounding box of the transformed points
 	const minX = Math.min(
 		transformedTopLeft.x / transformedTopLeft.w,

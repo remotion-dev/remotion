@@ -1,4 +1,3 @@
-// @ts-expect-error
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 import {
 	elementCategories,
@@ -7,13 +6,13 @@ import {
 } from './src/components/Elements/element-registry';
 
 const sidebars: SidebarsConfig = {
-	elementsSidebar: [
+	catalogSidebar: [
 		{
+			customProps: {catalogRoot: 'elements'},
 			type: 'category',
 			label: 'Elements',
 			className: 'elements-sidebar-root catalog-sidebar-root',
-			link: {type: 'doc', id: 'index'},
-			collapsible: false,
+			link: {type: 'doc', id: 'elements'},
 			items: [
 				...elementCategories.map(({category, label}) => ({
 					type: 'category' as const,
@@ -31,17 +30,6 @@ const sidebars: SidebarsConfig = {
 						.map(([slug]) => `${slug}/index`),
 				})),
 			],
-		},
-		{
-			type: 'html',
-			value: '<hr />',
-			className: 'catalog-sidebar-divider',
-			defaultStyle: true,
-		},
-		{
-			type: 'doc',
-			id: 'libraries',
-			className: 'catalog-sidebar-libraries',
 		},
 	],
 };

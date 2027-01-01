@@ -4,6 +4,7 @@ import {NoReactInternals} from 'remotion/no-react';
 export const DEFAULT_BUFFER_STATE_DELAY_IN_MILLISECONDS = 300;
 
 const defaultStudioRuntimeConfig: StudioRuntimeConfig = {
+	doubleClickAction: null,
 	highContrast: null,
 	preferredEffectBackend: null,
 	preservePitchOnPlayback: true,
@@ -22,7 +23,6 @@ const defaultStudioRuntimeConfig: StudioRuntimeConfig = {
 	keyboardShortcuts: null,
 	maxTimelineTracks: null,
 	publicLicenseKey: null,
-	canvasTabsEnabled: true,
 	configFileStudioSettings: null,
 };
 

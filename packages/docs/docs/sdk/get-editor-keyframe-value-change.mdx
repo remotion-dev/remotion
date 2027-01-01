@@ -1,0 +1,140 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-value-change.png
+title: getEditorKeyframeValueChange()
+crumb: '@remotion/sdk'
+---
+
+# getEditorKeyframeValueChange()
+
+Returns the change that sets the value of a keyframed prop at a frame: it replaces the keyframe at that frame, or adds one if there is none. Use it for a value field that edits the value at the playhead or at a selected keyframe.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="set-keyframe-opacity.ts"
+// @moduleResolution: bundler
+import {
+  getEditorKeyframeChangeOptimisticValue,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
+  type EditorController,
+  type EditorKeyframe,
+  type SequenceNodePathInfo,
+  type EditorLayer,
+} from '@remotion/sdk';
+import {
+  applyCodemodChanges,
+  updateNodeKeyframes,
+  type CodemodProject,
+} from '@remotion/codemods';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+declare const controller: EditorController;
+declare const nodePathInfo: SequenceNodePathInfo;
+declare const track: EditorLayer;
+declare const schema: InteractivitySchema;
+declare const propStatus: CanUpdateSequencePropStatus;
+declare const selectedKeyframe: EditorKeyframe;
+declare const project: CodemodProject;
+declare const applyProjectAndWaitForPreview: (project: CodemodProject) => Promise<void>;
+// ---cut---
+export const setKeyframeOpacity = async (value: number) => {
+  const change = getEditorKeyframeValueChange({
+    nodePathInfo,
+    effectIndex: null,
+    schema,
+    key: 'style.opacity',
+    propStatus,
+    sourceFrame: getEditorKeyframeSourceFrame({
+      track,
+      propStatus,
+      frame: selectedKeyframe.frame,
+    }),
+    value,
+  });
+  if (change === null) {
+    return;
+  }
+
+  const optimisticValue = getEditorKeyframeChangeOptimisticValue({propStatus, change});
+  if (optimisticValue !== null) {
+    controller.optimisticValues.set({
+      nodePathInfo: change.nodePathInfo,
+      effectIndex: change.effectIndex,
+      key: change.key,
+      value: optimisticValue,
+    });
+  }
+
+  try {
+    const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
+    const result = updateNodeKeyframes({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      updates: [{key: change.key, operation: change.operation}],
+      schema: change.schema,
+      videoConfig: videoConfigValues ?? undefined,
+    });
+    await applyProjectAndWaitForPreview(applyCodemodChanges(project, result.changes));
+  } finally {
+    controller.optimisticValues.clear(change.nodePathInfo);
+  }
+};
+```
+
+`selectedKeyframe` comes from [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes). Your editor implements `applyProjectAndWaitForPreview()` to apply the updated files and wait until the composition renders them. Keep the optimistic value until then; clear it if persistence fails.
+
+`videoConfig` lets the codemod find a keyframe that is written as an expression, such as `fps * 2`.
+
+## Parameters
+
+An object with the following properties:
+
+### nodePathInfo
+
+The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
+
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
+
+### schema
+
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
+
+### key
+
+The schema key of the prop in dot notation, for example `'style.opacity'`.
+
+### propStatus
+
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses). `null` or a status other than `'keyframed'` returns `null`.
+
+### sourceFrame
+
+The frame in the clock of the interpolation. Convert a composition frame, such as the playhead or the frame of a keyframe from [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes), with [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame). For [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio), pass the full layer as its `track` to map the keyframe back to the frame the callback receives. Editing one occurrence updates every loop that uses that keyframe.
+
+### value
+
+The new value. It is written as it is: a font weight of `'bold'` stays `'bold'`. Check that the value can be interpolated with the other keyframes before writing it, for example by interpolating the status of [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
+
+## Return value
+
+An `EditorKeyframeChange` whose `operation` is `{type: 'add', frame, value}`, or `null` if the prop is not keyframed. If a keyframe exists at `frame`, the operation replaces its value. Otherwise it adds a keyframe, and the new segment gets the easing of the segment that it splits. The other keyframes and the interpolation settings are kept.
+
+Pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above. For a parameter of an effect, persist it with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframes.ts)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
+- [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)

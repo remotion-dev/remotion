@@ -122,6 +122,7 @@ export const moveNodesIntoTrack = ({
 			ast,
 			element: createElement({
 				component: 'Sequence',
+				supportsTiming: true,
 				importPath: 'remotion',
 				props: {
 					from: timing.from,

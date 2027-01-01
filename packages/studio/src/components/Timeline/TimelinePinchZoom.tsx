@@ -8,11 +8,10 @@ import {
 	TimelineZoomImperativeContext,
 	type TimelineSetZoomOptions,
 } from '../../state/timeline-zoom';
-import {getCurrentDuration, getCurrentFrame} from './imperative-state';
-import {scrollableRef, timelineVerticalScroll} from './timeline-refs';
+import {useTimelineRefs} from './timeline-refs';
 import {
 	getFrameIncrementFromWidth,
-	getTimelineContentWidth,
+	getPlayheadSnapOffset,
 	viewportClientXToScrollContentX,
 } from './timeline-scroll-logic';
 
@@ -22,9 +21,6 @@ import {
  * 0.1 step after rounding in `clampTimelineZoom` (0.005 was too small at 1x).
  */
 const ZOOM_WHEEL_SENSITIVITY = 0.06;
-
-// A zoom gesture that starts this close to the playhead zooms around the playhead.
-const PLAYHEAD_SNAP_DISTANCE = 8;
 
 // Moving the mouse further than this ends a Cmd/Ctrl + wheel zoom gesture.
 const WHEEL_GESTURE_MOVE_TOLERANCE = 3;
@@ -45,28 +41,6 @@ type ZoomAnchor = {
 	offsetFromPointer: number;
 };
 
-const getZoomAnchor = (
-	clientX: number,
-	scrollEl: HTMLDivElement,
-): ZoomAnchor => {
-	const contentX = viewportClientXToScrollContentX({clientX, scrollEl});
-	const frameIncrement = getFrameIncrementFromWidth(
-		getCurrentDuration(),
-		getTimelineContentWidth(),
-	);
-	const playheadFrame = getCurrentFrame();
-	const playheadX = TIMELINE_PADDING + playheadFrame * frameIncrement;
-
-	if (Math.abs(playheadX - contentX) <= PLAYHEAD_SNAP_DISTANCE) {
-		return {frame: playheadFrame, offsetFromPointer: playheadX - contentX};
-	}
-
-	return {
-		frame: (contentX - TIMELINE_PADDING) / frameIncrement,
-		offsetFromPointer: 0,
-	};
-};
-
 const getAnchoredZoomOptions = (
 	anchor: ZoomAnchor,
 	clientX: number,
@@ -83,6 +57,40 @@ const getAnchoredZoomOptions = (
 };
 
 export const TimelinePinchZoom: FC = () => {
+	const {
+		getCurrentDuration,
+		getTimelineContentWidth,
+		getCurrentFrame,
+		scrollableRef,
+		timelineVerticalScroll,
+	} = useTimelineRefs();
+
+	const getZoomAnchor = useCallback(
+		(clientX: number, scrollEl: HTMLDivElement): ZoomAnchor => {
+			const contentX = viewportClientXToScrollContentX({clientX, scrollEl});
+			const frameIncrement = getFrameIncrementFromWidth(
+				getCurrentDuration(),
+				getTimelineContentWidth(),
+			);
+			const playheadFrame = getCurrentFrame();
+			const offsetFromPointer = getPlayheadSnapOffset({
+				contentX,
+				playheadFrame,
+				frameIncrement,
+			});
+
+			if (offsetFromPointer !== null) {
+				return {frame: playheadFrame, offsetFromPointer};
+			}
+
+			return {
+				frame: (contentX - TIMELINE_PADDING) / frameIncrement,
+				offsetFromPointer: 0,
+			};
+		},
+		[getCurrentFrame, getTimelineContentWidth, getCurrentDuration],
+	);
+
 	const isVideoComposition = useIsVideoComposition();
 	const videoConfig = Internals.useUnsafeVideoConfig();
 	const {getZoom, setZoom, beginZoom, endZoom} = useContext(
@@ -98,7 +106,7 @@ export const TimelinePinchZoom: FC = () => {
 				zoom: getZoom(compositionId),
 			});
 		},
-		[getZoom, videoConfig?.durationInFrames],
+		[getZoom, videoConfig?.durationInFrames, scrollableRef],
 	);
 
 	const pinchBaseZoomRef = useRef<number | null>(null);
@@ -211,7 +219,15 @@ export const TimelinePinchZoom: FC = () => {
 			endWheelGesture();
 			el.removeEventListener('wheel', onWheel);
 		};
-	}, [editorZoomGestures, isVideoComposition, videoConfig, setZoom]);
+	}, [
+		editorZoomGestures,
+		isVideoComposition,
+		videoConfig,
+		setZoom,
+		timelineVerticalScroll,
+		scrollableRef,
+		getZoomAnchor,
+	]);
 
 	const supportsWebKitPinch =
 		typeof window !== 'undefined' && 'GestureEvent' in window;
@@ -308,6 +324,9 @@ export const TimelinePinchZoom: FC = () => {
 		setZoom,
 		beginZoom,
 		endZoom,
+		timelineVerticalScroll,
+		scrollableRef,
+		getZoomAnchor,
 	]);
 
 	useEffect(() => {
@@ -420,6 +439,9 @@ export const TimelinePinchZoom: FC = () => {
 		setZoom,
 		beginZoom,
 		endZoom,
+		timelineVerticalScroll,
+		scrollableRef,
+		getZoomAnchor,
 	]);
 
 	return null;

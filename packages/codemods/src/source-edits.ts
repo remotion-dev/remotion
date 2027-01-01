@@ -157,7 +157,7 @@ export const getNodeEndIncludingSameLineComments = ({
 	}, nodeEnd);
 };
 
-const getLeadingFileHeaderEnd = ({
+export const getLeadingFileHeaderEnd = ({
 	ast,
 	input,
 	minimumOffset,
@@ -616,7 +616,7 @@ export const getInsertImportSourceEdits = ({
 					const styleNode =
 						ast.program.directives.at(-1) ?? ast.program.body.at(-1);
 					if (!styleNode?.loc) {
-						return ';';
+						return prettierConfigOverride?.semi === false ? '' : ';';
 					}
 
 					return input

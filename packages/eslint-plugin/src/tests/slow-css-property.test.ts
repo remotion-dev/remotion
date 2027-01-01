@@ -21,6 +21,11 @@ ruleTester.run('slow-css-property', rule, {
 		`<div className="font-bold text-lg" />`,
 		`<div className="border border-gray-300" />`,
 		`<div className={"text-blue-500"} />`,
+		// Destructured bindings are not style properties
+		`const pick = ({filter, boxShadow}) => [filter, boxShadow]`,
+		`const {filter: f} = props`,
+		`const {textShadow = 'none'} = props`,
+		`const {style: {filter}} = props`,
 	],
 	invalid: [
 		{

@@ -37,7 +37,7 @@ export const setInterpolatePaths = (interpolator: PathInterpolator): void => {
 	interpolatePaths = interpolator;
 };
 
-const easingToFn = ({
+export const easingToFn = ({
 	easing,
 	forceSpringAllowTail,
 }: {
@@ -204,6 +204,7 @@ export const interpolateKeyframedStatus = ({
 				extrapolateLeft: clamping.left,
 				extrapolateRight: clamping.right,
 				output: status.output,
+				outputType: status.outputType ?? undefined,
 				posterize: status.posterize,
 			},
 		);

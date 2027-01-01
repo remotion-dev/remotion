@@ -69,7 +69,7 @@ Apply [effects](/docs/effects/api) to the video frame after it has been drawn to
 
 ### `effectsOutputSize?`<AvailableFrom v="4.0.536" />
 
-An object with positive integer `width` and `height` values that sets the [effect resolution](/docs/effects/api#effect-resolution). This does not change the layout or the output dimensions.
+An object with positive integer `width` and `height` values that sets the [effect resolution](/docs/effects/output-size). This does not change the layout or the output dimensions.
 
 ### `cropLeft?`<AvailableFrom v="4.0.500" />
 
@@ -93,7 +93,11 @@ At which frame this clip should start relative to the parent timeline. Default i
 
 ### `durationInFrames?`<AvailableFrom v="4.0.446" />
 
-Selects this many source frames starting at `trimBefore`. The clip occupies `durationInFrames / playbackRate` frames on the parent timeline, or uses this range as its loop when `loop` is enabled. Same meaning as [`durationInFrames`](/docs/sequence#durationinframes) on [`<Sequence>`](/docs/sequence).
+Selects this many source frames starting at `trimBefore`.
+
+If [playback speed changes over time](/docs/speed-ramps), the clip ends when the sum of the speeds reaches the selected length.
+
+Enabling `loop` repeats that range.
 
 :::note
 You can still wrap `<Video>` in an outer [`<Sequence>`](/docs/sequence). Timing [cascades](/docs/sequence#cascading) like nested sequences.
@@ -260,6 +264,8 @@ Playing a video in reverse is not supported.
 Changing `playbackRate` also changes the audio pitch by default. Pass [`preservePitch={true}`](#preservepitch) to preserve the original pitch.
 :::
 
+Pass a callback to [change playback speed over time](/docs/speed-ramps). Return a positive, finite speed for each local frame. Changing a numeric value over time throws an error.
+
 ### `preservePitch?`<AvailableFrom v="4.0.538" />
 
 Preserves the audio pitch when changing [`playbackRate`](#playbackrate), including playback speed inherited from parent [`<Sequence>`](/docs/sequence#playbackrate) components. Defaults to `false`. Applies during preview, [server-side rendering](/docs/ssr), and [client-side rendering](/docs/client-side-rendering).
@@ -275,7 +281,7 @@ export const MyComposition = () => (
 
 The default retains the existing behavior of the Mediabunny and WebCodecs path: for example, `playbackRate={2}` doubles the pitch. Set `preservePitch={true}` to change speed without changing pitch. If you already compensate for speed with `toneFrequency`, remove that compensation when enabling `preservePitch` to avoid applying it twice.
 
-[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` and the authored playback speed constant for each asset during rendering.
+[`toneFrequency`](#tonefrequency) remains an independent pitch multiplier. For example, `toneFrequency={0.8}` lowers the pitch by 20% even when preserving pitch at a different speed. Keep `preservePitch` constant. When enabled, it automatically compensates for [changes in playback speed](/docs/speed-ramps).
 
 This prop controls speed changes authored in the composition. Pitch preservation for the Studio's viewing speed is controlled separately by [the Studio setting](/docs/options/preserve-pitch-on-playback), which defaults to `true`. In the [`<Player>`](/docs/player/player), use [its `preservePitch` prop](/docs/player/player#preservepitch), which defaults to `false`.
 
@@ -356,7 +362,7 @@ Sets the maximum size of frames output by [Mediabunny](/docs/mediabunny) in Stud
 
 For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video. A 640 × 360 video stays at 640 × 360. Without this prop, Mediabunny outputs frames at the video's original size.
 
-The `<canvas>` keeps its original dimensions and scales the frames up when drawing them. [`effects`](#effects) run at the canvas dimensions, while [`onVideoFrame`](#onvideoframe) receives the frames output by Mediabunny.
+The `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
 
 Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
 
@@ -375,7 +381,17 @@ export const MyComposition = () => {
 };
 ```
 
-Changing either limit recreates the preview player, so prefer a few fixed sizes over a value that changes on every resize. Passing a new object with the same limits does not recreate it.
+Changing a limit does not restart playback. While playing, the new size applies to the frames decoded from then on. While paused, the current frame is decoded again at the new size.
+
+### `pauseWhenBuffering?`<AvailableFrom v="4.0.548" />
+
+Whether the Player enters the [buffering state](/docs/player/buffer-state) while this video cannot show the current frame in Studio and Player previews. Default: `true`.
+
+If set to `false`, playback continues while the video loads. When the video falls behind playback, for example because it was mounted while playing or because playback jumped to a point between keyframes, it starts decoding at the playhead and keeps decoding forward as playback moves on, instead of starting over at each new frame. It draws nothing until it has caught up with playback, then continues in sync. A decoder that cannot decode faster than playback does not catch up and keeps showing its last frame.
+
+This is useful when something else covers the video until it is ready, such as a lower-resolution copy of the same footage. The prop can change while the video is mounted. Setting it back to `true` resumes buffering.
+
+Rendering is not affected.
 
 ### `loop?`
 
@@ -399,13 +415,18 @@ When a video ends (and `loop` is not set), the last frame of the video remains v
 This matches the behavior of [`<Html5Video>`](/docs/html5-video#loop).
 :::
 
+### `loopBehavior?`<AvailableFrom v="4.0.551" />
+
+Sets the frame passed to [`playbackRate`](#playbackrate), [`toneFrequency`](#tonefrequency) and [`volume`](#volume) callbacks when the clip loops.
+
+- `"repeat"` (default) restarts the callbacks at frame 0 on each pass.
+- `"extend"` keeps the callback frame increasing across passes.
+
+Keep this prop constant. Numeric values are unaffected.
+
 ### `loopVolumeCurveBehavior?`<AvailableFrom v="4.0.354" />
 
-This prop only applies to [`volume`](#volume) callbacks, which are no longer recommended.
-
-When [`loop`](#loop) is enabled, `"repeat"` (default) resets the callback frame to `0` on each iteration, while `"extend"` keeps it increasing across iterations.
-
-It has no effect on numeric `volume` values, including `volume={interpolate(frame, ...)}`.
+The original name for [`loopBehavior`](#loopbehavior). It also applies to [speed and pitch callbacks](/docs/speed-ramps#loop-behavior). Pass only one of the two props.
 
 ### `logLevel?`
 
@@ -425,9 +446,35 @@ Customize the [number of retries](/docs/delay-render#retrying) of the [`delayRen
 
 ### `onVideoFrame?`
 
-A callback function that gets called when a frame is extracted from the video.  
-Useful for [video manipulation](/docs/videos/video-manipulation).
-The callback is called with a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource) object, more specifically, either an `ImageBitmap` or a `VideoFrame`.
+Called with the extracted frame as a [`CanvasImageSource`](https://developer.mozilla.org/en-US/docs/Web/API/CanvasImageSource). Useful for [video manipulation](/docs/videos/video-manipulation).
+
+#### Frame metadata<AvailableFrom v="4.0.552" />
+
+During scrubbing, [`useCurrentFrame()`](/docs/use-current-frame) can advance before the video paints the next frame.
+Use the second argument of `onVideoFrame` to keep a crop or transform in sync with the visible picture.
+
+```ts twoslash title="on-video-frame.ts"
+import type {OnVideoFrame} from '@remotion/media';
+
+export const onVideoFrame: OnVideoFrame = (frame, {localFrame, mediaTime}) => {
+  console.log(`Local frame ${localFrame} at ${mediaTime}s in the source`, frame);
+};
+```
+
+##### `localFrame`
+
+The frame relative to the start of `<Video>`, before applying its [`trimBefore`](#trimbefore), [`playbackRate`](#playbackrate) or [`loop`](#loop).
+It keeps increasing across video loops and can be fractional if a parent [`<Sequence>`](/docs/sequence) changes the playback rate.
+
+If preview falls back to [`<Html5Video>`](/docs/html5-video), `localFrame` reflects the playhead when the browser reports the frame.
+
+##### `mediaTime`
+
+The requested position in the source video in seconds, accounting for trimming, playback rate and looping.
+For example, at 30 fps with `trimBefore={30}` and `playbackRate={2}`, local frame 15 corresponds to 2 seconds in the source.
+
+If the requested time falls between two source frames, `mediaTime` can differ from the timestamp of the decoded frame.
+When preview falls back to [`<Html5Video>`](/docs/html5-video), `mediaTime` comes from the browser.
 
 ### `audioStreamIndex?`
 
@@ -498,7 +545,7 @@ Accepts a number between `0.01` and `2`, where `1` represents the original pitch
 
 A `toneFrequency` of 0.5 would lower the pitch by half, and a `toneFrequency` of `1.5` would increase the pitch by 50%.
 
-The value must stay constant for each audio or video asset. Animating or keyframing `toneFrequency` is not supported.
+Pass a callback to [change pitch over time](/docs/speed-ramps#change-pitch-independently). Each return value must be between `0.01` and `2`. Like `volume`, the callback can receive a [fractional local frame](/docs/speed-ramps#loop-behavior). Keep numeric values constant.
 
 Works during preview and server-side rendering. [Client-side rendering](/docs/client-side-rendering/) is supported from v4.0.523.
 

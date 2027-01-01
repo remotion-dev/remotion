@@ -1,6 +1,8 @@
 import type {ErrorRecord} from './react-overlay/listen-to-runtime-errors';
 
 type CurrentError = {
+	readonly panelId: string | null;
+	readonly tabId: string | null;
 	readonly error: Error;
 	readonly symbolication: Promise<ErrorRecord | null>;
 };
@@ -24,6 +26,4 @@ export const registerCurrentError = (error: CurrentError) => {
 	};
 };
 
-export const getCurrentError = (): CurrentError | null => {
-	return window.remotion_currentErrors?.[0] ?? null;
-};
+export const getCurrentErrors = () => window.remotion_currentErrors ?? [];

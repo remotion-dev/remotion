@@ -21,8 +21,3 @@ export const selectOptimisticEffects = (
 	items: readonly EffectSelection[],
 	reveal: boolean,
 ) => selectEffects?.(items, reveal);
-export const selectOptimisticEffect = (
-	nodePathInfo: SequenceNodePathInfo,
-	id: string,
-	reveal: boolean,
-) => selectOptimisticEffects([{nodePathInfo, id}], reveal);

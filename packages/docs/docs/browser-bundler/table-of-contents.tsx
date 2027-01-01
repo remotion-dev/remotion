@@ -22,10 +22,6 @@ export const TableOfContents: React.FC = () => {
 					<strong>getBrowserComposition()</strong>
 					<div>Resolve a registered composition for playback</div>
 				</TOCItem>
-				<TOCItem link="/docs/browser-bundler/create-browser-composition-observer">
-					<strong>createBrowserCompositionObserver()</strong>
-					<div>Keep composition registration mounted across live edits</div>
-				</TOCItem>
 			</Grid>
 		</div>
 	);

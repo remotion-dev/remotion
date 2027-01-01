@@ -23,14 +23,22 @@ import {acquireSharedInput} from './get-shared-input';
 import {calculateEndTime, getTimeInSeconds} from './get-time-in-seconds';
 import {resolveAudioTrack} from './helpers/resolve-audio-track';
 import {isNetworkError} from './is-type-of-error';
+import type {MediaTiming} from './media-timing';
 import type {Nonce, NonceManager} from './nonce-manager';
 import {makeNonceManager} from './nonce-manager';
 import {PremountAwareDelayPlayback} from './premount-aware-delay-playback';
 import type {MediaRequestInit} from './request-init';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 import type {VideoIteratorManager} from './video-iterator-manager';
-import {videoIteratorManager} from './video-iterator-manager';
-import type {MaxCanvasSinkFrameSize} from './video/props';
+import {
+	isSequentialMediaTimeAdvance,
+	videoIteratorManager,
+} from './video-iterator-manager';
+import type {
+	MaxCanvasSinkFrameSize,
+	OnVideoFrame,
+	VideoFrameMetadata,
+} from './video/props';
 
 export type MediaPlayerInitResult =
 	| {type: 'success'; durationInSeconds: number}
@@ -44,8 +52,6 @@ export type MediaPlayerInitResult =
 export type MediaSeekIntent =
 	| {readonly revision: number; readonly playing: boolean}
 	// An internal resync after media configuration changes, not a timeline seek.
-	// Invalidate the satisfied revision so the next video request cannot be
-	// mistaken for continuous playback. This does not always restart the iterator.
 	| 'discontinuity'
 	| null;
 
@@ -59,6 +65,7 @@ export class MediaPlayer {
 
 	private src: string;
 	private logLevel: LogLevel;
+	private ramp: MediaTiming | null;
 	private playbackRate: number;
 	private toneFrequency: number;
 	private globalPlaybackRate: number;
@@ -70,14 +77,16 @@ export class MediaPlayer {
 	private muted = false;
 	private volume = 1;
 	private audioInitialized = false;
+	private deferredAudioError: Error | null = null;
 	videoIteratorManager: VideoIteratorManager | null = null;
 
 	private playing = false;
 	private isPremounting: boolean;
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
-	private lastSeekIntent: MediaSeekIntent = null;
-	private satisfiedSeekRevision: number | null = null;
+	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
+	private satisfiedSeekRevision = 0;
+	private seekRevision = 0;
 	private loop = false;
 	private fps: number;
 
@@ -92,8 +101,8 @@ export class MediaPlayer {
 
 	private nonceManager: NonceManager;
 
-	private onVideoFrameCallback: null | ((frame: CanvasImageSource) => void) =
-		null;
+	private onVideoFrameCallback: OnVideoFrame | null = null;
+	private getLocalFrame: (() => number) | null;
 
 	private onCanvasUpdated: ((canvas: HTMLCanvasElement) => void) | null = null;
 
@@ -104,6 +113,8 @@ export class MediaPlayer {
 	) => EffectChainState | null;
 
 	private maxCanvasSinkFrameSize: MaxCanvasSinkFrameSize | null;
+	private pauseWhenBuffering: boolean;
+	private catchUpOnStart: boolean;
 
 	private initializationPromise: Promise<MediaPlayerInitResult> | null = null;
 
@@ -113,6 +124,7 @@ export class MediaPlayer {
 	private onError: ((error: Error) => void) | null;
 
 	constructor({
+		ramp,
 		canvas,
 		src,
 		logLevel,
@@ -131,6 +143,7 @@ export class MediaPlayer {
 		isPostmounting,
 		durationInFrames,
 		onVideoFrameCallback,
+		getLocalFrame,
 		playing,
 		sequenceOffset,
 		credentials,
@@ -139,6 +152,8 @@ export class MediaPlayer {
 		getEffects,
 		getEffectChainState,
 		maxCanvasSinkFrameSize,
+		pauseWhenBuffering,
+		catchUpOnStart,
 		onError,
 	}: {
 		canvas: HTMLCanvasElement | OffscreenCanvas | null;
@@ -148,6 +163,7 @@ export class MediaPlayer {
 		loop: boolean;
 		trimBefore: number | undefined;
 		trimAfter: number | undefined;
+		ramp: MediaTiming | null;
 		playbackRate: number;
 		toneFrequency: number;
 		globalPlaybackRate: number;
@@ -158,7 +174,8 @@ export class MediaPlayer {
 		isPremounting: boolean;
 		isPostmounting: boolean;
 		durationInFrames: number;
-		onVideoFrameCallback: null | ((frame: CanvasImageSource) => void);
+		onVideoFrameCallback: OnVideoFrame | null;
+		getLocalFrame: (() => number) | null;
 		playing: boolean;
 		sequenceOffset: number;
 		credentials: RequestCredentials | undefined;
@@ -170,12 +187,15 @@ export class MediaPlayer {
 			height: number,
 		) => EffectChainState | null;
 		maxCanvasSinkFrameSize: MaxCanvasSinkFrameSize | null;
+		pauseWhenBuffering: boolean;
+		catchUpOnStart: boolean | null;
 		onError: ((error: Error) => void) | null;
 	}) {
 		this.canvas = canvas ?? null;
 		this.src = src;
 		this.logLevel = logLevel;
 		this.sharedAudioContext = sharedAudioContext;
+		this.ramp = ramp;
 		this.playbackRate = playbackRate;
 		this.toneFrequency = toneFrequency;
 		this.globalPlaybackRate = globalPlaybackRate;
@@ -185,14 +205,18 @@ export class MediaPlayer {
 		this.audioStreamIndex = audioStreamIndex;
 		this.fps = fps;
 		this.debugOverlay = debugOverlay;
+		this.pauseWhenBuffering = pauseWhenBuffering;
+		this.catchUpOnStart = catchUpOnStart ?? false;
 		this.premountAwareDelayPlayback = new PremountAwareDelayPlayback({
 			bufferState,
 			isPremounting,
 			isPostmounting,
+			pauseWhenBuffering,
 		});
 		this.sequenceDurationInFrames = durationInFrames;
 		this.nonceManager = makeNonceManager();
 		this.onVideoFrameCallback = onVideoFrameCallback;
+		this.getLocalFrame = getLocalFrame;
 		this.playing = playing;
 		this.isPremounting = isPremounting;
 		this.isPostmounting = isPostmounting;
@@ -259,11 +283,16 @@ export class MediaPlayer {
 		startTimeUnresolved: number,
 		initialMuted: boolean,
 		initialVolume: number,
+		initialTimelineRevision: number | null,
 	): Promise<MediaPlayerInitResult> {
 		this.muted = initialMuted;
 		this.volume = initialVolume;
 		this.lastRequestedTime = startTimeUnresolved;
-		const promise = this._initialize(startTimeUnresolved);
+		this.lastTimelineSeek =
+			initialTimelineRevision === null
+				? null
+				: {revision: initialTimelineRevision, playing: this.playing};
+		const promise = this._initialize(startTimeUnresolved, this.seekRevision);
 		this.initializationPromise = promise;
 		this.seekPromiseChain = promise;
 		return promise;
@@ -277,7 +306,7 @@ export class MediaPlayer {
 		// Cap at the media time corresponding to the end of the sequence
 		return (
 			(this.sequenceDurationInFrames / this.fps) * this.playbackRate +
-			this.getStartTime()
+			(this.ramp ? 0 : this.getStartTime())
 		);
 	}
 
@@ -297,6 +326,7 @@ export class MediaPlayer {
 	}
 
 	private getLoopSegmentMediaEndTimestamp(): number {
+		if (this.ramp) return this.getMediaEndTimestamp();
 		return Math.min(
 			this.getMediaEndTimestamp(),
 			this.getSequenceEndTimestamp(),
@@ -311,7 +341,8 @@ export class MediaPlayer {
 			return null;
 		}
 
-		using _ = this.delayPlaybackHandleIfNotPremounting();
+		using _ =
+			this.volume > 0 ? this.delayPlaybackHandleIfNotPremounting() : null;
 		const [videoTrack, audioTracks] = await Promise.all([
 			this.input.getPrimaryVideoTrack(),
 			this.input.getAudioTracks(),
@@ -370,15 +401,20 @@ export class MediaPlayer {
 		}
 
 		if (!canDecode) {
-			return {
-				type: 'cannot-decode',
-				error: new Error(
-					`Cannot decode audio track ${audioTrack.id} (${audioTrack.codec ?? 'unknown codec'}) in ${this.src}.`,
-				),
-			};
+			const error = new Error(
+				`Cannot decode audio track ${audioTrack.id} (${audioTrack.codec ?? 'unknown codec'}) in ${this.src}.`,
+			);
+			if (this.volume <= 0) {
+				this.audioInitialized = true;
+				this.deferredAudioError = error;
+				return null;
+			}
+
+			return {type: 'cannot-decode', error};
 		}
 
 		this.audioIteratorManager = audioIteratorManager({
+			getTiming: () => this.ramp,
 			audioTrack,
 			delayPlaybackHandleIfNotPremounting:
 				this.delayPlaybackHandleIfNotPremounting,
@@ -391,7 +427,16 @@ export class MediaPlayer {
 			initialVolume: this.volume,
 			toneFrequency: this.toneFrequency,
 			drawDebugOverlay: this.drawDebugOverlay,
-			onError: (error) => this.reportTerminalError(error),
+			onError: (error) => {
+				if (!this.muted && this.volume > 0) {
+					this.reportTerminalError(error);
+					return;
+				}
+
+				this.audioIteratorManager?.dispose();
+				this.audioIteratorManager = null;
+				this.deferredAudioError = error;
+			},
 			getSequenceDurationInSeconds: () => this.getSequenceDurationInSeconds(),
 		});
 		this.audioInitialized = true;
@@ -400,7 +445,9 @@ export class MediaPlayer {
 
 	private async _initialize(
 		startTimeUnresolved: number,
+		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
+		const localFrame = this.getLocalFrame?.() ?? startTimeUnresolved * this.fps;
 		using _ = this.delayPlaybackHandleIfNotPremounting();
 		try {
 			if (this.isDisposalError()) {
@@ -490,6 +537,11 @@ export class MediaPlayer {
 					getEffects: this.getEffects,
 					getEffectChainState: this.getEffectChainState,
 					maxCanvasSinkFrameSize: this.maxCanvasSinkFrameSize,
+					// Catching up moves forward; reverse playback keeps the normal path.
+					getCatchesUp: () =>
+						!this.pauseWhenBuffering &&
+						this.playbackRate * this.globalPlaybackRate > 0,
+					getIsPlaying: () => this.playing,
 				});
 				this.videoIteratorManager.setCanvasUpdateCallback(this.onCanvasUpdated);
 			}
@@ -517,7 +569,7 @@ export class MediaPlayer {
 						? this.audioIteratorManager.startAudioIterator({
 								nonce,
 								playbackRate: this.playbackRate * this.globalPlaybackRate,
-								startFromSecond: startTime,
+								startFromSecond: this.ramp ? startTimeUnresolved : startTime,
 								unloopedStartFromSecond: startTimeUnresolved,
 								scheduleAudioNode: this.scheduleAudioNode,
 								getTargetTime: this.getTargetTime,
@@ -529,9 +581,16 @@ export class MediaPlayer {
 									this.sharedAudioContext!.audioContext.currentTime,
 							})
 						: Promise.resolve(),
-					this.videoIteratorManager
-						? this.videoIteratorManager.startVideoIterator(startTime, nonce)
-						: Promise.resolve(),
+					this.videoIteratorManager?.startVideoIterator({
+						time: startTime,
+						localFrame,
+						nonce,
+						seekRevision,
+						catchUp:
+							(this.playing || this.catchUpOnStart) &&
+							!this.pauseWhenBuffering &&
+							this.playbackRate * this.globalPlaybackRate > 0,
+					}),
 				]);
 			} catch (error) {
 				if (this.isDisposalError()) {
@@ -578,18 +637,22 @@ export class MediaPlayer {
 	private seekToWithQueue = async (
 		newTime: number,
 		unloopedNewTime: number,
-		intent: MediaSeekIntent,
+		continuesPlayback: boolean,
 	) => {
+		const localFrame = this.getLocalFrame?.() ?? unloopedNewTime * this.fps;
 		const nonce = this.nonceManager.createAsyncOperation();
-		await this.seekPromiseChain;
-
-		this.seekPromiseChain = this.seekToDoNotCallDirectly(
-			newTime,
-			unloopedNewTime,
-			nonce,
-			intent,
+		this.videoIteratorManager?.cancelStaleEffect(false);
+		const seek = this.seekPromiseChain.then(() =>
+			this.seekToDoNotCallDirectly(
+				newTime,
+				unloopedNewTime,
+				localFrame,
+				nonce,
+				continuesPlayback,
+			),
 		);
-		await this.seekPromiseChain;
+		this.seekPromiseChain = seek;
+		await seek;
 	};
 
 	public async seekTo(time: number, intent: MediaSeekIntent): Promise<void> {
@@ -603,21 +666,57 @@ export class MediaPlayer {
 			throw new Error(`should have asserted that the time is not null`);
 		}
 
-		this.lastSeekIntent = intent;
-		this.lastRequestedTime = time;
-		if (intent === 'discontinuity') {
-			// A mapping change may supersede a queued timeline request.
-			this.satisfiedSeekRevision = null;
+		const continuesPlayback =
+			intent === null
+				? isSequentialMediaTimeAdvance({
+						previousTime: this.lastRequestedTime,
+						newTime: time,
+						isPlaying: this.playing,
+						// These times are timeline seconds, before the clip playback rate is applied.
+						playbackRate: Math.max(
+							1,
+							Math.ceil(Math.abs(this.globalPlaybackRate)),
+						),
+						fps: this.fps,
+					})
+				: intent !== 'discontinuity' &&
+					intent.playing &&
+					intent.revision === this.lastTimelineSeek?.revision &&
+					time >= this.lastRequestedTime;
+		if (
+			!continuesPlayback &&
+			!this.videoIteratorManager?.retainPendingFrame(newTime)
+		) {
+			this.videoIteratorManager?.cancelPendingFrameWait(
+				intent !== 'discontinuity' &&
+					(!this.playing || this.globalPlaybackRate < 0),
+			);
 		}
 
-		await this.seekToWithQueue(newTime, time, intent);
+		this.lastRequestedTime = time;
+		if (intent === 'discontinuity') {
+			this.seekRevision++;
+		} else {
+			if (
+				intent === null
+					? !continuesPlayback
+					: intent.revision !== this.lastTimelineSeek?.revision
+			) {
+				this.seekRevision++;
+			}
+
+			this.lastTimelineSeek = intent;
+		}
+
+		await this.seekToWithQueue(newTime, time, continuesPlayback);
 	}
 
 	private async seekToDoNotCallDirectly(
 		newTime: number,
 		unloopedNewTime: number,
+		localFrame: number,
 		nonce: Nonce,
-		intent: MediaSeekIntent,
+		continuesPlayback: boolean,
 	): Promise<void> {
 		if (nonce.isStale() || this.terminalError || this.isDisposalError()) {
 			return;
@@ -644,19 +743,17 @@ export class MediaPlayer {
 			await Promise.all([
 				this.videoIteratorManager?.seek({
 					newTime,
+					localFrame,
 					nonce,
 					fps: this.fps,
-					playbackRate: this.playbackRate,
 					isPlaying: this.playing,
 					continuousPlayback:
-						intent === null
-							? null
-							: intent !== 'discontinuity' &&
-								intent.playing &&
-								intent.revision === this.satisfiedSeekRevision,
+						continuesPlayback &&
+						this.seekRevision === this.satisfiedSeekRevision,
+					seekRevision: this.seekRevision,
 				}),
 				this.audioIteratorManager?.seek({
-					newTime,
+					newTime: this.ramp ? unloopedNewTime : newTime,
 					unloopedNewTime,
 					nonce,
 					playbackRate: this.playbackRate * this.globalPlaybackRate,
@@ -674,9 +771,9 @@ export class MediaPlayer {
 						this.sharedAudioContext!.audioContext.currentTime,
 				}),
 			]);
-			// Superseded work must not consume an explicit seek boundary.
-			if (!nonce.isStale() && intent !== null && intent !== 'discontinuity') {
-				this.satisfiedSeekRevision = intent.revision;
+			// A tick queued after a superseded seek must still perform that seek.
+			if (!nonce.isStale()) {
+				this.satisfiedSeekRevision = this.seekRevision;
 			}
 		} catch (error) {
 			if (this.isDisposalError()) {
@@ -688,6 +785,26 @@ export class MediaPlayer {
 			// an exhausted iterator and displaying its last frame indefinitely.
 			this.reportTerminalError(error as Error);
 		}
+	}
+
+	public prefetchVideoFrame(time: number): void {
+		// Let the current seek claim its samples before advancing the queue.
+		const pending = this.seekPromiseChain;
+		pending
+			.then(() => {
+				if (
+					pending !== this.seekPromiseChain ||
+					this.isDisposalError() ||
+					!this.playing ||
+					this.videoIteratorManager?.isCatchingUp() ||
+					time >= this.getMediaEndTimestamp()
+				) {
+					return;
+				}
+
+				this.videoIteratorManager?.getVideoFrameIterator()?.prefetch(time);
+			})
+			.catch((error) => this.reportTerminalError(error));
 	}
 
 	public play(): void {
@@ -704,31 +821,57 @@ export class MediaPlayer {
 		return this.premountAwareDelayPlayback.createHandle();
 	};
 
-	public pause(): void {
+	public pause(mediaPlayerReady: boolean): void {
 		if (!this.playing) {
 			return;
 		}
 
 		this.playing = false;
+		this.videoIteratorManager?.getVideoFrameIterator()?.stopPrefetch();
 		this.drawDebugOverlay();
-	}
-
-	public setMuted(muted: boolean): void {
-		this.muted = muted;
-		this.audioIteratorManager?.setMuted(muted);
-		if (!muted && !this.audioInitialized && this.sharedAudioContext) {
-			this.seekTo(this.lastRequestedTime, this.lastSeekIntent).catch((error) =>
-				this.reportTerminalError(error),
+		// During initialization the first ready seek supplies the latest time.
+		// Once ready, a same-frame pause needs its own seek while catching up.
+		if (mediaPlayerReady && this.videoIteratorManager?.isCatchingUp()) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
 			);
 		}
 	}
 
-	public setVolume(volume: number): void {
+	public setAudioState(muted: boolean, volume: number): void {
+		const wasMuted = this.muted;
+		this.muted = muted;
 		this.volume = volume;
-		this.audioIteratorManager?.setVolume(volume);
+		this.audioIteratorManager?.setAudioState(muted, volume);
+
+		if (!muted && volume > 0 && this.deferredAudioError) {
+			const error = this.deferredAudioError;
+			this.deferredAudioError = null;
+			this.reportTerminalError(error);
+			return;
+		}
+
+		if (
+			wasMuted &&
+			!muted &&
+			!this.audioInitialized &&
+			this.sharedAudioContext
+		) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
+		}
 	}
 
 	private getTrimmedTime(unloopedTimeInSeconds: number): number | null {
+		if (this.ramp) {
+			const {sourceFrame} = this.ramp.positionAt(
+				unloopedTimeInSeconds * this.fps,
+				this.totalDuration ?? null,
+			);
+			return this.getStartTime() + sourceFrame / this.fps;
+		}
+
 		return getTimeInSeconds({
 			unloopedTimeInSeconds,
 			playbackRate: this.playbackRate,
@@ -755,6 +898,29 @@ export class MediaPlayer {
 		}
 	}
 
+	public setMaxCanvasSinkFrameSize(
+		size: MaxCanvasSinkFrameSize | null,
+		isTimelinePlaying: boolean,
+	): void {
+		if (
+			size?.width === this.maxCanvasSinkFrameSize?.width &&
+			size?.height === this.maxCanvasSinkFrameSize?.height
+		) {
+			return;
+		}
+
+		this.maxCanvasSinkFrameSize = size;
+		this.videoIteratorManager?.setMaxCanvasSinkFrameSize(
+			size,
+			!isTimelinePlaying,
+		);
+		if (!isTimelinePlaying) {
+			this.seekTo(this.lastRequestedTime, this.lastTimelineSeek).catch(
+				(error) => this.reportTerminalError(error),
+			);
+		}
+	}
+
 	public setDebugOverlay(debugOverlay: boolean): void {
 		this.debugOverlay = debugOverlay;
 	}
@@ -762,11 +928,51 @@ export class MediaPlayer {
 	public async setPlaybackRate(
 		rate: number,
 		unloopedTimeInSeconds: number,
+		ramp: MediaTiming | null,
 	): Promise<void> {
+		const previous = this.ramp;
 		const previousRate = this.playbackRate;
+		this.ramp = ramp;
+		this.playbackRate = rate;
+		let changed = previousRate !== rate || Boolean(previous) !== Boolean(ramp);
+		if (previous && ramp && previous !== ramp) {
+			// A new inline callback need not invalidate the already queued audio.
+			// Compare its actual windows and use the new callback for future reads.
+			const until =
+				this.audioIteratorManager
+					?.getAudioBufferIterator()
+					?.guessNextTimestamp() ?? unloopedTimeInSeconds;
+			const duration = this.totalDuration ?? null;
+			const first = unloopedTimeInSeconds * this.fps;
+			const end = Math.min(
+				previous.durationInFrames,
+				ramp.durationInFrames,
+				Math.max(first + 1, until * this.fps),
+			);
+			for (let frame = first; frame < end; frame++) {
+				const length = Math.min(1, end - frame);
+				const request = {output: frame, length, duration, includeAudio: true};
+				const before = previous.getWindows(request);
+				const after = ramp.getWindows(request);
+				if (
+					before.length !== after.length ||
+					before.some(
+						(part, i) =>
+							part.position !== after[i].position ||
+							part.restart !== after[i].restart ||
+							part.start !== after[i].start ||
+							part.length !== after[i].length ||
+							part.playbackRate !== after[i].playbackRate ||
+							part.toneFrequency !== after[i].toneFrequency,
+					)
+				) {
+					changed = true;
+					break;
+				}
+			}
+		}
 
-		if (previousRate !== rate) {
-			this.playbackRate = rate;
+		if (changed) {
 			this.audioIteratorManager?.destroyIterator();
 			await this.seekTo(unloopedTimeInSeconds, 'discontinuity');
 		}
@@ -810,6 +1016,11 @@ export class MediaPlayer {
 			this.audioIteratorManager?.destroyIterator();
 			await this.seekTo(unloopedTimeInSeconds, 'discontinuity');
 		}
+	}
+
+	public setPauseWhenBuffering(pauseWhenBuffering: boolean): void {
+		this.pauseWhenBuffering = pauseWhenBuffering;
+		this.premountAwareDelayPlayback.setPauseWhenBuffering(pauseWhenBuffering);
 	}
 
 	public setIsPremounting(isPremounting: boolean): void {
@@ -916,13 +1127,15 @@ export class MediaPlayer {
 			? (this.audioIteratorManager?.getCurrentAnchor() ?? null)
 			: null;
 
-		const localTime = anchor
-			? anchorToContinuousTime({
-					anchor,
-					unloopedTimeInSeconds: timeInSeconds,
-					playbackRate: this.playbackRate,
-				})
-			: this.getTrimmedTime(timeInSeconds);
+		const localTime = this.ramp
+			? timeInSeconds
+			: anchor
+				? anchorToContinuousTime({
+						anchor,
+						unloopedTimeInSeconds: timeInSeconds,
+						playbackRate: this.playbackRate,
+					})
+				: this.getTrimmedTime(timeInSeconds);
 
 		if (localTime === null) {
 			return null;
@@ -962,7 +1175,7 @@ export class MediaPlayer {
 			};
 		}
 
-		const sequenceStartTime = this.getStartTime();
+		const sequenceStartTime = this.ramp ? 0 : this.getStartTime();
 
 		const offset = getTrimStartForAudioNode({
 			mediaTimestamp,
@@ -996,9 +1209,7 @@ export class MediaPlayer {
 		});
 	};
 
-	public setVideoFrameCallback(
-		callback: null | ((frame: CanvasImageSource) => void),
-	) {
+	public setVideoFrameCallback(callback: OnVideoFrame | null) {
 		this.onVideoFrameCallback = callback;
 	}
 
@@ -1009,8 +1220,16 @@ export class MediaPlayer {
 		this.videoIteratorManager?.setCanvasUpdateCallback(callback);
 	}
 
-	public async redrawVideoEffects(): Promise<void> {
-		await this.videoIteratorManager?.redrawCurrentFrame();
+	public async redrawVideoEffects(target: VideoFrameMetadata): Promise<void> {
+		const nonce = this.nonceManager.getCurrentNonce();
+		// A seek can recycle the source canvas once the redraw finishes.
+		const redraw = this.seekPromiseChain.then(() => {
+			if (!nonce.isStale()) {
+				return this.videoIteratorManager?.redrawCurrentFrame(target, nonce);
+			}
+		});
+		this.seekPromiseChain = redraw.catch(() => undefined);
+		await redraw;
 	}
 
 	private drawDebugOverlay = () => {
@@ -1036,7 +1255,9 @@ export class MediaPlayer {
 
 		if (
 			this.audioIteratorManager.rescheduleAudio(
-				this.getTrimmedTime(unloopedTimeInSeconds),
+				this.ramp
+					? unloopedTimeInSeconds
+					: this.getTrimmedTime(unloopedTimeInSeconds),
 				unloopedTimeInSeconds,
 				this.playbackRate,
 				this.loop,
@@ -1050,12 +1271,10 @@ export class MediaPlayer {
 		// Re-anchoring is not navigation. Preserve the captured revision so an
 		// outstanding explicit seek still takes the restart path, but don't let
 		// an audio-clock pause turn ordinary video catch-up into a scrub.
-		const intent = this.lastSeekIntent;
+		const intent = this.lastTimelineSeek;
 		await this.seekTo(
 			unloopedTimeInSeconds,
-			intent !== null && intent !== 'discontinuity'
-				? {...intent, playing: true}
-				: intent,
+			intent === null ? null : {...intent, playing: true},
 		);
 	};
 }

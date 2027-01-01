@@ -1,39 +1,39 @@
 {
 	"archives": {
 		"aarch64-apple-darwin": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/aarch64-apple-darwin.gz",
-			"size": 8256028,
-			"sha256": "b2052d87678a1e06ea432757e8a0e22d4e4d9fd0ccd15d7c494e904b6152dbdb"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-apple-darwin.gz",
+			"size": 8295616,
+			"sha256": "612375eea7c768d498a8a22e650ba2bdbe3c4adcec0e7f8769f16c60066f9e32"
 		},
 		"aarch64-unknown-linux-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/aarch64-unknown-linux-gnu.gz",
-			"size": 6831560,
-			"sha256": "c1764224c801a417a80513e92d1910370a9364e0d3fb476693b89f5725d1226a"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-unknown-linux-gnu.gz",
+			"size": 6864741,
+			"sha256": "1d96e62497f13ab99d20c6fe0d40e26d8b56b49887593470f3cc69573f6f6006"
 		},
 		"aarch64-unknown-linux-musl": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/aarch64-unknown-linux-musl.gz",
-			"size": 8525508,
-			"sha256": "5a1d30f3fcf31dda73bb6b6ce00b4a59487ca60ea42975369367fb6c3bf78ae0"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/aarch64-unknown-linux-musl.gz",
+			"size": 8555764,
+			"sha256": "51066fdf6b9c56f23b20d811388d8fd41650ceec726964d63b190a5780c024a6"
 		},
 		"x86_64-apple-darwin": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/x86_64-apple-darwin.gz",
-			"size": 9594065,
-			"sha256": "43d7240b510775b8b2f07ad543e590abb868b36c28f59f81b7db4ce5699c4949"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-apple-darwin.gz",
+			"size": 9684222,
+			"sha256": "104fc9d94df606df523a2379c2eabe636f250e0cf826e32c4f52eda9ea97db86"
 		},
 		"x86_64-pc-windows-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/x86_64-pc-windows-gnu.gz",
-			"size": 11106344,
-			"sha256": "3dcf768bc9b390cd974a230d80e04a85bb7dd52eedbf81fcc01243578e067189"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-pc-windows-gnu.gz",
+			"size": 11121715,
+			"sha256": "d4afe7094054ceb57864c718b9752fb97124a8eec7f7978defbfce82a93ba375"
 		},
 		"x86_64-unknown-linux-gnu": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/x86_64-unknown-linux-gnu.gz",
-			"size": 10305037,
-			"sha256": "a783026eb2af535e05c7e2d4e62500e24471d1edee782a87a6e09412b95a42ea"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-unknown-linux-gnu.gz",
+			"size": 10309257,
+			"sha256": "50d84fc73bb4794a8a1ca1b0eafacb3f91af6d0b7f687fc55bf25ae6f481533d"
 		},
 		"x86_64-unknown-linux-musl": {
-			"url": "https://remotion.media/ffmpeg/archives/e7f864a5d93368a984cda5d73be52a13edb6cc4c/x86_64-unknown-linux-musl.gz",
-			"size": 10639399,
-			"sha256": "a1b24a640a29e9580eb7a9851956e990d96557f1697af5e7aefb26dd50098f5d"
+			"url": "https://remotion.media/ffmpeg/archives/9b57e00844b32d8ac85e77f68f602f19a5702303/x86_64-unknown-linux-musl.gz",
+			"size": 10686404,
+			"sha256": "d63418ab9a7454e3652931fe06dc7768f23d8b8db143d9f21ac3af1bfb909f01"
 		}
 	},
 	"buildInputs": {
@@ -111,6 +111,23 @@
 			"url": "https://remotion.media/ffmpeg/buildInputs/50b6a0c0e7e3076e33044254b560f466b67cd245/zlib1.dll",
 			"size": 88888,
 			"sha256": "0ab6e9f64123d6a9d80ec6a5f590effe9f1858f84dab92e9c02c2c72c8cfd131"
+		}
+	},
+	"binarySource": {
+		"repository": "https://github.com/remotion-dev/remotion",
+		"commit": "9b57e00844b32d8ac85e77f68f602f19a5702303",
+		"githubActions": {
+			"runId": 52577959035,
+			"url": "https://github.com/remotion-dev/remotion/actions/runs/52577959035",
+			"artifacts": [
+				"aarch64-apple-darwin.gz",
+				"aarch64-unknown-linux-gnu.gz",
+				"aarch64-unknown-linux-musl.gz",
+				"x86_64-apple-darwin.gz",
+				"x86_64-pc-windows-gnu.gz",
+				"x86_64-unknown-linux-gnu.gz",
+				"x86_64-unknown-linux-musl.gz"
+			]
 		}
 	}
 }

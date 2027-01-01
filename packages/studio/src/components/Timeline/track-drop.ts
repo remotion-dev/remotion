@@ -11,7 +11,7 @@ import {
 	WHITE,
 } from '../../helpers/colors';
 import {getTimelineNaturalMediaDuration} from '../../helpers/get-timeline-natural-media-duration';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isVideoWithLastFrameHold} from '../../helpers/is-video-with-last-frame-hold';
 import {getPendingSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -19,20 +19,20 @@ import {getCachedMediaMetadata} from '../../helpers/use-media-metadata';
 import {insertCompositionElement} from '../import-assets';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {reorderSequence} from '../reorder-sequence-api';
-import {
-	scrollableRef,
-	timelineRulerRef,
-	timelineVerticalScroll,
-	timelineViewportRef,
-} from './timeline-refs';
-import {getTimelineContentWidth} from './timeline-scroll-logic';
+import type {TimelineRefs} from './timeline-refs';
 
-export type TrackDropTarget = {element: HTMLElement; track: TimelineTrackData};
+export type TrackDropTarget = {element: HTMLElement; track: EditorLayer};
 
 export const getTrackDropTarget = (
+	{
+		scrollableRef,
+		timelineRulerRef,
+		timelineViewportRef,
+		timelineVerticalScroll,
+	}: TimelineRefs,
 	clientX: number,
 	clientY: number,
-	tracks: readonly TimelineTrackData[],
+	tracks: readonly EditorLayer[],
 ): TrackDropTarget | null => {
 	const scrollable = scrollableRef.current;
 	const timeline = timelineVerticalScroll.current;
@@ -66,7 +66,7 @@ export const getTrackDropTarget = (
 	if (clientX < left || clientX >= right || clientY < top || clientY >= bottom)
 		return null;
 	const element = Array.from(
-		document.querySelectorAll<HTMLElement>('[data-track-drop-target]'),
+		timelineViewport.querySelectorAll<HTMLElement>('[data-track-drop-target]'),
 	).find((candidate) => {
 		const rect = candidate.getBoundingClientRect();
 		return clientY >= rect.top && clientY < rect.bottom;
@@ -78,7 +78,7 @@ export const getTrackDropTarget = (
 	return track ? {element, track} : null;
 };
 
-export const getTrackClipDuration = (track: TimelineTrackData, fps: number) => {
+export const getTrackClipDuration = (track: EditorLayer, fps: number) => {
 	const {sequence} = track;
 	if (sequence.loopDisplay)
 		return (
@@ -128,7 +128,7 @@ export const isTrackDropValid = ({
 	fps,
 }: {
 	target: TrackDropTarget;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	spans: readonly {from: number; duration: number}[];
 	excludedIds: ReadonlySet<string>;
 	fps: number;
@@ -189,7 +189,10 @@ const trackPreviewOwners = new WeakMap<
 	{owner: object; originalDisplay: string; originalColor: string}
 >();
 
-export const createTrackDropPreview = (durationInFrames: number) => {
+export const createTrackDropPreview = (
+	{scrollableRef, getTimelineContentWidth}: TimelineRefs,
+	durationInFrames: number,
+) => {
 	const owner = {};
 	let targetOutline: HTMLElement | null = null;
 	const ghost = document.createElement('div');
@@ -321,7 +324,7 @@ export const insertElementIntoTimelineTrack = async ({
 	compositionId,
 }: {
 	target: TrackDropTarget;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	element: InsertableCompositionElement;
 	from: number;
 	fps: number;
@@ -329,23 +332,17 @@ export const insertElementIntoTimelineTrack = async ({
 	compositionId: string;
 }) => {
 	if (
-		(element.type !== 'asset' && element.type !== 'solid') ||
+		(element.type !== 'asset' &&
+			element.type !== 'solid' &&
+			element.type !== 'component') ||
 		!target.track.nodePathInfo
 	)
 		throw new Error('Unsupported element for a Track');
 	const rate = target.track.sequence.sequencePlaybackRate;
-	const duration =
-		element.type === 'solid' || element.durationInFrames === null
-			? Math.min(
-					fps * 5,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				)
-			: Math.min(
-					element.durationInFrames,
-					(target.track.sequence.from + target.track.sequence.duration - from) *
-						rate,
-				);
+	const duration = Math.min(
+		(element.type === 'asset' ? element.durationInFrames : null) ?? fps * 5,
+		(target.track.sequence.from + target.track.sequence.duration - from) * rate,
+	);
 	if (
 		!isTrackDropValid({
 			target,
@@ -379,6 +376,7 @@ export const insertElementIntoTimelineTrack = async ({
 };
 
 export const createTrackMove = ({
+	timelineRefs,
 	tracks,
 	sources,
 	fps,
@@ -386,12 +384,13 @@ export const createTrackMove = ({
 	clientId,
 	snappingEnabled,
 }: {
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	sources: readonly SequencePropsSubscriptionKey[];
 	fps: number;
 	durationInFrames: number;
 	clientId: string;
 	snappingEnabled: boolean;
+	timelineRefs: TimelineRefs;
 }) => {
 	const items = sources.map((source) =>
 		tracks.find(
@@ -416,12 +415,12 @@ export const createTrackMove = ({
 		)
 	)
 		return null;
-	const moving = items as TimelineTrackData[];
+	const moving = items as EditorLayer[];
 	const byId = new Map(tracks.map((track) => [track.sequence.id, track]));
 	const excludedIds = new Set(
 		tracks
 			.filter((track) => {
-				let current: TimelineTrackData | undefined = track;
+				let current: EditorLayer | undefined = track;
 				while (current) {
 					if (moving.includes(current)) return true;
 					current =
@@ -434,7 +433,7 @@ export const createTrackMove = ({
 			})
 			.map(({sequence}) => sequence.id),
 	);
-	const preview = createTrackDropPreview(durationInFrames);
+	const preview = createTrackDropPreview(timelineRefs, durationInFrames);
 	let active = false;
 	let request: ReorderSequenceRequest | null = null;
 	return {
@@ -443,7 +442,7 @@ export const createTrackMove = ({
 		},
 		cancel: preview.clear,
 		update: (clientX: number, clientY: number, delta: number) => {
-			const target = getTrackDropTarget(clientX, clientY, tracks);
+			const target = getTrackDropTarget(timelineRefs, clientX, clientY, tracks);
 			if (
 				!active &&
 				(!target ||
@@ -463,7 +462,8 @@ export const createTrackMove = ({
 
 			if (snappingEnabled && delta !== 0) {
 				const pxPerFrame =
-					(getTimelineContentWidth() - TIMELINE_PADDING * 2) / durationInFrames;
+					(timelineRefs.getTimelineContentWidth() - TIMELINE_PADDING * 2) /
+					durationInFrames;
 				const boundaries = [
 					target.track.sequence.from,
 					...tracks

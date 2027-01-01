@@ -58,35 +58,26 @@ const getUncachedMaxCacheSize = (logLevel: LogLevel) => {
 		return value;
 	}
 
-	return 1000 * 1000 * 1000; // 1GB
+	return null;
 };
 
-let cachedMaxCacheSize: number | null = null;
+let cachedMaxCacheSize: number | null | undefined;
 
-export const getMaxVideoCacheSize = (logLevel: LogLevel) => {
-	if (cachedMaxCacheSize !== null) {
-		return cachedMaxCacheSize;
+const getCacheSizeFromWindow = (logLevel: LogLevel) => {
+	if (cachedMaxCacheSize === undefined) {
+		cachedMaxCacheSize = getUncachedMaxCacheSize(logLevel);
 	}
 
-	cachedMaxCacheSize = getUncachedMaxCacheSize(logLevel);
 	return cachedMaxCacheSize;
 };
 
+export const getMaxVideoCacheSize = (logLevel: LogLevel) => {
+	return getCacheSizeFromWindow(logLevel) ?? 1_500_000_000;
+};
+
 const MIN_SOURCE_CACHE_SIZE = 8 * 1024 * 1024;
-// mediabunny's own default for `UrlSource`. Never allocate more than this, so
-// this is a ceiling on existing behaviour rather than a change to it.
 const MAX_SOURCE_CACHE_SIZE = 64 * 1024 * 1024;
 
-// Every distinct `src` gets its own mediabunny source, and every source keeps a
-// byte cache that is invisible to `getTotalCacheStats()`. That cache is charged
-// against nothing, so a composition with many distinct sources can hold
-// (sources x 64 MiB) on top of the decoded-frame budget the user configured
-// with `mediaCacheSizeInBytes`.
-//
-// Scaling it with the configured budget keeps the read caches proportional to
-// how much memory the user said they have. At the 1 GB default this lands at
-// 62.5 MiB, so the common case is effectively unchanged; the difference shows
-// up when someone deliberately renders in a small memory envelope.
 export const getMaxSourceCacheSizeFromBudget = (budget: number) => {
 	return Math.min(
 		MAX_SOURCE_CACHE_SIZE,
@@ -95,5 +86,6 @@ export const getMaxSourceCacheSizeFromBudget = (budget: number) => {
 };
 
 export const getMaxSourceCacheSize = (logLevel: LogLevel) => {
-	return getMaxSourceCacheSizeFromBudget(getMaxVideoCacheSize(logLevel));
+	const budget = getCacheSizeFromWindow(logLevel);
+	return budget === null ? 62_500_000 : getMaxSourceCacheSizeFromBudget(budget);
 };

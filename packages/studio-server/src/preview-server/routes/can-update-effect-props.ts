@@ -265,6 +265,7 @@ export const computeEffectPropStatus = ({
 			importPath: effectImport.importPath,
 			effectIndex,
 			props: emptyProps,
+			hasUnlistedParams: false,
 		};
 	}
 
@@ -290,6 +291,10 @@ export const computeEffectPropStatus = ({
 		callee: effectImport.callee,
 		importPath: effectImport.importPath,
 		props: resolvedProps,
+		hasUnlistedParams: CodemodsInternals.hasUnlistedParams(
+			firstArg as ObjectExpression,
+			keys,
+		),
 	};
 };
 

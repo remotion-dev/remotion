@@ -1,5 +1,5 @@
 import {REACT_REFRESH_FINISHED_EVENT} from '@remotion/studio-shared';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {FastRefreshContext} from './fast-refresh-context';
 
@@ -7,11 +7,6 @@ export const FastRefreshProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
 	const [fastRefreshes, setFastRefreshes] = useState(0);
-	const [manualRefreshes, setManualRefreshes] = useState(0);
-
-	const increaseManualRefreshes = useCallback(() => {
-		setManualRefreshes((i) => i + 1);
-	}, []);
 
 	useEffect(() => {
 		const onReactRefreshFinished = () => {
@@ -34,13 +29,8 @@ export const FastRefreshProvider: React.FC<{
 		};
 	}, []);
 
-	const value = useMemo(
-		() => ({fastRefreshes, manualRefreshes, increaseManualRefreshes}),
-		[fastRefreshes, manualRefreshes, increaseManualRefreshes],
-	);
-
 	return (
-		<FastRefreshContext.Provider value={value}>
+		<FastRefreshContext.Provider value={fastRefreshes}>
 			{children}
 		</FastRefreshContext.Provider>
 	);

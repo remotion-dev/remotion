@@ -125,10 +125,10 @@ type RenderJobDynamicFields =
 			mediaCacheSizeInBytes: number | null;
 			preferredEffectBackend: PreferredEffectBackend;
 			offthreadVideoThreads: number | null;
-			licenseKey: string | null;
 	  } & RenderJobDynamicStatus)
 	| ({
 			type: 'sequence';
+			captionsTo: string | null;
 			imageFormat: VideoImageFormat;
 			jpegQuality: number | null;
 			scale: number;
@@ -172,6 +172,7 @@ type RenderJobDynamicFields =
 			colorSpace: ColorSpace;
 			forSeamlessAacConcatenation: boolean;
 			separateAudioTo: string | null;
+			captionsTo: string | null;
 			hardwareAcceleration: HardwareAccelerationOption;
 			sampleRate: number;
 			licenseKey: string | null;

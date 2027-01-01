@@ -34,7 +34,7 @@ const subFile = async (filePath, fileName, folder) => {
     process.cwd(),
     "public",
     folder,
-    fileName.replace(".wav", ".json"),
+    fileName.replace(/\.wav$/, ".json"),
   );
 
   const whisperCppOutput = await transcribe({
@@ -86,7 +86,7 @@ const processVideo = async (fullPath, entry, directory) => {
   }
   console.log("Extracting audio from file", entry);
 
-  const tempWavFileName = entry.split(".")[0] + ".wav";
+  const tempWavFileName = path.parse(entry).name + ".wav";
   const tempOutFilePath = path.join(process.cwd(), `temp/${tempWavFileName}`);
 
   extractToTempAudioFile(fullPath, tempOutFilePath);

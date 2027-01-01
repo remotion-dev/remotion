@@ -1,6 +1,6 @@
 .turbo
 bundle.ts
 tsconfig.json
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 eslint.config.mjs
 src

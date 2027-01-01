@@ -98,12 +98,12 @@ export default createRule<Options, MessageIds>({
 						}
 
 						if (
-							value.startsWith('/Users') ||
-							value.startsWith('/home') ||
-							value.startsWith('/tmp') ||
-							value.startsWith('/etc') ||
-							value.startsWith('/opt') ||
-							value.startsWith('/var') ||
+							value.startsWith('/Users/') ||
+							value.startsWith('/home/') ||
+							value.startsWith('/tmp/') ||
+							value.startsWith('/etc/') ||
+							value.startsWith('/opt/') ||
+							value.startsWith('/var/') ||
 							/^[a-zA-Z]:[\\/]/.test(value) ||
 							value.startsWith('\\\\')
 						) {

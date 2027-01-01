@@ -1,3 +1,5 @@
+import {getPlaybackDuration, type PlaybackRate} from './playback-rate.js';
+
 export const resolveSequenceContentDuration = ({
 	durationInFrames,
 }: {
@@ -14,16 +16,15 @@ export const resolveSequenceDuration = ({
 	loop,
 }: {
 	durationInFrames: number | undefined;
-	playbackRate: number | undefined;
+	playbackRate: PlaybackRate | undefined;
 	loop: boolean | undefined;
-}): number => {
+}): number | ((untilFrame: number) => number) => {
 	if (loop) {
 		return Infinity;
 	}
 
-	return (
-		resolveSequenceContentDuration({
-			durationInFrames,
-		}) / (playbackRate ?? 1)
-	);
+	const duration = resolveSequenceContentDuration({durationInFrames});
+	return typeof playbackRate === 'function'
+		? (untilFrame) => getPlaybackDuration(playbackRate, duration, untilFrame)
+		: duration / (playbackRate ?? 1);
 };

@@ -13,7 +13,7 @@ export const BlurSlideDocsDemo: React.FC = () => {
 
 	if (branch === 'fallback') {
 		return (
-			<HtmlInCanvasDocsVideoFallback src="img/blur-slide-transition.mp4" />
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/blur-slide-transition-db2465ca75b8.mp4" />
 		);
 	}
 

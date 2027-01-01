@@ -1,0 +1,250 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-copying-and-pasting.png
+title: Copying and pasting
+crumb: SDK
+---
+
+An editor can copy [effects](/docs/sdk/effects), a single parameter of an effect and a single prop of a [layer](/docs/sdk/layers), and paste them onto other layers. Keyframes and their easing are kept.
+
+Selected [keyframes](/docs/sdk/keyframes) can also be copied without the rest of the prop, and pasted at the playhead. The easing between two keyframes can be copied onto other easings.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+| Selection                                | Copy                                               | Cut                                              | Paste onto                                              |
+| ---------------------------------------- | -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| One or more effects                      | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | [`getTimelineCut()`](/docs/sdk/get-timeline-cut) | One layer, or its effects                               |
+| One parameter of an effect               | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | Effects of the same type, or the same parameter of them |
+| One prop of a layer, such as its opacity | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | Layers with the same prop, or that prop of them         |
+| Adjacent keyframes of one prop           | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | One prop or parameter of the same type, or a layer      |
+| One easing between two keyframes         | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | One or more easings                                     |
+
+[`getTimelinePaste()`](/docs/sdk/get-timeline-paste) decides what a paste changes. The functions only calculate. The application accesses the clipboard, changes the code with [`@remotion/codemods`](/docs/codemods) and shows messages.
+
+## The content of the clipboard
+
+The text and the HTML that the functions return are not a public format. An application passes them through without reading or changing them. Their content may change in any version.
+
+- Content that was copied with an incompatible version is refused with the reason `unsupported-version`.
+- Other content, such as text from another application, is refused with the reason `nothing-to-paste`. The application can then handle it itself.
+
+The [Remotion Studio](/docs/studio) uses the same format. Effects, props, keyframes and easings can be copied in the Studio and pasted in an application, and the other way around.
+
+To create an animated value without the clipboard, use the documented [`ClipboardParam`](/docs/codemods/update-node-props#clipboardparam) of the codemods.
+
+## Reading the source code
+
+All three functions need to know how the selected layers are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it:
+
+```ts twoslash title="get-source-status.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import type {SequenceNodePathInfo} from '@remotion/sdk';
+
+export const createGetSourceStatus = (project: CodemodProject) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
+    const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+    try {
+      return {
+        ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
+        effectSchemas: null,
+      };
+    } catch {
+      return null;
+    }
+  };
+};
+```
+
+## Copying and cutting
+
+The `copy` and `cut` events of the browser allow writing to the clipboard:
+
+```ts twoslash title="copy.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {SequenceNodePathInfo} from '@remotion/sdk';
+import {getNodeProps} from '@remotion/codemods';
+const createGetSourceStatus = (project: CodemodProject) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
+    const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
+  };
+};
+// ---cut---
+import {getTimelineCopy, getTimelineCut, type EditorController, type EditorSelectionItem} from '@remotion/sdk';
+
+export const onCopy = (event: ClipboardEvent, controller: EditorController, project: CodemodProject) => {
+  const copy = getTimelineCopy({
+    selectedItems: controller.selection.getSnapshot().selectedItems,
+    layers: controller.layers.getSnapshot(),
+    getSourceStatus: createGetSourceStatus(project),
+  });
+  if (!copy.canCopy) {
+    return copy.reason;
+  }
+
+  event.preventDefault();
+  event.clipboardData?.setData('text/plain', copy.text);
+  return null;
+};
+
+export const onCut = (
+  event: ClipboardEvent,
+  controller: EditorController,
+  project: CodemodProject,
+  // Your function: deletes the selected effects, like the Delete key
+  deleteItems: (selectedItems: readonly EditorSelectionItem[]) => void,
+) => {
+  const cut = getTimelineCut({
+    selectedItems: controller.selection.getSnapshot().selectedItems,
+    layers: controller.layers.getSnapshot(),
+    getSourceStatus: createGetSourceStatus(project),
+  });
+  if (!cut.canCut) {
+    return cut.reason;
+  }
+
+  event.preventDefault();
+  event.clipboardData?.setData('text/plain', cut.text);
+  event.clipboardData?.setData('text/html', cut.html);
+  deleteItems(cut.selectedItems);
+  return null;
+};
+```
+
+`deleteItems()` deletes with [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion), [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion) and [`deleteEffects()`](/docs/codemods/delete-effects).
+
+If the browser has selected text or the focus is in an input field, leave the event to the browser.
+
+If an [isolated preview](/docs/sdk/security#isolating-the-preview) has the focus, the events only fire in the document of the preview. Listen in both documents and send a message to the editor, together with the text and the HTML of a paste. The editor can then write with `navigator.clipboard`.
+
+## Pasting
+
+A paste can change several files and several elements. `applyPaste()` collects all changes in one project, so that they can be saved as one step of the [undo history](/docs/sdk/undo-redo):
+
+```ts twoslash title="paste.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import {getNodeProps} from '@remotion/codemods';
+import type {SequenceNodePathInfo} from '@remotion/sdk';
+const createGetSourceStatus = (project: CodemodProject) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
+    const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
+  };
+};
+// ---cut---
+import {applyCodemodChanges, pasteEffects, updateEffectKeyframes, updateEffectProps, updateMultipleNodeProps, updateNodeKeyframes} from '@remotion/codemods';
+import {getTimelinePaste, type EditorController, type TimelinePaste} from '@remotion/sdk';
+
+const toNode = ({sequenceSubscriptionKey}: SequenceNodePathInfo) => ({
+  filePath: sequenceSubscriptionKey.absolutePath,
+  nodePath: sequenceSubscriptionKey.nodePath,
+});
+
+export const applyPaste = (project: CodemodProject, paste: Extract<TimelinePaste, {canPaste: true}>): CodemodProject => {
+  if (paste.type === 'effects') {
+    const {effects, mode, insertAtIndices} = paste;
+    const result = pasteEffects({project, node: toNode(paste.nodePathInfo), effects, mode, insertAtIndices});
+    return applyCodemodChanges(project, result.changes);
+  }
+
+  if (paste.type === 'layer-prop') {
+    const result = updateMultipleNodeProps({
+      project,
+      changes: paste.changes.map(({nodePathInfo, schema, update}) => ({
+        node: toNode(nodePathInfo),
+        updates: [update],
+        schema,
+        videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+      })),
+    });
+    return applyCodemodChanges(project, result.changes);
+  }
+
+  let newProject = project;
+  let nodes = paste.changes.map(({nodePathInfo}) => toNode(nodePathInfo));
+  const applyChange = (i: number) => {
+    const node = nodes[i];
+    if (paste.type === 'effect-prop') {
+      const {effectIndex, schema, update} = paste.changes[i];
+      return updateEffectProps({project: newProject, effect: {...node, effectIndex}, updates: [update], schema});
+    }
+
+    // Keyframes or easings
+    const {nodePathInfo, effectIndex, schema, key, operation} = paste.changes[i];
+    const edit = {
+      project: newProject,
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    };
+    return effectIndex === null ? updateNodeKeyframes({...edit, node}) : updateEffectKeyframes({...edit, effect: {...node, effectIndex}});
+  };
+
+  for (let i = 0; i < nodes.length; i++) {
+    const {changes, nodePathRemappings} = applyChange(i);
+    newProject = applyCodemodChanges(newProject, changes);
+
+    // An added import or hook moves the elements of the file
+    nodes = nodes.map((node) => {
+      const remapping = nodePathRemappings.find(({filePath, oldNodePath}) => {
+        return filePath === node.filePath && JSON.stringify(oldNodePath) === JSON.stringify(node.nodePath);
+      });
+      return {...node, nodePath: remapping?.newNodePath ?? node.nodePath};
+    });
+  }
+
+  return newProject;
+};
+
+export const onPaste = (
+  event: ClipboardEvent,
+  controller: EditorController,
+  project: CodemodProject,
+  // The composition frame that the preview shows
+  playheadFrame: number,
+  history: {commit: (files: Readonly<Record<string, string>>) => void},
+) => {
+  const paste = getTimelinePaste({
+    text: event.clipboardData?.getData('text/plain') ?? '',
+    html: event.clipboardData?.getData('text/html') ?? '',
+    selectedItems: controller.selection.getSnapshot().selectedItems,
+    layers: controller.layers.getSnapshot(),
+    getSourceStatus: createGetSourceStatus(project),
+    playheadFrame,
+  });
+  if (!paste.canPaste) {
+    return paste.reason;
+  }
+
+  event.preventDefault();
+  history.commit(applyPaste(project, paste).files);
+  return null;
+};
+```
+
+`videoConfig` lets the codemods read keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config), for example when a `playbackRate` or keyframes are pasted.
+
+`history` is the one from [Undo and redo](/docs/sdk/undo-redo#keeping-a-history). One call of `commit()` makes the whole paste one step.
+
+The packages of pasted effects have to be [available to the project](/docs/sdk/dependencies).
+
+## Edits that are still being saved
+
+Users copy an effect that they have added a moment ago, or paste right after cutting. `getSourceStatus()` should therefore read the latest files, including edits that are not compiled yet.
+
+If the source of a layer is not known yet, return `null`. The functions then refuse with the reason `source-unknown`, which is different from an effect or a prop that cannot be edited. Suggest trying again in this case.
+
+## See also
+
+- [`getTimelineCopy()`](/docs/sdk/get-timeline-copy)
+- [`getTimelineCut()`](/docs/sdk/get-timeline-cut)
+- [`getTimelinePaste()`](/docs/sdk/get-timeline-paste)
+- [Effects](/docs/sdk/effects)
+- [Keyframes](/docs/sdk/keyframes)
+- [Undo and redo](/docs/sdk/undo-redo)

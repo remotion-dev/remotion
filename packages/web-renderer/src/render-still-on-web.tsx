@@ -1,3 +1,4 @@
+import {LicensingInternals} from '@remotion/licensing';
 import type {PreferredEffectBackend} from 'remotion';
 import {
 	Internals,
@@ -10,7 +11,7 @@ import type {WebRendererOnArtifact} from './artifact';
 import {handleArtifacts} from './artifact';
 import {createBackgroundKeepalive} from './background-keepalive';
 import {checkForError, createScaffold} from './create-scaffold';
-import {supportsNativeHtmlInCanvas} from './html-in-canvas';
+import {getCapturePlan} from './drawing/capture-plan';
 import {makeInternalState} from './internal-state';
 import type {CompositionCalculateMetadataOrExplicit} from './props-if-has-props';
 import type {InputPropsIfHasProps} from './render-media-on-web';
@@ -22,7 +23,6 @@ import {
 	createRenderStillOnWebResult,
 	type RenderStillOnWebResult,
 } from './render-still-screenshot-task';
-import {sendUsageEvent} from './send-telemetry-event';
 import {createLayer, type HtmlInCanvasLayerOutcome} from './take-screenshot';
 import {validateScale} from './validate-scale';
 import {waitForReady} from './wait-for-ready';
@@ -50,11 +50,16 @@ type OptionalRenderImagesOnWebOptions<Schema extends $ZodObject> = {
 	preferredEffectBackend: PreferredEffectBackend;
 	signal: AbortSignal | null;
 	onArtifact: WebRendererOnArtifact | null;
-	licenseKey: string | null;
 	scale: number;
-	isProduction: boolean;
 	allowHtmlInCanvas: boolean;
 	transparent: boolean;
+};
+
+type DeprecatedRenderImagesOnWebOptions = {
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
+	licenseKey?: string | null;
+	/** @deprecated Still renders are included in every Remotion License and do not send usage telemetry. */
+	isProduction?: boolean;
 };
 
 type InternalRenderImagesOnWebOptions<
@@ -72,6 +77,7 @@ export type RenderStillOnWebOptions<
 	Props extends Record<string, unknown>,
 > = MandatoryRenderStillOnWebOptions<Schema, Props> &
 	Partial<OptionalRenderImagesOnWebOptions<Schema>> &
+	DeprecatedRenderImagesOnWebOptions &
 	InputPropsIfHasProps<Schema, Props>;
 
 export type RenderFramesOnWebOptions<
@@ -82,6 +88,7 @@ export type RenderFramesOnWebOptions<
 } & {
 	composition: CompositionCalculateMetadataOrExplicit<Schema, Props>;
 } & Partial<OptionalRenderImagesOnWebOptions<Schema>> &
+	DeprecatedRenderImagesOnWebOptions &
 	InputPropsIfHasProps<Schema, Props>;
 
 async function internalRenderImagesOnWeb<
@@ -99,9 +106,7 @@ async function internalRenderImagesOnWeb<
 		composition,
 		signal,
 		onArtifact,
-		licenseKey,
 		scale,
-		isProduction,
 		allowHtmlInCanvas,
 		transparent,
 	}: InternalRenderImagesOnWebOptions<Schema, Props>,
@@ -147,6 +152,10 @@ async function internalRenderImagesOnWeb<
 				})
 			: requestedFrames;
 
+	await Internals.CSSUtils.waitForRenderStyles(
+		delayRenderTimeoutInMilliseconds,
+		signal,
+	);
 	if (signal?.aborted) {
 		return Promise.reject(new Error(`${apiName}() was cancelled`));
 	}
@@ -156,7 +165,11 @@ async function internalRenderImagesOnWeb<
 		maskImageTimeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
 	});
 
+	// Selected frames are sorted and unique. Keep sequential decoding for dense batches.
+	const frameSpan = frames[frames.length - 1] - frames[0] + 1;
 	using scaffold = createScaffold({
+		frameRange: null,
+		isSparseFrameRender: frameSpan > 2 * frames.length,
 		sampleRate: null,
 		width: resolved.width,
 		height: resolved.height,
@@ -188,29 +201,12 @@ async function internalRenderImagesOnWeb<
 		htmlInCanvasContext,
 	} = scaffold;
 
-	if (allowHtmlInCanvas && !htmlInCanvasContext) {
-		if (!supportsNativeHtmlInCanvas()) {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'This browser does not expose CanvasRenderingContext2D.prototype.drawElementImage. In Chromium, enable chrome://flags/#canvas-draw-element and use a version that ships the API.',
-				shouldWarn: false,
-			});
-		} else {
-			onHtmlInCanvasLayerOutcome({
-				native: false,
-				reason:
-					'drawElementImage is available but canvas.requestPaint() is missing. Use a Chromium version that ships requestPaint.',
-				shouldWarn: true,
-			});
-		}
-	} else if (!allowHtmlInCanvas) {
-		onHtmlInCanvasLayerOutcome({
-			native: false,
-			reason: 'allowHtmlInCanvas is false; using the built-in DOM composer.',
-			shouldWarn: false,
-		});
-	}
+	const setup = getCapturePlan(div, scale, {
+		type: 'setup',
+		allowHtmlInCanvas,
+		context: htmlInCanvasContext,
+	});
+	if (setup?.outcome) onHtmlInCanvasLayerOutcome(setup.outcome);
 
 	const artifactsHandler = handleArtifacts();
 	using keepalive = createBackgroundKeepalive({
@@ -229,75 +225,56 @@ async function internalRenderImagesOnWeb<
 		checkForError(errorHolder);
 	};
 
-	try {
-		const results: RenderStillOnWebResult[] = [];
-		for (const [index, frame] of frames.entries()) {
-			if (signal?.aborted) {
-				throw new Error(`${apiName}() was cancelled`);
-			}
-
-			if (index > 0) {
-				timeUpdater.current!.update(frame);
-			}
-
-			await waitForRenderReady();
-
-			if (signal?.aborted) {
-				throw new Error(`${apiName}() was cancelled`);
-			}
-
-			const capturedFrame = await createLayer({
-				element: div,
-				transparent,
-				scale,
-				logLevel,
-				internalState,
-				onlyBackgroundClipText: false,
-				cutout: new DOMRect(0, 0, resolved.width, resolved.height),
-				htmlInCanvasContext,
-				onHtmlInCanvasLayerOutcome: htmlInCanvasContext
-					? onHtmlInCanvasLayerOutcome
-					: undefined,
-				waitForPageResponsiveness: null,
-			});
-
-			const {canvas} = capturedFrame;
-
-			const assets = collectAssets.current!.collectAssets();
-			if (onArtifact) {
-				await artifactsHandler.handle({
-					imageData: canvas,
-					frame,
-					assets,
-					onArtifact,
-				});
-			}
-
-			results.push(createRenderStillOnWebResult({canvas, internalState}));
+	const results: RenderStillOnWebResult[] = [];
+	for (const [index, frame] of frames.entries()) {
+		if (signal?.aborted) {
+			throw new Error(`${apiName}() was cancelled`);
 		}
 
-		sendUsageEvent({
-			licenseKey: licenseKey ?? null,
-			succeeded: true,
-			apiName,
-			isStill: true,
-			isProduction,
+		if (index > 0) {
+			checkForError(errorHolder);
+			timeUpdater.current!.update(frame);
+		}
+
+		await waitForRenderReady();
+
+		if (signal?.aborted) {
+			throw new Error(`${apiName}() was cancelled`);
+		}
+
+		const capturedFrame = await createLayer({
+			cssFilterSurface: false,
+			element: div,
+			transparent,
+			scale,
+			logLevel,
+			internalState,
+			onlyBackgroundClipText: false,
+			cutout: new DOMRect(0, 0, resolved.width, resolved.height),
+			htmlInCanvasContext,
+			onHtmlInCanvasLayerOutcome: htmlInCanvasContext
+				? onHtmlInCanvasLayerOutcome
+				: undefined,
+			waitForPageResponsiveness: null,
+			onlyRoot: false,
 		});
 
-		return results;
-	} catch (err) {
-		if (!signal?.aborted) {
-			sendUsageEvent({
-				succeeded: false,
-				licenseKey: licenseKey ?? null,
-				apiName,
-				isStill: true,
-				isProduction,
+		const {canvas} = capturedFrame;
+
+		const assets = collectAssets();
+		if (onArtifact) {
+			await artifactsHandler.handle({
+				imageData: canvas,
+				frame,
+				assets,
+				onArtifact,
 			});
 		}
 
-		throw err;
+		results.push(createRenderStillOnWebResult({canvas, internalState}));
 	}
+
+	return results;
 }
 
 const renderImagesOnWeb = <
@@ -307,6 +284,15 @@ const renderImagesOnWeb = <
 	options: RenderFramesOnWebOptions<Schema, Props>,
 	apiName: 'renderStillOnWeb' | 'renderFramesOnWeb',
 ): Promise<RenderStillOnWebResult[]> => {
+	const logLevel =
+		options.logLevel ?? globalThis.window?.remotion_logLevel ?? 'info';
+	LicensingInternals.logDeprecatedStillRenderLicenseKey({
+		licenseKey: options.licenseKey ?? null,
+		api: `${apiName}()`,
+		option: 'licenseKey',
+		logLevel,
+	});
+
 	return runWithRenderQueue({
 		queue: onlyOneStillRenderAtATimeQueue,
 		signal: options.signal ?? null,
@@ -317,16 +303,13 @@ const renderImagesOnWeb = <
 					...options,
 					delayRenderTimeoutInMilliseconds:
 						options.delayRenderTimeoutInMilliseconds ?? 30000,
-					logLevel: options.logLevel ?? window.remotion_logLevel ?? 'info',
+					logLevel,
 					schema: options.schema ?? undefined,
 					mediaCacheSizeInBytes: options.mediaCacheSizeInBytes ?? null,
 					preferredEffectBackend: options.preferredEffectBackend ?? 'auto',
 					signal: options.signal ?? null,
 					onArtifact: options.onArtifact ?? null,
-					// Must allow undefined to print warning
-					licenseKey: options.licenseKey ?? null,
 					scale: options.scale ?? 1,
-					isProduction: options.isProduction ?? true,
 					allowHtmlInCanvas: options.allowHtmlInCanvas ?? false,
 					transparent: options.transparent ?? true,
 				},

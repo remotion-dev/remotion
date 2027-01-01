@@ -12,7 +12,9 @@ export const CrosswarpDocsDemo: React.FC = () => {
 	}
 
 	if (branch === 'fallback') {
-		return <HtmlInCanvasDocsVideoFallback src="img/crosswarp-transition.mp4" />;
+		return (
+			<HtmlInCanvasDocsVideoFallback src="https://remotion.media/transitions/previews/crosswarp-transition-50bbdbd34bce.mp4" />
+		);
 	}
 
 	return <CrosswarpTransitionPreview />;

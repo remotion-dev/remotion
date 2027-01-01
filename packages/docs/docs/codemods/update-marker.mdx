@@ -1,0 +1,107 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-update-marker.png
+title: 'updateMarker()'
+crumb: '@remotion/codemods'
+---
+
+# updateMarker()
+
+Changes the frame, duration, name, note or color of a [`<Marker>`](/docs/marker).
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="update-marker.ts"
+import {getMarkers, updateMarker, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const [marker] = getMarkers({project, filePath: 'src/Video.tsx'});
+
+const result = updateMarker({
+  project,
+  marker,
+  from: 60,
+  durationInFrames: undefined,
+  name: undefined,
+  children: 'Resolved',
+  color: null,
+  prettierConfigOverride: null,
+});
+
+console.log(result.changes);
+```
+
+This example moves the first marker of the file to frame 60, updates its note and removes its `color` prop.
+
+## Options
+
+Pass all options explicitly. Use `undefined` for each marker property you want to keep. Provide a new value or a supported `null` reset for at least one marker property.
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### marker
+
+A [`NodeReference`](/docs/codemods#node-references) of a `<Marker>`, obtained from [`getMarkers()`](/docs/codemods/get-markers) or [`addMarker()`](/docs/codemods/add-marker). It contains `filePath` and `nodePath`.
+
+### from
+
+The marker’s new [start frame](/docs/marker#from), relative to its enclosing sequence. Must be a finite number.
+
+### durationInFrames
+
+The new duration in frames. Use a positive integer, or pass `null` to restore the default of one frame.
+
+### name
+
+The new [`name`](/docs/marker#name). Pass `null` to remove the prop.
+
+### children
+
+The new [text note](/docs/marker#children). Pass `null` to clear the note.
+
+### color
+
+The new [`color`](/docs/marker#color). Use a non-empty string or pass `null` to remove the prop.
+
+### prettierConfigOverride
+
+Formatting options for generated source. Pass `null` to follow the existing source style.
+
+## Return value
+
+The same object as [`updateNodeProps()`](/docs/codemods/update-node-props#return-value) returns, including the following properties.
+
+### changes
+
+An array of `{filePath, previousContents, nextContents}` file changes.
+
+### nodePathRemappings
+
+An array of `{filePath, oldNodePath, newNodePath}` mappings. See [node references](/docs/codemods#node-references).
+
+### updatedNode
+
+The reference of the edited `<Marker>` in the new project.
+
+## Errors
+
+Throws when the reference does not point to a `<Marker>`, an option is invalid, or a prop to change is [reported as computed](/docs/codemods/get-node-props) by `getNodeProps()`. Failed edits leave the input project unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/update-marker.ts)
+- [`<Marker>`](/docs/marker)
+- [`getMarkers()`](/docs/codemods/get-markers)
+- [`addMarker()`](/docs/codemods/add-marker)
+- [`deleteMarkers()`](/docs/codemods/delete-markers)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)

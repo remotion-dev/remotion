@@ -4,7 +4,7 @@ title: getBrowserComposition()
 crumb: '@remotion/browser-bundler'
 ---
 
-# getBrowserComposition()<AvailableFrom v="4.0.527" />
+# getBrowserComposition()
 
 Selects a registered composition by ID and resolves its video configuration and props. Import it from `@remotion/browser-bundler/runtime`.
 
@@ -99,7 +99,7 @@ try {
 
 A `Promise<BrowserComposition>`. Import the `BrowserComposition` type from `@remotion/browser-bundler/runtime`.
 
-The result extends `VideoConfig` from `remotion` with a `component` field. It includes the following values for playback:
+The result extends `VideoConfig` from `remotion` with a `component`, a `schema` and a `metadataSource` field. It includes the following values:
 
 ### component
 
@@ -108,6 +108,12 @@ The selected composition's video component, compatible with [`<Player>`](/docs/p
 Pass this value to the Player's `component` prop, not the registered root or `<Composition>` itself.
 
 Providers wrapped around `<Composition>` in the root are used for registration only. They are not included around the returned video component. Put providers needed for playback inside the video component or in the host UI around your Player.
+
+### schema
+
+The [Zod schema](/docs/schemas) passed to the [`schema`](/docs/composition#schema) prop of the selected composition, or `null` if it has none. Use it to build typed controls for [`defaultProps`](#defaultprops).
+
+The schema is created by the Zod version that the project bundles. It contains functions, so it is not usable after being sent with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage). If the controls are in a different document, read the schema in the document that runs the bundle and send a plain description of the fields.
 
 ### id
 
@@ -136,6 +142,10 @@ The resolved frame rate. Pass it as the Player's `fps`.
 ### durationInFrames
 
 The resolved duration in frames. Pass it as the Player's `durationInFrames`.
+
+### metadataSource
+
+Where each of [`width`](#width), [`height`](#height), [`fps`](#fps) and [`durationInFrames`](#durationinframes) comes from: `'calculate-metadata'` if [`calculateMetadata()`](/docs/calculate-metadata) returned the field, otherwise `'composition'`. An editor can use it to keep the fields that `calculateMetadata()` returned read-only.
 
 ### defaultCodec
 
@@ -171,7 +181,7 @@ The promise rejects for a missing composition ID, invalid or duplicate registrat
 
 This function runs again on every call. Resolving a new bundle does not automatically update a Player; you decide when to replace its component, props, and configuration.
 
-For Fast Refresh, use [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer) instead. It keeps the registration tree mounted between edits, preserving the component wrapper passed to the Player.
+For Fast Refresh, use [`selectComposition()`](/docs/browser-bundler/create-browser-bundle-runtime#selectcomposition) of the bundle runtime instead. It keeps the registration tree mounted between edits, preserving the component wrapper passed to the Player.
 
 ## Compatibility
 
@@ -181,9 +191,10 @@ The experimental workflow has only been tested in Chrome. Call this in a browser
 
 ## See also
 
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/browser-bundler/src/get-browser-composition.tsx)
 - [Overview and complete Player example](/docs/browser-bundler)
 - [`loadBrowserBundle()`](/docs/browser-bundler/load-browser-bundle)
-- [`createBrowserCompositionObserver()`](/docs/browser-bundler/create-browser-composition-observer)
+- [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime)
 - [`<Composition>`](/docs/composition)
 - [`calculateMetadata()`](/docs/calculate-metadata)
 - [`<Player>`](/docs/player/player)

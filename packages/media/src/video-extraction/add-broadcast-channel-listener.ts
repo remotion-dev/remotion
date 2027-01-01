@@ -85,14 +85,20 @@ const emitReadiness = (channel: BroadcastChannel) => {
 };
 
 export const addBroadcastChannelListener = () => {
-	// Doesn't exist in studio
-	if (
-		!(
-			typeof window !== 'undefined' &&
-			window.remotion_broadcastChannel &&
-			window.remotion_isMainTab
-		)
-	) {
+	if (typeof window === 'undefined' || !window.remotion_broadcastChannel) {
+		return;
+	}
+
+	if (window.remotion_renderMediaSources) {
+		window.remotion_renderMediaSources.cache = {
+			flushMountedSources: globalMediaCache.flushMountedSources,
+			takeMountedSources: globalMediaCache.takeMountedSources,
+			setSourceMountedByRenderTabs:
+				globalMediaCache.setSourceMountedByRenderTabs,
+		};
+	}
+
+	if (!window.remotion_isMainTab) {
 		return;
 	}
 
@@ -111,6 +117,8 @@ export const addBroadcastChannelListener = () => {
 						playbackRate: data.playbackRate,
 						includeAudio: data.includeAudio,
 						includeVideo: data.includeVideo,
+						// Chromium cannot deliver VideoFrames to other tabs over BroadcastChannel.
+						allowVideoFrame: false,
 						loop: data.loop,
 						audioStreamIndex: data.audioStreamIndex,
 						trimAfter: data.trimAfter,
@@ -188,15 +196,10 @@ export const addBroadcastChannelListener = () => {
 
 					const {frame, audio, durationInSeconds} = result;
 
-					const imageBitmap = frame ? await createImageBitmap(frame) : null;
-					if (frame) {
-						frame.close();
-					}
-
 					const response: MessageFromMainTab = {
 						type: 'response-success',
 						id: data.id,
-						frame: imageBitmap,
+						frame,
 						audio,
 						durationInSeconds: durationInSeconds ?? null,
 					};
@@ -206,7 +209,7 @@ export const addBroadcastChannelListener = () => {
 					} finally {
 						// BroadcastChannel clones ImageBitmaps instead of transferring them.
 						// Release the sender-side GPU resource after synchronous serialization.
-						imageBitmap?.close();
+						frame?.close();
 					}
 				} catch (error) {
 					const response: MessageFromMainTab = {

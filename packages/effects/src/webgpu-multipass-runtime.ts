@@ -1,4 +1,13 @@
-import {getSharedWebGpuResources} from './shared-webgpu-resources.js';
+import {Internals} from 'remotion';
+import {
+	createEffectGeometryBuffer,
+	type EffectGeometryBuffer,
+	writeEffectGeometry,
+} from './effect-coordinates.js';
+import {
+	canShareCanvasTexture,
+	getSharedWebGpuResources,
+} from './shared-webgpu-resources.js';
 import {WEBGPU_SINGLE_PASS_VERTEX} from './webgpu-single-pass-runtime.js';
 
 export const WEBGPU_MULTIPASS_BINDINGS = /* wgsl */ `
@@ -32,6 +41,7 @@ export type WebGpuMultipassState = {
 	resources: {
 		readonly device: GPUDevice;
 		readonly layout: GPUBindGroupLayout;
+		readonly geometry: EffectGeometryBuffer;
 		readonly sampler: GPUSampler;
 		readonly format: GPUTextureFormat;
 		readonly passes: PassResources[];
@@ -63,6 +73,7 @@ export const setupWebGpuMultipass = (
 
 export const cleanupWebGpuMultipass = (state: WebGpuMultipassState): void => {
 	state.resources?.source?.texture.destroy();
+	state.resources?.geometry.buffer.destroy();
 	state.resources?.auxiliary?.texture.destroy();
 	state.resources?.textures.forEach((texture) => texture.destroy());
 	state.resources?.passes.forEach((pass) => pass.uniforms.destroy());
@@ -91,7 +102,15 @@ export const applyWebGpuMultipass = ({
 		cleanupWebGpuMultipass(state);
 	if (!state.resources) {
 		const format = navigator.gpu.getPreferredCanvasFormat();
-		state.context.configure({device, format, alphaMode: 'premultiplied'});
+		state.context.configure({
+			device,
+			format,
+			alphaMode: 'premultiplied',
+			usage:
+				GPUTextureUsage.RENDER_ATTACHMENT |
+				GPUTextureUsage.TEXTURE_BINDING |
+				GPUTextureUsage.COPY_SRC,
+		});
 		const shared = getSharedWebGpuResources({
 			device,
 			key: 'multipass-layout',
@@ -106,6 +125,11 @@ export const applyWebGpuMultipass = ({
 							buffer: {type: 'uniform'},
 						},
 						{binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: {}},
+						{
+							binding: 4,
+							visibility: GPUShaderStage.FRAGMENT,
+							buffer: {type: 'uniform'},
+						},
 					],
 				});
 				const sampler = device.createSampler({
@@ -119,6 +143,7 @@ export const applyWebGpuMultipass = ({
 			device,
 			format,
 			layout: shared.layout,
+			geometry: createEffectGeometryBuffer(device),
 			sampler: shared.sampler,
 			passes: [],
 			textures: [],
@@ -130,6 +155,10 @@ export const applyWebGpuMultipass = ({
 	}
 
 	const r = state.resources;
+	const link = Internals.getEffectChainLink(state.context.canvas);
+	const contentRect = link?.contentRect ?? null;
+	writeEffectGeometry(device, r.geometry, contentRect, width, height);
+	let sourceTexture = link?.inputTexture as GPUTexture | null;
 	const sourceWidth =
 		'displayWidth' in source
 			? source.displayWidth
@@ -150,7 +179,10 @@ export const applyWebGpuMultipass = ({
 					: typeof source.height === 'number'
 						? source.height
 						: source.height.baseVal.value;
+	// The first and third effects can share this state. Borrowing the
+	// second effect's texture must leave the next frame's upload intact.
 	if (
+		!sourceTexture &&
 		r.source &&
 		(r.source.width !== sourceWidth || r.source.height !== sourceHeight)
 	) {
@@ -158,26 +190,35 @@ export const applyWebGpuMultipass = ({
 		r.source = null;
 	}
 
-	if (!r.source) {
-		r.source = {
-			width: sourceWidth,
-			height: sourceHeight,
-			texture: device.createTexture({
-				size: [sourceWidth, sourceHeight],
-				format: 'rgba8unorm',
-				usage:
-					GPUTextureUsage.TEXTURE_BINDING |
-					GPUTextureUsage.COPY_DST |
-					GPUTextureUsage.RENDER_ATTACHMENT,
-			}),
-		};
+	if (!sourceTexture) {
+		if (!r.source) {
+			r.source = {
+				width: sourceWidth,
+				height: sourceHeight,
+				texture: device.createTexture({
+					size: [sourceWidth, sourceHeight],
+					format: 'rgba8unorm',
+					usage:
+						GPUTextureUsage.TEXTURE_BINDING |
+						GPUTextureUsage.COPY_DST |
+						GPUTextureUsage.RENDER_ATTACHMENT,
+				}),
+			};
+		}
+
+		device.queue.copyExternalImageToTexture(
+			{source: source as GPUCopyExternalImageSource},
+			{texture: r.source.texture, premultipliedAlpha: true},
+			[sourceWidth, sourceHeight],
+		);
+		sourceTexture = r.source.texture;
 	}
 
-	device.queue.copyExternalImageToTexture(
-		{source: source as GPUCopyExternalImageSource},
-		{texture: r.source.texture, premultipliedAlpha: true},
-		[sourceWidth, sourceHeight],
-	);
+	const output = state.context.getCurrentTexture();
+	if (link && !link.final && canShareCanvasTexture(state.context, output)) {
+		link.outputTexture = output;
+	}
+
 	if (
 		r.auxiliary &&
 		(!auxiliarySource ||
@@ -298,18 +339,19 @@ export const applyWebGpuMultipass = ({
 				{
 					binding: 0,
 					resource: (pass.source === -1
-						? r.source.texture
+						? sourceTexture
 						: r.textures[outputSlots[pass.source]]
 					).createView(),
 				},
 				{binding: 1, resource: r.sampler},
 				{binding: 2, resource: {buffer: resources.uniforms}},
+				{binding: 4, resource: {buffer: r.geometry.buffer}},
 				{
 					binding: 3,
 					resource: (pass.secondary === -2 && r.auxiliary
 						? r.auxiliary.texture
 						: pass.secondary === -1
-							? r.source.texture
+							? sourceTexture
 							: r.textures[outputSlots[pass.secondary]]
 					).createView(),
 				},
@@ -319,7 +361,7 @@ export const applyWebGpuMultipass = ({
 			colorAttachments: [
 				{
 					view: (index === passes.length - 1
-						? state.context.getCurrentTexture()
+						? output
 						: r.textures[outputSlots[index]]
 					).createView(),
 					clearValue: {r: 0, g: 0, b: 0, a: 0},

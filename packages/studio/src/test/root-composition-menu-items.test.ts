@@ -1,18 +1,11 @@
 import {expect, test} from 'bun:test';
-import type {ComboboxValue} from '../components/NewComposition/ComboBox';
 import {getRootCompositionMenuItems} from '../components/root-composition-menu-items';
 import type {CompositionSortOrder} from '../state/folders';
 import type {ModalState} from '../state/modals';
 
-const creationItems = (items: ComboboxValue[]) =>
-	items.filter(
-		(item) =>
-			item.id === 'new-root-composition' || item.id === 'new-root-folder',
-	);
-
 test('root composition menu creates compositions and folders at the root', () => {
 	const selectedModals: (ModalState | null)[] = [];
-	const items = getRootCompositionMenuItems({
+	const {creationItems} = getRootCompositionMenuItems({
 		connectionStatus: 'connected',
 		readOnlyStudio: false,
 		setSelectedModal: (modal) => {
@@ -27,10 +20,10 @@ test('root composition menu creates compositions and folders at the root', () =>
 		setCompositionSortOrder: () => undefined,
 	});
 
-	const newComposition = items.find(
+	const newComposition = creationItems.find(
 		(item) => item.id === 'new-root-composition',
 	);
-	const newFolder = items.find((item) => item.id === 'new-root-folder');
+	const newFolder = creationItems.find((item) => item.id === 'new-root-folder');
 
 	if (newComposition?.type !== 'item' || newFolder?.type !== 'item') {
 		throw new Error('Expected root creation menu items');
@@ -53,7 +46,7 @@ test('root composition menu creates compositions and folders at the root', () =>
 });
 
 test('root creation menu is disabled in read-only Studio', () => {
-	const items = getRootCompositionMenuItems({
+	const {creationItems} = getRootCompositionMenuItems({
 		connectionStatus: 'connected',
 		readOnlyStudio: true,
 		setSelectedModal: () => undefined,
@@ -62,14 +55,14 @@ test('root creation menu is disabled in read-only Studio', () => {
 	});
 
 	expect(
-		creationItems(items).every(
+		creationItems.every(
 			(item) => item.type === 'item' && item.disabled === true,
 		),
 	).toBe(true);
 });
 
 test('root creation menu is disabled while the preview server is disconnected', () => {
-	const items = getRootCompositionMenuItems({
+	const {creationItems} = getRootCompositionMenuItems({
 		connectionStatus: 'disconnected',
 		readOnlyStudio: false,
 		setSelectedModal: () => undefined,
@@ -78,7 +71,7 @@ test('root creation menu is disabled while the preview server is disconnected', 
 	});
 
 	expect(
-		creationItems(items).every(
+		creationItems.every(
 			(item) => item.type === 'item' && item.disabled === true,
 		),
 	).toBe(true);
@@ -86,7 +79,7 @@ test('root creation menu is disabled while the preview server is disconnected', 
 
 test('root composition menu switches the sort order and is usable read-only', () => {
 	const sortOrders: CompositionSortOrder[] = [];
-	const items = getRootCompositionMenuItems({
+	const {allItems, sortItems} = getRootCompositionMenuItems({
 		connectionStatus: 'disconnected',
 		readOnlyStudio: true,
 		setSelectedModal: () => undefined,
@@ -94,7 +87,7 @@ test('root composition menu switches the sort order and is usable read-only', ()
 		setCompositionSortOrder: (sortOrder) => sortOrders.push(sortOrder),
 	});
 
-	expect(items.map((item) => item.id)).toEqual([
+	expect(allItems.map((item) => item.id)).toEqual([
 		'new-root-composition',
 		'new-root-folder',
 		'sort-compositions-divider',
@@ -103,12 +96,8 @@ test('root composition menu switches the sort order and is usable read-only', ()
 		'sort-compositions-alphabetical',
 	]);
 
-	for (const item of items) {
+	for (const item of sortItems) {
 		if (item.type !== 'item') {
-			continue;
-		}
-
-		if (!item.id.startsWith('sort-compositions-')) {
 			continue;
 		}
 

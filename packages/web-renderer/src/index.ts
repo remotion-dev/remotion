@@ -8,6 +8,7 @@ import {
 	isAudioOnlyContainer as internalIsAudioOnlyContainer,
 } from './mediabunny-mappings';
 
+export type {CaptionTrack} from 'remotion/no-react';
 export type {EmittedArtifact, WebRendererOnArtifact} from './artifact';
 export {canRenderMediaOnWeb} from './can-render-media-on-web';
 export type {
@@ -48,6 +49,10 @@ export type {
 } from './render-still-on-web';
 export type {HtmlInCanvasLayerOutcome} from './take-screenshot';
 export type {OnFrameCallback} from './validate-video-frame';
+export {
+	webRendererController,
+	type WebRendererController,
+} from './web-renderer-controller';
 
 /**
  * @deprecated Internal API that will be removed from the public exports.

@@ -27,7 +27,9 @@ import {
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
 import {getRoute} from '../helpers/url-state';
 import {useCreateComposition} from '../helpers/use-create-composition';
+import {useElementInstallTarget} from '../helpers/use-element-install-target';
 import {validateCompositionName} from '../helpers/validate-new-comp-data';
+import {EditorPanelsContext} from '../state/editor-panels';
 import type {
 	ElementInstallModalState,
 	ElementInstallPlan,
@@ -43,9 +45,8 @@ import {
 	HORIZONTAL_SCROLLBAR_CLASSNAME,
 	VERTICAL_SCROLLBAR_CLASSNAME,
 } from './Menu/is-menu-item';
-import {getPortal} from './Menu/portals';
 import {ModalButton} from './ModalButton';
-import {ModalContainer} from './ModalContainer';
+import {PanelModalContainer} from './ModalContainer';
 import {ModalFooterContainer} from './ModalFooter';
 import {ModalHeader} from './ModalHeader';
 import {
@@ -77,8 +78,8 @@ const container: React.CSSProperties = {
 const dialogContent: React.CSSProperties = {
 	...container,
 	padding: 16,
-	width: 'min(520px, calc(100vw - 40px))',
-	maxHeight: 'min(720px, calc(100vh - 140px))',
+	width: 'min(520px, 100cqw)',
+	maxHeight: 'min(720px, 100cqh - 100px)',
 	overflowY: 'auto',
 };
 
@@ -315,7 +316,6 @@ export const ElementInstallConfirmation: React.FC<{
 		currentPlan,
 		missingPackages,
 		newPlan,
-		onCancel,
 		onClose,
 		request,
 		sourceIsUnverified,
@@ -338,23 +338,14 @@ export const ElementInstallConfirmation: React.FC<{
 			compositionId: request.compositionId,
 		};
 	}, [request.compositionFile, request.compositionId]);
-	const config = Internals.useUnsafeVideoConfig();
 	const {canvasContent, compositions} = useContext(
 		Internals.CompositionManager,
 	);
+	const {activeId, dispatch} = useContext(EditorPanelsContext);
+	const {panel} = useElementInstallTarget(request.compositionId);
+	const resolved = Internals.useResolvedVideoConfig(request.compositionId);
 	const selectComposition = useSelectComposition();
-	const currentCompositionMetadata =
-		config === null ||
-		canvasContent?.type !== 'composition' ||
-		canvasContent.compositionId !== request.compositionId
-			? null
-			: {
-					durationInFrames: config.durationInFrames,
-					fps: config.fps,
-					height: config.height,
-					width: config.width,
-				};
-	const {currentZIndex} = useZIndex();
+	const {getPortal} = useZIndex();
 	const [mode, setMode] = useState<'current-composition' | 'new-composition'>(
 		currentPlan === null || request.source.type === 'browser-studio-link'
 			? 'new-composition'
@@ -364,6 +355,12 @@ export const ElementInstallConfirmation: React.FC<{
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [newCompositionValues, setNewCompositionValues] =
 		useState<NewCompositionFormValues>(() => {
+			const currentCompositionMetadata =
+				request.compositionId !== null &&
+				(resolved?.type === 'success' ||
+					resolved?.type === 'success-and-refreshing')
+					? resolved.result
+					: null;
 			const elementComponentName =
 				StudioProtocolInternals.getElementComponentNameFromSourceCode(
 					request.element.sourceCode,
@@ -797,18 +794,32 @@ export const ElementInstallConfirmation: React.FC<{
 								selectedFolderStack === null ? null : folderSymbolicatedStack,
 						}
 					: null,
-			onInstalled:
-				mode === 'new-composition'
-					? () =>
-							selectComposition(
-								{
-									id: newCompositionId,
-									folderName: newCompositionValues.folder.folderName,
-									parentFolderName: newCompositionValues.folder.parentName,
-								},
-								true,
-							)
-					: null,
+			onInstalled: () => {
+				if (mode === 'new-composition' && panel.id === activeId) {
+					selectComposition(
+						{
+							id: newCompositionId,
+							folderName: newCompositionValues.folder.folderName,
+							parentFolderName: newCompositionValues.folder.parentName,
+						},
+						true,
+					);
+				} else if (
+					panel.id !== activeId ||
+					canvasContent?.type !== 'composition' ||
+					canvasContent.compositionId !== destination.compositionId
+				) {
+					dispatch({
+						type: 'open',
+						panelId: panel.id,
+						content: {
+							type: 'composition',
+							compositionId: destination.compositionId,
+						},
+						index: null,
+					});
+				}
+			},
 		});
 		if (installed) {
 			onClose();
@@ -818,6 +829,10 @@ export const ElementInstallConfirmation: React.FC<{
 		}
 	}, [
 		activePlan,
+		activeId,
+		canvasContent,
+		dispatch,
+		panel.id,
 		existingDestination,
 		installationName,
 		overwriteExisting,
@@ -838,9 +853,9 @@ export const ElementInstallConfirmation: React.FC<{
 
 	const cancel = useCallback(() => {
 		if (!submitting) {
-			onCancel();
+			onClose();
 		}
-	}, [onCancel, submitting]);
+	}, [onClose, submitting]);
 
 	const destinationOptions = useMemo(
 		() => [
@@ -873,7 +888,7 @@ export const ElementInstallConfirmation: React.FC<{
 	);
 
 	return createPortal(
-		<ModalContainer
+		<PanelModalContainer
 			ariaLabelledBy={elementInstallTitleId}
 			onOutsideClick={cancel}
 			onEscape={cancel}
@@ -966,6 +981,7 @@ export const ElementInstallConfirmation: React.FC<{
 							>
 								<RadioButton
 									checked={!overwriteExisting}
+									compact={false}
 									disabled={submitting}
 									onClick={() =>
 										setInput((previous) => ({...previous, overwritePlan: null}))
@@ -1012,6 +1028,7 @@ export const ElementInstallConfirmation: React.FC<{
 								<div style={sectionStyle}>
 									<RadioButton
 										checked={overwriteExisting}
+										compact={false}
 										disabled={submitting}
 										onClick={() =>
 											setInput((previous) => ({
@@ -1115,7 +1132,7 @@ export const ElementInstallConfirmation: React.FC<{
 					</Row>
 				</ModalFooterContainer>
 			</form>
-		</ModalContainer>,
-		getPortal(currentZIndex),
+		</PanelModalContainer>,
+		panel.container.current ?? getPortal(),
 	);
 };

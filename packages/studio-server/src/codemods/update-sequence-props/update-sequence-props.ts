@@ -1,5 +1,6 @@
 import {
 	updateMultipleNodeProps,
+	type NodePathRemapping,
 	type RemovedProp,
 	type SequencePropsNodeUpdate,
 	type SequencePropsNodeUpdateResult,
@@ -21,12 +22,14 @@ export {
 type PrettierConfigOverride = Record<string, unknown> | null;
 
 type UpdateMultipleSequencePropsResult = {
+	nodePathRemappings: NodePathRemapping[];
 	output: string;
 	formatted: boolean;
 	results: SequencePropsNodeUpdateResult[];
 };
 
 type UpdateSequencePropsResult = {
+	nodePathRemappings: NodePathRemapping[];
 	output: string;
 	oldValueStrings: string[];
 	formatted: boolean;
@@ -57,9 +60,12 @@ export const updateMultipleSequenceProps = ({
 			prettierConfigOverride,
 		});
 		const output = result.changes[0]?.nextContents ?? input;
-		const {results} = result;
-
-		return {output, formatted: true, results};
+		return {
+			output,
+			formatted: true,
+			results: result.results,
+			nodePathRemappings: result.nodePathRemappings,
+		};
 	});
 };
 
@@ -78,11 +84,12 @@ export const updateSequenceProps = async ({
 	prettierConfigOverride: PrettierConfigOverride;
 	videoConfigValues: VideoConfigValues | null;
 }): Promise<UpdateSequencePropsResult> => {
-	const {output, results} = await updateMultipleSequenceProps({
-		input,
-		changes: [{nodePath, updates, schema, videoConfigValues}],
-		prettierConfigOverride,
-	});
+	const {output, results, nodePathRemappings} =
+		await updateMultipleSequenceProps({
+			input,
+			changes: [{nodePath, updates, schema, videoConfigValues}],
+			prettierConfigOverride,
+		});
 	const result = results[0];
 	if (!result) {
 		throw new Error('Expected sequence prop update result');
@@ -90,6 +97,7 @@ export const updateSequenceProps = async ({
 
 	return {
 		output,
+		nodePathRemappings,
 		oldValueStrings: result.oldValueStrings,
 		formatted: true,
 		logLine: result.logLine,

@@ -5,6 +5,7 @@ import type {
 	AddEffectRequest,
 	AddEffectResponse,
 } from '@remotion/studio-shared';
+import {getHistoryEffectLabel} from '@remotion/studio-shared';
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
@@ -36,6 +37,7 @@ export const addEffectHandler: ApiHandler<
 				effectImportPath,
 				effectConfig,
 				clientId,
+				wrapInHtmlInCanvas,
 			} = request;
 			RenderInternals.Log.trace(
 				{indent: false, logLevel},
@@ -55,6 +57,7 @@ export const addEffectHandler: ApiHandler<
 				importName: effectName,
 				importPath: effectImportPath,
 				props: effectConfig,
+				wrapInHtmlInCanvas,
 			});
 			const output = result.changes[0]?.nextContents ?? fileContents;
 			const {formatted, effectLabel, nodeLabel, logLine} =
@@ -68,14 +71,11 @@ export const addEffectHandler: ApiHandler<
 			pushToUndoStack({
 				filePath: absolutePath,
 				oldContents: fileContents,
-				newContents: null,
+				newContents: output,
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Addition of ${effectLabel} to ${nodeLabel}`,
-					redoMessage: `↪️  Addition of ${effectLabel} to ${nodeLabel}`,
-				},
+				actionLabel: `${getHistoryEffectLabel(1, effectLabel)} Addition`,
 				entryType: 'add-effect',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings: result.nodePathRemappings,

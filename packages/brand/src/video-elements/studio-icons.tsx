@@ -325,50 +325,6 @@ export const CheckerboardIcon: React.FC<StudioIconProps> = (props) => {
 	);
 };
 
-export const OutlineIcon: React.FC<StudioIconProps> = (props) => {
-	return (
-		<SvgIcon viewBox="0 0 512 512" {...props}>
-			<path
-				d="M64 64H448V448H64V64Z"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="36"
-			/>
-			{[
-				[16, 16],
-				[400, 16],
-				[16, 400],
-				[400, 400],
-			].map(([x, y]) => {
-				return (
-					<rect
-						key={`${x}-${y}`}
-						x={x}
-						y={y}
-						width="96"
-						height="96"
-						rx="24"
-						fill="#1f2428"
-						stroke="currentColor"
-						strokeWidth="32"
-					/>
-				);
-			})}
-		</SvgIcon>
-	);
-};
-
-export const RulerIcon: React.FC<StudioIconProps> = (props) => {
-	return (
-		<SvgIcon viewBox="0 0 576 512" {...props}>
-			<path
-				fill="currentColor"
-				d="M525.9 154.2L186.5 493.6c-6.2 6.2-16.4 6.2-22.6 0L50.7 380.5c-6.2-6.2-6.2-16.4 0-22.6l33.9-33.9 56.6 56.6c6.2 6.2 16.4 6.2 22.6 0s6.2-16.4 0-22.6l-56.6-56.6 39.6-39.6 33.9 33.9c6.2 6.2 16.4 6.2 22.6 0s6.2-16.4 0-22.6l-33.9-33.9 39.6-39.6 56.6 56.6c6.2 6.2 16.4 6.2 22.6 0s6.2-16.4 0-22.6l-56.6-56.6 39.6-39.6 33.9 33.9c6.2 6.2 16.4 6.2 22.6 0s6.2-16.4 0-22.6l-33.9-33.9 39.6-39.6 56.6 56.6c6.2 6.2 16.4 6.2 22.6 0s6.2-16.4 0-22.6l-56.6-56.6 33.9-33.9c6.2-6.2 16.4-6.2 22.6 0L525.9 131.5c6.2 6.2 6.2 16.4 0 22.6zM73.3 289.9L28.1 335.2c-18.7 18.7-18.7 49.1 0 67.9L141.2 516.2c18.7 18.7 49.1 18.7 67.9 0L548.5 176.8c18.7-18.7 18.7-49.1 0-67.9L435.4-4.2C416.6-23 386.2-23 367.5-4.2 77.1 286.2 140.3 223 73.3 289.9z"
-			/>
-		</SvgIcon>
-	);
-};
-
 export const MagnetIcon: React.FC<StudioIconProps> = (props) => {
 	return (
 		<SvgIcon viewBox="0 0 18 18" {...props}>

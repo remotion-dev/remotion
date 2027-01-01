@@ -25,8 +25,7 @@ import {
 } from '../NewComposition/InputDragger';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {updateCompositionMetadata} from '../RenderQueue/actions';
-import {getCurrentFrame} from '../Timeline/imperative-state';
-import {timelineDurationRef} from '../Timeline/timeline-refs';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {TimelineTickFormatContext} from '../Timeline/TimelineTickFormatProvider';
 import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {
@@ -42,9 +41,6 @@ import {detailLabel, detailRow, detailsContainer} from './styles';
 
 const compositionMetadataContainer: React.CSSProperties = {
 	...detailsContainer,
-	columnGap: 12,
-	display: 'grid',
-	gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
 	paddingBottom: 4,
 	paddingTop: 0,
 };
@@ -180,6 +176,7 @@ const PresetDropdown: React.FC<{
 
 	return (
 		<InlineDropdown
+			placement="cursor"
 			disabled={disabled}
 			renderAction={renderAction}
 			aria-label={ariaLabel}
@@ -325,6 +322,8 @@ export const CompositionMetadata: React.FC<{
 	readonly disabled: boolean;
 	readonly stack: string | null;
 }> = ({compositionId, disabled, stack}) => {
+	const {timelineDurationRef, getCurrentFrame} = useTimelineRefs();
+
 	const video = Internals.useVideo();
 	const {showFrames} = useContext(TimelineTickFormatContext);
 	const resolvedVideoConfig = Internals.useResolvedVideoConfig(compositionId);

@@ -8,9 +8,9 @@ import {expect, test, vi} from 'vitest';
 import {MediaPlayer} from '../media-player';
 import {Video} from '../video/video';
 
-test.each([false, true])(
-	'keeps the audio decoder while a 4x composition loop is buffering (keep alive: %s)',
-	async (keepAlive) => {
+test.each(['suspend-when-idle', 'keep-alive'] as const)(
+	'keeps the audio decoder while a 4x composition loop is buffering (%s)',
+	async (audioContextMode) => {
 		let now = 0;
 		let audioTime = 0;
 		let audioRunning = false;
@@ -48,8 +48,9 @@ test.each([false, true])(
 			},
 		);
 		vi.spyOn(AudioBufferSourceNode.prototype, 'stop').mockImplementation(
-			function (this: AudioBufferSourceNode) {
-				scheduledNodes.delete(this);
+			function (this: AudioBufferSourceNode, when) {
+				if (when === undefined) scheduledNodes.delete(this);
+				else scheduledNodes.set(this, when);
 			},
 		);
 		for (const [method, state] of [
@@ -148,7 +149,7 @@ test.each([false, true])(
 				playbackRate={4}
 				loop
 				acknowledgeRemotionLicense
-				_experimentalKeepAudioContextAlive={keepAlive}
+				audioContextMode={audioContextMode}
 			/>,
 		);
 		const manager = () => player!.audioIteratorManager!;
@@ -184,7 +185,7 @@ test.each([false, true])(
 			advance(1);
 			await vi.waitFor(() =>
 				expect(shared!.getAudioContextState()).toBe(
-					keepAlive ? 'running' : 'suspended',
+					audioContextMode === 'keep-alive' ? 'running' : 'suspended',
 				),
 			);
 			await Promise.all(
@@ -196,7 +197,7 @@ test.each([false, true])(
 			releaseBeginning();
 			await vi.waitFor(() => expect(timeline!.isBuffering()).toBe(false));
 			advance(1);
-			advance(keepAlive ? 1 : 20);
+			advance(audioContextMode === 'keep-alive' ? 1 : 20);
 			await vi.waitFor(() =>
 				expect(shared!.getIsResumingAudioContext()).toBeNull(),
 			);

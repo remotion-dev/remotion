@@ -1,4 +1,4 @@
-import type {LogLevel, StaticFile} from 'remotion';
+import type {AudioContextMode, LogLevel, StaticFile} from 'remotion';
 import {Internals, VERSION} from 'remotion';
 import type {GitSource} from './git-source';
 import type {PackageManager} from './package-manager';
@@ -28,7 +28,7 @@ export type StudioHtmlOptions = {
 	completedClientRenders?: unknown | null;
 	numberOfAudioTags: number;
 	audioLatencyHint: AudioContextLatencyCategory;
-	experimentalKeepAudioContextAlive: boolean;
+	audioContextMode: AudioContextMode;
 	sampleRate: number | null;
 	publicFiles: StaticFile[];
 	publicFolderExists: string | null;
@@ -74,7 +74,7 @@ export const studioHtml = ({
 	installedDependencies,
 	packageManager,
 	audioLatencyHint,
-	experimentalKeepAudioContextAlive,
+	audioContextMode,
 	sampleRate,
 	logLevel,
 	mode,
@@ -179,7 +179,7 @@ export const studioHtml = ({
 		${startupErrorHtml}
 		<script>window.remotion_numberOfAudioTags = ${numberOfAudioTags};</script>
 		<script>window.remotion_audioLatencyHint = "${audioLatencyHint}";</script>
-		<script>window.remotion_experimentalKeepAudioContextAlive = ${experimentalKeepAudioContextAlive};</script>
+		<script>window.remotion_audioContextMode = ${JSON.stringify(audioContextMode)};</script>
 		<script>window.remotion_sampleRate = window.remotion_sampleRate ?? ${sampleRate};</script>
 		<script>window.remotion_previewSampleRate = ${sampleRate};</script>
 		${mode === 'dev' ? `<script>window.remotion_logLevel = "${logLevel}";</script>` : ''}
@@ -196,10 +196,10 @@ export const studioHtml = ({
 		<script>window.remotion_videoEnabled ??= true;</script>
 		<script>window.remotion_studioConfig = ${JSON.stringify(
 			studioRuntimeConfig ?? null,
-		)};</script>
+		).replaceAll('<', '\\u003c')};</script>
 		<script>window.remotion_renderDefaults = ${JSON.stringify(
 			renderDefaults,
-		)};</script>
+		)?.replaceAll('<', '\\u003c')};</script>
 		<script>window.remotion_cwd = ${JSON.stringify(remotionRoot)};</script>
 		<script>window.remotion_fileSystemPlatform = ${JSON.stringify(fileSystemPlatform)};</script>
 		<script>window.remotion_supportsNativeFilePicker = ${JSON.stringify(supportsNativeFilePicker)};</script>
@@ -258,7 +258,7 @@ export const studioHtml = ({
 				// and should not be bumped for every generated HTML change.
 				// Keep it synchronized with requiredVersion in
 				// packages/renderer/src/set-props-and-env.ts by incrementing both values.
-				window.siteVersion = '12';
+				window.siteVersion = '13';
 				window.remotion_version = '${VERSION}';
 		</script>
 		

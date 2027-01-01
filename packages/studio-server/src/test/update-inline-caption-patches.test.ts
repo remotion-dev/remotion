@@ -62,6 +62,7 @@ test('updates only the patched inline caption fields', () => {
 		nodePath: lineColumnToNodePath(input, 5),
 		patches: [
 			{
+				type: 'update',
 				index: 1,
 				// The browser preserves the source object's property insertion order.
 				before: {
@@ -72,7 +73,6 @@ test('updates only the patched inline caption fields', () => {
 					timestampMs: 1500,
 					pageBreakAfter: null,
 				},
-				insertAfter: null,
 				changes: {startMs: 1100, endMs: 2100},
 			},
 		],
@@ -93,6 +93,7 @@ test('adds and updates pageBreakAfter on inline captions', () => {
 		nodePath: lineColumnToNodePath(input, 5),
 		patches: [
 			{
+				type: 'update',
 				index: 0,
 				before: {
 					text: 'First',
@@ -102,7 +103,6 @@ test('adds and updates pageBreakAfter on inline captions', () => {
 					confidence: null,
 					pageBreakAfter: null,
 				},
-				insertAfter: null,
 				changes: {pageBreakAfter: true},
 			},
 		],
@@ -118,6 +118,7 @@ test('adds and updates pageBreakAfter on inline captions', () => {
 		nodePath: lineColumnToNodePath(added.output, 5),
 		patches: [
 			{
+				type: 'update',
 				index: 0,
 				before: {
 					text: 'First',
@@ -127,7 +128,6 @@ test('adds and updates pageBreakAfter on inline captions', () => {
 					confidence: null,
 					pageBreakAfter: true,
 				},
-				insertAfter: null,
 				changes: {pageBreakAfter: false},
 			},
 		],
@@ -146,6 +146,7 @@ test('adds pageBreakAfter to a single-line inline caption', () => {
 		nodePath: lineColumnToNodePath(singleLineInput, 2),
 		patches: [
 			{
+				type: 'update',
 				index: 0,
 				before: {
 					text: 'First',
@@ -155,7 +156,6 @@ test('adds pageBreakAfter to a single-line inline caption', () => {
 					confidence: null,
 					pageBreakAfter: null,
 				},
-				insertAfter: null,
 				changes: {pageBreakAfter: true},
 			},
 		],
@@ -171,6 +171,7 @@ test('rejects a queued patch whose source caption has changed', () => {
 			nodePath: lineColumnToNodePath(input, 5),
 			patches: [
 				{
+					type: 'update',
 					index: 0,
 					before: {
 						text: 'Different',
@@ -180,7 +181,6 @@ test('rejects a queued patch whose source caption has changed', () => {
 						confidence: null,
 						pageBreakAfter: null,
 					},
-					insertAfter: null,
 					changes: {endMs: 900},
 				},
 			],
@@ -200,6 +200,7 @@ test('rejects captions wrapped in a satisfies expression', () => {
 			nodePath: lineColumnToNodePath(captionsWithSatisfies, 5),
 			patches: [
 				{
+					type: 'update',
 					index: 0,
 					before: {
 						text: 'First',
@@ -209,7 +210,6 @@ test('rejects captions wrapped in a satisfies expression', () => {
 						confidence: null,
 						pageBreakAfter: null,
 					},
-					insertAfter: null,
 					changes: {text: 'Updated'},
 				},
 			],

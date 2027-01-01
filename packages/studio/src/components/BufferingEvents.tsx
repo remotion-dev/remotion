@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useLayoutEffect, useState} from 'react';
 import {Internals} from 'remotion';
-import {LIGHT_TEXT, LINE_COLOR, RED, WHITE} from '../helpers/colors';
+import {DIVIDER_BORDER, LIGHT_TEXT, RED, WHITE} from '../helpers/colors';
 import {formatFileLocation} from '../helpers/format-file-location';
 import {
 	useRevealBufferingHandle,
@@ -32,7 +32,12 @@ const BufferingHandle: React.FC<{
 		(handle.releasedAt ?? event.endedAt ?? performance.now()) -
 		handle.createdAt;
 	return (
-		<div style={{padding: '8px 0', borderTop: `1px solid ${LINE_COLOR}`}}>
+		<div
+			style={{
+				padding: '8px 0',
+				borderTop: DIVIDER_BORDER,
+			}}
+		>
 			<div style={{display: 'flex', gap: 8, alignItems: 'center'}}>
 				<span
 					style={{
@@ -138,7 +143,7 @@ export const BufferingEvents: React.FC = () => {
 	return (
 		<div
 			style={{
-				borderTop: `1px solid ${LINE_COLOR}`,
+				borderTop: DIVIDER_BORDER,
 				padding: '10px 14px',
 				display: 'flex',
 				flexDirection: 'column',

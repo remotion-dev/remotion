@@ -10,7 +10,6 @@ import {TIMELINE_BACKGROUND_COLOR, WHITE_ALPHA_90} from '../helpers/colors';
 import {observeHover} from '../helpers/observe-hover';
 import {useZIndex} from '../state/z-index';
 import {KeyboardShortcutLabel} from './KeyboardShortcutLabel';
-import {getPortal} from './Menu/portals';
 import {SHADOW_TOWARDS_TOP} from './Menu/styles';
 
 const defaultTriggerStyle: React.CSSProperties = {display: 'inline-flex'};
@@ -28,6 +27,7 @@ const tooltipStyle: React.CSSProperties = {
 	lineHeight: '16px',
 	whiteSpace: 'pre-wrap',
 	overflowWrap: 'anywhere',
+	width: 'max-content',
 	maxWidth: 'calc(100vw - 16px)',
 	boxShadow: SHADOW_TOWARDS_TOP,
 	pointerEvents: 'none',
@@ -84,10 +84,7 @@ const Tooltip: React.FC<
 	// Dismissal must also cancel a tooltip that is waiting for its hover delay.
 	const [active, setActive] = useState(false);
 	const [visible, setVisible] = useState(false);
-	const [position, setPosition] = useState<{left: number; top: number} | null>(
-		null,
-	);
-	const {currentZIndex} = useZIndex();
+	const {getPortal} = useZIndex();
 
 	useLayoutEffect(() => {
 		delayRef.current = delay;
@@ -114,7 +111,6 @@ const Tooltip: React.FC<
 
 		setActive(false);
 		setVisible(false);
-		setPosition(null);
 	}, []);
 
 	const canShow = useCallback(() => {
@@ -266,43 +262,35 @@ const Tooltip: React.FC<
 			return;
 		}
 
-		const trigger = triggerRef.current.getBoundingClientRect();
-		const tooltip = tooltipRef.current.getBoundingClientRect();
-		if (side === 'right') {
+		const triggerElement = triggerRef.current;
+		const tooltipElement = tooltipRef.current;
+		const position = () => {
+			const trigger = triggerElement.getBoundingClientRect();
+			const {width, height} = tooltipElement.getBoundingClientRect();
+			const above = trigger.top - height - 4;
 			const right = trigger.right + 4;
-			setPosition({
-				left:
-					right + tooltip.width <= window.innerWidth - 8
+			const left =
+				side === 'right'
+					? right + width <= window.innerWidth - 8
 						? right
-						: Math.max(8, trigger.left - tooltip.width - 4),
-				top: Math.max(
-					8,
-					Math.min(
-						trigger.top + (trigger.height - tooltip.height) / 2,
-						window.innerHeight - tooltip.height - 8,
-					),
-				),
-			});
-			return;
-		}
+						: trigger.left - width - 4
+					: trigger.left + (trigger.width - width) / 2;
+			const top =
+				side === 'right'
+					? trigger.top + (trigger.height - height) / 2
+					: above >= 8
+						? above
+						: trigger.bottom + 4;
+			tooltipElement.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
+			tooltipElement.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+		};
 
-		const above = trigger.top - tooltip.height - 4;
-		setPosition({
-			left: Math.max(
-				8,
-				Math.min(
-					trigger.left + (trigger.width - tooltip.width) / 2,
-					window.innerWidth - tooltip.width - 8,
-				),
-			),
-			top: Math.max(
-				8,
-				Math.min(
-					above >= 8 ? above : trigger.bottom + 4,
-					window.innerHeight - tooltip.height - 8,
-				),
-			),
-		});
+		position();
+		// A mounted label can update independently of the trigger.
+		if (!React.isValidElement(label)) return;
+		const observer = new ResizeObserver(position);
+		observer.observe(tooltipElement);
+		return () => observer.disconnect();
 	}, [canShow, hide, label, shortcut, side, visible]);
 
 	return (
@@ -335,12 +323,7 @@ const Tooltip: React.FC<
 							ref={tooltipRef}
 							role="tooltip"
 							className="css-reset"
-							style={{
-								...tooltipStyle,
-								left: position?.left ?? 0,
-								top: position?.top ?? 0,
-								visibility: position ? 'visible' : 'hidden',
-							}}
+							style={tooltipStyle}
 						>
 							<span style={labelStyle}>{label}</span>
 							{shortcut ? (
@@ -349,7 +332,7 @@ const Tooltip: React.FC<
 								</kbd>
 							) : null}
 						</div>,
-						getPortal(currentZIndex),
+						getPortal(),
 					)
 				: null}
 		</>

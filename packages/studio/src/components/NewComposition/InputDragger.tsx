@@ -99,7 +99,7 @@ const compactInputDraggerStyle: React.CSSProperties = {
 	padding: '0 6px',
 };
 
-const compactInputDraggerContainerStyle: React.CSSProperties = {
+export const compactInputDraggerContainerStyle: React.CSSProperties = {
 	...inputDraggerContainerStyle,
 	...compactInputDraggerStyle,
 };

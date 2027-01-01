@@ -1,5 +1,5 @@
 import React, {useContext, useMemo} from 'react';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {TIMELINE_ITEM_BORDER_BOTTOM} from '../../helpers/timeline-layout';
 import {useTimelineSequenceHover} from '../../state/timeline-sequence-hover';
 import {getTimelineSequenceHeight} from './timeline-track-groups';
@@ -25,7 +25,7 @@ const TimelineTrackHighlight: React.FC<{readonly background: string}> = ({
 };
 
 const TimelineTrackUnmemoized: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({track}) => {
 	const {hovered, onPointerEnter, onPointerLeave} = useTimelineSequenceHover(
 		track.nodePathInfo,

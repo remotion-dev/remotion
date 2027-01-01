@@ -13,8 +13,10 @@ const width: React.CSSProperties = {
 	position: 'relative',
 };
 
+export const LOOP_INDICATOR_SIZE = 12;
+
 const icon: React.CSSProperties = {
-	height: 12,
+	height: LOOP_INDICATOR_SIZE,
 	filter: LOOPED_INDICATOR_DROP_SHADOW,
 };
 

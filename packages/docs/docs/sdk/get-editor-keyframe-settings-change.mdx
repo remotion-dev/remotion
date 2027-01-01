@@ -1,0 +1,103 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-keyframe-settings-change.png
+title: getEditorKeyframeSettingsChange()
+crumb: '@remotion/sdk'
+---
+
+# getEditorKeyframeSettingsChange()
+
+Returns the change that writes the [`interpolate()`](/docs/interpolate) options of a keyframed prop: the extrapolation, the `output` mode and `posterize`.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="PosterizeField.tsx"
+// @moduleResolution: bundler
+import {
+  getEditorKeyframeSettings,
+  getEditorKeyframeSettingsChange,
+  type EditorKeyframeChange,
+  type SequenceNodePathInfo,
+} from '@remotion/sdk';
+import type {
+  CanUpdateSequencePropStatusKeyframed,
+  InteractivitySchema,
+} from 'remotion';
+declare const nodePathInfo: SequenceNodePathInfo;
+declare const schema: InteractivitySchema;
+declare const propStatus: CanUpdateSequencePropStatusKeyframed;
+declare const persist: (change: EditorKeyframeChange) => void;
+// ---cut---
+export const PosterizeField = () => {
+  const settings = getEditorKeyframeSettings(propStatus);
+  return (
+    <input
+      type="number"
+      min={0}
+      value={settings.posterize ?? 0}
+      onChange={(event) => {
+        const posterize = Number(event.target.value);
+        persist(
+          getEditorKeyframeSettingsChange({
+            nodePathInfo,
+            effectIndex: null,
+            schema,
+            key: 'style.opacity',
+            propStatus,
+            settings: {...settings, posterize: posterize > 0 ? posterize : null},
+          }),
+        );
+      }}
+    />
+  );
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### nodePathInfo
+
+The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
+
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
+
+### schema
+
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
+
+### key
+
+The schema key of the prop in dot notation, for example `'style.opacity'`.
+
+### propStatus
+
+The `'keyframed'` prop status of the prop, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
+
+### settings
+
+The `EditorKeyframeSettings` to write. Take the object returned by [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) and replace the values that changed. Options the interpolation function does not have are left as they are, and a `posterize` of `null`, `0` or less, or a value that is not finite, such as `NaN`, removes the option. Only offer the `extrapolateTypes` of the settings: `interpolatePaths()` rejects `'identity'`.
+
+## Return value
+
+A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change), and pass it to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) to show the result on the canvas right away.
+
+The function returns a change even if the settings are the ones the prop already has. Persisting that change still writes the options into the code, so compare the `operation` with the settings of [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) to skip it.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframe-settings.ts)
+- [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings)
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

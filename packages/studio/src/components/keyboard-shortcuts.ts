@@ -35,7 +35,7 @@ export const defaultKeyboardShortcuts: Record<
 	readonly StudioKeyboardShortcut[]
 > = {
 	playPause: [{key: 'Space'}],
-	toggleMute: [{key: 'm', shift: false}],
+	toggleMute: [],
 	toggleLoop: [{key: 'l', shift: true}],
 	jumpToBeginning: [{key: 'a'}],
 	jumpToEnd: [{key: 'e'}],
@@ -49,6 +49,9 @@ export const defaultKeyboardShortcuts: Record<
 	toggleLeftSidebar: [{key: 'b', commandOrControl: true}],
 	toggleRightSidebar: [{key: 'j', commandOrControl: true}],
 	toggleBothSidebars: [{key: 'g', commandOrControl: true}],
+	splitRight: [
+		{key: 'Enter', commandOrControl: true, shift: false, alt: false},
+	],
 	enterFullscreen: [{key: 'f'}],
 	toggleSnapping: [{key: 'm', shift: true}],
 	toggleOutlines: [{key: 'o', shift: true}],
@@ -64,6 +67,7 @@ export const defaultKeyboardShortcuts: Record<
 	setInPoint: [{key: 'i'}],
 	setOutPoint: [{key: 'o', shift: false}],
 	clearInOutPoints: [{key: 'x'}],
+	addMarker: [{key: 'm', shift: false}],
 	zoomIn: [{key: '+', shift: true}, {key: '+'}],
 	zoomOut: [{key: '-'}],
 	resetZoom: [{key: '0'}],
@@ -140,6 +144,7 @@ export const keyboardShortcutGroups: readonly KeyboardShortcutGroup[] = [
 	{
 		name: 'View',
 		shortcuts: [
+			shortcut('Split right', 'splitRight'),
 			shortcut('Enter fullscreen', 'enterFullscreen'),
 			fixedShortcut('Exit fullscreen', [['Esc']], 'Handled by the browser'),
 			shortcut('Enable snapping', 'toggleSnapping'),
@@ -170,6 +175,10 @@ export const keyboardShortcutGroups: readonly KeyboardShortcutGroup[] = [
 			shortcut('Set Out Point', 'setOutPoint'),
 			shortcut('Clear In/Out Points', 'clearInOutPoints'),
 		],
+	},
+	{
+		name: 'Markers',
+		shortcuts: [shortcut('Add marker at playhead', 'addMarker')],
 	},
 	{
 		name: 'Zoom',
@@ -343,6 +352,13 @@ export const getKeyboardShortcutLabel = (
 	getKeyboardShortcutsForAction(action)
 		.map((value) => formatKeyboardShortcut(value).join('+'))
 		.join(' / ');
+
+export const getPrimaryKeyboardShortcutLabel = (
+	action: StudioKeyboardShortcutAction,
+): string | null => {
+	const [primary] = getKeyboardShortcutsForAction(action);
+	return primary ? formatKeyboardShortcut(primary).join('+') : null;
+};
 
 export const getKeyboardShortcutAriaKeyShortcuts = (
 	action: StudioKeyboardShortcutAction,

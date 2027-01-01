@@ -1,3 +1,4 @@
+import type {PlayerRef} from '@remotion/player';
 import {Player} from '@remotion/player';
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -81,7 +82,7 @@ test.each([
 	},
 );
 
-test('does not reinitialize MediaPlayer when onError or maxCanvasSinkFrameSize identity changes', async () => {
+test('does not reinitialize MediaPlayer when onError or maxCanvasSinkFrameSize changes', async () => {
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 
@@ -165,10 +166,73 @@ test('does not reinitialize MediaPlayer when onError or maxCanvasSinkFrameSize i
 		// New numbers take effect. Frames are never upscaled.
 		setMaxWidth(4000);
 		await waitFor(() => lastFrameSize === '1280x720');
-		expect(initSpy.mock.calls.length).toBe(2);
+		expect(initSpy.mock.calls.length).toBe(1);
 	} finally {
 		root.unmount();
 		container.remove();
 		initSpy.mockRestore();
+	}
+});
+
+test('changing maxCanvasSinkFrameSize during playback does not interrupt it', async () => {
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const playerRef = React.createRef<PlayerRef>();
+	const frameWidths: number[] = [];
+	let setMaxWidth: (maxWidth: number) => void = () => {};
+
+	const VideoComposition: React.FC = () => {
+		const [maxWidth, setMaxWidthState] = useState(320);
+		setMaxWidth = setMaxWidthState;
+
+		return (
+			<Video
+				src="/bigbuckbunny.mp4"
+				maxCanvasSinkFrameSize={{width: maxWidth}}
+				onVideoFrame={(frame) => {
+					frameWidths.push((frame as HTMLCanvasElement).width);
+				}}
+			/>
+		);
+	};
+
+	root.render(
+		<Player
+			ref={playerRef}
+			acknowledgeRemotionLicense
+			component={VideoComposition}
+			compositionHeight={720}
+			compositionWidth={1280}
+			durationInFrames={300}
+			fps={30}
+			initiallyMuted
+			inputProps={{}}
+		/>,
+	);
+
+	try {
+		await waitFor(() => frameWidths.length > 0);
+		const player = playerRef.current!;
+		player.play();
+		await waitFor(() => player.getCurrentFrame() >= 5);
+
+		let interruptions = 0;
+		player.addEventListener('waiting', () => {
+			interruptions++;
+		});
+		const frameBeforeChanges = player.getCurrentFrame();
+		for (const maxWidth of [640, 320, 640]) {
+			frameWidths.length = 0;
+			setMaxWidth(maxWidth);
+			await waitFor(() => frameWidths.includes(maxWidth));
+		}
+
+		expect(interruptions).toBe(0);
+		expect(player.isPlaying()).toBe(true);
+		expect(player.getCurrentFrame()).toBeGreaterThan(frameBeforeChanges);
+	} finally {
+		root.unmount();
+		container.remove();
 	}
 });

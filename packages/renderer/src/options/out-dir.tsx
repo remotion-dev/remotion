@@ -21,10 +21,18 @@ export const outDirOption = {
 	ssrName: 'outDir' as const,
 	docLink: 'https://www.remotion.dev/docs/options/out-dir',
 	getValue: ({commandLine}) => {
-		if (commandLine[cliFlag] !== undefined) {
+		const value = commandLine[cliFlag];
+		if (value !== undefined && value !== null) {
+			if (
+				(typeof value !== 'string' && typeof value !== 'number') ||
+				value === ''
+			) {
+				throw new Error('--out-dir expects a directory path.');
+			}
+
 			return {
 				source: 'cli',
-				value: commandLine[cliFlag] as string,
+				value: String(value),
 			};
 		}
 

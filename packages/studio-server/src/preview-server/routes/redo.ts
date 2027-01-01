@@ -1,7 +1,7 @@
 import type {RedoRequest, RedoResponse} from '@remotion/studio-shared';
 import type {ApiHandler} from '../api-types';
 import {updateSequencePropsForEffectEdit} from '../sequence-props-watchers';
-import {popRedo} from '../undo-stack';
+import {replaySourceHistory} from '../undo-stack';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
 export const redoHandler: ApiHandler<RedoRequest, RedoResponse> = ({
@@ -9,7 +9,7 @@ export const redoHandler: ApiHandler<RedoRequest, RedoResponse> = ({
 	remotionRoot,
 }) => {
 	return withSourceFileWriteQueue(() => {
-		const result = popRedo();
+		const result = replaySourceHistory('redo', input.expectedEntryId);
 		return result.success
 			? {
 					...result,

@@ -1,8 +1,8 @@
 import {afterEach, expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {Internals} from 'remotion';
 
-const {collectReactCommit, installReactCommitObserver} = CanvasInternals;
+const {collectReactCommit, installReactCommitObserver} = EditorInternals;
 
 type TestFiber = {
 	alternate: TestFiber | null;

@@ -1,11 +1,11 @@
 import React from 'react';
-import {BORDER_BLACK} from '../../helpers/colors';
+import {DIVIDER_BORDER} from '../../helpers/colors';
 
 const hrStyle: React.CSSProperties = {
 	margin: '0 0 0 0',
 	padding: '0 0 0 0',
 	border: 'none',
-	borderTop: BORDER_BLACK,
+	borderTop: DIVIDER_BORDER,
 	marginRight: 16,
 	marginLeft: 16,
 	marginTop: 8,

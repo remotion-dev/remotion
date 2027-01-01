@@ -120,6 +120,7 @@ globalThis.remotion_browserStudioProjectHot = {
   apply: (options) => module.hot.apply(options),
   check: (autoApply) => module.hot.check(autoApply),
   getHash: () => __webpack_hash__,
+  removeStatusHandler: (callback) => module.hot.removeStatusHandler(callback),
   status: () => module.hot.status(),
 };
 

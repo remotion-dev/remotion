@@ -1,9 +1,9 @@
 import {
 	getHostedVideoMattingModelId,
 	getVideoMattingModelInfo,
+	getVideoMattingModelOptions,
 	type VideoMattingModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type IsVideoMattingModelCachedOptions = {
 	model: VideoMattingModel;
@@ -14,14 +14,11 @@ export const isVideoMattingModelCached = ({
 }: IsVideoMattingModelCachedOptions): Promise<boolean> => {
 	const modelInfo = getVideoMattingModelInfo(model);
 
-	return withRemotionModelHost(({ModelRegistry}) => {
+	return import('@huggingface/transformers').then(({ModelRegistry}) => {
 		return ModelRegistry.is_pipeline_cached(
 			'background-removal',
 			getHostedVideoMattingModelId(model),
-			{
-				device: 'webgpu',
-				dtype: modelInfo.dtype,
-			},
+			getVideoMattingModelOptions(modelInfo),
 		);
 	});
 };

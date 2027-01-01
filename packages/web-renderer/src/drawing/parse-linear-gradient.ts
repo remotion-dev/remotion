@@ -3,10 +3,14 @@ import {NoReactInternals} from 'remotion/no-react';
 const isValidColor = (color: string): boolean => {
 	try {
 		const result = NoReactInternals.processColor(color);
-		return result !== null && result !== undefined;
+		if (result !== null && result !== undefined) {
+			return true;
+		}
 	} catch {
-		return false;
+		// Fall through to CSS.supports for CSS Color 4 formats
 	}
+
+	return typeof CSS !== 'undefined' && CSS.supports('color', color);
 };
 
 export interface ColorStop {
@@ -80,9 +84,9 @@ const parseDirection = (directionStr: string): number => {
 	return 180;
 };
 
-const cssColorToRgba = (
-	color: string,
-): {r: number; g: number; b: number; a: number} | null => {
+type RgbaStop = {position: number; r: number; g: number; b: number; a: number};
+
+const getRgbaStop = (color: string, position: number): RgbaStop | null => {
 	try {
 		const packed = NoReactInternals.processColor(color);
 		// processColor returns ((normalizedColor << 24) | (normalizedColor >>> 8)) >>> 0
@@ -91,52 +95,40 @@ const cssColorToRgba = (
 		const r = (packed >>> 16) & 255;
 		const g = (packed >>> 8) & 255;
 		const b = packed & 255;
-		return {r, g, b, a};
+		return {position, r, g, b, a};
 	} catch {
 		return null;
 	}
 };
 
-const isFullyTransparent = (color: string): boolean => {
-	const rgba = cssColorToRgba(color);
-	return rgba !== null && rgba.a === 0;
-};
-
-const findNearestNonTransparent = (
+// Canvas interpolates RGB separately from alpha. For one interval the
+// largest error after compositing is |Δcolor × Δalpha| / 4, at its midpoint.
+// Split there until the error is at most half a channel level.
+const addPremultipliedStops = (
 	stops: ColorStop[],
-	fromIndex: number,
-	direction: -1 | 1,
-): string | null => {
-	let i = fromIndex + direction;
-	while (i >= 0 && i < stops.length) {
-		if (!isFullyTransparent(stops[i].color)) {
-			return stops[i].color;
-		}
-
-		i += direction;
-	}
-
-	return null;
-};
-
-const resolveTransparentStops = (stops: ColorStop[]): void => {
-	for (let i = 0; i < stops.length; i++) {
-		if (!isFullyTransparent(stops[i].color)) {
-			continue;
-		}
-
-		// Find nearest non-transparent neighbor
-		const prev = findNearestNonTransparent(stops, i, -1);
-		const next = findNearestNonTransparent(stops, i, 1);
-		const neighbor = prev ?? next;
-
-		if (neighbor) {
-			const rgba = cssColorToRgba(neighbor);
-			if (rgba) {
-				stops[i].color = `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, 0)`;
-			}
-		}
-	}
+	left: RgbaStop,
+	right: RgbaStop,
+) => {
+	const delta = Math.max(
+		Math.abs(left.r - right.r),
+		Math.abs(left.g - right.g),
+		Math.abs(left.b - right.b),
+	);
+	if ((delta * Math.abs(left.a - right.a)) / 4 <= 0.5) return;
+	const sum = left.a + right.a;
+	const mid = {
+		position: (left.position + right.position) / 2,
+		r: (left.r * left.a + right.r * right.a) / sum,
+		g: (left.g * left.a + right.g * right.a) / sum,
+		b: (left.b * left.a + right.b * right.a) / sum,
+		a: sum / 2,
+	};
+	addPremultipliedStops(stops, left, mid);
+	stops.push({
+		position: mid.position,
+		color: `rgba(${mid.r}, ${mid.g}, ${mid.b}, ${mid.a})`,
+	});
+	addPremultipliedStops(stops, mid, right);
 };
 
 const parseColorStops = (
@@ -151,9 +143,9 @@ const parseColorStops = (
 		const trimmed = part.trim();
 		if (!trimmed) continue;
 
-		// Extract color: can be rgb(), rgba(), hsl(), hsla(), hex, or named color
+		// Extract color: can be rgb(), rgba(), hsl(), hsla(), oklab(), oklch(), lab(), lch(), color(), hex, or named color
 		const colorMatch = trimmed.match(
-			/(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
+			/((?:rgba?|hsla?|oklab|oklch|lab|lch|color)\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
 		);
 
 		if (!colorMatch) {
@@ -248,15 +240,35 @@ export const resolveColorStops = (
 		}
 	}
 
-	const resolved = stops.map((stop, i) => ({
-		color: stop.color,
-		position: positions[i]!,
-	}));
+	const resolved: ColorStop[] = [];
+	let previous: RgbaStop | null = null;
+	for (let i = 0; i < stops.length; i++) {
+		const position = positions[i]!;
+		let {color} = stops[i];
+		const current = getRgbaStop(color, position);
+		if (
+			previous &&
+			current &&
+			previous.a !== current.a &&
+			position > previous.position
+		) {
+			// At zero alpha, each side of the stop takes its own neighbor's RGB.
+			if (current.a === 0) {
+				color = `rgba(${previous.r}, ${previous.g}, ${previous.b}, 0)`;
+			} else if (previous.a === 0) {
+				const start = resolved[resolved.length - 1];
+				const from = `rgba(${current.r}, ${current.g}, ${current.b}, 0)`;
+				if (i === 1) start.color = from;
+				else if (start.color !== from)
+					resolved.push({position: start.position, color: from});
+			} else {
+				addPremultipliedStops(resolved, previous, current);
+			}
+		}
 
-	// CSS Color Level 4: `transparent` should interpolate as the same hue
-	// with zero alpha, not as rgba(0,0,0,0). Replace `transparent` stops
-	// with the RGB of the nearest non-transparent neighbor at alpha 0.
-	resolveTransparentStops(resolved);
+		resolved.push({color, position});
+		previous = current;
+	}
 
 	return resolved;
 };
@@ -352,6 +364,7 @@ export const parseLinearGradient = (
 };
 
 export const createCanvasGradient = ({
+	tileEngine,
 	ctx,
 	rect,
 	gradientInfo,
@@ -359,6 +372,7 @@ export const createCanvasGradient = ({
 	offsetTop,
 	cssPixelsPerUnit,
 }: {
+	tileEngine: 'webkit' | 'chromium' | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	gradientInfo: LinearGradientInfo;
@@ -399,10 +413,38 @@ export const createCanvasGradient = ({
 	);
 	const {start, end, toCanvasOffset} = getCanvasGradientRange(stops);
 
-	const x0 = centerX - cos * length;
-	const y0 = centerY - sin * length;
-	const dx = cos * length * 2;
-	const dy = sin * length * 2;
+	let halfX = cos * length;
+	let halfY = sin * length;
+	if (tileEngine && gradientInfo.angle % 90 !== 0) {
+		// Blink and WebKit intersect the gradient line with the
+		// perpendicular through the end corner in single precision. Projecting
+		// in double precision shifts individual color values on scaled tiles.
+		const angle = ((gradientInfo.angle % 360) + 360) % 360;
+		const radiansPerDegree = Math.fround(Math.PI / 180);
+		const slope = Math.fround(
+			Math.tan(Math.fround((90 - angle) * radiansPerDegree)),
+		);
+		const perpendicular = Math.fround(-1 / slope);
+		const cornerX = cos < 0 ? -halfWidth : halfWidth;
+		const cornerY = sin < 0 ? halfHeight : -halfHeight;
+		// WebKit rounds the multiply-add once. Blink rounds the product first.
+		const product = (value: number) =>
+			tileEngine === 'webkit'
+				? perpendicular * value
+				: Math.fround(perpendicular * value);
+		const intercept = Math.fround(cornerY - product(cornerX));
+		const x = Math.fround(intercept / Math.fround(slope - perpendicular));
+		const y = Math.fround(product(x) + intercept);
+		if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
+			halfX = x;
+			halfY = -y;
+		}
+	}
+
+	const x0 = centerX - halfX;
+	const y0 = centerY - halfY;
+	const dx = halfX * 2;
+	const dy = halfY * 2;
 
 	const gradient = ctx.createLinearGradient(
 		x0 + dx * start,

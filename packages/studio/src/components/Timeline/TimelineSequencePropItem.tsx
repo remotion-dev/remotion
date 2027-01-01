@@ -1,7 +1,12 @@
 import {
+	getEditorKeyframeValueChange,
+	getEditorPropEdit,
+	getEditorPropReset,
+} from '@remotion/sdk';
+import {
+	getHistoryFieldLabel,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
-	stringifySequenceSubscriptionKey,
 } from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
@@ -17,9 +22,7 @@ import type {
 import {Internals} from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {openSourceInEditor} from '../../helpers/open-in-editor';
 import type {
 	SchemaFieldInfo,
 	TimelineFieldOnDragValueChange,
@@ -31,16 +34,22 @@ import {ContextMenu} from '../ContextMenu';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
-import {useEditorOpening} from '../use-default-editor-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
-import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
+import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
+import {getPropValueAtFrame} from './get-timeline-prop-value';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
+import {
+	getStudioSequencePropStatus,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import {getTimelineFieldDisplayValue} from './timeline-field-display-utils';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
+import {useTimelineRefs} from './timeline-refs';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldLabel} from './TimelineFieldLabel';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -55,15 +64,18 @@ import {TimelineRowChrome} from './TimelineRowChrome';
 import {
 	TimelineFieldValue,
 	TimelineNonEditableStatus,
+	UnsupportedStatus,
 } from './TimelineSchemaField';
 import {
 	useTimelineRowContainsSelection,
 	useTimelineRowSelection,
 } from './TimelineSelection';
+import {getTransitionEasingLabel} from './TimelineTransitionEasingField';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
+import {useTimelinePropertySource} from './use-timeline-property-source';
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -85,111 +97,33 @@ const isKeyframedStatus = (
 	return status.status === 'keyframed';
 };
 
-const isResettableStatus = ({
-	status,
-	defaultValue,
-	fieldKey,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-	readonly fieldKey: string;
-}) => {
-	if (defaultValue === undefined) {
-		return (
-			fieldKey === 'premountFor' &&
-			status.status === 'static' &&
-			status.codeValue !== undefined
-		);
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
-};
-
-const Value: React.FC<{
+type StaticSequencePropValueProps = {
 	readonly field: SchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly validatedLocation: CodePosition;
+	readonly fileName: string;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusStatic;
-}> = ({field, nodePath, validatedLocation, schema, propStatus}) => {
-	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
-	const video = Internals.useVideo();
-	const fps = nodePath.videoConfigValues?.fps ?? video?.fps;
-	const {clampTimingValue, clearTimingLimits, getLoopToggleError} =
-		useClampSequenceTimingValue();
+};
+
+const useStaticSequencePropValue = ({
+	field,
+	nodePath,
+	fileName,
+	schema,
+	propStatus,
+}: StaticSequencePropValueProps) => {
+	const {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	} = useClampSequenceTimingValue();
 	const {getPreview, takePreview, cancelPreview} = useSequencePropPreview();
 	const {
 		preview: previewPlaybackRate,
 		take: takePlaybackRatePreview,
 		cancel: cancelPlaybackRatePreview,
-	} = usePlaybackRatePreview({field, nodePath});
-	const propStatusesRef = useContext(
-		Internals.VisualModePropStatusesRefContext,
-	);
-	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
-	const overrideIdToNodePathMappingsRef = useContext(
-		OverrideIdToNodePathMappingsRefContext,
-	);
-
-	// Items without an intrinsic duration need a finite loop range. Filling it
-	// with the current end keeps the output unchanged until the clip is extended.
-	const getLoopDurationChange = useCallback(
-		(value: unknown): number | null => {
-			if (field.key !== 'loop' || value !== true || !schema.durationInFrames) {
-				return null;
-			}
-
-			const durationStatus = Internals.getPropStatusesCtx(
-				propStatusesRef.current,
-				nodePath,
-			)?.durationInFrames;
-			if (
-				durationStatus?.status !== 'static' ||
-				durationStatus.codeValue !== undefined
-			) {
-				return null;
-			}
-
-			const key = stringifySequenceSubscriptionKey(nodePath);
-			const overrideIdToNodePathMappings =
-				overrideIdToNodePathMappingsRef.current;
-			const sequence = sequencesRef.current.find((candidate) => {
-				const overrideId = candidate.controls?.overrideId;
-				const path = overrideId
-					? overrideIdToNodePathMappings[overrideId]
-					: undefined;
-				return path && stringifySequenceSubscriptionKey(path) === key;
-			});
-			if (
-				!sequence ||
-				sequence.type === 'audio' ||
-				sequence.type === 'video' ||
-				!Number.isFinite(sequence.duration) ||
-				sequence.duration <= 0
-			) {
-				return null;
-			}
-
-			return sequence.duration * sequence.sequencePlaybackRate;
-		},
-		[
-			field.key,
-			nodePath,
-			overrideIdToNodePathMappingsRef,
-			propStatusesRef,
-			schema,
-			sequencesRef,
-		],
-	);
+	} = usePlaybackRatePreview();
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
@@ -203,12 +137,7 @@ const Value: React.FC<{
 	const effectiveValue = Internals.getEffectiveVisualModeValue({
 		propStatus,
 		dragOverrideValue,
-		defaultValue:
-			field.key === 'premountFor' &&
-			field.fieldSchema.default === undefined &&
-			fps !== undefined
-				? Math.round(defaultPremountInSeconds * fps)
-				: field.fieldSchema.default,
+		defaultValue: field.fieldSchema.default,
 		shouldResortToDefaultValueIfUndefined: true,
 	});
 
@@ -245,33 +174,37 @@ const Value: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
-			const defaultValue =
-				field.fieldSchema.type === 'string' ||
-				field.fieldSchema.type === 'text-content'
-					? null
-					: field.fieldSchema.default !== undefined
-						? JSON.stringify(field.fieldSchema.default)
-						: null;
-
-			const stringifiedValue = JSON.stringify(value);
+			const {update, unchanged} = getEditorPropEdit({
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+				value,
+			});
 			const fieldLabel = field.description ?? field.key;
-			const loopDurationChange = getLoopDurationChange(value);
+			const loopDurationChange = getLoopDurationChange({
+				nodePath,
+				fieldKey: field.key,
+				value,
+				schema,
+			});
 
-			if (value === propStatus.codeValue) {
-				cancelActivePreview();
-				return Promise.resolve();
-			}
-
-			if (
-				defaultValue === stringifiedValue &&
-				propStatus.codeValue === undefined
-			) {
+			if (unchanged) {
 				cancelActivePreview();
 				return Promise.resolve();
 			}
 
 			const preview = takePreview();
-			const retiming = takePlaybackRatePreview(value);
+			const retiming = takePlaybackRatePreview(
+				[
+					{
+						nodePath,
+						fieldKey: field.key,
+						value,
+						defaultValue: field.fieldSchema.default,
+					},
+				],
+				null,
+			);
 			if (retiming === null) {
 				preview.cancel();
 				return Promise.resolve();
@@ -308,26 +241,21 @@ const Value: React.FC<{
 				// generation before another edit derives its relative timing.
 				retiming.commit();
 				return saveSequencePropsWithResult({
+					effectChanges: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					changes: [
 						{
-							fileName: validatedLocation.source,
+							fileName,
 							nodePath: currentNodePath,
-							fieldKey: field.key,
-							value,
-							defaultValue,
 							schema,
-							sourceEdit:
-								field.key === 'playbackRate'
-									? {type: 'playback-rate'}
-									: options?.sourceEdit,
+							...propUpdateToSaveChange(update, options?.sourceEdit ?? null),
 						},
 						...(loopDurationChange === null
 							? []
 							: [
 									{
-										fileName: validatedLocation.source,
+										fileName,
 										nodePath: currentNodePath,
 										fieldKey: 'durationInFrames',
 										value: loopDurationChange,
@@ -340,8 +268,7 @@ const Value: React.FC<{
 						? setPropStatuses
 						: preview.setPropStatuses,
 					clientId,
-					undoLabel: `Update ${fieldLabel}`,
-					redoLabel: `Update ${fieldLabel} again`,
+					actionLabel: `${getHistoryFieldLabel(fieldLabel)} Change`,
 				});
 			})
 				.then((response) => {
@@ -370,15 +297,14 @@ const Value: React.FC<{
 			propStatus,
 			clientId,
 			field.description,
-			field.fieldSchema.default,
-			field.fieldSchema.type,
+			field.fieldSchema,
 			field.key,
 			getLoopDurationChange,
 			getLoopToggleError,
 			nodePath,
 			schema,
 			setPropStatuses,
-			validatedLocation,
+			fileName,
 		],
 	);
 
@@ -390,7 +316,14 @@ const Value: React.FC<{
 
 			value = clampTimingValue(nodePath, field.key, value);
 			unstable_batchedUpdates(() => {
-				previewPlaybackRate(value);
+				previewPlaybackRate([
+					{
+						nodePath,
+						fieldKey: field.key,
+						value,
+						defaultValue: field.fieldSchema.default,
+					},
+				]);
 				getPreview().setDragOverrides(
 					nodePath,
 					field.key,
@@ -398,7 +331,14 @@ const Value: React.FC<{
 				);
 			});
 		},
-		[previewPlaybackRate, getPreview, nodePath, field.key, clampTimingValue],
+		[
+			previewPlaybackRate,
+			getPreview,
+			nodePath,
+			field.key,
+			field.fieldSchema.default,
+			clampTimingValue,
+		],
 	);
 
 	const onDragEnd = useCallback<TimelineFieldOnDragEnd>(
@@ -408,23 +348,28 @@ const Value: React.FC<{
 		[cancelActivePreview],
 	);
 
-	return (
-		<TimelineFieldValue
-			field={field}
-			propStatus={propStatus}
-			onSave={onSave}
-			onDragValueChange={onDragValueChange}
-			onDragEnd={onDragEnd}
-			effectiveValue={effectiveValue}
-			scaleLockNodePath={nodePath}
-		/>
-	);
+	return {
+		field,
+		propStatus,
+		onSave,
+		onDragValueChange,
+		onDragEnd,
+		effectiveValue,
+	};
+};
+
+const StaticSequencePropValue: React.FC<StaticSequencePropValueProps> = (
+	props,
+) => {
+	const value = useStaticSequencePropValue(props);
+	return <TimelineFieldValue {...value} scaleLockNodePath={props.nodePath} />;
 };
 
 type TimelineSequenceKeyframedValueBaseProps = {
 	readonly field: SchemaFieldInfo;
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
 };
@@ -520,7 +465,7 @@ const TimelineSequenceKeyframedValueAtCurrentFrame: React.FC<
 const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 	TimelineSequenceKeyframedValueProps
 > = (props) => {
-	const {field, fileName, nodePath, schema, propStatus} = props;
+	const {field, fileName, nodePath, nodePathInfo, schema, propStatus} = props;
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
@@ -542,9 +487,18 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
+			const change = getEditorKeyframeValueChange({
+				nodePathInfo,
+				effectIndex: null,
+				schema,
+				key: field.key,
+				propStatus,
+				sourceFrame: frame,
+				value,
+			});
 			const preview = takePreview();
 			const currentNodePath = preview.getNodePath(nodePath);
-			if (currentNodePath === null) {
+			if (currentNodePath === null || change === null) {
 				preview.cancel();
 				return Promise.resolve();
 			}
@@ -554,8 +508,8 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				field.key,
 				Internals.makeKeyframedDragOverride({
 					status: propStatus,
-					frame,
-					value,
+					frame: change.operation.frame,
+					value: change.operation.value,
 					defaultEasing: isSchemaFieldHoldOnly({schema, key: field.key})
 						? {type: 'step1'}
 						: undefined,
@@ -563,21 +517,21 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			);
 			return saveSequencePropsWithResult({
 				changes: [],
+				effectChanges: null,
 				addedKeyframes: [
 					{
 						fileName,
 						nodePath: currentNodePath,
 						fieldKey: field.key,
-						sourceFrame: frame,
-						value,
+						sourceFrame: change.operation.frame,
+						value: change.operation.value,
 						schema,
 					},
 				],
 				movedKeyframes: null,
 				setPropStatuses: preview.setPropStatuses,
 				clientId,
-				undoLabel: `Update ${field.description ?? field.key}`,
-				redoLabel: `Update ${field.description ?? field.key} again`,
+				actionLabel: `${getHistoryFieldLabel(field.description ?? field.key)} Change`,
 			})
 				.then((response) => {
 					if (response && !response.canUpdate)
@@ -600,6 +554,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			field.key,
 			fileName,
 			nodePath,
+			nodePathInfo,
 			schema,
 			propStatus,
 			takePreview,
@@ -681,7 +636,28 @@ const TimelineComputedSequencePropValue: React.FC<{
 	);
 };
 
+const TimelineReadOnlySequencePropValue: React.FC<{
+	readonly field: SchemaFieldInfo;
+	readonly runtimeValueStore: RuntimeValueStore | null;
+}> = ({field, runtimeValueStore}) => {
+	const runtimeValue = useRuntimeStoreValue(runtimeValueStore, field.key);
+	const transform3DMode = useContext(Transform3DModeContext);
+
+	return (
+		<UnsupportedStatus
+			label={getTimelineFieldDisplayValue({
+				fieldSchema: field.fieldSchema,
+				value:
+					runtimeValue === undefined ? field.fieldSchema.default : runtimeValue,
+				mode: transform3DMode ? '3d' : '2d',
+			})}
+			formattedValue
+		/>
+	);
+};
+
 export const TimelineSequencePropItem: React.FC<{
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: SchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -693,6 +669,7 @@ export const TimelineSequencePropItem: React.FC<{
 	readonly keyframeControlsMode: TimelineKeyframeControlsMode;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -704,6 +681,8 @@ export const TimelineSequencePropItem: React.FC<{
 	keyframeControlsMode,
 	runtimeValueStore,
 }) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {propStatuses: visualModePropStatuses} = useContext(
 		Internals.VisualModePropStatusesContext,
 	);
@@ -712,29 +691,43 @@ export const TimelineSequencePropItem: React.FC<{
 		Internals.VisualModeDragOverridesContext,
 	);
 	const {takePreview: takeResetPreview} = useSequencePropPreview();
-	const {take: takeResetRetimingPreview} = usePlaybackRatePreview({
-		field,
-		nodePath,
-	});
+	const {take: takeResetRetimingPreview} = usePlaybackRatePreview();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
-	const {canOpenInEditor, defaultEditorId} = useEditorOpening(
-		previewServerState.type === 'connected',
+	const {getContextForAgents, onPropertyDoubleClick} =
+		useTimelinePropertySource({
+			effectIndex: null,
+			location: validatedLocation,
+			previewServerConnected: previewServerState.type === 'connected',
+			property: field.key,
+		});
+	const selection = useTimelineRowSelection(
+		nodePathInfo,
+		keyframeControlsMode === 'timeline' &&
+			field.typeName === 'transition-easing',
 	);
-	const selection = useTimelineRowSelection(nodePathInfo);
 	const containsSelection = useTimelineRowContainsSelection(nodePathInfo);
 	const transform3DMode = useContext(Transform3DModeContext);
-	const propStatusesForOverride = Internals.getPropStatusesCtx(
-		visualModePropStatuses,
-		nodePath,
+	const propStatus = useMemo(
+		() =>
+			getStudioSequencePropStatus(
+				visualModePropStatuses,
+				nodePath,
+				field.key,
+				keyframeTiming,
+			),
+		[visualModePropStatuses, nodePath, field.key, keyframeTiming],
 	);
-	const propStatus = propStatusesForOverride?.[field.key] ?? null;
 
 	const dragOverrideValue = useMemo(() => {
 		return (getDragOverrides(nodePath) ?? {})[field.key];
 	}, [getDragOverrides, nodePath, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema,
 			key: field.key,
@@ -752,7 +745,8 @@ export const TimelineSequencePropItem: React.FC<{
 				fieldKey={field.key}
 				propStatus={propStatus}
 				nodePath={nodePath}
-				fileName={validatedLocation.source}
+				validatedLocation={validatedLocation}
+				keyframeTiming={keyframeTiming}
 				keyframeDisplayOffset={keyframeDisplayOffset}
 				keyframePlaybackRate={keyframePlaybackRate}
 				defaultValue={field.fieldSchema.default}
@@ -773,58 +767,45 @@ export const TimelineSequencePropItem: React.FC<{
 			: {...fieldRowBase, height: field.rowHeight};
 	}, [field, hidePathValue, transform3DMode]);
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const reset = useMemo(
+		() =>
+			getEditorPropReset({
+				target: 'layer',
+				schema,
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+			}),
+		[schema, field.fieldSchema, field.key, propStatus],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-			fieldKey: field.key,
-		});
-	}, [propStatus, field.fieldSchema.default, field.key]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
-	const canShowReset =
-		canPerformReset &&
-		(field.fieldSchema.default !== undefined || field.key === 'premountFor');
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected' ||
-			propStatus === null
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
 		const fieldLabel = field.description ?? field.key;
 
-		const changes = [
-			...getSequencePropResetChanges({
-				fileName: validatedLocation.source,
-				nodePath,
-				fieldKey: field.key,
-				value: field.fieldSchema.default,
-				defaultValue,
-				schema,
-			}).map((change) =>
-				change.fieldKey === 'playbackRate'
-					? {...change, sourceEdit: {type: 'playback-rate' as const}}
-					: change,
-			),
-		];
+		const changes = reset.updates.map((update) => ({
+			fileName: validatedLocation.source,
+			nodePath,
+			schema,
+			...propUpdateToSaveChange(update, null),
+		}));
 		const preview = takeResetPreview();
-		const retiming = takeResetRetimingPreview(field.fieldSchema.default);
+		const retiming = takeResetRetimingPreview(
+			[
+				{
+					nodePath,
+					fieldKey: field.key,
+					value: field.fieldSchema.default,
+					defaultValue: field.fieldSchema.default,
+				},
+			],
+			null,
+		);
 		if (retiming === null) {
 			preview.cancel();
 			return;
@@ -839,13 +820,13 @@ export const TimelineSequencePropItem: React.FC<{
 		unstable_batchedUpdates(() => {
 			retiming.commit();
 			return saveSequencePropsWithResult({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes,
 				setPropStatuses: preview.setPropStatuses,
 				clientId: previewServerState.clientId,
-				undoLabel: `Reset ${fieldLabel}`,
-				redoLabel: `Reapply ${fieldLabel}`,
+				actionLabel: `${getHistoryFieldLabel(fieldLabel)} Reset`,
 			});
 		})
 			.then((response) => {
@@ -865,32 +846,38 @@ export const TimelineSequencePropItem: React.FC<{
 				);
 			});
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.description,
 		field.fieldSchema.default,
 		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		schema,
 		takeResetPreview,
 		takeResetRetimingPreview,
 		validatedLocation.source,
-		propStatus,
 	]);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {
 		if (selection.selectable) {
-			selection.onSelect({shiftKey: false, toggleKey: false});
+			selection.onSelect({mode: 'replace'});
 		}
 
 		return [
 			getCopyContextForAgentsMenuItem({
-				contextForAgents: formatContextForAgents({
-					location: validatedLocation,
-					name: `Property "${field.key}"`,
-					root: window.remotion_cwd,
-				}),
+				contextForAgents: getContextForAgents,
+			}),
+			getCopyValueMenuItem({
+				getValue: () =>
+					getPropValueAtFrame({
+						propStatus,
+						dragOverrideValue,
+						defaultValue: field.fieldSchema.default,
+						runtimeValue: runtimeValueStore?.getSnapshot()[field.key],
+						displayFrame: getCurrentFrame(),
+						keyframeDisplayOffset,
+						keyframePlaybackRate,
+					}),
 			}),
 			{
 				type: 'divider',
@@ -902,71 +889,74 @@ export const TimelineSequencePropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
 				value: 'reset-sequence-field',
 			},
 		];
-	}, [canShowReset, field.key, onReset, selection, validatedLocation]);
+	}, [
+		canReset,
+		dragOverrideValue,
+		field.fieldSchema.default,
+		field.key,
+		getContextForAgents,
+		keyframeDisplayOffset,
+		keyframePlaybackRate,
+		onReset,
+		propStatus,
+		runtimeValueStore,
+		selection,
+		getCurrentFrame,
+	]);
 
-	const onPropertyDoubleClick = useCallback<
-		React.MouseEventHandler<HTMLDivElement>
-	>(
-		(event) => {
-			if (!canOpenInEditor || !defaultEditorId) {
-				return;
-			}
-
-			event.stopPropagation();
-			openSourceInEditor({
-				editorId: defaultEditorId,
-				originalPosition: validatedLocation,
-				property: field.key,
-				effectIndex: null,
-			}).catch(() => undefined);
-		},
-		[canOpenInEditor, defaultEditorId, field.key, validatedLocation],
-	);
-
-	if (propStatus === null) {
+	if (propStatus === null && !window.remotion_isReadOnlyStudio) {
 		return null;
 	}
 
-	const fieldValue = isKeyframedStatus(propStatus) ? (
-		<TimelineSequenceKeyframedValue
-			field={field}
-			fileName={validatedLocation.source}
-			nodePath={nodePath}
-			schema={schema}
-			propStatus={propStatus}
-			keyframeDisplayOffset={keyframeDisplayOffset}
-			keyframePlaybackRate={keyframePlaybackRate}
-		/>
-	) : propStatus.status === 'static' ? (
-		<Value
-			field={field}
-			nodePath={nodePath}
-			validatedLocation={validatedLocation}
-			schema={schema}
-			propStatus={propStatus}
-		/>
-	) : (
-		<TimelineComputedSequencePropValue
-			propStatus={propStatus}
-			field={field}
-			runtimeValueStore={runtimeValueStore}
-			validatedLocation={validatedLocation}
-		/>
-	);
+	const fieldValue =
+		propStatus === null ? (
+			<TimelineReadOnlySequencePropValue
+				field={field}
+				runtimeValueStore={runtimeValueStore}
+			/>
+		) : isKeyframedStatus(propStatus) ? (
+			<TimelineSequenceKeyframedValue
+				field={field}
+				fileName={validatedLocation.source}
+				nodePath={nodePath}
+				nodePathInfo={nodePathInfo}
+				schema={schema}
+				propStatus={propStatus}
+				keyframeDisplayOffset={keyframeDisplayOffset}
+				keyframePlaybackRate={keyframePlaybackRate}
+			/>
+		) : propStatus.status === 'static' ? (
+			<StaticSequencePropValue
+				field={field}
+				nodePath={nodePath}
+				fileName={validatedLocation.source}
+				schema={schema}
+				propStatus={propStatus}
+			/>
+		) : (
+			<TimelineComputedSequencePropValue
+				propStatus={propStatus}
+				field={field}
+				runtimeValueStore={runtimeValueStore}
+				validatedLocation={validatedLocation}
+			/>
+		);
 
 	if (field.typeName === 'asset' && field.key === 'src') {
 		return (
 			<div
 				style={{
 					...inlineSourceFieldRow,
-					...(propStatus.status === 'computed' ? computedSourceFieldRow : null),
+					...(propStatus?.status === 'computed'
+						? computedSourceFieldRow
+						: null),
 					...style,
 				}}
 			>
@@ -975,6 +965,8 @@ export const TimelineSequencePropItem: React.FC<{
 		);
 	}
 
+	const editableTransitionEasing =
+		field.typeName === 'transition-easing' && propStatus?.status === 'static';
 	const row = (
 		<TimelineRowChrome
 			depth={rowDepth}
@@ -1003,11 +995,20 @@ export const TimelineSequencePropItem: React.FC<{
 					rowDepth={rowDepth}
 					selected={selection.selected || containsSelection}
 				>
-					{fieldValue}
+					{editableTransitionEasing
+						? getTransitionEasingLabel(propStatus.codeValue)
+						: fieldValue}
 				</TimelineFieldRowContent>
 			)}
 		</TimelineRowChrome>
 	);
 
-	return <ContextMenu getItems={getContextMenuItems}>{row}</ContextMenu>;
+	return (
+		<ContextMenu getItems={getContextMenuItems}>
+			{row}
+			{editableTransitionEasing && keyframeControlsMode === 'inspector'
+				? fieldValue
+				: null}
+		</ContextMenu>
+	);
 };

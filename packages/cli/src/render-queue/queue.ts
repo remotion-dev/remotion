@@ -59,7 +59,6 @@ const processJob = async ({
 	entryPoint,
 	onProgress,
 	addCleanupCallback,
-	logLevel,
 	fixedConfig,
 }: {
 	job: RenderJob;
@@ -67,7 +66,6 @@ const processJob = async ({
 	entryPoint: string;
 	onProgress: JobProgressCallback;
 	addCleanupCallback: (label: string, cb: () => void) => void;
-	logLevel: LogLevel;
 	fixedConfig: StudioRenderJobFixedConfig;
 }) => {
 	if (job.type === 'still') {
@@ -89,7 +87,6 @@ const processJob = async ({
 			entryPoint,
 			onProgress,
 			addCleanupCallback,
-			logLevel,
 			fixedConfig,
 		});
 		return;
@@ -273,7 +270,6 @@ const processJobIfPossible = async ({
 			addCleanupCallback: (label, cleanup) => {
 				jobCleanups.push({label, job: cleanup});
 			},
-			logLevel,
 			fixedConfig,
 		});
 		Log.info(

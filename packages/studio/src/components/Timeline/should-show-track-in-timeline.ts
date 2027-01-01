@@ -1,4 +1,4 @@
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 
 // A track is shown in the timeline list when:
 // - The sequence opted-in via `showInTimeline` (the default).
@@ -8,7 +8,7 @@ import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-k
 // - The sequence has a positive duration.
 // - The sequence starts before the composition ends.
 export const shouldShowTrackInTimeline = (
-	track: TimelineTrackData,
+	track: EditorLayer,
 	durationInFrames: number,
 ): boolean => {
 	if (!track.sequence.showInTimeline) {

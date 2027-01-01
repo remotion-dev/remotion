@@ -35,6 +35,7 @@ export type EffectClipboardClamping = {
 export type EffectClipboardOutput = 'linear' | 'perceptual-scale';
 
 export type EffectClipboardKeyframedParam = {
+	readonly keyframeSyntax?: 'frame-callback' | 'expression';
 	readonly type: 'keyframed';
 	readonly interpolationFunction: EffectClipboardInterpolationFunction;
 	readonly keyframes: EffectClipboardKeyframe[];
@@ -211,6 +212,9 @@ export const isEffectClipboardParam = (
 			? value.keyframes.length - 1
 			: null;
 	return (
+		(value.keyframeSyntax === undefined ||
+			value.keyframeSyntax === 'expression' ||
+			value.keyframeSyntax === 'frame-callback') &&
 		typeof value.interpolationFunction === 'string' &&
 		isKeyframeInterpolationFunction(value.interpolationFunction) &&
 		Array.isArray(value.keyframes) &&

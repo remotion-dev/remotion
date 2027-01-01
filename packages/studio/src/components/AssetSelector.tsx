@@ -14,11 +14,10 @@ import useAssetDragEvents, {
 import {FolderContext} from '../state/folders';
 import {useZIndex} from '../state/z-index';
 import {AssetFolderTree} from './AssetSelectorItem';
+import {AssetPanelFooter} from './ExplorerPanelFooter';
 import {pickFilesToImport} from './import-assets';
 import {inlineCodeSnippet} from './Menu/styles';
-import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
-import {ExplorerQuickSwitcherTrigger} from './QuickSwitcher/ExplorerQuickSwitcherTrigger';
 import {useStaticFiles} from './use-static-files';
 
 const container: React.CSSProperties = {
@@ -33,6 +32,7 @@ const container: React.CSSProperties = {
 const emptyState: React.CSSProperties = {
 	display: 'flex',
 	flex: 1,
+	overflowY: 'auto',
 	justifyContent: 'center',
 	alignItems: 'center',
 	textAlign: 'center',
@@ -45,7 +45,8 @@ const label: React.CSSProperties = {
 	fontSize: 14,
 };
 
-const baseList: React.CSSProperties = {
+const list: React.CSSProperties = {
+	flex: 1,
 	overflowY: 'auto',
 	paddingTop: 4,
 	paddingBottom: 4,
@@ -63,13 +64,6 @@ export const AssetSelector: React.FC<{
 	const shouldAllowUpload =
 		getBrowserStudioOperations() !== null ||
 		(connectionStatus === 'connected' && !readOnlyStudio);
-
-	const list: React.CSSProperties = useMemo(() => {
-		return {
-			...baseList,
-			height: '100%',
-		};
-	}, []);
 
 	const staticFiles = useStaticFiles();
 	const publicFolderExists = window.remotion_publicFolderExists;
@@ -218,22 +212,7 @@ export const AssetSelector: React.FC<{
 		},
 		[writeFilesToPublicFolder],
 	);
-	const getAssetActions = useCallback((): ComboboxValue[] => {
-		return [
-			{
-				id: 'upload-assets',
-				keyHint: null,
-				label: 'Upload...',
-				leftItem: null,
-				onClick: () => uploadAssets(null),
-				quickSwitcherLabel: 'Upload assets...',
-				subMenu: null,
-				type: 'item',
-				value: 'upload-assets',
-				disabled: !shouldAllowUpload,
-			},
-		];
-	}, [shouldAllowUpload, uploadAssets]);
+	const uploadToRoot = useCallback(() => uploadAssets(null), [uploadAssets]);
 
 	return (
 		<div
@@ -242,12 +221,6 @@ export const AssetSelector: React.FC<{
 			onDragOver={shouldAllowUpload ? onDragOver : undefined}
 			onDrop={shouldAllowUpload ? onDrop : undefined}
 		>
-			<ExplorerQuickSwitcherTrigger
-				mode="assets"
-				showShortcut
-				tabIndex={tabIndex}
-				getActions={getAssetActions}
-			/>
 			{staticFiles.length === 0 ? (
 				publicFolderExists ? (
 					<div style={emptyState}>
@@ -290,6 +263,7 @@ export const AssetSelector: React.FC<{
 					/>
 				</div>
 			)}
+			<AssetPanelFooter onUpload={uploadToRoot} disabled={!shouldAllowUpload} />
 		</div>
 	);
 };

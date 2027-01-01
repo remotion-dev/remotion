@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react';
-import {useDelayRender} from 'remotion';
+import {useContext, useEffect, useState} from 'react';
+import {Internals, useDelayRender, type DelayRenderScope} from 'remotion';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -65,7 +65,14 @@ test('renderStillOnWeb finishes after continueRender', async () => {
 	expect(result.status).toBe('resolved');
 });
 
-test('renderFramesOnWeb finishes after continueRender', async () => {
+test('renderFramesOnWeb wakes after continueRender even without worker ticks', async () => {
+	vi.stubGlobal(
+		'Worker',
+		class {
+			postMessage() {}
+			terminate() {}
+		},
+	);
 	const result = await settlesWithin(
 		renderFramesOnWeb({
 			licenseKey: 'free-license',
@@ -115,3 +122,76 @@ test('renderStillOnWeb rejects when aborted', async () => {
 		'renderStillOnWeb() was cancelled',
 	);
 });
+
+test.each(['release', 'cancel', 'throw'])(
+	'waits for a newly mounted effect to %s',
+	async (mode) => {
+		const failure = new Error('child failed');
+		const captured: {scope: DelayRenderScope | null} = {scope: null};
+		const Child = () => {
+			const {delayRender, continueRender, cancelRender} = useDelayRender();
+			const [ready, setReady] = useState(false);
+			const scope = useContext(Internals.DelayRenderContextType);
+			useEffect(() => {
+				captured.scope = scope;
+				const handle = delayRender('child');
+				if (mode === 'throw') throw failure;
+				if (mode === 'cancel') {
+					try {
+						cancelRender(failure);
+					} catch {
+						// The caller must also receive the failure stored on the scope.
+					}
+
+					return;
+				}
+
+				const timer = setTimeout(() => {
+					setReady(true);
+					continueRender(handle);
+				}, 10);
+				return () => clearTimeout(timer);
+			}, [scope, delayRender, continueRender, cancelRender]);
+
+			return (
+				<div
+					style={{width: 10, height: 10, background: ready ? 'green' : 'red'}}
+				/>
+			);
+		};
+
+		const Parent = () => {
+			const {delayRender, continueRender} = useDelayRender();
+			const [handle] = useState(() => delayRender('parent'));
+			const [show, setShow] = useState(false);
+			useEffect(() => {
+				const timer = setTimeout(() => {
+					setShow(true);
+					continueRender(handle);
+				}, 10);
+				return () => clearTimeout(timer);
+			}, [continueRender, handle]);
+
+			return show ? <Child /> : null;
+		};
+
+		const render = renderStillOnWeb({
+			licenseKey: 'free-license',
+			composition: composition(Parent),
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		if (mode === 'release') {
+			const canvas = await (await render).canvas();
+			expect(
+				Array.from(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data),
+			).toEqual([0, 128, 0, 255]);
+		} else {
+			await expect(render).rejects.toBe(failure);
+		}
+
+		expect(captured.scope?.remotion_delayRenderHandles).toEqual([]);
+		expect(captured.scope?.remotion_delayRenderTimeouts).toEqual({});
+	},
+);

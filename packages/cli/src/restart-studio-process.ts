@@ -10,9 +10,11 @@ export const getRestartStudioProcessArgs = ({
 	port: number;
 }) => {
 	const args = argv.slice(1);
+	const separator = args.indexOf('--');
+	const endOfFlags = separator === -1 ? args.length : separator;
 	const argsWithoutPort: string[] = [];
 
-	for (let index = 0; index < args.length; index++) {
+	for (let index = 0; index < endOfFlags; index++) {
 		const arg = args[index]!;
 		if (arg === '--port') {
 			index++;
@@ -26,7 +28,12 @@ export const getRestartStudioProcessArgs = ({
 		argsWithoutPort.push(arg);
 	}
 
-	return [...execArgv, ...argsWithoutPort, `--port=${port}`];
+	return [
+		...execArgv,
+		...argsWithoutPort,
+		`--port=${port}`,
+		...args.slice(endOfFlags),
+	];
 };
 
 export const restartStudioProcess = ({

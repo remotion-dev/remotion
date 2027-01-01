@@ -4,7 +4,10 @@ import type {
 	ServerResponse,
 } from 'node:http';
 import type {LogLevel} from '@remotion/renderer';
-import type {EventSourceEvent} from '@remotion/studio-shared';
+import type {
+	EventSourceEvent,
+	SourceHistorySnapshot,
+} from '@remotion/studio-shared';
 import {
 	getSourceVersionSessionId,
 	getFileWatcherRegistry,
@@ -52,14 +55,9 @@ export const clearPrintPortMessageTimeout = () => {
 	}
 };
 
-export type InitialUndoRedoState = {
-	undoFile: string | null;
-	redoFile: string | null;
-};
-
 export const makeLiveEventsRouter = (
 	logLevel: LogLevel,
-	getInitialUndoRedoState: () => InitialUndoRedoState,
+	getSourceHistorySnapshot: () => SourceHistorySnapshot,
 ): LiveEventsServer => {
 	let clients: Client[] = [];
 	let newClientListeners: (() => void)[] = [];
@@ -82,13 +80,11 @@ export const makeLiveEventsRouter = (
 		}
 
 		const clientId = String(Math.random());
-		const {undoFile, redoFile} = getInitialUndoRedoState();
 		response.write(
 			serializeMessage({
 				type: 'init',
 				clientId,
-				undoFile,
-				redoFile,
+				history: getSourceHistorySnapshot(),
 				sourceVersionSessionId: getSourceVersionSessionId(),
 			}),
 		);

@@ -34,9 +34,9 @@ export const parseShadowValues = (shadowValue: string): ShadowBase[] => {
 		// so it doesn't interfere with color matching)
 		let remaining = trimmed.replace(/\binset\b/gi, '').trim();
 
-		// Extract color (can be rgb(), rgba(), hsl(), hsla(), hex, or named color)
+		// Extract color: can be rgb(), rgba(), hsl(), hsla(), oklab(), oklch(), lab(), lch(), color(), hex, or named color
 		const colorMatch = remaining.match(
-			/(rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
+			/((?:rgba?|hsla?|oklab|oklch|lab|lch|color)\([^)]+\)|#[0-9a-f]{3,8}|[a-z]+)/i,
 		);
 		if (colorMatch) {
 			shadow.color = colorMatch[0];

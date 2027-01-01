@@ -7,18 +7,12 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, staticFile, type StaticFile} from 'remotion';
+import {Internals, type StaticFile} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {addAssetCacheBust} from '../helpers/add-asset-cache-bust';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
-import {
-	BACKGROUND,
-	CURRENT_COLOR,
-	LIGHT_TEXT,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_06,
-} from '../helpers/colors';
+import {BACKGROUND, CURRENT_COLOR, WHITE_ALPHA_06} from '../helpers/colors';
 import {copyText} from '../helpers/copy-text';
 import type {AssetFolder, AssetStructure} from '../helpers/create-folder-tree';
 import {getFileManagerName} from '../helpers/get-file-manager-name';
@@ -29,13 +23,11 @@ import {
 	HOVER_GROUP_CLASS_NAME,
 	HOVER_GROUP_REVEAL_CLASS_NAME,
 	NO_HOVER_BACKGROUND_STYLE,
-	hoverableStyle,
 } from '../helpers/hoverable';
 import {
 	markAssetSidebarScrollFromRowClick,
 	maybeScrollAssetSidebarRowIntoView,
 } from '../helpers/sidebar-scroll-into-view';
-import {pushUrl} from '../helpers/url-state';
 import useAssetDragEvents, {
 	isAssetUploadDragEvent,
 } from '../helpers/use-asset-drag-events';
@@ -43,6 +35,7 @@ import {getCachedImageMetadata} from '../helpers/use-image-metadata';
 import {getCachedMediaMetadata} from '../helpers/use-media-metadata';
 import {EllipsisIcon} from '../icons/ellipsis';
 import {CollapsedFolderIcon, ExpandedFolderIcon} from '../icons/folder';
+import {useSelectTab} from '../state/editor-panels';
 import {ActionTooltip} from './ActionTooltip';
 import {
 	getAssetActionAvailability,
@@ -51,13 +44,19 @@ import {
 import {AssetFileIcon} from './AssetFileIcon';
 import {ContextMenu} from './ContextMenu';
 import {LUT_ASSET_DRAG_TYPE} from './effect-drag-and-drop';
-import {getAssetElementFromPath} from './import-assets';
+import {
+	explorerRowIconStyle,
+	explorerRowLabelStyle,
+	getExplorerRowPadding,
+	getExplorerRowStyle,
+} from './explorer-row-style';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {InlineDropdown} from './InlineDropdown';
-import {COMPACT_CONTROL_ROW_HEIGHT, Row, Spacing} from './layout';
+import {Row, Spacing} from './layout';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import {openInFileExplorer} from './RenderQueue/actions';
 
 export {
@@ -65,40 +64,14 @@ export {
 	getAssetContextMenuItems,
 } from './asset-context-menu';
 
-const iconStyle: React.CSSProperties = {
-	width: 18,
-	height: 18,
-	flexShrink: 0,
-};
-
-const itemStyle: React.CSSProperties = {
-	paddingTop: 5,
-	paddingBottom: 5,
-	fontSize: 13,
-	display: 'flex',
-	textDecoration: 'none',
-	cursor: 'default',
-	alignItems: 'center',
-	marginBottom: 1,
-	marginLeft: 4,
-	appearance: 'none',
-	border: 'none',
-	borderRadius: 4,
-	width: 'calc(100% - 4px)',
-	textAlign: 'left',
-	height: COMPACT_CONTROL_ROW_HEIGHT,
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-};
-
-const labelStyle: React.CSSProperties = {
-	textAlign: 'left',
-	textDecoration: 'none',
-	fontSize: 13,
-	flex: '1 1 0%',
-	whiteSpace: 'nowrap',
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
+const useAssetRowStyle = (level: number, selected: boolean) => {
+	return useMemo(
+		() => ({
+			...getExplorerRowStyle(selected),
+			...getExplorerRowPadding(level),
+		}),
+		[level, selected],
+	);
 };
 
 const revealIconStyle: React.CSSProperties = {
@@ -119,20 +92,6 @@ const inlineActionsStyle: React.CSSProperties = {
 
 const renderContextMenuAction: RenderInlineAction = (color) => {
 	return <EllipsisIcon svgProps={ellipsisIconStyle} fill={color} />;
-};
-
-export const getCanDragAsset = ({
-	readOnlyStudio,
-	relativePath,
-}: {
-	readOnlyStudio: boolean;
-	relativePath: string;
-}) => {
-	return (
-		!readOnlyStudio &&
-		(getAssetElementFromPath(relativePath) !== null ||
-			getPreviewFileType(relativePath) === 'lut')
-	);
 };
 
 export const getAssetFolderContextMenuItems = ({
@@ -257,18 +216,7 @@ const AssetFolderItem: React.FC<{
 		setDropLocation,
 	});
 
-	const folderStyle: React.CSSProperties = useMemo(() => {
-		return {
-			...itemStyle,
-			paddingLeft: 12 + (level - 1) * 11,
-			...hoverableStyle({
-				idleBackground: TRANSPARENT,
-				hoverBackground: WHITE_ALPHA_06,
-				idleColor: LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
-		};
-	}, [level]);
+	const folderStyle = useAssetRowStyle(level, false);
 
 	const onClick = useCallback(() => {
 		toggleFolder(item.name, parentFolder);
@@ -388,9 +336,8 @@ const AssetFolderItem: React.FC<{
 							}
 						}}
 					>
-						<Icon style={iconStyle} color={CURRENT_COLOR} />
-						<Spacing x={1} />
-						<div style={labelStyle}>{item.name}</div>
+						<Icon style={explorerRowIconStyle} color={CURRENT_COLOR} />
+						<div style={explorerRowLabelStyle}>{item.name}</div>
 						<div
 							className={HOVER_GROUP_REVEAL_CLASS_NAME}
 							style={inlineActionsStyle}
@@ -403,6 +350,7 @@ const AssetFolderItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}
@@ -421,7 +369,7 @@ const AssetFolderItem: React.FC<{
 					key={item.name}
 					item={item.items}
 					name={item.name}
-					level={level}
+					level={level + 1}
 					parentFolder={parentFolder}
 					tabIndex={tabIndex}
 					toggleFolder={toggleFolder}
@@ -472,7 +420,7 @@ export const AssetFolderTree: React.FC<{
 						key={folder.name}
 						item={folder}
 						tabIndex={tabIndex}
-						level={level + 1}
+						level={level}
 						parentFolder={combinedParents}
 						toggleFolder={toggleFolder}
 						dropLocation={dropLocation}
@@ -499,23 +447,25 @@ export const AssetFolderTree: React.FC<{
 };
 
 const AssetSelectorItem: React.FC<{
-	readonly item: StaticFile | AssetFolder;
+	readonly item: StaticFile;
 	readonly tabIndex: number;
 	readonly level: number;
 	readonly parentFolder: string;
 	readonly readOnlyStudio: boolean;
 }> = ({item, tabIndex, level, parentFolder, readOnlyStudio}) => {
 	const [isDragging, setIsDragging] = useState(false);
-	const {setCanvasContent} = useContext(Internals.CompositionSetters);
+	const selectTab = useSelectTab();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 
 	const relativePath = useMemo(() => {
 		return parentFolder ? parentFolder + '/' + item.name : item.name;
 	}, [parentFolder, item.name]);
+	const {openBeside, openItem} = usePanelActions();
 	const {fileExplorerDisabled, fileManagerName, getContextMenuItems} =
 		useAssetContextMenuItems({
 			relativePath,
 			readOnlyStudio,
+			openItem,
 		});
 	const previewFileType = useMemo(() => {
 		return getPreviewFileType(relativePath);
@@ -529,10 +479,6 @@ const AssetSelectorItem: React.FC<{
 		return false;
 	}, [canvasContent, relativePath]);
 
-	const canDragAsset = useMemo(() => {
-		return getCanDragAsset({readOnlyStudio, relativePath});
-	}, [readOnlyStudio, relativePath]);
-
 	const rowRef = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		maybeScrollAssetSidebarRowIntoView({
@@ -542,28 +488,34 @@ const AssetSelectorItem: React.FC<{
 		});
 	}, [relativePath, selected]);
 
-	const onClick = useCallback(() => {
-		markAssetSidebarScrollFromRowClick(relativePath);
-		setCanvasContent({type: 'asset', asset: relativePath});
-		pushUrl(`/assets/${relativePath}`);
-	}, [relativePath, setCanvasContent]);
+	const onClick = useCallback(
+		(event: React.MouseEvent) => {
+			if (event.altKey) {
+				openBeside({type: 'asset', asset: relativePath});
+				return;
+			}
+
+			markAssetSidebarScrollFromRowClick(relativePath);
+			selectTab({type: 'asset', asset: relativePath}, true);
+		},
+		[openBeside, relativePath, selectTab],
+	);
 
 	const onDragStart: React.DragEventHandler<HTMLDivElement> = useCallback(
 		(e) => {
-			if (!canDragAsset) {
+			if (readOnlyStudio) {
 				e.preventDefault();
 				return;
 			}
 
 			setIsDragging(true);
 			e.dataTransfer.effectAllowed = 'copy';
-			const src = staticFile(relativePath);
-			const imageMetadata =
-				previewFileType === 'image' ? getCachedImageMetadata(src) : null;
+			const {src} = item;
+			const imageMetadata = getCachedImageMetadata(src);
 			const mediaMetadata =
-				previewFileType === 'audio' || previewFileType === 'video'
-					? getCachedMediaMetadata(src)
-					: null;
+				getCachedMediaMetadata(
+					addAssetCacheBust({src, fetchedAt: item.lastModified}),
+				) ?? getCachedMediaMetadata(src);
 			const width = imageMetadata?.width ?? mediaMetadata?.width ?? null;
 			const height = imageMetadata?.height ?? mediaMetadata?.height ?? null;
 			const hasDimensions =
@@ -592,25 +544,14 @@ const AssetSelectorItem: React.FC<{
 				e.dataTransfer.setData(LUT_ASSET_DRAG_TYPE, '');
 			}
 		},
-		[canDragAsset, previewFileType, relativePath],
+		[item, previewFileType, readOnlyStudio, relativePath],
 	);
 
 	const onDragEnd: React.DragEventHandler<HTMLDivElement> = useCallback(() => {
 		setIsDragging(false);
 	}, []);
 
-	const style: React.CSSProperties = useMemo(() => {
-		return {
-			...itemStyle,
-			...hoverableStyle({
-				idleBackground: selected ? WHITE_ALPHA_06 : TRANSPARENT,
-				hoverBackground: WHITE_ALPHA_06,
-				idleColor: selected ? WHITE : LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
-			paddingLeft: 12 + level * 11,
-		};
-	}, [level, selected]);
+	const style = useAssetRowStyle(level, selected);
 
 	const renderFileExplorerAction: RenderInlineAction = useCallback((color) => {
 		return <ExpandedFolderIcon style={revealIconStyle} color={color} />;
@@ -647,7 +588,7 @@ const AssetSelectorItem: React.FC<{
 					style={style}
 					className={`${HOVERABLE_CLASS_NAME} ${HOVER_GROUP_CLASS_NAME}`}
 					onClick={onClick}
-					draggable={canDragAsset}
+					draggable={!readOnlyStudio}
 					onDragStart={onDragStart}
 					onDragEnd={onDragEnd}
 					tabIndex={tabIndex}
@@ -655,11 +596,10 @@ const AssetSelectorItem: React.FC<{
 				>
 					<AssetFileIcon
 						fileType={previewFileType}
-						style={iconStyle}
+						style={explorerRowIconStyle}
 						color={CURRENT_COLOR}
 					/>
-					<Spacing x={1} />
-					<div style={labelStyle}>{item.name}</div>
+					<div style={explorerRowLabelStyle}>{item.name}</div>
 					{!isDragging ? (
 						<div
 							className={HOVER_GROUP_REVEAL_CLASS_NAME}
@@ -673,6 +613,7 @@ const AssetSelectorItem: React.FC<{
 								dismissOnClick
 							>
 								<InlineDropdown
+									placement="cursor"
 									variant={null}
 									aria-label="More actions"
 									renderAction={renderContextMenuAction}

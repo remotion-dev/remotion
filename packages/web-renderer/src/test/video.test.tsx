@@ -1,6 +1,7 @@
 import {Video} from '@remotion/media';
 import {Input} from 'mediabunny';
 import {AbsoluteFill, staticFile} from 'remotion';
+import type {MockInstance} from 'vitest';
 import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -98,4 +99,55 @@ test('cannot render inside an svg tag', async () => {
 			'Canvas does not have .getContext() method available',
 		);
 	}
+});
+
+test('closes the decoded frame when onVideoFrame throws', async ({
+	onTestFinished,
+}) => {
+	const failure = new Error('Frame callback failed');
+	// cancelRender also rethrows the callback error from the extraction promise.
+	const rethrow = new Promise<unknown>((resolve) => {
+		const onRejection = (event: PromiseRejectionEvent) => {
+			event.preventDefault();
+			resolve(event.reason);
+		};
+
+		window.addEventListener('unhandledrejection', onRejection);
+		onTestFinished(() =>
+			window.removeEventListener('unhandledrejection', onRejection),
+		);
+	});
+
+	let close: MockInstance<ImageBitmap['close']> | undefined;
+	const Component: React.FC = () => (
+		<Video
+			src={staticFile('2997fps.webm')}
+			muted
+			onVideoFrame={(frame) => {
+				if (!(frame instanceof ImageBitmap)) {
+					throw new Error('Expected a decoded ImageBitmap');
+				}
+
+				close = vi.spyOn(frame, 'close');
+				throw failure;
+			}}
+		/>
+	);
+
+	await expect(
+		renderStillOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				component: Component,
+				id: 'frame-cleanup',
+				width: 64,
+				height: 64,
+				fps: 30,
+				durationInFrames: 2,
+			},
+			frame: 1,
+		}),
+	).rejects.toBe(failure);
+	await expect(rethrow).resolves.toBe(failure);
+	expect(close).toHaveBeenCalledTimes(1);
 });

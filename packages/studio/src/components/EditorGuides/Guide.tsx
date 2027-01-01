@@ -1,26 +1,15 @@
 import {memo, useCallback, useContext, useEffect, useMemo, useRef} from 'react';
 import {NoReactInternals} from 'remotion/no-react';
-import {
-	getEditorGuideColor,
-	isGuidePointerUpAClick,
-	type GuidePointerDownPosition,
-} from '../../helpers/editor-guide-selection';
+import {getEditorGuideColor} from '../../helpers/editor-guide-selection';
 import {observeHover} from '../../helpers/observe-hover';
-import {
-	isPointerSessionRelease,
-	startCapturedPointerSession,
-} from '../../helpers/pointer-session';
 import type {Guide} from '../../state/editor-guides';
-import {
-	EditorShowGuidesContext,
-	persistGuidesList,
-} from '../../state/editor-guides';
+import {EditorShowGuidesContext} from '../../state/editor-guides';
 import {RULER_WIDTH} from '../../state/editor-rulers';
 import {ContextMenu} from '../ContextMenu';
-import {stopForcingSpecificCursor} from '../ForceSpecificCursor';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR} from '../Timeline/should-clear-selection-on-pointer-down';
 import {useTimelineGuideSelection} from '../Timeline/TimelineSelection';
+import {useGuideDrag} from './use-guide-drag';
 import {useRemoveGuide} from './use-remove-guide';
 
 const PADDING_FOR_EASY_DRAG = 4;
@@ -35,20 +24,16 @@ const GuideComp: React.FC<{
 	};
 	scale: number;
 }> = ({guide, canvasDimensions, scale}) => {
-	const {
-		shouldCreateGuideRef,
-		shouldDeleteGuideRef,
-		setGuidesList,
-		setDraggingGuideId,
-		setHoveredGuideId,
-		hoveredGuideId,
-		draggingGuideId,
-		moveGuidePointerRef,
-	} = useContext(EditorShowGuidesContext);
+	const {setHoveredGuideId, hoveredGuideId, draggingGuideId} = useContext(
+		EditorShowGuidesContext,
+	);
 	const {onSelect, selected} = useTimelineGuideSelection(guide.id);
-	const pointerDownPositionRef = useRef<GuidePointerDownPosition | null>(null);
 	const removeGuide = useRemoveGuide();
-	const hasMovedGuideRef = useRef(false);
+	const startGuideDrag = useGuideDrag({
+		canvasPosition: canvasDimensions,
+		scale,
+		compositionId: guide.compositionId,
+	});
 	const guideRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -110,108 +95,14 @@ const GuideComp: React.FC<{
 		draggingGuideId,
 	]);
 
-	const updateHasMovedGuide = useCallback(
-		(clientX: number, clientY: number) => {
-			const pointerDownPosition = pointerDownPositionRef.current;
-			if (pointerDownPosition === null) {
-				return;
-			}
-
-			if (
-				!isGuidePointerUpAClick({
-					pointerDownPosition,
-					guideId: guide.id,
-					clientX,
-					clientY,
-				})
-			) {
-				hasMovedGuideRef.current = true;
-			}
-		},
-		[guide.id],
-	);
-
-	const finishGuideInteraction = useCallback(() => {
-		const shouldDeleteGuide = shouldDeleteGuideRef.current;
-
-		if (shouldDeleteGuide) {
-			removeGuide(guide.id);
-		} else {
-			setGuidesList((guides) => {
-				persistGuidesList(guides);
-				return guides;
-			});
-		}
-
-		shouldDeleteGuideRef.current = false;
-		shouldCreateGuideRef.current = false;
-		stopForcingSpecificCursor();
-		setDraggingGuideId(() => null);
-	}, [
-		guide.id,
-		removeGuide,
-		setDraggingGuideId,
-		setGuidesList,
-		shouldCreateGuideRef,
-		shouldDeleteGuideRef,
-	]);
-
 	const onPointerDown = useCallback(
 		(e: React.PointerEvent<HTMLDivElement>) => {
-			if (e.button !== 0) {
-				return;
-			}
-
+			if (e.button !== 0) return;
 			e.preventDefault();
 			e.stopPropagation();
-			hasMovedGuideRef.current = false;
-			pointerDownPositionRef.current = {
-				guideId: guide.id,
-				clientX: e.clientX,
-				clientY: e.clientY,
-			};
-			shouldCreateGuideRef.current = false;
-			setDraggingGuideId(() => guide.id);
-
-			startCapturedPointerSession({
-				event: e.nativeEvent,
-				captureTarget: e.currentTarget,
-				onMove: (moveEvent) => {
-					updateHasMovedGuide(moveEvent.clientX, moveEvent.clientY);
-					moveGuidePointerRef.current?.(moveEvent);
-				},
-				onEnd: (reason, endEvent) => {
-					const pointerDownPosition = pointerDownPositionRef.current;
-					pointerDownPositionRef.current = null;
-					const shouldDeleteGuide = shouldDeleteGuideRef.current;
-					finishGuideInteraction();
-					if (shouldDeleteGuide || !isPointerSessionRelease(reason, endEvent)) {
-						return;
-					}
-
-					if (
-						isGuidePointerUpAClick({
-							pointerDownPosition,
-							guideId: guide.id,
-							clientX: endEvent.clientX,
-							clientY: endEvent.clientY,
-						})
-					) {
-						onSelect();
-					}
-				},
-			});
+			startGuideDrag(e, guide, onSelect);
 		},
-		[
-			finishGuideInteraction,
-			guide.id,
-			moveGuidePointerRef,
-			onSelect,
-			setDraggingGuideId,
-			shouldCreateGuideRef,
-			shouldDeleteGuideRef,
-			updateHasMovedGuide,
-		],
+		[guide, onSelect, startGuideDrag],
 	);
 
 	const onClick = useCallback(

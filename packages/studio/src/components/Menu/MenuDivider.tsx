@@ -1,11 +1,11 @@
 import React from 'react';
-import {WHITE_ALPHA_05} from '../../helpers/colors';
+import {DIVIDER_COLOR} from '../../helpers/colors';
 
 const menuDivider: React.CSSProperties = {
 	marginTop: 4,
 	marginBottom: 4,
 	height: 1,
-	backgroundColor: WHITE_ALPHA_05,
+	backgroundColor: DIVIDER_COLOR,
 };
 
 export const MenuDivider: React.FC = () => {

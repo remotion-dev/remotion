@@ -9,7 +9,7 @@ test('Studio render defaults keep the startup log level', () => {
 	ConfigInternals.resetConfigOptions();
 	Config.setLogLevel('verbose');
 
-	expect(getRenderDefaults('warn').logLevel).toBe('warn');
+	expect(getRenderDefaults('warn', {}, 'both').logLevel).toBe('warn');
 });
 
 test('Element Library configuration must be valid', () => {
@@ -84,6 +84,7 @@ test('reset config options restores defaults before reloading config', async () 
 	).toBe('webgl2');
 	Config.setCrf(12);
 	Config.setDefaultCodingAgent('codex');
+	Config.setDoubleClickAction('open-in-agent');
 	Config.setDefaultEditor('cursor');
 	Config.setBufferStateDelayInMilliseconds(200);
 	Config.setAskAIEnabled(false);
@@ -100,7 +101,7 @@ test('reset config options restores defaults before reloading config', async () 
 	Config.setLogLevel('verbose');
 	Config.setNumberOfSharedAudioTags(2);
 	Config.setRspack(true);
-	Config.setExperimentalKeepAudioContextAlive(true);
+	Config.setAudioContextMode('keep-alive');
 	Config.overrideBundlerConfig((config, {bundler}) => ({
 		...config,
 		name: `shared-${bundler}`,
@@ -134,7 +135,11 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(
 		BrowserSafeApis.options.glOption.getValue({commandLine: {}}).value,
 	).toBe('angle');
-	expect(getRenderDefaults('info').crf).toBe(12);
+	expect(getRenderDefaults('info', {}, 'both').crf).toBe(12);
+	expect(
+		BrowserSafeApis.options.doubleClickActionOption.getValue({commandLine: {}})
+			.value,
+	).toBe('open-in-agent');
 	expect(
 		BrowserSafeApis.options.defaultCodingAgentOption.getValue({
 			commandLine: {},
@@ -175,10 +180,10 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(BrowserSafeApis.options.rspackOption.getConfigValue()).toBe(true);
 	expect(StudioServerInternals.getConfiguredMaxTimelineTracks()).toBe(123);
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
+		BrowserSafeApis.options.audioContextModeOption.getValue({
 			commandLine: {},
 		}).value,
-	).toBe(true);
+	).toBe('keep-alive');
 	const sharedWebpackConfig = await ConfigInternals.getBundlerOverrideFn()(
 		{mode: 'development'},
 		{bundler: 'webpack'},
@@ -213,7 +218,14 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(
 		BrowserSafeApis.options.glOption.getValue({commandLine: {}}).value,
 	).toBeNull();
-	expect(getRenderDefaults('info').crf).toBeNull();
+	expect(getRenderDefaults('info', {}, 'both').crf).toBeNull();
+	expect(
+		BrowserSafeApis.options.doubleClickActionOption.getValue({commandLine: {}})
+			.value,
+	).toBe('open-in-editor');
+	expect(
+		BrowserSafeApis.options.doubleClickActionOption.getConfigValue(),
+	).toBeNull();
 	expect(
 		BrowserSafeApis.options.defaultCodingAgentOption.getValue({
 			commandLine: {},
@@ -261,10 +273,10 @@ test('reset config options restores defaults before reloading config', async () 
 	expect(BrowserSafeApis.options.rspackOption.getConfigValue()).toBeNull();
 	expect(StudioServerInternals.getConfiguredMaxTimelineTracks()).toBeNull();
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
+		BrowserSafeApis.options.audioContextModeOption.getValue({
 			commandLine: {},
 		}).value,
-	).toBe(false);
+	).toBe('suspend-when-idle');
 	expect(
 		await ConfigInternals.getBundlerOverrideFn()(
 			{mode: 'development'},
@@ -295,13 +307,24 @@ test('reset config options restores defaults before reloading config', async () 
 test('CLI app flags take precedence over the configured defaults', () => {
 	ConfigInternals.resetConfigOptions();
 	Config.setDefaultCodingAgent('codex');
+	Config.setDoubleClickAction('copy-context');
+	const {doubleClickActionOption} = BrowserSafeApis.options;
+	expect(
+		doubleClickActionOption.getValue({
+			commandLine: {'double-click-action': 'open-in-agent'},
+		}),
+	).toEqual({source: 'cli', value: 'open-in-agent'});
+	expect(doubleClickActionOption.getConfigValue()).toBe('copy-context');
+	expect(() =>
+		Config.setDoubleClickAction('invalid' as 'copy-context'),
+	).toThrow('Config.setDoubleClickAction()');
 	Config.setDefaultEditor({
 		type: 'custom',
 		name: 'Acme Editor',
 		executable: '/opt/acme/editor',
 		arguments: ['--goto', '%TARGET_PATH%:%LINE_NUMBER%:%COLUMN_NUMBER%'],
 	});
-	Config.setExperimentalKeepAudioContextAlive(false);
+	Config.setAudioContextMode('keep-alive');
 	Config.setPreservePitchOnPlayback(true);
 	Config.setPreferredEffectBackend('webgl2');
 	expect(
@@ -319,10 +342,10 @@ test('CLI app flags take precedence over the configured defaults', () => {
 	).toEqual({source: 'cli', value: false});
 
 	expect(
-		BrowserSafeApis.options.experimentalKeepAudioContextAliveOption.getValue({
-			commandLine: {'experimental-keep-audio-context-alive': true},
+		BrowserSafeApis.options.audioContextModeOption.getValue({
+			commandLine: {'audio-context-mode': 'suspend-when-idle'},
 		}),
-	).toEqual({source: 'cli', value: true});
+	).toEqual({source: 'cli', value: 'suspend-when-idle'});
 	expect(
 		BrowserSafeApis.options.defaultCodingAgentOption.getValue({
 			commandLine: {'coding-agent': 'cursor'},

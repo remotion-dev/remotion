@@ -1,9 +1,14 @@
+import {getEditorSequenceSplit} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
+import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
-import {useMediaMetadata} from '../../helpers/use-media-metadata';
+import {
+	getMediaDurationInFrames,
+	useMediaMetadata,
+} from '../../helpers/use-media-metadata';
 import {AudioIcon} from '../../icons/audio';
 import {BackgroundRemovalIcon} from '../../icons/background-removal';
 import {DuplicateIcon} from '../../icons/duplicate';
@@ -17,7 +22,7 @@ import {
 	hasSequenceControls,
 	InspectorSequenceSection,
 } from '../InspectorSequenceSection';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
+import {inlineCodeSnippet} from '../Menu/styles';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getMediaFileName} from '../public-output-name';
 import {splitVideoFromAudio} from '../split-video-from-audio-api';
@@ -28,12 +33,13 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
-	getSequenceSourceSplitFrame,
-	getTimelineSequenceSplitEligibility,
+	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
 import {useDeleteTimelineItems} from '../Timeline/use-delete-timeline-items';
+import {useResolvedStack} from '../Timeline/use-resolved-stack';
 import {getSequenceFreezeFrameMenuItem} from '../Timeline/use-sequence-freeze-frame-menu-item';
 import {AlignmentControls} from './AlignmentControls';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
@@ -55,12 +61,11 @@ import {SequencePrecomposeAction} from './SequencePrecomposeAction';
 import {SequencePrerenderAction} from './SequencePrerenderAction';
 import {SequenceUnwrapAction} from './SequenceUnwrapAction';
 import {SequenceWrapAction} from './SequenceWrapAction';
-import {selectedContainer} from './styles';
 import {useTrackForSelection} from './use-track-for-selection';
 
 const SplitSequenceQuickAction: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({selection, track}) => {
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const isSplitting = useIsSplittingSequence(selection.nodePathInfo);
@@ -73,45 +78,40 @@ const SplitSequenceQuickAction: React.FC<{
 			),
 		[propStatuses, selection],
 	);
-	const eligibility = useMemo(
+	const split = useMemo(
 		() =>
-			getTimelineSequenceSplitEligibility({
-				selection,
-				sequence: track.sequence,
-				splitFrame: timelinePosition,
-				propStatuses: sequencePropStatuses,
+			getEditorSequenceSplit({
+				track: {...track, nodePathInfo: selection.nodePathInfo},
+				propStatuses: sequencePropStatuses ?? null,
+				frame: timelinePosition,
 			}),
-		[selection, sequencePropStatuses, timelinePosition, track.sequence],
+		[selection, sequencePropStatuses, timelinePosition, track],
 	);
 	const canSplit =
 		!isSplitting &&
 		canSplitTimelineSequences() &&
 		sequencePropStatuses !== undefined &&
-		eligibility.canSplit;
+		split.canSplit;
 	const onSplit = useCallback(() => {
-		if (!canSplit || !eligibility.canSplit) {
+		if (!canSplit || !split.canSplit) {
 			return;
 		}
 
 		splitTimelineSequenceFromSource({
-			nodePathInfo: eligibility.nodePathInfo,
+			nodePathInfo: selection.nodePathInfo,
 			expectedDuration: timelinePosition - track.sequence.from,
-			splitFrame: getSequenceSourceSplitFrame({
-				timelineFrame: timelinePosition,
-				keyframeDisplayOffset: track.keyframeDisplayOffset,
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			}),
+			splitFrame: split.sourceFrame,
 		}).catch(() => undefined);
-	}, [canSplit, eligibility, timelinePosition, track]);
+	}, [canSplit, selection, split, timelinePosition, track]);
 	const disabledReason = isSplitting
 		? 'Splitting…'
 		: !canSplitTimelineSequences()
 			? 'Studio source editing is unavailable'
 			: sequencePropStatuses === undefined
 				? 'Waiting for sequence prop status'
-				: eligibility.canSplit
+				: split.canSplit
 					? undefined
-					: eligibility.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return (
 		<InspectorQuickAction
@@ -130,12 +130,14 @@ const SplitSequenceQuickAction: React.FC<{
 
 const SequenceSourceQuickActions: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly validatedLocation: {
 		readonly source: string;
 		readonly line: number;
 	};
 }> = ({selection, track, validatedLocation}) => {
+	const {getCurrentFps, getCurrentDimensions} = useTimelineRefs();
+
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
@@ -176,6 +178,13 @@ const SequenceSourceQuickActions: React.FC<{
 			? track.sequence
 			: null;
 	const mediaMetadata = useMediaMetadata(mediaSequence?.src ?? null);
+	const {compositions, canvasContent} = useContext(
+		Internals.CompositionManager,
+	);
+	const compositionId =
+		canvasContent?.type === 'composition' ? canvasContent.compositionId : null;
+	const composition = compositions.find((item) => item.id === compositionId);
+	const compositionLocation = useResolvedStack(composition?.stack ?? null);
 	const transcriptionDisabledReason = sourceActionsDisabled
 		? 'Studio is read-only'
 		: selection.nodePathInfo.numberOfSequencesWithThisNodePath > 1
@@ -192,6 +201,12 @@ const SequenceSourceQuickActions: React.FC<{
 		}
 
 		const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
+		const compositionFile =
+			compositionLocation?.source ??
+			(compositionId
+				? getBrowserStudioOperations()?.getCompositionFile(compositionId)
+				: null);
+		const fps = getCurrentFps();
 		setSelectedModal({
 			type: 'transcribe',
 			captionStyle: null,
@@ -208,13 +223,37 @@ const SequenceSourceQuickActions: React.FC<{
 				durationInFrames: Number.isFinite(mediaSequence.duration)
 					? mediaSequence.duration
 					: null,
+				composition:
+					compositionFile &&
+					mediaMetadata &&
+					Number.isFinite(mediaMetadata.duration) &&
+					mediaMetadata.duration > 0
+						? {
+								fileName: compositionFile,
+								existingCompositionIds: compositions.map(({id}) => id),
+								metadata: {
+									...getCurrentDimensions(),
+									fps,
+									durationInFrames: getMediaDurationInFrames(
+										mediaMetadata.duration,
+										fps,
+									),
+								},
+							}
+						: null,
 			},
 		});
 	}, [
 		selection.nodePathInfo,
 		setSelectedModal,
 		mediaSequence,
+		mediaMetadata,
+		compositionLocation,
+		compositionId,
+		compositions,
 		transcriptionDisabledReason,
+		getCurrentFps,
+		getCurrentDimensions,
 	]);
 	const onRemoveBackground = useCallback(() => {
 		if (
@@ -432,7 +471,7 @@ const SequenceSourceQuickActions: React.FC<{
 };
 
 const SequenceExpandedInspector: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly readOnlyStudio: boolean;
 	readonly selection: SequenceSectionSelection;
 }> = ({track, readOnlyStudio, selection}) => {
@@ -469,8 +508,14 @@ const SequenceExpandedInspector: React.FC<{
 	}
 
 	return (
-		<div style={selectedContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<SequenceInspectorSections track={track} selection={selection} />
+			{readOnlyStudio ? (
+				<InspectorMessage>
+					This Studio is read-only. To edit, run{' '}
+					<code style={inlineCodeSnippet}>remotion studio</code>.
+				</InspectorMessage>
+			) : null}
 			{validatedLocation ? (
 				<>
 					<InspectorSequenceSection
@@ -533,7 +578,7 @@ const SequenceExpandedInspector: React.FC<{
 					</CollapsibleInspectorSection>
 				</>
 			)}
-		</div>
+		</>
 	);
 };
 

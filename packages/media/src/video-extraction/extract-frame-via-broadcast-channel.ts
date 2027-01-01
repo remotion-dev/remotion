@@ -15,10 +15,12 @@ import {
 	waitForMainTabToBeReady,
 } from './add-broadcast-channel-listener';
 
-export type ExtractFrameViaBroadcastChannelResult =
+export type ExtractFrameViaBroadcastChannelResult<
+	Frame = ImageBitmap | VideoFrame,
+> =
 	| {
 			type: 'success';
-			frame: ImageBitmap | null;
+			frame: Frame | null;
 			audio: PcmS16AudioData | null;
 			durationInSeconds: number | null;
 	  }
@@ -39,6 +41,7 @@ export const extractFrameViaBroadcastChannel = async ({
 	playbackRate,
 	includeAudio,
 	includeVideo,
+	allowVideoFrame,
 	isClientSideRendering,
 	loop,
 	audioStreamIndex,
@@ -58,6 +61,7 @@ export const extractFrameViaBroadcastChannel = async ({
 	logLevel: LogLevel;
 	includeAudio: boolean;
 	includeVideo: boolean;
+	allowVideoFrame: boolean;
 	isClientSideRendering: boolean;
 	loop: boolean;
 	audioStreamIndex: number | null;
@@ -91,6 +95,7 @@ export const extractFrameViaBroadcastChannel = async ({
 			credentials,
 			requestInit,
 			mediaCache,
+			allowVideoFrame,
 		});
 	}
 

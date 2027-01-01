@@ -114,8 +114,16 @@ export const hasSourceOnlyRemappings = (fileName: string): boolean => {
 const mutationListeners = new Set<
 	(mutation: SequenceNodePathMutation) => void
 >();
+const settledListeners = new Set<() => void>();
+export const subscribeToSettledSequenceNodePathMutations = (
+	listener: () => void,
+) => {
+	settledListeners.add(listener);
+	return () => {
+		settledListeners.delete(listener);
+	};
+};
 
-export const getSequenceNodePathMutationRevision = () => seenMutationIds.size;
 export const getInstalledSequenceNodePathMutationId = (): string | null =>
 	typeof __webpack_hash__ === 'string'
 		? (lastMutationByBuildHash.get(__webpack_hash__) ?? null)
@@ -123,6 +131,9 @@ export const getInstalledSequenceNodePathMutationId = (): string | null =>
 
 export const getPendingSequenceNodePathMutations = () =>
 	pendingMutations.slice();
+export const isSequenceNodePathMutationSettled = (mutationId: string) =>
+	seenMutationIds.has(mutationId) &&
+	!pendingMutations.some((mutation) => mutation.mutationId === mutationId);
 export const prepareSequenceSourceRead = () => {
 	const mutations = getPendingSequenceNodePathMutations();
 	const sourceRevision = seenMutationIds.size;
@@ -268,6 +279,7 @@ export const queueSequenceNodePathMutation = (
 
 	if (mutation.timelineSelection !== null) {
 		requestInsertedElementSelection({
+			effect: null,
 			compositionId: mutation.timelineSelection.compositionId,
 			nodePath: {
 				absolutePath: mutation.timelineSelection.absolutePath,
@@ -373,6 +385,10 @@ export const takePendingSequenceNodePathMutations = (
 			Internals.OptimisticSequenceDeletion.remap(remappings);
 			pendingDeletionRemappings.delete(mutation.mutationId);
 		}
+	}
+
+	if (mutations.length > 0) {
+		for (const listener of settledListeners) listener();
 	}
 
 	return {mutations, changes};

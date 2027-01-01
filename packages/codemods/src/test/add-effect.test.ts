@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {addEffect} from '../effect-operations';
+import {addEffect, pasteEffects} from '../effect-operations';
 import {lineColumnToNodePath} from './node-path-test-utils';
 
 const buildInput = (jsx: string) => `import {Solid} from 'remotion';
@@ -144,4 +144,85 @@ export const Comp = () => {
 		)?.length,
 	).toBe(1);
 	expect(output.match(/brightness\(/g)?.length).toBe(1);
+});
+
+test('addEffect aliases the import when a local variable shadows the effect name', () => {
+	const input = `import {Solid} from 'remotion';
+
+export const Layers = () => {
+\tconst blur = 100;
+\treturn <Solid width={blur} height={blur} />;
+};
+`;
+	const {output} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 5),
+		effectName: 'blur',
+		effectImportPath: '@remotion/effects/blur',
+		effectConfig: {radius: 40},
+	});
+
+	expect(output).toContain(
+		"import {blur as blurEffect} from '@remotion/effects/blur';",
+	);
+	expect(output).toContain('effects={[blurEffect({');
+	expect(output).toContain('width={blur}');
+});
+
+test('addEffect does not reuse an effect import that a local variable shadows', () => {
+	const input = `import {Solid} from 'remotion';
+import {blur} from '@remotion/effects/blur';
+
+export const Layers = () => {
+\tconst blur = 100;
+\treturn <Solid width={blur} height={blur} />;
+};
+`;
+	const {output} = addEffect({
+		input,
+		sequenceNodePath: lineColumnToNodePath(input, 6),
+		effectName: 'blur',
+		effectImportPath: '@remotion/effects/blur',
+		effectConfig: {radius: 40},
+	});
+
+	expect(output).toContain(
+		"import {blur, blur as blurEffect} from '@remotion/effects/blur';",
+	);
+	expect(output).toContain('effects={[blurEffect({');
+});
+
+test('pasteEffects aliases the import when a local variable shadows the effect name', () => {
+	const input = `import {Solid} from 'remotion';
+
+export const Layers = () => {
+\tconst blur = 100;
+\treturn <Solid width={blur} height={blur} />;
+};
+`;
+	const {output} = pasteEffects({
+		input,
+		targetSequenceNodePath: lineColumnToNodePath(input, 5),
+		type: 'effects-additive',
+		effects: [
+			{
+				callee: 'blur',
+				importPath: '@remotion/effects/blur',
+				params: {radius: {type: 'static', value: 12}},
+			},
+			{
+				callee: 'blur',
+				importPath: '@remotion/effects/blur',
+				params: {radius: {type: 'static', value: 24}},
+			},
+		],
+		insertAtIndices: null,
+	});
+
+	expect(
+		output.match(
+			/import \{blur as blurEffect\} from '@remotion\/effects\/blur';/g,
+		)?.length,
+	).toBe(1);
+	expect(output.match(/blurEffect\(\{/g)?.length).toBe(2);
 });

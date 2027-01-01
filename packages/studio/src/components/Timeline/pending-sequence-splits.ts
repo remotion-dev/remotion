@@ -6,7 +6,7 @@ import {useCallback, useMemo} from 'react';
 import type {SequenceNodePath} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {normalizeSourceFileName} from '../../helpers/rebase-source-request';
 import {subscribeToSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
@@ -37,7 +37,7 @@ const listeners = new Map<string, Set<() => void>>();
 let unsubscribe: (() => void) | null = null;
 let timeline: {
 	compositionId: string | null;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 } | null = null;
 const sourceFileKey = (fileName: string) =>
 	normalizeSourceFileName(

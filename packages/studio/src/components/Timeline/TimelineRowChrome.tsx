@@ -1,5 +1,5 @@
 import React, {useCallback, useContext, useMemo} from 'react';
-import {TIMELINE_TRACK_SEPARATOR} from '../../helpers/colors';
+import {DIVIDER_COLOR} from '../../helpers/colors';
 import {createDragAwareDoubleClickTracker} from '../../helpers/drag-aware-double-click';
 import {Padder} from './Padder';
 import {
@@ -10,6 +10,7 @@ import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import type {TimelineSelectionInteraction} from './TimelineSelection';
 import {
 	getTimelineRowHighlightBackground,
+	getTimelineSelectionInteraction,
 	isTimelineSelectionModifierEvent,
 	TIMELINE_SELECTED_BACKGROUND,
 } from './TimelineSelection';
@@ -136,10 +137,7 @@ export const TimelineRowChrome: React.FC<{
 			if (e.button === 0) {
 				e.stopPropagation();
 				if (isTimelineSelectionModifierEvent(e)) {
-					onSelect({
-						shiftKey: e.shiftKey,
-						toggleKey: e.metaKey || e.ctrlKey,
-					});
+					onSelect(getTimelineSelectionInteraction(e));
 				}
 			}
 		},
@@ -179,7 +177,10 @@ export const TimelineRowChrome: React.FC<{
 				onSelect();
 			}
 
-			if (!doubleClickTracker.acceptClickAsDoubleClick(e)) {
+			if (
+				isTimelineSelectionModifierEvent(e) ||
+				!doubleClickTracker.acceptClickAsDoubleClick(e)
+			) {
 				return;
 			}
 
@@ -220,7 +221,7 @@ export const TimelineRowChrome: React.FC<{
 
 		return {
 			height: outerHeight,
-			borderBottom: `1px solid ${showBottomBorder ? TIMELINE_TRACK_SEPARATOR : 'transparent'}`,
+			borderBottom: `1px solid ${showBottomBorder ? DIVIDER_COLOR : 'transparent'}`,
 			display: 'flex',
 			flexDirection: 'column',
 			justifyContent: 'center',

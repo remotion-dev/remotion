@@ -40,6 +40,7 @@ const renderFrame = async (src: string) => {
 		durationInSeconds: 1 / 30,
 		includeAudio: false,
 		includeVideo: true,
+		allowVideoFrame: false,
 		audioStreamIndex: null,
 		trimAfter: undefined,
 	});

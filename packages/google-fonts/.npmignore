@@ -4,7 +4,7 @@ scripts
 src
 google-fonts.json
 ensure-generation.js
-dist/tsconfig.tsbuildinfo
+*.tsbuildinfo
 tsconfig.json
 test/
 ensure-generation.ts

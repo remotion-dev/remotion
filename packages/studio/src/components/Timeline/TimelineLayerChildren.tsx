@@ -38,6 +38,51 @@ const toggleLayout: React.CSSProperties = {
 
 const STORAGE_KEY = 'remotion.editor.collapsedLayerChildren.v1';
 
+const loadCollapsedLayerChildren = (): Record<string, boolean> => {
+	try {
+		const parsed: unknown = JSON.parse(
+			window.localStorage.getItem(STORAGE_KEY) ?? '{}',
+		);
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return {};
+		}
+
+		return Object.fromEntries(
+			Object.entries(parsed).filter(([, storedValue]) => storedValue === true),
+		);
+	} catch {
+		return {};
+	}
+};
+
+// The Timeline loads the saved layers again once it shows the renamed composition.
+export const renameCompositionInCollapsedLayerChildren = (
+	from: string,
+	to: string,
+) => {
+	try {
+		window.localStorage.setItem(
+			STORAGE_KEY,
+			JSON.stringify(
+				Object.fromEntries(
+					Object.entries(loadCollapsedLayerChildren()).map(([key, value]) => {
+						const [compositionId, identity] = JSON.parse(key) as [
+							string | null,
+							unknown,
+						];
+						return [
+							compositionId === from ? JSON.stringify([to, identity]) : key,
+							value,
+						];
+					}),
+				),
+			),
+		);
+	} catch {
+		// The layers expand again when storage is unavailable.
+	}
+};
+
 const TimelineLayerChildrenContext = createContext<{
 	readonly collapsed: Record<string, boolean>;
 	readonly keys: Map<string, string>;
@@ -57,24 +102,16 @@ export const useTimelineLayerChildren = (
 	compositionId: string | null,
 	compactSeries: boolean,
 ) => {
-	const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-		try {
-			const parsed: unknown = JSON.parse(
-				window.localStorage.getItem(STORAGE_KEY) ?? '{}',
-			);
-			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-				return {};
-			}
+	const [collapsed, setCollapsed] = useState(() =>
+		loadCollapsedLayerChildren(),
+	);
+	// A renamed composition has its collapsed layers moved in storage.
+	const [loadedCompositionId, setLoadedCompositionId] = useState(compositionId);
+	if (loadedCompositionId !== compositionId) {
+		setLoadedCompositionId(compositionId);
+		setCollapsed(loadCollapsedLayerChildren());
+	}
 
-			return Object.fromEntries(
-				Object.entries(parsed).filter(
-					([, storedValue]) => storedValue === true,
-				),
-			);
-		} catch {
-			return {};
-		}
-	});
 	const remapCollapsedLayers = useCallback(
 		(mutations: SequenceNodePathMutation[]) => {
 			setCollapsed((previous) => {

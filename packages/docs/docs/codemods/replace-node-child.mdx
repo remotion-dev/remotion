@@ -4,7 +4,7 @@ title: 'replaceNodeChild()'
 crumb: '@remotion/codemods'
 ---
 
-# replaceNodeChild()<AvailableFrom v="4.0.544" />
+# replaceNodeChild()
 
 Replaces a node's single JSX child with an element and records the original source and imports for restoration.
 
@@ -22,7 +22,12 @@ declare const node: NodeReference;
 
 const result = replaceNodeChild({
   project, node,
-  element: createElement({component: 'Video', importPath: '@remotion/media', props: {src: 'https://example.com/scene.mp4'}}),
+  element: createElement({
+    component: 'Video',
+    supportsTiming: true,
+    importPath: '@remotion/media',
+    props: {src: 'https://example.com/scene.mp4'},
+  }),
 });
 
 console.log(result.changes);

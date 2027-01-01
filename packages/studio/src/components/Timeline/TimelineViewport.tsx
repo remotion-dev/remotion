@@ -1,9 +1,12 @@
 import React, {
 	createContext,
 	useCallback,
+	useContext,
 	useLayoutEffect,
 	useState,
 } from 'react';
+import {useTimelineRefs} from './timeline-refs';
+import {TimelineViewportWidthContext} from './TimelineWidthProvider';
 
 type TimelineRenderWindow = {
 	readonly left: number;
@@ -13,16 +16,10 @@ type TimelineRenderWindow = {
 export const TimelineViewportContext =
 	createContext<TimelineRenderWindow | null>(null);
 
-let updateTimelineViewport: (() => void) | null = null;
-
-export const syncTimelineViewport = () => {
-	updateTimelineViewport?.();
-};
-
 export const getTimelineRenderWindow = (
-	scrollable: HTMLDivElement,
+	scrollLeft: number,
+	viewportWidth: number,
 ): TimelineRenderWindow => {
-	const viewportWidth = scrollable.clientWidth;
 	if (viewportWidth === 0) {
 		return {left: 0, width: 0};
 	}
@@ -31,7 +28,7 @@ export const getTimelineRenderWindow = (
 	// its right edge. This keeps at least half a viewport rendered ahead while
 	// retaining the three-viewport-wide window.
 	const currentSection = Math.floor(
-		(scrollable.scrollLeft + viewportWidth / 2) / viewportWidth,
+		(scrollLeft + viewportWidth / 2) / viewportWidth,
 	);
 	const left = Math.max(0, (currentSection - 1) * viewportWidth);
 
@@ -45,10 +42,11 @@ export const TimelineViewportProvider: React.FC<{
 	readonly children: React.ReactNode;
 	readonly scrollable: React.RefObject<HTMLDivElement | null>;
 }> = ({children, scrollable}) => {
-	const [renderWindow, setRenderWindow] = useState<TimelineRenderWindow>({
-		left: 0,
-		width: window.innerWidth * 3,
-	});
+	const {updateViewport} = useTimelineRefs();
+	const viewportWidth = useContext(TimelineViewportWidthContext) ?? 0;
+	const [renderWindow, setRenderWindow] = useState(() =>
+		getTimelineRenderWindow(0, viewportWidth),
+	);
 
 	const update = useCallback(() => {
 		const element = scrollable.current;
@@ -56,7 +54,7 @@ export const TimelineViewportProvider: React.FC<{
 			return;
 		}
 
-		const next = getTimelineRenderWindow(element);
+		const next = getTimelineRenderWindow(element.scrollLeft, viewportWidth);
 		setRenderWindow((previous) => {
 			if (previous.left === next.left && previous.width === next.width) {
 				return previous;
@@ -64,34 +62,22 @@ export const TimelineViewportProvider: React.FC<{
 
 			return next;
 		});
-	}, [scrollable]);
+	}, [scrollable, viewportWidth]);
 
 	useLayoutEffect(() => {
-		let element: HTMLDivElement | null = null;
-		let resizeObserver: ResizeObserver | null = null;
-		updateTimelineViewport = update;
-		const animationFrame = requestAnimationFrame(() => {
-			element = scrollable.current;
-			if (!element) {
-				return;
-			}
-
-			resizeObserver = new ResizeObserver(update);
-			resizeObserver.observe(element);
-			update();
-			element.addEventListener('scroll', update);
-		});
+		const element = scrollable.current;
+		updateViewport.current = update;
+		update();
+		element?.addEventListener('scroll', update);
 
 		return () => {
-			if (updateTimelineViewport === update) {
-				updateTimelineViewport = null;
+			if (updateViewport.current === update) {
+				updateViewport.current = null;
 			}
 
-			cancelAnimationFrame(animationFrame);
-			resizeObserver?.disconnect();
 			element?.removeEventListener('scroll', update);
 		};
-	}, [scrollable, update]);
+	}, [scrollable, update, updateViewport]);
 
 	return (
 		<TimelineViewportContext.Provider value={renderWindow}>

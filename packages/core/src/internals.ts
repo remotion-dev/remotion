@@ -15,6 +15,7 @@ import {
 import type {RemotionAudioContextState} from './audio/use-audio-context.js';
 import {
 	useFrameForVolumeProp,
+	useLoopCallbackOffset,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
 import {useMediaAudioState} from './audio/use-media-audio-state.js';
@@ -31,6 +32,7 @@ import {
 	withCommittedMetadata,
 } from './committed-metadata.js';
 import {
+	getCompositionCapabilities,
 	getSingleChildComponent,
 	setComponentIdentityResolver,
 } from './component-identity.js';
@@ -48,6 +50,7 @@ import type {CompositionManagerContext} from './CompositionManagerContext.js';
 import {
 	CompositionManager,
 	CompositionManagerRefContext,
+	StudioCanvasContext,
 	CompositionSetters,
 } from './CompositionManagerContext.js';
 import {CompositionManagerProvider} from './CompositionManagerProvider.js';
@@ -57,9 +60,11 @@ import * as CSSUtils from './default-css.js';
 import {OBJECTFIT_CONTAIN_CLASS_NAME} from './default-css.js';
 import {DefaultPremountContext} from './DefaultPremountContext.js';
 import {
+	disposeDelayRenderScope,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 } from './delay-render.js';
+import {disposeMediabunnyInput} from './dispose-mediabunny-input.js';
 import {
 	EditorPropsContext,
 	EditorPropsProvider,
@@ -71,6 +76,7 @@ import {
 	createEffect,
 	createEffectImplementation,
 } from './effects/create-effect.js';
+import {effectCanvasGeometries} from './effects/effect-canvas-geometries.js';
 import {EffectPreviewContext} from './effects/effect-preview.js';
 import {subscribeToEffectSource} from './effects/effect-source-observer.js';
 import {getGpuDevice} from './effects/gpu-device.js';
@@ -81,6 +87,7 @@ import {
 import {
 	cleanupEffectChainState,
 	createEffectChainState,
+	getEffectChainLink,
 	runEffectChain,
 } from './effects/run-effect-chain.js';
 import {useEffectChainState} from './effects/use-effect-chain-state.js';
@@ -106,6 +113,7 @@ import {
 import {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {findPropsToDelete} from './find-props-to-delete.js';
 import {
@@ -154,6 +162,7 @@ import {
 	type VisibleFieldSchema,
 } from './interactivity-schema.js';
 import {
+	easingToFn,
 	interpolateKeyframedStatus,
 	prepareNumericKeyframedStatus,
 	setInterpolatePaths,
@@ -162,6 +171,7 @@ import {IsPlayerContextProvider, useIsPlayer} from './is-player.js';
 import type {LoggingContextValue} from './log-level-context.js';
 import {LogLevelContext, useLogLevel} from './log-level-context.js';
 import {Log} from './log.js';
+import {DEFAULT_MARKER_COLOR} from './Marker.js';
 import {MaxMediaCacheSizeContext} from './max-video-cache-size.js';
 import {
 	getMediabunnyInputResourceKey,
@@ -182,7 +192,20 @@ import {
 } from './playback-diagnostics.js';
 import {playbackLogging} from './playback-logging.js';
 import {PlaybackPitchContext} from './playback-pitch-context';
-import {portalNode, setPortalNodeCurrentScale} from './portal-node.js';
+import {
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackRateAtFrame,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+} from './playback-rate.js';
+import {
+	portalNode,
+	createCompositionPortal,
+	CompositionPortalContext,
+	useCompositionPortal,
+} from './portal-node.js';
 import {PrefetchProvider} from './prefetch-state.js';
 import {usePreload} from './prefetch.js';
 import {PremountContext} from './PremountContext.js';
@@ -237,7 +260,10 @@ import type {ResolvedStackLocation} from './sequence-stack-traces.js';
 import {SequenceStackTracesUpdateContext} from './sequence-stack-traces.js';
 import {SequenceWithoutSchema} from './Sequence.js';
 import {SequenceContext} from './SequenceContext.js';
-import type {CannotUpdateSequenceReason} from './SequenceManager.js';
+import type {
+	CannotUpdateSequenceReason,
+	EffectsSource,
+} from './SequenceManager.js';
 import {
 	DisableSequenceRegistrationProvider,
 	makeSequencePropsSubscriptionKey,
@@ -255,6 +281,7 @@ import {
 	VisualModePropStatusesRefContext,
 	VisualModePropStatusesSubscriptionContext,
 	VisualModeSettersContext,
+	VisualModeProvider,
 	type CanUpdateEffectPropsResponse,
 	type CanUpdateEffectPropsResponseFalse,
 	type CanUpdateEffectPropsResponseTrue,
@@ -293,8 +320,15 @@ import {
 	CurrentScaleContext,
 	PreviewSizeContext,
 } from './use-current-scale.js';
-import {DelayRenderContextType} from './use-delay-render.js';
-import {useLazyComponent} from './use-lazy-component.js';
+import {
+	CancelRenderContext,
+	DelayRenderContextType,
+	useReportRenderError,
+} from './use-delay-render.js';
+import {
+	useLazyComponent,
+	useLazyComponentWithOwner,
+} from './use-lazy-component.js';
 import {useAudioEnabled, useVideoEnabled} from './use-media-enabled.js';
 import {
 	useBasicMediaInTimeline,
@@ -304,6 +338,7 @@ import {useMotionBlurCanvas} from './use-motion-blur-canvas.js';
 import {PixelDensityContext} from './use-pixel-density.js';
 import {usePlaying} from './use-playing.js';
 import {usePremounting} from './use-premounting.js';
+import {useReleaseCanvas} from './use-release-canvas.js';
 import type {
 	CanUpdateSequencePropStatusEasing,
 	CanUpdateSequencePropStatusFalse,
@@ -385,6 +420,8 @@ const compositionSelectorRef = createRef<{
 export const Internals = {
 	MotionBlurContext,
 	useMotionBlurCanvas,
+	useReleaseCanvas,
+	disposeDelayRenderScope,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 	bufferingDiagnostics,
@@ -403,8 +440,10 @@ export const Internals = {
 	DefaultPremountContext,
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
+	evaluateSourcePropStatusesWithCallbacks,
 	AbsoluteFillElement,
 	MaxMediaCacheSizeContext,
+	disposeMediabunnyInput,
 	getMediabunnyInputResourceKey,
 	globalMediaResourceManager,
 	makeMediaResourceManager,
@@ -414,12 +453,19 @@ export const Internals = {
 	createRuntimeValueStore,
 	useUnsafeVideoConfig,
 	useFrameForVolumeProp,
+	useLoopCallbackOffset,
 	useTimelinePosition: TimelinePosition.useTimelinePosition,
 	useAbsoluteTimelinePosition: TimelinePosition.useAbsoluteTimelinePosition,
 	useIsInsideFreeze: TimelinePosition.useIsInsideFreeze,
 	useIsInsideNonPremountFreeze,
 	useMediaAudioState,
 	useEmitVideoFrame,
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackRateAtFrame,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
 	evaluateVolume,
 	getAbsoluteSrc,
 	getAnimatedImageDurationInSeconds,
@@ -439,6 +485,7 @@ export const Internals = {
 	VisualModeDragOverridesContext,
 	VisualModeDragOverridesRefContext,
 	VisualModeSettersContext,
+	VisualModeProvider,
 	SequenceManagerProvider,
 	SequenceManagerRefContext,
 	SequenceRegistryContext,
@@ -456,6 +503,7 @@ export const Internals = {
 	sequenceTimingSchema,
 	SequenceContent,
 	DEFAULT_SEQUENCE_ACTIVITY_LIMIT,
+	DEFAULT_MARKER_COLOR,
 	SequenceActivitySettingsContext,
 	SequenceWithoutSchema,
 	sequenceStyleSchema,
@@ -477,6 +525,7 @@ export const Internals = {
 	usePlayerMutedState,
 	useMediaInTimeline,
 	useLazyComponent,
+	useLazyComponentWithOwner,
 	truthy,
 	SequenceContext,
 	TimelineTrackContext,
@@ -504,7 +553,10 @@ export const Internals = {
 	getPreviewDomElement,
 	compositionsRef,
 	portalNode,
-	setPortalNodeCurrentScale,
+	createCompositionPortal,
+	CompositionPortalContext,
+	useCompositionPortal,
+	StudioCanvasContext,
 	waitForRoot,
 	SetTimelineContext,
 	CanUseRemotionHooksProvider,
@@ -539,6 +591,7 @@ export const Internals = {
 	BufferingProvider,
 	BufferingContextReact,
 	getComponentsToAddStacksTo,
+	getCompositionCapabilities,
 	getSingleChildComponent,
 	getStackForControls,
 	makeOriginalSourceStack,
@@ -570,6 +623,8 @@ export const Internals = {
 	TimelinePosition,
 	useTimelineSeek,
 	DelayRenderContextType,
+	CancelRenderContext,
+	useReportRenderError,
 	TimelineContext,
 	usePlaying,
 	PlaybackPitchContext,
@@ -582,6 +637,7 @@ export const Internals = {
 	createEffectChainState,
 	cleanupEffectChainState,
 	runEffectChain,
+	getEffectChainLink,
 	useMemoizedEffects,
 	getGpuDevice,
 	subscribeToEffectSource,
@@ -590,12 +646,14 @@ export const Internals = {
 	validatePreferredEffectBackend,
 	createEffect,
 	EffectPreviewContext,
+	effectCanvasGeometries,
 	captureEffectPreviewSnapshot,
 	createEffectImplementation,
 	createCurveSampler,
 	createWebGLContextError,
 	createWebGL2ContextError,
 	computeEffectiveSchemaValuesDotNotation,
+	easingToFn,
 	interpolateKeyframedStatus,
 	prepareNumericKeyframedStatus,
 	setInterpolatePaths,
@@ -627,6 +685,7 @@ export type {
 	ArrayItemFieldSchema,
 	AssetFieldSchema,
 	CannotUpdateSequenceReason,
+	EffectsSource,
 	CanUpdateEffectPropsResponse,
 	CanUpdateEffectPropsResponseFalse,
 	CanUpdateEffectPropsResponseTrue,

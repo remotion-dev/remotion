@@ -31,7 +31,8 @@ export const commitNodeCodemod = <
 	fileName,
 	nodePath,
 	codemod,
-	label,
+	actionLabel,
+	logMessage,
 	entryType,
 }: {
 	remotionRoot: string;
@@ -39,7 +40,8 @@ export const commitNodeCodemod = <
 	fileName: string;
 	nodePath: SequenceNodePath;
 	codemod: (options: {project: CodemodProject; node: NodeReference}) => Result;
-	label: string;
+	actionLabel: string;
+	logMessage: string;
 	entryType: UndoEntryType;
 }) =>
 	withSourceFileWriteQueue(() => {
@@ -78,10 +80,7 @@ export const commitNodeCodemod = <
 			logLevel,
 			remotionRoot,
 			logLine,
-			description: {
-				undoMessage: `↩️  ${label}`,
-				redoMessage: `↪️  ${label}`,
-			},
+			actionLabel,
 			entryType,
 			suppressHmrOnFileRestore: false,
 			nodePathRemappings,
@@ -101,7 +100,7 @@ export const commitNodeCodemod = <
 		});
 		RenderInternals.Log.info(
 			{indent: false, logLevel},
-			`${getCodemodTimingPrefix(logLevel)}${RenderInternals.chalk.blueBright(locationLabel)} ${label}`,
+			`${getCodemodTimingPrefix(logLevel)}${RenderInternals.chalk.blueBright(locationLabel)} ${logMessage}`,
 		);
 		printUndoHint(logLevel);
 		return {absolutePath, nodePathMutation, result};

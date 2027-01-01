@@ -1,6 +1,7 @@
 import type {
 	InteractivitySchema,
 	InteractivitySchemaField,
+	InterpolateOutputOption,
 	InterpolateOutputType,
 } from 'remotion';
 
@@ -19,6 +20,7 @@ const KEYFRAME_FIELD_TYPE_SUPPORT = {
 	array: false,
 	asset: false,
 	boolean: true,
+	'transition-easing': false,
 	'remotion-captions': false,
 	color: true,
 	enum: true,
@@ -46,6 +48,7 @@ const KEYFRAME_FIELD_TYPE_INTERPOLATION = {
 	array: 'unsupported',
 	asset: 'unsupported',
 	boolean: 'interpolate',
+	'transition-easing': 'unsupported',
 	'remotion-captions': 'unsupported',
 	color: 'interpolateColors',
 	enum: 'interpolate',
@@ -71,6 +74,7 @@ const KEYFRAME_FIELD_TYPE_OUTPUT_TYPE = {
 	array: null,
 	asset: null,
 	boolean: null,
+	'transition-easing': null,
 	'remotion-captions': null,
 	color: null,
 	enum: null,
@@ -211,6 +215,24 @@ export const getKeyframeOutputTypeForSchemaField = ({
 }): InterpolateOutputType | null => {
 	const field = schema ? findFieldInSchema(schema, key) : undefined;
 	return field ? KEYFRAME_FIELD_TYPE_OUTPUT_TYPE[field.type] : null;
+};
+
+export const getDefaultKeyframeOutput = ({
+	schema,
+	key,
+}: {
+	schema: InteractivitySchema | null;
+	key: string;
+}): InterpolateOutputOption | null => {
+	const field = schema ? findFieldInSchema(schema, key) : undefined;
+	if (
+		(field?.type === 'number' || field?.type === 'scale') &&
+		field.defaultKeyframeOutput !== undefined
+	) {
+		return field.defaultKeyframeOutput;
+	}
+
+	return key === 'style.scale' ? 'perceptual-scale' : null;
 };
 
 export const getKeyframeInterpolationFunction = ({

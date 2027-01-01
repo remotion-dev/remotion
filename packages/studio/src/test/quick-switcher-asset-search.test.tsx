@@ -107,7 +107,6 @@ test('filters quick switcher assets by type', () => {
 	expect(result.assets.map((asset) => asset.name)).toEqual([
 		'videos/intro.mp4',
 		'videos/trailer.m4v',
-		'videos/stream.ts',
 		'videos/stream.m2ts',
 		'videos/playlist.m3u8',
 	]);

@@ -1,3 +1,4 @@
+import {getSpeedRampPosition} from '../speed-ramp';
 import {parseColor} from './parse-color';
 import {getWaveformMaxima, getWaveformMaximum} from './waveform-maxima';
 
@@ -14,6 +15,22 @@ export type WaveformDrawRange = {
 	readonly displayStart: number;
 	readonly displayDuration: number;
 	readonly loop: boolean;
+	// A ramp counts display positions in output frames. The array holds
+	// the distance in peaks at each frame, from accumulatePlaybackRates().
+	// If an enclosing loop resets the source, a boundary has two endpoints.
+	// In that case each segment maps display frames to source frames.
+	readonly speedRamp:
+		| ArrayLike<number>
+		| {
+				readonly peaksPerFrame: number;
+				readonly segments: readonly {
+					readonly from: number;
+					readonly end: number;
+					readonly source: number;
+					readonly rate: number;
+				}[];
+		  }
+		| null;
 };
 
 const getVolumeAtBar = ({
@@ -87,11 +104,7 @@ export const drawBars = ({
 	const numBars = width;
 	const fullScaleHalfBar = (height * WAVEFORM_HEIGHT_SCALE) / 2;
 	const maxima = getWaveformMaxima(peaks, null);
-	const peaksPerPixel = range.displayDuration / width;
-	// Preserve the original shape when individual peaks are resolved. Fade into
-	// maxima over one to two peaks per pixel so zooming has no hard mode switch.
-	const maximumMix = Math.max(0, Math.min(1, peaksPerPixel - 1));
-	const maximumWeight = maximumMix * maximumMix * (3 - 2 * maximumMix);
+	const displayPerPixel = range.displayDuration / width;
 	const sourceEnd = range.sourceStart + range.sourceDuration;
 	const firstSourcePeak = Math.max(
 		0,
@@ -121,26 +134,15 @@ export const drawBars = ({
 				})
 			: 0;
 
-	for (let x = 0; x < w; x++) {
-		// The canvas may start before its fractionally positioned container so its
-		// bitmap stays device-pixel aligned. Sample from the exact container origin.
-		const barIndex = Math.max(
+	const sample = (from: number, to: number) => {
+		// Preserve the original shape when individual peaks are resolved. Fade into
+		// maxima over one to two peaks per pixel so zooming has no hard mode switch.
+		// With a speed ramp, each column covers a different number of peaks.
+		const maximumMix = Math.max(
 			0,
-			Math.min(
-				numBars - Number.EPSILON * Math.max(1, numBars),
-				x - horizontalOffset,
-			),
+			Math.min(1, (range.speedRamp === null ? displayPerPixel : to - from) - 1),
 		);
-
-		// Sample the exact source-time interval covered by this bitmap column.
-		// Rounding the visible source slice and stretching it across the canvas
-		// would change this mapping when a clip is trimmed or virtualized.
-		const from =
-			range.displayStart +
-			Math.max(0, Math.min(width, x - horizontalOffset)) * peaksPerPixel;
-		const to =
-			range.displayStart +
-			Math.max(0, Math.min(width, x + 1 - horizontalOffset)) * peaksPerPixel;
+		const maximumWeight = maximumMix * maximumMix * (3 - 2 * maximumMix);
 		let peak = 0;
 		if (to > from && range.loop && range.sourceDuration > 0) {
 			const duration = to - from;
@@ -218,6 +220,80 @@ export const drawBars = ({
 			}
 
 			peak = interpolatedPeak + (peak - interpolatedPeak) * maximumWeight;
+		}
+
+		return peak;
+	};
+
+	const {speedRamp} = range;
+	let firstSegment = 0;
+	if (speedRamp && 'segments' in speedRamp && range.displayStart > 0) {
+		// A virtualized canvas may start late in a long clip.
+		let end = speedRamp.segments.length;
+		while (firstSegment < end) {
+			const middle = Math.floor((firstSegment + end) / 2);
+			if (speedRamp.segments[middle].end <= range.displayStart)
+				firstSegment = middle + 1;
+			else end = middle;
+		}
+	}
+
+	for (let x = 0; x < w; x++) {
+		// The canvas may start before its fractionally positioned container so its
+		// bitmap stays device-pixel aligned. Sample from the exact container origin.
+		const barIndex = Math.max(
+			0,
+			Math.min(
+				numBars - Number.EPSILON * Math.max(1, numBars),
+				x - horizontalOffset,
+			),
+		);
+
+		// Sample the exact source-time interval covered by this bitmap column.
+		// Rounding the visible source slice and stretching it across the canvas
+		// would change this mapping when a clip is trimmed or virtualized.
+		const from =
+			range.displayStart +
+			Math.max(0, Math.min(width, x - horizontalOffset)) * displayPerPixel;
+		const to =
+			range.displayStart +
+			Math.max(0, Math.min(width, x + 1 - horizontalOffset)) * displayPerPixel;
+		let peak = 0;
+		if (speedRamp === null) {
+			peak = sample(from, to);
+		} else if ('segments' in speedRamp) {
+			const {segments, peaksPerFrame} = speedRamp;
+			// A zoomed-out column can contain both sides of a reset, or
+			// several passes. Never interpolate across a gap between them.
+			while (
+				firstSegment < segments.length &&
+				segments[firstSegment].end <= from
+			) {
+				firstSegment++;
+			}
+
+			for (
+				let i = firstSegment;
+				i < segments.length && segments[i].from < to;
+				i++
+			) {
+				const segment = segments[i];
+				const start =
+					segment.source +
+					(Math.max(segment.from, from) - segment.from) * segment.rate;
+				const end =
+					segment.source +
+					(Math.min(segment.end, to) - segment.from) * segment.rate;
+				peak = Math.max(
+					peak,
+					sample(start * peaksPerFrame, end * peaksPerFrame),
+				);
+			}
+		} else {
+			peak = sample(
+				getSpeedRampPosition({positions: speedRamp, frame: from}),
+				getSpeedRampPosition({positions: speedRamp, frame: to}),
+			);
 		}
 
 		const barVolume = getVolumeAtBar({barIndex, numBars, volume});

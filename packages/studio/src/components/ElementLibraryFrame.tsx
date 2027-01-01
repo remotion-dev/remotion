@@ -2,8 +2,9 @@ import {
 	StudioProtocolInternals,
 	type StudioCaptionStyleSelection,
 } from '@remotion/studio-protocol';
-import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import React, {useLayoutEffect, useRef, useState} from 'react';
 import {LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {receiveElementDrag} from './element-drag-and-drop';
 import {ModalButton} from './ModalButton';
 import {Spinner} from './Spinner';
 
@@ -64,14 +65,25 @@ const errorDescriptionStyle: React.CSSProperties = {
 	overflowWrap: 'anywhere',
 };
 
+export type ElementLibraryNavigation = {
+	readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
+	readonly onLoad: () => void;
+	readonly onMessage: (
+		message: NonNullable<
+			ReturnType<typeof StudioProtocolInternals.parseLibraryNavigationMessage>
+		>,
+	) => void;
+};
+
 export const ElementLibraryFrame: React.FC<{
 	readonly name: string;
 	readonly url: string;
 	readonly context: 'captions' | null;
 	readonly captionStyleSelection: StudioCaptionStyleSelection;
-	readonly onUrlChange: ((url: string) => void) | null;
-}> = ({name, url, context, captionStyleSelection, onUrlChange}) => {
-	const iframeRef = useRef<HTMLIFrameElement>(null);
+	readonly navigation: ElementLibraryNavigation | null;
+}> = ({name, url, context, captionStyleSelection, navigation}) => {
+	const localRef = useRef<HTMLIFrameElement>(null);
+	const iframeRef = navigation?.iframeRef ?? localRef;
 	const selectionPortRef = useRef<MessagePort | null>(null);
 	const selectionMessageRef = useRef({
 		operation: 'caption-style-selection',
@@ -85,9 +97,6 @@ export const ElementLibraryFrame: React.FC<{
 	);
 	const [error, setError] = useState<'timeout' | 'coep' | null>(null);
 	const [attempt, setAttempt] = useState(0);
-	const retry = useCallback(() => {
-		setAttempt((previous) => previous + 1);
-	}, []);
 
 	useLayoutEffect(() => {
 		const iframe = iframeRef.current;
@@ -99,6 +108,7 @@ export const ElementLibraryFrame: React.FC<{
 		setError(null);
 		let disposed = false;
 		let blocked = false;
+		let endDrag: (() => void) | null = null;
 		const iframeUrl = new URL(url);
 		iframeUrl.searchParams.set('remotion-studio', 'true');
 		if (context === null) {
@@ -116,6 +126,8 @@ export const ElementLibraryFrame: React.FC<{
 		// `load` can also fire for a browser error page. COEP reports may
 		// arrive afterward and must still be allowed to show the error screen.
 		const onLoad = () => {
+			endDrag?.();
+			navigation?.onLoad();
 			if (blocked) {
 				return;
 			}
@@ -161,20 +173,50 @@ export const ElementLibraryFrame: React.FC<{
 
 		const onMessage = (event: MessageEvent) => {
 			if (
-				context !== 'captions' ||
 				event.source !== iframe.contentWindow ||
-				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(
-					event.origin,
-				) ||
-				!StudioProtocolInternals.isStudioProtocolCaptionStyleSubscription(
-					event.data,
-				)
+				!StudioProtocolInternals.isAllowedStudioProtocolPageOrigin(event.origin)
 			) {
 				return;
 			}
 
+			if (navigation && event.origin === iframeUrl.origin) {
+				const message =
+					StudioProtocolInternals.parseLibraryNavigationMessage(event);
+				if (message) {
+					navigation.onMessage(message);
+					return;
+				}
+			}
+
 			const port = event.ports[0];
 			if (port === undefined) {
+				return;
+			}
+
+			if (context === null) {
+				if (
+					event.data?.protocol === 'remotion-studio-protocol' &&
+					event.data.protocolVersion === 1 &&
+					event.data.operation === 'drag-element' &&
+					!window.remotion_isReadOnlyStudio
+				) {
+					const payload = StudioProtocolInternals.parseStudioElementPayload(
+						event.data.payload,
+					);
+					if (payload) {
+						endDrag?.();
+						endDrag = receiveElementDrag({iframe, port, payload});
+					}
+				}
+
+				return;
+			}
+
+			if (
+				!StudioProtocolInternals.isStudioProtocolCaptionStyleSubscription(
+					event.data,
+				)
+			) {
 				return;
 			}
 
@@ -200,10 +242,10 @@ export const ElementLibraryFrame: React.FC<{
 		// compatible Cross-Origin-Embedder-Policy itself.
 		iframe.setAttribute('credentialless', '');
 		iframe.src = iframeUrl.toString();
-		onUrlChange?.(iframe.src);
 
 		return () => {
 			disposed = true;
+			endDrag?.();
 			window.clearTimeout(timeout);
 			observer?.disconnect();
 			iframe.removeEventListener('load', onLoad);
@@ -211,7 +253,7 @@ export const ElementLibraryFrame: React.FC<{
 			selectionPortRef.current?.close();
 			selectionPortRef.current = null;
 		};
-	}, [attempt, context, onUrlChange, url]);
+	}, [attempt, context, iframeRef, navigation, url]);
 
 	useLayoutEffect(() => {
 		selectionPortRef.current?.postMessage(selectionMessageRef.current);
@@ -222,8 +264,13 @@ export const ElementLibraryFrame: React.FC<{
 			<iframe
 				key={`${url}-${context}-${attempt}`}
 				ref={iframeRef}
+				name={
+					context === null
+						? StudioProtocolInternals.elementLibraryFrameName
+						: undefined
+				}
 				allow="local-network-access; loopback-network"
-				data-remotion-element-library=""
+				data-remotion-element-library={context ?? 'elements'}
 				style={{
 					...iframeStyle,
 					visibility: loadState === 'loaded' ? 'visible' : 'hidden',
@@ -246,7 +293,9 @@ export const ElementLibraryFrame: React.FC<{
 								: 'The library did not finish loading within 15 seconds. Check your connection and try again. The browser console may have more details.'}
 						</div>
 					</div>
-					<ModalButton onClick={retry}>Retry</ModalButton>
+					<ModalButton onClick={() => setAttempt((previous) => previous + 1)}>
+						Retry
+					</ModalButton>
 				</div>
 			) : null}
 		</div>

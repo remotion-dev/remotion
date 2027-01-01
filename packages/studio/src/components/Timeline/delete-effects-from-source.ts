@@ -1,21 +1,27 @@
+import {
+	getTimelineEffectDeletion,
+	type EditorSelectionItem,
+	type TimelineEffectDeletionOptions,
+	type TimelineEffectDeletionReason,
+} from '@remotion/sdk';
 import {useCallback} from 'react';
-import type {EffectDefinition, SequencePropsSubscriptionKey} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {deleteEffects} from '../effect-operations-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useCurrentTimelineSelectionStateAsRef} from './TimelineSelection';
 
-export type EffectDeletionTarget = {
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly effectIndices: readonly number[];
-	readonly effects: readonly EffectDefinition<unknown>[];
-};
 export type EffectDeletionResult =
 	| {status: 'success'}
 	| {status: 'error'; reason: string};
 
+const deletionReasonTexts: Record<TimelineEffectDeletionReason, string> = {
+	'nothing-selected': 'No effects were selected',
+	'not-editable': 'The effect source is unavailable for deletion.',
+};
+
 export const deleteEffectsFromSource = async (
-	targets: readonly EffectDeletionTarget[],
+	selectedItems: readonly EditorSelectionItem[],
+	getEffects: TimelineEffectDeletionOptions['getEffects'],
 	currentSelection: ReturnType<
 		typeof useCurrentTimelineSelectionStateAsRef
 	> | null,
@@ -25,48 +31,18 @@ export const deleteEffectsFromSource = async (
 		(currentSelection !== null && !currentSelection.current.canSelect)
 	)
 		return {status: 'error', reason: 'Effect editing is unavailable'};
-	const grouped = new Map<string, EffectDeletionTarget>();
-	for (const target of targets) {
-		if (
-			target.effectIndices.some(
-				(index) =>
-					!Number.isInteger(index) ||
-					index < 0 ||
-					index >= target.effects.length,
-			)
-		)
-			return {
-				status: 'error',
-				reason: 'The effect could not be found. Try the edit again.',
-			};
-		const key = JSON.stringify([
-			target.nodePath.absolutePath,
-			target.nodePath.nodePath,
-		]);
-		const existing = grouped.get(key);
-		grouped.set(key, {
-			...target,
-			effectIndices: [
-				...new Set([
-					...(existing?.effectIndices ?? []),
-					...target.effectIndices,
-				]),
-			],
-		});
-	}
-
-	if (grouped.size === 0)
-		return {status: 'error', reason: 'No effects were selected'};
+	const deletion = getTimelineEffectDeletion({selectedItems, getEffects});
+	if (!deletion.canDelete)
+		return {status: 'error', reason: deletionReasonTexts[deletion.reason]};
 	try {
-		const request = [...grouped.values()].flatMap(({nodePath, effectIndices}) =>
-			effectIndices.map((effectIndex) => ({
-				type: 'single-effect' as const,
-				fileName: nodePath.absolutePath,
-				sequenceNodePath: nodePath,
+		const result = await deleteEffects(
+			deletion.effects.map(({sequenceSubscriptionKey, effectIndex}) => ({
+				type: 'single-effect',
+				fileName: sequenceSubscriptionKey.absolutePath,
+				sequenceNodePath: sequenceSubscriptionKey,
 				effectIndex,
 			})),
 		);
-		const result = await deleteEffects(request);
 		if (!result.success) throw new Error(result.reason);
 		return {status: 'success'};
 	} catch (error) {
@@ -79,8 +55,10 @@ export const deleteEffectsFromSource = async (
 export const useDeleteEffects = () => {
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	return useCallback(
-		(targets: readonly EffectDeletionTarget[]) =>
-			deleteEffectsFromSource(targets, currentSelection),
+		(
+			selectedItems: readonly EditorSelectionItem[],
+			getEffects: TimelineEffectDeletionOptions['getEffects'],
+		) => deleteEffectsFromSource(selectedItems, getEffects, currentSelection),
 		[currentSelection],
 	);
 };

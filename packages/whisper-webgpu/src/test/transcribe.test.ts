@@ -1,6 +1,13 @@
 import {expect, mock, test} from 'bun:test';
 import {existsSync} from 'node:fs';
-import {mkdtemp, readFile, rm, unlink} from 'node:fs/promises';
+import {
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	unlink,
+	writeFile,
+} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -8,18 +15,6 @@ let pipelineInitialization:
 	| {
 			modelId: string;
 			options: Record<string, unknown>;
-	  }
-	| undefined;
-let pipelineEnvironment:
-	| {
-			remoteHost: string;
-			remotePathTemplate: string;
-	  }
-	| undefined;
-let pipelineEnvironmentAfterLoading:
-	| {
-			remoteHost: string;
-			remotePathTemplate: string;
 	  }
 	| undefined;
 let transcriptionCall:
@@ -41,12 +36,6 @@ let cacheCheck:
 			task: string;
 			modelId: string;
 			options: Record<string, unknown>;
-	  }
-	| undefined;
-let cacheCheckEnvironment:
-	| {
-			remoteHost: string;
-			remotePathTemplate: string;
 	  }
 	| undefined;
 let cacheCheckError: Error | null = null;
@@ -71,6 +60,10 @@ const originalTransformersEnvironment = {
 	remotePathTemplate: '{model}/resolve/{revision}/',
 };
 const transformersEnvironment = {...originalTransformersEnvironment};
+const expectedModelHost = {
+	remoteHost: 'https://remotion.media/',
+	remotePathTemplate: 'models/{model}/',
+};
 const downloadFiles = ['config.json', 'onnx/encoder_model.onnx'];
 const downloadRequests: string[] = [];
 let downloadCacheDir = '';
@@ -131,7 +124,12 @@ const fakePipeline = Object.assign(
 mock.module('@huggingface/transformers', () => ({
 	env: transformersEnvironment,
 	ModelRegistry: {
-		is_pipeline_cached_files: (_task: string, modelId: string) => {
+		is_pipeline_cached_files: (
+			_task: string,
+			modelId: string,
+			options: Record<string, unknown>,
+		) => {
+			expect(options.env).toEqual(expectedModelHost);
 			const files = downloadFiles.map((file) => ({
 				file,
 				cached: existsSync(join(downloadCacheDir, modelId, file)),
@@ -155,7 +153,6 @@ mock.module('@huggingface/transformers', () => ({
 			options: Record<string, unknown>,
 		) => {
 			cacheCheck = {task, modelId, options};
-			cacheCheckEnvironment = {...transformersEnvironment};
 			if (cacheCheckError) {
 				return Promise.reject(cacheCheckError);
 			}
@@ -177,10 +174,8 @@ mock.module('@huggingface/transformers', () => ({
 		pipelineInitializationCount++;
 		pipelineInitializationModelIds.push(modelId);
 		pipelineInitialization = {modelId, options};
-		pipelineEnvironment = {...transformersEnvironment};
 		onPipelineInitializationStarted?.();
 		await pipelineInitializationGate;
-		pipelineEnvironmentAfterLoading = {...transformersEnvironment};
 		const onProgress = options.progress_callback as
 			| ((progress: Record<string, unknown>) => void)
 			| undefined;
@@ -382,12 +377,8 @@ test('transcribes with word timestamps using WebGPU', async () => {
 	expect(pipelineInitialization?.modelId).toBe(
 		'whisper-small.en_timestamped-v1',
 	);
-	expect(pipelineEnvironment).toEqual({
-		remoteHost: 'https://remotion.media/',
-		remotePathTemplate: 'models/{model}/',
-	});
-	expect(pipelineEnvironmentAfterLoading).toEqual(pipelineEnvironment);
 	expect(pipelineInitialization?.options).toMatchObject({
+		env: expectedModelHost,
 		device: 'webgpu',
 		dtype: {encoder_model: 'fp32', decoder_model_merged: 'q4'},
 	});
@@ -479,13 +470,10 @@ test('transcribes with word timestamps using WebGPU', async () => {
 		task: 'automatic-speech-recognition',
 		modelId: 'whisper-small.en_timestamped-v1',
 		options: {
+			env: expectedModelHost,
 			device: 'webgpu',
 			dtype: {encoder_model: 'fp32', decoder_model_merged: 'q4'},
 		},
-	});
-	expect(cacheCheckEnvironment).toEqual({
-		remoteHost: 'https://remotion.media/',
-		remotePathTemplate: 'models/{model}/',
 	});
 	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 	expect(await canUseWhisperWebGpu()).toEqual({supported: true});
@@ -591,13 +579,14 @@ test('loads every public model from its explicit immutable hosted path', async (
 		'onnx-community/whisper-large-v3-turbo_timestamped',
 	]);
 	expect(pipelineInitialization?.options).toMatchObject({
+		env: expectedModelHost,
 		device: 'webgpu',
 		dtype: {encoder_model: 'fp16', decoder_model_merged: 'q4'},
 	});
 	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 });
 
-test('restores the Transformers environment if a hosted model operation fails', async () => {
+test('leaves the global Transformers environment unchanged if a hosted model operation fails', async () => {
 	const {isWhisperModelCached} = await import('../index');
 	cacheCheckError = new Error('Could not read the model cache');
 	try {
@@ -768,7 +757,7 @@ test('validates and forwards transcription settings through transcribe()', async
 	await disposeWhisperModel({model: 'tiny'});
 });
 
-test('shares concurrent initialization and keeps the model host scoped until every operation completes', async () => {
+test('shares concurrent initialization without changing the global model host', async () => {
 	const {
 		disposeWhisperModel,
 		isWhisperModelCached,
@@ -807,27 +796,12 @@ test('shares concurrent initialization and keeps the model host scoped until eve
 		},
 	});
 	expect(pipelineInitializationCount - initializationsBeforeLoading).toBe(1);
-	expect(transformersEnvironment).toEqual({
-		remoteHost: 'https://remotion.media/',
-		remotePathTemplate: 'models/{model}/',
-	});
-	expect(
-		(
-			transformersEnvironment as typeof transformersEnvironment &
-				Record<symbol, unknown>
-		)[Symbol.for('@remotion/whisper-webgpu/model-host-state')],
-	).toMatchObject({
-		activeOperations: 1,
-		previousRemoteConfiguration: originalTransformersEnvironment,
-	});
+	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 	await expect(isWhisperModelCached({model: 'tiny.en'})).resolves.toBe(true);
 	expect(cacheCheck).toMatchObject({
 		modelId: 'whisper-tiny.en_timestamped-v1',
 	});
-	expect(transformersEnvironment).toEqual({
-		remoteHost: 'https://remotion.media/',
-		remotePathTemplate: 'models/{model}/',
-	});
+	expect(transformersEnvironment).toEqual(originalTransformersEnvironment);
 	const disposal = disposeWhisperModel({model: 'base'});
 	await Promise.resolve();
 	expect(disposeCalls).toBe(disposalsBeforeLoading);
@@ -846,25 +820,53 @@ test('shares concurrent initialization and keeps the model host scoped until eve
 
 test('removes a downloaded model from memory and the persistent cache', async () => {
 	const {loadWhisperModel, removeWhisperModel} = await import('../index');
-	const disposalsBeforeRemoval = disposeCalls;
-	await loadWhisperModel({model: 'large-v3-turbo'});
-	await removeWhisperModel({model: 'large-v3-turbo'});
+	const cacheEnvironment =
+		transformersEnvironment as typeof transformersEnvironment & {
+			cacheDir: string;
+			useCustomCache: boolean;
+		};
+	const {cacheDir: previousCacheDir, useCustomCache} = cacheEnvironment;
+	const cacheDir = await mkdtemp(join(tmpdir(), 'remotion-whisper-remove-'));
+	try {
+		cacheEnvironment.cacheDir = cacheDir;
+		const modelDirectory = join(
+			cacheDir,
+			'whisper-large-v3-turbo_timestamped-v1',
+		);
+		await mkdir(modelDirectory);
+		await writeFile(
+			join(modelDirectory, 'encoder_model.onnx.tmp'),
+			'partial download',
+		);
 
-	expect(disposeCalls).toBe(disposalsBeforeRemoval + 1);
-	expect(cacheClear).toEqual({
-		task: 'automatic-speech-recognition',
-		modelId: 'whisper-large-v3-turbo_timestamped-v1',
-		options: {
-			device: 'webgpu',
-			dtype: {
-				decoder_model_merged: 'q4',
-				encoder_model: 'fp16',
+		const disposalsBeforeRemoval = disposeCalls;
+		await loadWhisperModel({model: 'large-v3-turbo'});
+		await removeWhisperModel({model: 'large-v3-turbo'});
+		expect(disposeCalls).toBe(disposalsBeforeRemoval + 1);
+		expect(existsSync(modelDirectory)).toBe(false);
+
+		cacheEnvironment.useCustomCache = true;
+		await removeWhisperModel({model: 'large-v3-turbo'});
+		expect(cacheClear).toEqual({
+			task: 'automatic-speech-recognition',
+			modelId: 'whisper-large-v3-turbo_timestamped-v1',
+			options: {
+				env: expectedModelHost,
+				device: 'webgpu',
+				dtype: {
+					decoder_model_merged: 'q4',
+					encoder_model: 'fp16',
+				},
 			},
-		},
-	});
+		});
+	} finally {
+		cacheEnvironment.cacheDir = previousCacheDir;
+		cacheEnvironment.useCustomCache = useCustomCache;
+		await rm(cacheDir, {recursive: true, force: true});
+	}
 });
 
-test('only restores Transformers environment fields left unchanged by the consumer', async () => {
+test('preserves global Transformers environment changes made during loading', async () => {
 	const {disposeWhisperModel, loadWhisperModel} = await import('../index');
 	let releaseInitialization: () => void = () => {};
 	pipelineInitializationGate = new Promise<void>((resolve) => {

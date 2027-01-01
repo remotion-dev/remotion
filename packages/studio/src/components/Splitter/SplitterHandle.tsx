@@ -4,12 +4,17 @@ import React, {
 	useEffect,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from 'react';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../../helpers/hoverable';
 import {
 	isPointerSessionRelease,
 	startCapturedPointerSession,
 } from '../../helpers/pointer-session';
+import {
+	EditorPanelContext,
+	EditorPanelsContext,
+} from '../../state/editor-panels';
 import {useZIndex} from '../../state/z-index';
 import {
 	forceSpecificCursor,
@@ -34,6 +39,11 @@ const containerColumn: React.CSSProperties = {
 	width: SPLITTER_HANDLE_SIZE,
 };
 
+const fullHeightSidebarHandle: React.CSSProperties = {
+	...containerColumn,
+	zIndex: 1,
+};
+
 export const SplitterHandle: React.FC<{
 	readonly label: string | null;
 	readonly allowToCollapse: 'right' | 'left' | 'none';
@@ -43,6 +53,13 @@ export const SplitterHandle: React.FC<{
 		| null;
 }> = ({label, allowToCollapse, onCollapse, onCollapseDuringDrag}) => {
 	const context = useContext(SplitterContext);
+	const [id] = useState(() => Math.random().toString(36).slice(2));
+	const panelId = useContext(EditorPanelContext)?.instanceId ?? null;
+	const {panels} = useContext(EditorPanelsContext);
+	const before =
+		context.kind === 'panel-boundary' ? panels[0]?.instanceId : null;
+	const after =
+		context.kind === 'panel-boundary' ? panels[1]?.instanceId : null;
 	const {registerSplitter} = useContext(SplitterImperativeContext);
 	const {tabIndex} = useZIndex();
 	if (!context) {
@@ -79,12 +96,15 @@ export const SplitterHandle: React.FC<{
 			? null
 			: {
 					...position,
-					id: current.context.id,
+					id,
+					kind: current.context.kind,
+					panelId,
+					between: before && after ? [before, after] : null,
 					label: current.label,
 					orientation: current.context.orientation,
 					isDragging: current.context.isDragging.current !== false,
 				};
-	}, []);
+	}, [id, panelId, before, after]);
 	const setPosition = useCallback(
 		(positionInPixels: number): SplitterState => {
 			const state = getState();
@@ -105,8 +125,8 @@ export const SplitterHandle: React.FC<{
 			return;
 		}
 
-		return registerSplitter(context.id, {getState, setPosition});
-	}, [context.id, getState, label, registerSplitter, setPosition]);
+		return registerSplitter(id, {getState, setPosition});
+	}, [id, getState, label, registerSplitter, setPosition]);
 
 	const onKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -229,13 +249,16 @@ export const SplitterHandle: React.FC<{
 			const getCollapsedSide = (ev: PointerEvent) => {
 				const collapse = latest.current.allowToCollapse;
 				const unclamped = getNewValue(ev, false);
-				if (collapse === 'left' && unclamped < dragContext.minFlex / 2) {
+				if (
+					collapse === 'left' &&
+					unclamped < Math.min(dragContext.minFlex, minFlex) / 2
+				) {
 					return 'left';
 				}
 
 				if (
 					collapse === 'right' &&
-					1 - unclamped < (1 - dragContext.maxFlex) / 2
+					1 - unclamped < (1 - Math.max(dragContext.maxFlex, maxFlex)) / 2
 				) {
 					return 'right';
 				}
@@ -324,6 +347,14 @@ export const SplitterHandle: React.FC<{
 			}
 			tabIndex={label === null ? undefined : tabIndex}
 			onKeyDown={onKeyDown}
+			onDoubleClick={
+				context.kind === 'panel-boundary'
+					? () => {
+							context.setFlexValue(context.defaultFlex);
+							context.persistFlex(context.defaultFlex);
+						}
+					: undefined
+			}
 			className={[
 				'remotion-splitter',
 				FOCUS_VISIBLE_ONLY_CLASS_NAME,
@@ -336,7 +367,10 @@ export const SplitterHandle: React.FC<{
 					? collapsedContainer
 					: context.orientation === 'horizontal'
 						? containerRow
-						: containerColumn
+						: context.kind === 'sidebar-width' ||
+							  context.kind === 'panel-boundary'
+							? fullHeightSidebarHandle
+							: containerColumn
 			}
 		/>
 	);

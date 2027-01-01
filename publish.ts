@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {
 	copyFileSync,
 	existsSync,
@@ -8,6 +10,7 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -24,15 +27,19 @@ const tagArg = args.find((arg) => arg.startsWith('--tag='));
 const releaseTag = tagArg?.slice('--tag='.length) ?? null;
 const onlyArg = args.find((arg) => arg.startsWith('--only='));
 const onlyPackage = onlyArg?.slice('--only='.length) ?? null;
+const packArg = args.find((arg) => arg.startsWith('--pack-to='));
+const packTo = packArg?.slice('--pack-to='.length) ?? null;
 
 if (
 	args.some(
 		(arg) =>
 			arg !== '--list' &&
 			arg !== '--check' &&
+			arg !== packArg &&
 			arg !== tagArg &&
 			arg !== onlyArg,
 	) ||
+	(packTo !== null && (args.length !== 1 || !path.isAbsolute(packTo))) ||
 	(listOnly && (checkOnly || releaseTag !== null || onlyPackage !== null)) ||
 	(checkOnly && releaseTag !== null) ||
 	(onlyPackage !== null && releaseTag === null && !checkOnly) ||
@@ -40,8 +47,12 @@ if (
 	onlyPackage === ''
 ) {
 	throw new Error(
-		'Usage: bun publish.ts [--list | --check [--only=<package>] | --tag=<dist-tag> [--only=<package>]]',
+		'Usage: bun publish.ts [--list | --check [--only=<package>] | --pack-to=<absolute-new-directory> | --tag=<dist-tag> [--only=<package>]]',
 	);
+}
+
+if (packTo !== null && existsSync(packTo)) {
+	throw new Error(`Output directory already exists: ${packTo}`);
 }
 
 const releaseVersion = JSON.parse(
@@ -151,9 +162,21 @@ if (!listOnly) {
 								await $`bun run prepublishOnly`.cwd(packagePath);
 							}
 
-							await $`bun pm pack --destination ${stagingDir} --quiet`.cwd(
-								packagePath,
-							);
+							// Only real releases pack the verified Windows binaries from the release tag.
+							const signedDir =
+								!checkOnly && name === '@remotion/compositor-win32-x64-msvc'
+									? path.join(stagingDir, 'signed')
+									: null;
+							if (signedDir) {
+								await $`python3 scripts/sign-windows.py stage-compositor --require-archive ${packagePath} ${signedDir}`;
+								await $`bun pm pack --ignore-scripts --destination ${stagingDir} --quiet`.cwd(
+									signedDir,
+								);
+							} else {
+								await $`bun pm pack --destination ${stagingDir} --quiet`.cwd(
+									packagePath,
+								);
+							}
 							const tarballName = readdirSync(stagingDir).find((file) =>
 								file.endsWith('.tgz'),
 							);
@@ -164,12 +187,25 @@ if (!listOnly) {
 							const tarball = path.join(stagingDir, tarballName);
 							await $`tar -xzf ${tarball} -C ${stagingDir}`.quiet();
 							const packedPackagePath = path.join(stagingDir, 'package');
+							if (signedDir) {
+								await $`python3 scripts/sign-windows.py verify-compositor ${signedDir} ${packedPackagePath}`;
+							}
 							const packedPackageJson = JSON.parse(
 								readFileSync(
 									path.join(packedPackagePath, 'package.json'),
 									'utf-8',
 								),
 							);
+							if (
+								packTo !== null &&
+								(packedPackageJson.name !== name ||
+									packedPackageJson.version !== releaseVersion)
+							) {
+								throw new Error(
+									`Expected ${name}@${releaseVersion} in tarball`,
+								);
+							}
+
 							if (
 								hasLicense ||
 								packedPackageJson.license === 'SEE LICENSE IN LICENSE.md'
@@ -192,9 +228,10 @@ if (!listOnly) {
 							if (hasNativeTypescriptBuild) {
 								const distDir = path.join(packedPackagePath, 'dist');
 								const jsFiles = existsSync(distDir)
-									? readdirSync(distDir, {recursive: true}).filter((file) =>
-											/\.(c|m)?js$/.test(file),
-										)
+									? readdirSync(distDir, {
+											recursive: true,
+											encoding: 'utf8',
+										}).filter((file) => /\.(c|m)?js$/.test(file))
 									: [];
 								if (jsFiles.length === 0) {
 									throw new Error(`No compiled JavaScript in ${name}`);
@@ -228,6 +265,35 @@ if (!listOnly) {
 
 		if (checkOnly) {
 			console.log(`Validated ${validatedTarballs.size} packages`);
+		} else if (packTo !== null) {
+			if (validatedTarballs.size !== packagesToPublish.length) {
+				throw new Error('Duplicate release package names');
+			}
+
+			const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+				encoding: 'utf-8',
+			}).trim();
+			mkdirSync(packTo);
+			const packages = Object.fromEntries(
+				[...validatedTarballs]
+					.sort(([a], [b]) => a.localeCompare(b))
+					.map(([name, tarball]) => {
+						const file = path.basename(tarball);
+						const data = new Uint8Array(readFileSync(tarball));
+						writeFileSync(path.join(packTo, file), data, {flag: 'wx'});
+						const integrity =
+							'sha512-' + createHash('sha512').update(data).digest('base64');
+						const shasum = createHash('sha1').update(data).digest('hex');
+						return [name, {file, integrity, shasum}];
+					}),
+			);
+			writeFileSync(
+				path.join(packTo, 'manifest.json'),
+				JSON.stringify({commit, version: releaseVersion, packages}, null, 2) +
+					'\n',
+				{flag: 'wx'},
+			);
+			console.log(`Packed ${validatedTarballs.size} packages in ${packTo}`);
 		} else {
 			const publishResults = await Promise.allSettled(
 				packagesToPublish.map(({name, packagePath}) =>

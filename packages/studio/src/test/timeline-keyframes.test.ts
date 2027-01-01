@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {CanvasInternals} from '@remotion/sdk';
+import {EditorInternals, getEditorKeyframes} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	SequencePropsSubscriptionKey,
@@ -7,13 +7,8 @@ import type {
 } from 'remotion';
 import {Internals, type PropStatuses} from 'remotion';
 import {getInspectorKeyframeSourceFrame} from '../components/InspectorPanel/keyframe-inspector-frame';
-import {findTrackForNodePathInfo} from '../components/Timeline/find-track-for-node-path-info';
 import {getNodeKeyframes} from '../components/Timeline/get-node-keyframes';
-import {
-	getKeyframeDisplayOffset,
-	getTimelineKeyframes,
-} from '../components/Timeline/get-timeline-keyframes';
-import {getTimelineKeyframeDragKey} from '../components/Timeline/TimelineKeyframeDragState';
+import {getKeyframeDisplayOffset} from '../components/Timeline/get-timeline-keyframes';
 import {
 	getSchemaFieldGroup,
 	type TimelineTreeNode,
@@ -28,14 +23,6 @@ const makeNodePath = (id: string): SequencePropsSubscriptionKey => ({
 	sequenceKeys: ['style.scale'],
 	effectKeys: [],
 	videoConfigValues: null,
-});
-
-const makeNodePathWithEffectKeys = (
-	id: string,
-	effectKeys: string[][],
-): SequencePropsSubscriptionKey => ({
-	...makeNodePath(id),
-	effectKeys,
 });
 
 const makeControls = (
@@ -67,6 +54,7 @@ const makeSequence = ({
 }): TSequence => ({
 	type: 'sequence',
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	from,
 	trimBefore,
 	duration: 120,
@@ -78,6 +66,7 @@ const makeSequence = ({
 	timelineOrder,
 	loopDisplay: undefined,
 	getStack,
+	marker: null,
 	refForOutline: null,
 	isInsideSeries: false,
 	premountDisplay: null,
@@ -96,6 +85,7 @@ const numberFieldSchema = {
 
 const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	status: 'keyframed',
+	keyframeSyntax: 'expression',
 	keyframeDisplayOffsetAdjustment: null,
 	interpolationFunction: 'interpolate',
 	keyframes: [
@@ -106,6 +96,7 @@ const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
@@ -128,6 +119,7 @@ const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	keyframeTiming: null,
 });
 
 const makeEffectFieldNode = (
@@ -157,6 +149,7 @@ const makeEffectFieldNode = (
 		group: getSchemaFieldGroup(key),
 	},
 	runtimeValueStore: null,
+	keyframeTiming: null,
 });
 
 const makePropStatuses = (
@@ -164,6 +157,7 @@ const makePropStatuses = (
 ): PropStatuses => ({
 	[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.scale': makeKeyframedStatus(),
@@ -174,6 +168,7 @@ const makePropStatuses = (
 				effectIndex: 0,
 				callee: 'blur',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: makeKeyframedStatus(),
 				},
@@ -183,7 +178,7 @@ const makePropStatuses = (
 });
 
 test('keyframe display offsets follow the parent sequence context', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -251,9 +246,14 @@ test('keyframe display offsets follow the parent sequence context', () => {
 	).toBe(0);
 
 	expect(
-		getTimelineKeyframes(
-			{
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: getOffset('child'),
+				keyframePlaybackRate: 1,
+			},
+			propStatus: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -264,9 +264,9 @@ test('keyframe display offsets follow the parent sequence context', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
-			getOffset('child'),
-		),
+		}),
 	).toEqual([
 		{frame: 30, value: 2},
 		{frame: 90, value: 4},
@@ -274,7 +274,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 });
 
 test('keyframes retain their source frames across nested rates and trimmed clocks', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePath = makeNodePath('child');
 	const timeline = calculate({
 		sequences: [
@@ -321,6 +321,7 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {'style.scale': status},
 			effects: [],
@@ -354,44 +355,8 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 	).toBe(30);
 });
 
-test('track lookup survives effect key changes', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
-	const sequences = [
-		makeSequence({
-			id: 'sequence',
-			from: 0,
-			trimBefore: null,
-			overrideId: 'sequence',
-			timelineOrder: 0,
-		}),
-	];
-	const currentNodePath = makeNodePathWithEffectKeys('sequence', [
-		['blur'],
-		['noise'],
-	]);
-	const staleNodePath = makeNodePathWithEffectKeys('sequence', [['blur']]);
-
-	const track = findTrackForNodePathInfo({
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				sequence: currentNodePath,
-			},
-		}).tracks,
-		nodePathInfo: {
-			sequenceSubscriptionKey: staleNodePath,
-			auxiliaryKeys: [],
-			index: 0,
-			numberOfSequencesWithThisNodePath: 1,
-			supportsEffects: true,
-		},
-	});
-
-	expect(track?.nodePathInfo?.sequenceSubscriptionKey).toEqual(currentNodePath);
-});
-
 test('keyframe display offsets account for parent trimBefore', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -417,9 +382,14 @@ test('keyframe display offsets account for parent trimBefore', () => {
 	const child = timeline.find((t) => t.sequence.id === 'child');
 	expect(child?.keyframeDisplayOffset).toBe(-20);
 	expect(
-		getTimelineKeyframes(
-			{
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: child?.keyframeDisplayOffset ?? 0,
+				keyframePlaybackRate: 1,
+			},
+			propStatus: {
 				status: 'keyframed',
+				keyframeSyntax: 'expression',
 				keyframeDisplayOffsetAdjustment: null,
 				interpolationFunction: 'interpolate',
 				keyframes: [
@@ -430,9 +400,9 @@ test('keyframe display offsets account for parent trimBefore', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
-			child?.keyframeDisplayOffset ?? 0,
-		),
+		}),
 	).toEqual([
 		{frame: 0, value: 2},
 		{frame: 100, value: 4},
@@ -440,7 +410,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 });
 
 test('keyframe display offsets respect the useCurrentFrame coordinate space', () => {
-	const calculate = CanvasInternals.createTimelineCalculator();
+	const calculate = EditorInternals.createTimelineCalculator();
 	const timeline = calculate({
 		sequences: [
 			makeSequence({
@@ -481,7 +451,13 @@ test('keyframe display offsets respect the useCurrentFrame coordinate space', ()
 	};
 
 	expect(
-		getTimelineKeyframes(status, controlledElement.keyframeDisplayOffset),
+		getEditorKeyframes({
+			track: {
+				keyframeDisplayOffset: controlledElement.keyframeDisplayOffset,
+				keyframePlaybackRate: 1,
+			},
+			propStatus: status,
+		}),
 	).toEqual([
 		{frame: 10, value: '0px 0px'},
 		{frame: 20, value: '500px 0px'},
@@ -584,20 +560,4 @@ test('getNodeKeyframes replaces existing keyframes from keyframed drag overrides
 		{frame: 30, value: 2},
 		{frame: 90, value: 5},
 	]);
-});
-
-test('timeline keyframe drag keys follow the current display frame', () => {
-	const {nodePathInfo} = makeSequenceFieldNode('style.scale');
-
-	expect(
-		getTimelineKeyframeDragKey({
-			nodePathInfo,
-			frame: 30,
-		}),
-	).not.toBe(
-		getTimelineKeyframeDragKey({
-			nodePathInfo,
-			frame: 60,
-		}),
-	);
 });

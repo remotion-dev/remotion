@@ -66,7 +66,7 @@ test('uses the supported version for unversioned catalogued packages', () => {
 			name: '@huggingface/transformers',
 			version: null,
 		}),
-	).toBe('@huggingface/transformers@4.2.0');
+	).toBe('@huggingface/transformers@4.4.0');
 });
 
 test('lets the package manager resolve other unversioned packages', () => {
@@ -157,6 +157,7 @@ test('installs without running dependency lifecycle scripts', async () => {
 		yarn: 'yarn.lock',
 		bun: 'bun.lock',
 		nub: 'nub.lock',
+		vlt: 'vlt-lock.json',
 	};
 	const temporaryDirectories: string[] = [];
 	let invalidations = 0;
@@ -215,6 +216,9 @@ test('installs without running dependency lifecycle scripts', async () => {
 				expect(call.args).toContain('--mode=skip-build');
 				expect(call.args).not.toContain('--ignore-scripts');
 				expect(call.options.env?.YARN_ENABLE_SCRIPTS).toBe('false');
+			} else if (manager === 'vlt') {
+				expect(call.args).toContain('--allow-scripts=:not(*)');
+				expect(call.args).not.toContain('--ignore-scripts');
 			} else {
 				expect(call.args).toContain('--ignore-scripts');
 			}

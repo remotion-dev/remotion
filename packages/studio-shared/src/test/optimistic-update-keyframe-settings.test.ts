@@ -7,10 +7,12 @@ import {
 
 const previous: CanUpdateSequencePropsResponse = {
 	durationDependentKeyframes: null,
+	effectsSource: 'editable',
 	canUpdate: true,
 	props: {
 		scale: {
 			status: 'keyframed',
+			keyframeSyntax: 'expression',
 			keyframeDisplayOffsetAdjustment: null,
 			interpolationFunction: 'interpolate',
 			keyframes: [
@@ -22,6 +24,7 @@ const previous: CanUpdateSequencePropsResponse = {
 			clamping: {left: 'clamp', right: 'wrap'},
 			posterize: 3,
 			output: undefined,
+			outputType: null,
 		},
 	},
 	effects: [
@@ -30,9 +33,11 @@ const previous: CanUpdateSequencePropsResponse = {
 			effectIndex: 0,
 			callee: 'blur',
 			importPath: null,
+			hasUnlistedParams: false,
 			props: {
 				amount: {
 					status: 'keyframed',
+					keyframeSyntax: 'expression',
 					keyframeDisplayOffsetAdjustment: null,
 					interpolationFunction: 'interpolate',
 					keyframes: [
@@ -43,6 +48,7 @@ const previous: CanUpdateSequencePropsResponse = {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 		},

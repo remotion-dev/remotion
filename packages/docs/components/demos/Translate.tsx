@@ -34,7 +34,7 @@ const Base: React.FC<{
 						style={{
 							height: 100,
 							width: 100,
-							backgroundColor: 'var(--ifm-color-primary)',
+							backgroundColor: '#3566c4',
 							borderRadius: 10,
 						}}
 					/>
@@ -48,8 +48,7 @@ const Base: React.FC<{
 					>
 						<div
 							style={{
-								backgroundColor: 'white',
-								fontSize: 14,
+								backgroundColor: '#e578ad',
 								width: 24,
 								height: 24,
 								display: 'flex',
@@ -58,12 +57,8 @@ const Base: React.FC<{
 								borderRadius: 12,
 								marginLeft: -50,
 								marginTop: -50,
-								fontWeight: 'bold',
-								color: 'var(--ifm-color-primary)',
 							}}
-						>
-							A
-						</div>
+						/>
 					</AbsoluteFill>
 				) : null}
 			</AbsoluteFill>{' '}

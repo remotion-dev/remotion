@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-markup'
-  short_description: 'Apply Remotion animation and effects practices'
+  short_description: 'Best practices for writing Remotion markup'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'

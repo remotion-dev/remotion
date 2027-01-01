@@ -107,7 +107,7 @@ const getBinaryFromBase64 = (base64: string): string => {
 	return buffer.from(base64, 'base64').toString('binary');
 };
 
-const getWaveformSamples = (src: string): Uint8Array | null => {
+export const getWaveformSamples = (src: string): Uint8Array | null => {
 	const cached = waveformCache.get(src);
 	if (cached) {
 		return cached;
@@ -124,7 +124,7 @@ const getWaveformSamples = (src: string): Uint8Array | null => {
 	return samples;
 };
 
-const makeWaveformBars = (samples: Uint8Array): number[] => {
+export const makeWaveformBars = (samples: Uint8Array): number[] => {
 	if (samples.length === 0) {
 		return [];
 	}
@@ -247,9 +247,14 @@ export const PlayButton: React.FC<{
 	readonly size?: number;
 	readonly depth?: number;
 	readonly showDragTarget?: boolean;
-}> = ({src, size = 48, depth, showDragTarget = true}) => {
+	readonly onProgress?: (progress: number | null) => void;
+}> = ({src, size = 48, depth, showDragTarget = true, onProgress}) => {
 	const [playing, setPlaying] = useState(false);
 	const [progress, setProgress] = useState(0);
+
+	useEffect(() => {
+		onProgress?.(playing ? progress : null);
+	}, [onProgress, playing, progress]);
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const progressFrameRef = useRef<number | null>(null);
 

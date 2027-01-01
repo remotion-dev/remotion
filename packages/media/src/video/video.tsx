@@ -1,22 +1,18 @@
-import React, {useContext, useMemo, useState} from 'react';
+import React, {useContext, useMemo} from 'react';
 import {
 	Freeze,
 	Internals,
 	Interactive,
 	Sequence,
 	useRemotionEnvironment,
-	useVideoConfig,
 	type SequenceControls,
 	type InteractivitySchema,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getSharedInputCacheKey} from '../get-shared-input';
-import {getLoopDisplay} from '../show-in-timeline';
+import {mediaSchema} from '../media-schema';
+import {useMediaSequence} from '../use-media-sequence';
 import {validateToneFrequency} from '../validate-tone-frequency';
-import {
-	getMediaTrimAfter,
-	getVideoSequenceDuration,
-} from './get-video-sequence-duration';
 import type {InnerVideoProps, VideoProps} from './props';
 import {VideoForPreview} from './video-for-preview';
 import {VideoForRendering} from './video-for-rendering';
@@ -36,44 +32,7 @@ export const videoSchema: InteractivitySchema = {
 		description: 'Source',
 		keyframable: false,
 	},
-	...Internals.baseSchema,
-	trimAfter: Internals.trimAfterField,
-	volume: {
-		type: 'number',
-		min: 0,
-		max: 20,
-		step: 0.01,
-		default: 1,
-		description: 'Volume',
-		hiddenFromList: false,
-	},
-	playbackRate: {
-		type: 'number',
-		min: 0.1,
-		step: 0.01,
-		default: 1,
-		description: 'Playback rate',
-		hiddenFromList: false,
-		keyframable: false,
-	},
-	preservePitch: {
-		type: 'boolean',
-		default: false,
-		description: 'Preserve pitch',
-		keyframable: false,
-	},
-	toneFrequency: {
-		type: 'number',
-		min: 0.01,
-		max: 2,
-		step: 0.01,
-		default: 1,
-		description: 'Pitch',
-		hiddenFromList: false,
-		keyframable: false,
-	},
-	muted: {type: 'boolean', default: false, description: 'Muted'},
-	loop: {type: 'boolean', default: false, description: 'Loop'},
+	...mediaSchema,
 	...Internals.transformSchema,
 	...Interactive.backgroundSchema,
 	...Interactive.borderSchema,
@@ -116,6 +75,7 @@ const InnerVideo: React.FC<
 	controls,
 	objectFit,
 	maxCanvasSinkFrameSize,
+	pauseWhenBuffering,
 	_experimentalInitiallyDrawCachedFrame,
 	effects,
 	effectsOutputSize = null,
@@ -183,7 +143,9 @@ const InnerVideo: React.FC<
 		trimAfter,
 	});
 
-	validateToneFrequency({toneFrequency, component: 'Video'});
+	if (typeof toneFrequency !== 'function') {
+		validateToneFrequency({toneFrequency, component: 'Video'});
+	}
 
 	if (!motionBlur.primary) {
 		return headless ? null : (
@@ -286,6 +248,7 @@ const InnerVideo: React.FC<
 			controls={controls}
 			objectFit={objectFit}
 			maxCanvasSinkFrameSize={maxCanvasSinkFrameSize}
+			pauseWhenBuffering={pauseWhenBuffering}
 			effects={effects}
 			effectsOutputSize={effectsOutputSize}
 			_experimentalInitiallyDrawCachedFrame={
@@ -309,7 +272,8 @@ const VideoInner: React.FC<
 	fallbackOffthreadVideoProps,
 	logLevel,
 	loop,
-	loopVolumeCurveBehavior,
+	loopBehavior,
+	loopVolumeCurveBehavior = loopBehavior ?? 'repeat',
 	muted,
 	name,
 	onVideoFrame,
@@ -329,6 +293,7 @@ const VideoInner: React.FC<
 	controls,
 	objectFit,
 	maxCanvasSinkFrameSize,
+	pauseWhenBuffering,
 	_experimentalInitiallyDrawCachedFrame,
 	effects,
 	effectsOutputSize = null,
@@ -352,70 +317,27 @@ const VideoInner: React.FC<
 		? (Internals.getStackForControls(controls) ?? undefined)
 		: undefined;
 	const fallbackLogLevel = Internals.useLogLevel();
-	const mediaStartsAt = Internals.useMediaStartsAt();
-	const videoConfig = useVideoConfig();
-	const effectiveTrimAfter = getMediaTrimAfter({
-		durationInFrames,
-		trimAfter,
-		trimBefore,
-	});
-	const videoSequenceDuration = getVideoSequenceDuration({
-		durationInFrames,
-		loop: loop ?? false,
-		playbackRate: playbackRate ?? 1,
-		trimAfter: effectiveTrimAfter,
-		trimBefore,
-	});
-	const sequenceDurationInFrames = Math.min(
-		videoSequenceDuration ?? Infinity,
-		Math.max(0, videoConfig.durationInFrames - (from ?? 0)),
-	);
-	const [mediaDurationInSeconds, setMediaDurationInSeconds] = useState<
-		number | null
-	>(null);
-
-	const basicInfo = Internals.useBasicMediaInTimeline({
-		src,
-		playbackRate: playbackRate ?? 1,
-		trimBefore,
-		trimAfter: effectiveTrimAfter,
+	const {
+		isMedia,
+		duration,
 		sequenceDurationInFrames,
-		mediaStartsAt,
-		displayName: name ?? '<Video>',
+		setMediaDurationInSeconds,
+		effectiveTrimAfter,
+		loopDisplay,
+	} = useMediaSequence({
+		hasPitch: typeof toneFrequency === 'function' || Boolean(preservePitch),
+		type: 'video',
+		src,
+		from: from ?? 0,
+		durationInFrames,
+		playbackRate: playbackRate ?? 1,
+		trimBefore,
+		trimAfter,
 		loop: loop ?? false,
+		behavior: loopVolumeCurveBehavior,
 		muted: muted ?? false,
+		name,
 	});
-
-	const loopDisplay = useMemo(
-		() =>
-			getLoopDisplay({
-				loop: loop ?? false,
-				mediaDurationInSeconds,
-				playbackRate: playbackRate ?? 1,
-				trimAfter: effectiveTrimAfter,
-				trimBefore,
-				sequenceDurationInFrames,
-				compFps: videoConfig.fps,
-			}),
-		[
-			loop,
-			mediaDurationInSeconds,
-			playbackRate,
-			effectiveTrimAfter,
-			trimBefore,
-			sequenceDurationInFrames,
-			videoConfig.fps,
-		],
-	);
-
-	const isMedia = useMemo(
-		() => ({
-			type: 'video' as const,
-			data: basicInfo,
-		}),
-		[basicInfo],
-	);
-
 	const memoizedEffects = Internals.useMemoizedEffects({
 		effects: effects ?? [],
 		overrideId: controls?.overrideId ?? null,
@@ -435,7 +357,7 @@ const VideoInner: React.FC<
 		premountingStyle,
 	} = Internals.usePremounting({
 		from: from ?? 0,
-		durationInFrames: videoSequenceDuration ?? Infinity,
+		durationInFrames: duration ?? Infinity,
 		premountFor: premountFor ?? null,
 		postmountFor: postmountFor ?? null,
 		style: style ?? null,
@@ -465,7 +387,7 @@ const VideoInner: React.FC<
 			<Sequence
 				layout="none"
 				from={from ?? 0}
-				durationInFrames={videoSequenceDuration}
+				durationInFrames={duration}
 				freeze={freeze}
 				_remotionInternalIsMedia={isMedia}
 				_remotionInternalPremountDisplay={effectivePremountFor || null}
@@ -473,7 +395,7 @@ const VideoInner: React.FC<
 				_remotionInternalIsPremounting={premountingActive}
 				_remotionInternalIsPostmounting={postmountingActive}
 				name={name ?? '<Video>'}
-				_remotionInternalDocumentationLink="https://www.remotion.dev/docs/media/video"
+				documentationLink="https://www.remotion.dev/docs/media/video"
 				controls={controls}
 				_remotionInternalLoopDisplay={loopDisplay}
 				_remotionInternalEffects={memoizedEffectDefinitions}
@@ -517,6 +439,7 @@ const VideoInner: React.FC<
 						controls={controls}
 						objectFit={objectFit ?? 'contain'}
 						maxCanvasSinkFrameSize={maxCanvasSinkFrameSize ?? null}
+						pauseWhenBuffering={pauseWhenBuffering ?? null}
 						_experimentalInitiallyDrawCachedFrame={
 							_experimentalInitiallyDrawCachedFrame ?? false
 						}

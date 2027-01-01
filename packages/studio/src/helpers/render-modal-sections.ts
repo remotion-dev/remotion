@@ -8,6 +8,7 @@ type Section =
 	| 'picture'
 	| 'audio'
 	| 'gif'
+	| 'captions'
 	| 'encoding'
 	| 'environment'
 	| 'advanced';
@@ -24,6 +25,7 @@ export const useRenderModalSections = (
 				'general',
 				'data',
 				'audio',
+				'captions',
 				'encoding',
 				'environment',
 				'advanced',
@@ -39,6 +41,7 @@ export const useRenderModalSections = (
 				'general',
 				'data',
 				'picture',
+				'captions',
 				'encoding',
 				'environment',
 				'advanced',
@@ -52,6 +55,7 @@ export const useRenderModalSections = (
 					'data',
 					'picture',
 					'gif',
+					'captions',
 					'encoding',
 					'environment',
 					'advanced',
@@ -63,6 +67,7 @@ export const useRenderModalSections = (
 				'data',
 				'picture',
 				'audio',
+				'captions',
 				'encoding',
 				'environment',
 				'advanced',

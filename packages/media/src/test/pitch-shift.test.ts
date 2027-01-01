@@ -1,5 +1,5 @@
+import {NoReactInternals} from 'remotion/no-react';
 import {expect, test} from 'vitest';
-import {StreamingPitchShifter} from '../audio/streaming-pitch-shifter';
 
 const makeSine = ({
 	frequency,
@@ -59,14 +59,17 @@ test('changes pitch while preserving the sample count', () => {
 	});
 
 	for (const toneFrequency of [0.75, 1.5]) {
-		const shifter = new StreamingPitchShifter({
+		const shifter = new NoReactInternals.StreamingPitchShifter({
 			numberOfChannels: 1,
 			sampleRate,
-			toneFrequency,
 		});
 		const chunks: Float32Array[] = [];
 		for (let frame = 0; frame < source.length; frame += 128) {
-			const output = shifter.append([source.slice(frame, frame + 128)])[0];
+			const output = shifter.append(
+				[source.slice(frame, frame + 128)],
+				toneFrequency,
+				null,
+			)[0];
 			if (output.length > 0) {
 				chunks.push(output);
 			}
@@ -81,3 +84,40 @@ test('changes pitch while preserving the sample count', () => {
 		);
 	}
 });
+
+test.each([0.4, 2.5])(
+	'streaming a change from %s× pitch preserves the sample positions',
+	(pitch) => {
+		const sampleRate = 48000;
+		const source = makeSine({
+			frequency: 440,
+			sampleRate,
+			durationInSeconds: 0.1,
+		});
+		const shift = (chunkSize: number) => {
+			const shifter = new NoReactInternals.StreamingPitchShifter({
+				numberOfChannels: 1,
+				sampleRate,
+			});
+			const chunks: Float32Array[] = [];
+			// Input sample 205 maps to 512.5 at 0.4× and 82 at 2.5×.
+			// The change falls on opposite sides of the first overlap.
+			for (let i = 0; i < source.length; i += chunkSize) {
+				chunks.push(
+					shifter.append(
+						[source.subarray(i, i + chunkSize)],
+						i === 0 ? pitch : 1,
+						i === 0 ? [{sample: 205, toneFrequency: 1}] : null,
+					)[0],
+				);
+			}
+
+			chunks.push(shifter.finalize()[0]);
+			return concatenate(chunks);
+		};
+
+		const streamed = shift(1600);
+		expect(streamed.length).toBe(source.length);
+		expect(streamed).toEqual(shift(source.length));
+	},
+);

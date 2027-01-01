@@ -1,14 +1,12 @@
+export type ToneFrequency = number | ((frame: number) => number);
+
 export const validateToneFrequency = ({
 	toneFrequency,
 	component,
 }: {
-	toneFrequency: number | undefined;
+	toneFrequency: number;
 	component: 'Audio' | 'Video';
 }) => {
-	if (toneFrequency === undefined) {
-		return;
-	}
-
 	if (
 		typeof toneFrequency !== 'number' ||
 		!Number.isFinite(toneFrequency) ||

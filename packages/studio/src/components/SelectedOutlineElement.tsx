@@ -1,8 +1,11 @@
+import {getEffectAddition} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect} from 'react';
 import type {ResolvedStackLocation} from 'remotion';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
+import {formatContextForAgents} from '../helpers/format-file-location';
 import {getConnectedCompositions} from '../helpers/get-connected-compositions';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {
 	getDefaultOpenInTarget,
 	openGitSource,
@@ -19,20 +22,24 @@ import {SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {Transform3DModeStateContext} from '../state/transform-3d-mode';
 import {useConfirmationDialog} from './ConfirmationDialog';
+import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
+import {usePanelActions} from './panel-menu-items';
 import type {SelectedOutline} from './selected-outline-geometry';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
+	type GetSelectedOutlineRotation,
 	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineDragTarget,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
 } from './selected-outline-types';
 import {SelectedOutlineCanvasRotation} from './SelectedOutlineCanvasRotation';
 import {SelectedOutlinePolygon} from './SelectedOutlinePolygon';
+import {useSettings} from './SettingsContext';
 import {disableSequenceInteractivity} from './Timeline/disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './Timeline/duplicate-selected-timeline-item';
 import {
@@ -49,6 +56,7 @@ import {
 } from './Timeline/TimelineSelection';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {useDeleteTimelineItems} from './Timeline/use-delete-timeline-items';
+import {useConfigureDefaultApps} from './use-configure-default-apps';
 import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
@@ -56,15 +64,17 @@ import {
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
 import {useSelectedOutlineControlTarget} from './use-selected-outline-control-target';
+
 type SelectedOutlineElementProps = {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineRotation: GetSelectedOutlineRotation;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -89,8 +99,9 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	compositionWidth,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLatestTargetByKey,
+	getOutlineMove,
+	getOutlineRotation,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -107,6 +118,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		editorInfo,
 	} = useEditorOpening(previewServerState.type === 'connected');
 	const codingAgentInfo = useDefaultCodingAgentInfo(canConfigureApps);
+	const onConfigureApps = useConfigureDefaultApps();
+	const {doubleClickAction} = useSettings();
 	const defaultOpenInTarget = getDefaultOpenInTarget({
 		canOpenInEditor: editorAvailable,
 	});
@@ -128,6 +141,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	const confirm = useConfirmationDialog();
 	const deleteTimelineItems = useDeleteTimelineItems();
 	const selectAsset = useSelectAsset();
+	const {openItem} = usePanelActions();
 	const selectComposition = useSelectComposition();
 	const compositionManagerRef = useContext(
 		Internals.CompositionManagerRefContext,
@@ -153,10 +167,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 
 			let originalLocation: ResolvedStackLocation | null = null;
 			try {
-				originalLocation = await getOriginalLocationFromStack(
-					stack,
-					'sequence',
-				);
+				originalLocation = await getOriginalLocationFromStack(stack);
 			} catch (err) {
 				showNotification((err as Error).message, 2000);
 			}
@@ -230,9 +241,34 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				return true;
 			}
 
+			const openTargetSource = async () => {
+				const originalLocation =
+					await resolveOriginalLocation(doubleClickTarget);
+				if (originalLocation === null) return;
+				if (defaultOpenInTarget === 'editor' && defaultEditorId !== null) {
+					await openOriginalPositionInEditor(originalLocation, defaultEditorId);
+				} else if (defaultOpenInTarget === 'git-source') {
+					openGitSource({folder: false, location: originalLocation});
+				}
+			};
+
+			const onSourceDoubleClick = getSourceDoubleClickHandler({
+				codingAgentInfo,
+				doubleClickAction,
+				getContextForAgents: async () =>
+					formatContextForAgents({
+						location: await resolveOriginalLocation(doubleClickTarget),
+						name:
+							doubleClickTarget.sequence.displayName ||
+							doubleClickTarget.sequence.controls?.componentName ||
+							'Sequence',
+						root: window.remotion_cwd,
+					}),
+				openSource: defaultOpenInTarget === null ? null : openTargetSource,
+			});
 			const action = getSequenceDoubleClickAction({
 				button,
-				canOpenSource: defaultOpenInTarget !== null,
+				canOpenSource: onSourceDoubleClick !== null,
 				numberOfConnectedCompositions: connectedCompositions.length,
 				sequenceWasDragged,
 			});
@@ -246,34 +282,17 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				return true;
 			}
 
-			const openTargetSource = async () => {
-				const originalLocation =
-					await resolveOriginalLocation(doubleClickTarget);
-				if (originalLocation === null) {
-					return;
-				}
-
-				if (defaultOpenInTarget === 'editor' && defaultEditorId !== null) {
-					await openOriginalPositionInEditor(originalLocation, defaultEditorId);
-					return;
-				}
-
-				if (defaultOpenInTarget === 'git-source') {
-					openGitSource({folder: false, location: originalLocation});
-				}
-			};
-
-			openTargetSource().catch((err) => {
-				showNotification((err as Error).message, 2000);
-			});
+			onSourceDoubleClick?.();
 
 			return true;
 		},
 		[
+			codingAgentInfo,
 			compositionManagerRef,
 			currentSelection,
 			defaultEditorId,
 			defaultOpenInTarget,
+			doubleClickAction,
 			getDragOverrides,
 			previewServerState.type,
 			propStatusesRef,
@@ -292,10 +311,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		}
 
 		if (!contextMenuTarget.selected) {
-			onSelect(contextMenuTarget.selection, {
-				shiftKey: false,
-				toggleKey: false,
-			});
+			onSelect(contextMenuTarget.selection, {mode: 'replace'});
 		}
 
 		const originalLocation = await resolveOriginalLocation(contextMenuTarget);
@@ -319,7 +335,10 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		const isProgrammaticallyDuplicated =
 			contextMenuTarget.nodePathInfo.numberOfSequencesWithThisNodePath > 1;
 		const canAddEffect =
-			contextMenuTarget.nodePathInfo.supportsEffects &&
+			getEffectAddition({
+				...contextMenuTarget,
+				effectsSource: getEffectsSource(propStatusesRef.current, nodePath),
+			}).canAdd &&
 			!sourceEditDisabled &&
 			previewServerState.type === 'connected';
 		const canCrop = contextMenuTarget.canCrop && !sourceEditDisabled;
@@ -359,16 +378,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			editorInfo,
 			includeSourceEditItems: sourceEditingEnabled,
 			isProgrammaticallyDuplicated,
-			onConfigureApps: canConfigureApps
-				? () => {
-						setSelectedModal({
-							type: 'settings',
-							initialTab: 'apps',
-							initialPublicLicenseKey:
-								window.remotion_renderDefaults?.publicLicenseKey ?? null,
-						});
-					}
-				: null,
+			onConfigureApps,
 			onDeleteSequenceFromSource: () => {
 				if (sourceEditDisabled || previewServerState.type !== 'connected') {
 					return;
@@ -430,6 +440,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				);
 			},
 			originalLocation,
+			getOpenInPanelItem: openItem,
 			selectAsset,
 			sequence: contextMenuTarget.sequence,
 			sourceActions: sourceEditingEnabled
@@ -458,7 +469,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 											},
 											key: cropFieldKeys.left,
 										},
-										{shiftKey: false, toggleKey: false},
+										{mode: 'replace'},
 									);
 								},
 								quickSwitcherLabel: null,
@@ -492,14 +503,15 @@ const SelectedOutlineElementUnmemoized: React.FC<
 											},
 											key: rotateFieldKey,
 										},
-										{shiftKey: false, toggleKey: false},
+										{mode: 'replace'},
 									);
 								},
 								quickSwitcherLabel: null,
 								subMenu: null,
 								value: 'rotate',
 							},
-							...(contextMenuTarget.nodePathInfo.supportsEffects
+							...(getEffectAddition({...contextMenuTarget, effectsSource: null})
+								.canAdd
 								? [
 										{
 											type: 'item' as const,
@@ -530,7 +542,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				: null,
 		});
 	}, [
-		canConfigureApps,
+		onConfigureApps,
 		compositionManagerRef,
 		codingAgentInfo,
 		confirm,
@@ -543,9 +555,11 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		defaultEditorId,
 		editorAvailable,
 		previewServerState,
+		propStatusesRef,
 		resolveOriginalLocation,
 		rotateShortcut,
 		setManuallyEnabled,
+		openItem,
 		selectAsset,
 		setSelectedModal,
 		setPropStatuses,
@@ -567,8 +581,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				directlySelected={layoutTarget?.selected === true}
 				dragging={dragging}
 				getAllDragOutlines={getAllDragOutlines}
-				getAllDragTargets={getAllDragTargets}
 				getLayoutTarget={getLayoutTarget}
+				getOutlineMove={getOutlineMove}
 				getTarget={getTarget}
 				hasTarget={layoutTarget !== undefined}
 				hovered={hovered}
@@ -590,6 +604,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			outline.path === null ? (
 				<SelectedOutlineCanvasRotation
 					getLatestTargetByKey={getLatestTargetByKey}
+					getOutlineRotation={getOutlineRotation}
 					layoutTarget={layoutTarget}
 					onDraggingChange={onDraggingChange}
 					outline={outline}

@@ -1,0 +1,40 @@
+.strip {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 12px;
+	margin-bottom: var(--ifm-leading);
+}
+
+.card {
+	display: block;
+	border: 1px solid var(--ifm-color-emphasis-300);
+	border-radius: var(--ifm-global-radius);
+	overflow: hidden;
+	color: inherit;
+	text-decoration: none !important;
+}
+
+.card:hover {
+	color: inherit;
+	text-decoration: none !important;
+	border-color: var(--ifm-color-primary);
+}
+
+.banner {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+}
+
+.label {
+	padding: 6px 10px;
+	font-size: 13px;
+	border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+@media (max-width: 700px) {
+	.strip {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}

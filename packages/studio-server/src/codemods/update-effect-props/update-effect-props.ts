@@ -30,7 +30,7 @@ export const updateEffectProps = ({
 	effectIndex: number;
 	update: EffectPropUpdate;
 	schema: InteractivitySchema;
-}): UpdateEffectPropsResult => {
+}) => {
 	const result = updateEffectPropsInProject({
 		project: {files: {'source.tsx': input}, rootDir: '/'},
 		effect: {filePath: 'source.tsx', nodePath: sequenceNodePath, effectIndex},
@@ -39,6 +39,10 @@ export const updateEffectProps = ({
 	});
 	return {
 		...result.results[0],
+		nodePathRemappings: result.nodePathRemappings.map(
+			({filePath: _filePath, ...remapping}) => remapping,
+		),
+		updatedNodePath: result.updatedEffect.nodePath,
 		output: result.changes[0]?.nextContents ?? input,
 	};
 };

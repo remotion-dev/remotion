@@ -244,9 +244,9 @@ describe('play-and-seek', () => {
 			expect(action.playReason).toBe(
 				'player is playing and media tag is paused',
 			);
-			// within threshold → no seek
+			// within threshold → no seek, so no hold either
 			expect(action.why).toBe(null);
-			expect(action.bufferUntilFirstFrame).toBe(true);
+			expect(action.bufferUntilFirstFrame).toBe(false);
 		}
 	});
 

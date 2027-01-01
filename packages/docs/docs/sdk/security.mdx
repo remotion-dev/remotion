@@ -1,0 +1,98 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-security.png
+title: Security of project code
+sidebar_label: Security
+crumb: SDK
+---
+
+A project is code, and it runs in the browser. Whether this is safe depends on who can write the code of a project and on what the document that runs it can reach. The SDK packages do not isolate the code by themselves, but the preview can run in a document that the editor cannot be reached from.
+
+:::warning
+
+_Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
+
+:::
+
+:::note
+
+We are still working on the security model of the SDK, and nothing about it is final. This page describes how the packages behave today.
+
+:::
+
+## What project code can reach
+
+The code of a project and its dependencies run with the privileges of the preview document. They can:
+
+- read and change its DOM
+- read the cookies and the storage of its origin
+- make network requests from its origin
+- reach the editor through `window.parent`, if the preview is an iframe on the same origin as the editor
+
+[`@remotion/browser-bundler`](/docs/browser-bundler) compiles a project in a Web Worker without running it. The code runs when [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) evaluates the bundle in the preview document, using `Function`.
+
+## Who writes the code
+
+If only the user themselves can write the code of their project, the code can do nothing that the user could not do in the developer tools of the browser.
+
+This changes as soon as a project can contain code of somebody else, for example through a shared project, a template or a collaborator. Whoever can put code into a project acts as every user who opens it. Code that an AI agent writes is in the same position.
+
+## Isolating the preview
+
+To keep project code away from the editor, run the preview in another document that the browser separates from the editor, and let the two only exchange messages:
+
+- [`<Canvas>`](/docs/sdk/canvas) and [`<Player>`](/docs/player/player) render in the preview document, together with the project code.
+- [`connectEditorController()`](/docs/sdk/connect-editor-controller) keeps the [controller](/docs/sdk/create-editor-controller) of the editor in sync with the one of the preview over a `MessagePort`.
+- Your application sends the rest with its own messages: the compiled bundle, playback commands and finished renders.
+
+A project can then at most send wrong messages. The editor has to treat them like a server treats requests from a browser.
+
+There are two ways to separate the documents.
+
+### Sandboxed iframe
+
+An iframe with `sandbox="allow-scripts"` gets an opaque origin, even if it is served from the origin of the editor. No second domain is needed.
+
+- Never add `allow-same-origin` for a document on the origin of the editor, it removes the isolation.
+- Serve the preview document with the `Content-Security-Policy: sandbox allow-scripts` header. Otherwise it runs with the origin of the editor when it is opened directly or embedded by another site.
+- Project code has no `localStorage`, cookies, IndexedDB or service workers.
+- Requests come from the origin `null`. Media hosts have to send `Access-Control-Allow-Origin: *`.
+
+### Another origin
+
+The preview document is served from another origin, for example `preview.example.com` for an editor on `app.example.com`.
+
+- Project code has storage. All projects that run on the preview origin share it, unless each gets its own subdomain.
+- The preview origin must not serve the editor, or the data of the editor ends up where project code can read it.
+- A subdomain can set cookies for the parent domain. Give the session cookie of the editor the `__Host-` prefix, or use a separate registrable domain.
+- The browser may run a subdomain in the same process as the editor.
+
+In both setups, requests from project code to your API carry no credentials of the editor, as long as the API does not rely on cookies that the preview origin can send.
+
+## Example: `template-sdk-starter`
+
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) loads the preview into a sandboxed iframe by default. With the `PREVIEW_ORIGIN` environment variable, it loads the preview from another origin. In both cases, project code cannot read other projects from the editor's storage.
+
+The Next.js app keeps the AI agent API key in an `HttpOnly` cookie. A server route accepts only same-origin requests and adds the key to requests to the model provider. A static export has no server, so it stores the key in the editor's `localStorage`, which the isolated preview cannot read.
+
+## Dependencies
+
+A project can import any package that the public [esm.sh](https://esm.sh) CDN serves, and the code of the package runs like the code of the project. See [Dependencies](/docs/sdk/dependencies) for how versions are chosen.
+
+- A package without a pinned version resolves to `latest`, so the code that runs can change without a change of the project. Pin versions with [`dependencyVersions`](/docs/browser-bundler/create-browser-bundler#dependencyversions).
+- There is no allowlist of packages and no integrity check.
+- The compiler fetches code only from esm.sh and from the origin of the page.
+
+## Headers
+
+- **Cross-origin isolation:** [`createBrowserBundler()`](/docs/browser-bundler/create-browser-bundler) throws unless the page that calls it is cross-origin isolated, see [Browser setup](/docs/browser-bundler#browser-setup). Such a page only embeds documents that send `Cross-Origin-Embedder-Policy: require-corp`, and documents of another origin also need `Cross-Origin-Resource-Policy: cross-origin`. The preview document itself does not have to be cross-origin isolated.
+- **Content Security Policy:** A policy cannot block the evaluation of project code, because the preview document needs `'unsafe-eval'` for it. With [`enableFastRefresh`](/docs/browser-bundler/create-browser-bundler#enablefastrefresh), it also needs `blob:` scripts. The page that compiles needs workers, WebAssembly and requests to esm.sh, see [Trusted code only](/docs/browser-bundler#trusted-code-only).
+
+The template sends the headers for cross-origin isolation, and the `sandbox` policy for the preview document on the origin of the editor.
+
+## See also
+
+- [`connectEditorController()`](/docs/sdk/connect-editor-controller)
+- [Compiling projects](/docs/sdk/compiling-projects)
+- [Dependencies](/docs/sdk/dependencies)
+- [`@remotion/browser-bundler`](/docs/browser-bundler)
+- [Storing projects](/docs/sdk/storing-projects)

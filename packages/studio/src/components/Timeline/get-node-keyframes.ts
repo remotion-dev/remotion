@@ -1,6 +1,10 @@
-import {CanvasInternals} from '@remotion/sdk';
 import {
-	Internals,
+	EditorInternals,
+	getEditorKeyframes,
+	type EditorKeyframe,
+} from '@remotion/sdk';
+import {
+	type CanUpdateSequencePropStatus,
 	type DragOverrideValue,
 	type GetDragOverrides,
 	type GetEffectDragOverrides,
@@ -9,9 +13,12 @@ import {
 } from 'remotion';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
-import {getTimelineKeyframes} from './get-timeline-keyframes';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 
-const {canEditKeyframeEasing} = CanvasInternals;
+const {canEditKeyframeEasing} = EditorInternals;
 
 const hasOverride = (
 	overrides: Record<string, DragOverrideValue>,
@@ -26,26 +33,31 @@ const withDragOverrideKeyframe = ({
 	dragOverrideValue,
 	hasDragOverride,
 }: {
-	propStatus: Parameters<typeof getTimelineKeyframes>[0];
+	propStatus: CanUpdateSequencePropStatus | null;
 	keyframeDisplayOffset: number;
 	keyframePlaybackRate: number;
 	timelinePosition: number;
 	dragOverrideValue: DragOverrideValue | undefined;
 	hasDragOverride: boolean;
-}): ReturnType<typeof getTimelineKeyframes> => {
+}): EditorKeyframe[] => {
 	if (dragOverrideValue?.type === 'keyframed') {
-		return getTimelineKeyframes(
-			dragOverrideValue.status,
-			keyframeDisplayOffset,
-			keyframePlaybackRate,
-		);
+		const preview =
+			propStatus?.status === 'keyframed' && 'keyframeRanges' in propStatus
+				? {
+						...dragOverrideValue.status,
+						keyframeRanges: propStatus.keyframeRanges,
+					}
+				: dragOverrideValue.status;
+		return getEditorKeyframes({
+			track: {keyframeDisplayOffset, keyframePlaybackRate},
+			propStatus: preview,
+		});
 	}
 
-	const keyframes = getTimelineKeyframes(
+	const keyframes = getEditorKeyframes({
+		track: {keyframeDisplayOffset, keyframePlaybackRate},
 		propStatus,
-		keyframeDisplayOffset,
-		keyframePlaybackRate,
-	);
+	});
 
 	if (!hasDragOverride || propStatus?.status !== 'keyframed') {
 		return keyframes;
@@ -88,7 +100,7 @@ export const getNodeKeyframes = ({
 	getDragOverrides: GetDragOverrides;
 	getEffectDragOverrides: GetEffectDragOverrides;
 	timelinePosition: number;
-}): ReturnType<typeof getTimelineKeyframes> => {
+}): EditorKeyframe[] => {
 	if (node.kind !== 'field' || node.field === null) {
 		return [];
 	}
@@ -96,9 +108,12 @@ export const getNodeKeyframes = ({
 	if (node.field.kind === 'sequence-field') {
 		const dragOverrides = getDragOverrides(nodePath);
 		return withDragOverrideKeyframe({
-			propStatus: Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-				node.field.key
-			],
+			propStatus: getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.keyframeTiming,
+			),
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
 			timelinePosition,
@@ -118,10 +133,12 @@ export const getNodeKeyframes = ({
 	);
 
 	return withDragOverrideKeyframe({
-		propStatus:
+		propStatus: withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
-				? effectStatus.props?.[node.field.key]
+				? (effectStatus.props?.[node.field.key] ?? null)
 				: null,
+			node.keyframeTiming,
+		),
 		keyframeDisplayOffset,
 		keyframePlaybackRate,
 		timelinePosition,
@@ -154,8 +171,12 @@ export const getNodeHasKeyframes = ({
 		}
 
 		return (
-			Internals.getPropStatusesCtx(propStatuses, nodePath)?.[node.field.key]
-				?.status === 'keyframed'
+			getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.keyframeTiming,
+			)?.status === 'keyframed'
 		);
 	}
 
@@ -196,9 +217,12 @@ export const getNodeCanEditEasing = ({
 	if (node.field.kind === 'sequence-field') {
 		return canEditKeyframeEasing({
 			field: node.field.fieldSchema,
-			propStatus: Internals.getPropStatusesCtx(propStatuses, nodePath)?.[
-				node.field.key
-			],
+			propStatus: getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				node.field.key,
+				node.keyframeTiming,
+			),
 		});
 	}
 

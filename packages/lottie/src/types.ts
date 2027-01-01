@@ -20,7 +20,7 @@ export type AspectRatioConstraint =
 	| 'xMinYMax'
 	| 'xMidYMax';
 
-export type LottieProps = Omit<InteractiveBaseProps, 'playbackRate'> &
+export type LottieProps = InteractiveBaseProps &
 	InteractivePremountProps & {
 		/**
 		 * JSON object with the animation data.
@@ -38,10 +38,7 @@ export type LottieProps = Omit<InteractiveBaseProps, 'playbackRate'> &
 		 * If the animation should loop after its end.
 		 */
 		loop?: boolean;
-		/**
-		 * The speed of the animation. Defaults to 1.
-		 */
-		playbackRate?: number;
+
 		/**
 		 * CSS properties to apply to the container of the animation.
 		 */

@@ -228,7 +228,7 @@ test('resolves through fallback re-export branch after cycle', async () => {
 	}
 });
 
-test('resolves a same-file composition component', () => {
+test('resolves a same-file composition component', async () => {
 	const location = resolveCompositionComponent({
 		remotionRoot,
 		compositionFile: 'src/NewVideo.tsx',
@@ -236,7 +236,13 @@ test('resolves a same-file composition component', () => {
 	});
 
 	expect(location.source).toBe(path.join('src', 'NewVideo.tsx'));
-	expect(location.line).toBe(22);
+	const source = await fs.readFile(
+		path.join(remotionRoot, location.source),
+		'utf8',
+	);
+	expect(source.split('\n')[location.line - 1]).toContain(
+		'export const Component =',
+	);
 	expect(location.canAddSequence).toBe(true);
 });
 
@@ -1679,6 +1685,7 @@ test('inserts a component into the resolved composition component', async () => 
 			compositionId: 'test',
 			element: {
 				type: 'component',
+				supportsTiming: true,
 				componentName: 'Circle',
 				importName: 'Circle',
 				importPath: '@remotion/shapes',
@@ -1745,6 +1752,7 @@ test('adds value imports without reusing or colliding with type-only component i
 				compositionId: 'test',
 				element: {
 					type: 'component',
+					supportsTiming: false,
 					componentName: 'LowerThird',
 					importName: 'LowerThird',
 					importPath: './lower-third.element',
@@ -1778,6 +1786,7 @@ test('adds value imports without reusing or colliding with type-only component i
 			compositionId: 'test',
 			element: {
 				type: 'component',
+				supportsTiming: false,
 				componentName: 'LowerThird',
 				importName: 'LowerThird',
 				importPath: './lower-third.element',
@@ -1829,6 +1838,7 @@ test('wraps a component in a dimensionless Sequence', async () => {
 			compositionId: 'test',
 			element: {
 				type: 'component',
+				supportsTiming: false,
 				componentName: 'LowerThird',
 				importName: 'LowerThird',
 				importPath: './lower-third.element',
@@ -1911,6 +1921,8 @@ test('inserts a composition as a duration-aware Sequence', async () => {
 			compositionId: 'target',
 			element: {
 				type: 'composition',
+				supportsTiming: false,
+				supportsLayout: false,
 				compositionId: 'source',
 				compositionFile: 'Root.tsx',
 				durationInFrames: 100,
@@ -2002,6 +2014,8 @@ test('rejects inserting a composition whose component is not exported', async ()
 				compositionId: 'target',
 				element: {
 					type: 'composition',
+					supportsTiming: false,
+					supportsLayout: false,
 					compositionId: 'source',
 					compositionFile: 'Source.tsx',
 					durationInFrames: 100,
@@ -2092,6 +2106,8 @@ test('inserts a default-exported composition next to an existing namespace impor
 			compositionId: 'target',
 			element: {
 				type: 'composition',
+				supportsTiming: false,
+				supportsLayout: false,
 				compositionId: 'source',
 				compositionFile: 'Root.tsx',
 				durationInFrames: 100,
@@ -2166,6 +2182,8 @@ test('rejects array payloads for resolved composition props', async () => {
 				compositionId: 'target',
 				element: {
 					type: 'composition',
+					supportsTiming: false,
+					supportsLayout: false,
 					compositionId: 'source',
 					compositionFile: 'Root.tsx',
 					durationInFrames: 100,
@@ -2197,6 +2215,8 @@ test('rejects composition insertion requests that traverse out of the project ro
 				compositionId: 'target',
 				element: {
 					type: 'composition',
+					supportsTiming: false,
+					supportsLayout: false,
 					compositionId: 'source',
 					compositionFile: '../Root.tsx',
 					durationInFrames: 100,

@@ -4,7 +4,7 @@ title: 'renameFolder()'
 crumb: '@remotion/codemods'
 ---
 
-# renameFolder()<AvailableFrom v="4.0.528" />
+# renameFolder()
 
 Renames a folder while keeping its contents.
 
@@ -65,11 +65,11 @@ Returns an object with the following properties.
 
 An array of `{filePath, previousContents, nextContents}` file changes. A `null` content value indicates a created or deleted file.
 
-### nodePathRemappings<AvailableFrom v="4.0.530" />
+### nodePathRemappings
 
 An array of `{filePath, oldNodePath, newNodePath}` mappings. A `null` old path indicates an insertion; a `null` new path indicates removal. Apply these mappings to references from the input project. See [node references](/docs/codemods#node-references).
 
-### updatedNode<AvailableFrom v="4.0.530" />
+### updatedNode
 
 The renamed `<Folder>` element's node reference in the new project.
 

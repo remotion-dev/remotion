@@ -142,33 +142,38 @@ const editorDefinitions = {
 	cursor: {
 		darwin: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				bundleIdentifiers: ['com.todesktop.230313mzl4w4u92'],
-				applicationNames: ['Cursor.app'],
+				applicationNames: ['Grok Build.app', 'Cursor.app'],
 				executable: 'Contents/Resources/app/bin/cursor',
 				command: 'cursor',
 			},
 		],
 		linux: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				paths: (context) => [
 					'/usr/bin/cursor',
 					'/usr/local/bin/cursor',
 					path.posix.join(context.homeDirectory, '.local/bin/cursor'),
 				],
-				commands: ['cursor'],
+				commands: ['grok-build', 'cursor'],
 			},
 		],
 		win32: [
 			{
-				name: 'Cursor',
-				nameWithType: 'Cursor Editor',
+				name: 'Grok Build',
+				nameWithType: 'Grok Build Editor',
 				paths: (context) =>
 					getWindowsEnvironmentPaths(context, ['cursor', 'Cursor.exe']),
-				commands: ['Cursor.exe', 'cursor.cmd'],
+				commands: [
+					'grok-build.exe',
+					'grok-build.cmd',
+					'Cursor.exe',
+					'cursor.cmd',
+				],
 			},
 		],
 	},
@@ -545,6 +550,17 @@ const findDarwinEditor = async ({
 				};
 			}
 		}
+	}
+
+	if (id === 'cursor') {
+		return findExecutableEditor({
+			id,
+			variants: [
+				{...variants[0], commands: ['grok-build', 'cursor'], paths: () => []},
+			],
+			context,
+			additionalPaths: [],
+		});
 	}
 
 	return null;

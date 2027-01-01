@@ -1,5 +1,5 @@
+import {getDroppedMediaUrl} from '@remotion/sdk';
 import type {Dimensions} from '../helpers/is-current-selected-still';
-import {getRemoteAssetUrlFromDataTransfer} from '../helpers/remote-asset-drag';
 import {
 	getAssetDragPath,
 	getComponentDragData,
@@ -12,7 +12,7 @@ import {
 } from './drop-handler-data';
 import {getElementDragData} from './element-drag-and-drop';
 import {enqueueElementInstallRequest} from './element-install-request';
-import type {AssetInsertion} from './import-assets';
+import type {AssetInsertion, InsertElementDropPosition} from './import-assets';
 import {
 	getElementPositionForDrop,
 	hasSvgFile,
@@ -22,7 +22,6 @@ import {
 	insertComposition,
 	insertExistingAssets,
 	insertRemoteAudio,
-	type InsertElementDropPosition,
 } from './import-assets';
 import type {SvgImportMode} from './SvgImportDialog';
 
@@ -120,11 +119,10 @@ export const handleDrop = async ({
 	if (
 		insert !== null &&
 		(isCompositionDragEvent(event) ||
-			getElementDragData(event.dataTransfer) !== null ||
-			getComponentDragData(event) !== null)
+			getElementDragData(event.dataTransfer) !== null)
 	) {
 		throw new Error(
-			'Drop an asset or an existing timeline item into this Track',
+			'Drop an asset, a component, or an existing timeline item into this Track',
 		);
 	}
 
@@ -138,7 +136,9 @@ export const handleDrop = async ({
 			composition,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});
@@ -173,17 +173,22 @@ export const handleDrop = async ({
 	const component = getComponentDragData(event);
 	if (component !== null) {
 		await insertComponent({
+			insert,
 			component: component.component,
 			compositionFile,
 			compositionId,
+			destinationDimensions,
 			dropPosition,
+			fps,
 			from,
 			preferCompositionStart,
 		});
 		return;
 	}
 
-	const remoteAssetUrl = getRemoteAssetUrlFromDataTransfer(event.dataTransfer);
+	const remoteAssetUrl = event.dataTransfer
+		? getDroppedMediaUrl({dataTransfer: event.dataTransfer})
+		: null;
 	if (remoteAssetUrl === null) {
 		return;
 	}

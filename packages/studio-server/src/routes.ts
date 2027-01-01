@@ -34,25 +34,23 @@ import type {
 } from '@remotion/studio-shared';
 import {
 	getConflictingOutputPaths,
+	getConvertOutputPath,
 	getProjectName,
 	validateStudioArtifactFilename,
 } from '@remotion/studio-shared';
+import type {AudioContextMode} from 'remotion';
 import {Internals} from 'remotion';
 import {focusBrowserTab} from './better-opn';
 import {getCompletedClientRenders} from './client-render-queue';
 import {getFileSource} from './helpers/get-file-source';
 import {getInstalledInstallablePackages} from './helpers/get-installed-installable-packages';
-import {getNativeFilePickerDirectory} from './helpers/native-file-picker-directory';
 import {
 	assertNoSymlinks,
 	openFileForWritingWithoutSymlinks,
 } from './helpers/open-file-for-writing-without-symlinks';
 import {resolveOutputPath} from './helpers/resolve-output-path';
 import {resolveReadableOutputPath} from './helpers/resolve-readable-output-path';
-import {
-	prewarmNativeFilePicker,
-	supportsNativeFilePicker,
-} from './native-file-picker';
+import {supportsNativeFilePicker} from './native-file-picker';
 import {allApiRoutes} from './preview-server/api-routes';
 import type {ApiHandler, QueueMethods} from './preview-server/api-types';
 import {getPackageManager} from './preview-server/get-package-manager';
@@ -136,7 +134,7 @@ const handleFallback = async ({
 	getRenderDefaults,
 	getNumberOfAudioTags,
 	getAudioLatencyHint,
-	getExperimentalKeepAudioContextAlive,
+	getAudioContextMode,
 	getPreviewSampleRate,
 	gitSource,
 	logLevel,
@@ -156,7 +154,7 @@ const handleFallback = async ({
 	getRenderDefaults: () => RenderDefaults;
 	getNumberOfAudioTags: () => number;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	gitSource: GitSource | null;
 	logLevel: LogLevel;
@@ -167,16 +165,6 @@ const handleFallback = async ({
 	const acceptsHtml = (request.headers.accept ?? '').includes('text/html');
 	const nativeFilePickerSupported = supportsNativeFilePicker(request);
 	if (request.method === 'GET' && acceptsHtml) {
-		if (nativeFilePickerSupported) {
-			prewarmNativeFilePicker(
-				(await getNativeFilePickerDirectory({
-					remotionRoot,
-					type: 'timeline',
-					updateDirectory: null,
-				})) ?? remotionRoot,
-			);
-		}
-
 		await reloadPreviouslySuppressedFiles();
 	}
 
@@ -255,7 +243,7 @@ const handleFallback = async ({
 			logLevel,
 			mode: 'dev',
 			audioLatencyHint: getAudioLatencyHint() ?? 'playback',
-			experimentalKeepAudioContextAlive: getExperimentalKeepAudioContextAlive(),
+			audioContextMode: getAudioContextMode(),
 			sampleRate: getPreviewSampleRate(),
 			studioRuntimeConfig: getStudioRuntimeConfig(),
 		}),
@@ -527,7 +515,7 @@ export const handleRoutes = ({
 	gitSource,
 	binariesDirectory,
 	getAudioLatencyHint,
-	getExperimentalKeepAudioContextAlive,
+	getAudioContextMode,
 	getPreviewSampleRate,
 	enableCrossSiteIsolation,
 	getStudioRuntimeConfig,
@@ -556,7 +544,7 @@ export const handleRoutes = ({
 	gitSource: GitSource | null;
 	binariesDirectory: string | null;
 	getAudioLatencyHint: () => AudioContextLatencyCategory | null;
-	getExperimentalKeepAudioContextAlive: () => boolean;
+	getAudioContextMode: () => AudioContextMode;
 	getPreviewSampleRate: () => number | null;
 	enableCrossSiteIsolation: boolean;
 	getStudioRuntimeConfig: () => StudioRuntimeConfig;
@@ -778,12 +766,39 @@ export const handleRoutes = ({
 
 	if (url.pathname.startsWith(`${outputHash}/`)) {
 		let filename: string;
-		try {
-			filename = decodeURIComponent(url.pathname.slice(outputHash.length + 1));
-		} catch {
-			response.writeHead(400);
-			response.end('Invalid output path');
-			return Promise.resolve();
+		const forConvert = url.pathname.startsWith(`${outputHash}/convert/`);
+		if (forConvert) {
+			const render =
+				getRenderQueue().find(
+					(job) =>
+						job.type === 'video' &&
+						job.status === 'done' &&
+						!job.deletedOutputLocation &&
+						getConvertOutputPath({outputHash, job}) === url.pathname,
+				) ??
+				getCompletedClientRenders().find(
+					(job) =>
+						job.type === 'client-video' &&
+						!job.deletedOutputLocation &&
+						getConvertOutputPath({outputHash, job}) === url.pathname,
+				);
+			if (!render) {
+				response.writeHead(404);
+				response.end('Output file not found');
+				return Promise.resolve();
+			}
+
+			filename = render.outName;
+		} else {
+			try {
+				filename = decodeURIComponent(
+					url.pathname.slice(outputHash.length + 1),
+				);
+			} catch {
+				response.writeHead(400);
+				response.end('Invalid output path');
+				return Promise.resolve();
+			}
 		}
 
 		const resolvedOutput = resolveReadableOutputPath({
@@ -803,7 +818,7 @@ export const handleRoutes = ({
 			req: request,
 			res: response,
 			allowOutsidePublicFolder: resolvedOutput.allowOutsideProject,
-			allowRemotionConvertCors: false,
+			allowRemotionConvertCors: forConvert,
 		});
 	}
 
@@ -826,7 +841,7 @@ export const handleRoutes = ({
 		gitSource,
 		logLevel,
 		getAudioLatencyHint,
-		getExperimentalKeepAudioContextAlive,
+		getAudioContextMode,
 		getPreviewSampleRate,
 		enableCrossSiteIsolation,
 		getStudioRuntimeConfig,

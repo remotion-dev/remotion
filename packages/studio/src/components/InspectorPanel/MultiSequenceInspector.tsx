@@ -1,10 +1,10 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {stringifySequenceExpandedRowKey} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {LIGHT_TEXT} from '../../helpers/colors';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getFieldsToShow,
@@ -15,13 +15,14 @@ import {SplitIcon} from '../../icons/split';
 import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
-import {VERTICAL_SCROLLBAR_CLASSNAME} from '../Menu/is-menu-item';
-import {getCurrentFrame} from '../Timeline/imperative-state';
+import {inlineCodeSnippet} from '../Menu/styles';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
+import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
 import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
 } from '../Timeline/split-selected-timeline-item';
+import {useTimelineRefs} from '../Timeline/timeline-refs';
 import {
 	INSPECTOR_TIMELINE_ROW_LAYOUT,
 	TimelineRowLayoutContext,
@@ -40,7 +41,7 @@ import {
 	type MultiSequenceTarget,
 } from './MultiSequenceField';
 import {SequencePrecomposeAction} from './SequencePrecomposeAction';
-import {scrollableContainer, sequenceHeaderDivider} from './styles';
+import {sequenceHeaderDivider} from './styles';
 
 const selectionCountStyle: React.CSSProperties = {
 	color: LIGHT_TEXT,
@@ -61,6 +62,8 @@ export const MultiSequenceInspector: React.FC<{
 	>[];
 	readonly readOnlyStudio: boolean;
 }> = ({selections, readOnlyStudio}) => {
+	const {getCurrentFrame} = useTimelineRefs();
+
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const sequences = Internals.useSequenceManagerSequences();
 	const calculateTimeline = useTimelineCalculator();
@@ -71,46 +74,25 @@ export const MultiSequenceInspector: React.FC<{
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
-	const tracksBySource = useMemo(() => {
-		const {tracks} = calculateTimeline({
-			sequences,
-			overrideIdsToNodePaths: overrideIdToNodePathMappings,
-		});
-		const bySource = new Map<string, Map<number, TimelineTrackData>>();
-		for (const track of tracks) {
-			if (track.nodePathInfo === null) {
-				continue;
-			}
-
-			const key = stringifySequenceExpandedRowKey(
-				track.nodePathInfo.sequenceSubscriptionKey,
-			);
-			const instances =
-				bySource.get(key) ?? new Map<number, TimelineTrackData>();
-			// Match the first track for this source and rendered instance.
-			if (!instances.has(track.nodePathInfo.index)) {
-				instances.set(track.nodePathInfo.index, track);
-			}
-
-			bySource.set(key, instances);
-		}
-
-		return bySource;
-	}, [calculateTimeline, overrideIdToNodePathMappings, sequences]);
-	const selectedTracks = useMemo(
+	const {tracks} = useMemo(
 		() =>
-			selections.map(({nodePathInfo}) => {
-				const key = stringifySequenceExpandedRowKey(
-					nodePathInfo.sequenceSubscriptionKey,
-				);
-				return {
-					key,
-					nodePathInfo,
-					track: tracksBySource.get(key)?.get(nodePathInfo.index),
-				};
+			calculateTimeline({
+				sequences,
+				overrideIdsToNodePaths: overrideIdToNodePathMappings,
 			}),
-		[selections, tracksBySource],
+		[calculateTimeline, overrideIdToNodePathMappings, sequences],
 	);
+	const selectedTracks = useMemo(() => {
+		const nodePathInfos = selections.map(({nodePathInfo}) => nodePathInfo);
+		const foundTracks = findEditorLayers({layers: tracks, nodePathInfos});
+		return nodePathInfos.map((nodePathInfo, index) => ({
+			key: stringifySequenceExpandedRowKey(
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+			nodePathInfo,
+			track: foundTracks[index],
+		}));
+	}, [selections, tracks]);
 	const targets = useMemo(() => {
 		const result: MultiSequenceTarget[] = [];
 		const seen = new Set<string>();
@@ -128,6 +110,7 @@ export const MultiSequenceInspector: React.FC<{
 			result.push({
 				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
 				controls: track.sequence.controls,
+				keyframeTiming: getLayerKeyframeTiming(track.sequence),
 			});
 		}
 
@@ -197,16 +180,23 @@ export const MultiSequenceInspector: React.FC<{
 		propStatuses,
 		selections,
 		sequences,
+		getCurrentFrame,
 	]);
 
 	return (
-		<div style={scrollableContainer} className={VERTICAL_SCROLLBAR_CLASSNAME}>
+		<>
 			<InspectorInfoHeader padding="4px 0">
 				<div style={selectionCountStyle}>
 					{selections.length} sequences selected
 				</div>
 			</InspectorInfoHeader>
 			<div role="separator" style={sequenceHeaderDivider} />
+			{readOnlyStudio ? (
+				<InspectorMessage>
+					This Studio is read-only. To edit, run{' '}
+					<code style={inlineCodeSnippet}>remotion studio</code>.
+				</InspectorMessage>
+			) : null}
 			{targets === null ? (
 				<InspectorMessage>Sequence controls unavailable</InspectorMessage>
 			) : fields.length === 0 ? (
@@ -235,6 +225,7 @@ export const MultiSequenceInspector: React.FC<{
 										}
 										field={field}
 										targets={targets}
+										runtimeValues={runtimeValues}
 										readOnlyStudio={readOnlyStudio}
 									/>
 								))}
@@ -277,6 +268,6 @@ export const MultiSequenceInspector: React.FC<{
 					/>
 				</InspectorQuickActionsSection>
 			</CollapsibleInspectorSection>
-		</div>
+		</>
 	);
 };

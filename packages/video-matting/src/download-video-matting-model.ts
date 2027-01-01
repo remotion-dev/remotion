@@ -5,9 +5,9 @@ import {importNodeModule} from './import-node-module';
 import {
 	getHostedVideoMattingModelId,
 	getVideoMattingModelInfo,
+	getVideoMattingModelOptions,
 	type VideoMattingModel,
 } from './models';
-import {withRemotionModelHost} from './with-remotion-model-host';
 
 export type VideoMattingModelDownloadProgress = {
 	file: string | null;
@@ -38,7 +38,8 @@ export const downloadVideoMattingModel = ({
 		return Promise.reject(signal.reason);
 	}
 
-	return withRemotionModelHost(async ({env, ModelRegistry}) => {
+	const transformers = import('@huggingface/transformers');
+	const download = transformers.then(async ({env, ModelRegistry}) => {
 		signal?.throwIfAborted();
 		const cache = env.useCustomCache
 			? env.customCache
@@ -52,10 +53,7 @@ export const downloadVideoMattingModel = ({
 			);
 		}
 
-		const registryOptions = {
-			device: 'webgpu' as const,
-			dtype: modelInfo.dtype,
-		};
+		const registryOptions = getVideoMattingModelOptions(modelInfo);
 		const cacheStatus = await ModelRegistry.is_pipeline_cached_files(
 			'background-removal',
 			hostedModelId,
@@ -85,14 +83,16 @@ export const downloadVideoMattingModel = ({
 
 		emitProgress(null);
 
+		const {remoteHost, remotePathTemplate} = registryOptions.env;
+		const modelUrl = `${remoteHost}${remotePathTemplate.replace('{model}', hostedModelId)}`;
 		for (const {file, cached} of cacheStatus.files) {
 			signal?.throwIfAborted();
 			if (cached) {
 				continue;
 			}
 
-			const url = `${env.remoteHost}${env.remotePathTemplate.replace('{model}', hostedModelId)}${file}`;
-			// Transformers.js 4.2.0 keys browser caches by URL and its FileCache by model/file.
+			const url = `${modelUrl}${file}`;
+			// Transformers.js keys browser caches by URL and its FileCache by model/file.
 			const cacheKey = cache === null ? `${hostedModelId}/${file}` : url;
 			const response = await env.fetch(url, {signal});
 			if (!response.ok || response.body === null) {
@@ -199,7 +199,9 @@ export const downloadVideoMattingModel = ({
 		});
 		signal?.throwIfAborted();
 		return {alreadyDownloaded: false};
-	}).catch((error) => {
+	});
+
+	return download.catch((error) => {
 		signal?.throwIfAborted();
 		throw error;
 	});

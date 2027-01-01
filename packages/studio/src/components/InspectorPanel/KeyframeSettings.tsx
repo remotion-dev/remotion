@@ -1,7 +1,7 @@
 import {
-	getCanvasKeyframeSettings,
-	getCanvasKeyframeSettingsChange,
-	type CanvasKeyframeSettings,
+	getEditorKeyframeSettings,
+	getEditorKeyframeSettingsChange,
+	type EditorKeyframeSettings,
 } from '@remotion/sdk';
 import React, {
 	useCallback,
@@ -15,10 +15,7 @@ import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {Combobox, type ComboboxValue} from '../NewComposition/ComboBox';
 import {InputDragger} from '../NewComposition/InputDragger';
-import {
-	callUpdateEffectKeyframeSettings,
-	callUpdateSequenceKeyframeSettings,
-} from '../Timeline/call-update-keyframe-settings';
+import {callBatchUpdateKeyframeSettings} from '../Timeline/call-update-keyframe-settings';
 import type {SelectedEasingUpdate} from '../Timeline/update-selected-easing';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {InspectorDetailRow} from './common';
@@ -85,11 +82,14 @@ const getOutputValues = (
 export const KeyframeSettings: React.FC<{
 	readonly update: SelectedEasingUpdate;
 }> = ({update}) => {
-	const {setPropStatuses} = useContext(Internals.VisualModeSettersContext);
+	const setters = useContext(Internals.VisualModeSettersContext);
+	const {getSnapshot} = useContext(
+		Internals.VisualModePropStatusesSubscriptionContext,
+	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {propStatus} = update;
 	const settings = useMemo(
-		() => getCanvasKeyframeSettings(propStatus),
+		() => getEditorKeyframeSettings(propStatus),
 		[propStatus],
 	);
 	const [posterize, setPosterize] = useState(settings.posterize ?? 0);
@@ -100,44 +100,47 @@ export const KeyframeSettings: React.FC<{
 	}, [settings.posterize]);
 
 	const saveSettings = useCallback(
-		(next: Partial<CanvasKeyframeSettings>) => {
+		(next: Partial<EditorKeyframeSettings>) => {
 			if (previewServerState.type !== 'connected') {
 				return;
 			}
 
-			const {operation} = getCanvasKeyframeSettingsChange({
+			const {operation} = getEditorKeyframeSettingsChange({
 				nodePathInfo: update.nodePathInfo,
+				effectIndex: update.type === 'effect' ? update.effectIndex : null,
 				schema: update.schema,
 				key: update.fieldKey,
 				propStatus,
 				settings: {...settings, ...next},
 			});
-
-			if (update.type === 'sequence') {
-				callUpdateSequenceKeyframeSettings({
-					fileName: update.fileName,
-					nodePath: update.nodePath,
-					fieldKey: update.fieldKey,
-					settings: operation,
-					schema: update.schema,
-					setPropStatuses,
-					clientId: previewServerState.clientId,
-				}).catch(() => undefined);
+			if (
+				operation.clamping?.left === settings.clamping?.left &&
+				operation.clamping?.right === settings.clamping?.right &&
+				(operation.posterize ?? null) === settings.posterize &&
+				(operation.output ?? null) === settings.output
+			) {
 				return;
 			}
 
-			callUpdateEffectKeyframeSettings({
+			const change = {
 				fileName: update.fileName,
 				nodePath: update.nodePath,
-				effectIndex: update.effectIndex,
 				fieldKey: update.fieldKey,
 				settings: operation,
 				schema: update.schema,
-				setPropStatuses,
+			};
+			callBatchUpdateKeyframeSettings({
+				sequenceKeyframes: update.type === 'sequence' ? [change] : [],
+				effectKeyframes:
+					update.type === 'effect'
+						? [{...change, effectIndex: update.effectIndex}]
+						: [],
+				setters,
+				getSnapshot,
 				clientId: previewServerState.clientId,
 			}).catch(() => undefined);
 		},
-		[previewServerState, propStatus, setPropStatuses, settings, update],
+		[previewServerState, propStatus, setters, getSnapshot, settings, update],
 	);
 
 	const onSelectLeft = useCallback(
@@ -186,6 +189,9 @@ export const KeyframeSettings: React.FC<{
 		},
 		[saveSettings],
 	);
+	const onPosterizeChangeCancel = useCallback(() => {
+		setPosterize(settings.posterize ?? 0);
+	}, [settings.posterize]);
 	const posterizeFormatter = useCallback((value: number | string) => {
 		return String(Math.round(Number(value)));
 	}, []);
@@ -233,7 +239,8 @@ export const KeyframeSettings: React.FC<{
 				) : null}
 				<InspectorDetailRow label="Posterize">
 					<InputDragger
-						onValueChangeCancel={null}
+						name="Posterize"
+						onValueChangeCancel={onPosterizeChangeCancel}
 						type="number"
 						value={posterize}
 						status="ok"
