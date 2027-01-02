@@ -83,6 +83,7 @@ import {Text} from './disco-light-show/Text';
 import {TextBehindVideoSeriesFirst20s} from './disco-light-show/TextBehindVideoSeriesFirst20s';
 import {TextBehindVideoStack} from './disco-light-show/TextBehindVideoStack';
 import {VibeCoded} from './disco-light-show/VibeCoded';
+import {DiscoLightShowVoiceover} from './disco-light-show/voiceover/DiscoLightShowVoiceover';
 import {
 	FIRST_CUSTOMER_CHART_DURATION_IN_FRAMES,
 	FirstCustomerChart,
@@ -157,6 +158,14 @@ export const RemotionRoot: React.FC = () => {
 				/>
 			</Folder>
 			<Folder name="DiscoLightShow">
+				<Composition
+					id="DiscoLightShowVoiceover"
+					component={DiscoLightShowVoiceover}
+					durationInFrames={2223}
+					fps={30}
+					width={1920}
+					height={1080}
+				/>
 				<SetupReviewCompositions />
 				<MyComposition />
 				<Folder name="AnimatingTheLights">
